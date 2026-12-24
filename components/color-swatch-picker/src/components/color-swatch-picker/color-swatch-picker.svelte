@@ -34,7 +34,10 @@
 
   const selected = $derived(value);
 
-  // Deduplicate swatches by color (first occurrence wins) so the keyed {#each}
+  /** What selection, duplicate removal, keys, focus and `onValueChange` know a swatch by. */
+  const identityOf = (swatch: ColorSwatch): string => swatch.value ?? swatch.color;
+
+  // Deduplicate swatches by identity (first occurrence wins) so the keyed {#each}
   // never receives duplicate keys and Svelte cannot throw each_key_duplicate.
   // A dev warning is emitted when duplicates are found so the data author can fix
   // their input, but the component continues to render the deduplicated list.
@@ -43,44 +46,41 @@
     const result: ColorSwatch[] = [];
     let hasDuplicates = false;
     for (const swatch of colors) {
-      if (seen.has(swatch.color)) {
+      if (seen.has(identityOf(swatch))) {
         hasDuplicates = true;
       } else {
-        seen.add(swatch.color);
+        seen.add(identityOf(swatch));
         result.push(swatch);
       }
     }
     if (hasDuplicates) {
       devWarn(
-        '[ColorSwatchPicker] Duplicate color values detected in palette. ' +
-          'Only the first matching swatch will be shown as selected. Duplicates were removed.',
+        '[ColorSwatchPicker] Duplicate color values detected in palette (a swatch is identified ' +
+          'by its `value`, or its `color` without one). Only the first matching swatch will be ' +
+          'shown as selected. Duplicates were removed.',
       );
     }
     return result;
   });
 
-  // Track focus by color identity rather than array index, so a palette refresh
+  // Track focus by identity rather than array index, so a palette refresh
   // (equivalent fresh array, reorder, insertion, or removal elsewhere in the list)
   // never strands focus on the wrong swatch. null = derive from selection.
-  //
-  // Swatches are already deduplicated by color (see `renderableColors` above), so
-  // the color value itself is a stable, sufficient identity — no new public prop
-  // is needed to key focus.
-  let userFocusColor = $state<string | null>(null);
+  let userFocusValue = $state<string | null>(null);
 
   const effectiveFocusIndex = $derived.by(() => {
     if (renderableColors.length === 0) return -1;
 
-    // 1. User-driven focus if its color still exists and is not item-disabled.
-    if (userFocusColor !== null) {
-      const focusedIndex = renderableColors.findIndex((s) => s.color === userFocusColor);
+    // 1. User-driven focus if its swatch still exists and is not item-disabled.
+    if (userFocusValue !== null) {
+      const focusedIndex = renderableColors.findIndex((s) => identityOf(s) === userFocusValue);
       if (focusedIndex !== -1 && !renderableColors[focusedIndex]?.disabled) {
         return focusedIndex;
       }
     }
 
     // 2. Currently selected swatch if it exists and is not item-disabled.
-    const selectedIndex = renderableColors.findIndex((s) => s.color === selected);
+    const selectedIndex = renderableColors.findIndex((s) => identityOf(s) === selected);
     if (selectedIndex !== -1 && !renderableColors[selectedIndex]?.disabled) {
       return selectedIndex;
     }
@@ -97,7 +97,7 @@
   let liRefs: (HTMLLIElement | null)[] = $state([]);
 
   // Index of the first swatch (by DOM order) matching `selected` — for aria-selected.
-  const selectedIndex = $derived(renderableColors.findIndex((s) => s.color === selected));
+  const selectedIndex = $derived(renderableColors.findIndex((s) => identityOf(s) === selected));
 
   function isItemDisabledForRoving(index: number): boolean {
     return renderableColors[index]?.disabled === true;
@@ -111,8 +111,8 @@
     if (!isInteractive(index)) return;
     const swatch = renderableColors[index];
     if (!swatch) return;
-    value = swatch.color;
-    onValueChange?.(swatch.color);
+    value = identityOf(swatch);
+    onValueChange?.(identityOf(swatch));
   }
 
   async function handleKeydown(event: KeyboardEvent): Promise<void> {
@@ -136,7 +136,8 @@
     if (newIndex !== null) {
       event.preventDefault();
       if (newIndex !== effectiveFocusIndex) {
-        userFocusColor = renderableColors[newIndex]?.color ?? null;
+        const target = renderableColors[newIndex];
+        userFocusValue = target ? identityOf(target) : null;
         await tick();
         liRefs[newIndex]?.focus();
       }
@@ -145,7 +146,8 @@
 
   function handleClick(index: number): void {
     if (!isInteractive(index)) return;
-    userFocusColor = renderableColors[index]?.color ?? null;
+    const target = renderableColors[index];
+    userFocusValue = target ? identityOf(target) : null;
     selectSwatch(index);
   }
 </script>
@@ -163,11 +165,15 @@
     data-cinder-layout={layout}
     onkeydown={handleKeydown}
   >
-    {#each renderableColors as swatch, index (swatch.color)}
+    {#each renderableColors as swatch, index (identityOf(swatch))}
       {const isSelected = $derived(index === selectedIndex)}
       {const isDisabled = $derived(swatch.disabled === true)}
       {const contrastColor = $derived(pickContrastColor(swatch.color))}
-      {const alpha = $derived(hasAlpha(swatch.color))}
+      {const secondary = $derived(swatch.secondaryColor)}
+      {const alpha = $derived(
+        hasAlpha(swatch.color) || (secondary !== undefined && hasAlpha(secondary)),
+      )}
+      {const colorText = $derived(secondary ? `${swatch.color}, ${secondary}` : swatch.color)}
       <!--
       Listbox pattern: keyboard activation (Enter/Space) and roving navigation
       are handled once on the role="listbox" container above, where the focused
@@ -178,14 +184,20 @@
       <li
         role="option"
         aria-selected={isSelected}
-        aria-label={swatch.name ? `${swatch.name}, ${swatch.color}` : swatch.color}
+        aria-label={swatch.name
+          ? secondary
+            ? swatch.name
+            : `${swatch.name}, ${swatch.color}`
+          : colorText}
         aria-disabled={disabled || isDisabled ? 'true' : undefined}
         tabindex={index === effectiveFocusIndex ? 0 : -1}
         class="cinder-color-swatch-picker__swatch"
         data-cinder-selected={isSelected ? '' : undefined}
         data-cinder-disabled={isDisabled ? '' : undefined}
         data-cinder-alpha={alpha ? '' : undefined}
-        style="--swatch-color: {swatch.color}"
+        data-cinder-two-tone={secondary ? '' : undefined}
+        style:--swatch-color={swatch.color}
+        style:--swatch-secondary-color={secondary}
         bind:this={liRefs[index]}
         onclick={() => handleClick(index)}
       >

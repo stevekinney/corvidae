@@ -10,33 +10,23 @@ import { createToolbox } from 'armorer';
 import { describe, expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
+import {
+  bureau,
+  holderSchedule,
+  outcome,
+  readsOf,
+  type Workspace,
+} from './connection-shaped.test-support.ts';
 import { sharedWorkspace } from './connection-workspace.test-support.ts';
 
 /** What a refusal says when it is about who shaped the run, not the sign-in or the plan's limit. */
 const NOT_FOR_THIS_RUN = /can’t be used for this run/u;
 
-type Workspace = Awaited<ReturnType<typeof sharedWorkspace>>;
-
-async function bureau(workspace: Workspace, actor: string, method: string, params: object) {
-  const reply = await workspace.call(actor, 'POST', '/bureau/jsonrpc', {
-    jsonrpc: '2.0',
-    id: 1,
-    method,
-    params,
-  });
-  const body = JSON.parse(reply.text) as { result?: Record<string, unknown>; error?: unknown };
-  expect(body.error, reply.text).toBeUndefined();
-  return body.result!;
-}
-
-/** The holder's schedule, which fires only when it is told to or edited to. */
-async function holderSchedule(workspace: Workspace): Promise<string> {
-  const made = await bureau(workspace, 'admin', 'bureau.schedules.create', {
-    agentName: 'planner',
-    spec: '12h',
-    input: 'the holder’s words',
-  });
-  return made['id'] as string;
+/** The holder's schedule after another administrator changed it, fired, and what its owner reads. */
+async function refusedSchedule(workspace: Workspace) {
+  const runId = await fireAs(workspace, 'other-admin', await holderSchedule(workspace));
+  await outcome(workspace, runId);
+  return { runId, answers: await readsOf(workspace, runId) };
 }
 
 /** Edits the schedule to fire at once, and answers the run the clock starts for it. */
@@ -63,17 +53,6 @@ async function planCall(workspace: Workspace, runId: string): Promise<unknown> {
   conversation.appendUserMessage('plan');
   const generate = workspace.host.generateFor({ provider: 'chatgpt', model: 'gpt-5' });
   return generate({ conversation, step: 0, toolbox: createToolbox([]), runId });
-}
-
-/** What the run ended with, once it has. */
-async function outcome(workspace: Workspace, runId: string): Promise<string> {
-  let ended = '';
-  await waitUntil(async () => {
-    const task = await workspace.host.bureau.tasks.get(runId);
-    ended = JSON.stringify(task ?? {});
-    return /"(completed|failed)"/u.test(ended);
-  });
-  return ended;
 }
 
 describe('a run someone else shaped', () => {
@@ -141,6 +120,48 @@ describe('a run someone else shaped', () => {
     // Who may not use the plan is told what a home with none says.
     const refused = await rejectionOf(planCall(workspace, ran['taskId'] as string));
     expect(refused).toMatchObject({ message: expect.stringContaining('holds no "gpt-5" model') });
+  });
+
+  test('keeps why it was refused, for who may use the plan', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const scheduleId = await holderSchedule(workspace);
+    const fired = await fireAs(workspace, 'other-admin', scheduleId);
+    await outcome(workspace, fired);
+    const pressed = await bureau(workspace, 'admin', 'bureau.schedules.runnow', { scheduleId });
+    const byHand = pressed['taskId'] as string;
+    await outcome(workspace, byHand);
+
+    for (const runId of [fired, byHand]) {
+      const task = await bureau(workspace, 'admin', 'bureau.tasks.get', { taskId: runId });
+      expect(task).toMatchObject({ status: 'failed', refusal: 'plan-not-for-this-run' });
+      const explained = await bureau(workspace, 'admin', 'bureau.tasks.explain', { runId });
+      expect(explained).toMatchObject({
+        refusal: 'plan-not-for-this-run',
+        summary: expect.stringContaining('refused the plan'),
+      });
+    }
+  });
+
+  // The one person who can read a run that holds a reason without being allowed the plan is its
+  // owner, once they have lost it.
+  test('reads, to an owner who has lost the plan, as it does where none was connected', async () => {
+    const without = await sharedWorkspace();
+    const baseline = await refusedSchedule(without);
+
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const refused = await refusedSchedule(workspace);
+    expect(refused.answers['get']).toContain('plan-not-for-this-run');
+
+    workspace.lookups.before = (owner) => {
+      if (owner === 'team:admin') throw new Error('the directory is down');
+    };
+    expect(await readsOf(workspace, refused.runId)).toEqual(baseline.answers);
+    workspace.lookups.before = undefined;
+    const signedOut = await workspace.call('admin', 'DELETE', '/host/chatgpt');
+    expect(signedOut.status, signedOut.text).toBe(200);
+    expect(await readsOf(workspace, refused.runId)).toEqual(baseline.answers);
   });
 
   // The engine relay is the deployment operator's, and a workspace that authenticates has none:

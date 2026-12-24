@@ -12,6 +12,7 @@
   import { ErrorState, Skeleton } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
+  import { AGENT_TABS } from '~/src/lib/agent-paths.ts';
   import { agentsListQuery } from '~/src/lib/agent-queries.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { NOT_FOUND_ROUTE_COPY, ROUTE_LOAD_FAILURE_COPY } from '../copy/views.ts';
@@ -35,10 +36,26 @@
   );
   const queryClient = useQueryClient();
 
+  /** The routes of an agent's page, one for each tab (`/agents/:agent/memory`). */
+  const agentTabPatterns = new Set(
+    AGENT_TABS.map((tab) => (tab === 'chats' ? '/agents/:agent' : `/agents/:agent/${tab}`)),
+  );
+  /**
+   * What the mounted page stands for. Every tab of one agent is one page, however it is reached
+   * (a tab, a link, the breadcrumb, back and forward), so its header, tabs and reads stay; another
+   * agent is another page. Every other route is its own address.
+   */
+  const pageKey = $derived.by(() => {
+    const { route, params } = router.current;
+    return route !== null && agentTabPatterns.has(route.pattern)
+      ? `agent:${params['agent'] ?? ''}`
+      : router.viewKey;
+  });
+
   $effect(() => {
     const match = router.current;
     const definition = match.route;
-    const key = router.viewKey;
+    const key = pageKey;
     // A query-only navigation or explicit keep preserves the instance under its existing key.
     if (
       definition !== null &&
@@ -132,7 +149,7 @@
           onRetry={() => window.location.reload()}
         />
       </div>
-    {:else if loading || mounted === null || mounted.key !== router.viewKey}
+    {:else if loading || mounted === null || mounted.key !== pageKey}
       <div class="weft-shell-outlet__skeleton" role="status" aria-busy="true" aria-label="Loading">
         <Skeleton height="1.5rem" width="40%" />
         <Skeleton height="10rem" />

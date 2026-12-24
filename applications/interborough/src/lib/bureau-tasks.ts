@@ -56,9 +56,12 @@ export type TaskCancelReceipt = z.infer<typeof taskCancelReceiptSchema>;
  */
 export type TaskOpenWait = TaskView['openWaits'][number];
 
-/** One task as the task list and `bureau.tasks.get` show it. Message text is never part of it. */
+/**
+ * One task as the task list and `bureau.tasks.get` show it. Message text is never part of it. It is
+ * built from the list's item, so what only the read of one task adds (`refusal`) is not part of it.
+ */
 export type TaskView = Omit<
-  BureauOutput<'bureau.tasks.get'>,
+  TaskPage['tasks'][number],
   'origin' | 'wakeAt' | 'workflow' | 'usage' | 'attention' | 'stalledSince' | 'failure' | 'retrying'
 > & {
   /**

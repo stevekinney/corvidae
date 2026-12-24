@@ -473,7 +473,11 @@ describe('bureau.tasks.explain when the engine holds nothing to read', () => {
     timeline?: unknown;
   }): Parameters<typeof tasksExplainOperation.invoke>[0]['host'] {
     return {
-      tasks: { get: async () => options.task, ownerOf: async () => 'owner' },
+      tasks: {
+        get: async () => options.task,
+        ownerOf: async () => 'owner',
+        refusalOf: async () => undefined,
+      },
       ownership: { mayAccess: () => true, runOwner: async () => 'owner' },
       workflows: { getRun: async () => ({ id: 'run-1' }) },
       runState: async () => options.state,
