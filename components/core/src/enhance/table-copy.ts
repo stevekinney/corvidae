@@ -50,9 +50,12 @@ function toMarkdown(rows: readonly Row[]): string {
 const escapeHtml = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-/** Plain table markup with its own borders, for a document that knows nothing of Cinder's. */
+/**
+ * Plain table markup with its own borders, for a document that knows nothing of Cinder's. The
+ * borders are attributes: a browser parses what it puts on the clipboard under the page's policy,
+ * which refuses a `style` attribute.
+ */
 function toHtml(rows: readonly Row[]): string {
-  const cellStyle = 'border:1px solid #ccc;padding:8px 12px;text-align:left';
   const sections = rows.reduce<Row[][]>((groups, row) => {
     const last = groups.at(-1);
     if (last?.[0]?.section === row.section) last.push(row);
@@ -67,13 +70,13 @@ function toHtml(rows: readonly Row[]): string {
         const span =
           (cell.columns > 1 ? ` colspan="${cell.columns}"` : '') +
           (cell.rows > 1 ? ` rowspan="${cell.rows}"` : '');
-        return `<${name}${span} style="${cellStyle}">${escapeHtml(cell.text)}</${name}>`;
+        return `<${name}${span}>${escapeHtml(cell.text)}</${name}>`;
       });
       return `<tr>${cells.join('')}</tr>`;
     });
     return `<${tag}>${inner.join('')}</${tag}>`;
   });
-  return `<table style="border-collapse:collapse">${markup.join('')}</table>`;
+  return `<table border="1" cellpadding="8" cellspacing="0">${markup.join('')}</table>`;
 }
 
 /** Adds a Copy above each table, which copies it as Markdown text and as HTML. */
