@@ -1,0 +1,113 @@
+import { Database } from 'bun:sqlite';
+import { describe, expect, it } from 'bun:test';
+
+import {
+  createSqliteReplayLog,
+  planReplay,
+  type ReplayRetention,
+  type ReplayStorage,
+  type SqliteReplayLog,
+} from './sqlite-replay-live-backend.ts';
+
+type Event = { readonly sequence: number; readonly cursor: string };
+
+const event = (sequence: number): Event => ({ sequence, cursor: String(sequence) });
+
+/** The log over a real SQLite database; a `bun:sqlite` transaction stands in for `transactionSync`. */
+function open(retention: Partial<ReplayRetention> = {}) {
+  const database = new Database(':memory:');
+  const storage: ReplayStorage = {
+    sql: {
+      exec(query, ...bindings) {
+        const rows = database.query(query).all(...bindings) as Record<string, unknown>[];
+        return { toArray: () => rows };
+      },
+    },
+    sync: async () => {},
+  };
+  const clock = { now: 1_000 };
+  const log: SqliteReplayLog<Event> = createSqliteReplayLog<Event>({
+    storage,
+    retention: { maxRows: 100, maxAgeMilliseconds: 1_000, ...retention },
+    now: () => clock.now,
+  });
+  const transaction = (body: () => void) => database.transaction(body)();
+  return { log, clock, transaction };
+}
+
+function sequences(log: SqliteReplayLog<Event>, after: number | undefined) {
+  const page = log.read('jobs', after);
+  return page.kind === 'events' ? page.events.map((entry) => entry.sequence) : page;
+}
+
+describe('planReplay', () => {
+  const position = { head: 10, prunedThrough: 4 };
+
+  it('replays from a cursor the log still covers, its edge included', () => {
+    expect(planReplay(4, position)).toEqual({ kind: 'replay', after: 4 });
+    expect(planReplay(10, position)).toEqual({ kind: 'replay', after: 10 });
+    expect(planReplay(undefined, position)).toEqual({ kind: 'replay', after: 4 });
+  });
+
+  it('asks for a reload, continuing from the head, outside the log', () => {
+    expect(planReplay(3, position)).toEqual({ kind: 'reload', cursor: '10' });
+    expect(planReplay(-1, position)).toEqual({ kind: 'reload', cursor: '10' });
+    expect(planReplay(11, position)).toEqual({ kind: 'reload', cursor: '10' });
+  });
+});
+
+describe('createSqliteReplayLog', () => {
+  it('keeps the row of a committed write and none of a rolled-back one', () => {
+    const { log, transaction } = open();
+    transaction(() => log.append('jobs', event(1)));
+    expect(() =>
+      transaction(() => {
+        log.append('jobs', event(2));
+        throw new Error('rolled back');
+      }),
+    ).toThrow('rolled back');
+
+    expect(sequences(log, -1)).toEqual([1]);
+    expect(log.position('jobs')).toEqual({ head: 1, prunedThrough: -1 });
+  });
+
+  it('prunes to the row limit and remembers how far', () => {
+    const { log } = open({ maxRows: 2 });
+    for (const sequence of [3, 5, 8]) log.append('jobs', event(sequence));
+
+    expect(log.position('jobs')).toEqual({ head: 8, prunedThrough: 3 });
+    expect(sequences(log, 3)).toEqual([5, 8]);
+    expect(sequences(log, 2)).toEqual({ kind: 'reload', cursor: '8' });
+  });
+
+  it('prunes by age on a read, keeping an event exactly at the limit', () => {
+    const { log, clock } = open();
+    log.append('jobs', event(1));
+    clock.now = 1_500;
+    log.append('jobs', event(2));
+
+    clock.now = 2_000;
+    expect(sequences(log, -1)).toEqual([1, 2]);
+    clock.now = 2_501;
+    expect(sequences(log, 1)).toEqual({ kind: 'reload', cursor: '2' });
+    expect(sequences(log, 2)).toEqual([]);
+    expect(log.position('jobs')).toEqual({ head: 2, prunedThrough: 2 });
+  });
+
+  it('keeps feeds apart', () => {
+    const { log } = open({ maxRows: 1 });
+    log.append('jobs', event(1));
+    log.append('mail', event(1));
+
+    expect(sequences(log, -1)).toEqual([1]);
+  });
+
+  it('refuses a sequence that does not advance and a cursor that does not match it', () => {
+    const { log } = open();
+    log.append('jobs', event(2));
+
+    expect(() => log.append('jobs', event(2))).toThrow(RangeError);
+    expect(() => log.append('jobs', { sequence: 3, cursor: '4' })).toThrow(RangeError);
+    expect(() => log.append('jobs', event(1.5))).toThrow(RangeError);
+  });
+});

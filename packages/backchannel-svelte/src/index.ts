@@ -148,13 +148,19 @@ export function createCatalogHost(options: {
   };
 }
 
-/** Observe a declared stream, retaining its cursor across explicit reconnects. */
+/**
+ * Observe a declared stream, retaining its cursor across explicit reconnects. `onReload` is
+ * called when events were missed for good: read the state again, and keep listening.
+ */
 export function createSubscription<Event>(
   host: CatalogHost,
   operation: string,
   input: unknown,
   onEvent: (event: Event) => void,
+  onReload?: (cursor: string) => void,
 ) {
+  // COR-3438 stage one: declared, not yet called.
+  void onReload;
   const transport = host.subscription;
   if (!transport) throw new Error('Subscription transport unsupported');
   let cursor: string | undefined;

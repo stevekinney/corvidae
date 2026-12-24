@@ -98,6 +98,70 @@ A repeat of a stored transition identity with the same content is `replayed`: th
 
 Expiry, billing periods, budget hierarchies, caps on reservations in flight and usage without a reservation belong to the host. The public vectors are [the shared budget vectors](src/__fixtures__/budget-transition-vectors-v1.json) and [the late settlement and malformed input vectors](src/__fixtures__/accounting-extension-vectors-v1.json). `accounting-testing` exports both with `replayAccountingVector` and `expectedAccountingSteps`.
 
+## Live feed over hibernating WebSockets
+
+This is the contract of a feature in progress (COR-3438): the types exist and the behavior does not yet. A Durable Object keeps one hibernatable WebSocket for each client and is out of memory while nothing happens. The [event matrix](documentation/live-feed-matrix.md) says what a client sees, what is stored and what is sent in each failure case.
+
+The log is the only source of what a socket is sent. An application appends inside `ctx.storage.transactionSync`, beside its own write, then calls `publish`. `publish` waits for `ctx.storage.sync()` and only then reads the log past each socket's position, sends, and records the new position, all in one synchronous turn. A rolled-back write leaves no row, so there is nothing to send. An asynchronous `ctx.storage.transaction` is not supported.
+
+### Cursor
+
+A cursor is the application's own sequence number in decimal, or `-1` for "before the first event". A feed's sequences only rise, may have gaps, and never restart: an application that resets its sequence uses a new feed name. Each feed has a `head`, the newest sequence appended, and `prunedThrough`, the newest sequence pruned.
+
+| Cursor | Result |
+| --- | --- |
+| none | Every retained event. |
+| from `prunedThrough` to `head`, both included | The events after it. |
+| below `prunedThrough`, or above `head` | One reload, continuing from `head`. |
+| anything else | An invalid-parameters error (HTTP 400 over Server-Sent Events). No reload. |
+
+A snapshot of application state hands out the feed's `head` as its cursor, not a sequence the feed never received, which would be above `head` and ask for a reload.
+
+### Messages
+
+The socket speaks JSON-RPC 2.0. A client subscribes with the operation's name as the method and its input as the parameters, including `fromCursor` to resume, and unsubscribes with `weft.workflows.unsubscribe`. The result is `{ "subscriptionId", "cursor" }`. The server then sends these notifications:
+
+| Method                        | Parameters                           |
+| ----------------------------- | ------------------------------------ |
+| `weft.events.deliver`         | `{ subscriptionId, envelope }`       |
+| `weft.events.replay-complete` | `{ subscriptionId }`                 |
+| `weft.events.reload`          | `{ subscriptionId, cursor }`         |
+| `weft.events.terminated`      | `{ subscriptionId, reason, fault? }` |
+
+The subscription stays live after a reload, and the events after `cursor` follow it. Over Server-Sent Events a reload is the frame `id: <cursor>`, `event: backchannel:reload`, `data: {"cursor":"<cursor>"}`. An application's event `kind` may not start with `backchannel:`. Both transports give a `SubscriptionTransport` the same `{ type: 'reload', id }`.
+
+A client checks its socket by sending exactly `{"jsonrpc":"2.0","method":"backchannel.ping"}` and receives `{"jsonrpc":"2.0","method":"backchannel.pong"}`. The object registers the pair with `setWebSocketAutoResponse`, so the runtime answers while the object hibernates.
+
+The server closes a socket with `1008` when its session may no longer be used and with `1012` when it cannot continue the socket. A client connects again and resumes from its cursor after either.
+
+### Socket attachment
+
+Hibernation discards memory, so each socket carries its own state, at most 16,384 bytes:
+
+```json
+{
+  "backchannel": 1,
+  "session": { "sessionId": "…" },
+  "subscriptions": [{ "id": "…", "operation": "…", "input": {}, "after": 41, "caughtUp": true }]
+}
+```
+
+It holds no principal, cookie or token. `session` is the application's own reference, which it turns back into a principal after every wake. Each subscription is then dispatched again through the catalog, so its access policy and `authorize` run again. A subscription that does not fit is refused with an invalid-request error and the reason `socket attachment is full`; the socket and its other subscriptions continue. Room is reserved for `after` to grow. A socket whose attachment this version cannot read is closed with `1012`.
+
+A socket's tags are set when it is accepted and cannot change. The runtime allows 10 tags of 256 characters each.
+
+### Replay table
+
+The package owns three tables, all prefixed `backchannel_`; `REPLAY_TABLE_STATEMENTS` creates them.
+
+| Table | Columns |
+| --- | --- |
+| `backchannel_replay_schema` | `id` (always 1), `version` |
+| `backchannel_replay_feeds` | `feed`, `head`, `pruned_through` |
+| `backchannel_replay_events` | `feed`, `sequence`, `recorded_at_ms`, `envelope` (JSON); the key is `feed` and `sequence` |
+
+The caller sets `maxRows` and `maxAgeMilliseconds`, both per feed, and both apply. Age is measured from the append by the log's clock, and an event exactly at the limit is kept. Pruning runs in `append` and before a read.
+
 ## Semantic events
 
 `SemanticEventSchema` validates version 1 model, tool, approval, and artifact observations. The [version 1 fixtures](src/__fixtures__/semantic-events-v1.json) are JSON examples for independent producers and consumers. An observer can use an exact Temporal execution from the native SDK or an application-owned agent Run. Producers can validate the identity alone with `SemanticEventIdentitySchema` before constructing an event. A Temporal execution always carries connection, namespace, Workflow ID and Run ID. Session context and attempt references remain optional. An attempt that names an execution must refer to the same exact execution as its event.

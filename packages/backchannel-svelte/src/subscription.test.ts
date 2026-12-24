@@ -41,3 +41,42 @@ it('reports an unsupported subscription transport', () => {
   });
   expect(() => createSubscription(host, 'events', {}, () => {})).toThrow('unsupported');
 });
+
+/** A transport that delivers `2`, then asks for a reload that continues from the lower `1`. */
+function reloadingHost(cursors: (string | undefined)[]) {
+  return createCatalogHost({
+    scope: 'a',
+    cache: new QueryClient(),
+    transport: async () => null,
+    subscription: async function* (_name, _input, options) {
+      cursors.push(options?.lastEventId);
+      yield { type: 'event', id: '2', data: 'before' };
+      yield { type: 'reload', id: '1' };
+      yield { type: 'event', id: '2', data: 'after' };
+    },
+  });
+}
+
+it('hands a reload to the application and follows from its cursor', async () => {
+  const cursors: (string | undefined)[] = [];
+  const seen: unknown[] = [];
+  const subscription = createSubscription(
+    reloadingHost(cursors),
+    'events',
+    {},
+    (event) => seen.push(event),
+    (cursor) => seen.push({ reload: cursor }),
+  );
+
+  await subscription.connect();
+  await subscription.connect();
+
+  expect(seen.slice(0, 3)).toEqual(['before', { reload: '1' }, 'after']);
+  expect(cursors[1]).toBe('2');
+});
+
+it('fails rather than staying silently stale when nothing handles a reload', async () => {
+  const subscription = createSubscription(reloadingHost([]), 'events', {}, () => {});
+
+  await expect(subscription.connect()).rejects.toThrow('reload');
+});
