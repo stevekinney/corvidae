@@ -720,8 +720,12 @@
 
   function handleKeyDown(event: KeyboardEvent): void {
     // Consumer handler runs first; if it cancels, skip the internal close.
+    // Recorded apart from `defaultPrevented`, which a nested control may already have set.
+    let consumerCancelled = false;
     if (consumerOnKeyDown) {
-      (consumerOnKeyDown as (e: KeyboardEvent) => void)(withNavigationCurrentTarget(event));
+      (consumerOnKeyDown as (e: KeyboardEvent) => void)(
+        withNavigationCurrentTarget(event, () => (consumerCancelled = true)),
+      );
     }
 
     // Resolve an Escape stashed by `dismissMobilePanel` above (CIN-428): by
@@ -742,7 +746,7 @@
       const closedMegaMenuTrigger =
         event.target instanceof Element &&
         event.target.matches('.cinder-mega-menu__trigger[aria-expanded="false"]');
-      if (!event.defaultPrevented || closedMegaMenuTrigger) {
+      if (!consumerCancelled && (!event.defaultPrevented || closedMegaMenuTrigger)) {
         flushSync(() => closeMobilePanel(event));
       }
       return;
@@ -779,10 +783,16 @@
     }
   }
 
-  function withNavigationCurrentTarget<T extends Event>(event: T): T {
+  function withNavigationCurrentTarget<T extends Event>(event: T, onCancel?: () => void): T {
     return new Proxy(event, {
       get(target, property) {
         if (property === 'currentTarget') return navigationElement;
+        if (property === 'preventDefault') {
+          return () => {
+            onCancel?.();
+            target.preventDefault();
+          };
+        }
         const value = Reflect.get(target, property, target);
         return typeof value === 'function' ? value.bind(target) : value;
       },

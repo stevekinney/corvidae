@@ -17,6 +17,8 @@
     },
   ];
 
+  let { onkeydown }: { onkeydown?: (event: KeyboardEvent) => void } = $props();
+
   let mobileMenuOpen = $state(false);
 
   function closeOnLinkClick(event: MouseEvent) {
@@ -29,7 +31,7 @@
   }
 </script>
 
-<Navigation bind:mobileMenuOpen label="Site">
+<Navigation bind:mobileMenuOpen label="Site" {onkeydown}>
   {#snippet menuToggle(attrs)}
     <button type="button" id="toggle-btn" {...attrs}>Menu</button>
   {/snippet}
