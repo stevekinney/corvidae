@@ -233,8 +233,11 @@ for (const scheme of RUN_SCHEMES) {
           app.getByRole('heading', { level: 1, name: 'Compared with the source run' }),
         ).toBeVisible();
         await expect(
-          app.getByRole('button', { name: '2 steps the same as the source' }),
-        ).toHaveAttribute('aria-expanded', 'false');
+          app
+            .locator('summary')
+            .filter({ hasText: '2 steps the same as the source' })
+            .locator('..'),
+        ).toHaveJSProperty('open', false);
         const kinds = ['changed', 'unchanged', 'source-only', 'fork-only'];
         for (const [position, kind] of kinds.entries()) {
           await expect(
@@ -249,7 +252,7 @@ for (const scheme of RUN_SCHEMES) {
 
     test('shared-open: the steps the fork kept, listed', async ({ page }) => {
       const app = await open(page, scheme, 'fork');
-      await app.getByRole('button', { name: '2 steps the same as the source' }).click();
+      await app.locator('summary').filter({ hasText: '2 steps the same as the source' }).click();
       const ready = async () => {
         await expect(app.locator('[data-shared-step]')).toHaveCount(2);
       };

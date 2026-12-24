@@ -61,9 +61,9 @@
       {/each}
     </Tabs.List>
 
-    {#if tabs.includes('realms')}<Tabs.Panel value="realms"><RealmsTab /></Tabs.Panel>{/if}
-    {#if tabs.includes('metrics')}<Tabs.Panel value="metrics"><MetricsTab /></Tabs.Panel>{/if}
-    {#if tabs.includes('health')}<Tabs.Panel value="health"><HealthTab /></Tabs.Panel>{/if}
-    {#if tabs.includes('alerts')}<Tabs.Panel value="alerts"><AlertsTab /></Tabs.Panel>{/if}
+    {#if tabs.includes('realms')}<Tabs.Panel lazy value="realms"><RealmsTab /></Tabs.Panel>{/if}
+    {#if tabs.includes('metrics')}<Tabs.Panel lazy value="metrics"><MetricsTab /></Tabs.Panel>{/if}
+    {#if tabs.includes('health')}<Tabs.Panel lazy value="health"><HealthTab /></Tabs.Panel>{/if}
+    {#if tabs.includes('alerts')}<Tabs.Panel lazy value="alerts"><AlertsTab /></Tabs.Panel>{/if}
   </Tabs>
 </div>

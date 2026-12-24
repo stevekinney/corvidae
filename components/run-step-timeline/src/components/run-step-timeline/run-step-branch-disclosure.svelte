@@ -32,6 +32,6 @@
   let open = $state(untrack(() => initialOpen));
 </script>
 
-<Collapsible bind:open {trigger} {triggerAriaLabel} class={className}>
+<Collapsible lazy bind:open {trigger} {triggerAriaLabel} class={className}>
   {@render children()}
 </Collapsible>

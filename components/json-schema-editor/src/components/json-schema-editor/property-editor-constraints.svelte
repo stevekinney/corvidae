@@ -50,6 +50,7 @@
 
 {#if showString}
   <Collapsible
+    lazy
     class="cinder-jse-section cinder-jse-section--collapsible"
     variant="flat"
     trigger="String constraints"
@@ -114,6 +115,7 @@
 
 {#if showNumber}
   <Collapsible
+    lazy
     class="cinder-jse-section cinder-jse-section--collapsible"
     variant="flat"
     trigger="Number constraints"

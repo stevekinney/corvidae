@@ -204,7 +204,7 @@
         <!-- What the check read, for whoever wants it. A file that was refused shows it at once,
              because that is where the reason is. -->
         {#if result.base !== null || result.axes.length > 0 || result.facts.length > 0}
-          <Collapsible variant="flat" trigger="Details" bind:open={detailsOpen}>
+          <Collapsible lazy variant="flat" trigger="Details" bind:open={detailsOpen}>
             <dl class="import__facts">
               {#if result.base !== null}
                 <div data-testid="import-base">

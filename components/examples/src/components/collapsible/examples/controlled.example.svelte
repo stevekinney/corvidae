@@ -14,7 +14,7 @@
     {open ? 'Hide' : 'Show'} from outside
   </Button>
 
-  <Collapsible bind:open trigger="Controlled panel" style="align-self: stretch;">
+  <Collapsible lazy bind:open trigger="Controlled panel" style="align-self: stretch;">
     <p>This panel's open state is shared with the external button above.</p>
   </Collapsible>
 </Stack>

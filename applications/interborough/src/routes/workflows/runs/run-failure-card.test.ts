@@ -2,6 +2,11 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
+import {
+  getDisclosure,
+  isDisclosureOpen,
+  queryDisclosure,
+} from '../../../lib/disclosure.test-support.ts';
 
 import RunFailureCard from './run-failure-card.svelte';
 
@@ -15,13 +20,13 @@ const show = (errorStack?: string) =>
 
 describe('a failed run’s card', () => {
   test('keeps the engine’s message, data and stack outside the card, behind a closed disclosure', async () => {
-    const { container, getByRole, getByTestId } = show(
+    const { container, getByTestId } = show(
       'Error: boom: {"code":"UNKNOWN"}\n    at doThing (/Users/alice/project/file.ts:1:1)',
     );
-    const trigger = getByRole('button', { name: 'Error details' });
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    const trigger = getDisclosure(container, 'Error details');
+    expect(isDisclosureOpen(trigger)).toBe(false);
     await fireEvent.click(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(isDisclosureOpen(trigger)).toBe(true);
 
     const card = getByTestId('failure');
     expect(card.textContent).toContain('GitHub returned HTTP 503.');
@@ -37,6 +42,6 @@ describe('a failed run’s card', () => {
   });
 
   test('offers no details when the engine recorded none', () => {
-    expect(show().queryByRole('button', { name: 'Error details' })).toBeNull();
+    expect(queryDisclosure(show().container, 'Error details')).toBeNull();
   });
 });

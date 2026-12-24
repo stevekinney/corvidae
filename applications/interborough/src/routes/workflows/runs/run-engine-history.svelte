@@ -29,7 +29,7 @@
 </script>
 
 <div class="ib-run__disclosures" data-section="engine-history">
-  <Collapsible bind:open={eventsOpen} variant="flat" trigger={RUN_PAGE_COPY.eventsHeading}>
+  <Collapsible lazy bind:open={eventsOpen} variant="flat" trigger={RUN_PAGE_COPY.eventsHeading}>
     {#if canReadEvents}
       <EventsTab client={engine.client} {workflow} />
     {:else}
@@ -44,6 +44,7 @@
     {/if}
   </Collapsible>
   <Collapsible
+    lazy
     bind:open={checkpointsOpen}
     variant="flat"
     trigger={RUN_PAGE_COPY.checkpointsHeading}

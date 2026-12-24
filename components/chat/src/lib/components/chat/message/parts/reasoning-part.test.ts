@@ -86,7 +86,7 @@ describe('ReasoningPart — label (C#10)', () => {
 describe('ReasoningPart — collapsed state (default)', () => {
   test('renders a disclosure button', () => {
     const { container } = render(ReasoningPart, { props: { part: makePart() } });
-    const button = container.querySelector('button');
+    const button = container.querySelector('summary');
     expect(button).not.toBeNull();
   });
 
@@ -94,8 +94,8 @@ describe('ReasoningPart — collapsed state (default)', () => {
     const { container } = render(ReasoningPart, {
       props: { part: makePart(), expanded: false },
     });
-    const button = container.querySelector('button');
-    expect(button?.getAttribute('aria-expanded')).toBe('false');
+    const button = container.querySelector('summary');
+    expect(button?.closest('details')?.open).toBe(false);
   });
 
   test('has data-cinder-reasoning attribute', () => {
@@ -116,7 +116,7 @@ describe('ReasoningPart — collapsed state (default)', () => {
     const { container } = render(ReasoningPart, {
       props: { part: makePart(), expanded: false, onToggle },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('summary');
     expect(button).not.toBeNull();
     button && fireEvent.click(button);
     flushSync();
@@ -125,20 +125,20 @@ describe('ReasoningPart — collapsed state (default)', () => {
 
   test('collapsed shared disclosure omits a dangling aria-controls reference', () => {
     const { container } = render(ReasoningPart, { props: { part: makePart() } });
-    const button = container.querySelector('button');
+    const button = container.querySelector('summary');
     const controlsId = button?.getAttribute('aria-controls');
     expect(controlsId).toBeNull();
   });
 
   test('user can reopen finished reasoning and reveal its content', () => {
     const { container } = render(ReasoningPart, { props: { part: makePart() } });
-    const button = container.querySelector('button');
-    expect(button?.getAttribute('aria-expanded')).toBe('false');
+    const button = container.querySelector('summary');
+    expect(button?.closest('details')?.open).toBe(false);
 
     button && fireEvent.click(button);
     flushSync();
 
-    expect(button?.getAttribute('aria-expanded')).toBe('true');
+    expect(button?.closest('details')?.open).toBe(true);
     expect(container.textContent).toContain('This is my extended reasoning about the problem.');
   });
 });
@@ -148,8 +148,8 @@ describe('ReasoningPart — expanded state', () => {
     const { container } = render(ReasoningPart, {
       props: { part: makePart(), expanded: true },
     });
-    const button = container.querySelector('button');
-    expect(button?.getAttribute('aria-expanded')).toBe('true');
+    const button = container.querySelector('summary');
+    expect(button?.closest('details')?.open).toBe(true);
   });
 
   test('data-cinder-expanded is present when expanded', () => {
@@ -224,25 +224,25 @@ describe('ReasoningPart — streaming state', () => {
     const { container, rerender } = render(ReasoningPart, {
       props: { part: makePart({ streaming: true }) },
     });
-    const button = container.querySelector('button');
-    expect(button?.getAttribute('aria-expanded')).toBe('true');
+    const button = container.querySelector('summary');
+    expect(button?.closest('details')?.open).toBe(true);
     expect(container.textContent).toContain('This is my extended reasoning about the problem.');
 
     rerender({ part: makePart({ streaming: false }) });
     flushSync();
-    expect(button?.getAttribute('aria-expanded')).toBe('false');
+    expect(button?.closest('details')?.open).toBe(false);
 
     rerender({ part: makePart({ streaming: false }), expanded: true });
     flushSync();
-    expect(button?.getAttribute('aria-expanded')).toBe('true');
+    expect(button?.closest('details')?.open).toBe(true);
   });
 
   test('toggle button is disabled when streaming', () => {
     const { container } = render(ReasoningPart, {
       props: { part: makePart({ streaming: true }) },
     });
-    const button = container.querySelector('button');
-    expect(button?.disabled).toBe(true);
+    const button = container.querySelector('summary');
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
   });
 
   test('clicking disabled toggle does not fire onToggle', () => {
@@ -250,7 +250,7 @@ describe('ReasoningPart — streaming state', () => {
     const { container } = render(ReasoningPart, {
       props: { part: makePart({ streaming: true }), onToggle },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('summary');
     button && fireEvent.click(button);
     flushSync();
     expect(onToggle).toHaveBeenCalledTimes(0);
@@ -284,7 +284,7 @@ describe('ReasoningPart — streaming state', () => {
     const { container } = render(ReasoningPart, {
       props: { part: makePart({ streaming: false }), expanded: true },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('summary');
     const contentId = button?.getAttribute('aria-controls');
     const contentEl = contentId ? container.querySelector(`#${contentId}`) : null;
     expect(contentEl?.getAttribute('aria-live')).toBeNull();
@@ -295,7 +295,7 @@ describe('ReasoningPart — streaming state', () => {
       props: { part: makePart({ streaming: true }) },
     });
     expect(container.querySelector('.chat-entry-frame__busy')).toBeNull();
-    expect(container.querySelector('button')?.getAttribute('aria-label')).toContain('0s');
+    expect(container.querySelector('summary')?.getAttribute('aria-label')).toContain('0s');
   });
 
   test('leading whitespace is trimmed from the reasoning body', () => {
@@ -319,12 +319,12 @@ describe('ReasoningPart — stable DOM under content updates', () => {
     const { container, rerender } = render(ReasoningPart, {
       props: { part: makePart({ content: 'first token', streaming: true }) },
     });
-    const button1 = container.querySelector('button');
+    const button1 = container.querySelector('summary');
 
     rerender({ part: makePart({ content: 'first token second', streaming: true }) });
     flushSync();
 
-    const button2 = container.querySelector('button');
+    const button2 = container.querySelector('summary');
     // Same DOM node — no remount
     expect(button1).toBe(button2);
   });

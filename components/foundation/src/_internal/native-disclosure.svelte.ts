@@ -1,0 +1,75 @@
+/**
+ * Keeps a native `<details>` and a component's open state in step (COR-3463).
+ *
+ * A server-rendered page can be opened and closed before any script arrives, so hydration must not
+ * write the served state back over what a person did. The template therefore writes `open` only on
+ * the server, with a marker holding the served value; in the browser the attachment below owns the
+ * `open` property. When the marker and the element disagree, a person toggled it, and the component
+ * takes their value.
+ */
+
+import { BROWSER } from 'esm-env';
+import { untrack } from 'svelte';
+
+const SERVED_OPEN = 'data-cinder-server-open';
+
+/** The attributes only server HTML carries. Spread them onto the `<details>`. */
+export function servedDisclosureAttributes(open: boolean): Record<string, unknown> {
+  return BROWSER ? {} : { open, [SERVED_OPEN]: String(open) };
+}
+
+/**
+ * The `data-cinder-expanded` value. Server HTML never carries it: nothing would keep it current on a
+ * page that does not hydrate, so CSS reads the element's own `open` there.
+ */
+export function hydratedExpandedAttribute(open: boolean): '' | undefined {
+  return BROWSER && open ? '' : undefined;
+}
+
+export type NativeDisclosureOptions = {
+  /** Whether the component's state says the disclosure is open. */
+  open: () => boolean;
+  /** Called when the browser opened or closed the element without the component asking. */
+  onBrowserToggle: (open: boolean) => void;
+  /** A disabled disclosure takes no toggle from the browser. */
+  disabled?: () => boolean;
+  /** Holds the element open while the component is still drawing an exit animation. */
+  holdOpen?: () => boolean;
+};
+
+/** An attachment for the `<details>` element. */
+export function nativeDisclosure(options: NativeDisclosureOptions) {
+  return (element: HTMLDetailsElement): (() => void) => {
+    /** The element's state as this attachment last saw or wrote it. */
+    let known = element.open;
+
+    function takeFromBrowser(next: boolean): void {
+      if (next === options.open()) return;
+      if (options.disabled?.() === true) {
+        known = options.open();
+        element.open = known;
+        return;
+      }
+      options.onBrowserToggle(next);
+    }
+
+    const served = element.getAttribute(SERVED_OPEN);
+    element.removeAttribute(SERVED_OPEN);
+    if (served !== null && served !== String(known)) untrack(() => takeFromBrowser(known));
+
+    const onToggle = (): void => {
+      if (element.open === known) return;
+      known = element.open;
+      takeFromBrowser(known);
+    };
+    element.addEventListener('toggle', onToggle);
+
+    $effect(() => {
+      // Recorded before the write, so the toggle the write causes is recognised as our own.
+      known = options.open() || options.holdOpen?.() === true;
+      element.open = known;
+    });
+
+    return () => element.removeEventListener('toggle', onToggle);
+  };
+}

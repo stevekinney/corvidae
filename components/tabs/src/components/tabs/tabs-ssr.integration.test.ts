@@ -46,17 +46,17 @@ const [selectedFirstHtml, selectedMiddleHtml, selectedLastHtml, selectedDisabled
   ]);
 
 function extractTabTag(html: string, value: string): string {
-  const match = html.match(new RegExp(`<button[^>]*data-cinder-value="${value}"[^>]*>`));
-  if (!match) throw new Error(`no tab button found for value "${value}"`);
+  const match = html.match(new RegExp(`<a [^>]*data-cinder-value="${value}"[^>]*>`));
+  if (!match) throw new Error(`no tab link found for value "${value}"`);
   return match[0];
 }
 
 function countTabStops(html: string): number {
-  return (html.match(/<button[^>]*tabindex="0"[^>]*>/g) ?? []).length;
+  return (html.match(/<a [^>]*tabindex="0"[^>]*>/g) ?? []).length;
 }
 
 describe('Tabs SSR contract', () => {
-  // Scoped to <button> tags only. The fixture also renders TabPanel, whose
+  // Scoped to tab <a> tags only. The fixture also renders TabPanel, whose
   // active panel <div> unconditionally carries tabindex="0"
   // (tab-panel.svelte, independent of roving-tabindex) — an ungated
   // /tabindex="0"/g match would inflate every count below by exactly one.
@@ -64,8 +64,8 @@ describe('Tabs SSR contract', () => {
     const html = selectedFirstHtml;
 
     expect(extractTabTag(html, 'a')).toContain('tabindex="0"');
-    expect(extractTabTag(html, 'b')).toContain('tabindex="-1"');
-    expect(extractTabTag(html, 'c')).toContain('tabindex="-1"');
+    expect(extractTabTag(html, 'b')).not.toContain('tabindex=');
+    expect(extractTabTag(html, 'c')).not.toContain('tabindex=');
     expect(countTabStops(html)).toBe(1);
   });
 
@@ -78,8 +78,8 @@ describe('Tabs SSR contract', () => {
     const html = selectedMiddleHtml;
 
     expect(extractTabTag(html, 'b')).toContain('tabindex="0"');
-    expect(extractTabTag(html, 'a')).toContain('tabindex="-1"');
-    expect(extractTabTag(html, 'c')).toContain('tabindex="-1"');
+    expect(extractTabTag(html, 'a')).not.toContain('tabindex=');
+    expect(extractTabTag(html, 'c')).not.toContain('tabindex=');
     expect(countTabStops(html)).toBe(1);
   });
 
@@ -87,8 +87,8 @@ describe('Tabs SSR contract', () => {
     const html = selectedLastHtml;
 
     expect(extractTabTag(html, 'c')).toContain('tabindex="0"');
-    expect(extractTabTag(html, 'a')).toContain('tabindex="-1"');
-    expect(extractTabTag(html, 'b')).toContain('tabindex="-1"');
+    expect(extractTabTag(html, 'a')).not.toContain('tabindex=');
+    expect(extractTabTag(html, 'b')).not.toContain('tabindex=');
     expect(countTabStops(html)).toBe(1);
   });
 
@@ -98,9 +98,9 @@ describe('Tabs SSR contract', () => {
     // resolve correctly, which a single top-down SSR pass cannot guarantee.
     const html = selectedDisabledHtml;
 
-    expect(extractTabTag(html, 'a')).toContain('tabindex="-1"');
-    expect(extractTabTag(html, 'b')).toContain('tabindex="-1"');
-    expect(extractTabTag(html, 'c')).toContain('tabindex="-1"');
+    expect(extractTabTag(html, 'a')).not.toContain('tabindex=');
+    expect(extractTabTag(html, 'b')).not.toContain('tabindex=');
+    expect(extractTabTag(html, 'c')).not.toContain('tabindex=');
     expect(countTabStops(html)).toBe(0);
   });
 
@@ -118,9 +118,9 @@ describe('Tabs SSR contract', () => {
   test('server-rendered HTML has no tab stop when no tab matches the selected value', () => {
     const html = noMatchHtml;
 
-    expect(extractTabTag(html, 'a')).toContain('tabindex="-1"');
-    expect(extractTabTag(html, 'b')).toContain('tabindex="-1"');
-    expect(extractTabTag(html, 'c')).toContain('tabindex="-1"');
+    expect(extractTabTag(html, 'a')).not.toContain('tabindex=');
+    expect(extractTabTag(html, 'b')).not.toContain('tabindex=');
+    expect(extractTabTag(html, 'c')).not.toContain('tabindex=');
     expect(countTabStops(html)).toBe(0);
   });
 });

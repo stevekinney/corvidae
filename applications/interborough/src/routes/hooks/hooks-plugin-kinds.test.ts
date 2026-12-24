@@ -570,7 +570,7 @@ describe('Send a test event on a saved plugin hook (COR-2183, reactions-2 matrix
       if (found === null) throw new Error('no delivery');
       return found;
     });
-    await fireEvent.click(item.querySelector<HTMLButtonElement>('button[aria-expanded]')!);
+    await fireEvent.click(item.querySelector('summary')!);
     const payload = await within(item).findByTestId('hook-delivery-payload');
     expect(payload.textContent).toBe(HOOKS_COPY.editor.deliveries.noPayloadTest);
     expect(payload.textContent).not.toContain('sent no payload');
@@ -596,7 +596,7 @@ describe('Send a test event on a saved plugin hook (COR-2183, reactions-2 matrix
       if (found === null) throw new Error('no delivery');
       return found;
     });
-    await fireEvent.click(item.querySelector<HTMLButtonElement>('button[aria-expanded]')!);
+    await fireEvent.click(item.querySelector('summary')!);
 
     const facts = await within(item).findByTestId('hook-delivery-facts');
     const facts_copy = HOOKS_COPY.editor.deliveries.facts;
@@ -626,7 +626,7 @@ describe('Send a test event on a saved plugin hook (COR-2183, reactions-2 matrix
       if (found === null) throw new Error('no delivery');
       return found;
     });
-    await fireEvent.click(item.querySelector<HTMLButtonElement>('button[aria-expanded]')!);
+    await fireEvent.click(item.querySelector('summary')!);
 
     const facts = await within(item).findByTestId('hook-delivery-facts');
     expect(facts.textContent).not.toContain(HOOKS_COPY.editor.deliveries.facts.made);

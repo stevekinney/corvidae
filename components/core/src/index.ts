@@ -1550,6 +1550,7 @@ export type {
   TableProps,
   TableSectionContext,
   TableSort,
+  TableSortLink,
   TableVerticalAlign,
 } from '@lostgradient/table/components/table/index.ts';
 

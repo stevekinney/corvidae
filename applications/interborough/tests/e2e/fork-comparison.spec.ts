@@ -23,7 +23,7 @@ async function forkFromTheLastCheckpoint(page: Page): Promise<string> {
   await page.goto(`/runs/${encodeURIComponent(FORK_COMPARISON_RUN_ID)}`);
   await openHowItRan(page);
   await page.getByRole('tab', { name: 'Events and logs' }).click();
-  await page.getByRole('button', { name: 'Checkpoints' }).click();
+  await page.locator('summary').filter({ hasText: 'Checkpoints' }).click();
   const checkpointList = page.locator('.weft-checkpoints-tab__list');
   await expect(checkpointList).toBeVisible();
   await checkpointList.locator('.weft-checkpoints-tab__row').first().click();
@@ -75,8 +75,8 @@ test('a fork is compared with its source after the page is loaded again, down to
   await expect(comparison).toBeVisible();
 
   // The step before the fork point is shared, and collapsed.
-  const shared = comparison.getByRole('button', { name: '1 step the same as the source' });
-  await expect(shared).toHaveAttribute('aria-expanded', 'false');
+  const shared = comparison.locator('summary').filter({ hasText: '1 step the same as the source' });
+  await expect(shared.locator('..')).toHaveJSProperty('open', false);
   await expect(comparison.locator('[data-shared-step]')).toHaveCount(0);
 
   // The step the fork ran again differs; open it and read the changed ticket.
