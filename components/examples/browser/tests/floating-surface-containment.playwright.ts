@@ -89,6 +89,22 @@ test.describe('floating surfaces escape component containment', () => {
     expect(painted).toBe(true);
   });
 
+  test('MultiSelect sheet docks to the bottom edge on a phone', async ({ page }) => {
+    // The popover's own rules once took the sheet's edges and left it at the top (COR-3460).
+    await resizeAndSettle(page, { width: 390, height: 844 });
+    await openFixture(page, 'multi-select');
+
+    await page.getByRole('button', { name: 'Fruits' }).first().click();
+    const panel = page.locator('.cinder-multi-select__panel[data-cinder-sheet="docked"]').first();
+    await expect(panel).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = (await panel.boundingBox())!;
+        return [box.x, box.y + box.height, box.width].map((edge) => Math.round(edge));
+      })
+      .toEqual([0, 844, 390]);
+  });
+
   test('NavigationBar mobile panel portals outside the bar surface', async ({ page }) => {
     await resizeAndSettle(page, { width: 390, height: 844 });
     await openFixture(page, 'navigation-bar');

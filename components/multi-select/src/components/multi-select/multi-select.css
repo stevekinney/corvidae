@@ -280,7 +280,8 @@
     display: none;
   }
 
-  .cinder-multi-select__panel[popover] {
+  /* Not the docked sheet, whose edges and scrolling the floating surface owns. */
+  .cinder-multi-select__panel[popover]:not([data-cinder-sheet='docked']) {
     inset: auto;
     overflow: visible;
   }
