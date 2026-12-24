@@ -1,7 +1,7 @@
 {
   "issue": "COR-3490",
   "branch": "steve/cinder-control-options",
-  "checkedAt": "b4eb26563c51c1e59efd883360be819670e7932d",
+  "checkedAt": "e47505e91f425bbcf5d1730e66229c350daf11de",
   "status": "READY",
   "criteria": [
     {
@@ -23,6 +23,11 @@
       "id": "AC4",
       "status": "met-on-branch",
       "evidence": "knob-focus-ring.playwright.ts covers AC1 and AC3; the AC1 case failed with the old stylesheet and the forced-colors case passed, as expected"
+    },
+    {
+      "id": "DESIGN",
+      "status": "met-on-branch",
+      "evidence": "design review of pull request 1981: the focus ring is clear, dark captures are dark; captures from a Sprite at 5bdb1064fd with a pale token accent"
     }
   ]
 }

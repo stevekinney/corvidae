@@ -1,7 +1,7 @@
 {
   "issue": "COR-3494",
   "branch": "steve/cinder-control-options",
-  "checkedAt": "b4eb26563c51c1e59efd883360be819670e7932d",
+  "checkedAt": "e47505e91f425bbcf5d1730e66229c350daf11de",
   "status": "READY",
   "criteria": [
     {
@@ -33,6 +33,11 @@
       "id": "AC6",
       "status": "met-on-branch",
       "evidence": "Knob README, Icons, and examples/icons.example.svelte, read"
+    },
+    {
+      "id": "DESIGN",
+      "status": "met-on-branch",
+      "evidence": "design review of pull request 1981, icon knob captures from a Sprite at 5bdb1064fd: nothing blocking; the value arc and disabled arc notes match main and are tracked in the coordinator's grouped issue"
     }
   ]
 }

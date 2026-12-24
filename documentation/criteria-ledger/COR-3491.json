@@ -1,7 +1,7 @@
 {
   "issue": "COR-3491",
   "branch": "steve/cinder-control-options",
-  "checkedAt": "b4eb26563c51c1e59efd883360be819670e7932d",
+  "checkedAt": "e47505e91f425bbcf5d1730e66229c350daf11de",
   "status": "READY",
   "criteria": [
     {
@@ -43,6 +43,11 @@
       "id": "AC8",
       "status": "met-on-branch",
       "evidence": "ColorSwatchPicker README and examples/theme-picker.example.svelte, read"
+    },
+    {
+      "id": "DESIGN",
+      "status": "met-on-branch",
+      "evidence": "design review of pull request 1981: two-tone swatches read as one control; its one finding, the gray tick at xs, is addressed by dropping the disc padding at xs, checked in a light and a dark 320 capture of the new stylesheet"
     }
   ]
 }
