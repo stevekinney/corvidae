@@ -72,7 +72,7 @@ export async function readableRefusal(
 }
 
 /**
- * COR-3319 — when one chat's run last changed,as the chat reads it. A run's record is written on the
+ * COR-3319 — when one chat's run last changed, as the chat reads it. A run's record is written on the
  * runtime's clock and its messages on the display clock, so a chat that counts an interrupted call
  * from its message to its run's end would subtract one clock from the other. The end is put on the
  * display clock for that read alone: the record, the listing's order, filters and page tokens, and

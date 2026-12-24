@@ -88,7 +88,7 @@ async function refusedSchedule(workspace: Workspace) {
   return { runId, answers: await readsOf(workspace, runId) };
 }
 
-/** Edits the schedule to fire at once,and answers the run the clock starts for it. */
+/** Edits the schedule to fire at once, and answers the run the clock starts for it. */
 async function fireAs(workspace: Workspace, actor: string, scheduleId: string): Promise<string> {
   await bureau(workspace, actor, 'bureau.schedules.update', {
     scheduleId,
