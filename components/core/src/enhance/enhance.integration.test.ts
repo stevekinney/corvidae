@@ -218,7 +218,7 @@ describe('enhance', () => {
     await waitUntil(() => written.length === 1);
 
     expect(written[0]?.text).toBe(
-      ['| Name | Role |', '| --- | --- |', '| Ada | Author \\| editor |', '| Grace <3 |  |'].join(
+      ['| Name | Role |', '| --- | --- |', '| Ada | Author \\| editor |', '| Grace \\<3 |  |'].join(
         '\n',
       ),
     );
