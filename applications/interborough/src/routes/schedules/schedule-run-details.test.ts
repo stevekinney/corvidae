@@ -143,9 +143,9 @@ describe('runDetailLine', () => {
   test('says how a run that is going started and where it is', () => {
     expect(
       runDetailLine({ manual: true, currentStep: 'Collecting merged changes' }, 'running'),
-    ).toBe('Started with Run now. Collecting merged changes');
+    ).toBe('Started with Run now. Current step: Collecting merged changes');
     expect(runDetailLine({ manual: false, currentStep: 'Collecting' }, 'running')).toBe(
-      'Collecting',
+      'Current step: Collecting',
     );
   });
 

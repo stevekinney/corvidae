@@ -75,7 +75,7 @@ export async function fetchRunDetail(
 
 /**
  * The second line of a run's row: how it started and where it is or where it stopped, each a
- * sentence ("Started with Run now. Collecting merged changes", "Failed at step 2: GitHub didn't
+ * sentence ("Started with Run now. Current step: Collect merged changes", "Failed at step 2: GitHub didn't
  * answer"). A run that went as the cadence says and finished well has nothing to add.
  */
 export function runDetailLine(
@@ -85,7 +85,9 @@ export function runDetailLine(
   if (detail === undefined) return undefined;
   const parts: string[] = [];
   if (detail.manual) parts.push(SCHEDULE_COPY.detail.runs.startedWith(SCHEDULE_COPY.detail.runNow));
-  if (status === 'running' && detail.currentStep !== undefined) parts.push(detail.currentStep);
+  if (status === 'running' && detail.currentStep !== undefined) {
+    parts.push(SCHEDULE_COPY.detail.runs.currentStep(detail.currentStep));
+  }
   if (status === 'failed') {
     const failure = [
       ...(detail.failedStep === undefined

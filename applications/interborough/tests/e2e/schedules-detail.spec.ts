@@ -1140,7 +1140,7 @@ for (const width of WIDTHS) {
     const going = list.locator('li[data-cinder-kind="run"]').first();
     await expect(going).toContainText('Running');
     await expect(going).toContainText('Mon Nov 2, 10:45\u00a0AM');
-    await expect(going).toContainText('Started with Run now. Collect merged changes');
+    await expect(going).toContainText('Started with Run now. Current step: Collect merged changes');
     await expect(going).toContainText('38 s so far');
     await expect(list.locator('li[data-cinder-kind="run"]').last()).toContainText('Failed');
 
