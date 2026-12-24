@@ -19,6 +19,9 @@ export type LandingDocumentData = SidebarData & {
   liveReload: boolean;
 };
 
+/** The typography page, whose content is all in its component. */
+export type TypographyDocumentData = SidebarData & { liveReload: boolean };
+
 /** A page written in Markdown: its hero's title and lede, and its rendered prose. */
 export type ProseContent = {
   /** The page's address, which marks its own link in the navigation as current. */
@@ -86,6 +89,7 @@ export type DocumentServices = {
   loadLanding: () => Promise<LandingDocumentData>;
   loadGuide: () => Promise<ProseDocumentData>;
   loadMcpServer: () => Promise<ProseDocumentData>;
+  loadTypography: () => Promise<TypographyDocumentData>;
   /** Every component with a page, for the sitemap. */
   documentedComponents: () => Promise<string[]>;
 };
