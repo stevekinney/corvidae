@@ -146,7 +146,7 @@ export async function openHowItRan(page: Page): Promise<Locator> {
   const section = page.locator('[data-section="how-it-ran"]');
   const trigger = section
     .locator('summary')
-    .filter({ hasText: /^How it ran/ })
+    .filter({ hasText: /^\s*How it ran/ })
     .first();
   await expect(trigger).toBeVisible();
   if (!(await trigger.locator('..').evaluate((node) => node.hasAttribute('open'))))

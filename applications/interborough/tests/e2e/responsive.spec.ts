@@ -526,7 +526,7 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   // The whole log is closed until asked for; open it so its lines are measured too.
   '/runs/:run (steps and logs)': async (page) => {
     const logs = page.locator('[data-section="logs"]');
-    await expand(logs.locator('summary').filter({ hasText: /^Logs/ }));
+    await expand(logs.locator('summary').filter({ hasText: /^\s*Logs/ }));
     await expect(logs.getByText('finished after the last step')).toBeVisible();
     await expect(logs.getByText(/vvvvvvvvvv/)).toBeVisible();
   },

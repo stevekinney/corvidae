@@ -131,7 +131,9 @@
   }
 
   .weft-tool-row :global(.weft-tool-row__more-trigger) {
-    inline-size: auto;
+    /* A flat Collapsible measures nothing as a flex item, and a `summary` fills its box, so the
+       trigger takes its own words' width or it has none. */
+    inline-size: fit-content;
     gap: var(--cinder-space-1);
     padding-block: 0;
     color: var(--cinder-text-muted);

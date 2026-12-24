@@ -183,7 +183,7 @@ test('each step shows the log lines placed under it, and the whole log is still 
 
   // The whole log, in the rail: every line the run logged, including the one logged after the last step.
   const logs = page.locator('[data-section="logs"]');
-  await logs.locator('summary').filter({ hasText: /^Logs/ }).click();
+  await logs.locator('summary').filter({ hasText: /^\s*Logs/ }).click();
   const lines = logs.getByRole('list', { name: 'Log lines' }).getByRole('listitem');
   await expect(lines).toHaveCount(4);
   await expect(logs.getByText('finished after the last step')).toBeVisible();
@@ -292,7 +292,7 @@ test('the steps, logs and related runs do not scroll sideways at 375, 768 and 12
     await page
       .locator('[data-section="logs"]')
       .locator('summary')
-      .filter({ hasText: /^Logs/ })
+      .filter({ hasText: /^\s*Logs/ })
       .click();
     await expect(
       page.locator('[data-section="logs"]').getByText('finished after the last step'),

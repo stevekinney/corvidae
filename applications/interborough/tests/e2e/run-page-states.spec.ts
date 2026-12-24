@@ -296,7 +296,7 @@ for (const width of WIDTHS) {
         await expect(
           how
             .locator('summary')
-            .filter({ hasText: /^How it ran/ })
+            .filter({ hasText: /^\s*How it ran/ })
             .first()
             .locator('..'),
         ).toHaveJSProperty('open', true);
@@ -317,7 +317,7 @@ for (const width of WIDTHS) {
     await rail
       .locator('[data-section="logs"]')
       .locator('summary')
-      .filter({ hasText: /^Logs/ })
+      .filter({ hasText: /^\s*Logs/ })
       .click();
     await captureForDesignReview(page, {
       route: '/runs/:run',
@@ -326,7 +326,7 @@ for (const width of WIDTHS) {
       ready: async () => {
         const logs = rail.locator('[data-section="logs"]');
         await expect(
-          logs.locator('summary').filter({ hasText: /^Logs/ }).locator('..'),
+          logs.locator('summary').filter({ hasText: /^\s*Logs/ }).locator('..'),
         ).toHaveJSProperty('open', true);
         await reveal(logs);
       },
@@ -795,7 +795,7 @@ for (const width of WIDTHS) {
       await expect(
         page
           .locator('summary')
-          .filter({ hasText: /^How it ran/ })
+          .filter({ hasText: /^\s*How it ran/ })
           .locator('..'),
       ).toHaveJSProperty('open', false);
       await captureForDesignReview(page, {

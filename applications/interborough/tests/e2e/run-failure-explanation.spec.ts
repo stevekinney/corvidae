@@ -160,7 +160,7 @@ for (const width of [1920, 375]) {
       await expect(
         details
           .locator('summary')
-          .filter({ hasText: /^How it ran/ })
+          .filter({ hasText: /^\s*How it ran/ })
           .locator('..'),
       ).toHaveJSProperty('open', true);
       await expectTabOpen(details, 'Steps');

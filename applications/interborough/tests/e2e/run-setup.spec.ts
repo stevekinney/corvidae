@@ -286,9 +286,10 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
     await expect(setup(page).getByLabel(/^Since/)).toHaveValue('2026-10-23');
     await expect(setup(page).getByLabel('Find a field')).toBeVisible();
     for (const group of ['Filters', 'Advanced']) {
-      await expect(
-        setup(page).getByRole('button', { name: new RegExp(`^${group}`) }),
-      ).toHaveAttribute('aria-expanded', 'false');
+      const trigger = setup(page)
+        .locator('summary')
+        .filter({ hasText: new RegExp(`^\\s*${group}`) });
+      await expect(trigger.locator('..')).toHaveJSProperty('open', false);
     }
     await expect(footer(page).getByTestId('run-setup-summary')).toHaveText(
       'Runs once, right away, on main since Oct 23.',
