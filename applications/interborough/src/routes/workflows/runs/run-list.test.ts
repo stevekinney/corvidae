@@ -797,7 +797,7 @@ describe('the runs a schedule missed', () => {
     });
     expect(row.textContent).toContain('Daily summary');
     expect(row.textContent).toContain('Missed runs');
-    expect(row.textContent).toMatch(/Missed runs 2\s.*since Oct 30/s);
+    expect(row.textContent).toMatch(/Missed runs 2\s.*Since Oct 30/s);
     // It follows the window, leads its line two once with the status on a phone (`wrapMeta`), and
     // keeps the whole line as its tooltip (rows 05w, 05x).
     expect(row.getAttribute('data-cinder-phone-width')).toBe('viewport');

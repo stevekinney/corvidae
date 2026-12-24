@@ -112,7 +112,7 @@ export const TASK_COPY = {
       /** The title of a schedule with no name of its own. */
       untitled: 'A schedule',
       /** The row's time: since when, the count being in the status. */
-      sinceDay: (day: string): string => `since ${day}`,
+      sinceDay: (day: string): string => `Since ${day}`,
       /** The accessible name of the list of missed occurrences under the expanded row. */
       occurrencesLabel: 'Missed occurrences',
       viewSchedule: 'View schedule',

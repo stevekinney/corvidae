@@ -796,14 +796,16 @@
     /* On a phone the status moves to line two beside the kind and agent: "Waiting on you Chat".
        The status word (medium weight, the muted colour) and the line's text (regular weight, the
        subtle colour) are told apart by that step and a space, with no glyph between them: no
-       comma and no dot (COR-2449). The space follows only a status that drew something
-       (`:has(*)`), so a row whose status snippet drew nothing starts line two flush. */
+       comma and no dot (COR-2449). The space is the gap between two facts of a meta line, as in the
+       `--status-inline` form, so "Failed" and "4 steps" don't read as one phrase. It follows only a
+       status that drew something (`:has(*)`), so a row whose status snippet drew nothing starts
+       line two flush. */
     .cinder-stacked-list-item--lines:not(
         .cinder-stacked-list-item--band,
         [data-cinder-phone-width='viewport']
       ).cinder-stacked-list-item--status-leading:not(.cinder-stacked-list-item--no-line-two)
       .cinder-stacked-list-item__status:has(*) {
-      margin-inline-end: var(--cinder-space-1-5);
+      margin-inline-end: var(--cinder-space-3);
     }
   }
 
@@ -857,7 +859,7 @@
       .cinder-stacked-list-item--no-line-two
     )
     .cinder-stacked-list-item__status:has(*) {
-    margin-inline-end: var(--cinder-space-1-5);
+    margin-inline-end: var(--cinder-space-3);
   }
 
   /* The generic narrow rule predates lines, whose body wrapper is flattened into this grid. Keep a
@@ -958,7 +960,7 @@
 
   .cinder-stacked-list-item--lines[data-cinder-viewport-phone].cinder-stacked-list-item--status-line-two
     .cinder-stacked-list-item__status:has(*) {
-    margin-inline-end: var(--cinder-space-1-5);
+    margin-inline-end: var(--cinder-space-3);
   }
 
   /* ----------------------------------------

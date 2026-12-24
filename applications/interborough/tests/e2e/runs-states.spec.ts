@@ -230,7 +230,7 @@ async function expectCompactMissedRuns(
   await expect(lineTwo).toBeVisible();
   await expect(lineTwo).toHaveText(/^\s*Missed runs,?\s*4\s*Schedule\s+Assistant\s*$/);
   await expect(row.locator('.cinder-stacked-list-item__status-inline')).toHaveCount(1);
-  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('since Oct 30');
+  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('Since Oct 30');
   await expect(show).toBeVisible();
   await expect(show).toBeEnabled();
   expect(read.fragmentCount).toBeGreaterThanOrEqual(1);
