@@ -40,6 +40,22 @@ describe('accept', () => {
     expect(socket.closedWith).toBe(1008);
   });
 
+  it.each([
+    ['https://feed.test', 'http://feed.test', false],
+    ['https://feed.test', 'https://feed.test', true],
+    // A proxy that ends TLS hands the host a plain request for a secure page.
+    ['http://feed.test', 'https://feed.test', true],
+    ['http://feed.test', 'http://feed.test', true],
+  ])('answers a request at %s from a page at %s with %p', async (url, origin, accepted) => {
+    const live = createTestLiveFeed();
+    live.sessions.set('a', { allowed: true, scopes: [] });
+    const request = new Request(`${url}/live`, { headers: { upgrade: 'websocket', origin } });
+
+    expect(await live.feed.accept(request, createTestSocket(), { session: { id: 'a' } })).toBe(
+      accepted,
+    );
+  });
+
   it('refuses another origin, reserved tags and more than nine tags', async () => {
     const live = createTestLiveFeed();
     const socket = createTestSocket();

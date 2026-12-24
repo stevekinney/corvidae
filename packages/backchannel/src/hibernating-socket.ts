@@ -78,12 +78,19 @@ export function assertApplicationTags(tags: readonly string[]): void {
   tags.forEach(assertApplicationTag);
 }
 
-/** Whether a page of this origin may open a socket here. A request with no `Origin` is not a page. */
+/**
+ * Whether a page of this origin may open a socket here. A request with no `Origin` is not a page.
+ * A page on the same host is refused only when it is less secure than the request: a proxy that
+ * ends TLS hands on a plain request for a secure page.
+ */
 export function originAllowed(request: Request, allowed: readonly string[]): boolean {
   const origin = request.headers.get('origin');
   if (origin === null || allowed.includes(origin)) return true;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    const page = new URL(origin);
+    const target = new URL(request.url);
+    const downgraded = page.protocol === 'http:' && ['https:', 'wss:'].includes(target.protocol);
+    return page.host === target.host && !downgraded;
   } catch {
     return false;
   }
