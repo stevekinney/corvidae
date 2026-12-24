@@ -343,9 +343,16 @@ const captureStates = async (page: Page, theme: string, pointer: 'mouse' | 'touc
   const table = page.locator('button[data-cinder-enhance="table"]');
   await table.click();
   await expect(table.locator('xpath=following-sibling::*[1]')).toHaveText('Copied');
-  await page
-    .locator('.cinder-table-copy')
-    .screenshot({ path: join(images, `table-copied-${pointer}-${theme}.png`) });
+  // The bar with the head of its table, so the check can be read against it.
+  const clip = await page.locator('.cinder-table-copy').evaluate((bar) => {
+    const box = bar.getBoundingClientRect();
+    return { x: box.x + window.scrollX, y: box.y + window.scrollY, width: box.width, height: 160 };
+  });
+  await page.screenshot({
+    path: join(images, `table-copied-${pointer}-${theme}.png`),
+    clip,
+    fullPage: true,
+  });
 };
 
 for (const theme of ['light', 'dark'] as const) {
