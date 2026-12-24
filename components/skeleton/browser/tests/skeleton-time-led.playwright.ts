@@ -4,9 +4,12 @@ import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-
 
 // COR-3558 AC3: a time-led placeholder's bars stand where the loaded row's text stands.
 
+type Part = 'window' | 'name' | 'trailing' | 'subtitle';
+type Row = { height: number } & Record<Part, { left: number; right: number }>;
+
 /** Where a row's parts start and end, from the row's own corner. */
-function measure(rows: Locator, parts: Record<string, string>) {
-  return rows.evaluateAll((elements, selectors) => {
+function measure(rows: Locator, parts: Record<Part, string>): Promise<Row[]> {
+  return rows.evaluateAll((elements, selectors: Record<string, string>) => {
     return elements.map((row) => {
       const origin = row.getBoundingClientRect();
       const boxes = Object.fromEntries(
@@ -17,7 +20,7 @@ function measure(rows: Locator, parts: Record<string, string>) {
           return [name, { left: box.left - origin.left, right: box.right - origin.left }];
         }),
       );
-      return { height: origin.height, ...boxes };
+      return { height: origin.height, ...boxes } as Row;
     });
   }, parts);
 }
@@ -47,10 +50,10 @@ for (const width of [350, 720] as const) {
     expect(placeholder).toHaveLength(2);
     for (const [index, row] of placeholder.entries()) {
       const real = loaded[index]!;
-      expect(row.name!.left).toBeCloseTo(real.name!.left, 0);
-      expect(row.subtitle!.left).toBeCloseTo(real.subtitle!.left, 0);
-      expect(row.window!.right).toBeCloseTo(real.window!.right, 0);
-      expect(row.trailing!.right).toBeCloseTo(real.trailing!.right, 0);
+      expect(row.name.left).toBeCloseTo(real.name.left, 0);
+      expect(row.subtitle.left).toBeCloseTo(real.subtitle.left, 0);
+      expect(row.window.right).toBeCloseTo(real.window.right, 0);
+      expect(row.trailing.right).toBeCloseTo(real.trailing.right, 0);
       expect(Math.abs(row.height - real.height)).toBeLessThanOrEqual(1);
     }
   });
