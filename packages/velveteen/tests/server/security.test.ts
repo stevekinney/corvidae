@@ -626,6 +626,13 @@ test("accepts exactly an HTTPS origin or an HTTP loopback origin", async () => {
     );
     expect(failure, value).toThrow("publicOrigin");
   }
+  // A caller without types can leave it out.
+  const omitted = await throwingRejectionOf(
+    createApplication(
+      writable({ publicOrigin: undefined as unknown as string }),
+    ),
+  );
+  expect(omitted).toThrow("publicOrigin must be exactly");
 });
 
 test("serves a request that differs only by scheme as the public origin", async () => {

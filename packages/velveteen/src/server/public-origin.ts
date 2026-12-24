@@ -13,7 +13,8 @@ const loopback = (hostname: string) =>
 export function assertPublicOrigin(value: string): void {
   const url = URL.canParse(value) ? new URL(value) : undefined;
   if (
-    url?.origin !== value ||
+    url === undefined ||
+    url.origin !== value ||
     !(
       url.protocol === "https:" ||
       (url.protocol === "http:" && loopback(url.hostname))

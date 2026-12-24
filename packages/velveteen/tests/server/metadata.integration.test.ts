@@ -142,6 +142,7 @@ describe("metadata in a production build", () => {
   test("names the entry whose last-modified date is invalid", async () => {
     const errors: unknown[] = [];
     const reporting = await createApplication({
+      publicOrigin: "http://localhost",
       generation,
       hooks: {
         handleError: ({ error }) => {
