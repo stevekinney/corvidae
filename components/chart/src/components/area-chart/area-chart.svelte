@@ -183,6 +183,9 @@
     interaction.clearStaleTargets(loading, model.empty, model.targets);
   });
 
+  const sliderDrawn = $derived(scrubbing && !loading && !model.empty && scrub.positions.length > 0);
+  $effect(() => scrub.settle(sliderDrawn));
+
   function rememberKeyboardFocusModality(event: KeyboardEvent): void {
     if (
       event.key === 'Tab' ||
@@ -323,7 +326,7 @@
               transform="rotate(-90)">{yAxis.label}</text
             >
           {/if}
-          {#each model.xTicks as tick, tickIndex (tick.label)}
+          {#each model.xTicks as tick, tickIndex (tick.key)}
             <text
               class="cinder-area-chart__tick-label"
               x={tick.x}
@@ -544,7 +547,7 @@
       <ChartTooltip
         id={`${rootId}-tooltip`}
         target={scrubbing ? undefined : interaction.activeTarget}
-        readout={scrubbing ? scrub.readout : undefined}
+        readout={sliderDrawn ? scrub.readout : undefined}
         geometry={model.geometry}
         targets={model.targets}
         content={tooltip}

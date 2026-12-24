@@ -274,13 +274,16 @@ function buildXAxisTicks(
   const safeTickCount = Math.max(1, Math.min(tickCount, sortedXValues.length));
   if (safeTickCount >= sortedXValues.length) {
     return sortedXValues.map((value, index) => ({
+      key: value.key,
       label: formatXValue(value, xAxis, { index }),
       x: scaleX(value),
     }));
   }
   if (safeTickCount === 1) {
     const value = sortedXValues[0];
-    return value ? [{ label: formatXValue(value, xAxis, { index: 0 }), x: scaleX(value) }] : [];
+    if (!value) return [];
+    const label = formatXValue(value, xAxis, { index: 0 });
+    return [{ key: value.key, label, x: scaleX(value) }];
   }
   // Sample evenly across the sorted x values.
   const step = (sortedXValues.length - 1) / (safeTickCount - 1);
@@ -290,6 +293,7 @@ function buildXAxisTicks(
     const value = sortedXValues[sourceIndex];
     if (!value) continue;
     ticks.push({
+      key: value.key,
       label: formatXValue(value, xAxis, { index: sourceIndex }),
       x: scaleX(value),
     });

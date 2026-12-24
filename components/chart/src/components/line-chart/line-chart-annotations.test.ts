@@ -51,6 +51,64 @@ const numericSeries = [
   },
 ];
 
+for (const [name, Chart] of [
+  ['LineChart', LineChart],
+  ['AreaChart', AreaChart],
+] as const) {
+  describe(`${name} repeated text`, () => {
+    test('renders when a format gives several x ticks one label', () => {
+      const years = [
+        {
+          id: 'spend',
+          label: 'Spend',
+          data: [2024, 2025].map((x) => ({ x, y: x - 2000 })),
+        },
+      ];
+      const { container } = render(Chart, {
+        label: 'Years',
+        series: years,
+        xAxis: {
+          minimum: 2024,
+          maximum: 2025,
+          format: (value) => Number(value).toFixed(0),
+        },
+      });
+
+      const labels = [...container.querySelectorAll(`text[text-anchor]`)].map(
+        (text) => text.textContent,
+      );
+      expect(labels.filter((label) => label === '2024').length).toBeGreaterThan(1);
+    });
+
+    test('renders when every formatted label and caller label is the same', () => {
+      const same = ['first', 'second'].map((id) => ({
+        id,
+        label: 'Same',
+        data: [1, 2, 3].map((x) => ({ x, y: x })),
+      }));
+      const { container } = render(Chart, {
+        label: 'Repeated',
+        series: same,
+        xAxis: { format: () => 'x' },
+        yAxis: { format: () => 'y' },
+        referenceLines: [
+          { axis: 'y', value: 2, label: 'Same', lineStyle: 'solid' },
+          { axis: 'y', value: 2, label: 'Same', lineStyle: 'solid' },
+        ],
+        markers: [
+          { seriesId: 'first', x: 2, label: 'Same' },
+          { seriesId: 'first', x: 2, label: 'Same' },
+        ],
+        ...(name === 'LineChart' ? { endLabelsVisible: true } : {}),
+      });
+
+      expect(container.querySelectorAll('.cinder-chart-annotations__reference-line')).toHaveLength(
+        2,
+      );
+    });
+  });
+}
+
 const tableText = (container: HTMLElement) =>
   [...container.querySelectorAll('tbody tr')].map((row) =>
     [...row.children].map((cell) => cell.textContent?.trim()),

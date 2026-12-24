@@ -282,6 +282,73 @@ for (const [name, Chart] of [
       expect(bound()).toBe('M7');
     });
 
+    const readers = {
+      pointer: (container: HTMLElement) => pointAt(container, 2),
+      keyboard: async (container: HTMLElement) => {
+        await fireEvent.focus(slider(container));
+        await fireEvent.keyDown(slider(container), { key: 'ArrowRight' });
+      },
+    };
+
+    for (const [state, change] of [
+      ['loading', { loading: true }],
+      ['empty', { series: [] as typeof series }],
+      ['every series hidden', { hiddenSeriesIds: ['Alpha', 'Beta', 'Gamma'] as string[] }],
+      ['point mode', { interactionMode: 'point' as const }],
+    ] as const) {
+      for (const [reader, read] of Object.entries(readers)) {
+        test(`drops the ${reader} readout for ${state}, and does not bring it back`, async () => {
+          const shown = { ...props, loading: false, hiddenSeriesIds: [] };
+          const { container, rerender } = render(Chart, shown);
+          await read(container);
+          expect(rows()).toHaveLength(3);
+
+          await rerender({ ...shown, ...change });
+          expect(rows()).toEqual([]);
+
+          await rerender(shown);
+          expect(rows()).toEqual([]);
+        });
+      }
+    }
+
+    const without = (index: number) =>
+      series.map((item) => ({ ...item, data: item.data.filter((_, at) => at !== index) }));
+
+    test('forgets a pointed x that leaves the data, also once it returns', async () => {
+      const { container, rerender } = render(Chart, props);
+      await readers.pointer(container);
+
+      await rerender({ ...props, series: without(2) });
+      expect(rows()).toEqual([]);
+
+      await rerender(props);
+      expect(rows()).toEqual([]);
+    });
+
+    test('a focused slider whose x leaves the data reads the first x, and stays there', async () => {
+      const { container, rerender } = render(Chart, props);
+      await readers.keyboard(container);
+
+      await rerender({ ...props, series: without(1) });
+      expect(rows()).toEqual(['Alpha: 0', 'Beta: 100', 'Gamma: 200']);
+
+      await rerender(props);
+      expect(rows()).toEqual(['Alpha: 0', 'Beta: 100', 'Gamma: 200']);
+    });
+
+    test('reads new values under an active cursor', async () => {
+      const { container, rerender } = render(Chart, props);
+      await readers.pointer(container);
+
+      const doubled = series.map((item) => ({
+        ...item,
+        data: item.data.map((point) => ({ ...point, y: point.y * 2 })),
+      }));
+      await rerender({ ...props, series: doubled });
+      expect(rows()).toEqual(['Alpha: 4', 'Beta: 204', 'Gamma: 404']);
+    });
+
     test('gives a tooltip snippet every series', async () => {
       const tooltip = createRawSnippet<[ChartScrubReadout]>((readout) => ({
         render: () =>

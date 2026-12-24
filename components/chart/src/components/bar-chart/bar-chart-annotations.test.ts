@@ -140,6 +140,19 @@ describe('BarChart value range', () => {
     );
   });
 
+  test('renders when every formatted label and caller label is the same', () => {
+    const line = { axis: 'y', value: 50, label: 'Same', lineStyle: 'solid' } as const;
+    const { container } = render(BarChart, {
+      ...base,
+      series: series.map((item) => ({ ...item, label: 'Same' })),
+      xAxis: { format: () => 'x' },
+      yAxis: { format: () => 'y' },
+      referenceLines: [line, line],
+    });
+
+    expect(lines(container)).toHaveLength(2);
+  });
+
   test('rejects a range on the category axis, naming it', () => {
     expect(() => render(BarChart, { ...base, xAxis: { minimum: 1 } })).toThrow(
       'rule=axis-range-on-category-axis axis=xAxis',

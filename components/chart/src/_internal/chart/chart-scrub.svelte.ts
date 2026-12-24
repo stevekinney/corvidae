@@ -141,6 +141,18 @@ export class ChartScrub {
     this.#reading = false;
   }
 
+  /**
+   * Drops what no longer applies, as `clearStaleTargets` does for point targets. A slider that is
+   * not drawn gets no pointer leave or blur, and an x the data lost must not return under a
+   * pointer that has moved on.
+   */
+  settle(drawn: boolean): void {
+    if (!drawn) this.leave();
+    else if (this.#cursorKey !== undefined && this.#indexOf(this.#cursorKey) < 0) {
+      this.#cursorKey = undefined;
+    }
+  }
+
   /** A selection set from outside moves the crosshair to it. */
   followSelection(): void {
     this.#cursorKey = undefined;

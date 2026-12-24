@@ -155,6 +155,8 @@ export type ChartAnnotations = {
  * numeric and date domains.
  */
 export type ChartXTick = {
+  /** Names the tick by its x value. A format can give several ticks one label. */
+  key: string;
   label: string;
   x: number;
 };
