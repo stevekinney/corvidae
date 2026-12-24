@@ -1,7 +1,7 @@
 {
   "issue": "COR-3472",
   "branch": "steve/cinder-chart-annotations",
-  "checkedAt": "44b84e061860f559ae3a937c9183b84aa05860cb",
+  "checkedAt": "72cf58bfde63e366cbb115c43decc9c65ae66d4c",
   "briefVersion": "1ab09266edd5",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "line-chart-annotations.test.ts checks the label layout, exit 0; the browser box overlap test passed in CI at 2073e643cf for end labels; its wider form at this head has not run"
+      "evidence": "line-chart-annotations.test.ts label layout and end labels of cut-off lines; chart-annotations.playwright.ts overlap checks, y ticks included, passed on a Sprite"
     },
     {
       "id": "AC4",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "11 existing examples compared with main: 7 differ only in Svelte hydration anchor comments, 0 differ once those are removed"
+      "evidence": "11 existing examples compared with main differ only in hydration anchor comments; 78 existing chart captures byte-identical to the merge base on a Sprite"
     },
     {
       "id": "AC9",
