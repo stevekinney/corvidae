@@ -22,19 +22,19 @@ afterEach(() => {
 });
 
 describe('Toggle — static rendering', () => {
-  test('button has type="button"', () => {
+  test('the switch is a native checkbox', () => {
     const { container } = render(Toggle, {
       props: { id: 't1', checked: false, label: 'Dark mode' },
     });
-    const button = container.querySelector('button');
-    expect(button?.getAttribute('type')).toBe('button');
+    const button = container.querySelector('input[role="switch"]');
+    expect(button?.getAttribute('type')).toBe('checkbox');
   });
 
   test('checked API button has role="switch"', () => {
     const { container } = render(Toggle, {
       props: { id: 't1b', checked: false, label: 'Dark mode' },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('input[role="switch"]');
     expect(button?.getAttribute('role')).toBe('switch');
   });
 
@@ -42,7 +42,7 @@ describe('Toggle — static rendering', () => {
     const { container } = render(Toggle, {
       props: { id: 't1c', checked: false, label: 'Dark mode' },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('input[role="switch"]');
     expect(button?.hasAttribute('aria-pressed')).toBe(false);
   });
 
@@ -50,16 +50,16 @@ describe('Toggle — static rendering', () => {
     const { container } = render(Toggle, {
       props: { id: 't2', checked: false, label: 'Dark mode' },
     });
-    const button = container.querySelector('button');
-    expect(button?.getAttribute('aria-checked')).toBe('false');
+    const button = container.querySelector('input[role="switch"]');
+    expect((button as HTMLInputElement).checked).toBe(false);
   });
 
   test('button has aria-checked="true" when checked=true', () => {
     const { container } = render(Toggle, {
       props: { id: 't3', checked: true, label: 'Dark mode' },
     });
-    const button = container.querySelector('button');
-    expect(button?.getAttribute('aria-checked')).toBe('true');
+    const button = container.querySelector('input[role="switch"]');
+    expect((button as HTMLInputElement).checked).toBe(true);
   });
 
   test('label prop becomes the accessible name of the switch (via the rendered label)', () => {
@@ -68,39 +68,40 @@ describe('Toggle — static rendering', () => {
     });
     // getByRole throws if the accessible name does not resolve, so reaching the
     // assertion already proves the name; assert on the element to avoid a vacuous check.
-    expect(screen.getByRole('switch', { name: 'Enable notifications' }).tagName).toBe('BUTTON');
+    expect(screen.getByRole('switch', { name: 'Enable notifications' }).tagName).toBe('INPUT');
   });
 
   test('switch is named via aria-labelledby pointing at the rendered label element, not aria-label', () => {
     const { container } = render(Toggle, {
       props: { id: 't4b', checked: false, label: 'Enable notifications' },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('input[role="switch"]');
     const label = container.querySelector('.cinder-toggle-field__label');
     expect(button?.hasAttribute('aria-label')).toBe(false);
     expect(label?.getAttribute('id')).toBe('t4b-label');
     expect(button?.getAttribute('aria-labelledby')).toBe('t4b-label');
   });
 
-  test('id prop is set on the button element', () => {
+  test('id prop is set on the input element', () => {
     const { container } = render(Toggle, {
       props: { id: 'my-toggle', checked: false, label: 'Toggle' },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('input[role="switch"]');
     expect(button?.getAttribute('id')).toBe('my-toggle');
   });
 
   test('root class is cinder-toggle', () => {
     const { container } = render(Toggle, { props: { id: 't5', checked: false, label: 'Toggle' } });
-    const button = container.querySelector('button');
-    expect(button?.classList.contains('cinder-toggle')).toBe(true);
+    const button = container.querySelector('input[role="switch"]');
+    expect(button?.parentElement?.classList.contains('cinder-toggle')).toBe(true);
   });
 
   test('custom class merges with cinder-toggle', () => {
     const { container } = render(Toggle, {
       props: { id: 't6', checked: false, label: 'Toggle', class: 'extra-class' },
     });
-    const classAttr = container.querySelector('button')?.getAttribute('class') ?? '';
+    const classAttr =
+      container.querySelector('input[role="switch"]')?.parentElement?.getAttribute('class') ?? '';
     expect(classAttr).toContain('cinder-toggle');
     expect(classAttr).toContain('extra-class');
   });
@@ -114,30 +115,30 @@ describe('Toggle — static rendering', () => {
 });
 
 describe('Toggle — disabled state', () => {
-  test('disabled button has disabled attribute', () => {
+  test('disabled switch has disabled attribute', () => {
     const { container } = render(Toggle, {
       props: { id: 't8', checked: false, label: 'Toggle', disabled: true },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('input[role="switch"]');
     expect(button?.hasAttribute('disabled')).toBe(true);
   });
 
-  test('disabled button does not have aria-disabled (native disabled is sufficient)', () => {
+  test('disabled switch does not have aria-disabled (native disabled is sufficient)', () => {
     const { container } = render(Toggle, {
       props: { id: 't9', checked: false, label: 'Toggle', disabled: true },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('input[role="switch"]');
     // The native `disabled` attribute is authoritative for <button>. Adding aria-disabled
     // alongside it causes double-announcement in some screen readers.
     expect(button?.hasAttribute('disabled')).toBe(true);
     expect(button?.hasAttribute('aria-disabled')).toBe(false);
   });
 
-  test('enabled button does not have aria-disabled', () => {
+  test('enabled switch does not have aria-disabled', () => {
     const { container } = render(Toggle, {
       props: { id: 't10', checked: false, label: 'Toggle', disabled: false },
     });
-    const button = container.querySelector('button');
+    const button = container.querySelector('input[role="switch"]');
     expect(button?.hasAttribute('aria-disabled')).toBe(false);
   });
 
@@ -145,10 +146,13 @@ describe('Toggle — disabled state', () => {
     const { container } = render(Toggle, {
       props: { id: 't11', checked: false, label: 'Toggle', disabled: true },
     });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
     // Disabled buttons do not fire click events in browsers; verify aria-checked unchanged.
     fireEvent.click(button);
-    expect(button.getAttribute('aria-checked')).toBe('false');
+    expect(button.checked).toBe(false);
   });
 });
 
@@ -166,7 +170,7 @@ describe('Toggle — value interception', () => {
 
     await fireEvent.click(toggle);
 
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect((toggle as HTMLInputElement).checked).toBe(false);
   });
 
   test('onCheckedChange is called once with the committed value on click', async () => {
@@ -174,7 +178,10 @@ describe('Toggle — value interception', () => {
     const { container } = render(Toggle, {
       props: { id: 'oncheckedchange-toggle', checked: false, label: 'Notify', onCheckedChange },
     });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
 
     await fireEvent.click(button);
 
@@ -184,48 +191,63 @@ describe('Toggle — value interception', () => {
 });
 
 describe('Toggle — interactive behaviour', () => {
-  test('click toggles aria-checked from false to true', async () => {
+  test('click toggles checked from false to true', async () => {
     const { container } = render(Toggle, { props: { id: 't12', checked: false, label: 'Toggle' } });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
     await fireEvent.click(button);
-    expect(button.getAttribute('aria-checked')).toBe('true');
+    expect(button.checked).toBe(true);
   });
 
-  test('second click toggles aria-checked back to false', async () => {
+  test('second click toggles checked back to false', async () => {
     const { container } = render(Toggle, { props: { id: 't13', checked: false, label: 'Toggle' } });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
     await fireEvent.click(button);
     await fireEvent.click(button);
-    expect(button.getAttribute('aria-checked')).toBe('false');
+    expect(button.checked).toBe(false);
   });
 
   test('data-cinder-checked attribute reflects checked state', async () => {
     const { container } = render(Toggle, { props: { id: 't14', checked: false, label: 'Toggle' } });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
-    expect(button.hasAttribute('data-cinder-checked')).toBe(false);
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
+    expect(button.parentElement!.hasAttribute('data-cinder-checked')).toBe(false);
     await fireEvent.click(button);
-    expect(button.getAttribute('data-cinder-checked')).toBe('');
+    expect(button.parentElement!.getAttribute('data-cinder-checked')).toBe('');
   });
 
   // Enter and Space are handled by native <button> behavior in real browsers. However,
   // happy-dom does not synthesize a click from keydown, so we cannot assert that
   // aria-checked changes here. Instead we verify that the keydown fires without throwing
   // and that the button carries the correct ARIA semantics for real browsers to act on.
-  test('Enter key fires without error; button has correct aria-checked and type', async () => {
+  test('Enter key fires without error; the switch keeps its state and type', async () => {
     const { container } = render(Toggle, { props: { id: 't15', checked: false, label: 'Toggle' } });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
-    expect(button.getAttribute('type')).toBe('button');
-    expect(button.getAttribute('aria-checked')).toBe('false');
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
+    expect(button.getAttribute('type')).toBe('checkbox');
+    expect(button.checked).toBe(false);
 
     // Should not throw.
     await fireEvent.keyDown(button, { key: 'Enter', code: 'Enter' });
   });
 
-  test('Space key fires without error; button has correct aria-checked and type', async () => {
+  test('Space key fires without error; the switch keeps its state and type', async () => {
     const { container } = render(Toggle, { props: { id: 't16', checked: false, label: 'Toggle' } });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
-    expect(button.getAttribute('type')).toBe('button');
-    expect(button.getAttribute('aria-checked')).toBe('false');
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
+    expect(button.getAttribute('type')).toBe('checkbox');
+    expect(button.checked).toBe(false);
 
     // Should not throw.
     await fireEvent.keyDown(button, { key: ' ', code: 'Space' });
@@ -252,7 +274,7 @@ describe('Toggle — stateText', () => {
     });
     expect(stateWord(container)?.textContent).toBe('Off');
     await fireEvent.click(screen.getByRole('switch'));
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true);
     expect(stateWord(container)?.textContent).toBe('On');
   });
 
@@ -286,7 +308,7 @@ describe('Toggle — stateText', () => {
       props: { id: 'st4', checked: false, label: 'Hook', stateText },
     });
     await fireEvent.click(requiredInstance(stateWord(container), HTMLElement));
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true);
     cleanup();
     const disabled = render(Toggle, {
       props: { id: 'st5', checked: false, label: 'Hook', stateText, disabled: true },
@@ -294,7 +316,7 @@ describe('Toggle — stateText', () => {
     const word = requiredInstance(stateWord(disabled.container), HTMLElement);
     expect(word.hasAttribute('data-disabled')).toBe(true);
     await fireEvent.click(word);
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
+    expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(false);
   });
 
   test('sits beside the switch in each layout', () => {
@@ -324,26 +346,32 @@ describe('Toggle — rendered label', () => {
     const { container } = render(Toggle, {
       props: { id: 't17', checked: false, label: 'Dark mode' },
     });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
     const label = requiredInstance(
       container.querySelector('.cinder-toggle-field__label'),
       HTMLElement,
     );
     await fireEvent.click(label);
-    expect(button.getAttribute('aria-checked')).toBe('true');
+    expect(button.checked).toBe(true);
   });
 
   test('clicking the label of a disabled toggle does not flip checked', async () => {
     const { container } = render(Toggle, {
       props: { id: 't18', checked: false, label: 'Dark mode', disabled: true },
     });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
     const label = requiredInstance(
       container.querySelector('.cinder-toggle-field__label'),
       HTMLElement,
     );
     await fireEvent.click(label);
-    expect(button.getAttribute('aria-checked')).toBe('false');
+    expect(button.checked).toBe(false);
   });
 
   test('disabled sets data-disabled on the label', () => {
@@ -364,11 +392,11 @@ describe('Toggle — rendered label', () => {
 });
 
 describe('Toggle — form participation', () => {
-  test('no hidden input is rendered when name is unset', () => {
+  test('the switch carries no name when name is unset', () => {
     const { container } = render(Toggle, {
       props: { id: 'tf1', checked: false, label: 'Notifications' },
     });
-    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')?.hasAttribute('name')).toBe(false);
   });
 
   test('hidden checkbox input appears when name is set', () => {
@@ -380,7 +408,7 @@ describe('Toggle — form participation', () => {
     expect(input?.getAttribute('name')).toBe('notifications');
   });
 
-  test('hidden input defaults its submitted value to "on"', () => {
+  test('the input defaults its submitted value to "on"', () => {
     // Form submission reads the input's `value` DOM *property*, which defaults to
     // the native checkbox default "on" when no explicit value is passed. We assert
     // the property (not the attribute) because that is exactly what FormData carries.
@@ -394,7 +422,7 @@ describe('Toggle — form participation', () => {
     expect(input.value).toBe('on');
   });
 
-  test('hidden input carries a custom value', () => {
+  test('the input carries a custom value', () => {
     const { container } = render(Toggle, {
       props: {
         id: 'tf4',
@@ -411,7 +439,7 @@ describe('Toggle — form participation', () => {
     expect(input.value).toBe('enabled');
   });
 
-  test('hidden input reflects checked=true', () => {
+  test('the input reflects checked=true', () => {
     const { container } = render(Toggle, {
       props: { id: 'tf5', checked: true, label: 'Notifications', name: 'notifications' },
     });
@@ -422,7 +450,7 @@ describe('Toggle — form participation', () => {
     expect(input.checked).toBe(true);
   });
 
-  test('hidden input reflects checked=false', () => {
+  test('the input reflects checked=false', () => {
     const { container } = render(Toggle, {
       props: { id: 'tf6', checked: false, label: 'Notifications', name: 'notifications' },
     });
@@ -433,11 +461,14 @@ describe('Toggle — form participation', () => {
     expect(input.checked).toBe(false);
   });
 
-  test('hidden input tracks checked after a click', async () => {
+  test('the input tracks checked after a click', async () => {
     const { container } = render(Toggle, {
       props: { id: 'tf7', checked: false, label: 'Notifications', name: 'notifications' },
     });
-    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const button = requiredInstance(
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
+    );
     const input = requiredInstance(
       container.querySelector('input[type="checkbox"]'),
       HTMLInputElement,
@@ -447,23 +478,17 @@ describe('Toggle — form participation', () => {
     expect(input.checked).toBe(true);
   });
 
-  test('hidden input uses the `hidden` attribute (non-focusable, out of the a11y tree)', () => {
+  test('the visible switch is the only control, with no hidden input behind it', () => {
     const { container } = render(Toggle, {
       props: { id: 'tf8', checked: false, label: 'Notifications', name: 'notifications' },
     });
-    const input = requiredInstance(
-      container.querySelector('input[type="checkbox"]'),
-      HTMLInputElement,
-    );
-    // `hidden` (display:none) makes the control genuinely non-focusable and absent
-    // from the accessibility tree — no aria-hidden-focus violation. It must NOT
-    // carry aria-hidden/tabindex (those would imply a focusable-but-hidden element).
-    expect(input.hidden).toBe(true);
-    expect(input.hasAttribute('aria-hidden')).toBe(false);
-    expect(input.hasAttribute('tabindex')).toBe(false);
+    const inputs = container.querySelectorAll('input');
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]!.hidden).toBe(false);
+    expect(inputs[0]!.getAttribute('role')).toBe('switch');
   });
 
-  test('form prop associates the hidden input with a form by id', () => {
+  test('form prop associates the input with a form by id', () => {
     const { container } = render(Toggle, {
       props: {
         id: 'tf9',
@@ -504,7 +529,7 @@ describe('Toggle — form participation', () => {
   });
 
   // The feature's actual contract is native form serialization. We render the
-  // toggle INTO a real <form> and assert the hidden input is form-associated and
+  // toggle INTO a real <form> and assert the input is form-associated and
   // carries the exact properties a browser's FormData reads (`name`, live
   // `.checked` and `.value` DOM properties, `disabled`). We assert the DOM
   // properties rather than `new FormData(form)` because happy-dom's FormData
@@ -574,7 +599,7 @@ describe('Toggle — form participation', () => {
   // render. fireEvent.click does not propagate through testing-library's
   // `target: <form>` mount, so it is asserted there, not here.
 
-  test('disabled toggle: hidden input is disabled (excluded from submission) even when checked', () => {
+  test('disabled toggle: input is disabled (excluded from submission) even when checked', () => {
     const { input, teardown } = renderInForm({
       id: 'tf14',
       checked: true,
@@ -598,7 +623,7 @@ describe('Toggle — labelVisible={false}', () => {
     });
     // A broken hidden recipe, detached reference, or duplicate id would fail this query
     // (getByRole throws on miss). Assert on the element to avoid a vacuous null check.
-    expect(screen.getByRole('switch', { name: 'Mute' }).tagName).toBe('BUTTON');
+    expect(screen.getByRole('switch', { name: 'Mute' }).tagName).toBe('INPUT');
   });
 
   test('labelVisible={false} sets data-hidden on the label so it is removed from layout flow', () => {
@@ -626,8 +651,8 @@ describe('Toggle — FormField context', () => {
       props: { fieldId: 'ctx-toggle', fieldLabel: 'Notifications', disabled: true },
     });
     const button = requiredInstance(
-      container.querySelector('button[role="switch"]'),
-      HTMLButtonElement,
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
     );
     expect(button.disabled).toBe(true);
   });
@@ -637,8 +662,8 @@ describe('Toggle — FormField context', () => {
       props: { id: 't-ctx-default', checked: false, label: 'Standalone' },
     });
     const button = requiredInstance(
-      container.querySelector('button[role="switch"]'),
-      HTMLButtonElement,
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
     );
     expect(button.disabled).toBe(false);
   });
@@ -650,8 +675,8 @@ describe('Toggle — FormField context', () => {
       props: { fieldId: 'ctx-toggle-label', toggleLabel: 'Notifications' },
     });
     const button = requiredInstance(
-      container.querySelector('button[role="switch"]'),
-      HTMLButtonElement,
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
     );
     const label = container.querySelector('.cinder-toggle-field__label');
     expect(label?.textContent).toContain('Notifications');
@@ -672,8 +697,8 @@ describe('Toggle — standalone and label position', () => {
       },
     });
     const button = requiredInstance(
-      container.querySelector('button[role="switch"]'),
-      HTMLButtonElement,
+      container.querySelector('input[role="switch"]'),
+      HTMLInputElement,
     );
     const label = requiredInstance(
       container.querySelector('.cinder-toggle-field__label'),
@@ -706,7 +731,7 @@ describe('Toggle — standalone and label position', () => {
     expect(startField.firstElementChild?.classList.contains('cinder-toggle-field__label')).toBe(
       true,
     );
-    expect(startField.lastElementChild?.getAttribute('role')).toBe('switch');
+    expect(startField.lastElementChild?.querySelector('[role="switch"]')).not.toBeNull();
     cleanup();
     const end = render(Toggle, { props: { id: 't-end', label: 'Assistant' } });
     const endField = requiredInstance(
@@ -714,7 +739,7 @@ describe('Toggle — standalone and label position', () => {
       HTMLElement,
     );
     expect(endField.getAttribute('data-label-position')).toBe('end');
-    expect(endField.firstElementChild?.getAttribute('role')).toBe('switch');
+    expect(endField.firstElementChild?.querySelector('[role="switch"]')).not.toBeNull();
   });
 });
 
@@ -741,7 +766,7 @@ describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
     expect(declaration('.cinder-toggle__thumb', 'width')).toContain('0.875rem');
     expect(declaration('.cinder-toggle__thumb', 'height')).toContain('0.875rem');
     expect(
-      declaration('.cinder-toggle[data-cinder-checked] .cinder-toggle__thumb', 'transform'),
+      declaration('.cinder-toggle:has(> :checked) .cinder-toggle__thumb', 'transform'),
     ).toContain('0.875rem');
   });
 
@@ -801,9 +826,9 @@ describe('Toggle description placement', () => {
     const text = container.querySelector('.cinder-toggle-field__text');
     expect(text?.children[0]?.textContent?.trim()).toBe('Continue one chat');
     expect(text?.children[1]?.textContent).toBe('Each run adds to the same chat.');
-    const toggle = container.querySelector('button[role="switch"]');
+    const toggle = container.querySelector('input[role="switch"]');
     expect(toggle?.getAttribute('aria-describedby')).toBe(text?.children[1]?.id);
-    expect(field?.firstElementChild).toBe(toggle);
+    expect(field?.firstElementChild).toBe(toggle!.parentElement);
   });
 
   test('keeps the description on the label’s line by default', () => {
@@ -904,7 +929,7 @@ describe('Toggle disabled thumb', () => {
       new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url),
     ).text();
     expect(css).toMatch(
-      /\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\) \{\s*\/\* @runtime-state \*\/\s*--cinder-toggle-thumb-color: color-mix\([^;]*--cinder-control-background-disabled/,
+      /\.cinder-toggle:has\(> \[aria-disabled='true'\]\):not\(\[data-cinder-pending\]\) \{\s*\/\* @runtime-state \*\/\s*--cinder-toggle-thumb-color: color-mix\([^;]*--cinder-control-background-disabled/,
     );
   });
 });
@@ -916,10 +941,10 @@ describe('Toggle touch focus ring', () => {
     ).text();
     const coarse = css.slice(css.indexOf('Coarse pointer: a 44'));
     expect(coarse).toMatch(
-      /\.cinder-toggle\[data-cinder-checked\]:focus-visible \{\s*box-shadow: none;/,
+      /\.cinder-toggle:has\(> :checked\):has\(> :focus-visible\) \{\s*box-shadow: none;/,
     );
     expect(coarse).toMatch(
-      /\.cinder-toggle:focus-visible::before \{[^}]*inset-block: var\(--_cinder-toggle-pad-block\);[^}]*var\(--cinder-toggle-ring, var\(--cinder-ring-color\)\);/,
+      /\.cinder-toggle:has\(> :focus-visible\)::before \{[^}]*inset-block: var\(--_cinder-toggle-pad-block\);[^}]*var\(--cinder-toggle-ring, var\(--cinder-ring-color\)\);/,
     );
   });
 });
@@ -930,7 +955,7 @@ describe('Toggle disabled track edge', () => {
       new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url),
     ).text();
     expect(css).toMatch(
-      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\)::before,\s*\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\)::before \{[^}]*border: var\(--cinder-border-width\) solid var\(--cinder-control-border-disabled\);/,
+      /\.cinder-toggle:has\(> :disabled\):not\(\[data-cinder-server-locked\]\):not\(\s*\[data-cinder-pending\]\s*\)::before,\s*\.cinder-toggle:has\(> \[aria-disabled='true'\]\):not\(\[data-cinder-pending\]\)::before \{[^}]*border: var\(--cinder-border-width\) solid var\(--cinder-control-border-disabled\);/,
     );
   });
 });

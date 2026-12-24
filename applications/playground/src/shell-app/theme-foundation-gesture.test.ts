@@ -66,7 +66,7 @@ describe('a slider gesture', () => {
   test('is one transaction with a numeric twin, when each commit lands before the next key', async () => {
     const { controller, row } = await openOpacity(real);
     expect(target.querySelector('input[id$="-amount"]')).not.toBeNull();
-    const thumb = target.querySelector<HTMLElement>('[role="slider"]')!;
+    const thumb = target.querySelector<HTMLElement>('input[type="range"]')!;
     expect(thumb.getAttribute('aria-label') ?? thumb.getAttribute('aria-labelledby')).toBeTruthy();
     const wrapper = thumb.closest<HTMLElement>('.scalar__slider')!;
     wrapper.dispatchEvent(new Event('pointerdown', { bubbles: false }));
@@ -85,7 +85,7 @@ describe('a slider gesture', () => {
 
   test('ends only after its last commit lands, even when evaluation is slow', async () => {
     const { controller } = await openOpacity(slow);
-    const thumb = target.querySelector<HTMLElement>('[role="slider"]')!;
+    const thumb = target.querySelector<HTMLElement>('input[type="range"]')!;
     const wrapper = thumb.closest<HTMLElement>('.scalar__slider')!;
     // The key is released while its commit is still evaluating, as under load.
     wrapper.dispatchEvent(new Event('pointerdown', { bubbles: false }));

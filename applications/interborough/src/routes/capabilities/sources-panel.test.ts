@@ -148,13 +148,11 @@ describe('the Sources tab', () => {
 
     await waitFor(() => expect(switchOf(first.container, 'wipe')).not.toBeNull());
     // Off until the owner turns it on, and every switch is marked as a write.
-    expect(switchOf(first.container, 'wipe').getAttribute('aria-checked')).toBe('false');
+    expect(switchOf(first.container, 'wipe')).toHaveProperty('checked', false);
     expect(switchOf(first.container, 'wipe').hasAttribute('data-changes')).toBe(true);
 
     await fireEvent.click(switchOf(first.container, 'wipe'));
-    await waitFor(() =>
-      expect(switchOf(first.container, 'wipe').getAttribute('aria-checked')).toBe('true'),
-    );
+    await waitFor(() => expect(switchOf(first.container, 'wipe')).toHaveProperty('checked', true));
     expect(host.requests.filter((request) => request.method === 'PUT')).toEqual([
       {
         method: 'PUT',
@@ -182,8 +180,8 @@ describe('the Sources tab', () => {
     first.unmount();
     const second = mount();
     await waitFor(() => expect(switchOf(second.container, 'wipe')).not.toBeNull());
-    expect(switchOf(second.container, 'wipe').getAttribute('aria-checked')).toBe('true');
-    expect(switchOf(second.container, 'lookup').getAttribute('aria-checked')).toBe('false');
+    expect(switchOf(second.container, 'wipe')).toHaveProperty('checked', true);
+    expect(switchOf(second.container, 'lookup')).toHaveProperty('checked', false);
   });
 
   test('leaves the switch off when the host refuses the write', async () => {
@@ -207,7 +205,7 @@ describe('the Sources tab', () => {
     // The host's own words, not "check your connection".
     await findByText(/expected true or false\./);
     await waitFor(() => expect(wipe()?.hasAttribute('disabled')).toBe(false));
-    expect(wipe()?.getAttribute('aria-checked')).toBe('false');
+    expect(wipe()).toHaveProperty('checked', false);
   });
 
   test('keeps the switch on when the host refuses to turn it off', async () => {
@@ -226,7 +224,7 @@ describe('the Sources tab', () => {
     const wipe = () =>
       container.querySelector<HTMLElement>('[data-source-tool="notes__wipe"] [role="switch"]');
     await waitFor(() => expect(wipe()).not.toBeNull());
-    expect(wipe()?.getAttribute('aria-checked')).toBe('true');
+    expect(wipe()).toHaveProperty('checked', true);
 
     host.refuseNext = Response.json(
       { error: 'locked', reason: 'deployment', message: 'Change it in the deployment.' },
@@ -239,7 +237,7 @@ describe('the Sources tab', () => {
     await findByText(/Change it in the deployment\./);
     await waitFor(() => expect(wipe()?.hasAttribute('disabled')).toBe(false));
     // The host kept it on, so the page shows it on.
-    expect(wipe()?.getAttribute('aria-checked')).toBe('true');
+    expect(wipe()).toHaveProperty('checked', true);
     expect(host.sources[0]?.tools[0]?.savedAcceptsSecrets).toBe(true);
   });
 

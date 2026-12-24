@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3555",
+  "branch": "steve/cor-3555-theme-switch-and-icons",
+  "checkedAt": "195c7fff992c66445994fa873346860928b4b1a8",
+  "briefVersion": "d16b93387745",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Loupe 0.22.1 ui-verify capture, rule UI-040, disabled switch, values light, system and dark, themes light and dark: all six cells probed exit 0 with status pass (18 findings on the unchanged base). Recorded on a dirty tree at the base commit; the stylesheet is unchanged since."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Headless captures of the prop-disabled switch are byte-identical to the base: the chosen position keeps its raised ringed thumb and darker icon. theme-switch.test.ts 'the locked thumb keeps a ring' passes."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Condition not triggered. The look missed a switch inside a disabled fieldset, so Cinder was fixed and Loupe is unchanged."
+    }
+  ]
+}

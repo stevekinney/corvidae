@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3556",
+  "branch": "steve/cor-3555-theme-switch-and-icons",
+  "checkedAt": "195c7fff992c66445994fa873346860928b4b1a8",
+  "briefVersion": "66cb25d98868",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/examples/src/components/icons/index.test.ts, the navigation glyphs test: exported from the icon set and the package root, drawn from @lucide/svelte at stroke width 2. Failed before the export, passes after (exit 0)."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Added to the icon module vocabulary comment, the Cinder README table, the brand book, the changelog, the root export-name fixture and the vocabulary test."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Pending the next Cinder release."
+    }
+  ]
+}

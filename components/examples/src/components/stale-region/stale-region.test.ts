@@ -163,9 +163,9 @@ describe('StaleRegion with the controls that change something', () => {
   test('a press on the switch or the checkbox changes nothing while stale', async () => {
     const { getByRole } = render(StaleRegionHarness, {});
     const toggle = getByRole('switch', { name: 'Active' });
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle).toHaveProperty('checked', true);
     await fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle).toHaveProperty('checked', true);
 
     const checkbox = getByRole('checkbox', { name: 'Tool is on' }) as HTMLInputElement;
     expect(checkbox.checked).toBe(true);

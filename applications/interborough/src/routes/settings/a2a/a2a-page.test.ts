@@ -115,7 +115,7 @@ describe('the Agent2Agent section', () => {
     expect(enabled.textContent).not.toContain('a2a.enabled');
     expect(enabled.textContent).toContain(A2A_COPY.enabled.description);
     expect(enabled.textContent).toContain('Applies after restart');
-    expect(switchOf(enabled, A2A_COPY.enabled.label).getAttribute('aria-checked')).toBe('true');
+    expect(switchOf(enabled, A2A_COPY.enabled.label)).toHaveProperty('checked', true);
   });
 
   test('Agent card URL shows the address the host reports in monospace, with a button that copies it', async () => {
@@ -162,9 +162,9 @@ describe('the Agent2Agent section', () => {
     expect(
       [...agents.querySelectorAll<HTMLElement>('[data-agent]')].map((item) => [
         item.textContent?.trim(),
-        item.querySelector('[role="switch"]')?.getAttribute('aria-checked'),
+        item.querySelector<HTMLInputElement>('[role="switch"]')?.checked,
       ]),
-    ).toEqual(NAMES.map(([displayName, , on]) => [displayName, on ? 'true' : 'false']));
+    ).toEqual(NAMES.map(([displayName, , on]) => [displayName, on]));
   });
 
   test('Push notifications is a switch with the board’s words', async () => {
@@ -177,9 +177,7 @@ describe('the Agent2Agent section', () => {
     });
     expect(push.textContent).toContain(A2A_COPY.pushNotifications.label);
     expect(push.textContent).toContain(A2A_COPY.pushNotifications.description);
-    expect(switchOf(push, A2A_COPY.pushNotifications.label).getAttribute('aria-checked')).toBe(
-      'false',
-    );
+    expect(switchOf(push, A2A_COPY.pushNotifications.label)).toHaveProperty('checked', false);
   });
 });
 
@@ -201,7 +199,7 @@ describe('saving a row', () => {
     });
     expect(served.values['a2a.agents']).toEqual({ echo: true });
     await waitFor(() => expect(agents.textContent).toContain('Saved just now'));
-    expect(switchOf(agents, 'Echo').getAttribute('aria-checked')).toBe('true');
+    expect(switchOf(agents, 'Echo')).toHaveProperty('checked', true);
   });
 
   test('withdrawing an agent the record already names changes only that agent’s entry', async () => {
@@ -211,7 +209,7 @@ describe('saving a row', () => {
       expect(found?.querySelectorAll('[data-agent]').length).toBe(8);
       return found!;
     });
-    expect(switchOf(agents, 'Echo').getAttribute('aria-checked')).toBe('true');
+    expect(switchOf(agents, 'Echo')).toHaveProperty('checked', true);
 
     await fireEvent.click(switchOf(agents, 'Echo'));
 
@@ -269,8 +267,8 @@ describe('with Accept A2A calls off', () => {
       return found!;
     });
     expect(enabled.textContent).toContain(A2A_COPY.enabled.off);
-    expect(switchOf(enabled, A2A_COPY.enabled.label).getAttribute('aria-checked')).toBe('false');
-    expect((switchOf(enabled, A2A_COPY.enabled.label) as HTMLButtonElement).disabled).toBe(false);
+    expect(switchOf(enabled, A2A_COPY.enabled.label)).toHaveProperty('checked', false);
+    expect((switchOf(enabled, A2A_COPY.enabled.label) as HTMLInputElement).disabled).toBe(false);
 
     const agents = await waitFor(() => {
       const found = row(view.container, 'a2a.agents');
@@ -278,10 +276,10 @@ describe('with Accept A2A calls off', () => {
       return found!;
     });
     for (const entry of within(agents).getAllByRole('switch')) {
-      expect((entry as HTMLButtonElement).disabled).toBe(true);
+      expect((entry as HTMLInputElement).disabled).toBe(true);
     }
     const push = row(view.container, 'a2a.push.enabled')!;
-    expect((switchOf(push, A2A_COPY.pushNotifications.label) as HTMLButtonElement).disabled).toBe(
+    expect((switchOf(push, A2A_COPY.pushNotifications.label) as HTMLInputElement).disabled).toBe(
       true,
     );
     expect(view.getByTestId('a2a-read-only').textContent).toBe(A2A_COPY.readOnly);

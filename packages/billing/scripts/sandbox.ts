@@ -1,20 +1,29 @@
 /**
- * Runs the push against a real Stripe test account: push a catalog, start a subscription, change
- * an amount, push again and check that the subscription kept its price.
+ * Runs billing against a real Stripe test account. First the push: push a catalog, start a
+ * subscription, change an amount, push again and check that the subscription kept its price. Then
+ * what an account paid for, on real payments (`sandbox-billing.ts`).
  *
  *     bun run --filter '@lostgradient/billing' test:sandbox
  *
  * The key is read from `STRIPE_SECRET_KEY` and a live one is refused. Every run uses its own
- * application name, and archives or cancels only the objects it created itself.
+ * application name, and deletes, archives or cancels only what it created itself. It takes some
+ * minutes, because a test bank payment does.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Stripe } from 'stripe';
-import { monthly, once, type CatalogDefinition, type Product } from '../src/catalog.ts';
+import {
+  defineCatalog,
+  monthly,
+  once,
+  type CatalogDefinition,
+  type Product,
+} from '../src/catalog.ts';
 import { redact, runBillingCommand } from '../src/command.ts';
 import { processEnvironment } from '../src/environment-configuration.ts';
+import { billingCases } from './sandbox-billing.ts';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -22,10 +31,14 @@ export interface SandboxHost {
   environment: Readonly<Record<string, string | undefined>>;
   write(line: string): void;
   fetch: Fetch;
+  /** How the run waits for Stripe to catch up. */
+  wait: (milliseconds: number) => Promise<void>;
 }
 
 /** The identifiers this run created, by the collection that created each. */
 const COLLECTIONS = [
+  '/v1/test_helpers/test_clocks',
+  '/v1/checkout/sessions',
   '/v1/subscriptions',
   '/v1/customers',
   '/v1/billing_portal/configurations',
@@ -52,10 +65,15 @@ function recording(fetch: Fetch, created: Created): Fetch {
   };
 }
 
-function catalogSource(application: string, amount: number, retired: boolean): string {
-  const catalog: CatalogDefinition<'export', Record<string, Product<'export'>>> = {
+function catalogOf(
+  application: string,
+  amount: number,
+  retired: boolean,
+): CatalogDefinition<'export', Record<string, Product<'export'>>> {
+  return {
     application,
     currency: 'usd',
+    seller: 'self',
     features: ['export'],
     products: {
       pro: {
@@ -73,7 +91,6 @@ function catalogSource(application: string, amount: number, retired: boolean): s
       },
     },
   };
-  return `export default ${JSON.stringify(catalog)};\n`;
 }
 
 function check(condition: boolean, statement: string, write: (line: string) => void): void {
@@ -168,6 +185,21 @@ async function cleanUp(
   write: (line: string) => void,
 ): Promise<boolean> {
   const steps: [string, () => Promise<unknown>][] = [
+    // A clock takes its customers and their subscriptions with it.
+    ...[...created['/v1/test_helpers/test_clocks']].map(
+      (id) => [id, () => stripe.testHelpers.testClocks.del(id)] as const,
+    ),
+    // A session nothing completed can still be paid until it expires.
+    ...[...created['/v1/checkout/sessions']].map(
+      (id) =>
+        [
+          id,
+          async () => {
+            const { status } = await stripe.checkout.sessions.retrieve(id);
+            if (status === 'open') await stripe.checkout.sessions.expire(id);
+          },
+        ] as const,
+    ),
     ...[...created['/v1/subscriptions']].map(
       (id) => [id, () => stripe.subscriptions.cancel(id)] as const,
     ),
@@ -189,6 +221,8 @@ async function cleanUp(
     try {
       await step();
     } catch (error) {
+      // Already gone: its clock took it, or a case deleted it itself.
+      if (error instanceof Stripe.errors.StripeError && error.code === 'resource_missing') continue;
       clean = false;
       write(`cleanup failed for ${id}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -216,7 +250,8 @@ export async function runSandbox(host: SandboxHost): Promise<number> {
   const push = async (amount: number, retired: boolean): Promise<string> => {
     // A new file each time: a module is loaded once for each path.
     const file = join(directory, `catalog-${++pushes}.mjs`);
-    await Bun.write(file, catalogSource(application, amount, retired));
+    const catalog = catalogOf(application, amount, retired);
+    await Bun.write(file, `export default ${JSON.stringify(catalog)};\n`);
     const lines: string[] = [];
     const keep = (line: string) => {
       lines.push(line);
@@ -238,7 +273,15 @@ export async function runSandbox(host: SandboxHost): Promise<number> {
   let passed = false;
   try {
     await scenario(stripe, application, push, write);
-    passed = true;
+    passed = await billingCases({
+      stripe,
+      secretKey: key,
+      fetch,
+      // As the last push left the account.
+      catalog: defineCatalog(catalogOf(application, 1500, false)),
+      write,
+      wait: host.wait,
+    });
   } catch (error) {
     write(`failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
@@ -254,5 +297,6 @@ if (import.meta.main) {
     environment: processEnvironment(),
     write: (line) => void process.stdout.write(line + '\n'),
     fetch: globalThis.fetch,
+    wait: (milliseconds) => Bun.sleep(milliseconds),
   });
 }

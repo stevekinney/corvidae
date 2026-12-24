@@ -341,10 +341,12 @@ describe('ThemeSwitch invalid', () => {
 describe('ThemeSwitch disabled repaint', () => {
   // The grey filter alone left a disabled Light or Dark in its full sky or night tint, the same as a
   // live one (UI-040). A disabled switch takes the disabled tokens whatever its value.
+  // The repaint follows the positions, so a disabled `fieldset` around the switch draws it disabled
+  // too: the fieldset disables the buttons without the switch's own `disabled` prop.
+  const locked = String.raw`\.cinder-theme-switch:not\(:has\(> \.cinder-theme-switch__option:enabled\)\)`;
+
   test('a disabled switch is repainted with the disabled tokens, not the sky or night tint', () => {
-    const rule = /\.cinder-theme-switch\[data-cinder-disabled\]\s*\{([^}]*)\}/.exec(
-      themeSwitchCss,
-    )?.[1];
+    const rule = new RegExp(`${locked}\\s*\\{([^}]*)\\}`).exec(themeSwitchCss)?.[1];
     expect(rule).toContain(
       '--_cinder-theme-switch-track: var(--cinder-control-background-disabled);',
     );
@@ -354,10 +356,9 @@ describe('ThemeSwitch disabled repaint', () => {
 
   // The locked thumb matched the grey track; a raised fill and a ring keep the chosen position readable.
   test('the locked thumb keeps a ring so it reads against the track', () => {
-    const rule =
-      /\.cinder-theme-switch\[data-cinder-disabled\] \.cinder-theme-switch__thumb\s*\{([^}]*)\}/.exec(
-        themeSwitchCss,
-      )?.[1];
+    const rule = new RegExp(`${locked}\\s+\\.cinder-theme-switch__thumb\\s*\\{([^}]*)\\}`).exec(
+      themeSwitchCss,
+    )?.[1];
     expect(rule).toContain('var(--cinder-border-contrast)');
   });
 });
