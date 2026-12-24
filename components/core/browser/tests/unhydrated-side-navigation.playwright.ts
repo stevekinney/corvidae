@@ -13,6 +13,7 @@ import { basename, join, resolve } from 'node:path';
 import { buildBrowser } from '@lostgradient/testing';
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   expect,
   test,
@@ -418,6 +419,26 @@ test.describe('the drawer while it moves', () => {
 
 test.describe('the hydrated sidebar when wide', () => {
   test.use({ viewport: DESKTOP });
+
+  test('draws no drawer leaving when the page narrows', async ({ page }) => {
+    await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
+    const sidebar = page.locator('.cinder-sidebar').first();
+    await expect(sidebar).not.toHaveAttribute('popover');
+    // The fixture host stills every transition for its pictures; this check is about them.
+    await sidebar.evaluate((element) => {
+      document.documentElement.removeAttribute('data-snapshot-mode');
+      // What is drawn on the first frame after the sidebar becomes a drawer.
+      new MutationObserver((_records, observer) => {
+        if (!element.classList.contains('cinder-sidebar--mobile')) return;
+        observer.disconnect();
+        requestAnimationFrame(() =>
+          element.setAttribute('data-first-narrow', getComputedStyle(element).display),
+        );
+      }).observe(element, { attributes: true, attributeFilter: ['class'] });
+    });
+    await resizeAndSettle(page, PHONE);
+    await expect(sidebar).toHaveAttribute('data-first-narrow', 'none');
+  });
 
   test('is left alone by a popovertarget button', async ({ page }) => {
     await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });

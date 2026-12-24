@@ -90,31 +90,12 @@
       display: none;
     }
 
-    /* Closing: the element stays displayed, still laid out as the drawer by the rules below, while
-     * the panel slides back to its edge. It no longer takes a press. */
-    .cinder-sidebar--mobile {
-      z-index: var(--cinder-z-modal);
-      transition:
-        display var(--cinder-duration-normal) allow-discrete,
-        overlay var(--cinder-duration-normal) allow-discrete;
-    }
-
-    .cinder-sidebar--mobile:not(:popover-open) {
-      pointer-events: none;
-    }
-
-    .cinder-sidebar--mobile:not(:popover-open) > .cinder-sidebar__panel {
-      translate: var(--_cinder-sidebar-slide);
-    }
-
+    /* No `display` transition: a page that narrows must not draw a drawer leaving. The script
+     * slides the panel out before it closes the popover. */
     .cinder-sidebar--mobile::backdrop {
-      background-color: transparent;
-      backdrop-filter: blur(0);
       transition:
         background-color var(--cinder-duration-normal) var(--cinder-ease-standard),
-        backdrop-filter var(--cinder-duration-normal) var(--cinder-ease-standard),
-        display var(--cinder-duration-normal) allow-discrete,
-        overlay var(--cinder-duration-normal) allow-discrete;
+        backdrop-filter var(--cinder-duration-normal) var(--cinder-ease-standard);
     }
   }
 
@@ -125,8 +106,8 @@
   }
 
   /* ----------------------------------------
- * The drawer: open, and after hydration while it closes. The popover covers the whole screen, so a
- * press beside the panel lands on the sidebar and never on the page behind.
+ * Open: the drawer. The popover covers the whole screen, so a press beside the panel lands on the
+ * sidebar and never on the page behind.
  * ---------------------------------------- */
 
   .cinder-sidebar {
@@ -140,12 +121,10 @@
   }
 
   @supports selector(:popover-open) {
-    .cinder-sidebar.cinder-sidebar[data-cinder-sidebar-mobile-breakpoint]:is(
-        .cinder-sidebar--mobile,
-        :popover-open
-      ) {
+    .cinder-sidebar.cinder-sidebar[data-cinder-sidebar-mobile-breakpoint]:popover-open {
       position: fixed;
       inset: 0;
+      display: flex;
       flex-direction: row;
       inline-size: 100%;
       block-size: 100%;
@@ -158,11 +137,7 @@
       touch-action: pinch-zoom;
     }
 
-    .cinder-sidebar.cinder-sidebar[data-cinder-sidebar-mobile-breakpoint]:popover-open {
-      display: flex;
-    }
-
-    .cinder-sidebar:is(.cinder-sidebar--mobile, :popover-open)::after {
+    .cinder-sidebar:popover-open::after {
       display: none;
     }
 
@@ -177,7 +152,7 @@
       outline: none;
     }
 
-    .cinder-sidebar:is(.cinder-sidebar--mobile, :popover-open) > .cinder-sidebar__panel {
+    .cinder-sidebar:popover-open > .cinder-sidebar__panel {
       display: flex;
       flex-direction: column;
       flex: none;
@@ -212,7 +187,7 @@
       backdrop-filter: blur(0);
     }
 
-    .cinder-sidebar:is(.cinder-sidebar--mobile, :popover-open) > .cinder-sidebar__scrim {
+    .cinder-sidebar:popover-open > .cinder-sidebar__scrim {
       display: block;
       flex: 1;
       min-inline-size: 0;
@@ -222,9 +197,7 @@
       cursor: default;
     }
 
-    .cinder-sidebar:is(.cinder-sidebar--mobile, :popover-open)
-      > .cinder-sidebar__panel
-      > .cinder-sidebar__header {
+    .cinder-sidebar:popover-open > .cinder-sidebar__panel > .cinder-sidebar__header {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -235,17 +208,13 @@
       border-block-end: var(--cinder-border-width) solid transparent;
     }
 
-    .cinder-sidebar:is(.cinder-sidebar--mobile, :popover-open)
-      > .cinder-sidebar__panel
-      > .cinder-sidebar__nav {
+    .cinder-sidebar:popover-open > .cinder-sidebar__panel > .cinder-sidebar__nav {
       min-block-size: 0;
       margin-block: var(--cinder-space-3) var(--cinder-space-4);
       margin-inline: var(--cinder-space-5);
     }
 
-    .cinder-sidebar:is(.cinder-sidebar--mobile, :popover-open)
-      > .cinder-sidebar__panel
-      > .cinder-sidebar__footer {
+    .cinder-sidebar:popover-open > .cinder-sidebar__panel > .cinder-sidebar__footer {
       margin-inline: var(--cinder-space-5);
     }
   }

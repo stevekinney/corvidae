@@ -646,7 +646,7 @@ describe('Sidebar (mobile / drawer)', () => {
     });
     const css = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-sidebar:is\(\.cinder-sidebar--mobile, :popover-open\) > \.cinder-sidebar__panel \{[^}]*inline-size: min\(17\.5rem, 100vw\);/,
+      /:popover-open > \.cinder-sidebar__panel \{[^}]*inline-size: min\(17\.5rem, 100vw\);/,
     );
     expect(container.querySelector('.cinder-sidebar__close')?.getAttribute('aria-label')).toBe(
       'Close navigation',
