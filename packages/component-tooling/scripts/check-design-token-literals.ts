@@ -165,6 +165,9 @@ export function durationLiterals(): readonly string[] {
  * who wrote `font-weight: 400` to use `--cinder-font-medium` would change
  * normal text to medium. Diagnostics are derived from the same source as the
  * matcher so the advice cannot drift from what is enforced.
+ *
+ * Only the general `--cinder-font-*` tokens count. A role's own weight, such as
+ * `--cinder-reading-code-font-weight`, has the same value but means that role alone.
  */
 export function fontWeightTokens(): ReadonlyMap<string, string> {
   const byValue = new Map<string, string>();
@@ -172,6 +175,7 @@ export function fontWeightTokens(): ReadonlyMap<string, string> {
     if (token.type !== 'fontWeight') continue;
     if (typeof token.value !== 'number') continue;
     if (token.cssProperty === undefined) continue;
+    if (!token.cssProperty.startsWith('--cinder-font-')) continue;
     byValue.set(String(token.value), token.cssProperty);
   }
   return new Map([...byValue].toSorted(([a], [b]) => a.localeCompare(b)));
