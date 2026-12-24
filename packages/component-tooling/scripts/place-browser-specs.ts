@@ -700,7 +700,9 @@ export function readRules(root: string): Rules {
 
 export function readMap(root: string): PlacementMap | undefined {
   const path = join(root, MAP_PATH);
-  return existsSync(path) ? (JSON.parse(read(path)) as PlacementMap) : undefined;
+  if (!existsSync(path)) return undefined;
+  // Specs are found by location (COR-3588), so a committed map records none.
+  return { specs: {}, ...(JSON.parse(read(path)) as Omit<PlacementMap, 'specs'>) };
 }
 
 export function renderMap(map: PlacementMap): string {

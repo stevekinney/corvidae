@@ -178,7 +178,8 @@ jobs:
           CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
           CI_REPLAY_SELECTION: shard=${{ matrix.shard }}
 
-  # The independently owned suites run here; the fixture shards cover all moved cases and sweeps.
+  # Chat's, Editor's, Terminal's and Credentials' specs run here; the fixture shards run every other
+  # spec and every sweep (`testing/testing/src/browser/own-suite-specs.ts`).
   # Standalone validate:batch continues to run the complete per-package inventory.
   # Same image and architecture as the fixture shards. A second, filtered run must come from cache.
   packages:
