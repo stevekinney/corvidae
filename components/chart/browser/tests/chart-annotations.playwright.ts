@@ -1,19 +1,30 @@
 /**
- * Reference lines, markers, end labels and `scrub` mode in a browser: end labels are measured as
- * boxes, a pointer move reads every series, and each state is captured in full at 320 and 1280
- * pixels in light and dark for review.
+ * Reference lines, markers, end labels and `scrub` mode in a browser: labels are measured as boxes,
+ * a pointer move reads every series, and each state is captured in full at 320 and 1280 pixels in
+ * light and dark for review.
  */
 
 import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { join } from 'node:path';
 
 const VIEWPORTS = [320, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 
-async function open(page: Page, fixtureName: 'annotations' | 'scrub'): Promise<void> {
+async function open(
+  page: Page,
+  fixtureName: 'annotations' | 'scrub',
+  width: number,
+  theme: (typeof THEMES)[number],
+): Promise<void> {
+  await resizeAndSettle(page, { width, height: 900 });
+  await page.emulateMedia({ colorScheme: theme });
+  // The fixture host takes its theme from storage, not from the media query.
+  await page.addInitScript((value) => localStorage.setItem('browser-fixture-theme', value), theme);
   await page.goto(fixtureRoute('line-chart', { fixtureName }), { waitUntil: 'load' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await page.locator('.cinder-line-chart svg').first().waitFor();
   await page.evaluate('document.fonts.ready');
 }
@@ -26,41 +37,60 @@ async function capture(page: Page, testInfo: TestInfo, name: string): Promise<vo
   await page.screenshot({ path, fullPage: true, animations: 'disabled' });
 }
 
+/** Fails when two of the matched elements share any of the screen. */
+async function expectApart(elements: Locator): Promise<void> {
+  const boxes = await elements.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { left, right, top, bottom } = node.getBoundingClientRect();
+      return { text: node.textContent, left, right, top, bottom };
+    }),
+  );
+  for (const [index, box] of boxes.entries()) {
+    for (const other of boxes.slice(index + 1)) {
+      const apart =
+        box.right <= other.left ||
+        other.right <= box.left ||
+        box.bottom <= other.top ||
+        other.bottom <= box.top;
+      expect(apart, JSON.stringify([box, other])).toBe(true);
+    }
+  }
+}
+
 test.describe('chart annotations', () => {
   for (const width of VIEWPORTS) {
     for (const theme of THEMES) {
-      test(`end labels do not overlap at ${width} in ${theme}`, async ({ page }, testInfo) => {
-        await page.setViewportSize({ width, height: 900 });
-        await page.emulateMedia({ colorScheme: theme });
-        await open(page, 'annotations');
-        const labels = page.locator('[data-testid="end-labels"] .cinder-chart-end-labels__label');
-        await expect(labels).toHaveCount(3);
-
-        const boxes = await labels.evaluateAll((elements) =>
-          elements.map((element) => {
-            const { left, right, top, bottom } = element.getBoundingClientRect();
-            return { left, right, top, bottom };
-          }),
+      test(`labels do not cover each other at ${width} in ${theme}`, async ({ page }, testInfo) => {
+        await open(page, 'annotations', width, theme);
+        const endLabels = page.locator(
+          '[data-testid="end-labels"] .cinder-chart-end-labels__label',
         );
-        for (const [index, box] of boxes.entries()) {
-          for (const other of boxes.slice(index + 1)) {
-            const apart =
-              box.right <= other.left ||
-              other.right <= box.left ||
-              box.bottom <= other.top ||
-              other.bottom <= box.top;
-            expect(apart, JSON.stringify([box, other])).toBe(true);
-          }
+        await expect(endLabels).toHaveCount(3);
+
+        for (const chart of await page.locator('.chart-annotations > [data-testid]').all()) {
+          await expectApart(
+            chart.locator('.cinder-chart-annotations__label, .cinder-chart-end-labels__label'),
+          );
+          // The x labels sit under the plot; the y labels are the ones anchored at x = -8.
+          await expectApart(
+            chart.locator(
+              '.cinder-line-chart__tick-label:not([x="-8"]), .cinder-area-chart__tick-label:not([x="-8"])',
+            ),
+          );
         }
+        await expect(endLabels.first()).toHaveCSS('paint-order', /stroke/);
+        await expect(page.locator('.cinder-chart-annotations__reference-line').first()).toHaveCSS(
+          'opacity',
+          '0.72',
+        );
         await capture(page, testInfo, `annotations-${width}-${theme}`);
       });
 
       test(`scrub reads every series at ${width} in ${theme}`, async ({ page }, testInfo) => {
-        await page.setViewportSize({ width, height: 900 });
-        await page.emulateMedia({ colorScheme: theme });
-        await open(page, 'scrub');
+        await open(page, 'scrub', width, theme);
         const chart = page.locator('[data-testid="scrub"]');
         const slider = chart.getByRole('slider');
+        const tooltip = page.getByRole('tooltip');
 
         await capture(page, testInfo, `scrub-selected-${width}-${theme}`);
         // Keyboard focus, on the week with no 95th percentile.
@@ -70,12 +100,29 @@ test.describe('chart annotations', () => {
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('ArrowRight');
         await expect(slider).toHaveAttribute('aria-valuetext', /No value/);
-        await expect(page.getByRole('tooltip').getByText('No value')).toBeVisible();
+        await expect(tooltip.getByText('No value')).toBeVisible();
         await capture(page, testInfo, `scrub-keyboard-${width}-${theme}`);
 
+        // The pointer goes where the open tooltip may lie, and still reaches the slider.
         const box = (await slider.boundingBox())!;
         await page.mouse.move(box.x + box.width * 0.95, box.y + box.height / 2);
         await expect(slider).toHaveAttribute('aria-valuetext', /6 July/);
+        await expect(tooltip.getByText('6 July')).toBeVisible();
+        await expect
+          .poll(async () => {
+            const card = (await tooltip.boundingBox())!;
+            return card.x >= 4 && card.x + card.width <= width - 4;
+          })
+          .toBe(true);
+        await capture(page, testInfo, `scrub-pointer-${width}-${theme}`);
+
+        const stacked = page.locator('[data-testid="scrub-stacked"]').getByRole('slider');
+        await stacked.scrollIntoViewIfNeeded();
+        const area = (await stacked.boundingBox())!;
+        await page.mouse.move(area.x + area.width * 0.95, area.y + area.height / 2);
+        await expect(stacked).toHaveAttribute('aria-valuetext', /6 July/);
+        await expect(tooltip.getByText('6 July')).toBeVisible();
+        await capture(page, testInfo, `scrub-stacked-${width}-${theme}`);
       });
     }
   }

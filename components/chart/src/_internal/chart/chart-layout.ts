@@ -129,6 +129,26 @@ export function createChartGeometry(
   };
 }
 
+/** The width of each label as the chart would print it, measured once the chart is mounted. */
+export function createChartLabelMeasure(
+  labels: string[],
+  options: Pick<
+    ChartGeometryOptions,
+    'measureText' | 'measurementElement' | 'measurementVersion'
+  > = {},
+): (label: string) => number {
+  const context = createChartTextMeasurementContext(
+    options.measureText ?? false,
+    options.measurementElement,
+    options.measurementVersion ?? 0,
+  );
+  const measurements = measureChartTexts(
+    labels.map((label) => ({ label, rotation: 0 })),
+    context,
+  );
+  return (label) => measurements.get(chartTextMeasurementKey(label, 0, context.cacheKey))!.width;
+}
+
 export function createHorizontalCategoryLabelLayout(
   labels: string[],
   chartWidth: number,

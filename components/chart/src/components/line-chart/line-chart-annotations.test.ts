@@ -109,6 +109,97 @@ for (const [name, Chart] of [
   });
 }
 
+/** Each annotation label's box, at the 7px a character the chart assumes before it can measure. */
+const labelBoxes = (container: HTMLElement) =>
+  [...container.querySelectorAll('.cinder-chart-annotations__label')].map((label) => {
+    const width = (label.textContent ?? '').length * 7;
+    const anchor = label.getAttribute('text-anchor');
+    const x = Number(label.getAttribute('x'));
+    const left = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2;
+    const top = Number(label.getAttribute('y')) - 12;
+    return { left, right: left + width, top, bottom: top + 16 };
+  });
+
+for (const [name, Chart] of [
+  ['LineChart', LineChart],
+  ['AreaChart', AreaChart],
+] as const) {
+  describe(`${name} legibility`, () => {
+    test('moves annotation labels apart so that none covers another', () => {
+      const { container } = render(Chart, {
+        label: 'Speed',
+        series: numericSeries,
+        referenceLines: [
+          { axis: 'y', value: 40, label: 'Approved monthly ceiling', lineStyle: 'dashed' },
+          { axis: 'x', value: 4, label: 'Migration shipped', lineStyle: 'solid' },
+        ],
+        markers: [
+          { seriesId: 'speed', x: 4, label: 'Peak of the month' },
+          { seriesId: 'speed', x: 4, label: 'Peak of the quarter' },
+        ],
+      });
+
+      const boxes = labelBoxes(container);
+      expect(boxes).toHaveLength(4);
+      for (const [index, box] of boxes.entries()) {
+        for (const other of boxes.slice(index + 1)) {
+          const apart =
+            box.right <= other.left ||
+            other.right <= box.left ||
+            box.bottom <= other.top ||
+            other.bottom <= box.top;
+          expect(apart).toBe(true);
+        }
+      }
+    });
+
+    test('thins x labels that would print over each other', () => {
+      const months = Array.from({ length: 8 }, (_, index) => `The month numbered ${index + 1}`);
+      const { container } = render(Chart, {
+        label: 'Months',
+        series: [{ id: 'spend', label: 'Spend', data: months.map((x) => ({ x, y: 1 })) }],
+        dataTableVisibility: 'hidden',
+      });
+
+      const shown = [...container.querySelectorAll('[class$="__tick-label"]')]
+        .map((text) => text.textContent ?? '')
+        .filter((label) => label.startsWith('The month'));
+      expect(shown.length).toBeGreaterThan(0);
+      expect(shown.length).toBeLessThan(months.length);
+      expect(shown[0]).toBe(months[0]!);
+    });
+
+    test('labels the exact limits a caller sets, in place of a round tick beside one', () => {
+      const { container } = render(Chart, {
+        label: 'Speed',
+        series: numericSeries,
+        yAxis: { minimum: 9, maximum: 33 },
+      });
+
+      const ticks = [...container.querySelectorAll('[class$="__tick-label"][x="-8"]')].map(
+        (text) => text.textContent,
+      );
+      // 10 sits beside the limit at 9 and gives way; 30 stands clear of the limit at 33.
+      expect(ticks).toEqual(['9', '15', '20', '25', '30', '33']);
+    });
+
+    test('puts a marker label before its point where the line rises after it', () => {
+      const { container } = render(Chart, {
+        label: 'Speed',
+        series: numericSeries,
+        markers: [{ seriesId: 'speed', x: 2, label: 'Turn' }],
+      });
+
+      const label = container.querySelector('.cinder-chart-annotations__label')!;
+      const point = container
+        .querySelector('.cinder-chart-annotations__marker')!
+        .getAttribute('d')!;
+      expect(label.getAttribute('text-anchor')).toBe('end');
+      expect(Number(label.getAttribute('x'))).toBeLessThan(Number(point.slice(1).split(',')[0]));
+    });
+  });
+}
+
 const tableText = (container: HTMLElement) =>
   [...container.querySelectorAll('tbody tr')].map((row) =>
     [...row.children].map((cell) => cell.textContent?.trim()),
@@ -357,7 +448,7 @@ describe('LineChart end labels', () => {
     ],
   }));
 
-  test('labels each line and moves the ones that collide, with a leader line', () => {
+  test('labels each line and moves the ones that collide, each with a solid leader line', () => {
     const { container } = render(LineChart, {
       label: 'Trends',
       series: tied,
@@ -369,7 +460,24 @@ describe('LineChart end labels', () => {
     const centres = texts.map((text) => Number(text.getAttribute('y')));
     expect(centres[1]! - centres[0]!).toBeGreaterThanOrEqual(16);
     expect(centres[2]! - centres[1]!).toBeGreaterThanOrEqual(16);
-    expect(container.querySelectorAll('.cinder-chart-end-labels__leader').length).toBe(2);
+    const leaders = [...container.querySelectorAll('.cinder-chart-end-labels__leader')];
+    expect(leaders.map((leader) => leader.getAttribute('stroke-dasharray'))).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  test('shows the legend when a label is shortened, even with legendPosition none', () => {
+    const long = tied.map((item) => ({ ...item, label: `${item.label} ${'x'.repeat(120)}` }));
+    const props = { label: 'Trends', legendPosition: 'none' as const, endLabelsVisible: true };
+    const { container } = render(LineChart, { ...props, series: long });
+
+    expect(container.querySelector('[aria-label="Series"]')?.textContent).toContain(long[0]!.label);
+    cleanup();
+
+    const short = render(LineChart, { ...props, series: tied });
+    expect(short.container.querySelector('[aria-label="Series"]')).toBeNull();
   });
 
   test('draws none by default and skips a hidden series', () => {

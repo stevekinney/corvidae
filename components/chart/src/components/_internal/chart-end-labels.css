@@ -12,5 +12,10 @@
   .cinder-chart-end-labels__label {
     fill: var(--_cinder-chart-foreground, currentColor);
     font-size: var(--cinder-text-xs);
+    /* A halo in the surface colour, so a gridline under a label does not strike it through. */
+    stroke: var(--cinder-surface);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    paint-order: stroke;
   }
 }

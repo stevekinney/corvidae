@@ -72,8 +72,17 @@ export function rangedTicks(
   }
   const nice = createNiceTicks([low, high], tickCount);
   const domain: [number, number] = [minimum ?? nice.domain[0], maximum ?? nice.domain[1]];
-  const inside = nice.ticks.filter((tick) => tick >= domain[0] && tick <= domain[1]);
-  return { domain, ticks: inside.length >= 2 ? inside : [...domain] };
+  // A limit the caller set is a tick, and a round tick within half a step of it gives way.
+  const limits = [minimum, maximum].filter((limit) => limit !== undefined);
+  const halfStep = ((nice.ticks[1] ?? domain[1]) - (nice.ticks[0] ?? domain[0])) / 2;
+  const round = nice.ticks.filter(
+    (tick) =>
+      tick >= domain[0] &&
+      tick <= domain[1] &&
+      limits.every((limit) => Math.abs(tick - limit) >= halfStep),
+  );
+  const ticks = [...limits, ...round].sort((first, second) => first - second);
+  return { domain, ticks: ticks.length >= 2 ? ticks : [...domain] };
 }
 
 /** How far outside the plot a coordinate may round to and still count as inside it. */

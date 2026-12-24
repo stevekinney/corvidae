@@ -395,7 +395,13 @@
             {/if}
           {/if}
           {#if model.annotations.referenceLines.length > 0}
-            <ChartAnnotations annotations={model.annotations} geometry={model.geometry} />
+            <ChartAnnotations
+              annotations={model.annotations}
+              geometry={model.geometry}
+              {measureText}
+              measurementElement={rootElement}
+              {measurementVersion}
+            />
           {/if}
           {#if model.targets.length > 0}
             <rect

@@ -110,12 +110,52 @@ export type PlacedMarker = {
   y: number;
   color: string;
   label: string;
+  labelX: number;
   labelY: number;
   labelAnchor: 'start' | 'middle' | 'end';
 };
 
 /** How close to a plot side a marker's label is turned inward, in pixels. */
 const MARKER_EDGE_ALLOWANCE = 48;
+
+/**
+ * Where a marker's label starts out: above its point, unless the series rises after it and the
+ * label would lie on that stretch of line. Then it sits before the point, or under it where the
+ * line also arrives from above or there is no room before it.
+ */
+function markerLabelPlacement(
+  point: PlacedPoint,
+  series: ReadonlyMap<string, PlacedPoint>,
+  geometry: ChartGeometry,
+): Pick<PlacedMarker, 'labelX' | 'labelY' | 'labelAnchor'> {
+  let previous: PlacedPoint | undefined;
+  let next: PlacedPoint | undefined;
+  for (const other of series.values()) {
+    if (other.y === null) continue;
+    if (other.pixelX < point.pixelX && !(previous && previous.pixelX > other.pixelX)) {
+      previous = other;
+    }
+    if (other.pixelX > point.pixelX && !(next && next.pixelX < other.pixelX)) next = other;
+  }
+  const nearStart = point.pixelX < MARKER_EDGE_ALLOWANCE;
+  const nearTop = point.pixelY < LABEL_HEIGHT + 4;
+  const inward = nearStart
+    ? 'start'
+    : point.pixelX > geometry.plotWidth - MARKER_EDGE_ALLOWANCE
+      ? 'end'
+      : 'middle';
+  const above = point.pixelY - 10;
+  const below = point.pixelY + LABEL_HEIGHT + 4;
+  if (!next || next.pixelY >= point.pixelY) {
+    return { labelX: point.pixelX, labelY: nearTop ? below : above, labelAnchor: inward };
+  }
+  if (nearStart || nearTop)
+    return { labelX: point.pixelX + 4, labelY: below, labelAnchor: 'start' };
+  if (previous && previous.pixelY < point.pixelY) {
+    return { labelX: point.pixelX, labelY: below, labelAnchor: inward };
+  }
+  return { labelX: point.pixelX - 8, labelY: above, labelAnchor: 'end' };
+}
 
 export function placeMarkers(options: {
   markers: readonly ChartMarker[];
@@ -145,20 +185,13 @@ export function placeMarkers(options: {
     const { seriesLabel, xLabel, valueLabel } = options.labels(point);
     rows.push({ id: key, header: `Marker: ${marker.label} (${seriesLabel})`, xLabel, valueLabel });
     if (!options.isInside({ x: point.pixelX, y: point.pixelY })) return;
-    const { plotWidth } = options.geometry;
     markers.push({
       key,
       x: point.pixelX,
       y: point.pixelY,
       color: point.color,
       label: marker.label,
-      labelY: point.pixelY < LABEL_HEIGHT + 4 ? point.pixelY + LABEL_HEIGHT + 4 : point.pixelY - 10,
-      labelAnchor:
-        point.pixelX < MARKER_EDGE_ALLOWANCE
-          ? 'start'
-          : point.pixelX > plotWidth - MARKER_EDGE_ALLOWANCE
-            ? 'end'
-            : 'middle',
+      ...markerLabelPlacement(point, options.points.get(marker.seriesId)!, options.geometry),
     });
   });
   return { markers, rows, warnings };

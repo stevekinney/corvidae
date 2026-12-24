@@ -83,6 +83,18 @@
     return side;
   });
 
+  // The readout stands beside the crosshair, so it can be only as wide as that side of the chart,
+  // less the popover's offset, padding and a gap at the screen edge.
+  const READOUT_CHROME = 40;
+  const readoutWidth = $derived.by(() => {
+    if (!readout || geometry.plotWidth <= 0) return undefined;
+    const room =
+      resolvedPlacement === 'right'
+        ? geometry.plotWidth - readout.x + geometry.marginRight
+        : geometry.marginLeft + readout.x;
+    return `min(16rem, ${Math.max(0, room - READOUT_CHROME)}px)`;
+  });
+
   let anchorElement = $state<HTMLSpanElement | null>(null);
   const outsideClickIgnoreRefs = [() => anchorElement?.ownerDocument.body ?? null];
   // The chart's `interactionMode` decides which of the two snippet shapes it was given.
@@ -119,17 +131,21 @@
   wireTriggerAria={false}
   closeOnEscape={false}
   widthMode="content"
+  class={readout ? 'cinder-chart-tooltip__readout-popover' : undefined}
 >
   {#snippet children()}
     {#if readout}
-      <div {id} role="tooltip" class="cinder-chart-tooltip">
+      <div {id} role="tooltip" class="cinder-chart-tooltip" style:max-inline-size={readoutWidth}>
         {#if readoutContent}
           {@render readoutContent({ xLabel: readout.xLabel, entries: readout.entries })}
         {:else}
           <strong>{readout.xLabel}</strong>
           {#each readout.entries as entry (entry.seriesId)}
             <span class="cinder-chart-tooltip__entry" data-cinder-series={entry.seriesId}>
-              <i style:background={entry.color} aria-hidden="true"></i>{entry.label}: {entry.valueText}
+              <i style:background={entry.color} aria-hidden="true"></i><em
+                >{entry.label}:
+                <b>{entry.valueText}</b></em
+              >
             </span>
           {/each}
         {/if}

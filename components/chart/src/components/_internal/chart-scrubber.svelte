@@ -26,6 +26,16 @@
   }
 </script>
 
+{#if scrub.selectionMarker}
+  <line
+    class="cinder-chart-scrubber__selection"
+    x1={scrub.selectionMarker.x}
+    x2={scrub.selectionMarker.x}
+    y1="0"
+    y2={geometry.plotHeight}
+    aria-hidden="true"
+  />
+{/if}
 {#if scrub.crosshair}
   <line
     class="cinder-chart-scrubber__crosshair"

@@ -23,11 +23,34 @@
     display: block;
   }
 
+  /* The readout opens over the plot it reads, so the pointer passes through it to the slider. */
+  .cinder-popover.cinder-chart-tooltip__readout-popover {
+    min-width: 0;
+    pointer-events: none;
+  }
+
+  /* The dot keeps its own column, so a wrapped name lines up under itself. */
+  .cinder-chart-tooltip span.cinder-chart-tooltip__entry {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--cinder-space-1);
+    align-items: baseline;
+  }
+
+  .cinder-chart-tooltip__entry em,
+  .cinder-chart-tooltip__entry b {
+    font-style: normal;
+    font-weight: inherit;
+  }
+
+  .cinder-chart-tooltip__entry b {
+    white-space: nowrap;
+  }
+
   .cinder-chart-tooltip__entry i {
     display: inline-block;
     inline-size: 0.625rem;
     block-size: 0.625rem;
-    margin-inline-end: var(--cinder-space-1);
     border-radius: var(--cinder-radius-full);
   }
 }

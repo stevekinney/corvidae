@@ -41,6 +41,15 @@
       tooltip
     />
   </div>
+  <div data-testid="scrub-stacked">
+    <AreaChart
+      label="Response time by week, stacked"
+      {series}
+      mode="stacked"
+      interactionMode="scrub"
+      tooltip
+    />
+  </div>
 </div>
 
 <style>

@@ -18,7 +18,7 @@ import {
 import { cartesianDomainValues, normalizeCartesianData } from './chart-cartesian-data.ts';
 import { renderCartesianSeries } from './chart-cartesian-series.ts';
 import { MAXIMUM_RENDERED_SERIES_POINTS } from './chart-decimation.ts';
-import { createChartGeometry } from './chart-layout.ts';
+import { axisLabelStride, createChartGeometry } from './chart-layout.ts';
 import {
   assertUniqueSeriesIds,
   assertValidChartNumber,
@@ -149,7 +149,15 @@ export function createCartesianModel(options: {
 
   // Build x-axis ticks placed at their true scaled positions so labels and
   // points line up for numeric and date domains.
-  const xTicks: ChartXTick[] = buildXAxisTicks(tickValues, shownTickCount, xAxis, scaleX);
+  const allXTicks = buildXAxisTicks(tickValues, shownTickCount, xAxis, scaleX);
+  // Labels that would print over each other are thinned. Rotated labels already stand apart.
+  const stride = xAxis?.tickLabelRotation
+    ? 1
+    : axisLabelStride(
+        allXTicks.map((tick) => tick.label),
+        geometry.plotWidth,
+      );
+  const xTicks: ChartXTick[] = allXTicks.filter((_, index) => index % stride === 0);
 
   const { renderedSeries, targets, tableRows, seriesPoints } = renderCartesianSeries({
     normalizedSeries,

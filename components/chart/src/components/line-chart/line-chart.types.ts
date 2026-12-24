@@ -28,7 +28,10 @@ export type LineChartProps = Omit<ChartSharedProps, 'tooltip'> &
     selectedX?: ChartXValue | undefined;
     /** Called when the reader selects an x value with Enter or a click in `scrub` mode. */
     onSelectedXChange?: (selectedX: ChartXValue) => void;
-    /** Label each line at its last point, moving colliding labels apart. */
+    /**
+     * Label each line at its last point, moving colliding labels apart. When a label is too long
+     * and is shortened, the legend shows even with `legendPosition="none"`.
+     */
     endLabelsVisible?: boolean;
   };
 

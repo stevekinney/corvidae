@@ -8,15 +8,12 @@
 <!-- The legend and the data table already name every series. -->
 <g class="cinder-chart-end-labels" aria-hidden="true">
   {#each labels as item (item.seriesId)}
-    {#if item.moved}
-      <path
-        class="cinder-chart-end-labels__leader"
-        d={`M${item.x},${item.y}L${item.labelX - 3},${item.labelY}`}
-        stroke={item.color}
-        stroke-dasharray={item.dash}
-        data-cinder-series={item.seriesId}
-      />
-    {/if}
+    <path
+      class="cinder-chart-end-labels__leader"
+      d={`M${item.x},${item.y}L${item.labelX - 3},${item.labelY}`}
+      stroke={item.color}
+      data-cinder-series={item.seriesId}
+    />
     <text
       class="cinder-chart-end-labels__label"
       x={item.labelX}

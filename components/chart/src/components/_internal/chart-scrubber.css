@@ -7,6 +7,13 @@
     pointer-events: none;
   }
 
+  /* The selected x, solid and quieter than the dashed crosshair that reads another one. */
+  .cinder-chart-scrubber__selection {
+    stroke: var(--_cinder-chart-muted, currentColor);
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
   .cinder-chart-scrubber__dot {
     stroke: var(--cinder-surface);
     stroke-width: 2;

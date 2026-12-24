@@ -8,6 +8,8 @@
   .cinder-chart-annotations__reference-line {
     stroke: var(--_cinder-chart-muted, currentColor);
     stroke-width: 1.5;
+    /* The crosshair's weight, so a reference line does not outshout the series. */
+    opacity: 0.72;
   }
 
   /* A diamond, where a data point is a circle. The outline holds it against any series colour. */

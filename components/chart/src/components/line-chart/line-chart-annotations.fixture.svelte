@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { AreaChart } from '../area-chart/index.ts';
   import { BarChart } from '../bar-chart/index.ts';
   import { LineChart } from './index.ts';
 
@@ -64,6 +65,17 @@
       label="Monthly infrastructure spending in thousands"
       series={spending}
       yAxis={{ label: 'Thousands of dollars' }}
+      referenceLines={[
+        { axis: 'y', value: 90, label: 'Approved monthly ceiling', lineStyle: 'dashed' },
+        { axis: 'x', value: 'March', label: 'Migration shipped', lineStyle: 'solid' },
+      ]}
+      markers={[{ seriesId: 'compute', x: 'April', label: 'Compute passes storage' }]}
+    />
+  </div>
+  <div data-testid="annotated-area">
+    <AreaChart
+      label="Monthly infrastructure spending, as areas"
+      series={spending}
       referenceLines={[
         { axis: 'y', value: 90, label: 'Approved monthly ceiling', lineStyle: 'dashed' },
         { axis: 'x', value: 'March', label: 'Migration shipped', lineStyle: 'solid' },

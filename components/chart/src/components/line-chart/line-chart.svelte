@@ -91,14 +91,22 @@
 
   // End labels are drawn past the plot, so the model keeps room for the widest one.
   const labelledSeries = $derived(series.filter((item) => !hiddenSeriesIds.includes(item.id)));
+  // Laid out over every series, so that hiding one moves neither the plot's edge nor the legend.
   const endLabelLayout = $derived(
     endLabelsVisible
       ? createHorizontalCategoryLabelLayout(
-          labelledSeries.map((item) => item.label),
+          series.map((item) => item.label),
           interaction.measuredWidth,
           { measureText, measurementElement: rootElement, measurementVersion },
         )
       : undefined,
+  );
+  // A shortened end label leaves the legend as the one place a reader can get the whole name.
+  const placedLegend = $derived(
+    legendPosition === 'none' &&
+      endLabelLayout?.labels.some((shown, index) => shown !== series[index]?.label)
+      ? 'top'
+      : legendPosition,
   );
 
   const model = $derived(
@@ -177,17 +185,16 @@
 
   const endLabels = $derived.by(() => {
     if (!endLabelLayout) return [];
-    const anchors: EndLabelAnchor[] = labelledSeries.flatMap((item, index) => {
+    const anchors: EndLabelAnchor[] = labelledSeries.flatMap((item) => {
       // Targets ascend in x, so the last one of a series is its line's end on the plot.
       const last = model.targets.findLast((target) => target.seriesId === item.id);
       if (!last) return [];
       return [
         {
           seriesId: item.id,
-          label: endLabelLayout.labels[index] ?? item.label,
+          label: endLabelLayout.labels[series.indexOf(item)] ?? item.label,
           fullLabel: item.label,
           color: last.color,
-          dash: seriesDash(series, item.id),
           x: last.x,
           y: last.y,
         },
@@ -266,7 +273,7 @@
     <p id={descriptionId} class="cinder-line-chart__description">{description}</p>
   {/if}
 
-  {#if legendVisible(legendPosition, series.length) && legendPosition === 'top'}
+  {#if legendVisible(placedLegend, series.length) && placedLegend === 'top'}
     <div class="cinder-line-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
         {#if series.length === 1}
@@ -434,7 +441,14 @@
             />
           {/if}
           {#if model.annotations.referenceLines.length > 0 || model.annotations.markers.length > 0}
-            <ChartAnnotations annotations={model.annotations} geometry={model.geometry} />
+            <ChartAnnotations
+              annotations={model.annotations}
+              geometry={model.geometry}
+              {endLabels}
+              {measureText}
+              measurementElement={rootElement}
+              {measurementVersion}
+            />
           {/if}
           {#if endLabels.length > 0}
             <ChartEndLabels labels={endLabels} />
@@ -582,7 +596,7 @@
     />
   {/if}
 
-  {#if legendVisible(legendPosition, series.length) && legendPosition === 'bottom'}
+  {#if legendVisible(placedLegend, series.length) && placedLegend === 'bottom'}
     <div class="cinder-line-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
         {#if series.length === 1}

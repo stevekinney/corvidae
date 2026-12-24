@@ -34,7 +34,7 @@ Pass `referenceLines` (each `{ axis, value, label, lineStyle }`) to name a value
 
 Set `interactionMode="scrub"` to make the plot one slider: Left and Right (or Down and Up) move one x value, Page Up and Page Down ten, Home and End go to the ends, and the tooltip reads every visible series. Moving never selects; Enter or a click sets the bindable `selectedX` and calls `onSelectedXChange`. In this mode a `tooltip` snippet receives `{ xLabel, entries }`.
 
-Set `endLabelsVisible` to name each line at its last point; labels that collide move apart and gain a leader line.
+Set `endLabelsVisible` to name each line at its last point. A leader line joins each label to its point, and labels that collide move apart. A label too long for the chart is shortened, and the legend then shows even with `legendPosition="none"`, so the whole name stays readable.
 
 ## Props
 

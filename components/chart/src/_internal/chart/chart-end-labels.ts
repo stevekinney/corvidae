@@ -8,7 +8,6 @@ export type EndLabelAnchor = {
   label: string;
   fullLabel: string;
   color: string;
-  dash: string | undefined;
   /** The line's last point, in plot pixels. */
   x: number;
   y: number;
@@ -16,10 +15,8 @@ export type EndLabelAnchor = {
 
 export type PlacedEndLabel = EndLabelAnchor & {
   labelX: number;
-  /** The label's vertical centre. */
+  /** The label's vertical centre. A leader line joins it to its point. */
   labelY: number;
-  /** Whether the label moved off its point and needs a leader line back to it. */
-  moved: boolean;
 };
 
 /**
@@ -52,6 +49,5 @@ export function layoutEndLabels(
     ...anchor,
     labelX: anchor.x + END_LABEL_OFFSET,
     labelY: centres[index]!,
-    moved: Math.abs(centres[index]! - anchor.y) > 0.5,
   }));
 }

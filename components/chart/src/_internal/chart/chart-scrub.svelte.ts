@@ -83,6 +83,12 @@ export class ChartScrub {
     return this.positions[index];
   });
 
+  /** Where the selection stands while the crosshair is reading somewhere else. */
+  selectionMarker = $derived.by(() => {
+    const selected = this.positions[this.#indexOf(this.selectedKey)];
+    return selected && selected.value.key !== this.crosshair?.value.key ? selected : undefined;
+  });
+
   #readoutAt(position: ChartXPosition): ChartScrubReadout {
     const { model, series, hiddenSeriesIds, xAxis, yAxis } = this.#source();
     const entries = model.normalizedSeries

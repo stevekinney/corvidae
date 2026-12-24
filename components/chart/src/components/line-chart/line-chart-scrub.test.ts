@@ -175,6 +175,24 @@ for (const [name, Chart] of [
       expect(current(container)).toBe('2');
     });
 
+    test('keeps a line at the selection while the reader scrubs elsewhere', async () => {
+      const { container } = render(Chart, { ...props, selectedX: 'M3' });
+      const selection = () => container.querySelector('.cinder-chart-scrubber__selection');
+      expect(selection()).toBeNull();
+
+      await pointAt(container, 6);
+      expect(selection()?.getAttribute('x1')).toBeTruthy();
+      expect(selection()?.getAttribute('x1')).not.toBe(crosshairX(container));
+    });
+
+    test('keeps each value in one unbroken piece beside its series name', async () => {
+      const { container } = render(Chart, props);
+      await fireEvent.keyDown(slider(container), { key: 'ArrowRight' });
+
+      const values = [...document.body.querySelectorAll('.cinder-chart-tooltip__entry b')];
+      expect(values.map((value) => value.textContent)).toEqual(['1', 'No value', '201']);
+    });
+
     test('a selectedX outside the data counts as unset and warns, also once the data leaves it', async () => {
       const warn = spyOn(console, 'warn').mockImplementation(() => {});
       try {
