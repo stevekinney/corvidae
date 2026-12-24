@@ -40,6 +40,7 @@ const blocks: FixtureBlock[] = [
     filename: 'src/totals.ts',
     lineNumbers: true,
     highlightLine: true,
+    annotate: true,
   },
   { code: sample, drawn: 'highlightedHtml' },
   { code: 'bun add @lostgradient/cinder', wrap: true },
@@ -520,6 +521,21 @@ test.describe('the picture of a right-to-left block', () => {
         const ends = [...range.getClientRects()].map((box) => box.right);
         return element.getBoundingClientRect().right - Math.max(...ends);
       });
+      // Where the label belongs, at the code's padding, and the highlighted line's bar.
+      const shown = await first.evaluate((element) => {
+        const around = element.getBoundingClientRect();
+        const meta = element.querySelector('.cinder-code-block__meta')!;
+        const line = element.querySelector('.cinder-code-block__line')!;
+        const row = line.getBoundingClientRect();
+        return {
+          padding:
+            meta.getBoundingClientRect().left -
+            around.left +
+            Number.parseFloat(getComputedStyle(meta).paddingLeft),
+          row: row.top - around.top + row.height / 2,
+          bar: getComputedStyle(line, '::after').backgroundColor,
+        };
+      });
       await first.screenshot({ path: join(images, `screen-${file}-320.png`) });
       const bytes = await takePicture(page, 0, `picture-${file}-320.png`);
       expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(size.scrollWidth * 2);
@@ -529,17 +545,34 @@ test.describe('the picture of a right-to-left block', () => {
       // The code reaches both sides, so none of the picture is left blank.
       expect(Math.min(...drawn.map((run) => run.left))).toBeLessThanOrEqual(48);
       expect(Math.max(...drawn.map((run) => run.right))).toBeGreaterThanOrEqual(full - 48);
+      const [atEdge, color] = await page.evaluate(
+        async ({ data, row, bar, fromRight }) => {
+          const picture = await createImageBitmap(new Blob([new Uint8Array(data)]));
+          const canvas = new OffscreenCanvas(picture.width, picture.height);
+          const context = canvas.getContext('2d')!;
+          context.drawImage(picture, 0, 0);
+          const x = fromRight ? picture.width - 5 : 4;
+          const pixel = [...context.getImageData(x, Math.round(row * 2), 1, 1).data];
+          context.fillStyle = bar;
+          context.fillRect(0, 0, 1, 1);
+          return [pixel, [...context.getImageData(0, 0, 1, 1).data]];
+        },
+        { data: [...bytes], row: shown.row, bar: shown.bar, fromRight: block === 'rtl' },
+      );
+      expect(atEdge).toEqual(color);
       const named = (text: string) => drawn.find((run) => run.text.includes(text))!;
       const label = named('TYPESCRIPT');
       // The first line's number stands where its line starts.
       const number = drawn.find((run) => run.text === '1')!;
       if (block === 'rtl') {
-        expect(label.left).toBeLessThanOrEqual(24);
+        expect(Math.abs(label.left - shown.padding)).toBeLessThanOrEqual(2);
+        expect(named('note').right).toBeGreaterThan(full / 2);
         const end = drawn.find((run) => run.text.endsWith('.ts'))!;
         expect(Math.abs(full - end.right - besideName)).toBeLessThanOrEqual(2);
         expect(number.left).toBeGreaterThan(full - 48);
       } else {
-        expect(label.right).toBeGreaterThanOrEqual(full - 24);
+        expect(Math.abs(full - label.right - shown.padding)).toBeLessThanOrEqual(2);
+        expect(named('note').left).toBeLessThan(full / 2);
         expect(named('src').left).toBeLessThanOrEqual(24);
         expect(number.right).toBeLessThan(48);
       }

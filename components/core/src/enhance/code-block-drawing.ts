@@ -131,7 +131,8 @@ function headerShift(element: Element, box: DOMRect, { scrolled, origin }: Widen
     meta.querySelector(':scope > .cinder-code-block__copy-slot')
   ) {
     const style = getComputedStyle(meta);
-    const padding = pixels(style.paddingInlineStart);
+    // The bar's padding is physical: its left is the code's padding in either direction.
+    const padding = pixels(style.paddingLeft);
     if (style.direction === 'rtl') return bar.left + padding - box.left - origin;
     return bar.right - padding - box.right + scrolled - origin;
   }
