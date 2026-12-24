@@ -43,7 +43,10 @@ const isExecutionControls = process.argv[2] === 'execution-controls';
 function firstClass(stylesheet: string): string | undefined {
   const rules = readFileSync(stylesheet, 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '');
   const className = isExecutionControls ? /\.([a-z][\w-]*)/ : /\.(cinder-[\w-]+)/;
-  return className.exec(rules.slice(rules.indexOf('@layer cinder.components {')))?.[1];
+  // Read inside the block: its own opening line holds `.components`.
+  const opening = '@layer cinder.components {';
+  const start = rules.indexOf(opening);
+  return start === -1 ? undefined : className.exec(rules.slice(start + opening.length))?.[1];
 }
 
 /** A component entry's own stylesheet and the name its barrel exports the component by. */
