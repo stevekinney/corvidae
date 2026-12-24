@@ -7,10 +7,6 @@
 import { resolvedTokenColor, THEME_STORAGE_KEY } from '@lostgradient/testing';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
-
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/code-editor';
 
 async function visitEditor(
   browser: Browser,
@@ -169,9 +165,8 @@ for (const theme of ['light', 'dark'] as const) {
           await page.evaluate(async () => {
             await document.fonts.ready;
           });
-          // `rootDir` is the repository: the config's `testDir`.
           const name = `${fixtureName}-${theme}-${width}`;
-          const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+          const path = testInfo.outputPath(`${name}.png`);
           await page.screenshot({ path, fullPage: true, animations: 'disabled' });
           await testInfo.attach(name, { path, contentType: 'image/png' });
         } finally {
