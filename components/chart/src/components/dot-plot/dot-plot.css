@@ -1,0 +1,222 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-dot-plot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-3);
+    margin: 0;
+    min-inline-size: 0;
+    color: var(--_cinder-chart-foreground, currentColor);
+    background: var(--_cinder-chart-background, transparent);
+  }
+
+  .cinder-dot-plot__description {
+    margin: 0;
+    color: var(--_cinder-chart-muted, currentColor);
+    opacity: 0.72;
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-dot-plot__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-dot-plot__legend button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    min-block-size: 2rem;
+    min-inline-size: 0;
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    border-radius: var(--cinder-radius-sm);
+    background: var(--_cinder-chart-background, transparent);
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--cinder-text-sm);
+    overflow-wrap: anywhere;
+    padding: var(--cinder-space-1) var(--cinder-space-2);
+    transition: background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .cinder-dot-plot__legend button:hover {
+    background: var(--cinder-surface-hover);
+  }
+
+  .cinder-dot-plot__legend button:active {
+    background: var(--cinder-surface-pressed);
+  }
+
+  .cinder-dot-plot__legend button[aria-pressed='false'] {
+    color: var(--_cinder-chart-muted, currentColor);
+    text-decoration: line-through;
+  }
+
+  .cinder-dot-plot__swatch {
+    flex: none;
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border-radius: var(--cinder-radius-full);
+  }
+
+  .cinder-dot-plot__legend button[aria-pressed='false'] .cinder-dot-plot__swatch {
+    opacity: 0.55;
+  }
+
+  .cinder-dot-plot__state {
+    position: relative;
+  }
+
+  .cinder-dot-plot__axis-title {
+    color: var(--_cinder-chart-muted, currentColor);
+    font-size: var(--cinder-text-xs);
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-dot-plot__axis-title--x {
+    text-align: center;
+  }
+
+  /* Categories run left to right in either writing direction, as on the other charts. */
+  .cinder-dot-plot__frame {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--cinder-space-1);
+    direction: ltr;
+  }
+
+  .cinder-dot-plot__values {
+    position: relative;
+    display: grid;
+    /* Matches the plot's own margin, so a tick sits beside its grid line. */
+    margin-block: var(--cinder-space-2);
+    color: var(--_cinder-chart-muted, currentColor);
+    font-size: var(--cinder-text-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .cinder-dot-plot__value-sizer {
+    grid-area: 1 / 1;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .cinder-dot-plot__value {
+    position: absolute;
+    inset-inline: 0;
+    text-align: end;
+    opacity: 0.72;
+    transform: translateY(-50%);
+  }
+
+  /* Past about one category for every 3rem, the plot scrolls instead of crushing its labels. */
+  .cinder-dot-plot__scroller {
+    min-inline-size: 0;
+    overflow-x: auto;
+  }
+
+  .cinder-dot-plot__content {
+    min-inline-size: calc(var(--_cinder-dot-plot-categories) * 3rem);
+  }
+
+  .cinder-dot-plot__plot {
+    position: relative;
+    margin-block: var(--cinder-space-2);
+  }
+
+  .cinder-dot-plot__plot > svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .cinder-dot-plot__categories {
+    display: grid;
+    grid-template-columns: repeat(var(--_cinder-dot-plot-categories), minmax(0, 1fr));
+    color: var(--_cinder-chart-muted, currentColor);
+    font-size: var(--cinder-text-xs);
+    text-align: center;
+  }
+
+  .cinder-dot-plot__category {
+    min-inline-size: 0;
+    padding-inline: var(--cinder-space-1);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .cinder-dot-plot__grid-line {
+    stroke: var(--_cinder-chart-grid, currentColor);
+    opacity: 0.12;
+  }
+
+  .cinder-dot-plot__link {
+    stroke-width: 1.5;
+    opacity: 0.55;
+  }
+
+  .cinder-dot-plot__interval,
+  .cinder-dot-plot__cap {
+    stroke-width: 2;
+  }
+
+  /* A ring of the surface keeps a point clear of the interval behind it. */
+  .cinder-dot-plot__point {
+    stroke: var(--cinder-surface-canvas);
+    stroke-width: 2;
+  }
+
+  .cinder-dot-plot__dot[data-cinder-active],
+  .cinder-dot-plot__point[data-cinder-active] {
+    stroke: var(--_cinder-chart-foreground, currentColor);
+    stroke-width: 2;
+  }
+
+  .cinder-dot-plot__hit-surface {
+    fill: transparent;
+  }
+
+  .cinder-dot-plot__focus-target {
+    fill: transparent;
+    outline: none;
+    pointer-events: none;
+  }
+
+  .cinder-dot-plot__focus-target:focus-visible {
+    stroke: var(--cinder-ring-color);
+    stroke-width: var(--cinder-ring-width);
+  }
+
+  /* Series colors give way to the system's text color; series keep their side-by-side order. */
+  @media (forced-colors: active) {
+    .cinder-dot-plot__dot,
+    .cinder-dot-plot__point {
+      fill: CanvasText;
+    }
+
+    .cinder-dot-plot__link,
+    .cinder-dot-plot__interval,
+    .cinder-dot-plot__cap {
+      stroke: CanvasText;
+    }
+
+    .cinder-dot-plot__point {
+      stroke: Canvas;
+    }
+
+    .cinder-dot-plot__dot[data-cinder-active],
+    .cinder-dot-plot__point[data-cinder-active],
+    .cinder-dot-plot__focus-target:focus-visible {
+      stroke: Highlight;
+    }
+
+    .cinder-dot-plot__swatch {
+      border: 0.375rem solid CanvasText;
+      box-sizing: border-box;
+    }
+  }
+}

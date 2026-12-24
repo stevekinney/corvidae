@@ -1869,6 +1869,18 @@ export type {
 
 export { default as ZoomPanViewer } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
+
+export { default as DotPlot } from '@lostgradient/chart/components/dot-plot/index.ts';
+export type {
+  DotPlotEstimate,
+  DotPlotEstimateSchema,
+  DotPlotObservation,
+  DotPlotObservationSchema,
+  DotPlotProps,
+  DotPlotSchemaProps,
+  DotPlotSchemaSeries,
+  DotPlotSeries,
+} from '@lostgradient/chart/components/dot-plot/index.ts';
 // </generated:component-exports>
 
 // Hand-authored root exports: everything that is not a component barrel.

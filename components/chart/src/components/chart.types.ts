@@ -309,3 +309,101 @@ export type BarChartSchemaSeries = {
   valueKey: string;
   color?: string;
 };
+
+/** One observed value of a dot plot series. */
+export type DotPlotObservation = {
+  /** The category the value belongs to, one of the chart's `categories`. */
+  category: string;
+  /** Where the dot sits on the value axis. A finite number. */
+  value: number;
+  /** Joins observations of one series across neighboring categories with a line. */
+  pairId?: string;
+};
+
+/** A measurement and its uncertainty, drawn as a point with an interval. */
+export type DotPlotEstimate = {
+  /** The category the estimate belongs to, one of the chart's `categories`. */
+  category: string;
+  /** The measurement itself. */
+  value: number;
+  /** Lower end of the interval. No higher than `value`. */
+  low: number;
+  /** Upper end of the interval. No lower than `value`. */
+  high: number;
+};
+
+/** One dot plot series: observations, estimates or both. */
+export type DotPlotSeries = {
+  /** Unique among the series. */
+  id: string;
+  /** The name the legend, tooltip and data table use. */
+  label: string;
+  /** A CSS color. Without one the series takes the chart palette in order. */
+  color?: string;
+  /** Individual values, drawn as dots. */
+  observations?: DotPlotObservation[];
+  /** At most one per category. */
+  estimates?: DotPlotEstimate[];
+  /** Formats this series' values in place of the value axis format. */
+  valueFormatter?: ChartValueFormatter;
+};
+
+/**
+ * The title under a dot plot's categories.
+ * @schemaObject
+ */
+export type DotPlotAxisSchemaConfiguration = {
+  /** The title. */
+  label?: string;
+};
+
+/**
+ * An observation in JSON-safe form.
+ * @schemaObject
+ */
+export type DotPlotObservationSchema = {
+  /** One of the chart's `categories`. */
+  category: string;
+  /** Where the dot sits on the value axis. */
+  value: number;
+  /** Joins observations across neighboring categories. */
+  pairId?: string;
+};
+
+/**
+ * An estimate in JSON-safe form.
+ * @schemaObject
+ */
+export type DotPlotEstimateSchema = {
+  /** One of the chart's `categories`. */
+  category: string;
+  /** The measurement. */
+  value: number;
+  /** Lower end of the interval. */
+  low: number;
+  /** Upper end of the interval. */
+  high: number;
+};
+
+/**
+ * A dot plot series in JSON-safe form.
+ * @schemaObject
+ */
+export type DotPlotSchemaSeries = {
+  /** Unique among the series. */
+  id: string;
+  /** The series name. */
+  label: string;
+  /** A CSS color. */
+  color?: string;
+  /**
+   * Individual values.
+   * @schemaObject
+   */
+  observations?: DotPlotObservationSchema[];
+  /**
+   * At most one per category.
+   * @schemaObject
+   */
+  estimates?: DotPlotEstimateSchema[];
+};

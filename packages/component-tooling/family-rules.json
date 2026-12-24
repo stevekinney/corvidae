@@ -24,6 +24,7 @@
         "bar-chart",
         "line-chart",
         "donut-chart",
+        "dot-plot",
         "matrix-chart",
         "radar-chart",
         "ring-chart",
