@@ -12,7 +12,7 @@
 
   function handleFilesChange(entries: FileUploadEntry[]) {
     const entry = entries.find((candidate) => candidate.rejectionReason === undefined);
-    if (entry) summary = entry.file.name;
+    if (entry?.file) summary = entry.file.name;
   }
 </script>
 
