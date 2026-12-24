@@ -80,16 +80,20 @@ These are not DTCG clauses. They are carried in the `com.lostgradient.cinder` na
 
 ## CSS-only tokens
 
-Four public tokens have a real CSS value that DTCG cannot represent. Each carries `nonRepresentableValue: true`, and the catalogue reports each with an explicit status instead of a value. The `$value` in source is a non-authoritative placeholder; it is never exported and never appears in the catalogue.
+Some public tokens have a real CSS value that DTCG cannot represent. Each carries `nonRepresentableValue: true`, and the catalogue reports each with an explicit status instead of a value. The `$value` in source is a non-authoritative placeholder or approximation; it is never exported and never appears in the catalogue.
 
-| Token                   | Real CSS value | Edit     | CSS export | DTCG portability |
-| ----------------------- | -------------- | -------- | ---------- | ---------------- |
-| `carousel.slide-size`   | `100%`         | css-only | supported  | none             |
-| `carousel.aspect-ratio` | `16 / 9`       | css-only | supported  | none             |
-| `code-block.height`     | `auto`         | css-only | supported  | none             |
-| `spinner.indicator`     | `currentColor` | css-only | supported  | none             |
+| Token | Real CSS value | Edit | CSS export | DTCG portability |
+| --- | --- | --- | --- | --- |
+| `carousel.slide-size` | `100%` | css-only | supported | none |
+| `carousel.aspect-ratio` | `16 / 9` | css-only | supported | none |
+| `code-block.height` | `auto` | css-only | supported | none |
+| `spinner.indicator` | `currentColor` | css-only | supported | none |
+| `type-role.reading.heading-1.letter-spacing` | `var(--cinder-tracking-display)` | css-only | supported | none |
+| `type-role.reading.heading-2.letter-spacing` | `var(--cinder-tracking-tight)` | css-only | supported | none |
+| `type-role.reading.heading-3.letter-spacing` | `var(--cinder-tracking-tight)` | css-only | supported | none |
+| `type-role.reading.measure` | `52ch` | css-only | supported | none |
 
-The expected value in every one of the six contexts is recorded in [`css-only.tokens.json`](../../tokens/scripts/tokens/fixtures/theme-builder/css-only.tokens.json) and compared with the catalogue, the generated CSS, and the resolved-context JSON.
+The expected value of the first four in every one of the six contexts is recorded in [`css-only.tokens.json`](../../tokens/scripts/tokens/fixtures/theme-builder/css-only.tokens.json) and compared with the catalogue, the generated CSS, and the resolved-context JSON. The reading tokens are CSS only because their values are in `em` and `ch`.
 
 ## Unsupported-profile behavior
 
