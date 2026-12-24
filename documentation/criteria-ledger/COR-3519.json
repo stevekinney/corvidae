@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3519",
+  "branch": "steve/cor-3512-unreliable-tests",
+  "checkedAt": "2f3ba3e982d82b4948f6e8bd1bced808a2bd1bcf",
+  "briefVersion": "70a8a651399e",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Probe on unchanged main, one restart per step. Before the recovery checkpoint: no review, the run is interrupted and never asks again. After the checkpoint, while the review is being stored, after it is listed, and after a second chat is stored: review kept. After the second chat's turn is running: review lost, resume says the turn is no longer active. Cause: the fake Codex server held one running turn for all threads."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The cause is in the fake server, which now keeps one running turn per thread. Regression scenario 'a thread keeps its running turn when another thread starts one (COR-3519)' failed before the fix (expected turn-1, received none) and passes."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Sprite, 79f334011e: e2e-codex-chat-host.integration.test.ts passed 50 of 50 runs in a row, no retry, no deadline change."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "restart runs inside its test. With a thrown error injected after host.restart(), bun reported (fail) on that test, 2 pass 1 fail, and no unhandled error between tests."
+    }
+  ]
+}
