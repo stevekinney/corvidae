@@ -47,22 +47,30 @@
   import { TASK_COPY } from '~/src/application/copy/tasks.ts';
   import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
   import { agentLabel as agentLabelOf } from '~/src/lib/agent-label.ts';
-  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import { listAgents, listAllContexts } from '~/src/lib/bureau-client.ts';
   import { listChecks, type CheckRow } from '~/src/lib/bureau-checks.ts';
+  import { listAllGoals } from '~/src/lib/bureau-goals.ts';
   import { combinePages } from '~/src/lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import { createBureauClient } from '~/src/lib/bureau-api.ts';
   import { viewerTimeZone } from '~/src/lib/format/clock.ts';
   import { queryKeys } from '~/src/lib/query.ts';
+  import { recentTasksQuery } from '~/src/lib/recent-tasks.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import { HOME_CLOCK_MILLISECONDS } from '~/src/routes/home/home-clock.svelte.ts';
   import { runListFailure } from '~/src/routes/workflows/runs/run-list-states.ts';
-  import { filterLabelOf, runDayGroup } from '~/src/routes/workflows/runs/run-rows.ts';
+  import {
+    buildRunRows,
+    filterLabelOf,
+    goalName,
+    runDayGroup,
+  } from '~/src/routes/workflows/runs/run-rows.ts';
   import ChecksRow from './checks-row.svelte';
   import {
     checkKey,
     checkOptions,
+    checkSubject,
     checksAreFiltered,
     checksQuery,
     outcomesOffered,
@@ -114,6 +122,36 @@
     }),
     undefined,
   );
+
+  // The goals and the runs the rows judged, read only for their names: a row whose goal or run these
+  // do not hold, or a caller who may not read them, says nothing of it.
+  const goals = createQuery(
+    () => ({
+      queryKey: queryKeys.goals.runs(),
+      queryFn: ({ signal }: { signal: AbortSignal }) => listAllGoals({ signal }),
+      retry: false,
+    }),
+    undefined,
+  );
+  const tasks = createQuery(() => ({ ...recentTasksQuery(), retry: false }), undefined);
+  const chats = createQuery(
+    () => ({
+      queryKey: queryKeys.contexts.runs(),
+      queryFn: ({ signal }: { signal: AbortSignal }) => listAllContexts({ signal }),
+      retry: false,
+    }),
+    undefined,
+  );
+  const subjects = $derived({
+    goals: new Map((goals.data ?? []).map((goal) => [goal.goalRunId, goalName(goal)] as const)),
+    runs: new Map(
+      buildRunRows({
+        tasks: tasks.data?.tasks ?? [],
+        goals: goals.data ?? [],
+        chats: chats.data ?? [],
+      }).map((run) => [run.id, run.title] as const),
+    ),
+  });
 
   function agentLabel(agentName: string): string {
     return agentLabelOf(agentName, agents.data);
@@ -338,7 +376,7 @@
             groupBy={(row: CheckRow) => runDayGroup(Date.parse(row.timestamp), now, zone)}
           >
             {#snippet children(row: CheckRow)}
-              <ChecksRow {row} {zone} {agentLabel} />
+              <ChecksRow {row} {zone} {agentLabel} subject={checkSubject(row, subjects)} />
             {/snippet}
           </DataList>
           {#if results.hasNextPage}

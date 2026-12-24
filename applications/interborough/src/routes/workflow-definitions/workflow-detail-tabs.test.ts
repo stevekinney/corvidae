@@ -276,21 +276,26 @@ describe('the History tab', () => {
     await waitFor(() => expect(root.querySelectorAll('[data-version]').length).toBe(3));
 
     const rows = [...root.querySelectorAll<HTMLElement>('[data-version]')];
-    expect(
-      rows[0]?.querySelector('[data-testid="workflow-revision-title"]')?.textContent,
-    ).toContain('Version 1.3.0, current version');
+    expect(rows[0]?.querySelector('[data-testid="workflow-revision-title"]')?.textContent).toBe(
+      'Version 1.3.0',
+    );
+    // Only the version new runs start on is marked, and nothing is said of runs a version never had.
+    expect(rows.map((row) => row.querySelector('.cinder-badge')?.textContent?.trim())).toEqual([
+      WORKFLOW_COPY.revisions.current,
+      undefined,
+      undefined,
+    ]);
+    expect(rows[2]?.textContent).not.toMatch(/\bruns?\b/i);
     expect(rows[0]?.querySelector('button')?.getAttribute('aria-label')).toBe(
       WORKFLOW_COPY.revisions.copyVersion('1.3.0'),
     );
-    expect(
-      rows[0]?.querySelector('[data-testid="workflow-revision-verdict"]')?.textContent,
-    ).toContain('Saved');
+    expect(rows[0]?.querySelector('time')?.getAttribute('datetime')).toBeTruthy();
     expect(rows[0]?.textContent).toContain(WORKFLOW_COPY.revisions.compatible);
     expect(rows[0]?.textContent).toContain('Edited in the builder: reworded step 2');
-    expect(rows[0]?.textContent).toContain(WORKFLOW_COPY.revisions.runsKeepGoing);
     expect(rows[1]?.textContent).toContain(WORKFLOW_COPY.revisions.incompatible);
+    // Neither verdict draws a dot, so both words start on the row's edge.
+    expect(testId(root, 'workflow-revisions')?.querySelector('.cinder-status-dot')).toBeNull();
     expect(rows[1]?.textContent).toContain(WORKFLOW_COPY.revisions.runsOnVersion(1));
-    expect(rows[2]?.textContent).toContain(WORKFLOW_COPY.revisions.noRunsOnVersion);
   });
 
   test('says there is no current revision to compare with when the Bureau gives no verdict', async () => {
@@ -303,9 +308,6 @@ describe('the History tab', () => {
       expect(testId(root, 'workflow-revisions')?.textContent).toContain(
         WORKFLOW_COPY.revisions.noComparison,
       ),
-    );
-    expect(testId(root, 'workflow-revisions')?.textContent).not.toContain(
-      WORKFLOW_COPY.revisions.noRunsOnVersion,
     );
   });
 

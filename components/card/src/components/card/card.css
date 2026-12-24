@@ -342,6 +342,15 @@
     padding: 0;
   }
 
+  /* A list that fills the card under its header starts its rows on the title's own line, at the
+   * header's inline padding. */
+  .cinder-card:not([data-cinder-variant='plain'])
+    > .cinder-card__header
+    + .cinder-card__body[data-cinder-padding='none'] {
+    /* @runtime-state */
+    --cinder-data-list-inline-inset: var(--cinder-space-4);
+  }
+
   .cinder-card[data-cinder-variant='well'] > .cinder-card__body {
     background: var(--cinder-surface-inset);
   }

@@ -298,6 +298,12 @@
     border-block-end-color: transparent;
   }
 
+  /* divided={false}: the list's own rule for its timed rows is in its stylesheet. */
+  .cinder-skeleton-grouped[data-cinder-divided='false'] .cinder-skeleton-grouped-content {
+    padding-block: var(--cinder-space-3);
+    border-block-end-width: 0;
+  }
+
   /* The text column of a grouped-list row: a title line and a subtitle line, each a line box in the
    * real row's own type (the title at base size and snug leading, the subtitle at small size and the
    * inherited leading), so the placeholder row is exactly as tall as the row it stands for. */
@@ -367,6 +373,34 @@
    * its gap, GroupedListItem's own measure), where the real trailing value ends. */
   .cinder-skeleton-trailing-bar--chevron-column {
     margin-inline-end: calc(1rem + var(--cinder-space-3));
+  }
+
+  /* A time-led row's bars sit inside the real row's lines, beside the zero-width space that gives
+     each line its height. */
+  .cinder-grouped-list-item
+    :is(
+      .cinder-skeleton-window-bar,
+      .cinder-skeleton-caption-bar,
+      .cinder-skeleton-title-bar,
+      .cinder-skeleton-meta-bar,
+      .cinder-skeleton-trailing-bar
+    ) {
+    display: inline-block;
+    vertical-align: middle;
+  }
+
+  .cinder-skeleton-window-bar {
+    height: 0.625rem;
+    width: 4rem;
+  }
+
+  .cinder-skeleton-caption-bar {
+    height: 0.5rem;
+    width: 3.25rem;
+  }
+
+  .cinder-grouped-list-item .cinder-skeleton-trailing-bar {
+    inline-size: 2.25rem;
   }
 
   /* The button's painted height, not its control height: a coarse pointer raises the control
@@ -455,6 +489,9 @@
 
   .cinder-skeleton-group[data-cinder-variant='grouped']:has(> .cinder-skeleton-status:not(:empty))
     .cinder-skeleton-grouped-row:first-child
+    .cinder-skeleton,
+  .cinder-skeleton-group[data-cinder-variant='grouped']:has(> .cinder-skeleton-status:not(:empty))
+    .cinder-grouped-list-item:first-child
     .cinder-skeleton,
   .cinder-skeleton-group[data-cinder-variant='list']:has(> .cinder-skeleton-status:not(:empty))
     :is(

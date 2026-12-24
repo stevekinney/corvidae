@@ -46,6 +46,6 @@
       {onSegmentChange}
       searchVisible={false}
     />
-    <Skeleton variant="list" rows={4} statusMarker="dot" />
+    <Skeleton variant="list" rows={4} statusMarker="dot" statusColumn={false} />
   </Stack>
 </Skeleton>

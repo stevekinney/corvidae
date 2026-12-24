@@ -15,6 +15,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { createFormSubmission } from '@lostgradient/foundation/utilities/form-submission.svelte.ts';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
@@ -37,11 +38,14 @@
     featuredLabel = 'Most popular',
     includedLabel = 'Included',
     notIncludedLabel = 'Not included',
+    loadingStatus = 'Submitting…',
+    featuresLabel = 'Features',
     class: customClassName,
     ...rest
   }: PricingComparisonProps = $props();
 
   const uid = $props.id();
+  const submission = createFormSubmission();
 
   // Only 2 to 6 are typed; an untyped caller's other value falls back to 3, never <h0> or <h9>.
   const tag = $derived(
@@ -121,6 +125,7 @@
 
   // Whether any plan is featured, so every table header reserves the badge row.
   const hasFeatured = $derived(renderableTiers.some((tier) => tier.featured));
+  const hasAction = $derived(renderableTiers.some((tier) => tier.callToAction !== undefined));
 </script>
 
 {#snippet featuredBadge(tier: PricingComparisonTier)}
@@ -142,6 +147,19 @@
   {/if}
 {/snippet}
 
+{#snippet headerAction(tier: PricingComparisonTier)}
+  {#if tier.callToAction}
+    {@render tierAction(tier)}
+  {:else if hasAction}
+    <!-- An invisible copy of a button's box, so a plan without an action keeps its price on the
+         others' line. -->
+    <span aria-hidden="true" class="cinder-pricing-comparison__action-spacer"
+      ><span class="cinder-button button-size-medium" data-cinder-hit-target="44">&nbsp;</span
+      ></span
+    >
+  {/if}
+{/snippet}
+
 {#snippet tierPrice(tier: PricingComparisonTier)}
   <span class="cinder-pricing-comparison__price"
     >{tier.price}{#if tier.period}<span class="cinder-pricing-comparison__period"
@@ -151,7 +169,28 @@
 {/snippet}
 
 {#snippet tierAction(tier: PricingComparisonTier)}
-  {#if tier.callToAction}
+  {#if tier.callToAction?.formAction !== undefined}
+    {const formAction = $derived(tier.callToAction.formAction)}
+    <form
+      class="cinder-pricing-comparison__form"
+      method="post"
+      action={formAction.action}
+      onsubmit={submission.onsubmit(tier.id)}
+    >
+      {#each Object.entries(formAction.fields ?? {}) as [name, value] (name)}
+        <input type="hidden" {name} {value} />
+      {/each}
+      <Button
+        type="submit"
+        label={tier.callToAction.label}
+        variant={tier.featured ? 'primary' : 'secondary'}
+        size="md"
+        loading={submission.isPending(tier.id)}
+        aria-disabled={submission.isBlocked(tier.id) ? 'true' : undefined}
+        {loadingStatus}
+      />
+    </form>
+  {:else if tier.callToAction}
     <Button
       label={tier.callToAction.label}
       href={tier.callToAction.href}
@@ -160,6 +199,8 @@
     />
   {/if}
 {/snippet}
+
+<svelte:window onpageshow={submission.onpageshow} />
 
 {#if renderableTiers.length > 0}
   <div
@@ -175,11 +216,11 @@
       <thead>
         <tr>
           <td class="cinder-pricing-comparison__corner"
-            ><VisuallyHidden>Features</VisuallyHidden></td
+            ><VisuallyHidden>{featuresLabel}</VisuallyHidden></td
           >
           {#each renderableTiers as tier (tier.id)}
             <th scope="col" data-cinder-featured={tier.featured ? '' : undefined}>
-              <span class="cinder-pricing-comparison__header">
+              <div class="cinder-pricing-comparison__header">
                 {@render headerBadge(tier)}
                 <span class="cinder-pricing-comparison__name">{tier.name}</span>
                 {@render tierPrice(tier)}
@@ -187,8 +228,8 @@
                   <span class="cinder-pricing-comparison__tier-description">{tier.description}</span
                   >
                 {/if}
-                {@render tierAction(tier)}
-              </span>
+                {@render headerAction(tier)}
+              </div>
             </th>
           {/each}
         </tr>

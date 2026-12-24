@@ -585,7 +585,7 @@ for (const width of WIDTHS) {
       const detail = page.getByTestId('source-detail');
       await expect(detail).toContainText('https://api.example.com/openapi.json');
       await expect(page.getByTestId('source-status')).toContainText(
-        /API key.*last tested.*OpenAPI spec/,
+        /API key.*Last tested.*OpenAPI spec/,
       );
       await expect(page.getByTestId('source-tool-table')).toBeVisible();
       await captureForDesignReview(page, {

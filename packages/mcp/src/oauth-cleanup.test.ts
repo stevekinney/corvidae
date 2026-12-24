@@ -38,6 +38,7 @@ async function approve(store: OAuthStore, identifier: string) {
       scopes: consent.scopes,
     }),
   ).toBe(true);
+  expect(await store.activateGrant(identifier)).toBe(true);
 }
 async function issue(store: OAuthStore) {
   await approve(store, 'grant');

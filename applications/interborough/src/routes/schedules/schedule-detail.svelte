@@ -515,21 +515,21 @@
     {#if row.allBlockers.length > 0}
       <ScheduleBlockers blockers={row.allBlockers} {problems} id="ib-schedule-blockers" />
     {/if}
-    <p class="ib-schedule__summary" data-testid="schedule-summary">
+    <p class="ib-schedule__summary ib-fact-line" data-testid="schedule-summary">
       {#if going !== undefined}
-        <span class="ib-schedule__summary-part" data-tone="info" data-testid="schedule-running-now"
-          >{copy.summary.runningNow}</span
-        >{copy.summary.startedAgo(startedAgo(going.createdAt, now))}{', '}<Link
-          underline="always"
-          href={router.href(workflowDetailPath(going.id))}>{copy.openRun}</Link
-        >{', '}
+        <span
+          ><span
+            class="ib-schedule__summary-part"
+            data-tone="info"
+            data-testid="schedule-running-now">{copy.summary.runningNow}</span
+          >{copy.summary.startedAgo(startedAgo(going.createdAt, now))}</span
+        >{' '}<Link underline="always" href={router.href(workflowDetailPath(going.id))}
+          >{copy.openRun}</Link
+        >
       {/if}
-      {#each nextParts as part, index (index)}
-        {#if index > 0}{', '}{/if}
-        {#if part.tone !== undefined}<span class="ib-schedule__summary-part" data-tone={part.tone}
-            >{part.text}</span
-          >{:else}{part.text}{/if}
-      {/each}{#if nextParts.length > 0}{', '}{/if}<ScheduleLastFire
+      {#each nextParts as part (part.text)}
+        {' '}<span class="ib-schedule__summary-part" data-tone={part.tone}>{part.text}</span>
+      {/each}{' '}<ScheduleLastFire
         scheduleId={schedule.id}
         lastFireAt={schedule.lastFireAt}
         summary

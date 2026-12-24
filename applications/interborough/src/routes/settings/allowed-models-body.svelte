@@ -39,7 +39,6 @@
     type SettingsSnapshot,
   } from '~/src/lib/bureau-settings.ts';
   import { getProviders, type ProviderModel } from '~/src/lib/host-providers.ts';
-  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { shortcuts } from '~/src/lib/shortcuts.ts';
@@ -391,7 +390,6 @@
           <SettingRow
             id="weft-allowed-prefer"
             label={copy.preferences.prefer.label}
-            {...phoneViewport.current ? {} : { identifier: copy.preferences.prefer.identifier }}
             description={copy.preferences.prefer.description}
             disabled={held}
           >
@@ -413,7 +411,6 @@
           <SettingRow
             id="weft-allowed-effort"
             label={copy.preferences.effort.label}
-            {...phoneViewport.current ? {} : { identifier: copy.preferences.effort.identifier }}
             description={copy.preferences.effort.description}
             disabled={held}
           >

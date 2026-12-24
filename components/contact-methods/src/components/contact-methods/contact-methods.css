@@ -3,6 +3,8 @@
   /* Ways to get in touch: an icon tile beside a title, a line of detail and the address. */
   .cinder-contact-methods {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     box-sizing: border-box;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);

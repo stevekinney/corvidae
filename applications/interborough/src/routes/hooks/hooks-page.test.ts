@@ -452,7 +452,7 @@ describe('the hooks list', () => {
     expect(quiet.querySelector('[data-status-word]')).toBeNull();
     expect(within(quiet).getAllByText('Off')).toHaveLength(1);
     expect(quiet.querySelector('.cinder-stacked-list-item__time')).toBeNull();
-    expect(lineTwo(view.container, 'quiet')).toMatch(/ last delivery /);
+    expect(lineTwo(view.container, 'quiet')).toMatch(/ Last delivery /);
     expect(within(quiet).getByRole('switch').getAttribute('aria-checked')).toBe('false');
     // The switch's label follows its state: a hook that is off never reads On.
     expect(within(quiet).getByRole('switch').getAttribute('aria-label')).toStartWith(

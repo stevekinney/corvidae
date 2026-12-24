@@ -64,6 +64,7 @@
     startingSchedules,
     type WorkflowResolution,
   } from '~/src/lib/workflow-catalog.ts';
+  import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
   import {
     internalWorkflowsPath,
     workflowEditJsonPath,
@@ -620,10 +621,11 @@
       (invalidFile ? (lastSavedVersion?.description ?? description) : description)
     );
   });
-  /** The title: an internal workflow's in words, a file's own, else the identifier. */
+  /** The title: an internal workflow's in words, a file's own, else the identifier in words. */
   const ownTitle = $derived(file?.title?.trim() ?? '');
-  const heading = $derived(internal?.title ?? (ownTitle === '' ? type : ownTitle));
-  const titled = $derived(heading !== type);
+  const heading = $derived(
+    internal?.title ?? (ownTitle === '' ? workflowTypeName(type) : ownTitle),
+  );
   // The trail reads "Workflows › Release notes": the title, once it is known, in place of the identifier.
   usePageLabel(() => ({
     path: workflowTypePath(type),
@@ -672,10 +674,16 @@
     }
     const offline = connection.unreachable;
     const found = [
-      startsLine({ trigger: starts, canStart, agent: agentName }),
+      startsLine({
+        trigger: starts,
+        scheduleHref:
+          fileSchedule && scheduleFacts.size === 1
+            ? [...scheduleFacts.values()][0]?.href
+            : undefined,
+        agent: agentName,
+      }),
       lastRunLine({
         lastRun,
-        fileName: file === undefined || offline ? null : `${type}.json`,
         runHref: (runId) => workflowRunPath(type, runId),
       }),
       file === undefined || offline
@@ -821,11 +829,7 @@
 {/snippet}
 
 {#snippet headingText()}
-  {#if !titled && file !== undefined}
-    <code class="ib-workflow-row__id">{heading}</code>
-  {:else}
-    {heading}
-  {/if}
+  {heading}
 {/snippet}
 
 {#snippet headingStatus()}

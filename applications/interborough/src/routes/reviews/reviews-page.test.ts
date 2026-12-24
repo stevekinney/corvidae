@@ -1367,9 +1367,14 @@ describe('an engine review', () => {
     expect(container.querySelectorAll('.cinder-payload-inspector')).toHaveLength(0);
     expect(container.querySelectorAll('.ib-review-draft button[aria-label]').length).toBe(1);
     const source = await findByTestId('review-source');
-    expect(source.textContent?.replace(/\s+/g, ' ')).toContain(
-      'Asked by the Release notes workflow, step Collect merged changes,',
-    );
+    // Each piece is its own element, set apart by space and never by a comma.
+    expect(
+      [...source.children].map((piece) => piece.textContent?.replace(/\s+/g, ' ').trim()),
+    ).toEqual([
+      'Asked by the Release notes workflow',
+      'step Collect merged changes',
+      expect.stringMatching(/^waiting /),
+    ]);
     const intro = await findByTestId('review-intro');
     expect(intro.textContent).toBe(
       'Here is the draft. Approve it to publish, or send it back with a note.',

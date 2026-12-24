@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'A phone detail page';
   export const description =
-    'Back, the page title at 20px bold, then icon actions with tooltips, pinned over the content as it scrolls. The bar is translucent and draws no rule.';
+    'Back, the page title at 20px bold, then icon actions with tooltips, pinned over the content as it scrolls. The bar is translucent and draws no rule. titleWrap shows a long name in full.';
 </script>
 
 <script lang="ts">
@@ -17,7 +17,8 @@
   style="max-inline-size: 375px; block-size: 20rem; overflow: auto; margin-inline: auto; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-lg);"
 >
   <AppBar
-    title="Death & Co"
+    title="Death & Co on East Sixth Street"
+    titleWrap
     headingLevel={2}
     back={{ onclick: () => {} }}
     actions={[

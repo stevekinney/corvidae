@@ -61,8 +61,10 @@ export function chatCountText(usage: AgentChatUsage | undefined): string {
 export type AgentStatusLine = {
   /** The dot's tone, or `null` for a line with no dot. */
   readonly tone: 'warning' | 'info' | 'neutral' | null;
-  /** "Waiting on you, 3 chats started by you", "No chats yet" or "No chats started by you". */
+  /** The word beside the dot ("Waiting on you"), or the whole line when it has none ("No chats yet"). */
   readonly text: string;
+  /** How many chats the person started, as a fact of its own after the word. */
+  readonly chats?: string;
 };
 
 /**
@@ -85,10 +87,11 @@ export function agentStatusLine(
   const words = AGENT_PAGE_COPY.header;
   const count = usage?.count ?? 0;
   if (options.unavailable) {
-    const text = options.known
-      ? words.status(words.unavailable, words.chatsStarted(count))
-      : words.unavailable;
-    return { tone: 'neutral', text };
+    return {
+      tone: 'neutral',
+      text: words.unavailable,
+      ...(options.known ? { chats: words.chatsStarted(count) } : {}),
+    };
   }
   if (!options.known) return undefined;
   if (usage === undefined || count === 0) {
@@ -98,10 +101,10 @@ export function agentStatusLine(
     };
   }
   if (usage.waiting > 0) {
-    return { tone: 'warning', text: words.status(words.waiting, words.chatsStarted(count)) };
+    return { tone: 'warning', text: words.waiting, chats: words.chatsStarted(count) };
   }
   if (usage.running > 0) {
-    return { tone: 'info', text: words.status(words.running, words.chatsStarted(count)) };
+    return { tone: 'info', text: words.running, chats: words.chatsStarted(count) };
   }
   return { tone: null, text: words.chatsStarted(count) };
 }

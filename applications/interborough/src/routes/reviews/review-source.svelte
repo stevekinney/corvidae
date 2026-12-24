@@ -62,46 +62,53 @@
 </script>
 
 {#snippet when()}
-  {#if waiting}
-    <!-- How long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). -->
-    {REVIEWS_COPY.source.waiting}
-    <a href={router.href(runPath)}>{waitingFor(review.requestedAt, Date.now())}</a>
-  {:else}
-    {REVIEWS_COPY.source.askedAt}
-    <a href={router.href(runPath)}><RelativeTime date={review.requestedAt} /></a>
-  {/if}
+  <span>
+    {#if waiting}
+      <!-- How long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). -->
+      {REVIEWS_COPY.source.waiting}
+      <a href={router.href(runPath)}>{waitingFor(review.requestedAt, Date.now())}</a>
+    {:else}
+      {REVIEWS_COPY.source.askedAt}
+      <a href={router.href(runPath)}><RelativeTime date={review.requestedAt} /></a>
+    {/if}
+  </span>
 {/snippet}
 
 {#if review.kind === 'engine-review' && review.workflowName !== undefined}
   <!-- COR-2426, row 25o: the workflow by its name, and the step that asked. -->
-  <p class="ib-review-source" data-testid="review-source">
-    {REVIEWS_COPY.source.askedBy}
-    <a href={router.href(runPath)}
-      >{REVIEWS_COPY.source.workflowNamed(
-        humanizeIdentifier(review.workflowName, { casing: 'sentence' }),
-      )}</a
-    >{#if review.step !== undefined}, {REVIEWS_COPY.source.step(review.step)}{/if},
+  <p class="ib-review-source ib-fact-line" data-testid="review-source">
+    <span>
+      {REVIEWS_COPY.source.askedBy}
+      <a href={router.href(runPath)}
+        >{REVIEWS_COPY.source.workflowNamed(
+          humanizeIdentifier(review.workflowName, { casing: 'sentence' }),
+        )}</a
+      >
+    </span>
+    {#if review.step !== undefined}<span>{REVIEWS_COPY.source.step(review.step)}</span>{/if}
     {@render when()}
   </p>
 {:else}
-  <p class="ib-review-source" data-testid="review-source">
-    {REVIEWS_COPY.source.askedBy}
-    {#if codexReview}
-      <a href={router.href('/settings/plugins?plugin=codex')}>Codex</a>
-    {:else if agent !== undefined}
-      <a href={router.href(agentPath(agent))}>{agentLabel(displayName(agent), undefined)}</a>
-    {:else}
-      <span
-        >{review.kind === 'engine-review'
-          ? REVIEWS_COPY.source.unknownWorkflow
-          : REVIEWS_COPY.unknownAgent}</span
+  <p class="ib-review-source ib-fact-line" data-testid="review-source">
+    <span>
+      {REVIEWS_COPY.source.askedBy}
+      {#if codexReview}
+        <a href={router.href('/settings/plugins?plugin=codex')}>Codex</a>
+      {:else if agent !== undefined}
+        <a href={router.href(agentPath(agent))}>{agentLabel(displayName(agent), undefined)}</a>
+      {:else}
+        <span
+          >{review.kind === 'engine-review'
+            ? REVIEWS_COPY.source.unknownWorkflow
+            : REVIEWS_COPY.unknownAgent}</span
+        >
+      {/if}
+      {REVIEWS_COPY.source.in}
+      <a href={router.href(place.path)}
+        >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
+          >{:else}{place.label}{/if}</a
       >
-    {/if}
-    {REVIEWS_COPY.source.in}
-    <a href={router.href(place.path)}
-      >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
-        >{:else}{place.label}{/if}</a
-    >,
+    </span>
     {@render when()}
   </p>
 {/if}

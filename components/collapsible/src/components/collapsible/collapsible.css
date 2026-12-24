@@ -225,6 +225,8 @@
    * nothing reaches past its container (a padded box pulled out by negative margins did). */
   .cinder-collapsible[data-cinder-variant='flat'] {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
   }
 
   @container (width < 640px) {

@@ -184,26 +184,6 @@ test('browser login resumes consent and connector authority stays separate', asy
     resolveMembership: async ({ workspaceId }) => (active ? { workspaceId } : null),
   });
   browserIdentity = browser.oauthIdentity(store, principal);
-  const unsupportedStorage = new Proxy(database, {
-    get(target, property) {
-      if (property === 'capabilities')
-        return () => ({ ...target.capabilities(), conditionalBatchDeadline: false });
-      const value = Reflect.get(target, property, target);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-  const unsupportedBrowser = createBrowserSignIn({
-    publicOrigin: appOrigin,
-    storage: unsupportedStorage,
-    workspaceId: 'workspace',
-    cookieName: 'session',
-    provider: Promise.resolve(configuration),
-    resolveAccount: async () => 'person',
-    resolveMembership: async ({ workspaceId }) => (active ? { workspaceId } : null),
-  });
-  expect(() =>
-    unsupportedBrowser.oauthIdentity(new OAuthStore(unsupportedStorage), principal),
-  ).toThrow('transaction deadline support');
   const issuerOptions = {
     issuer: issuerOrigin,
     resource,
@@ -453,19 +433,21 @@ test('browser login resumes consent and connector authority stays separate', asy
   expect(rename.status).toBe(403);
   expect(rename.headers.get('www-authenticate')).toContain('insufficient_scope');
   expect(asset).toBe('Original');
-  const sessionCondition = identity!.sessionCondition;
-  const sessionValue = sessionCondition.expectedValue;
+  expect(await identity!.stillSignedIn()).toBe(true);
+  const rows = await Array.fromAsync(storage.scan(''));
+  const [sessionKey, sessionValue] = rows.find(([key]) => key.includes('session:'))!;
   const sessionRecord = JSON.parse(new TextDecoder().decode(sessionValue));
   await storage.put(
-    sessionCondition.key,
+    sessionKey,
     new TextEncoder().encode(JSON.stringify({ ...sessionRecord, expires: Date.now() - 1 })),
   );
+  expect(await identity!.stillSignedIn()).toBe(false);
   expect(await browser.currentSession(new Request(appOrigin, { headers: { cookie } }))).toBeNull();
   const lookupAfterExpiry = await request('/mcp?operation=lookup', { headers: auth });
   expect(lookupAfterExpiry.status).toBe(200);
   expect(await lookupAfterExpiry.json()).toEqual({ asset: 'Original' });
   // Restore the fixture session so the separate sign-out case can exercise it.
-  await storage.put(sessionCondition.key, sessionValue);
+  await storage.put(sessionKey, sessionValue);
   const session = await browser.currentSession(new Request(appOrigin, { headers: { cookie } }));
   const signedOut = await request('/auth/sign-out', {
     method: 'POST',

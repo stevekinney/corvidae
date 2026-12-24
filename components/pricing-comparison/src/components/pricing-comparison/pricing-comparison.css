@@ -12,6 +12,8 @@
       var(--cinder-surface-canvas);
 
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-pricing-comparison;
     position: relative;
     box-sizing: border-box;
@@ -31,9 +33,12 @@
 
   .cinder-pricing-comparison__tier {
     display: grid;
+    /* The column may be narrower than a long unbroken word, which then wraps inside it. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-6);
     min-inline-size: 0;
     padding: var(--cinder-space-6);
+    container: cinder-pricing-comparison-tier / inline-size;
     /* The strong hairline: the default one is too faint in dark to part a plan from the page. */
     border: var(--cinder-border-width) solid var(--cinder-border-strong);
     border-radius: var(--cinder-radius-lg);
@@ -46,6 +51,7 @@
 
   .cinder-pricing-comparison__tier-header {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: var(--cinder-space-2);
   }
@@ -54,12 +60,52 @@
     margin: 0;
   }
 
-  /* A plan's call to action is the conversion control, so in the stacked block it spans the card
-     and keeps a touch-sized height instead of a small pill under the price. */
+  /* A plan's call to action is the conversion control, so in a narrow stacked card it spans the
+     card. A link and a form button are both Button's own height, which has a 44px hit area on
+     touch. */
   .cinder-pricing-comparison__tier-header > :is(a, button) {
     justify-self: stretch;
     justify-content: center;
-    min-block-size: var(--cinder-touch-target-min);
+  }
+
+  /* In both layouts the call to action stands apart from the price above it. */
+  :is(.cinder-pricing-comparison__header, .cinder-pricing-comparison__tier-header)
+    > :is(a, button, form, .cinder-pricing-comparison__action-spacer) {
+    margin-block-start: var(--cinder-space-2);
+  }
+
+  /* A form is a grid, so it is exactly as tall as its button. */
+  .cinder-pricing-comparison__form,
+  .cinder-pricing-comparison__action-spacer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+
+  /* The same for a form action, whose button sits inside its form. */
+  .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__form {
+    justify-self: stretch;
+  }
+
+  .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__form > button {
+    inline-size: 100%;
+    justify-content: center;
+  }
+
+  .cinder-pricing-comparison__action-spacer {
+    visibility: hidden;
+  }
+
+  /* Once its card is wide, a short button does not span it. */
+  @container cinder-pricing-comparison-tier (width >= 30rem) {
+    .cinder-pricing-comparison__tier-header > :is(a, button),
+    .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__form {
+      justify-self: start;
+    }
+
+    .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__form > button {
+      inline-size: auto;
+    }
   }
 
   /* A row that states a value rather than a tick or a dash holds the mark's place with a blank
@@ -225,11 +271,14 @@
       z-index: 1;
       background: var(--cinder-surface-canvas);
       border-block-end: var(--cinder-border-width) solid var(--cinder-border);
-      vertical-align: top;
+      /* A wrapped name grows a column upward, so the prices and actions share their rows. */
+      vertical-align: bottom;
     }
 
     .cinder-pricing-comparison__header {
       display: grid;
+      /* The column of the table, not the longest word, decides how wide a label may be. */
+      grid-template-columns: minmax(0, 1fr);
       justify-items: center;
       gap: var(--cinder-space-2);
       padding-block: var(--cinder-space-2);

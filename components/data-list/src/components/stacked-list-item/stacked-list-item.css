@@ -9,6 +9,8 @@
     /* The row's anchor stretches over it (see the title link), so the row is the containing block. */
     position: relative;
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-stacked-list-item;
     padding: var(--cinder-space-3) var(--cinder-space-4);
     /* 0 by default; 44px under a coarse pointer (foundation.css). */
@@ -175,11 +177,13 @@
     row-gap: var(--cinder-space-1);
   }
 
-  /* The mark is one badge or several side by side (a run's states): the gap spaces them. */
+  /* The mark is one badge or several side by side (a run's states): the gap spaces them. A status
+   * word takes the title's line height, so a row with one is no taller than a row without. */
   .cinder-stacked-list-item__badge {
     display: inline-flex;
     flex: none;
     gap: var(--cinder-space-1);
+    line-height: var(--cinder-leading-snug);
     white-space: nowrap;
   }
 
@@ -569,7 +573,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    column-gap: var(--cinder-space-2);
+    /* The gap between two facts of a meta line, so the status reads as the first of them. */
+    column-gap: var(--cinder-space-3);
   }
 
   .cinder-stacked-list-item--status-inline .cinder-stacked-list-item__status-inline {
@@ -795,14 +800,16 @@
     /* On a phone the status moves to line two beside the kind and agent: "Waiting on you Chat".
        The status word (medium weight, the muted colour) and the line's text (regular weight, the
        subtle colour) are told apart by that step and a space, with no glyph between them: no
-       comma and no dot (COR-2449). The space follows only a status that drew something
-       (`:has(*)`), so a row whose status snippet drew nothing starts line two flush. */
+       comma and no dot (COR-2449). The space is the gap between two facts of a meta line, as in the
+       `--status-inline` form, so "Failed" and "4 steps" don't read as one phrase. It follows only a
+       status that drew something (`:has(*)`), so a row whose status snippet drew nothing starts
+       line two flush. */
     .cinder-stacked-list-item--lines:not(
         .cinder-stacked-list-item--band,
         [data-cinder-phone-width='viewport']
       ).cinder-stacked-list-item--status-leading:not(.cinder-stacked-list-item--no-line-two)
       .cinder-stacked-list-item__status:has(*) {
-      margin-inline-end: var(--cinder-space-1-5);
+      margin-inline-end: var(--cinder-space-3);
     }
   }
 
@@ -856,7 +863,7 @@
       .cinder-stacked-list-item--no-line-two
     )
     .cinder-stacked-list-item__status:has(*) {
-    margin-inline-end: var(--cinder-space-1-5);
+    margin-inline-end: var(--cinder-space-3);
   }
 
   /* The generic narrow rule predates lines, whose body wrapper is flattened into this grid. Keep a
@@ -957,7 +964,7 @@
 
   .cinder-stacked-list-item--lines[data-cinder-viewport-phone].cinder-stacked-list-item--status-line-two
     .cinder-stacked-list-item__status:has(*) {
-    margin-inline-end: var(--cinder-space-1-5);
+    margin-inline-end: var(--cinder-space-3);
   }
 
   /* ----------------------------------------

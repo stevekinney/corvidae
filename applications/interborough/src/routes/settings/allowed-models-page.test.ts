@@ -143,15 +143,15 @@ describe('the page', () => {
     expect(view.container.querySelectorAll('.cinder-alert')).toHaveLength(0);
   });
 
-  test('draws Prefer and Default effort as two rows, each with its raw key beside the name', async () => {
+  test('draws Prefer and Default effort as two rows, and never draws their raw keys', async () => {
     const view = await ready(open({ connected: true }));
     const prefer = view.container.querySelector<HTMLElement>('[data-setting="preferences.prefer"]');
     const effort = view.container.querySelector<HTMLElement>('[data-setting="preferences.effort"]');
     expect(prefer?.textContent).toContain('Prefer');
-    expect(prefer?.textContent).toContain('preferences.prefer');
+    expect(prefer?.textContent).not.toContain('preferences.prefer');
     expect(prefer?.textContent).toContain(ALLOWED_MODELS_COPY.preferences.prefer.description);
     expect(effort?.textContent).toContain('Default effort');
-    expect(effort?.textContent).toContain('preferences.effort');
+    expect(effort?.textContent).not.toContain('preferences.effort');
     const select = (row: HTMLElement | null | undefined) =>
       row?.querySelector('select') as HTMLSelectElement;
     expect(select(prefer).selectedOptions[0]?.textContent).toBe('Neither');

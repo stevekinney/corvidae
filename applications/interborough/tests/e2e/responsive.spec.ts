@@ -153,7 +153,7 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   // The open memory prints its text and the facts under it, among them where an agent's memory came
   // from; the row's text is clamped.
   '/agents/:agent/memory (memory open)': /Came from/,
-  '/workflows': /order-processing/,
+  '/workflows': /Order processing/,
   // The heading already names the workflow, so the marker is what only a listed run says.
   '/workflows/:workflow/runs': /, created /,
   '/workflows/:workflow (file)': /Writes the daily digest/,

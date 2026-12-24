@@ -314,7 +314,9 @@ describe('a run of a workflow file the engine does not hold', () => {
       (row.textContent ?? '').replaceAll(/\s+/g, ' ').trim(),
     );
     expect(rows).toHaveLength(3);
-    expect(rows[1]).toMatch(/^Run .+, [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M$/);
+    expect(rows[1]).toMatch(
+      /^Run .+[^,] [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M$/,
+    );
     expect(rows[1]).toContain(workflowTypeName('e2e-approval'));
     expect(rows[2]).toBe(RUN_DETAIL_COPY.lineage.thisRun);
   });

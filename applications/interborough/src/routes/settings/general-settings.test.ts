@@ -226,14 +226,12 @@ describe('the page', () => {
     ]);
   });
 
-  test('words each row as a label with its raw key beside it, and the Bureau’s description', async () => {
+  test('words each row as a label and the Bureau’s description, and never draws its raw key', async () => {
     const view = open(servedSettings());
     await view.findByRole('group', READY);
     const human = row(view.container, 'tools.humanInput');
     expect(human?.querySelector('label')?.textContent?.trim()).toBe('Human input');
-    expect(human?.querySelector('.cinder-setting-row__identifier')?.textContent).toBe(
-      'tools.humanInput',
-    );
+    expect(human?.textContent).not.toContain('tools.humanInput');
     expect(human?.textContent).toContain(
       'Let agents ask a person a question mid-task. Tasks started from now on get the setting; a running task keeps the one it started with.',
     );
@@ -305,9 +303,6 @@ describe('the page', () => {
     await view.findByRole('group', READY);
     const cap = row(view.container, 'engine.maxConcurrentRuns');
     expect(cap?.querySelector('label')?.textContent?.trim()).toBe('Max concurrent runs');
-    expect(cap?.querySelector('.cinder-setting-row__identifier')?.textContent).toBe(
-      'engine.maxConcurrentRuns',
-    );
     expect(cap?.textContent).toContain(
       'The most workflow runs that execute at the same time on this machine.',
     );

@@ -3,6 +3,8 @@
   "specs": {
     "unhydrated-own-forms.playwright.ts": "@lostgradient/cinder",
     "unhydrated-pagination.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-pricing-forms.playwright.ts": "@lostgradient/cinder",
+    "pricing-states.playwright.ts": "@lostgradient/cinder",
     "a11y-regressions.playwright.ts": "@lostgradient/cinder",
     "alternate-theme.playwright.ts": "@lostgradient/cinder",
     "article-card-plain.playwright.ts": "@lostgradient/cinder",
@@ -37,6 +39,7 @@
     "unhydrated-image.playwright.ts": "@lostgradient/cinder",
     "unhydrated-list-links.playwright.ts": "@lostgradient/cinder",
     "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder",
     "unhydrated-tabs.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {

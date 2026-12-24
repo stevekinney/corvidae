@@ -9,17 +9,27 @@
 
   .cinder-week-schedule {
     display: grid;
+    /* The columns are the list's, so every day's times and description start at one x. The day's
+       column holds 56px and the row's own start padding, which a subgrid takes out of it. */
+    grid-template-columns:
+      calc(3.5rem + var(--cinder-space-3))
+      max-content
+      minmax(0, 1fr);
+    column-gap: var(--cinder-space-3);
     margin: 0;
     padding: 0;
     list-style: none;
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     font-size: var(--cinder-text-base);
     color: var(--cinder-text-default);
   }
 
   .cinder-week-schedule__row {
     display: grid;
-    grid-template-columns: 3.5rem max-content minmax(0, 1fr);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: baseline;
     gap: var(--cinder-space-1) var(--cinder-space-3);
     padding: var(--cinder-space-2) var(--cinder-space-3);
@@ -43,6 +53,20 @@
   .cinder-week-schedule__times {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A day with several windows: each is a range and a description in the row's own columns, under
+     the one day label. The wrapper is only a hook for the space between windows. */
+  .cinder-week-schedule__window {
+    display: contents;
+  }
+
+  .cinder-week-schedule__window > .cinder-week-schedule__times {
+    grid-column: 2;
+  }
+
+  .cinder-week-schedule__window ~ .cinder-week-schedule__window > * {
+    margin-block-start: var(--cinder-space-2);
   }
 
   /* A closed day keeps its row; its word is muted so it reads as an absence, not a window. */
@@ -74,12 +98,16 @@
 
   /* In a narrow container the description drops under the day and range instead of squeezing them. */
   @container (max-inline-size: 26rem) {
-    .cinder-week-schedule__row {
-      grid-template-columns: 3.5rem minmax(0, 1fr);
+    .cinder-week-schedule__row .cinder-week-schedule__times,
+    .cinder-week-schedule__row .cinder-week-schedule__description {
+      grid-column: 2 / -1;
     }
 
-    .cinder-week-schedule__description {
-      grid-column: 2;
+    /* Under its own range, a later window's description keeps no space of its own. */
+    .cinder-week-schedule__window
+      ~ .cinder-week-schedule__window
+      > .cinder-week-schedule__description {
+      margin-block-start: 0;
     }
   }
 

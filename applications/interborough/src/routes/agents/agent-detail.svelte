@@ -11,7 +11,7 @@
    * no tab is Chats.
    *
    * The header is the same on every tab (board PageAgent, rows 38a to 38c): the agent's name with
-   * its identifier small and monospaced beside it, its description, a status line (what its chats
+   * its identifier small and monospaced beside it when the name does not already say it, its description, a status line (what its chats
    * are doing and how many there are), and, for an agent that needs a model while no provider is
    * connected, the reason it cannot answer with a link to connect one. Its actions are Edit for an
    * agent file the owner keeps, Duplicate for one defined in code or shipped by a plugin (the way to
@@ -86,6 +86,7 @@
   import { router } from '~/src/lib/router.svelte.ts';
   import AgentAccess from './agent-access.svelte';
   import type { ChatCounts } from './agent-chat-filters.ts';
+  import { nameSaysIdentifier } from './agent-list-model.ts';
   import { AgentOverridesBinding, isOverridable, overridableDetail } from './agent-overrides.ts';
   import AgentChats from './agent-chats.svelte';
   import AgentDuplicateDialog from './agent-duplicate-dialog.svelte';
@@ -474,9 +475,7 @@
 </script>
 
 {#snippet identifier()}
-  {#if name !== undefined && name !== id}
-    <code class="ib-agent-id" data-testid="agent-identifier">{id}</code>
-  {/if}
+  <code class="ib-agent-id" data-testid="agent-identifier">{id}</code>
 {/snippet}
 
 {#snippet headerActions()}
@@ -556,7 +555,7 @@
         data-testid="agent-header"
         headingLevel={1}
         title={name}
-        status={identifier}
+        {...nameSaysIdentifier(name, id) ? {} : { status: identifier }}
         statusPlacement="inline"
         actions={headerActions}
       />
@@ -585,11 +584,13 @@
           <p class="ib-agent__description">{description}</p>
         {/if}
         {#if shownStatus !== undefined}
-          <p class="ib-agent__status" data-testid="agent-status">
+          <p class="ib-agent__status ib-fact-line" data-testid="agent-status">
             {#if shownStatus.tone === null}
-              {shownStatus.text}
+              <span>{shownStatus.text}</span>
             {:else}
-              <StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} />
+              <span><StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} /></span
+              >
+              {#if shownStatus.chats !== undefined}<span>{shownStatus.chats}</span>{/if}
             {/if}
           </p>
         {/if}

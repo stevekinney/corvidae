@@ -176,7 +176,7 @@ describe('a row of the list', () => {
     expect(model.title).toBe('Release notes');
     expect(model.statusWord).toBe('Failed');
     expect(model.date).toBe('Oct 30');
-    expect(textsOf(model.line)).toEqual(['4 steps', '1 run', 'stopped at step 2']);
+    expect(textsOf(model.line)).toEqual(['4 steps', '1 run', 'Stopped at step 2']);
   });
 
   test('shows a file with no title by its identifier alone', () => {
@@ -346,7 +346,7 @@ describe('a row of the list', () => {
       ZONE,
     );
     expect(counted.date).toBeNull();
-    expect(textsOf(counted.line)).toEqual(['3 runs today', '1 running', 'last 2m ago']);
+    expect(textsOf(counted.line)).toEqual(['3 runs today', '1 running', 'Last ran 2m ago']);
   });
 
   test('counts one step and one run in the singular', () => {

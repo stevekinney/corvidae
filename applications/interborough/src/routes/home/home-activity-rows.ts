@@ -6,8 +6,8 @@
  * the whole row.
  *
  * An event the application could not word (a Bureau kind no formatter claims, an event of a format
- * call that failed, or a fleet kind with no rule) has one form: its kind in plain words as the
- * title, the neutral activity glyph, no tier, and a link whenever it names
+ * call that failed, or a fleet kind with no rule) has one form: its kind in plain words
+ * (`HOME_COPY.activity.agentEvents`, else the kind's own words) as the title, the neutral activity glyph, no tier, and a link whenever it names
  * a run. A row's tier comes only from the formatter's tier or the rule's, never from its words.
  */
 import {
@@ -260,7 +260,10 @@ function unworded(key: string, at: number, kind: string, runId: string | undefin
     at,
     icon: Activity,
     // `eventWords` splits a Bureau kind at its dots; a fleet kind's family ends in a colon.
-    title: eventWords(kind.replaceAll(':', '.')),
+    title:
+      (Object.hasOwn(HOME_COPY.activity.agentEvents, kind)
+        ? HOME_COPY.activity.agentEvents[kind]
+        : undefined) ?? eventWords(kind.replaceAll(':', '.')),
     tier: 'info',
     ...(runId === undefined ? {} : { href: workflowDetailPath(runId) }),
   };
