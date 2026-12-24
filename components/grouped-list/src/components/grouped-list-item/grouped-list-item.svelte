@@ -27,6 +27,7 @@
     timeCaption,
     urgency,
     staleAge,
+    staleLabel,
     photo,
     trailing,
     action,
@@ -118,6 +119,49 @@
   });
 </script>
 
+{#snippet textColumn()}
+  <div class="cinder-grouped-list-item__text">
+    {#if suggested}
+      <span class="cinder-grouped-list-item__suggested">{suggestedLabel}</span>
+    {/if}
+    <div class="cinder-grouped-list-item__title" data-cinder-lines={titleLines}>
+      {#if href !== undefined}
+        <a
+          class="cinder-grouped-list-item__link"
+          {href}
+          {target}
+          rel={resolvedRel}
+          aria-current={selected ? 'true' : undefined}>{@render title()}</a
+        >
+      {:else}
+        {@render title()}
+      {/if}
+    </div>
+    {#if subtitle}
+      <div class="cinder-grouped-list-item__subtitle" data-cinder-lines={subtitleLines}>
+        {@render subtitle()}
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+<!-- The stale marker and the trailing value. -->
+{#snippet meta()}
+  {#if staleAge}
+    <span class="cinder-grouped-list-item__stale" title={staleLabel || `Stale for ${staleAge}`}>
+      <Clock size={12} aria-hidden="true" />
+      {#if staleLabel}
+        <span class="cinder-sr-only">{staleLabel}</span><span aria-hidden="true">{staleAge}</span>
+      {:else}
+        <span class="cinder-sr-only">Stale, </span>{staleAge}
+      {/if}
+    </span>
+  {/if}
+  {#if trailing}
+    <div class="cinder-grouped-list-item__trailing">{@render trailing()}</div>
+  {/if}
+{/snippet}
+
 <li
   bind:this={row}
   {...rest}
@@ -156,37 +200,19 @@
         {/if}
       </div>
     {/if}
-    <div class="cinder-grouped-list-item__text">
-      {#if suggested}
-        <span class="cinder-grouped-list-item__suggested">{suggestedLabel}</span>
-      {/if}
-      <div class="cinder-grouped-list-item__title" data-cinder-lines={titleLines}>
-        {#if href !== undefined}
-          <a
-            class="cinder-grouped-list-item__link"
-            {href}
-            {target}
-            rel={resolvedRel}
-            aria-current={selected ? 'true' : undefined}>{@render title()}</a
-          >
-        {:else}
-          {@render title()}
+    <!-- A time-led row groups its name with what shares the name's line, so a phone can move the
+         stale age and the trailing value under a name they would squeeze. Both wrappers are
+         `display: contents` in a wide row. -->
+    {#if timed}
+      <div class="cinder-grouped-list-item__heading">
+        {@render textColumn()}
+        {#if staleAge || trailing}
+          <div class="cinder-grouped-list-item__meta">{@render meta()}</div>
         {/if}
       </div>
-      {#if subtitle}
-        <div class="cinder-grouped-list-item__subtitle" data-cinder-lines={subtitleLines}>
-          {@render subtitle()}
-        </div>
-      {/if}
-    </div>
-    {#if staleAge}
-      <span class="cinder-grouped-list-item__stale" title={`Stale for ${staleAge}`}>
-        <Clock size={12} aria-hidden="true" />
-        <span class="cinder-sr-only">Stale, </span>{staleAge}
-      </span>
-    {/if}
-    {#if trailing}
-      <div class="cinder-grouped-list-item__trailing">{@render trailing()}</div>
+    {:else}
+      {@render textColumn()}
+      {@render meta()}
     {/if}
     <!-- The photo sits at the end of the row, after the trailing value: a row with a photo and one
          without keep everything else in the same place. -->

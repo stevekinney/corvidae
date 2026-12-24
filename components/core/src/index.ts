@@ -812,6 +812,7 @@ export { default as WeekSchedule } from '@lostgradient/week-schedule/components/
 export type {
   WeekScheduleDay,
   WeekScheduleProps,
+  WeekScheduleWindow,
 } from '@lostgradient/week-schedule/components/week-schedule/index.ts';
 
 export { default as XyPad } from '@lostgradient/slider/components/xy-pad/index.ts';

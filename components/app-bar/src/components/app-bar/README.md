@@ -1,5 +1,7 @@
 # AppBar
 
+The title sits on one line and ends in an ellipsis. Set `titleWrap` for a page whose title is a name that must be read in full: the title then takes as many lines as it needs and the bar grows with it.
+
 <!-- generated:a11y-record:required -->
 
 `AppBar` is a sticky top bar of translucent material for a page: Back and any leading content, the page's title, and trailing icon actions. It is 56px tall and draws no rule. Its surface is the canvas mixed at 82% with a 16px backdrop blur, so what scrolls under it shows through softly, and it is opaque where the platform cannot blur or when the person asks for less transparency. It is not a [`Toolbar`](../../../../toolbar/src/components/toolbar/README.md), which is the WAI-ARIA control group with arrow-key navigation, and not a [`NavigationBar`](../../../../navigation-bar/src/components/navigation-bar/README.md), which is a bar of navigation items.
@@ -56,8 +58,9 @@ Paired with a `PageHeader` in its large variant, the bar shows the title only on
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-app-bar`. |
 | `headingLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | no | — | Makes the title the page's heading at this level, for a page whose identity lives in the bar. Leave it unset when a PageHeader carries the page's heading. |
-| `title` | `string` | no | — | The page's title, 20px bold on one line that ends in an ellipsis; the runtime API also accepts a template-only snippet. |
+| `title` | `string` | no | — | The page's title, 20px bold on one line that ends in an ellipsis unless `titleWrap` is set; the runtime API also accepts a template-only snippet. |
 | `titleVisible` | `boolean` | no | `true` | Draws the title. Bind a large PageHeader's `collapsed` here so the title appears once the large title scrolls away; while it is hidden the title is also hidden from assistive technology. |
+| `titleWrap` | `boolean` | no | `false` | Lets a long title wrap onto more lines, growing the bar, instead of ending in an ellipsis, for a page whose title is a name that must be read in full. |
 | `leading` | `(opaque)` | no | — | Content at the start of the bar, after Back. Not expressible in JSON Schema; see the component types for the signature. |
 | `trailing` | `(opaque)` | no | — | Content at the end of the bar, before the icon actions. Not expressible in JSON Schema; see the component types for the signature. |
 
