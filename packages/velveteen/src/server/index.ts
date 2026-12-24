@@ -34,6 +34,7 @@ import type {
   AssetFetcher,
   AssetSource,
   ApplicationOptions,
+  BackgroundContext,
   RequestEvent,
   ServerRegistry,
   ServerHooks,
@@ -49,6 +50,8 @@ export type {
   FetchHandler,
   FetchService,
   FetchServiceGroup,
+  BackgroundContext,
+  MountStart,
 } from "./types.ts";
 export type { RequestTraceSpan } from "./tracing.ts";
 export { dataMediaType } from "../data/contract.ts";
@@ -68,7 +71,8 @@ type AssetRoutes = Record<
   (request: Request) => Response | Promise<Response>
 >;
 type Application = {
-  fetch(request: Request): Promise<Response>;
+  /** `context` carries the host's `waitUntil` to `event.waitUntil` and to mounts. */
+  fetch(request: Request, context?: BackgroundContext): Promise<Response>;
   routes: AssetRoutes;
   replaceGeneration(
     generation: ApplicationOptions["generation"],

@@ -130,7 +130,11 @@ async function writeBundlerConfiguration(
   return path;
 }
 
-/** Start a development session, resolving once it can be visited. */
+/**
+ * Start a development session, resolving once it can be visited. The session is served at
+ * `http://localhost:<port>`, and the Worker gets that address as its `PUBLIC_ORIGIN` variable,
+ * in place of a configured value.
+ */
 export async function developApplication(
   options: DevelopmentOptions = {},
 ): Promise<DevelopmentServer> {
