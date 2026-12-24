@@ -68,7 +68,7 @@ Each field comes from the closest route that declares it, and replaces an inheri
 
 - `title` passes through the nearest layout's `title` function. `title: { absolute: "Example" }` skips it. `og:title` is the title without what that function adds.
 - `canonical` is the origin and path unless the page names another page's. The query is never part of it.
-- `noindex: true` asks search engines to skip the page, and leaves out its canonical link and structured data. When the root layout exports `metadata`, every error page gets `noindex` and nothing else.
+- `noindex: true` asks search engines to skip the page, and leaves out its canonical link and structured data. When the root layout exports `metadata`, every error page gets `noindex` and nothing else. For a mostly private site, set `noindex: true` in the root layout and `noindex: false` on each public page.
 - `structuredData` takes one schema.org object, a list of them, or a function that receives the page's resolved values. Velveteen adds `@context` and escapes the script.
 - `origin`, `siteName` and `locale` belong to layouts. Pass `origin` to `createApplication` to override the declared one, for a staging host for example.
 
@@ -96,7 +96,15 @@ import { robots } from "@lostgradient/velveteen/server";
 export const GET = robots({ disallow: ["/account"] });
 ```
 
-The sitemap lists every page route without parameters, plus `entries`. It leaves out a page whose metadata object sets `noindex` or names another page as `canonical`. A metadata function needs a request to answer, so list a page that decides `noindex` in one under `exclude`. Paths in `entries` and `exclude` are full paths on the site, including any base path. `robots` names the sitemap when the application has a `/sitemap.xml` route. Both need the origin as part of a metadata object, not a function, or from `createApplication`.
+The sitemap lists every page route without parameters, plus `entries`. It leaves out a page whose metadata object sets `noindex` or names another page as `canonical`. A metadata function needs a request to answer, so the sitemap goes by what the layouts declare. When a function turns `noindex` on, list the page under `exclude`. When it turns off a layout's `noindex`, name the page in `entries`, even if its route takes no parameters:
+
+```ts
+// routes/+layout.ts sets noindex: true, and routes/+page.ts exports
+// ({ data }) => ({ title: data.title, noindex: false })
+export const GET = sitemap({ entries: () => ["/"] });
+```
+
+Naming a page doesn't override `noindex: true` in its own metadata object, or a layout's when the page has no metadata function. Paths in `entries` and `exclude` are full paths on the site, including any base path. `robots` names the sitemap when the application has a `/sitemap.xml` route. Both need the origin as part of a metadata object, not a function, or from `createApplication`.
 
 ## Prerendered navigation on static hosts
 

@@ -3,7 +3,7 @@
  * working directory is in, and every time its chat shows, those a restart restores included. Its
  * clock for leases and timers is the real one either way.
  *
- * Each host starts a process, so the boots run while this file loads and the tests read what they
+ * Each host starts a process, so the two boots run while this file loads and the tests read what they
  * recorded.
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -79,14 +79,20 @@ async function restart() {
   }
 }
 
-const previous = process.env[CAPTURE];
-// Only whether it is set matters here: it names the folder a capture writes its screens to.
-process.env[CAPTURE] = 'capture';
-const first = await boot();
-const second = await boot();
-const restarted = await restart();
-if (previous === undefined) delete process.env[CAPTURE];
-else process.env[CAPTURE] = previous;
+/** Runs `body` as a capture does: only whether the folder is set matters to the host. */
+async function captured<T>(body: () => Promise<T>): Promise<T> {
+  const previous = process.env[CAPTURE];
+  process.env[CAPTURE] = 'capture';
+  try {
+    return await body();
+  } finally {
+    if (previous === undefined) delete process.env[CAPTURE];
+    else process.env[CAPTURE] = previous;
+  }
+}
+
+const first = await captured(boot);
+const second = await captured(boot);
 
 test('two boots in a capture name the same folder', () => {
   expect(second.workspace).toBe(first.workspace);
@@ -101,7 +107,9 @@ test('two boots in a capture show the same first time, and the same times after 
   expectHeld(first.instants);
 });
 
-test('a restart leaves every time held: an approval it restores and a turn it interrupts', () => {
+test('a restart leaves every time held: an approval it restores and a turn it interrupts', async () => {
+  // The restart runs here, so that a wait it gives up on fails this test.
+  const restarted = await captured(restart);
   expect(restarted.asked.requestedAt).toBe(SAMPLE_NOW_MILLISECONDS);
   expect(restarted.restored.id).toBe(restarted.asked.id);
   expect(restarted.restored.requestedAt).toBe(SAMPLE_NOW_MILLISECONDS);
