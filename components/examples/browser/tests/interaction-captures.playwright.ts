@@ -5,7 +5,7 @@ import {
   openOverlayFixture,
   scrollFixtureTo,
 } from '../../../../testing/testing/src/playwright/overlay-fixture-helpers.ts';
-import { interactionCaptures } from '../fixture-support/src/capture-inventory.ts';
+import { interactionCaptures, stateCaptures } from '../fixture-support/src/capture-inventory.ts';
 
 // The screenshots these tests record come from the visual renderer, which gives its screenshots a
 // bold-capable font (COR-3172). A browser launch option applies to a whole file, so the tests that
@@ -143,3 +143,24 @@ test(interactionCaptures.tooltipPosition.title, async ({ page }) => {
   );
   await captureScreenshot(page, interactionCaptures.tooltipPosition.key);
 });
+
+for (const { title, width, focus, key } of stateCaptures) {
+  test(title, async ({ componentPage }) => {
+    const entry = loadManifest().find((candidate) => candidate.slug === key.slug);
+    if (!entry) throw new Error(`Cached testing manifest does not include slug "${key.slug}".`);
+    const page = await componentPage.open({
+      entry,
+      theme: key.theme,
+      viewport: { name: key.viewport, width, height: 900 },
+      fixtureName: 'assertion',
+      hasTouch: width === 320,
+    });
+    // The pointer starts in the top left corner, where a touch-sized hit area would take its hover.
+    await page.mouse.move(width - 1, 899);
+    if (focus !== undefined) {
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('slider', { name: focus })).toBeFocused();
+    }
+    await captureScreenshot(page, key);
+  });
+}

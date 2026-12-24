@@ -22,6 +22,30 @@ The thumb, track fill, and tick marks do not: they travel along an interval inse
 
 Pointer interaction follows the same interval: clicking or dragging anywhere in the reserved endpoint margin — including at the track's physical edges — still resolves to `min` or `max`. You don't need to add your own padding or a click handler to reach the ends of the range.
 
+## Positions and amounts
+
+The filled part of the track reads as an amount, which suits a volume or a brightness. Set `rangeVisible={false}` when the value is a position, such as a station on a tuner or a point on a timeline, where a fill suggests a quantity that isn't there. The track, ticks, thumbs, input and announced values stay the same.
+
+```svelte
+<Slider
+  label="Station"
+  min={88}
+  max={108}
+  step={0.1}
+  value={97.5}
+  unit="MHz"
+  rangeVisible={false}
+/>
+```
+
+## Ticks
+
+A `ticks` array marks values along the track. By default it also limits the slider to those values: dragging lands on the nearest one, arrow keys step between neighbors and Page keys jump at least `pageStep` to another. Set `snapToTicks={false}` to mark notable values on a slider that moves freely between them; pointer and keyboard input then follow `step`, `pageStep` and `fineStep`, as they do without ticks. Home and End reach `min` and `max` either way, and both thumbs of a range follow the same rule.
+
+```svelte
+<Slider label="Dial" min={0} max={50} step={0.5} ticks={[10, 26, 42]} snapToTicks={false} />
+```
+
 ## Compact headers and formatted values
 
 `headerVisible?: boolean` (default `true`) hides the header row's label span. The value span always keeps rendering — hiding the label never leaves an empty gap in its place, and it never changes a thumb's accessible name, which always comes from `label` regardless of what the header displays.
@@ -58,8 +82,10 @@ Pointer interaction follows the same interval: clicking or dragging anywhere in 
 | `mode` | `"single"` \| `"range"` | no | — | Slider mode. `"single"` renders one thumb and emits a scalar value; `"range"` renders two thumbs and emits a `[low, high]` tuple. Default `"single"`. |
 | `name` | `string` | no | — | Form field name. Renders hidden inputs for form submission. |
 | `pageStep` | `number` | no | — | Step increment for Page Up/Down. Default `step * 10`. |
+| `rangeVisible` | `boolean` | no | — | Whether the track is filled up to the thumb, or between the thumbs in range mode. Default `true`. Turn it off when the value is a position, such as a tuner or a timeline, where a fill suggests an amount that isn't there. |
+| `snapToTicks` | `boolean` | no | — | Whether a `ticks` array limits input to its values. Default `true`. When `false` the array only draws marks, and input follows `step`, `pageStep` and `fineStep`. No effect without an array. |
 | `step` | `number` | no | — | Step increment for arrow keys. Default `1`. Use 0 for continuous pointer input. |
-| `ticks` | `false` \| `true` \| `number`[] | no | — | Optional tick marks. `true` renders one per `step`; an array snaps to those values. |
+| `ticks` | `false` \| `true` \| `number`[] | no | — | Optional tick marks. `true` renders one per `step`. An array marks those values and, unless `snapToTicks` is off, limits pointer and keyboard input to them. |
 | `unit` | `string` | no | — | Optional unit displayed with the current value, such as `%` or `ms`. |
 | `displayValue` | `(opaque)` | no | — | Formats the visible value text shown in the header. Replaces only the value display — the `valueText` ARIA formatter is untouched. Absent a formatter, the value renders with the current unit-based formatting. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueCancel` | `(opaque)` | no | — | Called with the starting value when a changed gesture is abandoned or returns to its start. Restore preview here. Not expressible in JSON Schema; see the component types for the signature. |
