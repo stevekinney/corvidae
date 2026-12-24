@@ -9,7 +9,7 @@ import { hostRecordKey } from './client.ts';
 import { createFakeIssuer } from './fake-issuer.ts';
 import { redirectPort, rejection } from './harness.test-support.ts';
 import type { CredentialRecord, CredentialStore, FetchImplementation } from './index.ts';
-import { createChatgptSignIn } from './index.ts';
+import { ChatgptSignInError, createChatgptSignIn } from './index.ts';
 import { createMemoryCredentialStore } from './testing.ts';
 
 const minute = 60_000;
@@ -37,6 +37,8 @@ async function createWorld() {
       claims: [] as WriteFault[],
       /** How many reads of the claims fail from here. */
       claimReads: 0,
+      /** How many reads of the sign-in succeed before they all fail. */
+      readsLeft: Number.POSITIVE_INFINITY,
       answers: [] as Array<'lost' | 'refused by a server error'>,
       afterClaim: undefined as (() => void) | undefined,
     };
@@ -50,6 +52,8 @@ async function createWorld() {
     const store: CredentialStore = {
       ...inner,
       read(key) {
+        if (key === state.clientId && (faults.readsLeft -= 1) < 0)
+          return Promise.reject(new Error('the store is unavailable'));
         if (key !== hostRecordKey || faults.claimReads === 0) return inner.read(key);
         faults.claimReads -= 1;
         return Promise.reject(new Error('the store is unavailable'));
@@ -88,13 +92,25 @@ async function createWorld() {
       now,
       wait: () => Promise.resolve(),
     });
+    /** A token, holding every "sign in again" to a status that says signed out. */
+    async function token() {
+      try {
+        return await signIn.getAccessToken(state.clientId);
+      } catch (error) {
+        if (error instanceof ChatgptSignInError && error.code === 'sign_in_again') {
+          const session = await signIn.getSession(state.clientId);
+          expect(session?.signedIn).toBe(false);
+        }
+        throw error;
+      }
+    }
     return {
       signIn,
       faults,
-      token: () => signIn.getAccessToken(state.clientId),
+      token,
       /** The access token the next call answers with. */
       async access() {
-        const { accessToken } = await signIn.getAccessToken(state.clientId);
+        const { accessToken } = await token();
         return accessToken;
       },
       /** Stops the next pass of `stop`. A barrier never released is a process that died there. */
@@ -262,14 +278,39 @@ describe('a renewing process that stops partway', () => {
     world.clock.time += 3 * minute;
     // The token is known to be spent, so no claim's age lets another process send it.
     expect(await world.second.access()).toBe(world.original.accessToken);
-    world.clock.time = world.original.expiresAt;
-    expect(await rejection(world.second.token())).toMatchObject({ code: 'sign_in_again' });
     expect(world.refreshesSent()).toHaveLength(1);
     expect(await world.savedTokens()).not.toBeNull();
 
     // The process that holds it saves it, and both are signed in.
     await world.first.token();
     await world.expectBothSignedIn();
+  });
+
+  test('and is gone leaves a restarted process saying, and reporting, signed out', async () => {
+    const world = await createWorld();
+    world.first.faults.saves = ['fails'];
+    await world.first.token();
+    // The first process exits here. The next one starts with nothing in memory.
+    const restarted = world.createProcess();
+    world.clock.time = world.original.expiresAt;
+
+    expect(await rejection(restarted.token())).toMatchObject({ code: 'sign_in_again' });
+    const session = await restarted.signIn.getSession(world.state.clientId);
+    expect(session).toMatchObject({ signedIn: false, expiresAt: undefined });
+    expect(await world.savedTokens()).toBeNull();
+    expect(world.refreshesSent()).toHaveLength(1);
+  });
+
+  test('saying so before the holder saves ends the holder’s renewal too', async () => {
+    const world = await createWorld();
+    world.first.faults.saves = ['fails'];
+    await world.first.token();
+    world.clock.time = world.original.expiresAt;
+    expect(await rejection(world.second.token())).toMatchObject({ code: 'sign_in_again' });
+
+    expect(await rejection(world.first.token())).toMatchObject({ code: 'sign_in_again' });
+    const session = await world.first.signIn.getSession(world.state.clientId);
+    expect(session?.signedIn).toBe(false);
   });
 
   test('a renewal of a held renewal still covers the token the store holds', async () => {
@@ -288,6 +329,24 @@ describe('a renewing process that stops partway', () => {
     barrier.released.resolve();
     await renewal;
     await world.expectBothSignedIn();
+  });
+});
+
+describe('a claim made while holding an unsaved renewal', () => {
+  test('does not call the token it has not sent yet spent', async () => {
+    const world = await createWorld();
+    world.first.faults.saves = ['fails'];
+    await world.first.token();
+    // The held renewal is saved, unnoticed, and the next renewal is refused without being spent.
+    world.clock.time += 56 * minute;
+    world.first.faults.saves = ['lands'];
+    world.first.faults.readsLeft = 0;
+    world.first.faults.answers = ['refused by a server error'];
+    await world.first.token().catch(() => undefined);
+    world.clock.time += 30 * minute;
+
+    expect(await world.second.access()).not.toBe(world.original.accessToken);
+    expect(await world.savedTokens()).not.toBeNull();
   });
 });
 
@@ -414,6 +473,33 @@ describe('a claim', () => {
     await world.first.token();
     await world.expectBothSignedIn();
     expect(await world.savedHost()).toMatchObject({ hostId: host['hostId'] });
+  });
+
+  test.each([3, 60, 30 * 24 * 60])(
+    'written by a clock %i minutes ahead holds nothing off',
+    async (ahead) => {
+      const world = await createWorld();
+      const real = world.clock.time;
+      world.clock.time += ahead * minute;
+      const barrier = world.first.stopAt('request');
+      void world.first.token();
+      await barrier.reached.promise;
+      world.clock.time = real;
+
+      expect(await world.second.access()).not.toBe(world.original.accessToken);
+    },
+  );
+
+  test('written by a clock a few seconds ahead still holds others off', async () => {
+    const world = await createWorld();
+    world.clock.time += 5000;
+    const barrier = world.first.stopAt('request');
+    void world.first.token();
+    await barrier.reached.promise;
+    world.clock.time -= 5000;
+
+    expect(await world.second.access()).toBe(world.original.accessToken);
+    expect(world.refreshesSent()).toHaveLength(0);
   });
 
   test('costs one process with one client no extra token request', async () => {

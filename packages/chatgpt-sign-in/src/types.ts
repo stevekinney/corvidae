@@ -78,7 +78,10 @@ export interface RenewalClaim {
   holder: string;
   /** SHA-256 digests of the refresh tokens the holder has sent, or is about to send. */
   tokens: string[];
-  /** Milliseconds since the epoch at which the claim ends. */
+  /**
+   * Milliseconds since the epoch at which the claim ends. One more than two minutes ahead of the
+   * reader's clock is read as ended.
+   */
   until: number;
   /**
    * True once the holder has an answer it has not saved. The digests are then of spent tokens, so no
@@ -106,7 +109,11 @@ export interface Session {
   email: string | undefined;
   scopes: string[];
   planUse: PlanUse;
-  /** False after a terminal refresh error or a sign-out: sign in again with this `clientId`. */
+  /**
+   * False after a terminal refresh error or a sign-out, and while a sign-out runs: sign in again
+   * with this `clientId`. A renewal another client spent and never saved counts as such an error,
+   * once its claim and the saved access token have both run out.
+   */
   signedIn: boolean;
   expiresAt: number | undefined;
 }

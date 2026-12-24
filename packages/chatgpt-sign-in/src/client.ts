@@ -18,7 +18,7 @@ import {
   terminalRefreshCodes,
 } from './issuer.ts';
 import { parseCredentialRecord, parseHostRecord } from './records.ts';
-import { createRenewalClaims } from './renewal-claims.ts';
+import { createRenewalClaims, sameClaims } from './renewal-claims.ts';
 import type {
   AccessToken,
   BeginSignInResult,
@@ -363,15 +363,30 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   }
 
   /** Saves a change to the host record, re-reading when another process moved it. */
-  async function updateHost(change: (record: HostRecord) => HostRecord | undefined): Promise<void> {
-    for (let round = 0; round < 3; round += 1) {
-      const current = await hostSnapshot();
-      const next = change(current.record);
-      if (next === undefined) return;
-      const written = await store.write(hostRecordKey, next, current.revision);
-      if (written.ok) return;
-    }
-    throw new ChatgptSignInError('store_conflict', 'The host record could not be saved.', true);
+  function updateHost(change: (record: HostRecord) => HostRecord | undefined): Promise<void> {
+    return claims.inTurn(async () => {
+      let rounds = 0;
+      let current = await hostSnapshot();
+      while (rounds < 3) {
+        const next = change(current.record);
+        if (next === undefined) return;
+        const written = await store.write(
+          hostRecordKey,
+          claims.withoutLapsed(next),
+          current.revision,
+        );
+        if (written.ok) return;
+        const after = await hostSnapshot();
+        // Another client's claim moved the record and nothing a sign-in reads: not a lost round.
+        const claimOnly =
+          !sameClaims(after.record, current.record) &&
+          after.record.hostId === current.record.hostId &&
+          after.record.unclaimedClientId === current.record.unclaimedClientId;
+        if (!claimOnly) rounds += 1;
+        current = after;
+      }
+      throw new ChatgptSignInError('store_conflict', 'The host record could not be saved.', true);
+    });
   }
 
   async function readStored(clientId: string): Promise<Stored | undefined> {
@@ -696,6 +711,13 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   }
 
   async function getSession(clientId: string): Promise<Session | undefined> {
+    const session = await sessionFor(clientId);
+    // A sign-out under way already refuses every token, so it is not reported as signed in.
+    if (session === undefined || !signingOut.has(clientId)) return session;
+    return { ...session, signedIn: false, expiresAt: undefined };
+  }
+
+  async function sessionFor(clientId: string): Promise<Session | undefined> {
     const held = unsaved.get(clientId);
     if (held !== undefined) {
       const read = await lookUp(clientId);
@@ -864,15 +886,27 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         if (theirs !== undefined) {
           // Another client is renewing, or has and could not save. The token in hand may be good.
           if (record.tokens.expiresAt > now()) return tokenOf(record);
-          // Spent and unsaved for a whole claim: the holder is not coming back with it.
-          if (now() >= theirs.until) throw signInAgain();
-          throw new ChatgptSignInError(
-            'retryable',
-            'Another client is renewing this sign-in.',
-            true,
-          );
+          if (claims.inForce(theirs))
+            throw new ChatgptSignInError(
+              'retryable',
+              'Another client is renewing this sign-in.',
+              true,
+            );
+          // Spent and unsaved for a whole claim, with no token left to serve: the sign-in is over.
+          // It is cleared, so that what the host reports agrees with what this call says.
+          if (!(await clearTokens(clientId, snapshot))) {
+            snapshot = undefined;
+            continue;
+          }
+          await claims.drop(clientId);
+          throw signInAgain();
         }
-        const taken = await claims.take(seenClaims, clientId, spending, prior.length > 0);
+        const based = snapshot.revision;
+        const unchanged = async () => {
+          const stored = await readStored(clientId).catch(() => undefined);
+          return stored?.revision === based;
+        };
+        const taken = await claims.take(seenClaims, clientId, spending, unchanged);
         // A claim that lapsed while it was written no longer holds anyone off.
         if (taken.is === 'moved' || (taken.is === 'claimed' && now() >= taken.until)) {
           snapshot = undefined;
@@ -1255,12 +1289,14 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
           revocation = combine(revocation, await revoke(clientId, refreshToken));
         if (await clearTokens(clientId, current)) {
           unsaved.delete(clientId);
+          await claims.drop(clientId);
           return { revocation: revocation ?? 'already_invalid', clearedLocally: true };
         }
         current = await readSnapshot(clientId);
       }
       if (current === undefined || current.record.tokens === null) {
         unsaved.delete(clientId);
+        await claims.drop(clientId);
         return { revocation: revocation ?? 'already_invalid', clearedLocally: true };
       }
       return { revocation: 'not_confirmed', clearedLocally: false };

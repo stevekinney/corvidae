@@ -33,26 +33,26 @@ The package stores nothing itself. The host supplies a `CredentialStore` whose `
 
 ### Sharing a store
 
-A refresh token works once, so clients that share a store take turns. Before it sends one, a client writes a claim into the host record with a conditional write: a random identifier for the client, SHA-256 digests of the tokens it is spending, and a time two minutes ahead. No token is in it.
+A refresh token works once, so clients that share a store take turns. Before it sends one, a client writes a claim into the host record with a conditional write: a random identifier for the client, SHA-256 digests of the tokens it is spending, and a time 110 seconds ahead. No token is in it. Every account's claim is in that one record, so a write refused because another account's claim got there first is made again. Signing an account out removes its claim, and a claim whose time is over, unless it marks a spent token, is dropped the next time the record is written.
 
-While another client's claim stands, `getAccessToken` sends nothing. It answers with the saved access token while that is still valid, and otherwise throws a retryable `retryable` error. A request that ends without tokens removes its claim at once. A claim whose process died lapses after its two minutes, and the next client sends the token: the issuer renews it if it was never used, and otherwise the client clears the tokens and throws `sign_in_again`. A client that got tokens and could not save them marks its claim spent, so no other client sends that token however old the claim is. Once the access token and the claim have both run out, the others throw `sign_in_again` and leave the record alone, so the client holding the renewal can still save it.
+While another client's claim stands, `getAccessToken` sends nothing. It answers with the saved access token while that is still valid, and otherwise throws a retryable `retryable` error. A request that ends without tokens removes its claim at once. A claim whose process died lapses after its 110 seconds, and the next client sends the token: the issuer renews it if it was never used, and otherwise the client clears the tokens and throws `sign_in_again`. A client that got tokens and could not save them marks its claim spent, so no other client sends that token however old the claim is. Once the access token and the claim have both run out, another client clears the tokens and throws `sign_in_again`, and `getSession` reports `signedIn: false`; the renewal the first client still holds is then too late to save.
 
 These arrangements are safe:
 
 - One process, or several clients in one process, over any store.
 - Several processes, isolates or machines over one store, when the host provides all of the following.
-- A host that lets only one process write at a time, such as one that holds an exclusive lock.
+- A host that lets only one process write and send token requests at a time, such as one that holds an exclusive lock until `ChatgptAccount.close` resolves. Its store may drop `renewals` from the host record: no other process is renewing, and a claim left by one that exited would only hide that its token is spent.
 
 For processes that share a store, the host must provide:
 
 - A `write` whose revision check is atomic across all of them, for the host record as well as the credential records, and a `read` that sees the latest write.
 - Every process on a version of this package that claims. An older one neither writes a claim nor heeds one.
-- Clocks that agree to within a few seconds. A claim's end is written by one process and judged by another.
-- A `fetch` that gives up well within two minutes.
+- Clocks that agree to within ten seconds. A claim's end is written by one process and judged by another, and one that ends more than two minutes ahead of the reader's clock holds nothing off.
+- A `fetch` that gives up well within 110 seconds.
 
 What a claim cannot cover, in each case with the result that both clients may have to sign in again:
 
-- A token request still unanswered after two minutes, including a machine that slept partway, can be followed by another client's request for the same token.
+- A token request still unanswered after 110 seconds, including a machine that slept partway, can be followed by another client's request for the same token.
 - A store that will not keep a claim does not stop the renewal: the token is sent as it would be without one. So it is where the host record is missing or cannot be parsed. A host record that cannot be read at all stops it instead: nothing is sent, and the saved token is returned while valid.
 - A process that exits holding a renewal it could not save has lost it.
 
