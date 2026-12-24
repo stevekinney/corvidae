@@ -72,6 +72,17 @@
       </GroupedList>
     </div>
   </div>
+  <div data-testid="still-loading" class="width-350">
+    <Skeleton
+      variant="grouped"
+      rows={2}
+      timed
+      trailing
+      stillLoadingAfter={0}
+      stillLoadingLabel="Still loading places."
+      label="Loading places"
+    />
+  </div>
 </div>
 
 <style>

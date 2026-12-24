@@ -488,7 +488,7 @@
   }
 
   .cinder-skeleton-group[data-cinder-variant='grouped']:has(> .cinder-skeleton-status:not(:empty))
-    .cinder-skeleton-grouped-row:first-child
+    :is(.cinder-skeleton-grouped-row, .cinder-grouped-list-item):first-child
     .cinder-skeleton,
   .cinder-skeleton-group[data-cinder-variant='list']:has(> .cinder-skeleton-status:not(:empty))
     :is(

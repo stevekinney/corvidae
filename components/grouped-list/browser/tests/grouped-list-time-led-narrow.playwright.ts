@@ -73,6 +73,15 @@ test('in a 350px container the name, the stale age and the distance share the fi
   expect(long.brokenWords).toEqual([]);
 });
 
+test('an action with no subtitle under it stays beside the name', async ({ page }) => {
+  await open(page);
+  const row = page.getByTestId('action-bare-350');
+  const title = (await row.locator('.cinder-grouped-list-item__title').boundingBox())!;
+  const action = (await row.locator('.cinder-grouped-list-item__action').boundingBox())!;
+  expect(action.x).toBeGreaterThanOrEqual(title.x + title.width - 1);
+  expect(action.y).toBeLessThan(title.y + title.height);
+});
+
 /** The bottom line each row of a list draws, and the space between one row's text and the next's. */
 function rowLines(page: Page, testId: string) {
   return page.getByTestId(testId).evaluate((host) => {

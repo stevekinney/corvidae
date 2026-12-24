@@ -170,6 +170,10 @@
         {#snippet subtitle()}$9 wine flights{/snippet}
         {#snippet trailing()}1.8 mi{/snippet}
       </GroupedListItem>
+      <GroupedListItem timeWindow="4–7 pm" data-testid="action-bare-350">
+        {#snippet title()}Brass Owl{/snippet}
+        {#snippet action()}<span class="sample-action">…</span>{/snippet}
+      </GroupedListItem>
       <GroupedListItem href="/place/pier" timeWindow="All day" data-testid="bare-350">
         {#snippet title()}The Pier{/snippet}
       </GroupedListItem>

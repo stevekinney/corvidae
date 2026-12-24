@@ -656,6 +656,12 @@
         minmax(calc(2.5rem + var(--cinder-space-3)), calc(3.5rem + var(--cinder-space-3)));
     }
 
+    /* The button stays on the name's line: the lead spans two rows in a row with no subtitle, which
+       would otherwise leave the button the free place under the name. */
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__action {
+      grid-row: 1;
+    }
+
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content
       > .cinder-grouped-list-item__photo {

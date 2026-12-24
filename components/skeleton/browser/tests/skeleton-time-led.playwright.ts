@@ -56,3 +56,14 @@ for (const host_ of ['width-350', 'width-720', 'undivided-350'] as const) {
     }
   });
 }
+
+test('the still-loading line replaces the first time-led row’s bars', async ({ page }) => {
+  await page.goto(fixtureRoute('skeleton-time-led'), { waitUntil: 'load' });
+  const host = page.getByTestId('still-loading');
+  await expect(host.getByText('Still loading places.')).toBeVisible();
+  const rows = host.locator('.cinder-grouped-list-item');
+  for (const bar of await rows.first().locator('.cinder-skeleton').all()) {
+    await expect(bar).toBeHidden();
+  }
+  await expect(rows.nth(1).locator('.cinder-skeleton-title-bar')).toBeVisible();
+});
