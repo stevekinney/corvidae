@@ -5,7 +5,7 @@ import { TOKEN_REGISTRY } from '../../src/tokens/registry.generated.ts';
 import { buildAuthoringCatalogue } from '../../src/tokens/runtime/authoring-catalogue.ts';
 import type { AuthoringCatalogue } from '../../src/tokens/runtime/authoring-types.ts';
 import { serializeAuthoringCatalogue } from './authoring-catalogue-output.ts';
-import { cloneCorpus, loadProfileCorpus } from './authoring-test-support.ts';
+import { cloneCorpus, loadProfileCorpus, sourceCssOnlyPaths } from './authoring-test-support.ts';
 import { loadCorpus } from './generate.ts';
 import { authoringCataloguePath } from './generator-configuration.ts';
 
@@ -133,14 +133,10 @@ describe('the real catalogue', async () => {
     expect(scaled.map((record) => record.path).toSorted()).toEqual(literalMembers.toSorted());
   });
 
-  test('the four CSS-only tokens carry explicit status and no value', () => {
+  test('the CSS-only tokens carry explicit status and no value', () => {
     const cssOnly = catalogue.records.filter((record) => record.disposition.edit === 'css-only');
-    expect(cssOnly.map((record) => record.path).toSorted()).toEqual([
-      'carousel.aspect-ratio',
-      'carousel.slide-size',
-      'code-block.height',
-      'spinner.indicator',
-    ]);
+    expect(cssOnly.map((record) => record.path).toSorted()).toEqual(sourceCssOnlyPaths());
+    expect(cssOnly.length).toBeGreaterThan(0);
     for (const record of cssOnly) {
       expect(record.disposition.dtcgExport).toBe('none');
       expect(record.disposition.cssExport).toBe('supported');

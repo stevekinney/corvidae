@@ -156,6 +156,19 @@ const ROLE_SAMPLES: Record<string, string> = {
   code: 'bun run --filter=@lostgradient/tokens tokens:check',
 };
 
+const READING_SAMPLES: Record<string, string> = {
+  body: 'Reading text is set larger and looser than application text, for long articles.',
+  small: 'Figure 2. Requests per second over one day.',
+  code: 'const reading = true;',
+  'heading-1': 'How queues fail',
+  'heading-2': 'Backpressure',
+  'heading-3': 'Bounding the queue',
+  'heading-4': 'What to measure',
+};
+
+/** `type-role.reading.<role>.<property>`, the reading roles (the measure has no role). */
+const READING_ROLE_PATH = /^type-role\.reading\.([^.]+)\.([^.]+)$/;
+
 function lookup<T>(record: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(record, key) ? record[key] : undefined;
 }
@@ -318,6 +331,8 @@ type Routed = {
   fontFamilies: Map<string, string>;
   typeRoles: Array<{ path: string; token: ResolvedToken; value: string }>;
   typeSizes: Array<{ path: string; token: ResolvedToken; value: string }>;
+  /** Each reading role's resolved properties, keyed by role and then property. */
+  readingRoles: Map<string, Map<string, { token: ResolvedToken; value: string }>>;
   skipped: string[];
 };
 
@@ -343,6 +358,7 @@ function routeTokens(sources: TokenSources): Routed {
     fontFamilies: new Map(),
     typeRoles: [],
     typeSizes: [],
+    readingRoles: new Map(),
     skipped: [],
   };
   for (const [path, token] of Object.entries(sources.light)) {
@@ -371,7 +387,14 @@ function routeTokens(sources: TokenSources): Routed {
     }
     const entry: PlainToken = { name, usage, value: light };
     const segments = path.split('.');
-    if (token.$type === 'fontFamily') {
+    const [, role, property] = READING_ROLE_PATH.exec(path) ?? [];
+    if (role !== undefined && property !== undefined) {
+      // The size is listed as a named token; the rest is carried by the role's type style, which
+      // keeps `typeMetrics` under its cap.
+      const properties = routed.readingRoles.get(role) ?? new Map();
+      routed.readingRoles.set(role, properties.set(property, { token, value: light }));
+      if (property === 'font-size') routed.families.typeMetrics.push(entry);
+    } else if (token.$type === 'fontFamily') {
       routed.fontFamilies.set(`${segments[0]}-${segments[1]}`, light);
     } else if (path.startsWith('font.size.')) {
       routed.typeSizes.push({ path, token, value: light });
@@ -416,13 +439,34 @@ function typeSection(routed: Routed) {
     fontWeight: 400,
     usage: `${tokenUsage(token)} CSS: var(--${tokenName(token)}). Line height shown at --cinder-leading-normal.`,
   }));
-  // Type roles carry no line height in the source; the Roles group shows them at a snug 1.3 for
-  // titles and 1.5 for text.
+  const reading: TypeStyle[] = [...routed.readingRoles].map(([role, properties]) => {
+    const sample = lookup(READING_SAMPLES, role);
+    if (sample === undefined) throw new Error(`no sample text for reading role ${role}`);
+    const need = (property: string) => {
+      const found = properties.get(property);
+      if (!found) throw new Error(`reading role ${role} has no ${property}`);
+      return found;
+    };
+    const size = need('font-size');
+    const prefix = `--cinder-reading-${role}`;
+    return {
+      name: `reading-${role}`,
+      fontSize: size.value,
+      lineHeight: Number(need('line-height').value),
+      fontWeight: Number(need('font-weight').value),
+      usage: `${tokenUsage(size.token)} CSS: var(${prefix}-font-size), var(${prefix}-line-height), var(${prefix}-font-weight), var(${prefix}-letter-spacing).`,
+      ...(role === 'code' ? { family: 'mono' } : {}),
+      sample,
+    };
+  });
+  // Application type roles carry no line height in the source; the Roles group shows them at a
+  // snug 1.3 for titles and 1.5 for text. Reading roles carry their own.
   return {
     fonts: [] as string[],
     families: { sans, mono },
     groups: [
       { name: 'Roles', family: 'sans', styles: roles },
+      ...(reading.length > 0 ? [{ name: 'Reading', family: 'sans', styles: reading }] : []),
       { name: 'Scale', family: 'sans', styles: scale },
     ],
   };
