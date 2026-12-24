@@ -1,4 +1,5 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { paintedSliderThumb } from '@lostgradient/testing/playwright/slider-thumb';
 import { expect, test, type Frame, type Page } from '@playwright/test';
 
 import { discoverExamples } from '../src/discover.ts';
@@ -230,26 +231,9 @@ test('Kitchen Sink controls keep their labels and keyboard targets at phone widt
   await expect(toggle).toBeChecked({ checked: !checked });
 
   const thumb = settings.getByRole('slider').first();
-  // The hover halo is painted on the thumb pseudo-element, which computed style cannot read.
-  const slider = settings.locator('.cinder-slider').first();
-  await slider.scrollIntoViewIfNeeded();
-  const resting = await slider.screenshot({ animations: 'disabled' });
-  const track = (await thumb.boundingBox())!;
-  const share = await thumb.evaluate((node: HTMLInputElement) => {
-    const { value, min, max } = node;
-    return (Number(value) - Number(min)) / (Number(max) - Number(min));
-  });
-  // The input spans the track, so the pointer goes to where its thumb sits.
-  await page.mouse.move(
-    track.x + track.height / 2 + share * (track.width - track.height),
-    track.y + track.height / 2,
-  );
-  await expect
-    .poll(async () => {
-      const hovered = await slider.screenshot({ animations: 'disabled' });
-      return hovered.equals(resting);
-    })
-    .toBe(false);
+  const { box, boxShadow } = await paintedSliderThumb(thumb);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(async () => (await paintedSliderThumb(thumb)).boxShadow).not.toBe(boxShadow);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   const prefixed = page.locator('.cinder-select__prefix:visible').first();
   await expect(prefixed).toBeVisible();

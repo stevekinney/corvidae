@@ -40,6 +40,7 @@
     "./playwright/sandboxed-fixture-frame": "./src/playwright/sandboxed-fixture-frame.ts",
     "./playwright/review-editor-browser-errors": "./src/playwright/review-editor-browser-errors.ts",
     "./playwright/settle-transitions": "./src/playwright/settle-transitions.ts",
+    "./playwright/slider-thumb": "./src/playwright/slider-thumb.ts",
     "./playwright/strict-content-policy": "./src/playwright/strict-content-policy.ts",
     "./postgres-server": "./src/postgres-server.ts",
     "./promise-outcome": "./src/helpers/promise-outcome.ts",

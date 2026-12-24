@@ -15,6 +15,7 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
+import { paintedSliderThumb } from '../../../../testing/testing/src/playwright/slider-thumb.ts';
 
 const SLIDER_ROUTE = fixtureRoute('slider');
 
@@ -32,29 +33,9 @@ async function requiredBox(locator: Locator, name: string): Promise<Box> {
   return box;
 }
 
-/**
- * The box of the painted thumb. The range input spans the whole track, and a browser places its
- * thumb, as tall as the input, over the travel between the two half-thumb margins.
- */
-async function paintedThumbBox(thumb: Locator, name: string): Promise<Box> {
-  const box = await requiredBox(thumb, name);
-  const share = await thumb.evaluate((element) => {
-    const input = element as HTMLInputElement;
-    const { value, min, max } = input;
-    const fraction = (Number(value) - Number(min)) / (Number(max) - Number(min));
-    return getComputedStyle(input).direction === 'rtl' ? 1 - fraction : fraction;
-  });
-  return {
-    x: box.x + share * (box.width - box.height),
-    y: box.y,
-    width: box.height,
-    height: box.height,
-  };
-}
-
 /** Puts the pointer on the painted thumb, the only part of its input that takes it. */
 async function hoverThumb(page: Page, thumb: Locator): Promise<void> {
-  const box = await paintedThumbBox(thumb, 'slider thumb');
+  const { box } = await paintedSliderThumb(thumb);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 }
 
@@ -112,7 +93,7 @@ test.describe('Slider layout bounds', () => {
 
       for (const thumbName of thumbs) {
         const thumb = page.locator(`${section} [data-cinder-slider-thumb="${thumbName}"]`);
-        const thumbBox = await paintedThumbBox(thumb, `${section} ${thumbName} thumb`);
+        const { box: thumbBox } = await paintedSliderThumb(thumb);
 
         expect(
           thumbBox.x,
@@ -217,7 +198,7 @@ test.describe('Slider layout bounds', () => {
       const root = page.locator(`${section} .cinder-slider`);
       const thumb = page.locator(`${section} input[type="range"]`);
       const rootBox = await requiredBox(root, `${section} root at 200% font`);
-      const thumbBox = await paintedThumbBox(thumb, `${section} thumb at 200% font`);
+      const { box: thumbBox } = await paintedSliderThumb(thumb);
 
       expect(
         thumbBox.x,
@@ -232,14 +213,15 @@ test.describe('Slider layout bounds', () => {
     // The endpoint thumb's focus ring stays visible under font scaling.
     await blurToBody(page);
     const minThumb = page.locator('#example-mount-endpoint-min input[type="range"]');
-    // The ring is painted on the range input's thumb pseudo-element, which computed style cannot
-    // read, so it is observed in the pixels of the slider.
-    const minSlider = page.locator('#example-mount-endpoint-min .cinder-slider');
-    const resting = await minSlider.screenshot({ animations: 'disabled' });
+    const resting = await paintedSliderThumb(minThumb);
     await tabUntilFocused(page, minThumb, 'minimum-endpoint thumb');
     await expect(minThumb).toBeFocused();
     expect(await minThumb.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
-    const focused = await minSlider.screenshot({ animations: 'disabled' });
-    expect(focused.equals(resting), 'the focused thumb paints a ring').toBe(false);
+    await expect
+      .poll(async () => (await paintedSliderThumb(minThumb)).boxShadow, {
+        message: 'the focused thumb paints a ring',
+      })
+      .not.toBe(resting.boxShadow);
+    expect((await paintedSliderThumb(minThumb)).boxShadow).not.toBe('none');
   });
 });
