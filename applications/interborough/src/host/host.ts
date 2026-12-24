@@ -2420,6 +2420,25 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // Hosted mode puts identity and membership in front of every route and every unmatched path.
     const admit = hosted === undefined ? undefined : hostedAdmission(hosted, authority);
     const guardedRoutes = authorizeHostRoutes(publicRoutes, authority, refuse, refuseTrigger);
+    // A2A push delivery is a restart-applied setting: the values read here are the ones this
+    // process booted with (COR-1819).
+    const { values: bootedSettings } = await bureau.settings.get();
+    // `a2a.enabled` is a restart-applied setting too: off, no A2A mount is built, so no remote
+    // call is answered and there is no push delivery to run (COR-2019).
+    const a2aEnabled = bootedSettings['a2a.enabled'] !== false;
+    const pushDelivery = a2aEnabled
+      ? startHostPushDelivery(
+          storage,
+          bungalow.deploymentId,
+          bootedSettings,
+          options.warn ?? ((message) => console.warn(message)),
+        )
+      : undefined;
+    if (pushDelivery !== undefined) held.pushDelivery = pushDelivery;
+    // Nothing is awaited from here until Bureau’s handler and the engine’s server both exist, so
+    // no request is served before them: `/bureau/*` never answers that it is not serving, and
+    // `/host/status` never reads a server that is not there (COR-3529). Await what a start needs
+    // above this line.
     const publicServer = Bun.serve<HostSocketData>({
       hostname: LOOPBACK,
       port: options.port ?? resolvePort(environment),
@@ -2506,30 +2525,6 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     reportBoundListener(environment, log, publicPort);
     const publicOrigin = `http://${LOOPBACK}:${publicPort}`;
     hostOrigin = publicOrigin;
-    // A2A push delivery is a restart-applied setting: the values read here are the ones this
-    // process booted with (COR-1819).
-    const { values: bootedSettings } = await bureau.settings.get();
-    // `a2a.enabled` is a restart-applied setting too: off, no A2A mount is built, so no remote
-    // call is answered and there is no push delivery to run (COR-2019).
-    const a2aEnabled = bootedSettings['a2a.enabled'] !== false;
-    const pushDelivery = a2aEnabled
-      ? startHostPushDelivery(
-          storage,
-          bungalow.deploymentId,
-          bootedSettings,
-          options.warn ?? ((message) => console.warn(message)),
-        )
-      : undefined;
-    if (pushDelivery !== undefined) held.pushDelivery = pushDelivery;
-    // COR-2009 — the audit log's "Server started", recorded once the listener is up. The missed
-    // schedule occurrences this start finds are recorded by the Bureau as `schedule.missed`.
-    await bureau.internals.auditTrail?.record({
-      runId: 'host',
-      type: 'host.started',
-      principal: HOST_ACTOR,
-      timestampMs: startBeganAt,
-      detail: options.version === undefined ? {} : { version: options.version },
-    });
     bureauHandler = createBureauHandler(bureau, {
       workspace,
       hiddenModels: connectionGate.hiddenModels,
@@ -2622,6 +2617,15 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // is slow, and any earlier it left `/bureau/*` refusing writes while the listener was already
     // up (COR-3529). A page request that arrives first waits for its application.
     await openLoopbackApplications(publicPort, documents, privateServer);
+    // COR-2009 — the audit log's "Server started", recorded once the documents are open. The missed
+    // schedule occurrences this start finds are recorded by the Bureau as `schedule.missed`.
+    await bureau.internals.auditTrail?.record({
+      runId: 'host',
+      type: 'host.started',
+      principal: HOST_ACTOR,
+      timestampMs: startBeganAt,
+      detail: options.version === undefined ? {} : { version: options.version },
+    });
     // Recorded as the last step that can fail: a start that throws anywhere earlier leaves the
     // record alone, so the next start still reports the change (COR-2210).
     await commitPanelDigests(storage, mcpMounts.pendingDigests);
