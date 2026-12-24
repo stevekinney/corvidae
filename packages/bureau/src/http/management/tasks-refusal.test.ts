@@ -206,7 +206,7 @@ describe('why a host refused a run', () => {
     const runId = await run();
 
     expect(await opened.bureau.tasks.get(runId)).not.toHaveProperty('refusal');
-    const listed = await opened.bureau.tasks.list({ principal: OWNER.alice });
+    const listed = await opened.bureau.tasks.list({ principal: OWNER.alice, limit: 10 });
     expect(JSON.stringify(listed)).not.toContain(CODE);
     expect(JSON.stringify(await opened.bureau.internals.taskRegistry.get(runId))).not.toContain(
       CODE,
