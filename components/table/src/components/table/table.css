@@ -58,8 +58,8 @@
     color: var(--cinder-text-muted);
   }
 
+  /* The hover fill is CopyButton's own; only its text color is lost to the muted one above. */
   .cinder-table-copy .cinder-copy-button[data-cinder-icon-only]:hover {
-    background: var(--cinder-surface-hover);
     color: var(--cinder-text-default);
   }
 

@@ -4,7 +4,7 @@
  * `script-src 'self'; style-src 'self'` policy. A real parser, a real layout, a real clipboard and
  * a real canvas are the parts happy-dom cannot answer for.
  */
-import { renderSvelteOnServer, sveltePlugin } from '@lostgradient/testing';
+import { renderSvelteOnServer } from '@lostgradient/testing';
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
@@ -12,6 +12,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
+import { buildEnhancePage } from '../../../examples/browser/fixture-support/scripts/enhance-page.ts';
 import { casesOf, parserSources, sources } from '../../src/enhance/enhance-cases.test-support.ts';
 import type { FixtureBlock } from '../../src/enhance/enhance.fixture.svelte';
 
@@ -67,42 +68,7 @@ let matrixHtml: string;
 
 test.beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'cinder-enhance-'));
-  const scripts = await Bun.build({
-    entrypoints: [resolve(import.meta.dirname, '../../src/enhance/index.ts')],
-    outdir: join(directory, 'scripts'),
-    target: 'browser',
-    splitting: true,
-    naming: { entry: '[name].js', chunk: '[name]-[hash].js' },
-  });
-  const styles = await Bun.build({
-    entrypoints: [resolve(import.meta.dirname, '../../src/styles/all.css')],
-    outdir: join(directory, 'styles'),
-    naming: { entry: 'all.css', asset: '[name]-[hash].[ext]' },
-  });
-  const hydration = join(directory, 'hydrate.ts');
-  await Bun.write(
-    hydration,
-    `import { hydrate } from ${JSON.stringify(Bun.resolveSync('svelte', import.meta.dirname).replace('index-server', 'index-client'))};
-import Fixture from ${JSON.stringify(source)};
-window.hydrateFixture = (props) => { hydrate(Fixture, { target: document.querySelector('#app'), props }); };
-`,
-  );
-  const client = await Bun.build({
-    entrypoints: [hydration],
-    outdir: join(directory, 'scripts'),
-    target: 'browser',
-    conditions: ['svelte', 'browser'],
-    plugins: [sveltePlugin({ generate: 'client', development: false })],
-    // Component stylesheets come out beside the script, under the same name.
-    naming: { entry: '[name].[ext]', asset: '[name]-[hash].[ext]' },
-  });
-  for (const result of [scripts, styles, client]) {
-    if (!result.success) throw new AggregateError(result.logs, 'A bundle did not build.');
-  }
-  await Bun.write(
-    join(directory, 'scripts/boot.js'),
-    "import { enhance } from './index.js';\nwindow.enhance = () => enhance(document.body);\n",
-  );
+  await buildEnhancePage(directory, source);
   [pageHtml, matrixHtml] = await Promise.all([
     renderSvelteOnServer(source, props),
     renderSvelteOnServer(source, { blocks: cases.map((entry) => entry.block) }),
