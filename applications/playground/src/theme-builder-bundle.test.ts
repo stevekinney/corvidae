@@ -1,8 +1,8 @@
 import { expect, it } from 'bun:test';
 
-import { handleRequest } from './playground-server.ts';
+import { handleRequest, PORT } from './playground-server.ts';
 
-const origin = 'https://playground.local';
+const origin = `http://localhost:${PORT}`;
 const load = async (path: string) => {
   const response = await handleRequest(new Request(new URL(path, origin)));
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
