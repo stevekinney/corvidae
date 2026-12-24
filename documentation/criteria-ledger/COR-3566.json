@@ -1,7 +1,7 @@
 {
   "issue": "COR-3566",
   "branch": "steve/cor-3566-cinder-pricing-forms",
-  "checkedAt": "18bfa019ea147af2aad2f06ad78783b9c4dff6c0",
+  "checkedAt": "ab45bb0bbaf3a8d21eb58085ed679f15df43dfef",
   "briefVersion": "2a89dfc62108",
   "status": "BLOCKED",
   "criteria": [
@@ -48,12 +48,12 @@
     {
       "id": "AC9",
       "status": "not-met",
-      "evidence": "132 captures, overflow, clipping and alignment checks pass; the second design review findings are addressed and await re-review"
+      "evidence": "150 captures; overflow, clipping, alignment and pending-label checks pass; both reviewers accepted the previous round and the confirmation of this head is pending"
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "plan-summary and upgrade-prompt packages with README, meta.json, examples and root exports; playground page not viewed"
+      "evidence": "plan-summary and upgrade-prompt packages with README, meta.json, examples and root exports; both playground pages viewed headless without console errors"
     }
   ]
 }
