@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /** What Sidebar does when the page crosses its breakpoint, and what the open drawer does to the page. */
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 setupHappyDom();
@@ -83,7 +83,10 @@ describe('Sidebar crossing its breakpoint', () => {
   test('makes the rest of the page inert only while the drawer is open', async () => {
     viewport(true);
     // This DOM has no popovers, and the drawer's own effects ask for one.
-    Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} });
+    const restore = [
+      stubPrototypeMethod(HTMLElement.prototype, 'showPopover', () => {}),
+      stubPrototypeMethod(HTMLElement.prototype, 'hidePopover', () => {}),
+    ];
     const behind = document.body.appendChild(document.createElement('main'));
     const alreadyInert = document.body.appendChild(document.createElement('div'));
     alreadyInert.setAttribute('inert', '');
@@ -102,8 +105,7 @@ describe('Sidebar crossing its breakpoint', () => {
     } finally {
       behind.remove();
       alreadyInert.remove();
-      Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
-      Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover');
+      for (const undo of restore) undo();
     }
   });
 });
