@@ -2,7 +2,7 @@
 
 Every bar is one focusable element whose accessible name holds its name, row, start, end and status. Tab moves between bars in row and start order, the arrow keys step between them, Home and End jump to the first and last, and Escape clears the readout. The data table has one row for each bar with its name, row, start, end and status. There is no limit on the number of bars, and no bar is left out of the tab order.
 
-A status is shown by color and by an icon that the legend names. A bar at least 20 pixels wide holds its icon; a narrower one has it alongside, after the bar or else before it, when its lane has 16 free pixels there. A narrow bar with no room, and every narrow bar before the script runs, shows only its color, so its status is read from its name, readout or table row. When the clocks repeat an hour, tick labels that would read the same also name the zone, such as EDT and EST. Pending and skipped bars share the neutral color. The running spinner is drawn still.
+A status is shown by color and by an icon that the legend names. A bar at least 20 pixels wide holds its icon; a narrower one has it alongside, after the bar or else before it, when its lane has 18 free pixels there. A narrow bar with no room, and every narrow bar before the script runs, shows only its color, so its status is read from its name, readout or table row. When the clocks repeat an hour, tick labels that would read the same also name the zone, such as EDT and EST. Pending and skipped bars share the neutral color. The running spinner is drawn still.
 
 In forced colors the fills give way to system colors: succeeded is filled, failed has a double border, pending is dashed, skipped is dotted and running is solid.
 

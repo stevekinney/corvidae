@@ -8,7 +8,7 @@ const LABEL_GAP = 4;
 /** A bar narrower than this hides the icon inside it; the stylesheet's container query agrees. */
 const ICON_HOLDS = 20;
 /** The icon and the gap between it and its bar. */
-const ICON_ROOM = 16;
+const ICON_ROOM = 18;
 /** The narrowest a bar is drawn. */
 const MINIMUM_BAR = 2;
 

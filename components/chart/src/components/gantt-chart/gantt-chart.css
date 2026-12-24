@@ -163,15 +163,18 @@
     display: flex;
     position: absolute;
     inset-block: 0;
+    inset-inline: 0;
+    inline-size: max-content;
     color: var(--cinder-text-default);
   }
 
+  /* One auto margin takes up the rest, which puts the icon just past one end of the bar. */
   .cinder-gantt-chart__bar[data-cinder-icon='after'] .cinder-gantt-chart__bar-icon {
-    inset-inline-start: calc(100% + 2px);
+    margin-inline: calc(100% + var(--cinder-space-1)) auto;
   }
 
   .cinder-gantt-chart__bar[data-cinder-icon='before'] .cinder-gantt-chart__bar-icon {
-    inset-inline-end: calc(100% + 2px);
+    margin-inline: auto calc(100% + var(--cinder-space-1));
   }
 
   .cinder-gantt-chart .cinder-gantt-chart__icon {
