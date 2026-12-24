@@ -93,11 +93,11 @@ describe('rebinding an alias', () => {
     const entries = controller.history!.entries.length;
     await click('Link to another token');
     await typeInto('-search', 'fx.oth');
-    await click('Alias fx.b to fx.other');
+    await click('Link to fx.other');
     await click('Apply');
     expect(controller.history!.entries.length).toBe(entries + 1);
     expect((lightFx(controller)!['b'] as JsonObject)['$value']).toBe('{fx.other}');
-    expect(controller.announcement).toContain('Rebind fx.b to fx.other');
+    expect(controller.announcement).toContain('Link Fx b to fx.other.');
     expect(h.target.querySelector('[data-testid="impact-list"]')).toBeNull();
     await controller.undo();
     expect(jsonEquals(controller.draft!.envelope.overrides, before)).toBe(true);
@@ -107,7 +107,7 @@ describe('rebinding an alias', () => {
     const { controller } = await mountPanel(aliasRow());
     await click('Link to another token');
     await typeInto('-search', 'fx.oth');
-    await click('Alias fx.b to fx.other');
+    await click('Link to fx.other');
     await controller.commit({
       kind: 'edit',
       label: 'Elsewhere',

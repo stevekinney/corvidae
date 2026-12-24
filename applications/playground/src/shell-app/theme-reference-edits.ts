@@ -65,21 +65,21 @@ export function incompatibility(
   target: string,
 ): string | undefined {
   const evaluated = evaluatedThemeOf(draft.envelope);
-  if (!evaluated.ok) return `${row.path}: the theme is not valid, so ${target} cannot be checked.`;
-  if (target === row.path) return `${row.path}: a token cannot alias itself.`;
+  if (!evaluated.ok) return 'The theme has a problem, so this link cannot be checked.';
+  if (target === row.path) return 'A token cannot link to itself.';
   if (tokenEvaluationOf(evaluated, THEME_CONTEXT_IDS[0]!, target) === undefined) {
-    return `${row.path}: ${target} does not exist, so it cannot be an alias target.`;
+    return `Cannot link to ${target}: it does not exist.`;
   }
   for (const context of THEME_CONTEXT_IDS) {
     const own = typeIn(draft, context, row.path);
     const other = typeIn(draft, context, target);
     if (own !== undefined && other !== own) {
-      return `${row.path}: ${target} is ${other ?? 'untyped'} in ${context}, but this token is ${own}.`;
+      return `Cannot link: ${target} is ${other ?? 'untyped'} in ${context}, but this token is ${own}.`;
     }
     if (
       tokenEvaluationOf(evaluated, context, row.path)?.dependents.some((d) => d.path === target)
     ) {
-      return `${row.path}: ${target} already reads this token, so aliasing it would be a cycle.`;
+      return `Linking there would be a cycle: ${target} already reads this token.`;
     }
   }
   return undefined;
@@ -105,7 +105,7 @@ export function proposeRebind(
   const problem = incompatibility(draft, row, target);
   if (problem !== undefined) return { ok: false, message: problem, path: row.path };
   const built = buildEdit(row, draft.envelope, context, scope, `{${target}}`);
-  if (!built.ok) return { ok: false, message: `${row.path}: ${built.message}`, path: row.path };
+  if (!built.ok) return { ok: false, message: built.message, path: row.path };
   return impactOf(draft, row, [built.edit]);
 }
 
@@ -120,12 +120,12 @@ export function proposeDetach(
   if (literal === undefined) {
     return {
       ok: false,
-      message: `${row.path}: no literal value could be read, so it cannot be detached.`,
+      message: 'No value could be read, so it cannot be unlinked.',
       path: row.path,
     };
   }
   const built = buildEdit(row, draft.envelope, context, scope, valueToText(literal));
-  if (!built.ok) return { ok: false, message: `${row.path}: ${built.message}`, path: row.path };
+  if (!built.ok) return { ok: false, message: built.message, path: row.path };
   return impactOf(draft, row, [built.edit]);
 }
 
@@ -138,7 +138,7 @@ export function proposeCssOverride(
   supports?: Parameters<typeof validateCssForRow>[2],
 ): Proposal {
   const checked = validateCssForRow(row, text, supports);
-  if (!checked.ok) return { ok: false, message: `${row.path}: ${checked.message}`, path: row.path };
+  if (!checked.ok) return { ok: false, message: checked.message, path: row.path };
   const edits: DraftEdit[] = contexts.map((context) => ({
     kind: 'set-css-override',
     path: row.path,

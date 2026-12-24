@@ -5,8 +5,10 @@ import {
   createAppliedMessage,
   createReadyMessage,
   createRejectedMessage,
+  validateParentMessage,
   type ThemePreviewContext,
 } from './theme-preview-message.ts';
+import { PUBLIC_THEME_PROPERTIES } from './theme-preview-properties.ts';
 
 const ORIGIN = 'https://playground.local';
 const LIGHT: ThemePreviewContext = { colorMode: 'light', motion: 'default' };
@@ -55,6 +57,35 @@ describe('the builder side of the preview channel', () => {
         properties: [{ name: '--cinder-space-0', value: '1px' }],
       },
     ]);
+  });
+
+  // A theme saved before Cinder dropped motion.instant kept sending it, and the frame refused
+  // every message, so the preview never loaded again.
+  it('leaves out a property Cinder no longer ships, so the frame takes the rest', () => {
+    const { host, sent } = harness();
+    host.send({
+      revision: 1,
+      context: LIGHT,
+      sceneId: 'components/button-variants',
+      properties: [
+        { name: '--cinder-duration-instant', value: '0ms' },
+        { name: '--cinder-space-0', value: '1px' },
+      ],
+    });
+    const source = {};
+    const result = validateParentMessage(
+      { source, origin: ORIGIN, data: sent[0] },
+      {
+        expectedSource: source,
+        expectedOrigin: ORIGIN,
+        lastRevision: -1,
+        allowedProperties: PUBLIC_THEME_PROPERTIES,
+      },
+    );
+    expect(result).toMatchObject({
+      status: 'accepted',
+      message: { properties: [{ name: '--cinder-space-0', value: '1px' }] },
+    });
   });
 
   it('reports no frame, and survives a frame that refuses the message', () => {

@@ -10,9 +10,13 @@
    * transaction and is refused once the base, draft or context has moved; Cancel changes
    * nothing. Applying values that are already there changes nothing and adds no history entry.
    */
-  import { Button, Checkbox, Input, Select } from '@lostgradient/cinder';
+  import { Button, Checkbox, Collapsible, Input, Select } from '@lostgradient/cinder';
   import Check from '@lucide/svelte/icons/check';
+
+  import { applyIcon } from './theme-action-icons.svelte';
   import { onDestroy, untrack } from 'svelte';
+
+  import ThemeEditorActions from './theme-editor-actions.svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import {
@@ -20,17 +24,24 @@
     applyProposal,
     buildProposal,
     buttonsFollowCorners,
+    inStepOrder,
     parseMultiplier,
     presetLabel,
     proposalIsStale,
     SCALE_PRESETS,
     selectableSelection,
+    stepOf,
     type Proposal,
     type ProposalRow,
     withButtonCorners,
   } from './theme-scale-presets.ts';
   import { editableState } from './theme-draft-types.ts';
-  import { overrideScopeFor, scopeOptions, type EditScope } from './theme-token-edit.ts';
+  import {
+    overrideScopeFor,
+    scopeOptions,
+    VERBATIM_FIELD,
+    type EditScope,
+  } from './theme-token-edit.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
   type Props = {
@@ -122,7 +133,7 @@
   function reveal(shown: Proposal) {
     return (element: HTMLElement) => {
       void shown;
-      element.scrollIntoView({ block: 'nearest' });
+      element.scrollIntoView?.({ block: 'start' });
     };
   }
 
@@ -243,21 +254,41 @@
     controller.announcement = result;
   }
 
-  const describe = (row: ProposalRow): string =>
-    row.status === 'locked'
-      ? 'Locked'
-      : row.status === 'overridden'
-        ? 'Has an override; select to replace it'
-        : row.status === 'preset'
-          ? 'Set by a preset; replaced'
+  const SCOPE_WORDS = {
+    shared: 'all modes',
+    light: 'light mode',
+    dark: 'dark mode',
+    reduced: 'reduced motion',
+    forcedReduced: 'forced reduced motion',
+  } as const;
+  /** Only what a person has to know about a row; an ordinary step says nothing. */
+  const describe = (row: ProposalRow): string => {
+    const own =
+      row.status === 'locked'
+        ? 'Protected, so it stays.'
+        : row.status === 'overridden'
+          ? 'You set this one. Check it to replace it.'
           : row.status === 'applied'
-            ? 'Already applied'
-            : 'No override';
-  /** A rem value with its pixels beside it, so 0.46875rem reads as 7.5px too (UX audit B7). */
-  const shown = (row: ProposalRow['base']): string =>
-    row.unit === 'rem'
-      ? `${row.value}rem (${Math.round(row.value * 1600) / 100}px)`
-      : `${row.value}${row.unit}`;
+            ? 'Already applied.'
+            : '';
+    const later = row.laterLayers.map((layer) => SCOPE_WORDS[layer]).join(' and ');
+    return later === '' ? own : `${own} Your ${later} value still wins.`.trim();
+  };
+  /** A step by its number, as the token list writes it. */
+  const stepName = (row: ProposalRow): string => {
+    const step = stepOf(row);
+    return step === undefined ? row.name : `${label} ${step}`;
+  };
+  /** The value the step holds now, then the one it would get. */
+  const change = (row: ProposalRow): string => {
+    const size = (value: ProposalRow['base']): string => `${value.value}${value.unit}`;
+    const held = row.existing;
+    const now =
+      typeof held === 'object' && held !== null && !Array.isArray(held)
+        ? (held as ProposalRow['base'])
+        : row.base;
+    return `${size(now)} to ${size(row.proposed)}`;
+  };
 </script>
 
 {#snippet activeMark()}
@@ -272,7 +303,7 @@
 
   <Select
     id={`${idBase}-scope`}
-    label={`${label} preset scope`}
+    label="Modes to change"
     {options}
     value={scopeChoice}
     onchange={(event) => {
@@ -312,7 +343,7 @@
       label={`${label} custom multiplier`}
       description="A number from 0 to 4."
       inputmode="decimal"
-      autocomplete="off"
+      {...VERBATIM_FIELD}
       value={custom}
       {...customError === undefined ? {} : { error: customError }}
       onValueChange={(next) => {
@@ -321,18 +352,15 @@
       }}
     />
     <!-- With Review each value on, it lists the values the multiplier would write first. -->
-    <Button
-      label={reviewing ? 'Review values' : 'Apply multiplier'}
-      variant="secondary"
-      onclick={proposeCustom}
-    />
+    <Button label="Apply multiplier" variant="secondary" onclick={proposeCustom} />
   </div>
-  <div>
+  <div class="buttons">
     <Button
       label="Review each value"
-      variant="ghost"
+      variant="secondary"
       size="sm"
       aria-pressed={reviewing}
+      {...reviewing ? { leadingIcon: activeMark } : {}}
       onclick={() => {
         const next = !reviewing;
         workbench.reviewPresets = next;
@@ -359,12 +387,11 @@
         <strong
           >{current.presetId === null ? 'Custom' : presetLabel(current.presetId, scale)} ×{current.factor}</strong
         >
-        writes to <strong>{scopeText}</strong>. Apply saves these changes to your theme.
+        writes to <strong>{scopeText}</strong>.
       </p>
       {#if stale}
         <p class="stale" role="alert" data-testid={`proposal-${scale}-stale`}>
-          This proposal is out of date because the theme, base or context changed. Preview it again
-          to apply.
+          The theme changed after this list was worked out. Choose the preset again to apply it.
         </p>
       {/if}
       <div class="buttons" role="group" aria-label={`${label} selection`}>
@@ -385,71 +412,77 @@
       </div>
       <table>
         <caption class="sr-only">Proposed {label.toLowerCase()} values</caption>
-        <thead>
+        <thead class="sr-only">
           <tr>
-            <th scope="col">Include</th>
-            <th scope="col">Token</th>
-            <th scope="col">Base</th>
-            <th scope="col">Proposed</th>
-            <th scope="col">Status</th>
+            <th scope="col">Step</th>
+            <th scope="col">Change</th>
           </tr>
         </thead>
         <tbody>
-          {#each current.rows as row (row.path)}
+          {#each inStepOrder(current.rows) as row (row.path)}
+            {@const note = describe(row)}
             <tr data-path={row.path} data-status={row.status}>
               <td>
                 <Checkbox
                   id={`${idBase}-row-${row.path.replaceAll('.', '-')}`}
-                  label={`Include ${row.name} (${row.path})`}
+                  label={stepName(row)}
                   checked={row.selectable && selected.includes(row.path)}
                   disabled={!row.selectable || stale}
                   onCheckedChange={(next) => toggle(row.path, next)}
                 />
               </td>
-              <td data-label="Token"><code>{row.path}</code></td>
-              <td data-label="Base">{shown(row.base)}</td>
-              <td data-label="Proposed"><strong>{shown(row.proposed)}</strong></td>
-              <td data-label="Status">
-                {describe(row)}{row.existing === undefined
-                  ? ''
-                  : ` (${JSON.stringify(row.existing)})`}
-                {#if row.laterLayers.length > 0}
-                  . Still overridden by {row.laterLayers.join(', ')}.
-                {/if}
+              <td>
+                {change(row)}
+                {#if note !== ''}<span class="muted">{note}</span>{/if}
               </td>
             </tr>
           {/each}
         </tbody>
       </table>
-      <!-- Each alias is named once: a follower changes through its source, and only what neither
-           changes nor follows is listed as left as it is. -->
+      <!-- A follower changes through its source; what neither changes nor follows is listed as
+           left as it is. The sentence counts them, and the names wait behind it. -->
       {#if followers.length > 0}
-        <p class="muted" data-testid={`proposal-${scale}-dependents`}>
-          {followers.length === 1
-            ? 'This token follows'
-            : `These ${followers.length} tokens follow`}
-          the new values through an alias or recipe, without being written:
-          {followers.slice(0, 8).join(', ')}{followers.length > 8 ? ', …' : ''}.
-        </p>
+        <div data-testid={`proposal-${scale}-dependents`}>
+          <p class="muted">
+            {followers.length === 1
+              ? '1 other value follows'
+              : `${followers.length} other values follow`}
+            these steps without being written.
+          </p>
+          <Collapsible variant="flat" trigger="Which values follow">
+            {#snippet children()}<p class="muted">{followers.join(', ')}</p>{/snippet}
+          </Collapsible>
+        </div>
       {/if}
       {#if leftAlone.length > 0}
-        <p class="muted" data-testid={`proposal-${scale}-skipped`}>
-          Left as {leftAlone.length === 1 ? 'it is' : 'they are'}:
-          {leftAlone.map((entry) => `${entry.path} (${entry.kind})`).join(', ')}.
-        </p>
+        <div data-testid={`proposal-${scale}-skipped`}>
+          <p class="muted">
+            {leftAlone.length === 1
+              ? '1 value is left as it is.'
+              : `${leftAlone.length} values are left as they are.`}
+          </p>
+          <Collapsible variant="flat" trigger="Which values are left">
+            {#snippet children()}
+              <p class="muted">{leftAlone.map((entry) => entry.path).join(', ')}</p>
+            {/snippet}
+          </Collapsible>
+        </div>
       {/if}
-      <div class="buttons">
-        <!-- The confirmation names what it changes, so a multiplier never lands blind. -->
-        <Button
-          label={applyCount === 0
-            ? 'Apply'
-            : `Apply to ${applyCount} ${applyCount === 1 ? 'token' : 'tokens'}`}
-          variant="primary"
-          disabled={stale || applyCount === 0}
-          onclick={() => void apply()}
-        />
-        <Button label="Cancel" variant="secondary" onclick={cancel} />
-      </div>
+      <ThemeEditorActions {workbench} {inSheet} review>
+        <div class="buttons">
+          <!-- The confirmation names what it changes, so a multiplier never lands blind. -->
+          <Button
+            label={applyCount === 0
+              ? 'Apply'
+              : `Apply to ${applyCount} ${applyCount === 1 ? 'token' : 'tokens'}`}
+            leadingIcon={applyIcon}
+            variant="primary"
+            disabled={stale || applyCount === 0}
+            onclick={() => void apply()}
+          />
+          <Button label="Cancel" variant="secondary" onclick={cancel} />
+        </div>
+      </ThemeEditorActions>
     </div>
   {/if}
 </section>
@@ -480,10 +513,28 @@
     align-items: end;
     gap: 8px;
   }
+  /* A number up to four digits needs no more than this, and its button sits on its line. */
+  .custom {
+    align-items: start;
+  }
+  .custom > :global(:first-child) {
+    flex: 0 1 12rem;
+    min-width: 0;
+  }
+  /* As tall as the field, and level with it: down by the field's label and the gap under it. */
+  .custom > :global(button) {
+    min-block-size: var(--cinder-control-height-md);
+    margin-block-start: calc(
+      var(--cinder-text-sm) * var(--cinder-leading-tight) + var(--cinder-space-1-5)
+    );
+  }
+  .buttons :global(button) {
+    justify-content: center;
+    text-align: center;
+  }
   /* A hairline above the proposal, not a box inside the editor (UX audit C8); the phone's sheet
      is itself a surface, so there it has none. */
   .proposal {
-    container: scale-proposal / inline-size;
     padding-block-start: 8px;
     border-block-start: 1px solid var(--cinder-border-muted);
   }
@@ -495,47 +546,16 @@
     border-collapse: collapse;
     font-size: var(--cinder-text-sm);
   }
-  th,
   td {
-    padding: 2px 6px;
+    padding: var(--cinder-space-1) var(--cinder-space-2) var(--cinder-space-1) 0;
     text-align: start;
-    vertical-align: top;
+    vertical-align: middle;
   }
-  thead th {
-    white-space: nowrap;
+  tbody tr {
+    border-block-start: 1px solid var(--cinder-border-muted);
   }
-  /* Five columns don't fit the inspector or a phone: each row stacks as a labelled block, with
-     its checkbox first, instead of breaking headers mid-word ("Prop osed"). */
-  @container scale-proposal (max-width: 34rem) {
-    table,
-    tbody,
-    tr {
-      display: block;
-    }
-    td {
-      display: flex;
-      gap: 8px;
-    }
-    tr {
-      padding-block: 6px;
-      border-block-start: 1px solid var(--cinder-border-muted);
-    }
-    thead {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    td[data-label]::before {
-      content: attr(data-label);
-      flex: 0 0 4.5rem;
-      color: var(--cinder-text-muted);
-    }
-  }
-  code {
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-xs);
+  td > .muted {
+    display: block;
   }
   .sr-only {
     position: absolute;

@@ -9,6 +9,8 @@
    * workbench; `environmentDependentFamilies` is the same hook the export and report surfaces use.
    */
   import { Button, Textarea } from '@lostgradient/cinder';
+
+  import { discardIcon, downloadIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import {
@@ -18,6 +20,7 @@
     type FontProbe,
   } from './theme-font-availability.ts';
   import type { FieldErrors, FoundationFields } from './theme-foundation-values.ts';
+  import { VERBATIM_FIELD } from './theme-token-edit.ts';
   import { useWebFonts } from './theme-web-fonts-store.svelte.ts';
   import { isGoogleFamilyName } from './theme-web-fonts.ts';
 
@@ -110,8 +113,7 @@
       rows={2}
       label={label('font families')}
       description="In order of preference, separated by commas. The first one this device has is used; end with a generic name such as sans-serif."
-      autocomplete="off"
-      spellcheck={false}
+      {...VERBATIM_FIELD}
       {disabled}
       value={text}
       {...error === undefined ? {} : { error }}
@@ -133,6 +135,7 @@
           {disabled}
           onclick={() => webFonts.load(family)}
           data-testid="load-web-font"
+          leadingIcon={downloadIcon}
         >
           Load from Google Fonts
         </Button>
@@ -146,9 +149,14 @@
           <strong>{family}</strong>
           {WEB_FONT_WORDS[webFonts.states[family] ?? 'loading']}
         </p>
-        <Button variant="ghost" size="sm" {disabled} onclick={() => webFonts.unload(family)}>
-          Stop loading
-        </Button>
+        <Button
+          label="Stop loading"
+          leadingIcon={discardIcon}
+          variant="ghost"
+          size="sm"
+          {disabled}
+          onclick={() => webFonts.unload(family)}
+        />
       </div>
     {/each}
   {/if}

@@ -6,9 +6,9 @@
  * Nothing here says why a run failed. The sentence, the cause, the step and what to do next come
  * from `bureau.tasks.explain`, so the Run page, Chat, the CLI and the failure explanation panel give
  * one answer and the browser holds no explanation text per category. `run-failure-explanation.svelte`
- * draws that answer, with this badge beside it, through the one component the failure explanation
- * panel draws it with; the label and the tone are that component's, so the badge reads the same on
- * both.
+ * draws that answer through the one component the failure explanation panel draws it with, and this
+ * badge only while there is no answer to draw. The command line words the category with the same
+ * label.
  */
 export {
   failureCategoryLabel,

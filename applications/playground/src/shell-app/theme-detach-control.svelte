@@ -1,12 +1,13 @@
 <script lang="ts">
   /*
-   * "Replace with literal" (COR-488), the one detach every editor shares. The alias or recipe
-   * is never severed by pressing the button: it computes a proposal, and the revision-bound
-   * impact list shows every value that would change in all six contexts. The author applies
-   * that exact result as one transaction (one Undo restores the link) or cancels.
+   * "Unlink" (COR-488), the one detach every editor shares. The link or formula is never severed
+   * by pressing the button: it computes a proposal, and the revision-bound impact list shows every
+   * value that would change in all six contexts. The author applies that exact result as one
+   * transaction (one Undo restores the link) or cancels.
    */
   import { Button } from '@lostgradient/cinder';
 
+  import { unlinkIcon } from './theme-action-icons.svelte';
   import type { CatalogueRow } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { OverrideScope } from './theme-draft-types.ts';
@@ -19,21 +20,13 @@
     workbench: ThemeWorkbenchState;
     row: CatalogueRow;
     scope: OverrideScope | null;
-    label?: string;
     disabled?: boolean;
   };
-  let {
-    controller,
-    workbench,
-    row,
-    scope,
-    label = 'Replace with literal',
-    disabled = false,
-  }: Props = $props();
+  let { controller, workbench, row, scope, disabled = false }: Props = $props();
 
   let proposal = $state.raw<Proposal | null>(null);
 
-  const title = $derived(`Replace ${row.path} with a literal`);
+  const title = $derived(`Unlink ${row.name}`);
 
   function propose(): void {
     const draft = controller.draft;
@@ -44,7 +37,13 @@
 </script>
 
 <div class="detach" data-testid="detach-control">
-  <Button {label} variant="secondary" {disabled} onclick={propose} />
+  <Button
+    label="Unlink"
+    leadingIcon={unlinkIcon}
+    variant="secondary"
+    {disabled}
+    onclick={propose}
+  />
   <ThemeProposalFlow
     {controller}
     {proposal}
@@ -59,10 +58,15 @@
 </div>
 
 <style>
+  /* The button keeps its own width; the review takes the whole column. Aligning every child to
+     the start collapsed the review, which sizes from its container, to a sliver. */
   .detach {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    justify-items: start;
     min-width: 0;
+  }
+  .detach > :global(.cinder-button) {
+    justify-self: start;
   }
 </style>

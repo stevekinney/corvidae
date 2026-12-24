@@ -15,6 +15,8 @@ import {
   type ProfileDefinition,
 } from '@lostgradient/cinder/tokens/runtime';
 
+import { readableCss } from './theme-color-model.ts';
+
 export const CATALOGUE_GROUPS = [
   { id: 'foundations', label: 'Foundations' },
   { id: 'semantic', label: 'Colors' },
@@ -35,6 +37,7 @@ export type CatalogueRow = {
   /** `light and dark` for a theme-aware token, `all contexts` otherwise. */
   context: string;
   group: CatalogueGroupId;
+  /** What the token is for, in one sentence; empty when the corpus says nothing. */
   description: string;
   component: string | null;
   themeAware: boolean;
@@ -42,7 +45,7 @@ export type CatalogueRow = {
   edit: AuthoringRecord['disposition']['edit'];
   /** The shipped CSS value of a CSS-only token. */
   shippedCssValue: string | undefined;
-  /** Token paths the shipped value aliases; empty for a literal. */
+  /** Token paths the shipped value aliases, each once however many modes use it; empty for a literal. */
   aliases: readonly string[];
   /** Public properties a trusted recipe reads. */
   recipeInputs: readonly string[];
@@ -68,6 +71,15 @@ function friendlyName(path: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/**
+ * The first sentence of a token's description: what the token is for. The rest is written for
+ * Cinder's maintainers (why a value is what it is, and what it was before), up to 1,600
+ * characters of it, and buried the editor. A stop inside a number (`1.4.11`) ends no sentence.
+ */
+function leadSentence(description: string): string {
+  return /^.*?[.!?](?=\s+["`A-Z]|$)/s.exec(description)?.[0] ?? description;
+}
+
 function rowOf(record: AuthoringRecord): CatalogueRow {
   const provenance = record.variants[0]?.provenance;
   return {
@@ -77,12 +89,12 @@ function rowOf(record: AuthoringRecord): CatalogueRow {
     type: provenance?.effectiveType.type ?? 'unknown',
     context: record.themeAware ? 'light and dark' : 'all contexts',
     group: groupOf(record),
-    description: record.description === 'unknown' ? '' : record.description,
+    description: record.description === 'unknown' ? '' : leadSentence(record.description),
     component: record.component,
     themeAware: record.themeAware,
     edit: record.disposition.edit,
     shippedCssValue: record.disposition.cssValue,
-    aliases: record.variants.flatMap((variant) => variant.provenance.inputs.aliases),
+    aliases: [...new Set(record.variants.flatMap((variant) => variant.provenance.inputs.aliases))],
     recipeInputs: provenance?.inputs.recipes.map((input) => input.path) ?? [],
     profile: PROFILES[record.profile],
   };
@@ -382,11 +394,11 @@ export function catalogueRowByProperty(property: string): CatalogueRow | undefin
  * The list's short form of a value that reads other properties: the tokens it is made from,
  * named as the list names them ("same as radius.medium", "from accent.solid"), never a CSS
  * name such as var(--cinder-radius-md), which does not match the path (UX audit C3). A literal
- * value is returned as it is.
+ * color is written as the editor's field writes it; any other literal is returned as it is.
  */
 export function describeValue(value: string): string {
   const properties = [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]!);
-  if (properties.length === 0) return value;
+  if (properties.length === 0) return readableCss(value);
   const names = [...new Set(properties)].map(
     (property) => ROW_BY_PROPERTY.get(property)?.path ?? property.replace(/^--cinder-/, ''),
   );

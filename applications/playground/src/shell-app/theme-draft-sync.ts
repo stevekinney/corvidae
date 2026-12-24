@@ -92,5 +92,5 @@ export function decideRemoteRevision(
 
 /** The confirmation copy shown before "Reload stored version" discards unsaved edits. */
 export function reloadDiscardCopy(name: string): string {
-  return `Reload the stored version of “${name}”? Your unsaved edits in this tab will be discarded.`;
+  return `Your unsaved edits to “${name}” in this tab will be discarded.`;
 }

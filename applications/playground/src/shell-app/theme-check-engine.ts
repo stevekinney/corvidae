@@ -27,7 +27,7 @@ import {
   pairingAdvisories,
   type RecordContext,
 } from './theme-check-advisory.ts';
-import { ruleById } from './theme-check-rules.ts';
+import { ruleById, sentenceStart } from './theme-check-rules.ts';
 import { sceneSitesFor } from './theme-check-scenes.ts';
 import {
   type AccessibilityReport,
@@ -195,7 +195,7 @@ export function recordForPairing(
         ? `${pairing.description} has a contrast of ${measurement.ratio.toFixed(2)}:1; no minimum applies.`
         : passes
           ? `${pairing.description} reads clearly: its contrast is ${measurement.ratio.toFixed(2)}:1 and it needs ${required}:1.`
-          : `${pairing.description} is too faint: its contrast is ${measurement.ratio.toFixed(2)}:1 and it needs at least ${required}:1.`,
+          : `${sentenceStart(pairing.description)} is hard to ${pairing.classification === 'text' ? 'read' : 'see'}.`,
     measured: measurement.ratio,
   };
 }

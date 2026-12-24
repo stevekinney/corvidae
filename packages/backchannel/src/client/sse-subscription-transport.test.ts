@@ -49,6 +49,7 @@ async function nextMessage(messages: Messages): Promise<SubscriptionMessage<unkn
 
 function eventSummary(message: SubscriptionMessage<unknown>): string {
   if (message.type === 'replay-complete') return 'replay-complete';
+  if (message.type === 'reload') return `reload:${message.id}`;
   const data = message.data as { kind: string };
   return `${message.id}:${data.kind}`;
 }
@@ -517,5 +518,20 @@ describe('subscriptionUrl', () => {
     expect(subscriptionUrl({ baseUrl: '/api' }, 'probe.jobs.watch', undefined)).toBe(
       '/api/v1/subscriptions/probe.jobs.watch',
     );
+  });
+});
+
+describe('a reload over Server-Sent Events', () => {
+  it('is yielded as a reload, not as an event', async () => {
+    const body = 'id: 41\nevent: backchannel:reload\ndata: {"cursor":"41"}\n\n';
+    const transport = sseSubscriptionTransport({
+      baseUrl: BASE_URL,
+      fetch: async () => new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+    });
+
+    const messages: SubscriptionMessage<unknown>[] = [];
+    for await (const message of transport('probe.jobs.watch', {})) messages.push(message);
+
+    expect(messages).toEqual([{ type: 'reload', id: '41' }]);
   });
 });

@@ -36,6 +36,14 @@ export type DatePickerProps = Omit<
   error?: string;
   /** Disable interaction. */
   disabled?: boolean;
+  /**
+   * Submits the visible text under this name in a native form, including server HTML that never
+   * hydrates. The text is the value, such as `2026-06-29`, or what the person typed when that is
+   * not a date, so validate it on the server.
+   */
+  name?: string;
+  /** Marks the field required, so the browser blocks an empty submission. */
+  required?: boolean;
   /** Additional classes for the root. */
   class?: string;
   /** Called when the value changes. */
