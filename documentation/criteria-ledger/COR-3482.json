@@ -1,54 +1,54 @@
 {
   "issue": "COR-3482",
   "branch": "steve/cor-3482-enhance",
-  "checkedAt": "0a4c3b958709edfdc29ef0110d76939eaf599532",
+  "checkedAt": "73eca4792b6a28e5474d375f7ccb4d322a4de630",
   "briefVersion": "f41b67c08c9a",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
-      "status": "not-met",
-      "evidence": "Not started; stopped on AC5 before implementing."
+      "status": "met-on-branch",
+      "evidence": "components/core/src/enhance/enhance.integration.test.ts and the Sprite clipboard test in enhance-server-markup.playwright.ts"
     },
     {
       "id": "AC2",
-      "status": "not-met",
-      "evidence": "Not started."
+      "status": "met-on-branch",
+      "evidence": "components/core/src/enhance/enhance.bundle.integration.test.ts"
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "Not started."
+      "status": "met-on-branch",
+      "evidence": "enhance.integration.test.ts: each control once, cleanup restores the markup, cleanup before load"
     },
     {
       "id": "AC4",
-      "status": "not-met",
-      "evidence": "Not started."
+      "status": "met-on-branch",
+      "evidence": "enhance.integration.test.ts source matrix and the Sprite test 'copies every source exactly from markup a browser parsed'"
     },
     {
       "id": "AC5",
-      "status": "needs-decision",
-      "evidence": "components/copy-button/src/components/copy-button/copy-button.svelte handleClick: a failed write calls devWarn and onError, and the live region only ever holds the success label."
+      "status": "met-on-branch",
+      "evidence": "copy-button.test.ts and the announcement tests in enhance.integration.test.ts"
     },
     {
       "id": "AC6",
-      "status": "not-met",
-      "evidence": "Not started."
+      "status": "met-on-branch",
+      "evidence": "Sprite test 'adds its controls without Svelte and under the policy'"
     },
     {
       "id": "AC7",
-      "status": "not-met",
-      "evidence": "Not started."
+      "status": "needs-decision",
+      "evidence": "Server HTML has no button and hydration moves nothing at 320 and 1280; enhance re-wraps a headerless wrapped block at both (Sprite test 'enhance moves no code')."
     },
     {
       "id": "AC8",
       "status": "not-met",
-      "evidence": "Not started."
+      "evidence": "Measured: entry 1845 bytes minified, 1026 gzipped; with every chunk 14158 and 7051. No pull request to record it in yet."
     },
     {
       "id": "AC9",
-      "status": "not-met",
-      "evidence": "Not started."
+      "status": "met-on-branch",
+      "evidence": "enhance-server-markup.playwright.ts serves server HTML and the built modules with no Svelte runtime"
     }
   ]
 }
