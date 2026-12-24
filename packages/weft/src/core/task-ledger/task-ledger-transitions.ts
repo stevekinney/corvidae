@@ -41,6 +41,7 @@ import {
   pickAttemptFields,
   pickBase,
   pickLeaseHolderFields,
+  pickResolvedAttempt,
   type TaskLedgerPreconditionResult,
   type TaskLedgerTransitionResult,
 } from './task-ledger-transition-helpers.ts';
@@ -282,9 +283,6 @@ export function beginCompletion(
     ...pickLeaseHolderFields(current),
     generation: current.generation + 1,
     state: 'completing',
-    ...(current.state === 'cancelling'
-      ? { cancellationRequestedAt: current.cancellationRequestedAt }
-      : {}),
     pendingStatus: input.pendingStatus,
     pendingResultDigest: input.pendingResultDigest,
   };
@@ -320,13 +318,8 @@ export function commitTerminalResult(
     generation: current.generation + 1,
     state: 'terminal',
     disposition: 'resolved',
-    attempt: current.attempt,
-    attemptToken: current.attemptToken,
+    ...pickResolvedAttempt(current, input.error),
     status: current.pendingStatus,
-    ...(input.error !== undefined ? { error: input.error } : {}),
-    ...(current.cancellationRequestedAt !== undefined
-      ? { cancellationRequestedAt: current.cancellationRequestedAt }
-      : {}),
     resultDigest: current.pendingResultDigest,
     terminalAt: now,
     adopted: false,
