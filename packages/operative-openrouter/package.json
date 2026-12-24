@@ -4,7 +4,9 @@
   "description": "The OpenRouter model provider for Operative: a lazy-loading generate function for OpenRouter's Chat Completions endpoint with any model it lists, streaming, reasoning effort, reported cost, a data-collection policy, and catalog rows built from OpenRouter's live model list.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./connection": "./src/connection.ts",
+    "./sign-in": "./src/sign-in.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json && bun ../../scripts/check-inherited-key-reads.ts",
@@ -23,6 +25,8 @@
     "conversationalist": "workspace:*"
   },
   "devDependencies": {
+    "@lostgradient/credentials": "workspace:*",
+    "@lostgradient/model-connections": "workspace:*",
     "@lostgradient/workerd-testing": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
