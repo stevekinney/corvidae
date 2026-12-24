@@ -96,6 +96,7 @@ Arrows run from consumer to provider. Every manifest edge appears below, includi
 | `@lostgradient/host-eligibility` | `@lostgradient/chatgpt-sign-in`, `@lostgradient/model-connections` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/mcp` | `@lostgradient/storage`, `@lostgradient/storage-postgres` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/weft` | `@lostgradient/backchannel` | `@lostgradient/typescript` |
+| `@lostgradient/web-push` | None | `@lostgradient/testing`, `@lostgradient/typescript`, `@lostgradient/workerd-testing` |
 | Repository root | None | `@lostgradient/chat`, `@lostgradient/cinder`, `conversationalist`, `@lostgradient/editor`, `@lostgradient/testing`, `@lostgradient/typescript` |
 
 ## Direct external dependencies

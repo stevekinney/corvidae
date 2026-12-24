@@ -201,6 +201,7 @@ const libraries = [
   'ventriloquist',
   'model-connection-picker',
   'worker-host',
+  'web-push',
   ...cinderFamilies,
 ];
 
@@ -246,6 +247,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/operative-typesafe',
   '@lostgradient/hoard',
   '@lostgradient/cryptography',
+  '@lostgradient/web-push',
   '@lostgradient/credentials',
   '@lostgradient/chatgpt-sign-in',
   '@lostgradient/evaluation',
