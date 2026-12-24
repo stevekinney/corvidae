@@ -1,9 +1,9 @@
 {
   "issue": "COR-3527",
   "branch": "steve/cinder-small-fixes",
-  "checkedAt": "00aecb62188fa30ca4e60a6aec609d3741c72f86",
+  "checkedAt": "74ae9b29c87c8bf47d4c2aa87c96aa97d615a52d",
   "briefVersion": "a1190e119eb0",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -12,8 +12,8 @@
     },
     {
       "id": "AC2",
-      "status": "not-met",
-      "evidence": "Captures taken, light and dark at 320 and 1280; design review pending."
+      "status": "met-on-branch",
+      "evidence": "Design review passed for Image, ArticleHeader and PersonCard, light and dark, at 320 and 1280."
     },
     {
       "id": "AC3",

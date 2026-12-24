@@ -1,7 +1,7 @@
 {
   "issue": "COR-3478",
   "branch": "steve/cinder-small-fixes",
-  "checkedAt": "00aecb62188fa30ca4e60a6aec609d3741c72f86",
+  "checkedAt": "74ae9b29c87c8bf47d4c2aa87c96aa97d615a52d",
   "briefVersion": "c252b6aecfb1",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "unhydrated-table-of-contents.playwright.ts passed on a Sprite, JavaScript off and on."
+      "evidence": "unhydrated-table-of-contents.playwright.ts passed on a Sprite, JavaScript off and on. The summary chevron case passed, and failed with the earlier stylesheet."
     },
     {
       "id": "AC3",
