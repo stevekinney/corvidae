@@ -30,7 +30,9 @@
   "dependencies": {
     "@lostgradient/badge": "workspace:*",
     "@lostgradient/button": "workspace:*",
+    "@lostgradient/card": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
+    "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },
   "devDependencies": {

@@ -119,13 +119,49 @@
     border-block-end-color: transparent;
   }
 
+  /* A list set to `divided={false}` draws no line under any row and gives each row a little more
+     room instead. The edge has no width, so forced colours draws none either. The attribute is on
+     the list's surface, and on a placeholder's. */
+  [data-cinder-divided='false'] > .cinder-grouped-list-item > .cinder-grouped-list-item__content {
+    padding-block: var(--cinder-space-3);
+    border-block-end-width: 0;
+  }
+
+  /* The leading slot's block padding follows the content's, so it stays on the title's line. */
+  [data-cinder-divided='false']
+    > .cinder-grouped-list-item
+    > .cinder-grouped-list-item__leading[data-cinder-leading='icon'] {
+    min-block-size: calc(var(--_cinder-grouped-list-item-title-line) + 2 * var(--cinder-space-3));
+    padding-block: var(--cinder-space-3);
+  }
+
+  [data-cinder-divided='false']
+    > .cinder-grouped-list-item
+    > .cinder-grouped-list-item__leading[data-cinder-leading='control'] {
+    padding-block-start: calc(var(--cinder-space-3) + (1lh - var(--cinder-space-5)) / 2);
+  }
+
+  /* A time-led row's wrappers take no part in a wide row. */
+  .cinder-grouped-list-item__heading,
+  .cinder-grouped-list-item__meta {
+    display: contents;
+  }
+
   /* A row with a trailing value sets it on the title's first line (below). Its content is one
      wrapping flex line centred in the row's height: a row taller than its text (the 44px minimum,
      or an avatar beside it) centres the text as before, and the value still sits at the top of that
      line, on the title's first line. */
   .cinder-grouped-list-item:is(
       :where(
-        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+        :has(
+          > .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty)
+        ),
+        :has(
+          > .cinder-grouped-list-item__content
+            > .cinder-grouped-list-item__heading
+            > .cinder-grouped-list-item__meta
+            > .cinder-grouped-list-item__trailing:not(:empty)
+        )
       ),
       .cinder-grouped-list-item--linked
     )
@@ -274,6 +310,31 @@
 
   .cinder-grouped-list-item--timed .cinder-grouped-list-item__trailing {
     margin-inline-start: auto;
+  }
+
+  /* Suggested has a line of its own over a time-led row at every width: the content makes room for
+     it, and the word is pulled up into that room, so the window, the name and the distance start on
+     one line. The pull is the word's line and the gap under it. */
+  .cinder-grouped-list-item--timed[data-cinder-suggested] > .cinder-grouped-list-item__content {
+    padding-block-start: calc(
+      var(--cinder-space-2-5) + var(--cinder-text-sm) * var(--cinder-leading-snug) +
+        var(--cinder-space-0-5)
+    );
+  }
+
+  [data-cinder-divided='false']
+    > .cinder-grouped-list-item--timed[data-cinder-suggested]
+    > .cinder-grouped-list-item__content {
+    padding-block-start: calc(
+      var(--cinder-space-3) + var(--cinder-text-sm) * var(--cinder-leading-snug) +
+        var(--cinder-space-0-5)
+    );
+  }
+
+  .cinder-grouped-list-item--timed .cinder-grouped-list-item__suggested {
+    margin-block-start: calc(
+      (var(--cinder-text-sm) * var(--cinder-leading-snug) + var(--cinder-space-0-5)) * -1
+    );
   }
 
   /* The window is the row's entry point: bold and over the name's size (two steps on a wide row,
@@ -520,10 +581,9 @@
       margin-inline-end: calc(var(--_cinder-grouped-list-item-chevron-column) * -1);
     }
 
-    /* A time-led row with a trailing value is a grid here: the window leads, the name and the
-       trailing value share the first line, and the subtitle takes the width under both, starting
-       at the name rather than under the window. The columns after the name are one per trailing
-       part, so the gap is each part's own margin. */
+    /* A time-led row is a grid here: the window leads, and beside it the heading wraps the name,
+       then the stale age and the trailing value, then the subtitle under both. The columns after
+       the heading are one per trailing part, so the gap is each part's own margin. */
     .cinder-grouped-list-item.cinder-grouped-list-item--timed > .cinder-grouped-list-item__content {
       display: grid;
       grid-auto-flow: column;
@@ -533,7 +593,7 @@
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__lead {
-      grid-row: 1 / span 2;
+      grid-row: 1;
       inline-size: 6.25rem;
       margin-inline-end: var(--cinder-space-3);
     }
@@ -548,67 +608,188 @@
       font-size: var(--cinder-text-xs);
     }
 
-    /* A photo is the last thing before the chevron and spans both lines, so the name, the
-       trailing value and the subtitle sit where they sit in a row without one: the subtitle ends
-       where the photo's column starts (after the name, and after the stale marker and the
-       trailing value when the row has them). */
-    .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      > .cinder-grouped-list-item__content
-      > .cinder-grouped-list-item__photo {
-      /* The child combinators outrank the shared row-one rule for the trailing parts below. */
-      grid-row: 1 / span 2;
-    }
-
-    /* The photo is taller than the name's line: the room it needs goes to the subtitle's row, so
-       the subtitle still follows the name directly. */
-    .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo) {
-      grid-template-rows: auto 1fr;
-    }
-
-    .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo)
-      .cinder-grouped-list-item__subtitle {
-      grid-column: 2 / span 1;
-    }
-
-    .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
-        > :is(
-          .cinder-grouped-list-item__stale,
-          .cinder-grouped-list-item__trailing:not(:where(:empty))
-        )
-      )
-      .cinder-grouped-list-item__subtitle {
-      grid-column: 2 / span 2;
-    }
-
-    .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
-        > .cinder-grouped-list-item__stale
-      ):has(> .cinder-grouped-list-item__trailing:not(:where(:empty)))
-      .cinder-grouped-list-item__subtitle {
-      grid-column: 2 / span 3;
-    }
-
-    .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__title {
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__heading {
       grid-row: 1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: var(--cinder-space-0-5) var(--cinder-space-3);
+      min-inline-size: 0;
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__text {
+      display: contents;
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__suggested {
+      flex: 0 0 100%;
+      order: -1;
+    }
+
+    /* The name is never narrower than its longest word: what does not fit beside that moves under
+       it. Only a word longer than the whole column still breaks. */
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__title {
+      flex: 1 1 0;
+      min-inline-size: auto;
+      max-inline-size: 100%;
+      overflow-wrap: break-word;
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: var(--cinder-space-3);
+      max-inline-size: 100%;
+      margin-inline-start: auto;
+    }
+
+    /* A trailing value that renders nothing takes no room beside the name. */
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      .cinder-grouped-list-item__meta:not(
+        :has(> .cinder-grouped-list-item__stale, > .cinder-grouped-list-item__trailing:not(:empty))
+      ) {
+      display: none;
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__subtitle {
-      grid-row: 2;
-      grid-column: 2 / span 6;
+      flex: 0 0 100%;
+      order: 1;
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      :is(
-        .cinder-grouped-list-item__stale,
-        .cinder-grouped-list-item__trailing,
-        .cinder-grouped-list-item__photo,
-        .cinder-grouped-list-item__action
-      ) {
-      grid-row: 1;
+      :is(.cinder-grouped-list-item__photo, .cinder-grouped-list-item__action) {
       margin-inline-start: var(--cinder-space-3);
+    }
+
+    /* A photo keeps its place at the end, and gives up some of its width before the name's column
+       goes under 4rem. */
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo) {
+      grid-template-columns:
+        auto minmax(4rem, 1fr)
+        minmax(calc(2.5rem + var(--cinder-space-3)), calc(3.5rem + var(--cinder-space-3)));
+    }
+
+    /* The button stays on the name's line: the lead spans two rows in a row with no subtitle, which
+       would otherwise leave the button the free place under the name. */
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__action {
+      grid-row: 1;
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__photo {
+      inline-size: auto;
+      block-size: auto;
+      aspect-ratio: 1;
+    }
+
+    /* In a row under 20rem, a subtitle beside a photo runs a word or two to a line. There
+       the row places the name, the stale age and distance, and the subtitle itself: the subtitle
+       takes the photo's width too, under it, and the chevron's column stays clear. */
+    @container cinder-grouped-list-item (width < 20rem) {
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        ) {
+        grid-auto-flow: row;
+        grid-template-rows: auto auto 1fr auto;
+        row-gap: 0;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__heading {
+        display: contents;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        :is(
+          .cinder-grouped-list-item__suggested,
+          .cinder-grouped-list-item__title,
+          .cinder-grouped-list-item__meta,
+          .cinder-grouped-list-item__subtitle
+        ) {
+        grid-column: 2;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__suggested {
+        grid-row: 1;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__title {
+        grid-row: 2;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__meta {
+        grid-row: 3;
+        justify-content: flex-start;
+        margin-block-start: var(--cinder-space-0-5);
+        margin-inline-start: 0;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__subtitle {
+        grid-row: 4;
+        grid-column: 2 / -1;
+        margin-block-start: var(--cinder-space-0-5);
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > :is(.cinder-grouped-list-item__lead, .cinder-grouped-list-item__photo) {
+        grid-row: 1 / 4;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__lead {
+        grid-row: 1 / -1;
+        grid-column: 1;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__photo {
+        grid-column: 3;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__actions {
+        grid-row: 5;
+        margin-block-start: var(--cinder-space-0-5);
+      }
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__trailing {
@@ -620,8 +801,32 @@
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__actions {
+      grid-row: 2;
+      grid-column: 2 / -1;
+    }
+
+    /* A row with an `action` button lets its subtitle run on under the button's column, which is
+       only as tall as the name's line: the button's 2.75rem least width and its gap, 3.5rem. */
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__action)
+      .cinder-grouped-list-item__subtitle {
+      /* Longer by what the margin takes back, so it still fills a line of its own. */
+      flex-basis: calc(100% + var(--cinder-space-4) * 3.5);
+      margin-inline-end: calc(var(--cinder-space-4) * -3.5);
+    }
+
+    /* A name with no subtitle keeps a second, empty line under it, which the lead and a photo span,
+       so the row centres where it always has. */
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:not(:has(.cinder-grouped-list-item__subtitle))
+      > :is(.cinder-grouped-list-item__lead, .cinder-grouped-list-item__photo) {
+      grid-row: 1 / span 2;
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:not(:has(.cinder-grouped-list-item__subtitle))
+      > .cinder-grouped-list-item__actions {
       grid-row: 3;
-      grid-column: 2 / span 6;
     }
 
     .cinder-grouped-list-item:where(

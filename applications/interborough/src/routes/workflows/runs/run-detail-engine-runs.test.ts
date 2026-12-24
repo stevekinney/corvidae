@@ -397,7 +397,7 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     const runHeader = view.container.querySelector('[data-run-header]') as HTMLElement;
     await waitFor(() =>
       expect(runHeader.textContent).toMatch(
-        /Running\s*, started \d+\u00a0(?:s|min|h)(?: \d+\u00a0(?:s|min))? ago, step 2 of 4/,
+        /Running\s+started \d+\u00a0(?:s|min|h)(?: \d+\u00a0(?:s|min))? ago step 2 of 4/i,
       ),
     );
     expect(runHeader.querySelector('a[href*="/run"], [aria-label="Run again"]')).toBeNull();
@@ -413,7 +413,11 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     expect(lineage.textContent).toContain(RUN_DETAIL_COPY.lineage.thisRun);
     expect(lineage.textContent).not.toContain('Schedule');
     // The current version, and the branch the person gave it (54p).
-    await waitFor(() => expect(view.getByText('1.3.0, current version')).not.toBeNull());
+    await waitFor(() =>
+      expect(view.container.querySelector('[data-version-state="current"]')?.textContent).toMatch(
+        /1\.3\.0\s+Current version/,
+      ),
+    );
     const inputOutput = view.container.querySelector(
       '[data-section="input-output"]',
     ) as HTMLElement;
@@ -507,7 +511,7 @@ describe('an instance of a workflow file opened from the Runs list', () => {
 
     const header = await waitFor(() => {
       const text = view.container.querySelector('[data-run-header]')?.textContent ?? '';
-      expect(text).toMatch(/Failed\s*, at step 2 of 4/);
+      expect(text).toMatch(/Failed\s+at step 2 of 4/i);
       return text;
     });
     expect(header).toContain('Release notes');
@@ -553,7 +557,7 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     expect(view.container.querySelectorAll('.weft-overview-tab__failure')).toHaveLength(1);
     await waitFor(() => {
       const version = view.container.querySelector('[data-version-state]');
-      expect(version?.textContent).toContain('1.2.0, older version');
+      expect(version?.textContent).toMatch(/1\.2\.0\s+Older version/);
     });
     expect(view.container.querySelector('aside')?.textContent).toContain(
       'Ran on an older version of this workflow. The current one is 1.3.0.',

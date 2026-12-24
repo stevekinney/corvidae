@@ -117,6 +117,10 @@
     border-block-end-color: transparent;
   }
 
+  .cinder-grouped-list__group[data-cinder-divided='false'] .cinder-grouped-list__add-form {
+    border-block-end-width: 0;
+  }
+
   .cinder-grouped-list__add-glyph {
     display: inline-flex;
     flex: none;

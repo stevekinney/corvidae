@@ -45,6 +45,10 @@ describe('a long Button label is bounded by its container', () => {
     );
   });
 
+  test('a wrapped label is centred whether the button is a link or a form button', () => {
+    expect(declarationsFor(css, '.cinder-button').get('text-align')).toBe('center');
+  });
+
   test('the icons and the shortcut hint keep their room while the label gives it up', () => {
     expect(declarationsFor(css, '.cinder-button__icon').get('flex-shrink')).toBe('0');
     expect(declarationsFor(css, '.cinder-button__shortcut').get('flex-shrink')).toBe('0');

@@ -201,6 +201,26 @@ describe('checkComponentCssSource', () => {
     expect(violations).toHaveLength(1);
     expect(violations[0]?.selector).toBe(':root');
   });
+
+  it('accepts a registration of a Cinder custom property outside the wrapper', () => {
+    const registration = `@property --_cinder-x-width { syntax: '<length>'; inherits: true; initial-value: 0px; }`;
+    const source = layered('.cinder-x { width: var(--_cinder-x-width); }').replace(
+      '@layer cinder.components {',
+      `${registration}\n@layer cinder.components {`,
+    );
+    expect(checkComponentCssSource(source, fakePath)).toEqual([]);
+  });
+
+  it('rejects a registration inside the wrapper, which the pinned Bun cannot parse', () => {
+    const violations = checkComponentCssSource(
+      layered(
+        `@property --_cinder-x-width { syntax: '<length>'; inherits: true; initial-value: 0px; }`,
+      ),
+      fakePath,
+    );
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.message).toContain('must sit at the top level');
+  });
 });
 
 describe('isSingleComponentLayer', () => {
@@ -220,6 +240,13 @@ describe('isSingleComponentLayer', () => {
 
   it('rejects a rule sitting outside the wrapper', () => {
     expect(isSingleComponentLayer(parse(`${layered(`.cinder-x {}`)}\n.cinder-y {}`))).toBe(false);
+  });
+
+  it('rejects a registration of a property that is not Cinder’s outside the wrapper', () => {
+    const registration = `@property --brand { syntax: '*'; inherits: true; }`;
+    expect(isSingleComponentLayer(parse(`${layered(`.cinder-x {}`)}\n${registration}`))).toBe(
+      false,
+    );
   });
 
   it('rejects the statement form `@layer cinder.components;` (no block body)', () => {

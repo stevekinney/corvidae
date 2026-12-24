@@ -109,8 +109,17 @@ describe('the run page header', () => {
 
     const line = view.container.textContent ?? '';
     expect(view.container.querySelector('[data-status-word]')?.textContent).toContain('Waiting');
-    expect(line).toContain(', 12 s so far');
-    expect(line).toMatch(/waiting for signal\s+notes-approved/);
+    // Each piece is its own element, set apart by space: no comma joins one to the next.
+    const pieces = [...view.container.querySelectorAll('.ib-fact-line > *')].map((piece) =>
+      piece.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(pieces).toEqual([
+      'Waiting',
+      dayStamp(Date.parse('2026-11-02T09:50:00-06:00')).replace(/\s+/g, ' '),
+      '12 s so far',
+      expect.stringMatching(/^waiting for signal notes-approved$/i),
+    ]);
+    expect(line).not.toContain(' ,');
     expect(
       [...view.container.querySelectorAll('code.ib-identifier')].map((code) => code.textContent),
     ).toContain('notes-approved');
@@ -124,8 +133,7 @@ describe('the run page header', () => {
     });
 
     expect(view.container.querySelector('time')).toBeNull();
-    // The clause after the comma starts in lower case (`reasonClause`).
-    expect(view.container.textContent).toMatch(/Running\s*, started 40 s ago, step 2 of 4/);
+    expect(view.container.textContent).toMatch(/Running\s+Started 40 s ago step 2 of 4/);
   });
 
   test('a status word with a qualifier is one status, drawn once', () => {

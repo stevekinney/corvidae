@@ -37,4 +37,4 @@ The group is a list, named by its header when it has one. The quick-add input is
 
 ## Forced colors
 
-The group draws a border in forced-colors mode, a selected row an outline, and separators use system colours.
+The group draws a border in forced-colors mode, a selected row an outline, and separators use system colours. With `divided={false}` rows have no separator in any mode; space and each row's text part them, and the list's items are announced as before.

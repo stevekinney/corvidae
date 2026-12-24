@@ -418,7 +418,7 @@ describe('the trigger status on a workflow’s page', () => {
 
   test('a file with no listener shows no trigger status', async () => {
     const { container, findByText } = open(null, { kind: 'schedule' });
-    await findByText('digest');
+    await findByText('Digest');
     expect(container.querySelector('[data-testid="workflow-trigger-listener"]')).toBeNull();
   });
 });
