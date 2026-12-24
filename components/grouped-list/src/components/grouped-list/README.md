@@ -36,21 +36,33 @@ When the group shows only part of a set (the latest events of a run, the first f
 </GroupedList>
 ```
 
+### Quick add
+
+`onItemAdd` adds the quick-add row and receives its trimmed text. To post the row without a callback, give `action` and the `name` the text goes under; `hiddenFields` adds named values, and the method is `post` unless you ask for `get`. The input and its button are in the server HTML, so the row works in a page that is never hydrated. With both `action` and `onItemAdd`, a hydrated page calls `onItemAdd` instead of sending the form.
+
+```svelte
+<GroupedList header="Tasks" action="/tasks" name="task" hiddenFields={{ list: 'errands' }} />
+```
+
 ## Props
 
 <!-- generated:props:start -->
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `action` | `string` | no | — | The URL the quick-add row posts to natively. It shows the row, and with no `onItemAdd` the browser sends it, hydrated or not. With both, a hydrated page calls `onItemAdd` and sends nothing itself, and an unhydrated page posts here. Requires `name`. |
 | `addLabel` | `string` | no | `"Add an item"` | Accessible name of the quick-add input. |
 | `addPlaceholder` | `string` | no | — | Placeholder text of the quick-add input. Left unset, it shows the label. |
-| `addSubmitLabel` | `string` | no | `"Add"` | Label of the button that commits the quick-add text. It shows only while the field holds text, so a person on a phone, with no visible Enter key, can see how to add the entry. |
+| `addSubmitLabel` | `string` | no | `"Add"` | Label of the button that commits the quick-add text. It is always in the row, so a person on a phone, with no visible Enter key, can see how to add the entry. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-grouped-list`. |
 | `footer` | `string` | no | — | A note drawn under the group, outside its surface and on its edge, in small muted text. |
 | `header` | `string` | no | — | A header drawn above the group, outside its surface and on its edge, in small muted text. It also names the list. |
+| `hiddenFields` | `object` | no | — | Extra values the quick-add form submits, by name, each rendered as a hidden input. |
+| `method` | `"get"` \| `"post"` | no | `"post"` | The quick-add form's method. `get` puts the field values in the URL. |
+| `name` | `string` | no | — | The name the quick-add text is submitted under. Required with `action`. |
 | `children` | `(opaque)` | no | — | The rows: GroupedListItem elements. Not expressible in JSON Schema; see the component types for the signature. |
 | `more` | `(opaque)` | no | — | A link to the full set when the group shows only part of it ("View the whole History"), drawn under the group as a Cinder `Link` in its `more` form, on the group's edge, as the header and footer are. It renders after `footer` when both are set. Use it instead of a link placed after the GroupedList, which nothing spaces or insets. It always navigates, so it takes an `href` and no callback. Not expressible in JSON Schema; see the component types for the signature. |
-| `onItemAdd` | `(opaque)` | no | — | Adds a quick-add first row: a leading accent "+" and a borderless input. Return submits the trimmed text here and clears the input; an empty entry is ignored. Not expressible in JSON Schema; see the component types for the signature. |
+| `onItemAdd` | `(opaque)` | no | — | Adds a quick-add first row: a leading accent "+", a borderless input and a submit button. Submitting calls this with the trimmed text and clears the input; an empty entry is ignored. `action` adds the row too. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

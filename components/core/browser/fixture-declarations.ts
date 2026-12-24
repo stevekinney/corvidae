@@ -27,6 +27,7 @@ export const appFixtureDeclarations = {
   link: ['assertion'],
   'modal-region': ['assertion'],
   'navigation-bar': ['assertion'],
+  'own-forms': ['assertion'],
   'page-header': ['assertion'],
   popover: ['assertion'],
   portal: ['assertion'],
