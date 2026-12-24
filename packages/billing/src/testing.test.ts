@@ -1,3 +1,4 @@
+import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, test } from 'bun:test';
 import { clientFor } from './push.test-support.ts';
 import { createStripeStandIn } from './testing.ts';
@@ -9,9 +10,8 @@ test('replays a request under its idempotency key until Stripe forgets it', asyn
   const first = await stripe.products.create({ name: 'Pro' }, options);
   const replayed = await stripe.products.create({ name: 'Pro' }, options);
   expect(replayed.id).toBe(first.id);
-  await expect(stripe.products.create({ name: 'Basic' }, options)).rejects.toThrow(
-    'same parameters',
-  );
+  const conflict = stripe.products.create({ name: 'Basic' }, options);
+  expect(await throwingRejectionOf(conflict)).toThrow('same parameters');
   standIn.forgetIdempotencyKeys();
   const forgotten = await stripe.products.create({ name: 'Pro' }, options);
   expect(forgotten.id).not.toBe(first.id);
@@ -23,20 +23,22 @@ test("answers with Stripe's errors", async () => {
   const product = await stripe.products.create({ name: 'Pro' });
   const price = { product: product.id, currency: 'usd', unit_amount: 100, lookup_key: 'a.b.c' };
   const first = await stripe.prices.create(price);
-  await expect(stripe.prices.create(price)).rejects.toThrow('already uses that lookup key');
+  const taken = stripe.prices.create(price);
+  expect(await throwingRejectionOf(taken)).toThrow('already uses that lookup key');
   const second = await stripe.prices.create({ ...price, transfer_lookup_key: true });
   const transferred = await stripe.prices.retrieve(first.id);
   expect(transferred.lookup_key).toBeNull();
   await stripe.products.update(product.id, { default_price: second.id });
-  await expect(stripe.prices.update(second.id, { active: false })).rejects.toThrow('default price');
-  await expect(stripe.products.retrieve('prod_none')).rejects.toMatchObject({
+  const archive = stripe.prices.update(second.id, { active: false });
+  expect(await throwingRejectionOf(archive)).toThrow('default price');
+  expect(await rejectionOf(stripe.products.retrieve('prod_none'))).toMatchObject({
     code: 'resource_missing',
     statusCode: 404,
   });
-  await expect(stripe.products.create({ name: 'Pro', description: 'x' })).rejects.toThrow(
-    'unknown parameter: description',
-  );
-  await expect(stripe.customers.list()).rejects.toThrow('Unrecognized request URL');
+  const unknown = stripe.products.create({ name: 'Pro', description: 'x' });
+  expect(await throwingRejectionOf(unknown)).toThrow('unknown parameter: description');
+  const uncovered = Promise.resolve(stripe.customers.list());
+  expect(await throwingRejectionOf(uncovered)).toThrow('Unrecognized request URL');
 });
 
 test("lists only active prices unless asked, and a portal's products only when expanded", async () => {
