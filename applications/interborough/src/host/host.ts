@@ -2504,7 +2504,6 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const publicPort = publicServer.port;
     if (publicPort === undefined) throw new Error('The public listener has no port.');
     reportBoundListener(environment, log, publicPort);
-    await openLoopbackApplications(publicPort, documents, privateServer);
     const publicOrigin = `http://${LOOPBACK}:${publicPort}`;
     hostOrigin = publicOrigin;
     // A2A push delivery is a restart-applied setting: the values read here are the ones this
@@ -2619,6 +2618,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...inventoryHostRoutes(publicRoutes, bureauHandler.resourceInventory),
       engineInventory,
     ]);
+    // The loopback applications open only now, when the Bureau and the engine answer: opening one
+    // is slow, and any earlier it left `/bureau/*` refusing writes while the listener was already
+    // up (COR-3529). A page request that arrives first waits for its application.
+    await openLoopbackApplications(publicPort, documents, privateServer);
     // Recorded as the last step that can fail: a start that throws anywhere earlier leaves the
     // record alone, so the next start still reports the change (COR-2210).
     await commitPanelDigests(storage, mcpMounts.pendingDigests);
