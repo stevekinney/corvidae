@@ -2,6 +2,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import {
+  atEveryAwait,
   countedStorage,
   createShop,
   HOUR,
@@ -341,6 +342,31 @@ describe('an account that fails in refreshStale', () => {
       more: false,
     });
     expect(await shop.attemptKeys()).toEqual([attemptKey(shop, now, 'ada')]);
+  });
+
+  test('keeps one key of an unreadable record when two calls overlap, and `more` ends', async () => {
+    const interleavings = await atEveryAwait({
+      world: async () => {
+        const shop = await buyers('ada');
+        await shop.put(shop.keys.account('ada'), 'not a record');
+        return shop;
+      },
+      slow: (shop, hold) =>
+        shop.connect({ storage: hold.storage(shop.storage) }).billing.refreshStale({ limit: 10 }),
+      // A moment later, so that each call would name a key of its own.
+      fast: (shop) => {
+        shop.clock.advance(1);
+        return shop.billing.refreshStale({ limit: 10 });
+      },
+      check: async (shop) => {
+        expect(await shop.attemptKeys()).toHaveLength(1);
+        for (const limit of [1, 10]) {
+          shop.clock.advance(1);
+          expect(await shop.billing.refreshStale({ limit })).toMatchObject({ more: false });
+        }
+      },
+    });
+    expect(interleavings).toBeGreaterThan(8);
   });
 
   test('starts from the oldest key, whatever order the accounts were made in', async () => {
