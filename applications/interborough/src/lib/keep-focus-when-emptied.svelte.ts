@@ -15,12 +15,21 @@ type KeepFocusOptions = {
 };
 
 /** Focuses an element, which is focusable only until focus leaves it. */
-export function holdFocus(element: HTMLElement): void {
+function holdFocus(element: HTMLElement): void {
   if (!element.hasAttribute('tabindex')) {
     element.tabIndex = -1;
     element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
   }
   element.focus({ preventScroll: true });
+}
+
+/** Focuses the element once the page is patched, if nothing has focus by then. */
+export async function holdDroppedFocus(target: () => HTMLElement | null): Promise<void> {
+  await tick();
+  // Focus that has since gone elsewhere, or never left, is left alone.
+  if (document.activeElement !== null && document.activeElement !== document.body) return;
+  const element = target();
+  if (element !== null) holdFocus(element);
 }
 
 /** Call during component initialisation, so it reads focus before the template is patched. */
@@ -29,12 +38,6 @@ export function keepFocusWhenEmptied({ emptied, holds, target }: KeepFocusOption
     if (!emptied()) return;
     const focused = document.activeElement;
     if (!(focused instanceof HTMLElement) || !holds(focused)) return;
-    void tick().then(() => {
-      // Focus that has since gone elsewhere, or never left, is left alone.
-      const dropped = document.activeElement === null || document.activeElement === document.body;
-      if (focused.isConnected || !dropped) return;
-      const element = target();
-      if (element !== null) holdFocus(element);
-    });
+    void holdDroppedFocus(() => (focused.isConnected ? null : target()));
   });
 }

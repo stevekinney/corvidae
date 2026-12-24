@@ -49,7 +49,7 @@
   } from '~/src/lib/format/clock.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
-  import { holdFocus } from '~/src/lib/keep-focus-when-emptied.svelte.ts';
+  import { holdDroppedFocus } from '~/src/lib/keep-focus-when-emptied.svelte.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
   import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
@@ -578,11 +578,7 @@
   $effect(() => {
     if (!emptied || !focusOwed) return;
     focusOwed = false;
-    void tick().then(() => {
-      if (document.activeElement !== null && document.activeElement !== document.body) return;
-      const empty = document.querySelector<HTMLElement>('[data-list-empty="reviews"]');
-      if (empty !== null) holdFocus(empty);
-    });
+    void holdDroppedFocus(() => document.querySelector('[data-list-empty="reviews"]'));
   });
 </script>
 
