@@ -4,7 +4,12 @@
 
 - `SignInForm` signs a person in with an emailed code, a passkey, another service or a recovery code. Its forms and links work before the page hydrates and without JavaScript, and it never calls WebAuthn: the application passes `onPasskey`.
 - `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
-- `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
+- `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms. ||||||| e773e538d4 =======
+- `DotPlot` draws every observation as a dot by category, spreading equal values apart, joins values paired across neighboring categories, and draws estimates as a point with an interval.
+- `GanttChart` draws rows of bars on an elapsed or a time-zone-aware time axis, each bar with a status of pending, running, succeeded, failed or skipped.
+
+> > > > > > > origin/main
+
 - `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.

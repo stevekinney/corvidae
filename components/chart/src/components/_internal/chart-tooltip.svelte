@@ -13,6 +13,8 @@
     placement,
     targets,
     readout,
+    pointerPassesThrough = false,
+    keepClearHeight,
   }: {
     id: string;
     target?: ChartTarget | undefined;
@@ -34,6 +36,16 @@
      * crosshair at `x`, toward the wider side of the plot.
      */
     readout?: (ChartScrubReadout & { x: number }) | undefined;
+    /**
+     * The pointer goes through the card to the plot under it. For plots whose marks are close
+     * enough that the card, as it opens, can cover the pointer and close itself.
+     */
+    pointerPassesThrough?: boolean;
+    /**
+     * The height in pixels of a mark that starts at the point. When given, the card opens only
+     * above or below the whole mark, never beside its point, so it does not cover it.
+     */
+    keepClearHeight?: number | undefined;
   } = $props();
 
   // Half the readout's usual width, in pixels: a point closer to a plot edge than this would have
@@ -57,7 +69,7 @@
     if (readout) return readout.x < geometry.plotWidth / 2 ? 'right' : 'left';
     const side = placement ?? 'top';
     const x = target?.x;
-    if (x === undefined || geometry.plotWidth <= 0) return side;
+    if (x === undefined || geometry.plotWidth <= 0 || keepClearHeight !== undefined) return side;
     const nearStart = x < EDGE_ALLOWANCE;
     const nearEnd = x > geometry.plotWidth - EDGE_ALLOWANCE;
     if (nearStart || nearEnd) {
@@ -115,6 +127,7 @@
   aria-hidden="true"
   style:left={`${geometry.marginLeft + anchorX}px`}
   style:top={`${geometry.marginTop + anchorY}px`}
+  style:height={keepClearHeight === undefined ? undefined : `${keepClearHeight}px`}
 ></span>
 
 <!-- This non-interactive tooltip stays controlled by the chart's active target. -->
@@ -131,7 +144,9 @@
   wireTriggerAria={false}
   closeOnEscape={false}
   widthMode="content"
-  {...readout ? { class: 'cinder-chart-tooltip__readout-popover' } : {}}
+  {...readout || pointerPassesThrough
+    ? { class: 'cinder-chart-tooltip__pass-through-popover' }
+    : {}}
 >
   {#snippet children()}
     {#if readout}
