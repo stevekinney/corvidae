@@ -216,6 +216,7 @@ for (const javaScriptEnabled of [false, true]) {
             left: box.left,
             right: box.right,
             top: Math.round(box.top),
+            height: Math.round(box.height),
             cut: anchor.scrollWidth - anchor.clientWidth,
           };
         }),
@@ -229,6 +230,8 @@ for (const javaScriptEnabled of [false, true]) {
         expect(box.right).toBeLessThanOrEqual(PHONE.width);
         expect(box.cut).toBeLessThanOrEqual(0);
       }
+      // Whole labels on further lines: a squeezed row breaks a label and grows its link.
+      expect(new Set(read.links.map((box) => box.height)).size).toBe(1);
       expect(new Set(read.links.map((box) => box.top)).size).toBeGreaterThan(1);
     });
 
