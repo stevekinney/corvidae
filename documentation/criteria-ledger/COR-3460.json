@@ -1,7 +1,7 @@
 {
   "issue": "COR-3460",
   "branch": "steve/cor-3460-composite-fields",
-  "checkedAt": "9db598ef26b793e10d3774b429381f6a3576cea4",
+  "checkedAt": "c57eee0b35ca92fea337883f6185c2ee67f0d6fd",
   "briefVersion": "8ea47fb5e956",
   "status": "READY",
   "criteria": [
@@ -18,17 +18,17 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "same spec, edit cases unhydrated and mounted"
+      "evidence": "same spec, edit cases; Combobox refusal endings in combobox.hydration.integration.test.ts, 17 passed at c57eee0b35"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "combobox, multi-select and phone-input existing tests passed unedited at 8f37570676; PinInput tests rewritten"
+      "evidence": "combobox 126, multi-select 10, phone-input 75 tests passed at c57eee0b35; PinInput tests rewritten, 34 passed"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "hydration integration tests in combobox, examples, pin-input, phone-input (happy-dom only)"
+      "evidence": "hydration integration tests in combobox, examples, pin-input, phone-input passed at c57eee0b35 (happy-dom only)"
     },
     {
       "id": "AC6",
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Native forms sections in the five READMEs, updated for required length and the hidden clear button"
+      "evidence": "Native forms sections in the five READMEs; combobox README lists how a refusal ends"
     },
     {
       "id": "AC8",
