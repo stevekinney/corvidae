@@ -6,7 +6,8 @@
   let {
     withActions = false,
     collapsible = false,
-  }: { withActions?: boolean; collapsible?: boolean } = $props();
+    compactActions = true,
+  }: { withActions?: boolean; collapsible?: boolean; compactActions?: boolean } = $props();
   const items = [{ id: 'alpha', title: 'Alpha' }];
 </script>
 
@@ -16,8 +17,12 @@
   label="Chats"
   selectionParameter={null}
   listCollapsible={collapsible}
+  {compactActions}
 >
   {#snippet header()}
+    <Button iconOnly touchFace aria-label="Filter" variant="secondary">
+      {#snippet leadingIcon()}+{/snippet}
+    </Button>
     <SectionHeading title="Chats" level={2}>
       {#snippet actions()}
         {#if withActions}

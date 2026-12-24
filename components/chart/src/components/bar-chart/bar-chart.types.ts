@@ -9,6 +9,8 @@ import type {
   ChartAxisSchemaConfiguration,
   ChartDataTableVisibility,
   ChartLegendPosition,
+  ChartReferenceLine,
+  ChartReferenceLineSchema,
   ChartSharedProps,
   ChartThemeSchema,
   ChartXAxisSchemaConfiguration,
@@ -25,6 +27,8 @@ export type BarChartProps = ChartSharedProps<BarChartSeries, BarChartPlacedBar> 
   orientation?: BarChartOrientation;
   /** Grouped or stacked bar layout. Default `grouped`. */
   mode?: BarChartMode;
+  /** Lines at fixed values or categories, listed in the data table with their labels. */
+  referenceLines?: ChartReferenceLine[];
 };
 
 export type BarChartSchemaProps = {
@@ -58,6 +62,8 @@ export type BarChartSchemaProps = {
    * tooltips are available in the TypeScript API.
    */
   tooltip?: boolean;
+  /** Lines at fixed values or categories. */
+  referenceLines?: ChartReferenceLineSchema[];
   /** Custom class applied to the root element. */
   class?: string;
   /** JSON-safe data rows. Schema cannot express dynamic categoryKey/valueKey relationships; runtime validation narrows value-key fields to number, null, or undefined. */

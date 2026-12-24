@@ -19,6 +19,15 @@ describe('Card CSS contract', () => {
     expect(css).not.toContain(".cinder-card[data-cinder-padding='none']");
   });
 
+  test('a list that fills the card starts its rows on the line the title does', async () => {
+    const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
+    const header = css.match(/\n {2}\.cinder-card__header\s*\{[^}]*padding:\s*\S+\s+([^;]+);/)?.[1];
+    const inset = css.match(/--cinder-data-list-inline-inset:\s*([^;]+);/)?.[1];
+
+    expect(header).toBeDefined();
+    expect(inset).toBe(header);
+  });
+
   test('a body under a header on the same fill does not stack its padding on the header gap', async () => {
     const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
     const rule = parse(css)

@@ -11,7 +11,7 @@
    * no tab is Chats.
    *
    * The header is the same on every tab (board PageAgent, rows 38a to 38c): the agent's name with
-   * its identifier small and monospaced beside it, its description, a status line (what its chats
+   * its identifier small and monospaced beside it when the name does not already say it, its description, a status line (what its chats
    * are doing and how many there are), and, for an agent that needs a model while no provider is
    * connected, the reason it cannot answer with a link to connect one. Its actions are Edit for an
    * agent file the owner keeps, Duplicate for one defined in code or shipped by a plugin (the way to
@@ -21,10 +21,12 @@
    * whose New chat is then the page's only primary (row 39p). The tab bar carries each tab's count
    * once it is known. Choosing a tab writes its address and keeps the page mounted, so the header
    * and the tab bar never reload; a tab only opens on a click or Enter, because each one is a
-   * history entry.
+   * history entry. A link, the breadcrumb, and back and forward between tabs keep the page too:
+   * the route outlet mounts one page for one agent, and another agent is another page.
    *
    * Each tab's body words its own loading, failure and old data (`agent-tab-state.svelte`), so the
-   * header and the tabs stay live while it does. While a tab shows data its last read failed to
+   * header and the tabs stay live while it does, and while a tab that fails to render shows the
+   * fault boundary's error state in its panel. While a tab shows data its last read failed to
    * refresh, Edit is held back (`agent-tab-stale.ts`).
    *
    * An agent a disabled plugin ships is not in the agent list, which lists what can run, so the
@@ -55,6 +57,7 @@
   import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import FaultBoundary from '~/src/application/fault-boundary.svelte';
   import { chatReadiness, CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
   import {
     agentDuplicatePath,
@@ -83,6 +86,7 @@
   import { router } from '~/src/lib/router.svelte.ts';
   import AgentAccess from './agent-access.svelte';
   import type { ChatCounts } from './agent-chat-filters.ts';
+  import { nameSaysIdentifier } from './agent-list-model.ts';
   import { AgentOverridesBinding, isOverridable, overridableDetail } from './agent-overrides.ts';
   import AgentChats from './agent-chats.svelte';
   import AgentDuplicateDialog from './agent-duplicate-dialog.svelte';
@@ -471,9 +475,7 @@
 </script>
 
 {#snippet identifier()}
-  {#if name !== undefined && name !== id}
-    <code class="ib-agent-id" data-testid="agent-identifier">{id}</code>
-  {/if}
+  <code class="ib-agent-id" data-testid="agent-identifier">{id}</code>
 {/snippet}
 
 {#snippet headerActions()}
@@ -553,7 +555,7 @@
         data-testid="agent-header"
         headingLevel={1}
         title={name}
-        status={identifier}
+        {...nameSaysIdentifier(name, id) ? {} : { status: identifier }}
         statusPlacement="inline"
         actions={headerActions}
       />
@@ -582,11 +584,13 @@
           <p class="ib-agent__description">{description}</p>
         {/if}
         {#if shownStatus !== undefined}
-          <p class="ib-agent__status" data-testid="agent-status">
+          <p class="ib-agent__status ib-fact-line" data-testid="agent-status">
             {#if shownStatus.tone === null}
-              {shownStatus.text}
+              <span>{shownStatus.text}</span>
             {:else}
-              <StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} />
+              <span><StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} /></span
+              >
+              {#if shownStatus.chats !== undefined}<span>{shownStatus.chats}</span>{/if}
             {/if}
           </p>
         {/if}
@@ -634,99 +638,113 @@
             >{copy.tabs.settings}</Tabs.Trigger
           >
         </Tabs.List>
+        <!-- Each tab's body has its own fault boundary: one that fails to render says so in its
+             panel, and the header and the tabs stay, so the person can choose another. -->
         <Tabs.Panel value="chats">
-          {@render unavailableBanner()}
-          <AgentChats
-            {id}
-            name={name ?? id}
-            counts={chatCounts}
-            bind:empty={chatsEmpty}
-            {needsProvider}
-            {unavailable}
-            {pluginTitle}
-          />
+          <FaultBoundary>
+            {@render unavailableBanner()}
+            <AgentChats
+              {id}
+              name={name ?? id}
+              counts={chatCounts}
+              bind:empty={chatsEmpty}
+              {needsProvider}
+              {unavailable}
+              {pluginTitle}
+            />
+          </FaultBoundary>
         </Tabs.Panel>
         <Tabs.Panel value="instructions">
-          {@render unavailableBanner()}
-          <AgentTabState
-            tab={copy.tabs.instructions}
-            shape="form"
-            pending={definition.isPending}
-            error={definition.error}
-            updatedAt={definition.dataUpdatedAt}
-            onRetry={() => void definition.refetch()}
-          >
-            <AgentInstructions
-              {id}
-              {editPath}
-              {plugin}
-              detail={definition.data}
-              {pluginTitle}
-              {unavailable}
-              {overridable}
-            />
-          </AgentTabState>
+          <FaultBoundary>
+            {@render unavailableBanner()}
+            <AgentTabState
+              tab={copy.tabs.instructions}
+              shape="form"
+              pending={definition.isPending}
+              error={definition.error}
+              updatedAt={definition.dataUpdatedAt}
+              onRetry={() => void definition.refetch()}
+            >
+              <AgentInstructions
+                {id}
+                {editPath}
+                {plugin}
+                detail={definition.data}
+                {pluginTitle}
+                {unavailable}
+                {overridable}
+              />
+            </AgentTabState>
+          </FaultBoundary>
         </Tabs.Panel>
         <Tabs.Panel value="access">
-          {@render unavailableBanner()}
-          <AgentTabState
-            tab={copy.tabs.access}
-            shape="rows"
-            pending={editPending}
-            error={editError}
-            updatedAt={editUpdatedAt}
-            onRetry={retryEdit}
-          >
-            <AgentAccess
-              {id}
-              detail={tabDetail}
-              {pluginTitle}
-              {unavailable}
-              overrides={accessOverrides}
-            />
-          </AgentTabState>
+          <FaultBoundary>
+            {@render unavailableBanner()}
+            <AgentTabState
+              tab={copy.tabs.access}
+              shape="rows"
+              pending={editPending}
+              error={editError}
+              updatedAt={editUpdatedAt}
+              onRetry={retryEdit}
+            >
+              <AgentAccess
+                {id}
+                detail={tabDetail}
+                {pluginTitle}
+                {unavailable}
+                overrides={accessOverrides}
+              />
+            </AgentTabState>
+          </FaultBoundary>
         </Tabs.Panel>
         <Tabs.Panel value="hooks">
-          {@render unavailableBanner()}
-          <AgentHooks {id} name={name ?? id} />
+          <FaultBoundary>
+            {@render unavailableBanner()}
+            <AgentHooks {id} name={name ?? id} />
+          </FaultBoundary>
         </Tabs.Panel>
         <Tabs.Panel value="memory">
-          {#if unavailable && plugin !== null}
-            <!-- The same amber notice, with its Enable and restart, as every other tab, saying what
-                 Memory keeps readable and what waits. -->
-            <AgentUnavailableBanner
-              {id}
-              name={name ?? id}
-              {plugin}
-              {pluginTitle}
-              title={MEMORY_COPY.unavailable.title(name ?? id)}
-              description={MEMORY_COPY.unavailable.description(pluginTitle)}
-              reasonId="agent-memory-unavailable-reason"
-              testId="agent-memory-unavailable"
-            />
-          {/if}
-          <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
+          <FaultBoundary>
+            {#if unavailable && plugin !== null}
+              <!-- The same amber notice, with its Enable and restart, as every other tab, saying what
+                   Memory keeps readable and what waits. -->
+              <AgentUnavailableBanner
+                {id}
+                name={name ?? id}
+                {plugin}
+                {pluginTitle}
+                title={MEMORY_COPY.unavailable.title(name ?? id)}
+                description={MEMORY_COPY.unavailable.description(pluginTitle)}
+                reasonId="agent-memory-unavailable-reason"
+                testId="agent-memory-unavailable"
+              />
+            {/if}
+            <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
+          </FaultBoundary>
         </Tabs.Panel>
         <Tabs.Panel value="settings">
-          {@render unavailableBanner()}
-          <AgentTabState
-            tab={copy.tabs.settings}
-            shape="form"
-            pending={editPending}
-            error={editError}
-            updatedAt={editUpdatedAt}
-            onRetry={retryEdit}
-          >
-            <AgentSettings
-              {id}
-              detail={tabDetail}
-              name={name ?? id}
-              chats={chatCounts?.all}
-              {pluginTitle}
-              {unavailable}
-              overrides={settingsOverrides}
-            />
-          </AgentTabState>
+          <FaultBoundary>
+            {@render unavailableBanner()}
+            <AgentTabState
+              tab={copy.tabs.settings}
+              shape="form"
+              pending={editPending}
+              error={editError}
+              updatedAt={editUpdatedAt}
+              onRetry={retryEdit}
+            >
+              <AgentSettings
+                {id}
+                detail={tabDetail}
+                name={name ?? id}
+                chats={chatCounts?.all}
+                {pluginTitle}
+                {unavailable}
+                overrides={settingsOverrides}
+              />
+            </AgentTabState>
+          </FaultBoundary>
         </Tabs.Panel>
       </Tabs>
     </article>

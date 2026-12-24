@@ -24,7 +24,12 @@ async function setup() {
     scopeDescriptions: { read: 'Read' },
     store: new OAuthStore(storage),
     identity: {
-      session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+      session: async () => ({
+        subject: 'subject',
+        tenant: 'tenant',
+        binding: 'session',
+        stillSignedIn: async () => true,
+      }),
       signIn: async () => new Response(null, { status: 401 }),
       principalForGrant: async () => ({ delegableScopes: ['read'] }),
     },
@@ -133,7 +138,12 @@ describe('loopback redirect URIs (RFC 8252 section 7.3)', () => {
       scopeDescriptions: { read: 'Read' },
       store: new OAuthStore(storage),
       identity: {
-        session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+        session: async () => ({
+          subject: 'subject',
+          tenant: 'tenant',
+          binding: 'session',
+          stillSignedIn: async () => true,
+        }),
         signIn: async () => new Response(null, { status: 401 }),
         principalForGrant: async () => ({ delegableScopes: ['read'] }),
       },

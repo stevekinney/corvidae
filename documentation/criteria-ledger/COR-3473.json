@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3473",
+  "branch": "steve/cinder-chart-annotations",
+  "checkedAt": "e68fbc827465f9248b86c3faf0e6cf1ca0f7c7d0",
+  "briefVersion": "dab2d59e6e32",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "line-chart-scrub.test.ts, line and area charts, exit 0; failed on main source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "line-chart-scrub.test.ts, one slider tab stop, arrows, Page Up and Down, Home and End, exit 0; failed on main source"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "line-chart-scrub.test.ts, three series after pointer move and arrow key, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "line-chart-scrub.test.ts, aria-valuetext contents and no live region, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "line-chart-scrub.test.ts, bound selectedX, callback, Enter and click, caller-set value, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "line-chart-scrub.test.ts, No value in tooltip and value text, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "line-chart-scrub.test.ts, 2,000 points one tab stop and above maximumInteractivePoints, exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "no existing test file changed; bun run test in components/chart exit 0, 553 tests"
+    }
+  ]
+}

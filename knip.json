@@ -287,7 +287,8 @@
         "**/*.playwright.ts",
         "**/*.spec.ts",
         "src/workerd-fixture.ts",
-        "src/workerd-d1-consent-fixture.ts"
+        "src/workerd-d1-consent-fixture.ts",
+        "src/sessions.workerd-suite.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -296,6 +297,8 @@
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/sessions.workerd-suite.ts!",
         "!src/workerd-fixture.ts!",
         "!src/workerd-d1-consent-fixture.ts!"
       ]
@@ -379,6 +382,17 @@
         "src/workerd-fixture.ts"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!"]
+    },
+    "packages/billing": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "src/bin.ts!",
+        "src/push.test-support.ts",
+        "src/workerd-fixture.ts",
+        "scripts/sandbox.ts"
+      ],
+      "project": ["src/**/*.ts!", "scripts/**/*.ts", "!src/**/*.test.ts!"]
     },
     "packages/cryptography": {
       "entry": [

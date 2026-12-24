@@ -126,6 +126,33 @@ export const HOME_COPY = {
       },
       stillLoading: 'Still loading agent activity. This is taking longer than usual.',
     },
+    /**
+     * The titles of the agent events whose kinds name Interborough's own parts ("steering",
+     * "governance", a run that is "settled"), which would mean nothing to a newcomer. Any other
+     * event no plugin words is titled by its kind in plain words.
+     */
+    agentEvents: {
+      'steering.accepted': 'Chat change accepted',
+      'steering.applied': 'Chat change applied',
+      'steering.rejected': 'Chat change refused',
+      'steering.superseded': 'Chat change replaced by a newer one',
+      'steering.failed': 'Chat change couldn’t be applied',
+      'memory.governance': 'Memories updated',
+      'run.registered': 'Run started',
+      'run.settled': 'Run ended',
+      'run.abort-settled': 'Run stopped',
+      'run.tripwire': 'Run stopped by a guardrail',
+      'run.guardrail': 'Guardrail acted on a run',
+      'session.tainted': 'Chat flagged by a guardrail',
+      'tool.policy-denied': 'Tool call refused by a policy',
+      'hook-plan.failed': 'Hook failed during a run',
+      'multiagent.child-workflow.started': 'Agent started another agent',
+      'multiagent.child-workflow.completed': 'Agent started by another agent finished',
+      'multiagent.child-workflow.failed': 'Agent started by another agent failed',
+      'multiagent.child-workflow.aborted': 'Agent started by another agent was stopped',
+      'multiagent.handoff.occurred': 'Run handed to another agent',
+      'definitions.changed': 'Agent or workflow files changed',
+    } as Readonly<Record<string, string>>,
     /** The titles of the workflow events the band words itself, by what happened. */
     workflowEvents: {
       runStarted: 'Run started',

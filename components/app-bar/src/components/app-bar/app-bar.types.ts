@@ -36,7 +36,7 @@ export type AppBarBackAction = {
 
 /** Props for the AppBar component. */
 export type AppBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children' | 'title'> & {
-  /** The page's title, 20px bold on one line that ends in an ellipsis. Snippets must emit phrasing content. */
+  /** The page's title, 20px bold on one line that ends in an ellipsis unless `titleWrap` is set. Snippets must emit phrasing content. */
   title?: string | Snippet;
   /**
    * Draws the title. Bind a large PageHeader's `collapsed` here so the title appears once the large
@@ -44,6 +44,12 @@ export type AppBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'childr
    * @default true
    */
   titleVisible?: boolean;
+  /**
+   * Lets a long title wrap onto more lines, growing the bar, instead of ending in an ellipsis, for a
+   * page whose title is a name that must be read in full.
+   * @default false
+   */
+  titleWrap?: boolean;
   /**
    * Makes the title the page's heading at this level, for a page whose identity lives in the bar.
    * Leave it unset when a PageHeader carries the page's heading.
@@ -63,7 +69,7 @@ export type AppBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'childr
 
 /** Schema-generator surface: the props JSON can express. */
 export interface AppBarSchemaProps {
-  /** The page's title, 20px bold on one line that ends in an ellipsis; the runtime API also accepts a template-only snippet. */
+  /** The page's title, 20px bold on one line that ends in an ellipsis unless `titleWrap` is set; the runtime API also accepts a template-only snippet. */
   title?: string;
   /**
    * Draws the title. Bind a large PageHeader's `collapsed` here so the title appears once the large
@@ -71,6 +77,12 @@ export interface AppBarSchemaProps {
    * @default true
    */
   titleVisible?: boolean;
+  /**
+   * Lets a long title wrap onto more lines, growing the bar, instead of ending in an ellipsis, for a
+   * page whose title is a name that must be read in full.
+   * @default false
+   */
+  titleWrap?: boolean;
   /**
    * Makes the title the page's heading at this level, for a page whose identity lives in the bar.
    * Leave it unset when a PageHeader carries the page's heading.

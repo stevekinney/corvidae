@@ -120,6 +120,26 @@ describe('GroupedListItem time-led row', () => {
     expect(fresh.container.querySelector('.cinder-grouped-list-item__stale')).toBeNull();
   });
 
+  test('staleLabel is the marker’s tooltip and screen reader text, and the age is read once', () => {
+    const label = 'Last checked 11 weeks ago. Hours may have changed.';
+    const { container } = render(GroupedListItem, {
+      props: { title: text('A'), timeWindow: 'All day', staleAge: '11 wk', staleLabel: label },
+    });
+    const marker = container.querySelector('.cinder-grouped-list-item__stale');
+    expect(marker?.getAttribute('title')).toBe(label);
+    expect(marker?.querySelector('.cinder-sr-only')?.textContent).toBe(label);
+    expect(marker?.querySelector('[aria-hidden="true"]:not(svg)')?.textContent).toBe('11 wk');
+  });
+
+  test('without staleLabel the tooltip and screen reader text read as before', () => {
+    const { container } = render(GroupedListItem, {
+      props: { title: text('A'), timeWindow: 'All day', staleAge: '11 wk' },
+    });
+    const marker = container.querySelector('.cinder-grouped-list-item__stale');
+    expect(marker?.getAttribute('title')).toBe('Stale for 11 wk');
+    expect(marker?.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe('Stale,11 wk');
+  });
+
   test('stylesheet sets the right-aligned lead, the type scale, and the 56px photo', () => {
     const css = stylesheet();
     expect(css).toMatch(/__lead--timed \{[^}]*align-items: flex-end/);
@@ -156,7 +176,7 @@ describe('GroupedListItem time-led row', () => {
       /\.cinder-grouped-list-item\.cinder-grouped-list-item--timed\s*> \.cinder-grouped-list-item__content \{[^}]*display: grid/,
     );
     expect(css).toMatch(
-      /\.cinder-grouped-list-item\.cinder-grouped-list-item--timed\s+\.cinder-grouped-list-item__subtitle \{[^}]*grid-column: 2 \/ span 6/,
+      /\.cinder-grouped-list-item\.cinder-grouped-list-item--timed\s+\.cinder-grouped-list-item__subtitle \{[^}]*flex: 0 0 100%/,
     );
     expect(css).toMatch(
       /\.cinder-grouped-list-item--timed \{\s*container: cinder-grouped-list-item \/ inline-size/,

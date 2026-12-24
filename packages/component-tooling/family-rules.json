@@ -155,6 +155,9 @@
       "patterns": [
         "src/components/_internal/chart-tooltip.*",
         "src/components/_internal/chart-data-table.svelte",
+        "src/components/_internal/chart-annotations.*",
+        "src/components/_internal/chart-end-labels.*",
+        "src/components/_internal/chart-scrubber.*",
         "src/components/chart.types.ts",
         "src/_internal/chart/**"
       ],

@@ -45,6 +45,7 @@
     valueText,
     unit,
     ticks,
+    snapToTicks = true,
     disabled: disabledProp = false,
     name,
     class: className,
@@ -52,6 +53,7 @@
     onValueCommit,
     onValueCancel,
     headerVisible = true,
+    rangeVisible = true,
     displayValue,
   }: SliderProps = $props();
 
@@ -98,8 +100,8 @@
   });
 
   // Normalize a tick array (or boolean) once. The list is filtered to
-  // `[min, max]` so the renderer, snap, and keyboard neighbor lookups all
-  // share the same set of valid stops.
+  // `[min, max]` so the renderer and the input rules share the same set of
+  // valid stops.
   const tickList = $derived.by<number[] | null>(() => {
     if (!ticks) return null;
     if (Array.isArray(ticks)) {
@@ -109,6 +111,10 @@
     }
     return null;
   });
+
+  // The stops input is limited to. Pointer, touch and keys all read this one list; the marks
+  // are drawn from `tickList` whether or not they snap.
+  const snapList = $derived(snapToTicks ? tickList : null);
 
   const resetTarget = untrack(() =>
     normalizeValueForMode(value ?? (mode === 'range' ? [min, max] : min), mode, min, max),
@@ -219,11 +225,11 @@
   });
 
   function updateSingle(nextValue: number) {
-    commit(snap(nextValue, min, max, safeStep, tickList));
+    commit(snap(nextValue, min, max, safeStep, snapList));
   }
 
   function updateRange(thumb: 'low' | 'high', nextValue: number) {
-    const snapped = snap(nextValue, min, max, safeStep, tickList);
+    const snapped = snap(nextValue, min, max, safeStep, snapList);
     if (thumb === 'low') {
       commit([Math.min(snapped, highValue), highValue]);
     } else {
@@ -243,7 +249,7 @@
         ? fineStep
         : safeStep || (max - min) / 100,
       safePageStep,
-      tickList,
+      snapList,
       isRightToLeft,
     );
     if (next === undefined) return;
@@ -410,12 +416,14 @@
     onpointerdown={handleTrackPointerDown}
     role="presentation"
   >
-    <div
-      class="cinder-slider__range"
-      style:--_cinder-slider-low={fractionOf(lowValue, min, max)}
-      style:--_cinder-slider-high={fractionOf(isRange ? highValue : lowValue, min, max)}
-      aria-hidden="true"
-    ></div>
+    {#if rangeVisible}
+      <div
+        class="cinder-slider__range"
+        style:--_cinder-slider-low={fractionOf(lowValue, min, max)}
+        style:--_cinder-slider-high={fractionOf(isRange ? highValue : lowValue, min, max)}
+        aria-hidden="true"
+      ></div>
+    {/if}
 
     {#if tickMarks.length > 0}
       <div class="cinder-slider__ticks" aria-hidden="true">

@@ -139,7 +139,7 @@ describe('the Runs tab', () => {
     // The row is the Runs page's own: the status word, the workflow's name, and line two kind first.
     const failed = runs.querySelector<HTMLElement>('[data-run="failed-1"]') as HTMLElement;
     expect(failed.dataset['status']).toBe('Failed');
-    expect(failed.textContent).toContain('digest');
+    expect(failed.textContent).toContain('Digest');
     expect(failed.textContent).toContain(`${TASK_COPY.list.kinds.schedule} 3\u00a0s`);
     expect(failed.textContent).toContain('3\u00a0s');
     // It opens the run under this workflow.
@@ -309,7 +309,7 @@ describe('the delete dialog', () => {
     const view = open('/workflows/digest', { schedules: [{ ...RUNNING_SCHEDULE }] });
     await ready(view.container);
     await choose(view, MENU.delete);
-    const dialog = await view.findByRole('dialog', { name: DELETE.title('digest') });
+    const dialog = await view.findByRole('dialog', { name: DELETE.title('Digest') });
     expect(dialog.textContent).toContain(DELETE.scheduleRuns('Inbox triage', true).trim());
     expect(dialog.textContent).toContain(DELETE.pastRuns.trim());
     expect(dialog.querySelector('code')?.textContent).toBe('digest.json');
@@ -327,7 +327,7 @@ describe('the delete dialog', () => {
     const view = open('/workflows/digest', { schedules: [{ ...RUNNING_SCHEDULE }] });
     await ready(view.container);
     await choose(view, MENU.delete);
-    const dialog = await view.findByRole('dialog', { name: DELETE.title('digest') });
+    const dialog = await view.findByRole('dialog', { name: DELETE.title('Digest') });
     await fireEvent.click(within(dialog).getByRole('button', { name: DELETE.confirm }));
     await waitFor(() => expect(router.pathname).toBe('/workflows'));
     expect(stub?.file('digest')).toBeUndefined();
@@ -338,7 +338,7 @@ describe('the delete dialog', () => {
     const view = open('/workflows/digest', { schedules: [{ ...RUNNING_SCHEDULE }] });
     await ready(view.container);
     await choose(view, MENU.delete);
-    const dialog = await view.findByRole('dialog', { name: DELETE.title('digest') });
+    const dialog = await view.findByRole('dialog', { name: DELETE.title('Digest') });
     await fireEvent.click(
       within(dialog).getByRole('checkbox', { name: DELETE.alsoDeleteSchedule('Inbox triage') }),
     );
@@ -361,7 +361,7 @@ describe('the delete dialog', () => {
     });
     await ready(view.container);
     await choose(view, MENU.delete);
-    const dialog = await view.findByRole('dialog', { name: DELETE.title('digest') });
+    const dialog = await view.findByRole('dialog', { name: DELETE.title('Digest') });
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
   });
 
@@ -379,7 +379,7 @@ describe('the delete dialog', () => {
     } as never);
     await ready(view.container);
     await choose(view, MENU.delete);
-    const dialog = await view.findByRole('dialog', { name: DELETE.title('digest') });
+    const dialog = await view.findByRole('dialog', { name: DELETE.title('Digest') });
     await fireEvent.click(
       within(dialog).getByRole('checkbox', { name: DELETE.alsoDeleteSchedule('Inbox triage') }),
     );
@@ -401,7 +401,7 @@ describe('the delete dialog', () => {
       throw workflowFaults.unprocessable('The file is locked.');
     });
     await choose(view, MENU.delete);
-    const dialog = await view.findByRole('dialog', { name: DELETE.title('digest') });
+    const dialog = await view.findByRole('dialog', { name: DELETE.title('Digest') });
     await fireEvent.click(
       within(dialog).getByRole('checkbox', { name: DELETE.alsoDeleteSchedule('Inbox triage') }),
     );

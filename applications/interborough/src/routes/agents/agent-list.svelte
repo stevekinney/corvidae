@@ -263,6 +263,7 @@
     {phone}
     activity={activityOf(row)}
     countsKnown={chats.isSuccess}
+    editSlot={matchedAvailable.some((agent) => agent.editable)}
     chatBlocked={noProvider && row.usesModel}
   />
 {/snippet}
@@ -419,7 +420,6 @@
               <DataList
                 items={matchedAvailable}
                 key={(row) => row.id}
-                statusColumn
                 aria-label={AGENTS_COPY.groups.availableLabel}
               >
                 {#snippet children(row)}
@@ -444,7 +444,6 @@
             <DataList
               items={matchedAvailable}
               key={(row) => row.id}
-              statusColumn
               aria-label={AGENTS_COPY.groups.availableLabel}
             >
               {#snippet children(row)}
@@ -490,7 +489,6 @@
                 <DataList
                   items={shownHeld}
                   key={(row) => row.id}
-                  statusColumn
                   aria-label={AGENTS_COPY.groups.unavailableLabel}
                 >
                   {#snippet children(row)}
@@ -519,7 +517,6 @@
               <DataList
                 items={shownHeld}
                 key={(row) => row.id}
-                statusColumn
                 aria-label={AGENTS_COPY.groups.unavailableLabel}
               >
                 {#snippet children(row)}

@@ -3,19 +3,35 @@ import type {
   ChartAxisSchemaConfiguration,
   ChartCartesianSeries,
   ChartDataTableVisibility,
+  ChartInteractionMode,
+  ChartInteractionProps,
   ChartJsonXValue,
   ChartLegendPosition,
+  ChartMarker,
+  ChartMarkerSchema,
+  ChartReferenceLine,
+  ChartReferenceLineSchema,
   ChartSharedProps,
   ChartThemeSchema,
   ChartXAxisSchemaConfiguration,
+  ChartXValue,
 } from '../chart.types.ts';
 
-export type AreaChartProps = ChartSharedProps & {
-  /** Series rendered as independent filled areas or stacked areas. */
-  series: ChartCartesianSeries[];
-  /** Area rendering mode. Default `single`. */
-  mode?: AreaChartMode;
-};
+export type AreaChartProps = Omit<ChartSharedProps, 'tooltip'> &
+  ChartInteractionProps & {
+    /** Series rendered as independent filled areas or stacked areas. */
+    series: ChartCartesianSeries[];
+    /** Area rendering mode. Default `single`. */
+    mode?: AreaChartMode;
+    /** Lines at fixed values or x positions, listed in the data table with their labels. */
+    referenceLines?: ChartReferenceLine[];
+    /** Labelled points on a series. A marker whose series or x is not in the data is not drawn. */
+    markers?: ChartMarker[];
+    /** The chosen x value in `scrub` mode. Can be two-way bound with `bind:selectedX`. */
+    selectedX?: ChartXValue | undefined;
+    /** Called when the reader selects an x value with Enter or a click in `scrub` mode. */
+    onSelectedXChange?: (selectedX: ChartXValue) => void;
+  };
 
 /** @schemaObject */
 export type AreaChartSchemaPoint = {
@@ -29,6 +45,7 @@ export type AreaChartSchemaSeries = {
   label: string;
   data: AreaChartSchemaPoint[];
   color?: string;
+  lineStyle?: 'solid' | 'dashed' | 'dotted';
 };
 
 export type AreaChartSchemaProps = {
@@ -58,6 +75,14 @@ export type AreaChartSchemaProps = {
   theme?: ChartThemeSchema;
   /** Enable the default visual tooltip. Custom snippet tooltips are available in the TypeScript API. */
   tooltip?: boolean;
+  /** Lines at fixed values or x positions. Dates are ISO 8601 strings. */
+  referenceLines?: ChartReferenceLineSchema[];
+  /** Labelled points on a series. */
+  markers?: ChartMarkerSchema[];
+  /** How the plot is explored. Default `point`. */
+  interactionMode?: ChartInteractionMode;
+  /** The chosen x value in `scrub` mode. */
+  selectedX?: ChartJsonXValue;
   /** Custom class applied to the root element. */
   class?: string;
   /** Series rendered as independent filled areas or stacked areas. */

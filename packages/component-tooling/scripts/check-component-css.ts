@@ -13,7 +13,10 @@
  *      `@layer cinder.components { … }` wrapper so the layer assignment is
  *      intrinsic to the file and survives a direct subpath import
  *      (`@lostgradient/cinder/<name>/styles`). A bare top-level rule outside the wrapper is
- *      a violation.
+ *      a violation. The one exception is an `@property` registration of the
+ *      component's own `--cinder-*` or `--_cinder-*` property, which must sit
+ *      outside the wrapper: a registration sets no style, so it has no layer to
+ *      lose, and the pinned Bun rejects `@property` inside `@layer`.
  *   4. The FIRST non-comment node must be the cascade-layer order prelude
  *      `@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;`
  *      (see {@link LAYER_ORDER_PRELUDE}). Each component imports its own sidecar, so a
@@ -115,10 +118,28 @@ function isComponentLayerNode(node: { type: string }): boolean {
   );
 }
 
-/** Whether the sheet is the layer-order prelude and one component layer, with nothing outside them. */
+/**
+ * Whether a top-level AST node registers one of Cinder's own custom properties. A registration sets
+ * no style and applies to the whole document wherever it sits, so it may stay outside the component
+ * layer.
+ */
+function isPropertyRegistrationNode(node: { type: string }): boolean {
+  if (node.type !== 'atrule') return false;
+  // eslint-disable-next-line no-unsafe-type-assertion -- runtime-checked: node.type === 'atrule' above.
+  const atRule = node as AtRule;
+  return atRule.name === 'property' && /^--_?cinder-[\w-]+$/.test(atRule.params.trim());
+}
+
+/**
+ * Whether the sheet is the layer-order prelude and one component layer, with nothing outside them but
+ * registrations of Cinder's own custom properties.
+ */
 export function isSingleComponentLayer(root: Root): boolean {
   const rest = root.nodes.filter(
-    (node) => node.type !== 'comment' && !isLayerOrderPreludeNode(node),
+    (node) =>
+      node.type !== 'comment' &&
+      !isLayerOrderPreludeNode(node) &&
+      !isPropertyRegistrationNode(node),
   );
   return rest.length === 1 && isComponentLayerNode(rest[0]!);
 }
@@ -231,6 +252,17 @@ export function checkComponentCssSource(source: string, file: string): CssViolat
     });
   });
 
+  // Bun 1.4 warns on a nested `@property`, and the application builds fail on any warning.
+  root.walkAtRules('property', (atRule) => {
+    if (atRule.parent?.type === 'root') return;
+    violations.push({
+      file,
+      line: atRule.source?.start?.line ?? 1,
+      column: atRule.source?.start?.column ?? 1,
+      message: `\`@property ${atRule.params}\` must sit at the top level of the sheet, outside \`@layer ${COMPONENT_LAYER_NAME}\`: Bun rejects it inside another at-rule.`,
+    });
+  });
+
   const topLevel = root.nodes.filter((node) => node.type !== 'comment');
 
   // Declare the layer order first, even when this sheet loads before the aggregator.
@@ -255,7 +287,10 @@ export function checkComponentCssSource(source: string, file: string): CssViolat
   // Direct subpath imports must keep their layer even without the Cinder aggregator.
   if (!isSingleComponentLayer(root)) {
     const offender = topLevel.find(
-      (node) => !isComponentLayerNode(node) && !isLayerOrderPreludeNode(node),
+      (node) =>
+        !isComponentLayerNode(node) &&
+        !isLayerOrderPreludeNode(node) &&
+        !isPropertyRegistrationNode(node),
     );
     const target = offender ?? root;
     violations.push({
