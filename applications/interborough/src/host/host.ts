@@ -204,6 +204,7 @@ import {
   settingsAccessResponse,
 } from './api-key-settings.ts';
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
+import { openAtAddresses, type HostAddresses } from './applications-by-address.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
 import {
   CHATGPT_CONNECTION_ID,
@@ -533,7 +534,7 @@ export type HostOptions = {
   /** Development preparation that must succeed before application routes or the listener exist. */
   readonly browserReady?: PromiseLike<void>;
   /** Open a development or test document application after the build is ready. The host owns disposal. */
-  readonly openDocumentCandidate?: () => Promise<DocumentCandidate>;
+  readonly openDocumentCandidate?: (publicOrigin: string) => Promise<DocumentCandidate>;
   /**
    * Replaces the engine behind the Engine console, for a host whose console must start and inspect
    * workflows of its own (the end-to-end fixtures). The default is the Bureau's durable engine:
@@ -1052,31 +1053,58 @@ function hostRequestGuards(
   };
 }
 
+/** The addresses besides the loopback listener, as `hostRequestGuards` admits them. */
+function hostAddresses(
+  hosted: HostedIngress | undefined,
+  browser: ReturnType<typeof createSharedBrowserSignIn> | undefined,
+  browserOrigin: string | undefined,
+): HostAddresses {
+  return {
+    hosted: hosted?.publicOrigin.origin,
+    shared:
+      browser && browserOrigin
+        ? { origin: browserOrigin, matches: browser.matches, publicRequest: browser.publicRequest }
+        : undefined,
+  };
+}
+
+/** Open each loopback application, now that the listener has its port. */
+async function openLoopbackApplications(
+  port: number,
+  ...applications: readonly ({ listen(port: number): Promise<void> } | undefined)[]
+) {
+  await Promise.all(applications.map(async (application) => application?.listen(port)));
+}
+
 async function startPrivateSettingsServer(
   options: SharedBrowserSignInOptions | undefined,
   authority: HostAuthority,
   port: () => number,
   held: Held,
   buildDirectory: string,
+  addresses: HostAddresses,
 ) {
   const hooks =
     options === undefined
       ? desktopSettingsServerHooks(authority, port)
       : sharedBrowserServerHooks(authority, options.origin, port);
   const privateDirectory = join(buildDirectory, 'private');
-  const server = options?.createPrivateServer
-    ? await options.createPrivateServer(hooks)
+  const create = options?.createPrivateServer;
+  const open = create
+    ? (publicOrigin: string) => create(hooks, publicOrigin)
     : (await Bun.file(join(privateDirectory, 'current.json')).exists())
-      ? await (async () => {
+      ? async (publicOrigin: string) => {
           const { readProductionGeneration } =
             await import('@lostgradient/velveteen/build/publication');
           const { createApplication } = await import('@lostgradient/velveteen/server');
           return createApplication({
+            publicOrigin,
             generation: await readProductionGeneration(privateDirectory),
             hooks,
           });
-        })()
+        }
       : undefined;
+  const server = open && (await openAtAddresses(open, addresses));
   if (server) held.privateServer = server;
   return server;
 }
@@ -1168,16 +1196,18 @@ async function openHostDocuments(
   open: HostOptions['openDocumentCandidate'],
   held: Held,
   buildDirectory: string,
+  addresses: HostAddresses,
 ) {
   const published = publishedBrowserBuildDirectory(buildDirectory);
-  const application =
-    open === undefined
-      ? published === undefined
-        ? undefined
-        : await openPublishedNativeDocuments(published)
-      : await open();
+  const openAt =
+    open ??
+    (published === undefined
+      ? undefined
+      : (publicOrigin: string) => openPublishedNativeDocuments(published, publicOrigin));
+  const application = openAt && (await openAtAddresses(openAt, addresses));
   if (application !== undefined) held.documentCandidate = application;
   return {
+    listen: async (port: number) => application?.listen(port),
     browserBuild: published ?? buildDirectory,
     ordinaryDocument: (request: Request) => application?.fetch(request) ?? missingBuild(),
     candidateAssets:
@@ -2101,7 +2131,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const buildDirectory = options.buildDirectory ?? DEFAULT_BUILD_DIRECTORY;
     const devReload = options.development === true ? createDevReload() : undefined;
     if (devReload !== undefined) held.devReload = devReload;
-    const documents = await openHostDocuments(options.openDocumentCandidate, held, buildDirectory);
+    // Each Velveteen application answers at one origin, so the host opens one per address.
+    const addresses = hostAddresses(hosted, sharedBrowser, options.sharedBrowserSignIn?.origin);
+    const documents = await openHostDocuments(
+      options.openDocumentCandidate,
+      held,
+      buildDirectory,
+      addresses,
+    );
     // Handed over by the supervisor when it started (`launch-command.ts`), for the page to show
     // after a restart that does not come back.
     const launchCommand = resolveLaunchCommand(environment);
@@ -2115,6 +2152,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       () => listening?.port ?? 0,
       held,
       documents.browserBuild,
+      addresses,
     );
     const manageLocalKeys = localKeySettingsHandler({
       authority,
@@ -2465,6 +2503,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const publicPort = publicServer.port;
     if (publicPort === undefined) throw new Error('The public listener has no port.');
     reportBoundListener(environment, log, publicPort);
+    await openLoopbackApplications(publicPort, documents, privateServer);
     const publicOrigin = `http://${LOOPBACK}:${publicPort}`;
     hostOrigin = publicOrigin;
     // A2A push delivery is a restart-applied setting: the values read here are the ones this

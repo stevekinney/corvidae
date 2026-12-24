@@ -21,6 +21,7 @@ test('renders the real Reviews shell on the server using request-local data', as
   });
   const calls: string[] = [];
   const application = await createApplication({
+    publicOrigin: 'https://example.test',
     generation,
     hooks: {
       handleFetch: ({ event, request }) => {
