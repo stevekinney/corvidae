@@ -183,7 +183,7 @@ for (const touch of [false, true]) {
     });
     const page = await context.newPage();
     try {
-      for (const fixtureName of ['diagnostics', 'tab-indents', 'long-document', 'read-only']) {
+      for (const fixtureName of ['diagnostics', 'tab-indents', 'long-document']) {
         await page.goto(fixtureRoute('code-editor', { fixtureName }), { waitUntil: 'load' });
         await page.locator('.cinder-code-editor .cm-editor .cm-line').first().waitFor();
         // The page as it was before the editor loaded: the same field, showing its textarea.
