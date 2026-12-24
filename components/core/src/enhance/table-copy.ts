@@ -16,8 +16,10 @@ function readRows(table: HTMLTableElement): Row[] {
     cells: Array.from(row.cells)
       .filter((cell) => !cell.matches(SELECTION))
       .map((cell) => {
-        const clone = cell.cloneNode(true) as HTMLTableCellElement;
-        for (const part of clone.querySelectorAll(NOT_A_VALUE)) part.remove();
+        const clone = cell.cloneNode(true);
+        if (clone instanceof Element) {
+          for (const part of clone.querySelectorAll(NOT_A_VALUE)) part.remove();
+        }
         return {
           text: (clone.textContent ?? '').replace(/\s+/g, ' ').trim(),
           header: cell.tagName === 'TH',

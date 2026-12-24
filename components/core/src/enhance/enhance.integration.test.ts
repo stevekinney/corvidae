@@ -41,7 +41,7 @@ const [matrixHtml, pageHtml] = await Promise.all([
   renderSvelteOnServer(FIXTURE_SOURCE, pageProps),
 ]);
 
-type Written = { text?: string; html?: string };
+type Written = { text?: string | undefined; html?: string | undefined };
 let written: Written[] = [];
 let refuse = false;
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -65,7 +65,10 @@ beforeEach(() => {
       },
       write: async ([item]: RecordedItem[]) => {
         if (refuse) throw new Error('refused');
-        const read = async (type: string) => (await item?.parts[type])?.text();
+        const read = async (type: string) => {
+          const blob = await item?.parts[type];
+          return blob?.text();
+        };
         written.push({ text: await read('text/plain'), html: await read('text/html') });
       },
     },

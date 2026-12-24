@@ -195,10 +195,11 @@ test('adds its controls without Svelte and under the policy, without moving the 
   await expect(table.locator('xpath=following-sibling::*[1]')).toHaveText('Copied');
   const item = await page.evaluate(async () => {
     const [first] = await navigator.clipboard.read();
-    return {
-      markdown: await (await first!.getType('text/plain')).text(),
-      html: await (await first!.getType('text/html')).text(),
+    const read = async (type: string) => {
+      const blob = await first!.getType(type);
+      return blob.text();
     };
+    return { markdown: await read('text/plain'), html: await read('text/html') };
   });
   expect(item.markdown).toContain('| Name | Role |\n| --- | --- |');
   expect(item.html).toContain('<table');

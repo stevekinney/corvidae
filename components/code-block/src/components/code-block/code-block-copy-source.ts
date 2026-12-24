@@ -105,9 +105,11 @@ export function readCopySource(block: Element): string {
   if (!viewport || !code) return '';
   let text: string;
   if (viewport.querySelector(':scope > .cinder-code-block__highlighted')) {
-    const clone = code.cloneNode(true) as Element;
-    for (const note of clone.querySelectorAll('.cinder-code-block__annotation')) note.remove();
-    text = parsedLineEndings(clone.textContent ?? '');
+    // The highlighter's own markup, without the notes `CodeBlock` puts between its lines.
+    const written = [...code.childNodes].filter(
+      (node) => !(node instanceof Element && node.matches('.cinder-code-block__annotation')),
+    );
+    text = parsedLineEndings(written.map((node) => node.textContent ?? '').join(''));
   } else {
     const lines = [...code.querySelectorAll(':scope > .cinder-code-block__line')];
     text =

@@ -18,19 +18,19 @@ const behaviors: readonly {
 }[] = [
   {
     selector: '.cinder-code-block[data-cinder-copy]',
-    load: async () => (await import('./code-copy.ts')).addCodeCopy,
+    load: () => import('./code-copy.ts').then((module) => module.addCodeCopy),
   },
   {
     selector: '.cinder-code-block[data-cinder-copy]',
     wanted: () =>
       typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function',
-    load: async () => (await import('./code-image.ts')).addCodeImage,
+    load: () => import('./code-image.ts').then((module) => module.addCodeImage),
   },
   {
     selector: 'table.cinder-table',
     // A visually hidden table (a chart's data) has no place for a button anyone could see.
     wanted: (table) => !table.closest('.cinder-sr-only, [hidden]'),
-    load: async () => (await import('./table-copy.ts')).addTableCopy,
+    load: () => import('./table-copy.ts').then((module) => module.addTableCopy),
   },
 ];
 

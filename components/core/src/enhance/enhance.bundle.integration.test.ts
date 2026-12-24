@@ -84,7 +84,7 @@ describe('the enhance bundle', () => {
   });
 
   test('loads each behavior only for a page that has a match for it', async () => {
-    Object.defineProperty(globalThis, 'ClipboardItem', { configurable: true, value: class {} });
+    Object.defineProperty(globalThis, 'ClipboardItem', { configurable: true, value: Object });
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { write: async () => {} },
