@@ -178,7 +178,7 @@ A socket's tags are set when it is accepted and cannot change. The runtime allow
 
 ### Replay table
 
-The package owns three tables, all prefixed `backchannel_`, and `createSqliteReplayLog` creates any that are missing.
+The package owns three tables, all prefixed `backchannel_`, and `createSqliteReplayLog` creates any that are missing. It throws when a newer version of this package wrote them, so code rolled back behind a schema change stops instead of misreading them.
 
 | Table | Columns |
 | --- | --- |

@@ -32,7 +32,12 @@ function open(retention: Partial<ReplayRetention> = {}) {
     now: () => clock.now,
   });
   const transaction = (body: () => void) => database.transaction(body)();
-  return { log, clock, transaction };
+  const reopen = () =>
+    createSqliteReplayLog<Event>({
+      storage,
+      retention: { maxRows: 100, maxAgeMilliseconds: 1_000 },
+    });
+  return { database, log, clock, transaction, reopen };
 }
 
 function sequences(log: SqliteReplayLog<Event>, after: number | undefined) {
@@ -68,6 +73,15 @@ describe('reading past a cursor', () => {
 });
 
 describe('createSqliteReplayLog', () => {
+  it('opens its own tables again, and refuses ones a newer version wrote', () => {
+    const { database, reopen } = open();
+    expect(reopen).not.toThrow();
+
+    database.run('UPDATE backchannel_replay_schema SET version = 2');
+
+    expect(reopen).toThrow('schema version 2');
+  });
+
   it('keeps the row of a committed write and none of a rolled-back one', () => {
     const { log, transaction } = open();
     transaction(() => log.append('jobs', event(1)));

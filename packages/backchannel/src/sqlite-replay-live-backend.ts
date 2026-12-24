@@ -162,6 +162,8 @@ export function followedFeedOf(iterable: unknown): FollowedFeed | undefined {
   return typeof iterable === 'object' && iterable !== null ? followed.get(iterable) : undefined;
 }
 
+const REPLAY_SCHEMA_VERSION = 1;
+
 /**
  * The package's tables. The `backchannel_` prefix is reserved. SQLite in a Durable Object has no
  * `PRAGMA user_version`, so the schema version is a row.
@@ -171,7 +173,7 @@ const REPLAY_TABLE_STATEMENTS = [
     id INTEGER PRIMARY KEY CHECK (id = 1),
     version INTEGER NOT NULL
   )`,
-  `INSERT OR IGNORE INTO backchannel_replay_schema (id, version) VALUES (1, 1)`,
+  `INSERT OR IGNORE INTO backchannel_replay_schema (id, version) VALUES (1, ${REPLAY_SCHEMA_VERSION})`,
   `CREATE TABLE IF NOT EXISTS backchannel_replay_feeds (
     feed TEXT PRIMARY KEY,
     head INTEGER NOT NULL,
@@ -292,6 +294,14 @@ export function createSqliteReplayLog<TEnvelope extends SequencedEventEnvelope>(
   const rows = (query: string, ...bindings: (string | number)[]) =>
     storage.sql.exec(query, ...bindings).toArray();
   for (const statement of REPLAY_TABLE_STATEMENTS) rows(statement);
+  // Code rolled back behind a schema change must not read or write tables it does not know.
+  const [schema] = rows('SELECT version FROM backchannel_replay_schema WHERE id = 1');
+  const version = Number(schema?.['version']);
+  if (version > REPLAY_SCHEMA_VERSION) {
+    throw new Error(
+      `createSqliteReplayLog: the tables have schema version ${version}, newer than ${REPLAY_SCHEMA_VERSION}; run the newer code`,
+    );
+  }
   const wakers = new Set<() => void>();
 
   const marks = (feed: string): ReplayPosition => {
