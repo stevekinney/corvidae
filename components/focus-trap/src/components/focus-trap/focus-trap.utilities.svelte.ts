@@ -1,6 +1,6 @@
 import type { Attachment } from 'svelte/attachments';
 
-import { restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
+import { isInsideClosedDetails, restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
 import { readOption } from '@lostgradient/foundation/utilities/read-option.ts';
 
 export type FocusTargetInput =
@@ -103,6 +103,7 @@ function noop() {}
 function isHiddenByTree(element: HTMLElement): boolean {
   if (element.hidden) return true;
   if (element.matches('[inert], [aria-hidden="true"]')) return true;
+  if (isInsideClosedDetails(element)) return true;
   const ancestor = element.closest<HTMLElement>('[hidden], [inert], [aria-hidden="true"]');
   return ancestor !== null && ancestor !== element;
 }

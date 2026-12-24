@@ -11,7 +11,10 @@
   import { isSimpleCssLength } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import { restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
+  import {
+    getSequentialFocusTargets,
+    restoreFocusTo,
+  } from '@lostgradient/foundation/utilities/focus.ts';
   import { createFocusTrap } from '@lostgradient/focus-trap/components/focus-trap/index.ts';
   import { SIDEBAR_MOBILE_BREAKPOINT } from './sidebar.constants.ts';
   import './sidebar.css';
@@ -183,9 +186,8 @@
   // The focus trap wraps at the first and last control; the panel itself sits before the first.
   function handleKeydown(event: KeyboardEvent): void {
     if (!openOnMobile || event.key !== 'Tab' || !event.shiftKey || event.target !== element) return;
-    const controls = element?.querySelectorAll<HTMLElement>('a[href], button:not([tabindex="-1"])');
     event.preventDefault();
-    controls?.[controls.length - 1]?.focus();
+    getSequentialFocusTargets(element).at(-1)?.focus();
   }
 
   const context: SidebarContextValue = {

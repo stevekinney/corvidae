@@ -526,6 +526,23 @@ describe('Sidebar (mobile / drawer)', () => {
     expect(wrapper).not.toBeNull();
   });
 
+  test('Shift+Tab from the drawer itself skips what a closed details holds', async () => {
+    mock = installMatchMediaMock(true);
+    const navigation = createRawSnippet(() => ({
+      render: () =>
+        '<div><details><summary id="last">More</summary><a href="#hidden">Hidden</a></details></div>',
+    }));
+    const { container, rerender } = render(Sidebar, { props: { navigation } });
+    await rerender({ collapsed: false });
+    const aside = container.querySelector('aside')!;
+    expect(aside.getAttribute('role')).toBe('dialog');
+    aside.focus();
+    aside.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement?.id).toBe('last');
+  });
+
   test('consumer class prop merges onto the mobile sidebar wrapper', () => {
     mock = installMatchMediaMock(true);
     const { container } = render(Sidebar, {
