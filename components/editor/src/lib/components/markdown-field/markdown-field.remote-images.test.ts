@@ -112,8 +112,10 @@ describe('MarkdownField suppressRemoteImages', () => {
     const field = await mount({ initialValue: '', suppressRemoteImages: true });
     await pasteInto(field.surface(), flavors);
     await waitUntil(() => held(field.surface()).length === 1, { message: 'the paste renders' });
+    await waitUntil(() => field.component.getValue().includes(REMOTE), {
+      message: 'the value keeps the image',
+    });
     await quietFor(SETTLED_MILLISECONDS);
-    expect(field.component.getValue()).toContain(REMOTE);
     expect(requested).toEqual([]);
   });
 

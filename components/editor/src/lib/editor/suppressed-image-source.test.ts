@@ -1,6 +1,6 @@
 import { renderMarkdown } from '@lostgradient/markdown';
 import { describe, expect, test } from 'bun:test';
-import { isSuppressedImageSource } from './remote-images.ts';
+import { isSuppressedImageSource } from './suppressed-image-source.ts';
 
 describe('isSuppressedImageSource', () => {
   test.each([
