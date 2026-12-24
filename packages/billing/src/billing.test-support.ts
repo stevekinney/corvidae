@@ -18,7 +18,7 @@ export const START = Date.UTC(2027, 0, 1);
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
 
-export const FEATURES = ['export', 'themes', 'priority'] as const;
+const FEATURES = ['export', 'themes', 'priority'] as const;
 
 export function shopCatalog(application: string) {
   return defineCatalog({
@@ -48,12 +48,10 @@ export function shopCatalog(application: string) {
   });
 }
 
-export type ShopCatalog = ReturnType<typeof shopCatalog>;
-
 export type Fetch = StripeStandIn['fetch'];
 type Options = BillingOptions<(typeof FEATURES)[number]>;
 
-export function createClock() {
+function createClock() {
   let time = START;
   return {
     now: () => time,
@@ -247,7 +245,7 @@ export const stripeFailure = (status: number, code?: string): Response =>
  * One caller held at one of its awaits, before the operation runs or after it has and before the
  * caller hears of it.
  */
-export function holdingAt(index: number, moment: 'before' | 'after') {
+function holdingAt(index: number, moment: 'before' | 'after') {
   let count = 0;
   const gate = Promise.withResolvers<void>();
   const reached = Promise.withResolvers<void>();

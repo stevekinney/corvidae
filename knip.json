@@ -388,11 +388,19 @@
         "**/*.test.ts",
         "**/*.integration.test.ts",
         "src/bin.ts!",
+        "src/customers.ts!",
         "src/push.test-support.ts",
         "src/workerd-fixture.ts",
+        "src/billing.workerd-suite.ts",
         "scripts/sandbox.ts"
       ],
-      "project": ["src/**/*.ts!", "scripts/**/*.ts", "!src/**/*.test.ts!"]
+      "project": [
+        "src/**/*.ts!",
+        "scripts/**/*.ts",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/**/*.workerd-suite.ts!"
+      ]
     },
     "packages/cryptography": {
       "entry": [

@@ -84,7 +84,11 @@ export interface Billing<Feature extends string = string> {
 
 const KEY = /^(?:sk|rk)_(test|live)_/;
 
-/** What every part of billing works with, checked and copied from the options. */
+/**
+ * What every part of billing works with, checked and copied from the options.
+ *
+ * @internal The package does not export it.
+ */
 export function billingContext<Feature extends string>(options: BillingOptions<Feature>) {
   const { storage, onError, onPurchase, now = Date.now } = options;
   const { secretKey, fetch } = options.stripe;
@@ -242,7 +246,7 @@ async function tellOfPurchases(
  * Reads Stripe and saves what it says. A read is thrown away, and made again, if another caller
  * saved one after it began. Then `onPurchase` is told of what is waiting for it.
  */
-export async function refreshAccount<Feature extends string>(
+async function refreshAccount<Feature extends string>(
   context: BillingContext<Feature>,
   accountId: string,
 ): Promise<BillingSummary<Feature>> {
@@ -277,7 +281,11 @@ export async function refreshAccount<Feature extends string>(
   }
 }
 
-/** The public face of a context. */
+/**
+ * The public face of a context.
+ *
+ * @internal The package does not export it.
+ */
 export function billingFor<Feature extends string>(
   context: BillingContext<Feature>,
 ): Billing<Feature> {

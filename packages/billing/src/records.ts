@@ -13,7 +13,7 @@ import { BillingError, type Report } from './errors.ts';
 export const WRITE_ATTEMPTS = 5;
 
 /** A Stripe customer made for the account. */
-export interface CustomerEntry {
+interface CustomerEntry {
   id: string;
   deleted: boolean;
 }
@@ -70,7 +70,7 @@ export interface SessionFact {
 }
 
 /** The last read of Stripe that was saved. */
-export interface Facts {
+interface Facts {
   readNumber: number;
   readStartedAt: number;
   subscriptions: SubscriptionFact[];
@@ -101,6 +101,7 @@ export interface PointerRecord {
   account: string;
 }
 
+/** @internal The record of an account nothing has been saved for. */
 export const emptyRecord = (): AccountRecord => ({
   version: 1,
   customers: [],
@@ -113,7 +114,7 @@ export const emptyRecord = (): AccountRecord => ({
 const MAXIMUM_ACCOUNT_BYTES = 256;
 
 /** Whether an account id is one billing accepts: not empty, at most 256 bytes, valid Unicode. */
-export function isAccountId(value: unknown): value is string {
+function isAccountId(value: unknown): value is string {
   if (typeof value !== 'string' || value === '' || !value.isWellFormed()) return false;
   return new TextEncoder().encode(value).byteLength <= MAXIMUM_ACCOUNT_BYTES;
 }
@@ -337,5 +338,3 @@ export function createStore(storage: Storage, keys: RecordKeys, report: Report) 
 
   return { storage, keys, load, save, update, moveAttempt, conflict, invalid, write };
 }
-
-export type Store = ReturnType<typeof createStore>;

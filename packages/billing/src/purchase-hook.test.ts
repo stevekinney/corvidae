@@ -2,6 +2,7 @@
 
 import type { Purchase } from '@lostgradient/billing';
 import type { Storage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 import { createShop, shopCatalog, type ShopOptions } from './billing.test-support.ts';
 import { defineCatalog } from './catalog.ts';
@@ -105,7 +106,9 @@ describe('onPurchase', () => {
     const shop = await hooked();
     const theme = await shop.buy('ada', 'themes.lifetime');
     const stopped = shop.connect({ storage: stopsAfterTheFirstWrite(shop.storage) });
-    await expect(stopped.billing.refresh('ada')).rejects.toThrow('The process stopped');
+    expect(await rejectionOf(stopped.billing.refresh('ada'))).toMatchObject({
+      message: 'The process stopped',
+    });
     expect(shop.told).toEqual([]);
     expect(await hooks(shop)).toEqual(['waiting']);
     await shop.billing.refresh('ada');

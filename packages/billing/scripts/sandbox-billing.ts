@@ -56,7 +56,7 @@ async function until<T>(
 }
 
 /** What a summary says, in the words a line compares. */
-export function describeSummary({ plan, purchases, features }: BillingSummary): string {
+function describeSummary({ plan, purchases, features }: BillingSummary): string {
   return [
     ...(plan === null ? [] : [`plan ${plan.status}`]),
     ...purchases.map((purchase) => `purchase ${purchase.status}`),
@@ -251,7 +251,7 @@ const slowPayment =
     const session = await made.buy(price, `bank:${number}`);
     await made.look();
     // Only whether anything was given matters yet: how the purchase shows can lag.
-    made.seen.splice(0, 1, made.seen[0]!.endsWith(NOTHING) ? NOTHING : made.seen[0]!);
+    if (made.seen[0]!.endsWith(NOTHING)) made.seen[0] = NOTHING;
 
     let intent = idOf(session.payment_intent);
     let invoice: string | undefined;

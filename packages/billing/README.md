@@ -153,7 +153,7 @@ createBilling({
 });
 ```
 
-`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. It can also run twice for one `purchaseId`, when two calls refresh the account at once or the process stops at the wrong moment, so make it safe to repeat. Don't call `refresh` for that account from inside it. A purchase saved while no `onPurchase` was set is never passed to one added later.
+`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. It can also run twice for one `purchaseId`, when two calls refresh the account at once or the process stops at the wrong moment, so make it safe to repeat. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later.
 
 ### Errors
 
