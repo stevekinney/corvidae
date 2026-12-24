@@ -13,6 +13,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
+  import { COPIED_MESSAGE, COPY_FAILED_MESSAGE } from './copy-messages.ts';
   import './copy-button.css';
 
   let {
@@ -40,12 +41,19 @@
 
   let copied = $state(false);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
+  // A failed write is announced for as long as a success would be. It changes nothing visible.
+  let failed = $state(false);
+  let failureTimer: ReturnType<typeof setTimeout> | undefined;
+  // Counts failures, so a second one in a row is announced again.
+  let failures = $state(0);
 
   // Drive the announcement from a dedicated live region (below), not from
   // aria-live on the button itself. A live region on an interactive control
   // double-announces (the AT reads the button's name on focus AND as a live
   // change) and conflicts with the button role — it's an ARIA anti-pattern.
-  const copiedAnnouncement = $derived(copied ? (copiedLabel ?? 'Copied') : '');
+  const announcement = $derived(
+    failed ? COPY_FAILED_MESSAGE : copied ? (copiedLabel ?? COPIED_MESSAGE) : '',
+  );
   const accessibleName = $derived(label ?? 'Copy to clipboard');
   // The Copy icon is the face; words follow it only when asked for, or when the page writes its own.
   const textFace = $derived(textVisible || children !== undefined);
@@ -57,11 +65,18 @@
     if (html !== undefined) richClipboardContent.html = html;
     if (image !== undefined) richClipboardContent.image = image;
     const ok = await copyToClipboard(value, richClipboardContent);
+    if (failureTimer) clearTimeout(failureTimer);
     if (!ok) {
       devWarn('[cinder/CopyButton] Clipboard write failed.');
+      failed = true;
+      failures += 1;
+      failureTimer = setTimeout(() => {
+        failed = false;
+      }, confirmDuration);
       onError?.();
       return;
     }
+    failed = false;
     copied = true;
     onCopiedChange?.(true);
     if (resetTimer) clearTimeout(resetTimer);
@@ -74,6 +89,7 @@
   $effect(() => {
     return () => {
       if (resetTimer) clearTimeout(resetTimer);
+      if (failureTimer) clearTimeout(failureTimer);
     };
   });
 </script>
@@ -125,5 +141,5 @@
 {/if}
 
 <!-- Dedicated polite live region: announces the copy confirmation exactly once
-     per successful copy, decoupled from the interactive button. -->
-<VisuallyHiddenLiveRegion message={copiedAnnouncement} />
+     per copy, succeeded or failed, decoupled from the interactive button. -->
+<VisuallyHiddenLiveRegion message={announcement} announcementSequence={failures} />

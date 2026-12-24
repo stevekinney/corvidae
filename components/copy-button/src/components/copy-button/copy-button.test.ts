@@ -398,6 +398,58 @@ describe('CopyButton', () => {
     expect(button.querySelector('svg.lucide-copy')).not.toBeNull();
   });
 
+  test('a failed clipboard write is announced, and replaces an earlier success message', async () => {
+    mockClipboard();
+    const onError = mock(() => {});
+    const { container } = render(CopyButton, {
+      value: 'hi',
+      copiedLabel: 'Code copied',
+      confirmDuration: 10_000,
+      onError,
+    });
+    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const liveRegion = () => container.querySelector('[role="status"]')?.textContent?.trim();
+
+    await fireEvent.click(button);
+    await waitFor(() => expect(liveRegion()).toBe('Code copied'));
+
+    mockRejectingClipboard();
+    await fireEvent.click(button);
+    await waitFor(() => expect(liveRegion()).toBe('Copy failed'));
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  test('a success after a failure replaces the failure message', async () => {
+    mockRejectingClipboard();
+    const { container } = render(CopyButton, { value: 'hi', confirmDuration: 10_000 });
+    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const liveRegion = () => container.querySelector('[role="status"]')?.textContent?.trim();
+
+    await fireEvent.click(button);
+    await waitFor(() => expect(liveRegion()).toBe('Copy failed'));
+
+    mockClipboard();
+    await fireEvent.click(button);
+    await waitFor(() => expect(liveRegion()).toBe('Copied'));
+  });
+
+  test('unmounting after a failed copy leaves no pending timers', async () => {
+    mockRejectingClipboard();
+    const timers = trackTimers();
+    try {
+      const { container, unmount } = render(CopyButton, { value: 'hi', confirmDuration: 10_000 });
+      await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLButtonElement));
+      await waitFor(() =>
+        expect(container.querySelector('[role="status"]')?.textContent?.trim()).toBe('Copy failed'),
+      );
+
+      unmount();
+      expectNoLeakedTimers(timers.active());
+    } finally {
+      timers.release();
+    }
+  });
+
   test('a failed clipboard write does not throw when onError is omitted', async () => {
     mockRejectingClipboard();
     const { container } = render(CopyButton, { value: 'hi' });

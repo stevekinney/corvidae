@@ -2,6 +2,7 @@
 
 ## 0.40.0
 
+- `CopyButton` announces "Copy failed" to screen readers when the clipboard write fails. Nothing visible changes.
 - Breaking: callbacks are named one way across Cinder. A callback that reports a bindable prop is `on<Prop>Change`, `on<Prop>ChangeRequest` can refuse the change, `onDismiss` means the person closed it, `onExitComplete` means the closing animation finished, and a lowercase name is always the DOM's own event. The old names are gone:
   - `Checkbox` and `Toggle`: `onValueChange` is `onCheckedChange`, and `onValueChangeRequest` is `onCheckedChangeRequest`.
   - `Collapsible`, and the detail of a `RunStepTimeline` step: `onToggle` is `onOpenChange`.
