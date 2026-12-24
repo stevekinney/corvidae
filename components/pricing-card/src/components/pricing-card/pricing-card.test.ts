@@ -425,3 +425,80 @@ describe('PricingCard stylesheet contract', () => {
     expect(text).toMatch(/\.cinder-pricing-card__header \{[^}]*container-type: inline-size;/);
   });
 });
+
+describe('PricingCard with a formAction', () => {
+  const props = {
+    name: 'Pro',
+    price: '$9/mo',
+    features: ['Unlimited projects'],
+    callToActionLabel: 'Choose Pro',
+    formAction: { action: '/checkout', fields: { plan: 'pro', period: 'month' } },
+  };
+
+  const submit = (form: HTMLFormElement) => {
+    const event = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  test('draws a form that posts its fields, with a submit button', () => {
+    const { container } = render(PricingCard, { props });
+    const form = container.querySelector('form')!;
+    expect(form.getAttribute('method')).toBe('post');
+    expect(form.getAttribute('action')).toBe('/checkout');
+    expect(
+      [...form.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((input) => [
+        input.name,
+        input.value,
+      ]),
+    ).toEqual([
+      ['plan', 'pro'],
+      ['period', 'month'],
+    ]);
+    expect(form.querySelector('button')?.getAttribute('type')).toBe('submit');
+    expect(container.querySelector('a')).toBeNull();
+  });
+
+  test('calls onPlanSelect on a press, beside the submission', async () => {
+    const onPlanSelect = mock(() => {});
+    const { container } = render(PricingCard, { props: { ...props, onPlanSelect } });
+    await fireEvent.click(container.querySelector('button')!);
+    expect(onPlanSelect).toHaveBeenCalledTimes(1);
+  });
+
+  test('lets the first submission through and stops a second, keeping the fields', async () => {
+    const onPlanSelect = mock(() => {});
+    const { container } = render(PricingCard, { props: { ...props, onPlanSelect } });
+    const form = container.querySelector('form')!;
+    const button = form.querySelector('button')!;
+    await fireEvent.click(button);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.disabled).toBe(false);
+    expect(form.querySelectorAll('input[type="hidden"]')).toHaveLength(2);
+    expect(form.querySelector('[role="status"]')?.textContent).toBe('Submitting…');
+    await fireEvent.click(button);
+    expect(onPlanSelect).toHaveBeenCalledTimes(1);
+    expect(submit(form)).toBe(true);
+  });
+
+  test('is usable again when the back button restores the page', async () => {
+    const { container } = render(PricingCard, { props });
+    const form = container.querySelector('form')!;
+    expect(submit(form)).toBe(false);
+    await fireEvent(window, Object.assign(new Event('pageshow'), { persisted: false }));
+    expect(submit(form)).toBe(true);
+    await fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(form.querySelector('button')?.getAttribute('aria-busy')).not.toBe('true');
+    expect(submit(form)).toBe(false);
+  });
+
+  test('replaces the selected flag and the sending announcement', async () => {
+    const { container } = render(PricingCard, {
+      props: { ...props, selected: true, selectedLabel: 'Actuel', loadingStatus: 'Envoi…' },
+    });
+    await fireEvent.click(container.querySelector('button')!);
+    expect(container.textContent).toContain('Actuel');
+    expect(container.textContent).toContain('Envoi…');
+    expect(container.textContent).not.toContain('Selected');
+  });
+});

@@ -62,6 +62,25 @@
     min-block-size: var(--cinder-touch-target-min);
   }
 
+  /* The same for a form action, whose button sits inside its form. */
+  .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__form {
+    justify-self: stretch;
+  }
+
+  .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__form > button {
+    inline-size: 100%;
+    justify-content: center;
+    min-block-size: var(--cinder-touch-target-min);
+  }
+
+  /* A long label wraps inside the button, whose label is nowrap by default. */
+  .cinder-pricing-comparison__form .cinder-button {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
   /* A row that states a value rather than a tick or a dash holds the mark's place with a blank
      slot of the same width, so the words keep the ticked rows' left edge and only a boolean row
      shows a mark: a visible dot would read as a third state beside the check and the dash. */

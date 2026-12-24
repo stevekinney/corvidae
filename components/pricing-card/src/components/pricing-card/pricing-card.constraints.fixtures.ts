@@ -19,6 +19,10 @@ export const valid: ComponentAttributes[] = [
 
   // Link CTA — href, onPlanSelect, target, and rel all present.
   { href: '/checkout', onPlanSelect: () => {}, target: '_blank', rel: 'noopener noreferrer' },
+
+  // Form CTA — formAction alone, and with onPlanSelect for analytics.
+  { formAction: { action: '/checkout' } },
+  { formAction: { action: '/checkout', fields: { plan: 'pro' } }, onPlanSelect: () => {} },
 ];
 
 /**
@@ -29,6 +33,12 @@ export const invalid: Array<{ attributes: ComponentAttributes; violates: string 
   {
     attributes: {},
     violates: 'cta-activation-source',
+  },
+
+  // violates: one-destination — both href and formAction.
+  {
+    attributes: { href: '/checkout', formAction: { action: '/checkout' } },
+    violates: 'one-destination',
   },
 
   // violates: anchor-only-attributes-need-href — target without href.

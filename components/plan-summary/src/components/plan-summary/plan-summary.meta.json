@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "beta",
+  "purpose": "TODO: one-sentence description of what PlanSummary renders and when to reach for it.",
+  "tags": [
+    "plan-summary"
+  ],
+  "useWhen": [
+    "TODO: describe a scenario where PlanSummary is the right choice."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "TODO: describe when a different component fits better."
+    }
+  ],
+  "related": [],
+  "rationale": "Nearest alternative: TODO — name the nearest component and explain the interaction boundary."
+}

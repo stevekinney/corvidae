@@ -1,0 +1,92 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* What a locked feature needs. The block is a Card; the row draws no box of its own, so it sits
+     flat in the list or panel around it. A long title, reason or plan name wraps. */
+  .cinder-upgrade-prompt {
+    min-inline-size: 0;
+    color: var(--cinder-text-default);
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-upgrade-prompt[data-cinder-layout='row'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-3) var(--cinder-space-6);
+  }
+
+  .cinder-upgrade-prompt__text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-1);
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+  }
+
+  .cinder-upgrade-prompt__title {
+    margin: 0;
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+  }
+
+  .cinder-upgrade-prompt__reason {
+    margin: 0;
+    max-inline-size: 60ch;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+  }
+
+  .cinder-upgrade-prompt__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-4);
+  }
+
+  .cinder-upgrade-prompt__offer {
+    display: grid;
+    gap: var(--cinder-space-1);
+    min-inline-size: 0;
+  }
+
+  .cinder-upgrade-prompt__plan {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-1);
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-upgrade-prompt__plan-name {
+    color: var(--cinder-text-default);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-upgrade-prompt__price {
+    margin: 0;
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-bold);
+  }
+
+  .cinder-upgrade-prompt__action {
+    display: flex;
+    justify-content: flex-end;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+  }
+
+  .cinder-upgrade-prompt__action form {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-upgrade-prompt__action .cinder-button {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}

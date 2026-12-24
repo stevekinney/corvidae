@@ -1893,6 +1893,7 @@ export type {
 export { setCodeHighlighterContext } from '@lostgradient/code-block/_internal/code-highlighter-context.ts';
 export * from '@lostgradient/code-block/highlighters/shiki/index.ts';
 export type { FormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+export type { FormAction } from '@lostgradient/foundation/utilities/form-action.ts';
 export { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
 export {
   formatCompactAge,

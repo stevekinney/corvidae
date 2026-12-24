@@ -9,7 +9,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 // so we register happy-dom's globals first and then dynamic-import testing-library below.
 setupHappyDom();
 
-const { cleanup, render, screen } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render, screen } = await import('@testing-library/svelte');
 const { default: PricingComparison } = await import('./pricing-comparison.svelte');
 
 afterEach(() => cleanup());
@@ -392,5 +392,52 @@ describe('PricingComparison plan tagline', () => {
     expect(css).toMatch(
       /\.cinder-pricing-comparison__tier-description\s*\{[^}]*text-wrap:\s*balance/,
     );
+  });
+});
+
+describe('PricingComparison with a formAction', () => {
+  const tiers = [
+    {
+      id: 'team',
+      name: 'Team',
+      price: '$29',
+      callToAction: {
+        label: 'Choose Team',
+        formAction: { action: '/checkout', fields: { plan: 'team' } },
+      },
+    },
+    {
+      id: 'business',
+      name: 'Business',
+      price: '$99',
+      callToAction: { label: 'Talk to us', href: '/contact' },
+    },
+  ];
+
+  test('draws a posting form in the table and in the stacked layout', () => {
+    const { container } = render(PricingComparison, { ...PROPS, tiers });
+    for (const layout of ['thead', '.cinder-pricing-comparison__stacked']) {
+      const forms = [...required(container, layout).querySelectorAll('form')];
+      expect(forms).toHaveLength(1);
+      expect(forms[0]!.getAttribute('method')).toBe('post');
+      expect(forms[0]!.getAttribute('action')).toBe('/checkout');
+      expect(forms[0]!.querySelector('input[name="plan"]')?.getAttribute('value')).toBe('team');
+      expect(forms[0]!.querySelector('button')?.getAttribute('type')).toBe('submit');
+      expect(required(container, layout).querySelector('a')?.getAttribute('href')).toBe('/contact');
+    }
+  });
+
+  test('stops a second submission of the same plan, until the back button restores the page', async () => {
+    const { container } = render(PricingComparison, { ...PROPS, tiers });
+    const form = required(container, 'thead form');
+    const submit = () => {
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(submit()).toBe(false);
+    expect(submit()).toBe(true);
+    await fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(submit()).toBe(false);
   });
 });

@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "beta",
+  "purpose": "TODO: one-sentence description of what UpgradePrompt renders and when to reach for it.",
+  "tags": [
+    "upgrade-prompt"
+  ],
+  "useWhen": [
+    "TODO: describe a scenario where UpgradePrompt is the right choice."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "TODO: describe when a different component fits better."
+    }
+  ],
+  "related": [],
+  "rationale": "Nearest alternative: TODO — name the nearest component and explain the interaction boundary."
+}

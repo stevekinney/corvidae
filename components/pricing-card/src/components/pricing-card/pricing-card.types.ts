@@ -3,6 +3,7 @@ import type {
   PadUnion,
   WithoutDataAttributes,
 } from '@lostgradient/foundation/_internal/union-props.ts';
+import type { FormAction } from '@lostgradient/foundation/utilities/form-action.ts';
 import type { Snippet } from 'svelte';
 import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
 
@@ -52,6 +53,18 @@ type PricingCardDiscriminant =
       target?: HTMLAnchorAttributes['target'];
       /** `rel` for the CTA anchor. */
       rel?: HTMLAnchorAttributes['rel'];
+    }
+  | {
+      href?: undefined;
+      /**
+       * When set, the CTA is a submit button in a form that posts `fields` to `action`, so it works
+       * before the page hydrates. Not allowed with `href`.
+       */
+      formAction: FormAction;
+      /** Called when the CTA is pressed, beside the form's submission, for example for analytics. */
+      onPlanSelect?: () => void;
+      target?: never;
+      rel?: never;
     };
 
 /** Props for the PricingCard component. */
@@ -86,6 +99,16 @@ export type PricingCardProps = SharedHtmlAttributes &
     features: string[];
     /** Label for the call-to-action button. */
     callToActionLabel: string;
+    /**
+     * The text of the flag a `selected` card shows in its header.
+     * @default "Selected"
+     */
+    selectedLabel?: string;
+    /**
+     * Announced while a `formAction` form is being sent.
+     * @default "Submitting…"
+     */
+    loadingStatus?: string;
     /**
      * Optional footnote or caveat displayed beneath the features list.
      * Use for legal disclaimers, billing notes, or conditional terms.
@@ -141,6 +164,21 @@ export interface PricingCardSchemaProps {
   target?: HTMLAnchorAttributes['target'];
   /** `rel` for the CTA anchor. Only applied when `href` is set. */
   rel?: HTMLAnchorAttributes['rel'];
+  /**
+   * When set, the CTA is a submit button in a form that posts `fields` to `action`. Not allowed
+   * with `href`.
+   */
+  formAction?: FormAction;
+  /**
+   * The text of the flag a `selected` card shows in its header.
+   * @default "Selected"
+   */
+  selectedLabel?: string;
+  /**
+   * Announced while a `formAction` form is being sent.
+   * @default "Submitting…"
+   */
+  loadingStatus?: string;
   /** Optional footnote or caveat beneath the features list; the runtime API also accepts a template-only snippet (e.g. a terms link). */
   caveat?: string | undefined;
   /**

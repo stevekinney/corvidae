@@ -5,6 +5,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { createFormSubmission } from '@lostgradient/foundation/utilities/form-submission.svelte.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import type { PricingCardProps } from './pricing-card.types.ts';
@@ -19,6 +20,9 @@
     callToActionLabel,
     onPlanSelect,
     href,
+    formAction,
+    loadingStatus = 'Submitting…',
+    selectedLabel = 'Selected',
     target,
     rel,
     caveat,
@@ -28,6 +32,8 @@
     class: className,
     ...rest
   }: PricingCardProps = $props();
+
+  const submission = createFormSubmission();
 
   // Deduplicate features by value (first occurrence wins) so the keyed {#each}
   // never receives duplicate keys and Svelte cannot throw each_key_duplicate.
@@ -86,6 +92,8 @@
   });
 </script>
 
+<svelte:window onpageshow={submission.onpageshow} />
+
 <div
   class={classNames('cinder-pricing-card', className)}
   data-cinder-selected={selected ? '' : undefined}
@@ -105,7 +113,7 @@
         >
       {/if}
       {#if selected}
-        <span class="cinder-pricing-card__selected-flag">Selected</span>
+        <span class="cinder-pricing-card__selected-flag">{selectedLabel}</span>
       {/if}
     </div>
     {#if description}
@@ -133,7 +141,7 @@
   </div>
 
   <div class="cinder-pricing-card__footer">
-    <!-- Only the inner CTA element swaps between an anchor and a button — the
+    <!-- Only the inner CTA element swaps between an anchor, a button and a form — the
          outer card structure stays a fixed div (see steps.svelte for the same
          per-item action-swap pattern). onPlanSelect is not mutually exclusive
          with href: both may be passed, mirroring Button's own anchor branch,
@@ -148,6 +156,21 @@
         rel={composedRel}
         onclick={onPlanSelect}
       />
+    {:else if formAction !== undefined}
+      <form method="post" action={formAction.action} onsubmit={submission.onsubmit()}>
+        {#each Object.entries(formAction.fields ?? {}) as [fieldName, fieldValue] (fieldName)}
+          <input type="hidden" name={fieldName} value={fieldValue} />
+        {/each}
+        <Button
+          type="submit"
+          label={callToActionLabel}
+          variant={ctaVariant}
+          fullWidth
+          onclick={onPlanSelect}
+          loading={submission.isPending()}
+          {loadingStatus}
+        />
+      </form>
     {:else}
       <Button label={callToActionLabel} variant={ctaVariant} fullWidth onclick={onPlanSelect} />
     {/if}
