@@ -19,6 +19,9 @@
        those empty corners, which clipping the turning element itself would not. */
     position: relative;
     overflow: clip;
+    /* Turns nothing here: the ring inherits it, so a page that stills every element's motion (a
+       screenshot run, a `*` reset) still stills the ring, which no `*` selector reaches. */
+    animation-duration: var(--cinder-duration-spin);
   }
 
   /* The ring. `capability-gate` draws one on a bare `.cinder-spinner`, so this asks only that the
@@ -37,6 +40,7 @@
     border-top-color: var(--cinder-spinner-indicator, currentColor);
     border-radius: 50%;
     animation: cinder-spinner-spin var(--cinder-duration-spin) linear infinite;
+    animation-duration: inherit;
   }
 
   .cinder-spinner__arc {

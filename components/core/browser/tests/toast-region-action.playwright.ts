@@ -96,6 +96,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(chips.size).toBe(tones.length);
 
     await page.emulateMedia({ colorScheme, forcedColors: 'active' });
-    expect((await readAction(action)).border).toBe('1px solid');
+    const forced = await readAction(action);
+    expect(forced.border).toBe('1px solid');
   });
 }

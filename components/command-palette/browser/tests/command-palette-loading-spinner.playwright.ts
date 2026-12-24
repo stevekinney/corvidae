@@ -9,9 +9,12 @@ import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test } from '@playwright/test';
 
 test('the loading spinner never makes its slot scroll while it turns', async ({ page }) => {
-  await page.goto(fixtureRoute('command-palette', { fixtureName: 'status-loading' }), {
-    waitUntil: 'load',
+  // Not snapshot mode, which stills every element's motion and would leave nothing to measure.
+  const route = fixtureRoute('command-palette', {
+    fixtureName: 'status-loading',
+    snapshot: false,
   });
+  await page.goto(route, { waitUntil: 'load' });
   const slot = page.locator('.cinder-command-palette__status-icon:visible');
   await expect(slot).toBeVisible();
 
