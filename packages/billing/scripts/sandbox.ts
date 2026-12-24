@@ -158,7 +158,14 @@ async function cleanUp(
     ),
     // A default price cannot be archived, so it is cleared first.
     ...[...created['/v1/products']].map(
-      (id) => [id, () => stripe.products.update(id, { default_price: '' })] as const,
+      (id) =>
+        [
+          id,
+          async () => {
+            const { default_price } = await stripe.products.retrieve(id);
+            if (default_price) await stripe.products.update(id, { default_price: '' });
+          },
+        ] as const,
     ),
     ...[...created['/v1/prices']].map(
       (id) => [id, () => stripe.prices.update(id, { active: false })] as const,
