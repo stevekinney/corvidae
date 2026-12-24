@@ -89,7 +89,9 @@ describe('the open phone sidebar holds the review shortcuts', () => {
       expect(stub?.callsTo('bureau.reviews.resolve')).toHaveLength(0);
 
       await fireEvent.click(await findByRole('button', { name: 'Close navigation' }));
-      await waitFor(() => expect(container.querySelector('aside[aria-modal="true"]')).toBeNull());
+      await waitFor(() =>
+        expect(container.querySelector('aside[aria-modal="true"]') === null).toBe(true),
+      );
       await fireEvent.keyDown(window, { key });
       await waitFor(() => expect(stub?.callsTo('bureau.reviews.resolve')).toHaveLength(1));
     });

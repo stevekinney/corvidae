@@ -11,7 +11,8 @@ const { default: Sidebar } = await import('./sidebar.svelte');
 
 // The rail rules all leave the open drawer alone. The selectors below are read without that clause,
 // and on one line, because the clause changes where the formatter breaks them.
-const sidebarCss = (await Bun.file(new URL('./sidebar.css', import.meta.url)).text())
+const stylesheet = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
+const sidebarCss = stylesheet
   .replaceAll(/:not\(\s*:where\(\.cinder-sidebar--mobile,\s*:popover-open\)\s*\)/g, '')
   .replaceAll(/\s+/g, ' ')
   .replaceAll('( ', '(')
