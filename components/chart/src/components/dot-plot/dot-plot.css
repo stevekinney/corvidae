@@ -75,8 +75,15 @@
     overflow-wrap: anywhere;
   }
 
+  /* Apart from the category names, so it is not read as the second line of one. */
   .cinder-dot-plot__axis-title--x {
+    margin-block-start: var(--cinder-space-2);
     text-align: center;
+  }
+
+  /* The value axis stays on the left in either writing direction, and so does its title. */
+  .cinder-dot-plot__axis-title--y {
+    direction: ltr;
   }
 
   /* Categories run left to right in either writing direction, as on the other charts. */

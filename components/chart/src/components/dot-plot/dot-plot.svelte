@@ -157,7 +157,9 @@
       {/if}
     </div>
   {:else}
-    {#if yAxis?.label}<div class="cinder-dot-plot__axis-title">{yAxis.label}</div>{/if}
+    {#if yAxis?.label}<div class="cinder-dot-plot__axis-title cinder-dot-plot__axis-title--y">
+        <bdi>{yAxis.label}</bdi>
+      </div>{/if}
     <div class="cinder-dot-plot__frame">
       <div class="cinder-dot-plot__values" style:height="{height}px" aria-hidden="true">
         {#each model.ticks as tick (tick.value)}

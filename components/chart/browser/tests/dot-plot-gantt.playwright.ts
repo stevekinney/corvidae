@@ -197,6 +197,8 @@ for (const chart of CHARTS) {
           await capture(page.getByTestId(name), `${chart.component}-${name}-${state}`);
         }
 
+        // Back to the top, so the focused capture shows the chart from its start.
+        await page.evaluate('window.scrollTo(0, 0)');
         const target = page.locator(chart.target).first();
         await target.focus();
         await expect(page.getByRole('tooltip')).toBeVisible();
