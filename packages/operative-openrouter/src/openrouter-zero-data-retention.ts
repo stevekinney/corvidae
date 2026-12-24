@@ -24,6 +24,7 @@ const FAILURES: Record<OpenRouterCatalogFailure, string> = {
 
 /** Thrown when the list of zero-data-retention models cannot be read. No rows come with it. */
 export class OpenRouterCatalogError extends Error {
+  /** Identifies this error by name, for callers that cannot use `instanceof`. */
   override readonly name = 'OpenRouterCatalogError';
   /** What went wrong. */
   readonly reason: OpenRouterCatalogFailure;

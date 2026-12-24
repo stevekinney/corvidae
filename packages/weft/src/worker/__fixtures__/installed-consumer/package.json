@@ -1,0 +1,8 @@
+{
+  "name": "weft-consumer",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@lostgradient/weft": "0.32.0"
+  }
+}
