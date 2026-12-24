@@ -1988,15 +1988,15 @@
       },
       "measure": {
         "$type": "dimension",
-        "$value": { "value": 42, "unit": "rem" },
-        "$description": "Reading measure, 68ch: the line length of an article. Set it on the element that carries the reading body size, because ch follows that element's font. CSS only, because DTCG has no ch unit; $value approximates it in rem.",
+        "$value": { "value": 33, "unit": "rem" },
+        "$description": "Reading measure, 52ch: about 68 letters to a line of body text. Set it on the element that carries the reading body size, because ch follows that element's font. CSS only, because DTCG has no ch unit; $value approximates it in rem.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-reading-measure",
             "public": true,
             "category": "layout",
             "nonRepresentableValue": true,
-            "cssRecipe": "68ch"
+            "cssRecipe": "52ch"
           }
         }
       }

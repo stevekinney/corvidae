@@ -115,8 +115,8 @@
     <p>
       A line that runs too long loses the reader on the way back to the left edge, and one that is
       too short breaks sentences into fragments. The reading measure holds a line to about 68
-      characters. It is written in ch, a unit that follows the font, so set it on the element that
-      carries the body size.
+      letters, a few more or fewer depending on your system font. It is written in ch, a unit that
+      follows the font, so set it on the element that carries the body size.
     </p>
 
     <h4 class="reading-heading-3">Room between lines</h4>
@@ -160,6 +160,11 @@
   .role {
     display: grid;
     gap: var(--cinder-space-3);
+  }
+
+  /* The first sample is display type, larger than the heading above it. */
+  .section-heading {
+    margin-block-end: var(--cinder-space-4);
   }
 
   .roles {

@@ -7,6 +7,7 @@ import { CINDER_BASE } from '@lostgradient/cinder/tokens/runtime';
 import { describe, expect, test } from 'bun:test';
 
 import { cinderThemeBase } from './theme-builder-base.ts';
+import { catalogueRows } from './theme-builder-catalogue.ts';
 import { reportFindings } from './theme-check-engine.ts';
 import { distinctOfSeverity } from './theme-check-grouping.ts';
 import { applyEdit, createDraft } from './theme-draft.ts';
@@ -16,6 +17,12 @@ import { planExports, type ExportArtifact } from './theme-export-plan.ts';
 import { snapshotIsCurrent, takeExportSnapshot } from './theme-export-snapshot.ts';
 import { preflightImport } from './theme-import-preflight.ts';
 import { editedEnvelope, evaluator } from './theme-interchange-test-support.ts';
+
+// From the catalogue generated from the token source, so a new CSS-only token needs no edit here.
+const cssOnlyPaths = catalogueRows
+  .filter((row) => row.edit === 'css-only')
+  .map((row) => row.path)
+  .toSorted();
 
 const draft = createDraft(editedEnvelope());
 const snapshot = await takeExportSnapshot(draft, evaluator);
@@ -248,17 +255,14 @@ describe('portable DTCG documents', () => {
 
   test('complete export is blocked because CSS-only tokens have no faithful DTCG form', () => {
     expect(complete.available).toBe(false);
-    expect(complete.blockedReason).toContain('4 tokens have no faithful DTCG representation');
+    expect(complete.blockedReason).toContain(
+      `${cssOnlyPaths.length} tokens have no faithful DTCG representation`,
+    );
     expect(complete.files).toEqual([]);
   });
 
-  test('the explicit subset lists the four CSS-only tokens and writes no placeholder', () => {
-    expect(released.portable.omitted.map((o) => o.path)).toEqual([
-      'carousel.aspect-ratio',
-      'carousel.slide-size',
-      'code-block.height',
-      'spinner.indicator',
-    ]);
+  test('the explicit subset lists the CSS-only tokens and writes no placeholder', () => {
+    expect(released.portable.omitted.map((o) => o.path)).toEqual(cssOnlyPaths);
     const files = subset.files;
     expect(files.length).toBe(7);
     expect(files.at(-1)?.filename).toEndWith('.portability-report.json');
@@ -300,7 +304,7 @@ describe('portable DTCG documents', () => {
   test('the portability report says what was omitted and that nothing replaced it', () => {
     const report = JSON.parse(subset.files.at(-1)!.text);
     expect(report.complete).toBe(false);
-    expect(report.omittedTokens.length).toBe(4);
+    expect(report.omittedTokens.length).toBe(cssOnlyPaths.length);
     expect(report.summary).toContain('No placeholder');
     expect(report.cinderBase.sourceDigest).toBe(CINDER_BASE.sourceDigest);
   });

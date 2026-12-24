@@ -91,7 +91,7 @@ Some public tokens have a real CSS value that DTCG cannot represent. Each carrie
 | `type-role.reading.heading-1.letter-spacing` | `var(--cinder-tracking-display)` | css-only | supported | none |
 | `type-role.reading.heading-2.letter-spacing` | `var(--cinder-tracking-tight)` | css-only | supported | none |
 | `type-role.reading.heading-3.letter-spacing` | `var(--cinder-tracking-tight)` | css-only | supported | none |
-| `type-role.reading.measure` | `68ch` | css-only | supported | none |
+| `type-role.reading.measure` | `52ch` | css-only | supported | none |
 
 The expected value of the first four in every one of the six contexts is recorded in [`css-only.tokens.json`](../../tokens/scripts/tokens/fixtures/theme-builder/css-only.tokens.json) and compared with the catalogue, the generated CSS, and the resolved-context JSON. The reading tokens are CSS only because their values are in `em` and `ch`.
 

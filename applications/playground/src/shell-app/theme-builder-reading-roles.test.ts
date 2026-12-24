@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { catalogueRows, type CatalogueRow } from './theme-builder-catalogue.ts';
 import { computeImpact } from './theme-impact.ts';
+import { proposeDetach } from './theme-reference-edits.ts';
 import { fixtureDraft } from './theme-reference-fixtures.ts';
 import { evaluatedThemeOf } from './theme-token-dependents.ts';
 import { buildEdit } from './theme-token-edit.ts';
@@ -32,6 +33,41 @@ function typed(row: CatalogueRow): { text: string; css: string } {
 // The shipped corpus is validated once, outside any test's time budget.
 const draft = fixtureDraft();
 evaluatedThemeOf(draft.envelope);
+
+describe('a token whose em or ch unit lives in its recipe', () => {
+  // Derived from the catalogue: every literal-editable token the stylesheet ships as `em` or `ch`.
+  const unitRows = catalogueRows.filter(
+    (row) => row.edit === 'recipe' && ['tracking', 'content'].includes(row.path.split('.')[0]!),
+  );
+
+  test('keeps the unit when it is replaced with a literal, and so do its dependents', () => {
+    expect(unitRows.length).toBeGreaterThan(0);
+    for (const row of unitRows) {
+      const detached = proposeDetach(draft, row, light, 'shared');
+      expect(detached).toMatchObject({ ok: true });
+      if (!detached.ok) continue;
+      // No CSS value moves, on the token or on anything that reads it.
+      expect(detached.impact.changed.map((item) => [item.path, item.after])).toEqual(
+        detached.impact.changed.map((item) => [item.path, item.before]),
+      );
+    }
+  });
+
+  test('keeps the unit when a new number is typed', () => {
+    const row = catalogueRows.find((candidate) => candidate.path === 'tracking.tight')!;
+    const built = buildEdit(row, draft.envelope, light, 'shared', '-0.05');
+    expect(built).toMatchObject({ ok: true });
+    if (!built.ok) return;
+    const impact = computeImpact(draft, row.path, [built.edit]);
+    expect(impact).toMatchObject({ ok: true });
+    if (!impact.ok) return;
+    const follower = impact.changed.find(
+      (item) => item.path === 'type-role.reading.heading-2.letter-spacing',
+    );
+    expect(follower?.after).toBe('-0.05em');
+    expect(impact.changed.find((item) => item.path === row.path)?.after).toBe('-0.05em');
+  });
+});
 
 describe('reading roles in the theme builder', () => {
   test('lists a size, line height, weight and letter spacing per role, and one measure', () => {

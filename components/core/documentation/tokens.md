@@ -548,7 +548,7 @@ The type scale above is a ladder of sizes, and these roles name its steps by wha
 | `--cinder-reading-heading-4-line-height` | `var(--cinder-leading-snug)` | Reading heading 4 line height. |
 | `--cinder-reading-heading-4-font-weight` | `var(--cinder-font-heading)` | Reading heading 4 font weight. |
 | `--cinder-reading-heading-4-letter-spacing` | `0` | Reading heading 4 letter spacing. |
-| `--cinder-reading-measure` | `68ch` | Reading measure, 68ch: the line length of an article. Set it on the element that carries the reading body size, because ch follows that element's font. CSS only, because DTCG has no ch unit; $value approximates it in rem. |
+| `--cinder-reading-measure` | `52ch` | Reading measure, 52ch: about 68 letters to a line of body text. Set it on the element that carries the reading body size, because ch follows that element's font. CSS only, because DTCG has no ch unit; $value approximates it in rem. |
 
 <!-- END GENERATED TOKEN TABLE -->
 
@@ -566,6 +566,8 @@ The type scale above is a ladder of sizes, and these roles name its steps by wha
 | Code | `--cinder-text-code` | Code and identifiers, in `--cinder-font-mono`. |
 
 ### Reading roles
+
+The measure aims at about 68 letters on a full line of body text. It is `52ch`, not `68ch`, because `ch` is the width of a zero, which is wider than the average letter of running prose, so `68ch` holds about 86 to 95 letters. The count depends on the reader's system font: at the 18px body size, full lines at `52ch` averaged 72 characters in San Francisco and 65 in Roboto.
 
 Each reading role has four tokens, named `--cinder-reading-<role>-font-size`, `-line-height`, `-font-weight` and `-letter-spacing`; use all four together. Set `max-inline-size: var(--cinder-reading-measure)` and the body role on the element that holds the article, because the measure is in `ch` and follows that element's font.
 
