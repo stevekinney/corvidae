@@ -33,6 +33,7 @@
     Grid,
     Hero,
     Inspector,
+    InspectorRow,
     JobListing,
     JsonDiffViewer,
     JsonViewer,
@@ -136,7 +137,9 @@
 {#snippet descriptionFields()}
   <DescriptionList variant="fields" items={[{ term: 'Name', definition: 'Ada' }]} />
 {/snippet}
-{#snippet diffReview()}<DiffReview {targets} state={diffState} />{/snippet}
+{#snippet diffReview()}
+  <DiffReview {targets} state={diffState} onStateChange={() => {}} />
+{/snippet}
 {#snippet dockedActionBar()}
   <DockedActionBar>
     {#snippet actions()}<button type="button">Save</button>{/snippet}
@@ -160,7 +163,13 @@
 {#snippet formSection()}<FormSection heading="Profile">Fields</FormSection>{/snippet}
 {#snippet grid()}<Grid><span>One</span><span>Two</span></Grid>{/snippet}
 {#snippet hero()}<Hero title="Welcome" />{/snippet}
-{#snippet inspector()}<Inspector>Properties</Inspector>{/snippet}
+{#snippet inspector()}
+  <Inspector>
+    <InspectorRow label="Owner">
+      {#snippet value()}Ada{/snippet}
+    </InspectorRow>
+  </Inspector>
+{/snippet}
 {#snippet jobListing()}<JobListing items={[{ id: 'j', title: 'Writer', href: '#' }]} />{/snippet}
 {#snippet jsonDiffViewer()}<JsonDiffViewer before={{ a: 1 }} after={{ a: 2 }} />{/snippet}
 {#snippet jsonViewer()}<JsonViewer value={{ a: 1 }} />{/snippet}
@@ -245,7 +254,7 @@
 {#snippet transferList()}<TransferList items={[{ id: 'i', label: 'Item' }]} />{/snippet}
 {#snippet weekSchedule()}<WeekSchedule days={[{ day: 'Monday', closed: true }]} />{/snippet}
 
-<main>
+<div>
   <h1>Size containers in a Stack</h1>
   {@render row('accordion', accordion)}
   {@render row('approval-card', approvalCard)}
@@ -301,4 +310,4 @@
   {@render row('timeline-list', timelineList)}
   {@render row('transfer-list', transferList)}
   {@render row('week-schedule', weekSchedule)}
-</main>
+</div>
