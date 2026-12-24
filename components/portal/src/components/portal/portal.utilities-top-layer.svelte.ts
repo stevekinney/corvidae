@@ -34,11 +34,17 @@ function isNativeTopLayer(
   try {
     return (
       (candidate.matches('dialog') && isModalDialog(candidate)) ||
-      (boundary === 'any' && candidate.matches('[popover]') && candidate.matches(':popover-open'))
+      // A popover that says it is modal (an open phone Sidebar) is a modal boundary too.
+      ((boundary === 'any' ? candidate.matches('[popover]') : isModalPopover(candidate)) &&
+        candidate.matches(':popover-open'))
     );
   } catch {
     return false;
   }
+}
+
+function isModalPopover(candidate: HTMLElement): boolean {
+  return candidate.matches('[popover][aria-modal="true"]');
 }
 
 function findPortalOwner(candidate: HTMLElement): HTMLElement | null {

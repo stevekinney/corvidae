@@ -7,7 +7,7 @@ Sidebar is a layout-level navigation container that combines a vertical nav regi
 - Outer container is `<aside>` with a required `aria-label` (defaults to "Sidebar").
 - The `navigation` snippet renders inside a structural `<div>`, not another landmark. Navigation content owns its landmark and accessible name. The recommended `<SideNavigation ariaLabel="Workspace navigation">` composition therefore produces one navigation landmark alongside the outer complementary landmark, without nesting `<nav>` elements.
 - If the page contains more than one `<aside>` or more than one navigation landmark, pass a unique `label` per Sidebar instance. The default "Sidebar" is fine for a single-sidebar page but collides on dashboards with primary + contextual sidebars.
-- Open on a phone, once hydrated, the `<aside>` takes `role="dialog"` and `aria-modal="true"` under the same name, with a heading sourced from `label`. Closed, or in line, it is a complementary landmark. The navigation snippet keeps ownership of its own landmark and accessible name.
+- Open on a phone, once hydrated, the `<aside>` takes `role="dialog"` and `aria-modal="true"` under the same name, with a heading sourced from `label`. The rest of the page is `inert` while it is open, as behind a modal dialog. Closed, or in line, it is a complementary landmark. The navigation snippet keeps ownership of its own landmark and accessible name.
 
 ## ARIA attributes
 

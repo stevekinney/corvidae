@@ -30,6 +30,8 @@ Below `mobileBreakpoint` the sidebar is a closed `popover`. The page draws the m
 <Sidebar id="app-sidebar" label="App sidebar">...</Sidebar>
 ```
 
+Once hydrated, an open drawer makes the rest of the page `inert`, so a check for `dialog[open]` does not see it; look for `[aria-modal="true"]`. Above the breakpoint the sidebar is no longer a popover, so the button does nothing there, and widening the page returns `collapsed` to the value the wide layout had.
+
 ## Props
 
 <!-- generated:props:start -->
