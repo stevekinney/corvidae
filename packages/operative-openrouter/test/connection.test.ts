@@ -13,6 +13,7 @@ import {
   type ExampleConnectionHost,
   type WireEnd,
 } from '@lostgradient/model-connections/testing';
+import { createFalloverGenerate } from '@lostgradient/operative';
 import {
   ModelConnectionError,
   type GenerateContext,
@@ -173,6 +174,36 @@ describe('an OpenRouter connection', () => {
       });
     },
   );
+
+  it('stops a fallover on a context overflow, sending the prompt nowhere else', async () => {
+    const first = recording(() =>
+      Response.json(
+        { error: { code: 400, message: 'context_length_exceeded: canary-vendor-text' } },
+        { status: 400 },
+      ),
+    );
+    const second = recording();
+    const fallover = createFalloverGenerate({
+      retryDelay: 0,
+      providers: [
+        {
+          name: 'first',
+          generate: bind(createExampleConnectionHost({}, KEY), first.fetch).generate(MODEL),
+        },
+        {
+          name: 'second',
+          generate: bind(createExampleConnectionHost({}, OTHER_KEY), second.fetch).generate(MODEL),
+        },
+      ],
+    });
+    const error: unknown = await fallover(context()).catch((thrown: unknown) => thrown);
+
+    expect(first.sent).toHaveLength(1);
+    expect(second.sent).toHaveLength(0);
+    expect(error).toBeInstanceOf(ModelConnectionError);
+    expect((error as ModelConnectionError).classification).toBe('overflow');
+    expect((error as Error).message).not.toContain('canary-vendor-text');
+  });
 
   it('keeps an inherited zero-data-retention flag', async () => {
     const host = createExampleConnectionHost({}, KEY);

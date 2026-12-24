@@ -11,7 +11,8 @@ import {
   type ModelConnectionRequest,
   type ModelConnectionRules,
 } from './connection-binding.ts';
-import { ToolCallParseError } from './errors.ts';
+import { ProviderError, ToolCallParseError } from './errors.ts';
+import { classifyProviderError } from './fallover/classify-error.ts';
 import { ProviderStopError } from './provider-stop.ts';
 
 const connection: ModelConnectionDescriptor = {
@@ -179,6 +180,39 @@ describe('a call', () => {
       .catch((thrown: unknown) => thrown);
 
     expect((error as ProviderStopError).usage).toStrictEqual({ ...counts, ...kept });
+  });
+
+  const statusError = (statusCode: number | undefined, message: string) =>
+    new ProviderError({ provider: 'example', cause: undefined, statusCode, message });
+  it.each([
+    ['auth', statusError(401, 'no')],
+    ['rate-limit', statusError(429, 'slow down')],
+    ['server-error', statusError(503, 'busy')],
+    ['overflow', statusError(400, 'context_length_exceeded: canary-vendor-text')],
+    [
+      'sampling-parameter-unsupported',
+      statusError(400, '`temperature` is deprecated for this model. canary-vendor-text'),
+    ],
+    ['network', statusError(undefined, 'fetch failed: canary-vendor-text')],
+    ['unknown', statusError(400, 'canary-vendor-text')],
+  ] as const)('classifies a bound %s failure as the unbound one', async (expected, original) => {
+    const { binding } = bind({});
+    const bound = await rejectionOf(
+      binding.call(undefined, async () => {
+        throw original;
+      }),
+    );
+
+    expect(bound).toBeInstanceOf(ModelConnectionError);
+    expect(classifyProviderError(original)).toBe(expected);
+    expect(classifyProviderError(bound)).toBe(expected);
+    expect(String(bound)).not.toContain('canary-vendor-text');
+  });
+
+  it('takes no classification from an error it did not create', () => {
+    const forged = Object.assign(statusError(401, 'no'), { classification: 'overflow' });
+
+    expect(classifyProviderError(forged)).toBe('auth');
   });
 
   it('rebuilds unreadable tool arguments without them', async () => {

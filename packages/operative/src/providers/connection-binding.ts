@@ -10,6 +10,7 @@ import { ProviderContractError, ProviderError, ToolCallParseError } from './erro
 import { classifyProviderError } from './fallover/classify-error.ts';
 import type { ErrorClassification } from './fallover/types.ts';
 import { ProviderStopError } from './provider-stop.ts';
+import { recordedClassifications } from './recorded-classification.ts';
 import type { GenerateResponse } from './types.ts';
 
 /** The `fetch` the host supplies. Every request a connection sends goes through it, and only it. */
@@ -136,6 +137,7 @@ export class ModelConnectionError extends ProviderError {
     this.reason = options.reason;
     this.failure = options.failure;
     this.classification = options.classification ?? 'unknown';
+    recordedClassifications.set(this, this.classification);
     Object.defineProperty(this, 'retryable', { value: false, enumerable: true });
   }
 }
