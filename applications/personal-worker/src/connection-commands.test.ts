@@ -646,6 +646,7 @@ describe('the capability summary', () => {
     expect(worker.world.issuer.requestsTo('/oauth/token')).toHaveLength(2);
     await alterRecords(worker.home, async (opened) => {
       const host = await opened.signInStore.read(hostRecordKey);
+      expect(host?.value).toHaveProperty('hostId');
       expect(host?.value).not.toHaveProperty('renewals');
     });
   });

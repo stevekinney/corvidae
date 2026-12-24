@@ -720,6 +720,7 @@ describe('a renewal in a locked home', () => {
     const stored = await homeCredentialsOver(h.home, h.keys, () => h.clock.time).signInStore.read(
       hostRecordKey,
     );
+    expect(stored?.value).toHaveProperty('hostId');
     expect(stored?.value).not.toHaveProperty('renewals');
 
     await h.plan.close();

@@ -49,10 +49,13 @@ const overlaps = (claim: RenewalClaim, tokens: readonly string[]) =>
   claim.tokens.some((token) => tokens.includes(token));
 
 /**
- * How many refused writes in a row may leave the claims reading the same before they are given up.
- * A store that drops claims, and says a write that landed failed, moves the revision every time.
+ * How many refused writes in a row may leave the host record reading the same before they are given
+ * up. A store that drops claims, and says a write that landed failed, moves the revision every time.
  */
 const unmovedLimit = 3;
+
+const sameRecord = (one: HostRecord, other: HostRecord) =>
+  JSON.stringify(one) === JSON.stringify(other);
 
 export const sameClaims = (one: HostRecord, other: HostRecord) =>
   JSON.stringify(one.renewals ?? {}) === JSON.stringify(other.renewals ?? {});
@@ -154,7 +157,7 @@ export function createRenewalClaims(store: CredentialStore, key: string, now: ()
         // A refusal that moved nothing is the store's, not another's.
         if (after.revision === current.revision) return { is: 'unclaimed' };
         if (!(await unchanged())) return { is: 'moved' };
-        unmoved = sameClaims(after.record, current.record) ? unmoved + 1 : 0;
+        unmoved = sameRecord(after.record, current.record) ? unmoved + 1 : 0;
         current = after;
       }
       return { is: 'unclaimed' };
@@ -178,7 +181,7 @@ export function createRenewalClaims(store: CredentialStore, key: string, now: ()
         if (seen === undefined || seen === 'unreadable' || seen.revision === refused?.revision)
           return;
         if (refused !== undefined)
-          unmoved = sameClaims(seen.record, refused.record) ? unmoved + 1 : 0;
+          unmoved = sameRecord(seen.record, refused.record) ? unmoved + 1 : 0;
         const next = decide(claimOf(seen.record, clientId));
         if (next === 'leave') return;
         try {
