@@ -29,6 +29,7 @@ import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
+import { remarkNestingLimit } from '../pipeline/nesting-limit.js';
 import { analyzeDollarMath } from '../utilities/dollar-math.js';
 import { templateFrontMatterPrefixLength } from './placeholder-front-matter.js';
 import { parsePlaceholderTokens } from './placeholder-token-scanner.js';
@@ -44,7 +45,11 @@ const BYTE_ORDER_MARK = 0xfeff;
 const LITERAL_DOLLAR = '¤';
 
 /** Parses only; math nodes exist so their content can be excluded. */
-const templateProcessor = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
+const templateProcessor = unified()
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkNestingLimit)
+  .use(remarkMath);
 
 /**
  * Whether a link's text children are ineligible. Only bracketed links

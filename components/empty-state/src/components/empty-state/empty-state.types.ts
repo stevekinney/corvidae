@@ -21,6 +21,15 @@ export type EmptyStateKind =
 export type EmptyStateAction = {
   /** The button's words, such as "New goal". Use the verb the page header's create action uses. */
   label: string;
+  /**
+   * Identifies the action within its empty state, so a change to the list cannot turn a focused
+   * button into another action. It is a string unique within `actions`. A keyed action that stays
+   * keeps focus, even when it moves; when its key goes away focus moves to the empty state.
+   * Without a key the button is tied to its position, so it keeps focus only while nothing before
+   * it comes or goes: leave the key out only for a button that changes its label in place, such as
+   * Pause then Resume. Actions that share a key are treated as unkeyed.
+   */
+  key?: string;
   /** Opens this address: the button is drawn as a link that looks like a button. */
   href?: string;
   /**

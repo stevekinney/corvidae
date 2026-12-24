@@ -70,13 +70,12 @@
 
   /* In both layouts the call to action stands apart from the price above it. */
   :is(.cinder-pricing-comparison__header, .cinder-pricing-comparison__tier-header)
-    > :is(a, button, form, .cinder-pricing-comparison__action-spacer) {
+    > :is(a, button, form) {
     margin-block-start: var(--cinder-space-2);
   }
 
   /* A form is a grid, so it is exactly as tall as its button. */
-  .cinder-pricing-comparison__form,
-  .cinder-pricing-comparison__action-spacer {
+  .cinder-pricing-comparison__form {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
@@ -90,10 +89,6 @@
   .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__form > button {
     inline-size: 100%;
     justify-content: center;
-  }
-
-  .cinder-pricing-comparison__action-spacer {
-    visibility: hidden;
   }
 
   /* Once its card is wide, a short button does not span it. */
@@ -226,7 +221,10 @@
       border-spacing: 0;
     }
 
-    .cinder-pricing-comparison__table :is(th, td) {
+    /* A plain selector list, never `:is()` around element names: Bun's CSS bundler also writes
+       `:is()` out as `:-webkit-any()`, which outranks every `thead th` rule below. */
+    .cinder-pricing-comparison__table th,
+    .cinder-pricing-comparison__table td {
       position: relative;
       box-sizing: border-box;
       padding: var(--cinder-space-3) var(--cinder-space-4);
@@ -236,7 +234,7 @@
     }
 
     /* The first column takes a fixed share; the plans share the rest equally. */
-    .cinder-pricing-comparison__table thead > tr > :first-child {
+    .cinder-pricing-comparison__table thead > tr:first-child > :first-child {
       inline-size: 28%;
     }
 
@@ -261,18 +259,36 @@
       white-space: nowrap;
     }
 
-    /* The plans' header row sticks to the top. Its cells are opaque, so body rows never show
-       through. The only focusable things in the table are the call-to-action links inside this
-       row, so no focusable content scrolls under it. A page with a sticky bar of its own sets the
-       offset to the bar's height. */
-    .cinder-pricing-comparison__table thead th {
+    /* The plans' header sticks to the top. Its cells are opaque, so body rows never show
+       through. The only focusable things in the table are the call-to-action links inside the
+       header, so no focusable content scrolls under it. A page with a sticky bar of its own sets
+       the offset to the bar's height. */
+    .cinder-pricing-comparison__table thead {
       position: sticky;
       inset-block-start: var(--cinder-pricing-comparison-sticky-offset, 0);
       z-index: 1;
+    }
+
+    /* The header's rows read as one block: the names, the prices, the descriptions and the actions
+       each have a row, so every plan's price and action share theirs whatever wraps above. */
+    .cinder-pricing-comparison__table thead th,
+    .cinder-pricing-comparison__table thead td {
+      padding-block: var(--cinder-space-2) 0;
       background: var(--cinder-surface-canvas);
-      border-block-end: var(--cinder-border-width) solid var(--cinder-border);
-      /* A wrapped name grows a column upward, so the prices and actions share their rows. */
+      border-block-end: 0;
+      vertical-align: top;
+    }
+
+    /* A wrapped name grows upward, so the names end on one line, just above the prices. */
+    .cinder-pricing-comparison__table thead > tr:first-child > th {
+      padding-block-start: calc(var(--cinder-space-3) + var(--cinder-space-2));
       vertical-align: bottom;
+    }
+
+    .cinder-pricing-comparison__table thead > tr:last-child > th,
+    .cinder-pricing-comparison__table thead > tr:last-child > td {
+      padding-block-end: calc(var(--cinder-space-3) + var(--cinder-space-2));
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border);
     }
 
     .cinder-pricing-comparison__header {
@@ -281,29 +297,10 @@
       grid-template-columns: minmax(0, 1fr);
       justify-items: center;
       gap: var(--cinder-space-2);
-      padding-block: var(--cinder-space-2);
     }
 
-    /* A plan's description may wrap to a second line in a narrow column. Reserving two lines keeps
-       every plan's call to action on one baseline whatever the description's length. */
-    .cinder-pricing-comparison__header .cinder-pricing-comparison__tier-description {
-      min-block-size: 2lh;
-    }
-
-    /* Holds the badge row's height in every plan that is not featured. A flex box, like the real
-       badge it copies: a plain inline wrapper adds a line box around the badge, three pixels taller
-       than the badge, which left the featured plan's name and button that much higher. */
-    .cinder-pricing-comparison__badge-spacer {
-      display: inline-flex;
-      visibility: hidden;
-    }
-
-    /* The empty corner sticks with the plan headers, opaque, so rows never show through beside them. */
+    /* The empty corner spans every header row. */
     .cinder-pricing-comparison__table thead .cinder-pricing-comparison__corner {
-      position: sticky;
-      inset-block-start: var(--cinder-pricing-comparison-sticky-offset, 0);
-      z-index: 1;
-      background: var(--cinder-surface-canvas);
       border-block-end: var(--cinder-border-width) solid var(--cinder-border);
     }
 
@@ -327,7 +324,8 @@
       font-weight: var(--cinder-font-normal);
     }
 
-    .cinder-pricing-comparison__table :is(th[data-cinder-featured], td[data-cinder-featured]) {
+    .cinder-pricing-comparison__table th[data-cinder-featured],
+    .cinder-pricing-comparison__table td[data-cinder-featured] {
       background: var(--_cinder-pricing-comparison-tint);
     }
 
@@ -344,7 +342,7 @@
       --_cinder-pricing-comparison-tint: var(--cinder-surface-canvas);
     }
 
-    .cinder-pricing-comparison__table thead th[data-cinder-featured] {
+    .cinder-pricing-comparison__table thead > tr:first-child > th[data-cinder-featured] {
       border-block-start: var(--cinder-border-width) solid var(--cinder-border-strong);
     }
   }

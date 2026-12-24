@@ -41,6 +41,15 @@ export type StackedListItemPhoneActions = 'menu' | 'buttons';
 export type StackedListItemAction = {
   /** The visible text of the button, and the text of its item in the phone menu. */
   label: string;
+  /**
+   * Identifies the action within its row, so a change to the list cannot turn a focused button
+   * into another action. It is a string unique within the row. A keyed action that stays keeps
+   * focus, even when it moves; when its key goes away focus moves to the row, or stays on the open
+   * menu that held it. Without a key the button is tied to its position, so it keeps focus only
+   * while nothing before it comes or goes: leave the key out only for a button that changes its
+   * label in place, such as Pause then Resume. Actions that share a key are treated as unkeyed.
+   */
+  key?: string;
   /** Destination URL. The action renders as a link instead of a button. */
   href?: string;
   /** Called when the action is chosen. */

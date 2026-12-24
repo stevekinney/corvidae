@@ -44,17 +44,14 @@ for (const step of [0, 0.01]) {
       );
     await pointer('pointerdown', 50);
     await pointer('pointermove', 60, true);
-    expect(Number(control.getAttribute('aria-valuenow'))).toBeCloseTo(0.51, 12);
+    expect(Number((control as HTMLInputElement).value)).toBeCloseTo(0.51, 12);
     await pointer('pointermove', 60, false);
-    expect(Number(control.getAttribute('aria-valuenow'))).toBeCloseTo(0.51, 12);
+    expect(Number((control as HTMLInputElement).value)).toBeCloseTo(0.51, 12);
     await pointer('pointermove', 70, false);
-    expect(Number(control.getAttribute('aria-valuenow'))).toBeCloseTo(0.61, 12);
+    expect(Number((control as HTMLInputElement).value)).toBeCloseTo(0.61, 12);
     await pointer('pointermove', 70, true);
     await pointer('pointermove', 71, true);
-    expect(Number(control.getAttribute('aria-valuenow'))).toBeCloseTo(
-      step === 0 ? 0.611 : 0.61,
-      12,
-    );
+    expect(Number((control as HTMLInputElement).value)).toBeCloseTo(step === 0 ? 0.611 : 0.61, 12);
     await pointer('pointerup', 71, true);
   });
 }
@@ -79,7 +76,7 @@ test('default dragging remains absolute without fineStep', async () => {
     document,
     new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientX: 60, shiftKey: true }),
   );
-  expect(Number(control.getAttribute('aria-valuenow'))).toBeCloseTo(0.6, 12);
+  expect(Number((control as HTMLInputElement).value)).toBeCloseTo(0.6, 12);
 });
 
 test('explicit ticks constrain continuous pointer previews and commits just like keys', async () => {

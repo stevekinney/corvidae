@@ -11,6 +11,7 @@ describe('@lostgradient/operative/provider-kit', () => {
     expect(Object.keys(providerKit).toSorted()).toEqual([
       'EFFORT_ORDER',
       'FULL_PARAMETER_COMPATIBILITY',
+      'ModelConnectionError',
       'ProviderContractError',
       'ProviderError',
       'ProviderStopError',
@@ -26,6 +27,7 @@ describe('@lostgradient/operative/provider-kit', () => {
       'concatenateTextParts',
       'createCacheAwareAssembly',
       'createModelCatalog',
+      'createModelConnectionBinding',
       'deepFreeze',
       'defineOwn',
       'degradationOf',
@@ -40,6 +42,7 @@ describe('@lostgradient/operative/provider-kit', () => {
       'readEnvironmentConfiguration',
       'resolveCommonParameters',
       'shouldRetryProviderError',
+      'snapshotConnectionModelOptions',
       'unstatedCounts',
       'withBackendDescriptors',
       'withInputLineage',

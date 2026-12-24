@@ -346,9 +346,7 @@ describe('a plugin', () => {
     expect(detail.querySelector('h3')?.textContent).toBe('Linear');
     expect(detail.textContent).toContain('0.3.0');
     expect(detail.textContent).toContain('Linear issues, as tools agents can use.');
-    expect(getByRole('switch', { name: PLUGINS_COPY.enabled }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
+    expect(getByRole('switch', { name: PLUGINS_COPY.enabled })).toHaveProperty('checked', true);
     expect(detail.textContent).toContain('/home/.interborough/plugins/linear');
     expect(getByRole('button', { name: PLUGINS_COPY.copyLocation })).not.toBeNull();
     expect(detail.textContent).toContain(PLUGINS_COPY.sourceKind.folder);
@@ -414,9 +412,7 @@ describe('a plugin', () => {
     });
     await loaded(container, 'demo');
 
-    expect(getByRole('switch', { name: PLUGINS_COPY.disabled }).getAttribute('aria-checked')).toBe(
-      'false',
-    );
+    expect(getByRole('switch', { name: PLUGINS_COPY.disabled })).toHaveProperty('checked', false);
     const holding = await waitFor(() => {
       const found = container.querySelector<HTMLElement>('[data-testid="plugin-holding-back"]');
       expect(found).not.toBeNull();
@@ -771,9 +767,7 @@ describe('disabling a plugin', () => {
     await waitFor(() =>
       expect(bodyOf(container).queryByRole('dialog')?.outerHTML ?? null).toBeNull(),
     );
-    expect(getByRole('switch', { name: PLUGINS_COPY.enabled }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
+    expect(getByRole('switch', { name: PLUGINS_COPY.enabled })).toHaveProperty('checked', true);
     expect(writes()).toEqual([]);
   });
 
@@ -928,7 +922,7 @@ describe('disabling a plugin whose agents have runs in flight (COR-2235)', () =>
       },
     });
     await loaded(container, 'demo');
-    const toggle = getByRole('switch', { name: PLUGINS_COPY.enabled }) as HTMLButtonElement;
+    const toggle = getByRole('switch', { name: PLUGINS_COPY.enabled }) as HTMLInputElement;
 
     await fireEvent.click(toggle);
 
@@ -936,7 +930,7 @@ describe('disabling a plugin whose agents have runs in flight (COR-2235)', () =>
     await waitFor(() => expect(toggle.getAttribute('aria-busy')).toBe('true'));
     expect(toggle.getAttribute('aria-disabled')).toBe('true');
     expect(toggle.disabled).toBe(false);
-    expect(toggle.hasAttribute('data-cinder-pending')).toBe(true);
+    expect(toggle.closest('.cinder-toggle')?.hasAttribute('data-cinder-pending')).toBe(true);
     expect(bodyOf(container).queryByRole('dialog')).toBeNull();
 
     release();
@@ -1091,9 +1085,7 @@ describe('enabling a plugin', () => {
     await waitFor(() =>
       expect(bodyOf(container).queryByRole('dialog')?.outerHTML ?? null).toBeNull(),
     );
-    expect(getByRole('switch', { name: PLUGINS_COPY.disabled }).getAttribute('aria-checked')).toBe(
-      'false',
-    );
+    expect(getByRole('switch', { name: PLUGINS_COPY.disabled })).toHaveProperty('checked', false);
     expect(writes()).toEqual([]);
     expect(bannerText(container)).toBeNull();
   });

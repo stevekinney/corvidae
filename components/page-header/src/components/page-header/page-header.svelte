@@ -15,6 +15,12 @@
   import Plus from '@lucide/svelte/icons/plus';
 
   import { setActionEmphasisContext } from '@lostgradient/foundation/_internal/action-emphasis-context.ts';
+  import {
+    actionIdentity,
+    actionMenuTriggerIdentity,
+    followActionFocus,
+    keyActions,
+  } from '@lostgradient/foundation/_internal/action-focus.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useIntersection } from '@lostgradient/foundation/utilities/use-intersection.svelte.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
@@ -87,12 +93,34 @@
 
   // A decision is never hidden: an overflow action marked `decision` is drawn as a visible button
   // beside the `decisions` group, and only the rest go in the menu.
-  const decisionOverflow = $derived((overflow ?? []).filter((action) => action.decision === true));
-  const menuOverflow = $derived((overflow ?? []).filter((action) => action.decision !== true));
+  // A key is read against the whole list, so an action keeps it when `decision` moves it across.
+  const decisionOverflow = $derived(
+    keyActions(
+      (overflow ?? []).filter((action) => action.decision === true),
+      overflow ?? [],
+    ),
+  );
+  const menuOverflow = $derived(
+    keyActions(
+      (overflow ?? []).filter((action) => action.decision !== true),
+      overflow ?? [],
+    ),
+  );
   const hasDecisions = $derived(decisions !== undefined || decisionOverflow.length > 0);
   // A large title's sticky bar carries the decisions once the title has scrolled away, so a decision
   // is never out of reach below the fold of the page.
   const barCarriesDecisions = $derived(resolvedVariant === 'large' && collapsedBar && hasDecisions);
+  let header: HTMLDivElement | undefined;
+  followActionFocus({
+    scope: headerId,
+    track: () => {
+      void barCarriesDecisions;
+      for (const { key, href, decision } of overflow ?? []) void [key, href, decision];
+    },
+    owner: () => header,
+    inMenu: (identity) =>
+      menuOverflow.some(({ eachKey }) => actionIdentity(headerId, eachKey, 'menu-') === identity),
+  });
   // Every action but the create "+": in a narrow header these drop to a row of their own under
   // the title, and the "+" stays beside it.
   const hasOtherActions = $derived(
@@ -259,11 +287,12 @@
   {/if}
 {/snippet}
 
-{#snippet decisionButton(action: PageHeaderOverflowAction)}
+{#snippet decisionButton(action: PageHeaderOverflowAction, identity: string)}
   {#if action.href !== undefined}
     <Button
       variant={action.danger ? 'danger' : 'secondary'}
       href={action.href}
+      data-cinder-action={identity}
       aria-disabled={action.disabled ? 'true' : undefined}
       onclick={action.onclick}
     >
@@ -272,6 +301,7 @@
   {:else}
     <Button
       variant={action.danger ? 'danger' : 'secondary'}
+      data-cinder-action={identity}
       aria-disabled={action.disabled ? 'true' : undefined}
       onclick={action.onclick}
     >
@@ -286,8 +316,8 @@
     inert={inertGroup ? true : undefined}
   >
     {#if decisions}{@render decisions()}{/if}
-    {#each decisionOverflow as action, index (index)}
-      {@render decisionButton(action)}
+    {#each decisionOverflow as { action, eachKey } (eachKey)}
+      {@render decisionButton(action, actionIdentity(headerId, eachKey, 'decision-'))}
     {/each}
   </div>
 {/snippet}
@@ -305,13 +335,15 @@
         class="cinder-page-header__overflow"
         caretVisible={false}
         aria-label={overflowLabel}
+        data-cinder-action={actionMenuTriggerIdentity(headerId)}
       >
         <Ellipsis class="cinder-icon-sm" aria-hidden="true" />
       </Dropdown.Trigger>
       <Dropdown.Menu>
-        {#each menuOverflow as action, index (index)}
+        {#each menuOverflow as { action, eachKey } (eachKey)}
           <Dropdown.Item
             {...action.href !== undefined ? { href: action.href } : {}}
+            data-cinder-action={actionIdentity(headerId, eachKey, 'menu-')}
             variant={action.danger ? 'danger' : 'default'}
             disabled={action.disabled}
             onclick={action.onclick}
@@ -344,6 +376,7 @@
 {/if}
 
 <div
+  bind:this={header}
   class={classNames('cinder-page-header', className)}
   data-cinder-inset={inset ? 'true' : undefined}
   data-cinder-divider={divider ? 'true' : undefined}

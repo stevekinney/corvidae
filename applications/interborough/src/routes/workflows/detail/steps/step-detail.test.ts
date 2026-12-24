@@ -178,6 +178,43 @@ describe('StepDetail', () => {
     expect(container.textContent).toContain('3 more not listed');
   });
 
+  test('lists a workflow file’s timed wait in words, with none of the engine’s names', () => {
+    const { container } = render(StepDetail, {
+      props: {
+        entry: entry({
+          operationType: 'race',
+          operationLabel: 'race',
+          branches: [
+            {
+              index: 0,
+              key: 'signal',
+              documentStep: 0,
+              operationId: 'a',
+              operationType: 'wait-signal',
+              operationLabel: 'approve',
+              outcome: 'won',
+            },
+            {
+              index: 1,
+              key: 'timeout',
+              operationId: 'b',
+              operationType: 'sleep',
+              operationLabel: 'sleep',
+              outcome: 'lost',
+            },
+          ],
+        }),
+        title: 'Wait for approval',
+        documentSteps: [{ title: 'Wait for approval', kind: 'await-signal', signal: 'approve' }],
+        bar,
+        open: true,
+      },
+    });
+    const names = [...container.querySelectorAll('.ib-step-detail__branch-name')];
+    expect(names.map((name) => name.textContent)).toEqual(['Wait for approval', 'Time limit']);
+    expect(container.querySelector('.ib-step-detail__raw')).toBeNull();
+  });
+
   test('says when the engine did not report the branches of a group', () => {
     const { getByText } = render(StepDetail, {
       props: {

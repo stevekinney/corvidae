@@ -149,14 +149,13 @@ Public tokens use the `--cinder-` prefix. Internal implementation variables use 
 
 ## Content
 
-Cinder's copy is sentence case, names exactly what a control does, and never uses a middle dot (U+00B7) to separate pieces of text. A line such as a status, an agent and a time is not written with a dot between its parts. Pick the alternative that fits:
+Cinder's copy is sentence case, names exactly what a control does, and never uses a middle dot (U+00B7) or a comma to separate pieces of text. A line such as a status, an agent and a time is not written with a dot or a comma between its parts. Commas inside an ordinary sentence are fine. Pick the alternative that fits:
 
-- **A comma** when the pieces read as one short phrase: "Waiting on you, Chat, 4 min ago".
-- **Separate elements** when each piece is its own thing, such as a `StatusDot` beside a name, or a time in its own `<time>`. Let the layout's gap and the type's tone separate them, not a glyph.
+- **Separate elements** when each piece is its own thing, such as a `StatusDot` beside a name, or a time in its own `<time>`. Let the layout's gap and a step in the type's weight or colour separate them, not a glyph.
 - **A line break** when the pieces are different kinds of information: a title on one line and its detail on the next.
 - **A `DescriptionList`** when the pieces are label and value metadata, such as "Owner" and "Tool runner".
 
-The root `lint:root` guard `scripts/check-middle-dot-separators.ts` fails on a middle dot in Cinder, the playground and Interborough. Code that must name the character, such as a test asserting its absence, builds it with `String.fromCodePoint(0xb7)`.
+The root `lint:root` guard `scripts/check-middle-dot-separators.ts` fails on a middle dot in Cinder, the playground and Interborough. It does not check for commas, so look for those in review. Code that must name the character, such as a test asserting its absence, builds it with `String.fromCodePoint(0xb7)`.
 
 ## Composition
 
@@ -211,7 +210,7 @@ Cinder exports a curated product icon vocabulary from `@lostgradient/cinder`, dr
 
 | Group | Noun and export |
 | --- | --- |
-| Navigation | home `House`, inbox `Inbox`, today `Sun`, search `Search`, settings `Settings`, saved `Bookmark`, map `MapIcon`, list `List` |
+| Navigation | home `House`, inbox `Inbox`, today `Sun`, search `Search`, settings `Settings`, saved `Bookmark`, map `MapIcon`, list `List`, tasks `ListChecks`, folder `Folder`, people `Users`, library `Library` |
 | Entities | person `User`, project `FolderKanban`, area `Layers`, calendar `CalendarIcon`, place `MapPin`, run `Play`, agent `Bot`, workflow `Workflow`, schedule `CalendarClock`, review `ClipboardCheck` |
 | States | clock `Clock`, check `Check`, warning `TriangleAlert`, offline `WifiOff` |
 | Actions | share `Share`, directions `Navigation`, more `MoreHorizontal`, add `Plus`, filter `Funnel` |

@@ -1034,6 +1034,7 @@ const FROZEN_EXISTING_COMPONENT_NAMES: ReadonlySet<string> = new Set([
   'choice-grid-item',
   'click-away-listener',
   'code-block',
+  'code-editor',
   'collapsible',
   'color-field',
   'color-picker',
