@@ -18,7 +18,7 @@
 
 <div class="slider-control-options">
   <!-- A pale accent: the ring takes its color from the ring token, so it stays visible. -->
-  <div style="--cinder-accent-solid: #ffe08a">
+  <div class="slider-control-options__pale">
     <Knob label="Mix" value={65} />
   </div>
   <Slider
@@ -50,7 +50,11 @@
   .slider-control-options {
     display: grid;
     gap: var(--cinder-space-6);
-    max-width: 24rem;
+    max-inline-size: var(--cinder-content-width-narrow);
+  }
+
+  .slider-control-options__pale {
+    --cinder-accent-solid: var(--cinder-accent-soft-background);
   }
 
   .slider-control-options__row {

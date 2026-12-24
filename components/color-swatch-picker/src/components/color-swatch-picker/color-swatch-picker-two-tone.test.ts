@@ -7,7 +7,7 @@ setupHappyDom();
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: ColorSwatchPicker } = await import('./color-swatch-picker.svelte');
-const { default: BoundValue } = await import('./bound-value.test.svelte');
+const { default: BoundValue } = await import('./bound-value.fixture.svelte');
 
 afterEach(() => {
   cleanup();
