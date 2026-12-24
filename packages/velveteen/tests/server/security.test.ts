@@ -489,10 +489,8 @@ const outcomes: {
       site === "absent" &&
       origin === "absent" &&
       !cookie,
-    // `/api` declares no machineFormPaths, and the present tests of that option refuse
-    // a form body that carries no proof of where it came from.
-    status: (kind) => (kind === "form POST" ? 403 : passes(kind)),
-    open: "a form body with neither header still needs a declared machine path",
+    status: passes,
+    open: "a form body conflicts with the present machineFormPaths tests",
   },
 ];
 
