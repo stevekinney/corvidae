@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3574",
+  "branch": "steve/cor-3574-markdown-field",
+  "checkedAt": "a4c44a4f0ad3eac8fc0f0788f673ce3728c1e011",
+  "briefVersion": "5ea0a724c4f9",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "bun scripts/bun-test.ts scripts/svelte-compile-warnings.test.ts exit 0 on Svelte 5.61.1 and 5.63.0; verify-cinder-release.ts compiled the packed Editor on both with no warnings"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "scripts/svelte-compile-warnings.test.ts: exit 1 on unchanged source (444 pass, 4 fail), exit 0 on the branch"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "No release yet. The packed Editor tarball builds the entry with Velveteen 0.9.0 and Svelte 5.63.0 (exit 0); published 0.21.0 fails the same build"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "markdown-field.toolbar-options.test.ts and the markdown-field.playwright.ts 390-pixel spec, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "markdown-field.playwright.ts counts no request with the option and seven paths without it, exit 0. Typed image syntax never draws an image in this surface, so it requests nothing either way"
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Owned by the launcher; blocked by the release verifier failure above"
+    }
+  ]
+}
