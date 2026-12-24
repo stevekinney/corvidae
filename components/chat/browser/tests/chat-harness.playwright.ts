@@ -2616,7 +2616,7 @@ test.describe('chat harness — feature toggles', () => {
       // longer opens.
       await page.keyboard.press('Escape');
       await harness.locator('#t-search').click();
-      await expect(harness.locator('#t-search')).toHaveAttribute('aria-checked', 'false');
+      await expect(harness.locator('#t-search')).not.toBeChecked();
       await harness.locator('.chat-timeline').click();
       await page.keyboard.press('ControlOrMeta+f');
       await expect(harness.locator('.chat-search-input')).toHaveCount(0);

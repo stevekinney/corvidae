@@ -125,6 +125,7 @@
     return statusOf(worker) === 'draining' ? copy.draining : copy.unavailable;
   }
 
+  // A deliberate copy of foundation's `followRowFocus`: this package is published and foundation is not.
   /** Focuses a row or the list, which is focusable only while it holds focus. */
   function holdFocus(element: Element | null | undefined): void {
     if (!(element instanceof HTMLElement)) return;

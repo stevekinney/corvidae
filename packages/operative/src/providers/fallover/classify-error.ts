@@ -1,4 +1,5 @@
 import { extractStatusCode } from '../errors.ts';
+import { recordedClassifications } from '../recorded-classification.ts';
 import type { ErrorClassification } from './types.ts';
 
 const AUTH_STATUS_CODES = new Set([401, 403]);
@@ -26,12 +27,17 @@ const SAMPLING_REJECTION_PATTERN =
 /**
  * Classifies an error into a category that drives fallover decisions.
  *
- * ProviderError instances are inspected for statusCode first, then the
+ * A model connection's error carries no provider text, so it has the class the connection read from
+ * the provider's error. Otherwise, ProviderError instances are inspected for statusCode first, then the
  * error message (including nested cause messages) is matched against
  * known patterns for overflow, sampling-parameter, and network failures.
  * A sampling-parameter rejection additionally requires a 400.
  */
 export function classifyProviderError(error: unknown): ErrorClassification {
+  const recorded =
+    typeof error === 'object' && error !== null ? recordedClassifications.get(error) : undefined;
+  if (recorded !== undefined) return recorded;
+
   const statusCode = extractStatusCode(error);
   const message = extractFullMessage(error);
 
