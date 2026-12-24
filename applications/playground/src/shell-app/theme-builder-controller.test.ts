@@ -404,6 +404,26 @@ describe('history and reset', () => {
     expect(controller.history!.entries.at(-1)?.kind).toBe('reset');
   });
 
+  test('resetting the theme drops what was typed and never applied, and a narrower reset does not', async () => {
+    const { controller, workbench } = tab(memoryThemeStore());
+    await controller.start();
+    const key = 'space.2@source';
+    await controller.commit(setRadius(4));
+    controller.setInputBuffer(key, { text: '9px', error: null });
+    await controller.reset({ kind: 'field', path: 'radius.medium' }, 'Reset radius.medium');
+    expect(Object.keys(controller.draft!.inputBuffer)).toEqual([key]);
+
+    await controller.commit(setRadius(4));
+    await controller.reset({ kind: 'theme' }, 'Reset theme');
+    expect(controller.draft!.inputBuffer).toEqual({});
+    expect(workbench.previewIsLastValid).toBe(false);
+
+    // The same holds when the typed value is all there is to reset.
+    controller.setInputBuffer(key, { text: '9px', error: null });
+    await controller.reset({ kind: 'theme' }, 'Reset theme');
+    expect(controller.draft!.inputBuffer).toEqual({});
+  });
+
   test('switching context renders that context’s map and adds no history', async () => {
     const { controller, workbench } = tab(memoryThemeStore());
     await controller.start();

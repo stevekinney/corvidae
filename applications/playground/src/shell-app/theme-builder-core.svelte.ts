@@ -654,16 +654,22 @@ export class ThemeBuilderCore {
     return this.#travel('redo');
   }
 
-  /** Reset overrides at one scope as a single undoable transaction. */
+  /**
+   * Reset overrides at one scope as a single undoable transaction. A reset of the whole theme
+   * also drops values typed and not applied: otherwise the theme still says "Not applied yet".
+   */
   reset(scope: ResetScope, label: string): Promise<CommitOutcome> {
     const draft = this.draft;
     if (draft === null)
       return Promise.resolve({ ok: false, message: 'No theme is open.', path: null });
+    const typed = scope.kind === 'theme' ? Object.keys(draft.inputBuffer) : [];
     return this.commit({
       kind: 'reset',
       label,
       state: resetState(editableState(draft.envelope), scope),
     }).then((outcome) => {
+      if (outcome.ok && this.active?.draft.envelope.id === draft.envelope.id)
+        for (const key of typed) this.clearInputBuffer(key);
       if (outcome.ok && outcome.changed) this.noteAction(`${label}. Undo brings it back.`);
       return outcome;
     });
