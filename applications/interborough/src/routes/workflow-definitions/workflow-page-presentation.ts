@@ -1,7 +1,8 @@
 /**
  * What a workflow's page says in its header and in its steps: the lines under the title, and the
  * numbered rows of a file's steps. Plain functions over data, in the words `copy.ts` holds, so the
- * lines are tested without a page. Facts on a line are joined with commas, never a middle dot.
+ * lines are tested without a page. Each fact on a line is its own element, set apart by space, never a comma or a
+ * middle dot.
  */
 import type { WorkflowStatus } from '@lostgradient/weft';
 
@@ -25,19 +26,13 @@ export type HeaderRun = {
   readonly word?: StatusWord;
 };
 
-/** One fact of a header line: runs that read together. The facts of a line are joined with commas. */
+/** One fact of a header line: runs that read together. The facts of a line are set apart by space. */
 export type HeaderPart = readonly HeaderRun[];
 
 /** One line under a workflow's title. */
 export type HeaderLine = {
   readonly id: 'starts' | 'last-run' | 'schedule' | 'built-in';
   readonly parts: readonly HeaderPart[];
-  /**
-   * Each fact stands on a short line of its own, with no comma between, for facts that are whole
-   * clauses ("Starts every Friday at 11:00 AM", "you can also start it yourself") and would
-   * otherwise run on as one sentence.
-   */
-  readonly stacked?: true;
 };
 
 /** "Every Friday at 11:00 AM" reads "every Friday at 11:00 AM" after "Starts"; any other cadence keeps its case. */
@@ -45,9 +40,13 @@ function afterStarts(words: string): string {
   return words.startsWith('Every ') ? `every ${words.slice('Every '.length)}` : words;
 }
 
-/** What starts the workflow, as the first fact of its line, or `null` when nothing is known to. */
+/**
+ * What starts the workflow, as the first fact of its line, or `null` when nothing is known to. The
+ * words link to the schedule when the file defines it (`scheduleHref`).
+ */
 export function startsPart(
   trigger: TriggerSummary | PluginTriggerSummary | null,
+  scheduleHref?: string,
 ): HeaderPart | null {
   if (trigger === null) return null;
   const copy = WORKFLOW_COPY.page.header;
@@ -62,28 +61,32 @@ export function startsPart(
   if (trigger.count !== undefined && trigger.count > 1) {
     return [{ text: copy.startsFromMany(trigger.count) }];
   }
-  return [{ text: copy.starts(afterStarts(trigger.words)) }];
+  return [
+    {
+      text: copy.starts(afterStarts(trigger.words)),
+      ...(scheduleHref === undefined ? {} : { href: scheduleHref }),
+    },
+  ];
 }
 
 /**
- * The first line of a header: what starts the workflow, that a person can start it too, and the
- * agent it runs as. A fact the workflow does not have is not on the line, and a line with none is
- * `null`.
+ * The first line of a header: what starts the workflow and the agent it runs as. That a person can
+ * start it too is what the header's Start run says. A fact the workflow does not have is not on the
+ * line, and a line with none is `null`.
  */
 export function startsLine(input: {
   readonly trigger: TriggerSummary | PluginTriggerSummary | null;
-  /** A person can start it from the page. */
-  readonly canStart: boolean;
+  /** Where the schedule the file defines is, or `undefined` when the file defines none. */
+  readonly scheduleHref?: string | undefined;
   /** The agent's name as a person reads it, or `null` when the file names none. */
   readonly agent: string | null;
 }): HeaderLine | null {
   const copy = WORKFLOW_COPY.page.header;
   const parts: HeaderPart[] = [];
-  const starts = startsPart(input.trigger);
+  const starts = startsPart(input.trigger, input.scheduleHref);
   if (starts !== null) parts.push(starts);
-  if (input.canStart && input.trigger !== null) parts.push([{ text: copy.startYourself }]);
   if (input.agent !== null) parts.push([{ text: copy.runsAs(input.agent) }]);
-  return parts.length === 0 ? null : { id: 'starts', parts, stacked: true };
+  return parts.length === 0 ? null : { id: 'starts', parts };
 }
 
 /** The newest run of a workflow, as much of it as the header says. */
@@ -97,14 +100,13 @@ export type LastRun = {
 };
 
 /**
- * The second line of a header: when the workflow last ran and how that ended, and its file.
+ * The second line of a header: when the workflow last ran and how that ended. The file's name is on
+ * the Code tab.
  * `lastRun` is `undefined` until the engine has said, so a run that has not been read is never
  * "Never run", and `null` once the engine says there is none.
  */
 export function lastRunLine(input: {
   readonly lastRun: LastRun | null | undefined;
-  /** The file's name with its extension, or `null` for a type that has no file. */
-  readonly fileName: string | null;
   /** Where a run's page is. */
   readonly runHref: (runId: string) => string;
   readonly now?: number;
@@ -132,9 +134,6 @@ export function lastRunLine(input: {
       parts.push(status);
     }
   }
-  if (input.fileName !== null) {
-    parts.push([{ text: `${copy.fileLabel} ` }, { text: input.fileName, code: true }]);
-  }
   return parts.length === 0 ? null : { id: 'last-run', parts };
 }
 
@@ -149,8 +148,9 @@ export type HeaderSchedule = {
 };
 
 /**
- * The line that names the schedule a file defines or, for a workflow some other schedule starts,
- * "Also started by": one by name and state (its cadence while it is active), several by count.
+ * The line for a workflow some other schedule starts, "Also started by": one by name and state (its
+ * cadence while it is active), several by count. The schedule a file defines is the link on the
+ * first line, so it has no line here.
  */
 export function scheduleLine(input: {
   readonly schedules: readonly HeaderSchedule[];
@@ -163,18 +163,7 @@ export function scheduleLine(input: {
   if (input.schedules.length > 1) {
     return { id: 'schedule', parts: [[{ text: copy.alsoStartedByMany(input.schedules.length) }]] };
   }
-  if (input.definedInFile) {
-    return {
-      id: 'schedule',
-      parts: [
-        [
-          { text: copy.scheduleDefined.before },
-          { text: only.label, href: only.href },
-          { text: copy.scheduleDefined.after },
-        ],
-      ],
-    };
-  }
+  if (input.definedInFile) return null;
   const note = only.status === 'paused' ? copy.schedulePaused : only.cadence;
   return {
     id: 'schedule',

@@ -36,6 +36,17 @@ describe('ListDetail pane header with actions', () => {
     expect(button.hasAttribute('data-cinder-compact')).toBe(true);
   });
 
+  test('compactActions={false} lets a button beside a search field keep its size and touch face', () => {
+    const { getByRole, unmount } = render(Harness, { props: { compactActions: false } });
+    const button = getByRole('button', { name: 'Filter' });
+    expect(button.classList.contains('button-size-medium')).toBe(true);
+    expect(button.hasAttribute('data-cinder-compact')).toBe(false);
+    expect(button.hasAttribute('data-cinder-touch-face')).toBe(true);
+    unmount();
+    const compact = render(Harness).getByRole('button', { name: 'Filter' });
+    expect(compact.hasAttribute('data-cinder-touch-face')).toBe(false);
+  });
+
   test('the action is centred on the title line by a margin, so the row stays one line tall', () => {
     const { getByRole } = render(Harness, { props: { withActions: true } });
     const actions = getByRole('button', { name: 'New chat' }).closest(

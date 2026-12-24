@@ -526,7 +526,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
         'data-cinder-status',
         'pending',
       );
-      await expect(row).toContainText('waiting for a run slot');
+      await expect(row).toContainText('Waiting for a run slot');
       await captureForDesignReview(page, {
         route: '/runs',
         state: '59a-start-queued-for-a-slot',
@@ -558,7 +558,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
           awaitingSignal: expect.objectContaining({ awaitingSignal: `${id}-wait` }),
         });
       await expect(row).toHaveAttribute('data-status', 'Waiting for a signal');
-      await expect(row).toContainText(`waiting for signal ${id}-wait`);
+      await expect(row).toContainText(`Waiting for signal ${id}-wait`);
     } finally {
       for (const runId of running.values()) {
         const answer = await bureau(request, 'bureau.workflows.runs.cancel', { runId });

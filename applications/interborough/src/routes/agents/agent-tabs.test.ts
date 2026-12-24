@@ -192,7 +192,7 @@ describe('the Chats tab', () => {
     expect(words('[role="tab"]')).toContain('Chats 5');
     expect(container.querySelectorAll('[data-chat]')).toHaveLength(5);
     const status = await findByTestId('agent-status');
-    await waitFor(() => expect(status.textContent).toContain('Running, 4 chats started by you'));
+    await waitFor(() => expect(status.textContent).toMatch(/Running\s+4 chats started by you/));
   });
 
   test('marks a chat that is running or waiting on a person, in the order the Bureau cut them', async () => {

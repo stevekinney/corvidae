@@ -248,6 +248,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/hoard',
   '@lostgradient/cryptography',
   '@lostgradient/web-push',
+  '@lostgradient/billing',
   '@lostgradient/credentials',
   '@lostgradient/chatgpt-sign-in',
   '@lostgradient/evaluation',

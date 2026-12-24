@@ -68,18 +68,17 @@ export function writerName(
 }
 
 /**
- * The facts on line two of a row: its kind, who wrote it and when ("Fact", "From Tool runner",
- * "10:42 AM").
+ * The facts on line two of a row: its kind, who wrote it when that is not the agent whose page this
+ * is, and when ("Fact", "From you", "10:42 AM").
  */
 export function rowFacts(
   memory: Pick<Memory, 'kind' | 'writer' | 'createdAt'>,
-  agentName: string,
   now: number,
   zone: string = viewerTimeZone(),
 ): readonly string[] {
   return [
     kindName(memory),
-    MEMORY_COPY.from(writerName(memory, agentName, 'row')),
+    ...(memory.writer === 'agent' ? [] : [MEMORY_COPY.from(MEMORY_COPY.writer[memory.writer].row)]),
     memoryTimes(memory.createdAt, now, zone).row,
   ];
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * One line under a workflow's title: its facts joined by commas. A fact is plain words, an
+   * One line under a workflow's title: its facts, set apart by space. A fact is plain words, an
    * identifier in monospace, a link (the schedule, the run), or a status word beside its dot. The
    * line's content comes from `workflow-page-presentation.ts`, so this draws and says nothing.
    */
@@ -16,14 +16,9 @@
   let { line }: Props = $props();
 </script>
 
-<p
-  class="ib-workflow__line"
-  data-stacked={line.stacked === true ? '' : undefined}
-  data-testid={`workflow-line-${line.id}`}
->
+<p class="ib-workflow__line ib-fact-line" data-testid={`workflow-line-${line.id}`}>
   {#each line.parts as part, index (index)}
-    {#if index > 0 && line.stacked !== true}{', '}{/if}
-    <span class="ib-workflow-line__part">
+    {' '}<span data-identifier={part[0]?.code === true ? '' : undefined}>
       {#each part as run, position (position)}
         {#if run.word !== undefined}
           <StatusDot word={run.word} size="sm" />

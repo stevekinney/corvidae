@@ -13,6 +13,7 @@ import {
   checkFacts,
   checkOptions,
   checkPath,
+  checkSubject,
   checkTitle,
   checkVersion,
   checkWord,
@@ -212,6 +213,25 @@ describe('line two of a row (C2-09)', () => {
     ).toEqual(['Goal check', 'Tool runner']);
   });
 
+  test('names the goal or the run it judged, and never says either by its identifier', () => {
+    const names = {
+      goals: new Map([['goal-1', 'Summarize open refunds']]),
+      runs: new Map([['run-1', 'Refund order 4471']]),
+    };
+    const subject = (goalRunId: string | null, runId: string) =>
+      checkSubject({ goalRunId, runId }, names);
+    expect(subject('goal-1', 'run-1')).toBe('Summarize open refunds');
+    expect(subject(null, 'run-1')).toBe('Refund order 4471');
+    expect(subject('goal-2', 'run-1')).toBeUndefined();
+    expect(subject(null, 'run-2')).toBeUndefined();
+    const row = checkFixture('1', { checkId: 'judge@3', agentName: 'tool-runner' });
+    expect(checkFacts(row, agentLabel, 'Summarize open refunds')).toEqual([
+      'Goal check',
+      'Summarize open refunds',
+      'Tool runner',
+    ]);
+  });
+
   test('ends with a scorer’s score, to two decimals', () => {
     expect(
       checkFacts(
@@ -223,7 +243,7 @@ describe('line two of a row (C2-09)', () => {
         }),
         agentLabel,
       ),
-    ).toEqual(['Scorer', 'Tool runner', 'score 0.82']);
+    ).toEqual(['Scorer', 'Tool runner', 'Score 0.82']);
     expect(scoreText(1)).toBe('1.00');
     expect(scoreText(0)).toBe('0.00');
     expect(scoreText(0.8249)).toBe('0.82');
