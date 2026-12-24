@@ -68,10 +68,11 @@
     MarkdownEditor,
     ReviewEditor,
     createDiffReviewState,
+    type DiffReviewTargetInput,
   } from '@lostgradient/editor';
   import Mail from '@lucide/svelte/icons/mail';
 
-  const review = createDiffReviewState([
+  const targets: DiffReviewTargetInput[] = [
     {
       targetId: 'readme',
       kind: 'markdown',
@@ -80,23 +81,14 @@
       current: 'Ship login and export.',
       normalizeInputs: true,
     },
-  ]);
+  ];
+  const review = createDiffReviewState(targets);
   if (!review.ok) throw new Error('Fixture setup failed: invalid target list.');
   const diffState = review.value;
-  const targets = [
-    {
-      targetId: 'readme',
-      kind: 'markdown' as const,
-      label: 'README.md',
-      original: 'Ship login.',
-      current: 'Ship login and export.',
-      normalizeInputs: true,
-    },
-  ];
 
   const chart = [{ id: 'done', label: 'Done', value: 4 }];
-  let conversation = $state(createConversation({ id: 'sizes', title: 'Sizes' }));
-  let columns = $state([{ id: 'todo', title: 'To do', cards: [{ id: 'a', title: 'Write' }] }]);
+  const conversation = createConversation({ id: 'sizes', title: 'Sizes' });
+  const columns = [{ id: 'todo', title: 'To do', cards: [{ id: 'a', title: 'Write' }] }];
 </script>
 
 {#snippet row(name: string, content: import('svelte').Snippet)}
@@ -106,7 +98,7 @@
 {/snippet}
 
 {#snippet accordion()}
-  <Accordion><AccordionItem id="one" title="One">Body</AccordionItem></Accordion>
+  <Accordion expandedIds={[]}><AccordionItem id="one" title="One">Body</AccordionItem></Accordion>
 {/snippet}
 {#snippet approvalCard()}
   <ApprovalCard
@@ -125,9 +117,9 @@
 {/snippet}
 {#snippet callToAction()}<CallToAction title="Start" />{/snippet}
 {#snippet callout()}<Callout>Read this.</Callout>{/snippet}
-{#snippet chatInput()}<ChatInput />{/snippet}
+{#snippet chatInput()}<ChatInput id="sizes-input" />{/snippet}
 {#snippet chat()}
-  <Chat bind:conversation />
+  <Chat id="sizes-chat" {conversation} />
 {/snippet}
 {#snippet collapsibleFlat()}
   <Collapsible trigger="Details" variant="flat">Body</Collapsible>
@@ -157,7 +149,7 @@
 {#snippet featureList()}
   <FeatureList items={[{ id: 'f', title: 'Fast', description: 'Quick.' }]} />
 {/snippet}
-{#snippet fileUpload()}<FileUpload label="Files" />{/snippet}
+{#snippet fileUpload()}<FileUpload title="Files" />{/snippet}
 {#snippet filterBar()}<FilterBar searchQuery="" />{/snippet}
 {#snippet footer()}<Footer brand="Example" copyright="2026" />{/snippet}
 {#snippet formActions()}
@@ -165,7 +157,7 @@
     {#snippet end()}<button type="button">Save</button>{/snippet}
   </FormActions>
 {/snippet}
-{#snippet formSection()}<FormSection legend="Profile">Fields</FormSection>{/snippet}
+{#snippet formSection()}<FormSection heading="Profile">Fields</FormSection>{/snippet}
 {#snippet grid()}<Grid><span>One</span><span>Two</span></Grid>{/snippet}
 {#snippet hero()}<Hero title="Welcome" />{/snippet}
 {#snippet inspector()}<Inspector>Properties</Inspector>{/snippet}
@@ -177,7 +169,7 @@
     {columns}
     getCardKey={(card) => card.id}
     getCardLabel={(card) => card.title}
-    onColumnsChange={(next) => (columns = next)}
+    onColumnsChange={() => {}}
   />
 {/snippet}
 {#snippet logoCloud()}
@@ -198,7 +190,7 @@
   </NavigationBar>
 {/snippet}
 {#snippet pageHeader()}<PageHeader title="Barnegat" description="A short line." />{/snippet}
-{#snippet pagination()}<Pagination page={1} totalPages={3} />{/snippet}
+{#snippet pagination()}<Pagination currentPage={1} totalPages={3} />{/snippet}
 {#snippet personCard()}<PersonCard name="Ada Quill" />{/snippet}
 {#snippet pricingComparison()}
   <PricingComparison
@@ -220,7 +212,7 @@
 {/snippet}
 {#snippet stackedListItem()}
   <ul style="display: contents">
-    <StackedListItem label="Item">
+    <StackedListItem>
       {#snippet title()}Item{/snippet}
     </StackedListItem>
   </ul>
@@ -232,7 +224,7 @@
   <StatisticGroup><Statistic label="Orders" value="12" /></StatisticGroup>
 {/snippet}
 {#snippet steps()}
-  <Steps label="Progress" steps={[{ id: 's', label: 'One', status: 'current' }]} />
+  <Steps label="Progress" steps={[{ id: 's', label: 'One' }]} />
 {/snippet}
 {#snippet tabs()}
   <Tabs value="one">
@@ -240,7 +232,7 @@
     <TabPanel value="one">Panel</TabPanel>
   </Tabs>
 {/snippet}
-{#snippet tagInputFlat()}<TagInput label="Tags" flat />{/snippet}
+{#snippet tagInputFlat()}<TagInput aria-label="Tags" flat />{/snippet}
 {#snippet testimonial()}
   <Testimonial quote="Good." author={{ name: 'Ada' }} />
 {/snippet}

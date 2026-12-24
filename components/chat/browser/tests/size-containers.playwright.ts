@@ -89,20 +89,20 @@ async function open(page: Page, width: number): Promise<void> {
 /** The root's width with its `Stack` laid out as a block, then in each alignment. */
 async function measure(page: Page, row: string, root: string) {
   return page.locator(`[data-row="${row}"] > .cinder-stack`).evaluate(
-    (stack: HTMLElement, [selector, alignments]) => {
-      const element = stack.querySelector(selector as string)!;
+    (stack: HTMLElement, { selector, alignments }) => {
+      const element = stack.querySelector(selector)!;
       const width = () => Math.round(element.getBoundingClientRect().width);
       stack.style.display = 'block';
       const widths: Record<string, number> = { block: width() };
       stack.style.display = '';
-      for (const alignment of alignments as string[]) {
+      for (const alignment of alignments) {
         stack.dataset['cinderAlign'] = alignment;
         widths[alignment] = width();
       }
       stack.dataset['cinderAlign'] = 'start';
       return { containerType: getComputedStyle(element).containerType, widths };
     },
-    [root, [...ALIGNMENTS]] as const,
+    { selector: root, alignments: ALIGNMENTS },
   );
 }
 
