@@ -1,44 +1,44 @@
 {
   "issue": "COR-3529",
   "branch": "steve/cor-3529-velveteen-public-origin",
-  "checkedAt": "bbae5f5c4d7aa194a96b7545a5b960ad6f4a3c11",
+  "checkedAt": "cfc11ab824a4417b3a061a2567c7b046e03b6254",
   "briefVersion": "2755871781f6",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "needs-decision",
-      "evidence": "With shared sign-in on, the loopback address admits no browser session, so signing in through both cannot pass as written."
+      "evidence": "Callers outside the deferred areas pass publicOrigin and Interborough opens one application per address. With shared sign-in on the loopback address admits no browser session, so the test signs in on HTTPS and asserts loopback answers 401."
     },
     {
       "id": "AC2",
-      "status": "not-met",
-      "evidence": "Failing tests only."
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/tests/server/security.test.ts"
     },
     {
       "id": "AC3",
-      "status": "needs-decision",
-      "evidence": "Conflicts with AC4 on form bodies that carry neither header and no cookie."
+      "status": "met-on-branch",
+      "evidence": "security.test.ts matrix of 7056 cells, plus upgrade in tests/workerd/worker.integration.test.ts"
     },
     {
       "id": "AC4",
-      "status": "needs-decision",
-      "evidence": "The present machineFormPaths tests refuse requests AC3 passes."
+      "status": "not-met",
+      "evidence": "Owner decision 2026-12-23: server.test.ts assertions follow AC3. machineFormPaths is removed from Velveteen; Backchannel's MCP group is deferred."
     },
     {
       "id": "AC5",
-      "status": "not-met",
-      "evidence": "Types and failing test only."
+      "status": "met-on-branch",
+      "evidence": "security.test.ts, mount start receives publicOrigin and mountPath"
     },
     {
       "id": "AC6",
-      "status": "not-met",
-      "evidence": "Types and failing tests only."
+      "status": "met-on-branch",
+      "evidence": "security.test.ts background work tests"
     },
     {
       "id": "AC7",
       "status": "not-met",
-      "evidence": "Doc comment only."
+      "evidence": "README Worker examples pass env.PUBLIC_ORIGIN; velveteen dev and prerendering are deferred."
     }
   ]
 }
