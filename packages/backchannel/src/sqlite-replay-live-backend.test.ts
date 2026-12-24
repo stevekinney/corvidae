@@ -1,6 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
 
+import { SubscriptionReload } from './live-feed-wire.ts';
 import {
   createSqliteReplayLog,
   planReplay,
@@ -92,6 +93,17 @@ describe('createSqliteReplayLog', () => {
     expect(sequences(log, 1)).toEqual({ kind: 'reload', cursor: '2' });
     expect(sequences(log, 2)).toEqual([]);
     expect(log.position('jobs')).toEqual({ head: 2, prunedThrough: 2 });
+  });
+
+  it('gives a follower one reload for a pruned cursor', async () => {
+    const { log } = open({ maxRows: 1 });
+    log.append('jobs', event(1));
+    log.append('jobs', event(2));
+    const followed = log.follow('jobs', { fromCursor: '0' });
+    const first = await followed[Symbol.asyncIterator]().next();
+    await followed.close();
+
+    expect(first.value).toEqual(new SubscriptionReload('2'));
   });
 
   it('keeps feeds apart', () => {

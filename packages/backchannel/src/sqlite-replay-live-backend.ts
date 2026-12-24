@@ -7,6 +7,11 @@
  * @module sqlite-replay-live-backend
  */
 
+import type { SubscriptionReload } from './live-feed-wire.ts';
+import {
+  createReplayAwareClosableIterable,
+  type ReplayAwareClosableIterable,
+} from './operations/closable-iterable.ts';
 import type { Cursor, SequencedEventEnvelope } from './sequence-cursor.ts';
 
 /** The part of Durable Object `SqlStorage` the log uses. Every call is synchronous. */
@@ -88,6 +93,26 @@ export type SqliteReplayLog<TEnvelope extends SequencedEventEnvelope> = {
   read(feed: string, after: number | undefined): ReplayPage<TEnvelope>;
   /** The marks of a feed. A snapshot of application state hands out `head` as its cursor. */
   position(feed: string): ReplayPosition;
+  /**
+   * The iterable a catalog subscription operation returns: the retained events past `fromCursor`,
+   * then each published one, with a {@link SubscriptionReload} wherever events were missed.
+   * Server-Sent Events reads it; the hibernating socket takes its feed and filter and reads the
+   * log itself.
+   */
+  follow(
+    feed: string,
+    options?: FollowOptions<TEnvelope>,
+  ): ReplayAwareClosableIterable<TEnvelope | SubscriptionReload>;
+};
+
+/** Options for {@link SqliteReplayLog.follow}. */
+export type FollowOptions<TEnvelope extends SequencedEventEnvelope> = {
+  /** Resume after this cursor. */
+  readonly fromCursor?: Cursor | undefined;
+  /** Ends the iteration. */
+  readonly signal?: AbortSignal;
+  /** Drops the events for which this returns false. */
+  readonly filterEnvelope?: (envelope: TEnvelope) => boolean;
 };
 
 /**
@@ -127,5 +152,7 @@ export function createSqliteReplayLog<TEnvelope extends SequencedEventEnvelope>(
     append() {},
     read: () => ({ kind: 'events', events: [], head: -1 }),
     position: () => ({ head: -1, prunedThrough: -1 }),
+    follow: () =>
+      createReplayAwareClosableIterable(() => (async function* () {})(), { close() {} }),
   };
 }

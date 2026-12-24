@@ -15,6 +15,7 @@ Every send is one turn that reads the socket's position and the log, sends, and 
 | Socket drops during replay | The events it received, then the rest after it reconnects. | The dropped socket's attachment goes with it. | The new subscription reads past the client's own cursor. |
 | New event during replay | The replay, then the event, once. | Row. | A replay is one turn, so the append lands before it (included) or after it (sent by its own `publish`). |
 | Cursor exactly at `prunedThrough` | Every retained event. No reload. | `after` at the cursor, then `head`. | The retained events, then replay-complete. |
+| Cursor exactly at `head` | Nothing until the next event. No reload. | `after` at the cursor. | Replay-complete. |
 | Cursor older than the log | One reload, then live events. | `after` = `head`. | Reload with `head`, then replay-complete. |
 | Cursor above `head` | The same as older than the log. | `after` = `head`. | The same. |
 | Cursor malformed | An invalid-parameters error. | Nothing. | The error only. |
@@ -39,6 +40,7 @@ An object lost between a commit and its `publish` sends that event only when som
 | Malformed cursor | Stage two, the socket in workerd |
 | Unreadable attachment, oversize attachment | `src/hibernating-websocket.test.ts`; in workerd: stage two |
 | Reload on each transport | `src/handler/live-feed-reload.test.ts`, `src/client/sse-subscription-transport.test.ts`, `backchannel-svelte/src/subscription.test.ts` |
+| Nothing sent before `sync` settles | Stage two, a fast test with a `sync` that the test releases; workerd cannot show it |
 | Eviction, socket drop, new event, pruning during replay, two tabs, close by tag, deploy, revoked session | Stage two, workerd |
 
 ## What was checked
@@ -50,5 +52,7 @@ Read in Cloudflare's documentation on 2026-12-23:
 - [Lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/): hibernation after about 10 idle seconds with no timer, `waitUntil`, outbound connection or request in progress.
 - [SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/): `transactionSync` rolls back on a throw; `sync` settles when pending writes are on disk.
 - [Rules of Durable Objects](https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/): the output gate is described for responses and `fetch`, not for `WebSocket.send`, so this design calls `sync` and does not rely on the gate.
+
+Inferred and not shown: that `sync` covers writes made with `sql.exec`, which the SQLite page does not say in those words.
 
 Run in workerd locally: `serializeAttachment` over the limit throws, and the previous attachment stays.

@@ -102,6 +102,8 @@ Expiry, billing periods, budget hierarchies, caps on reservations in flight and 
 
 This is the contract of a feature in progress (COR-3438): the types exist and the behavior does not yet. A Durable Object keeps one hibernatable WebSocket for each client and is out of memory while nothing happens. The [event matrix](documentation/live-feed-matrix.md) says what a client sees, what is stored and what is sent in each failure case.
 
+A subscription operation returns `log.follow(feed, options)`, so one catalog operation serves both transports and its access policy covers both. The log is not a `ReplayLiveFeedBackend`: that interface answers a missed cursor with an application envelope followed by everything retained, and it cannot say reload. Over Server-Sent Events the iterable is read as it is, and `publish` wakes it after the same wait; over a hibernating socket, which keeps no iterable, the server reads the log itself.
+
 The log is the only source of what a socket is sent. An application appends inside `ctx.storage.transactionSync`, beside its own write, then calls `publish`. `publish` waits for `ctx.storage.sync()` and only then reads the log past each socket's position, sends, and records the new position, all in one synchronous turn. A rolled-back write leaves no row, so there is nothing to send. An asynchronous `ctx.storage.transaction` is not supported.
 
 ### Cursor
@@ -130,9 +132,9 @@ The socket speaks JSON-RPC 2.0. A client subscribes with the operation's name as
 
 The subscription stays live after a reload, and the events after `cursor` follow it. Over Server-Sent Events a reload is the frame `id: <cursor>`, `event: backchannel:reload`, `data: {"cursor":"<cursor>"}`. An application's event `kind` may not start with `backchannel:`. Both transports give a `SubscriptionTransport` the same `{ type: 'reload', id }`.
 
-A client checks its socket by sending exactly `{"jsonrpc":"2.0","method":"backchannel.ping"}` and receives `{"jsonrpc":"2.0","method":"backchannel.pong"}`. The object registers the pair with `setWebSocketAutoResponse`, so the runtime answers while the object hibernates.
+A client checks its socket by sending exactly `{"jsonrpc":"2.0","method":"backchannel.ping"}` and receives `{"jsonrpc":"2.0","method":"backchannel.pong"}`. The object registers the pair with `setWebSocketAutoResponse`, so the runtime answers while the object hibernates. A `/jsonrpc` session that does not hibernate answers the same frame the same way.
 
-The server closes a socket with `1008` when its session may no longer be used and with `1012` when it cannot continue the socket. A client connects again and resumes from its cursor after either.
+The server closes a socket with `1008` when its session may no longer be used and with `1012` when it cannot continue the socket. A client connects again and resumes from its cursor after either. When the session really has ended, authentication refuses the new connection on both transports; the client reports that error and stops.
 
 ### Socket attachment
 

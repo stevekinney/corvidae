@@ -240,6 +240,8 @@ export class BureauEventSource implements LiveSource<BureauEventFrame> {
       this.#flushResync();
       return;
     }
+    // Bureau reports missed events with its own gap envelope and never sends `reload`.
+    if (message.type !== 'event') return;
     const envelope = readBureauEventFrame(message.data);
     if (envelope === null) return;
     this.#lastEventId = message.id;
