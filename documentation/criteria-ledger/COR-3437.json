@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3437",
+  "branch": "steve/cor-3437-web-push",
+  "checkedAt": "b493180f0b799059019208c1cad8fa95e47243ac",
+  "briefVersion": "ecea3ee4de67",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "encryption.test.ts reproduces the RFC 8291 section 5 body byte for byte through encryptPayload; workerd.integration.test.ts does the same under workerd; send.test.ts decrypts with node:crypto and verifies the VAPID token. The salt and sender key are arguments of encryptPayload, which the package does not export."
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "workerd.integration.test.ts and retry-after.test.ts: delivered, gone on 404 and 410, retry-later on 429, 5xx and a failed request with a bounded delay, rejected for every other status, redirects never followed."
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "endpoint.test.ts and send.test.ts refuse every form in endpoint.test-support.ts before any request, and a payload of 3,994 bytes. Single-label hosts, .home.arpa and .lan are accepted: the criterion does not name them."
+    },
+    {
+      "id": "AC-4",
+      "status": "met-on-branch",
+      "evidence": "command.integration.test.ts packs and npm-installs the package, runs generate-vapid-keys, checks both encodings and that no file is written, and sends with the printed strings under Node and Bun. Publication is AC-6."
+    },
+    {
+      "id": "AC-5",
+      "status": "met-on-branch",
+      "evidence": "Focused checks and package tests exit 0; bun scripts/sprite-lane.ts --stage test:slow at b493180f0b exit 0, web-push test:slow 35 pass and test:self:slow 1384 pass, both executed there; the Sprite was destroyed."
+    }
+  ]
+}
