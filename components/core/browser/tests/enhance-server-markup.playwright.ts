@@ -181,9 +181,15 @@ const coveredCode = (page: Page) =>
     [...document.querySelectorAll('.cinder-code-block--floating-meta')].flatMap((block) => {
       const code = block.querySelector('code')!;
       const frame = block.querySelector('.cinder-code-block__viewport')!.getBoundingClientRect();
+      // The text's own boxes: an element's box can be the whole width of the block.
+      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
-      range.selectNodeContents(code);
-      const runs = [...range.getClientRects()];
+      const runs: DOMRect[] = [];
+      while (walker.nextNode()) {
+        if (!walker.currentNode.textContent?.trim()) continue;
+        range.selectNodeContents(walker.currentNode);
+        runs.push(...range.getClientRects());
+      }
       return [...block.querySelectorAll('.cinder-code-block__language, button')]
         .filter((control) => {
           const box = control.getBoundingClientRect();

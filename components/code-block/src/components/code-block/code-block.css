@@ -980,40 +980,6 @@
     );
   }
 
-  /* A language label floats beside the buttons, and no length says how wide its text is. A box that
-   * holds the same text unseen, styled as the label, does: in a wrapping block the float beside the
-   * first line, in a scrolling one a column beside the scrollport. It is there in the server's
-   * HTML, so hydration and `enhance` change nothing. */
-  .cinder-code-block--floating-meta[data-cinder-float-label]::before,
-  .cinder-code-block--floating-meta.cinder-code-block--wrap
-    .cinder-code-block__viewport[data-cinder-float-label]::before {
-    content: attr(data-cinder-float-label);
-    visibility: hidden;
-    inline-size: auto;
-    padding-inline-end: calc(var(--_cinder-code-block-float-pair-size) + var(--cinder-space-2));
-    font-size: var(--cinder-text-xs);
-    font-family: var(--cinder-font-mono);
-    letter-spacing: var(--cinder-tracking-wide);
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .cinder-code-block--floating-meta[data-cinder-float-label] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .cinder-code-block--floating-meta[data-cinder-float-label]::before {
-    grid-area: 1 / 2;
-  }
-
-  .cinder-code-block--floating-meta[data-cinder-float-label]:has(> .cinder-code-block__meta)
-    > .cinder-code-block__viewport {
-    grid-area: 1 / 1;
-    scroll-padding-inline-end: 0;
-    margin-inline-end: 0;
-  }
-
   /* The block is at least as tall as Copy's target, so the clipped root never cuts it off. */
   .cinder-code-block--floating-meta:has(> .cinder-code-block__meta) {
     min-block-size: var(--_cinder-code-block-float-target-size);
@@ -1041,6 +1007,42 @@
     float: inline-end;
     inline-size: var(--_cinder-code-block-float-reserve);
     block-size: var(--_cinder-code-block-first-line-centre);
+  }
+
+  /* A language label floats beside the buttons, and no length says how wide its text is. A box that
+   * holds the same text unseen, styled as the label, does: in a wrapping block the float beside the
+   * first line, in a scrolling one a column beside the scrollport. It is there in the server's
+   * HTML, so hydration and `enhance` change nothing. */
+  .cinder-code-block--floating-meta[data-cinder-float-label]::before,
+  .cinder-code-block--floating-meta.cinder-code-block--wrap:has(> .cinder-code-block__meta)
+    .cinder-code-block__viewport[data-cinder-float-label]::before {
+    content: attr(data-cinder-float-label);
+    visibility: hidden;
+    inline-size: auto;
+    padding-inline-end: calc(var(--_cinder-code-block-float-pair-size) + var(--cinder-space-2));
+    font-size: var(--cinder-text-xs);
+    font-family: var(--cinder-font-mono);
+    letter-spacing: var(--cinder-tracking-wide);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .cinder-code-block--floating-meta[data-cinder-float-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cinder-code-block--floating-meta[data-cinder-float-label]::before {
+    grid-area: 1 / 2;
+  }
+
+  .cinder-code-block--floating-meta[data-cinder-float-label]:not(.cinder-code-block--wrap):has(
+      > .cinder-code-block__meta
+    )
+    > .cinder-code-block__viewport {
+    grid-area: 1 / 1;
+    scroll-padding-inline-end: 0;
+    margin-inline-end: 0;
   }
 
   /* The end cue. The shared fade is a sticky pseudo-element of the scroller with a width and no
