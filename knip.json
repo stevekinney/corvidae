@@ -380,6 +380,17 @@
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!"]
     },
+    "packages/billing": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "src/bin.ts!",
+        "src/push.test-support.ts",
+        "src/workerd-fixture.ts",
+        "scripts/sandbox.ts"
+      ],
+      "project": ["src/**/*.ts!", "scripts/**/*.ts", "!src/**/*.test.ts!"]
+    },
     "packages/cryptography": {
       "entry": [
         "**/*.test.ts",

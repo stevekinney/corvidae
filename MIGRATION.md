@@ -29,6 +29,7 @@ This inventory records the consolidation boundaries and validation evidence. The
 | `/Users/stevekinney/Developer/weft/packages/weft` (operation layer, extracted) | `packages/backchannel` | `@lostgradient/weft` | `@lostgradient/backchannel` | Library |
 | New in COR-2603 | `packages/backchannel-armorer` | — | `@lostgradient/backchannel-armorer` | Library |
 | New in COR-2604 | `packages/backchannel-svelte` | — | `@lostgradient/backchannel-svelte` | Library |
+| New in COR-3562 | `packages/billing` | — | `@lostgradient/billing` | Library |
 | New in COR-3219 | `components/model-connection-picker` | — | `@lostgradient/model-connection-picker` | Browser component library |
 | `/Users/stevekinney/Developer/weft/packages/weft-ui` | `components/weft-ui` | `@lostgradient/weft-ui` | `@lostgradient/weft-ui` | Browser component library |
 | `/Users/stevekinney/Developer/cinder/packages/components` | `components/cinder` | `@lostgradient/cinder` | `@lostgradient/cinder` | Browser component library |
@@ -97,6 +98,7 @@ Arrows run from consumer to provider. Every manifest edge appears below, includi
 | `@lostgradient/mcp` | `@lostgradient/storage`, `@lostgradient/storage-postgres` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/weft` | `@lostgradient/backchannel` | `@lostgradient/typescript` |
 | `@lostgradient/web-push` | None | `@lostgradient/testing`, `@lostgradient/typescript`, `@lostgradient/workerd-testing` |
+| `@lostgradient/billing` | None | `@lostgradient/testing`, `@lostgradient/typescript`, `@lostgradient/workerd-testing` |
 | Repository root | None | `@lostgradient/chat`, `@lostgradient/cinder`, `conversationalist`, `@lostgradient/editor`, `@lostgradient/testing`, `@lostgradient/typescript` |
 
 ## Direct external dependencies
@@ -126,6 +128,7 @@ A root override consolidates SvelteKit and Express on `cookie@0.7.2`. This remov
 | `@lostgradient/skills` | `gray-matter`, `zod` |
 | `@lostgradient/testing` | `@axe-core/playwright`, `@playwright/test`, `@testing-library/svelte`, `happy-dom`, `postcss-value-parser`, `svelte`, `typescript`, `zod` |
 | `@lostgradient/backchannel` | `zod` |
+| `@lostgradient/billing` | `stripe` |
 | `@lostgradient/backchannel-armorer` | `zod` |
 | `@lostgradient/backchannel-svelte` | `@tanstack/svelte-query`, `svelte` (peers) |
 | `@lostgradient/weft` | `@msgpack/msgpack`, `@valibot/to-json-schema`, `valibot`, `zod` |
