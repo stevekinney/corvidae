@@ -506,7 +506,7 @@ The value ramps every scale-coloured chart shares, MatrixChart and Spectrogram a
 
 ## Type roles
 
-The type scale above is a ladder of sizes; a page uses five of its steps, and these aliases name them by what they are for. A page title is `--cinder-text-page-title` at `--cinder-font-semibold`, and there is one per page. A section title is `--cinder-text-section-title` at semibold. Body text is `--cinder-text-body`. Secondary text is `--cinder-text-secondary` in `--cinder-text-muted`. Code is `--cinder-text-code` in `--cinder-font-mono`. Retuning an alias moves every page that uses it.
+The type scale above is a ladder of sizes, and these roles name its steps by what they are for. There are two kinds of page: an application screen, which is scanned, and an article, which is read from top to bottom. Both draw on the one scale. Retuning a role moves every page that uses it.
 
 <!-- BEGIN GENERATED TOKEN TABLE: type-roles -->
 
@@ -520,8 +520,68 @@ The type scale above is a ladder of sizes; a page uses five of its steps, and th
 | `--cinder-text-body` | `var(--cinder-text-base)` | Body text size (14px). |
 | `--cinder-text-secondary` | `var(--cinder-text-sm)` | Secondary text size (13px); set it in the muted text color. |
 | `--cinder-text-code` | `var(--cinder-text-sm)` | Code size (13px), in the mono font stack. |
+| `--cinder-reading-body-font-size` | `var(--cinder-text-xl)` | Reading body text size (18px). |
+| `--cinder-reading-body-line-height` | `1.65` | Reading body line height. |
+| `--cinder-reading-body-font-weight` | `var(--cinder-font-normal)` | Reading body font weight. |
+| `--cinder-reading-body-letter-spacing` | `0` | Reading body letter spacing. |
+| `--cinder-reading-small-font-size` | `var(--cinder-text-md)` | Reading small text and caption size (15px). |
+| `--cinder-reading-small-line-height` | `var(--cinder-leading-normal)` | Reading small text and caption line height. |
+| `--cinder-reading-small-font-weight` | `var(--cinder-font-normal)` | Reading small text and caption font weight. |
+| `--cinder-reading-small-letter-spacing` | `0` | Reading small text and caption letter spacing. |
+| `--cinder-reading-code-font-size` | `var(--cinder-text-md)` | Reading code size (15px), in the mono font stack. |
+| `--cinder-reading-code-line-height` | `1.6` | Reading code line height. |
+| `--cinder-reading-code-font-weight` | `var(--cinder-font-normal)` | Reading code font weight. |
+| `--cinder-reading-code-letter-spacing` | `0` | Reading code letter spacing. |
+| `--cinder-reading-heading-1-font-size` | `var(--cinder-text-5xl)` | Reading heading 1 size (36px). |
+| `--cinder-reading-heading-1-line-height` | `var(--cinder-leading-tight)` | Reading heading 1 line height. |
+| `--cinder-reading-heading-1-font-weight` | `var(--cinder-font-bold)` | Reading heading 1 font weight. |
+| `--cinder-reading-heading-1-letter-spacing` | `var(--cinder-tracking-display)` | Reading heading 1 letter spacing, the display tracking (-0.02em). CSS only, because DTCG has no em unit; $value approximates it in rem at the role's size. |
+| `--cinder-reading-heading-2-font-size` | `1.75rem` | Reading heading 2 size (28px). |
+| `--cinder-reading-heading-2-line-height` | `var(--cinder-leading-heading)` | Reading heading 2 line height. |
+| `--cinder-reading-heading-2-font-weight` | `var(--cinder-font-heading)` | Reading heading 2 font weight. |
+| `--cinder-reading-heading-2-letter-spacing` | `var(--cinder-tracking-tight)` | Reading heading 2 letter spacing, the tight tracking (-0.01em). CSS only, because DTCG has no em unit; $value approximates it in rem at the role's size. |
+| `--cinder-reading-heading-3-font-size` | `1.375rem` | Reading heading 3 size (22px). |
+| `--cinder-reading-heading-3-line-height` | `var(--cinder-leading-snug)` | Reading heading 3 line height. |
+| `--cinder-reading-heading-3-font-weight` | `var(--cinder-font-heading)` | Reading heading 3 font weight. |
+| `--cinder-reading-heading-3-letter-spacing` | `var(--cinder-tracking-tight)` | Reading heading 3 letter spacing, the tight tracking (-0.01em). CSS only, because DTCG has no em unit; $value approximates it in rem at the role's size. |
+| `--cinder-reading-heading-4-font-size` | `var(--cinder-text-xl)` | Reading heading 4 size (18px). |
+| `--cinder-reading-heading-4-line-height` | `var(--cinder-leading-snug)` | Reading heading 4 line height. |
+| `--cinder-reading-heading-4-font-weight` | `var(--cinder-font-heading)` | Reading heading 4 font weight. |
+| `--cinder-reading-heading-4-letter-spacing` | `0` | Reading heading 4 letter spacing. |
+| `--cinder-reading-measure` | `52ch` | Reading measure, 52ch: about 68 letters to a line of body text. Set it on the element that carries the reading body size, because ch follows that element's font. CSS only, because DTCG has no ch unit; $value approximates it in rem. |
 
 <!-- END GENERATED TOKEN TABLE -->
+
+### Application roles
+
+| Role | Token | Use it for |
+| --- | --- | --- |
+| Page title | `--cinder-text-page-title` | The one title of a screen, at `--cinder-font-semibold`. |
+| Large page title | `--cinder-text-page-title-large` | The page title of a roomy screen, such as at the comfortable density. |
+| Display | `--cinder-text-display` | A single focal heading or figure. |
+| Heading | `--cinder-text-heading` | A heading below the page title, at `--cinder-font-heading`. |
+| Section title | `--cinder-text-section-title` | The title of a card or section, at semibold. |
+| Body | `--cinder-text-body` | The ordinary text of a screen. |
+| Secondary | `--cinder-text-secondary` | Supporting text, in `--cinder-text-muted`. |
+| Code | `--cinder-text-code` | Code and identifiers, in `--cinder-font-mono`. |
+
+### Reading roles
+
+The measure aims at about 68 letters on a full line of body text. It is `52ch`, not `68ch`, because `ch` is the width of a zero, which is wider than the average letter of running prose, so `68ch` holds about 86 to 95 letters. The count depends on the reader's system font: at the 18px body size, full lines at `52ch` averaged 72 characters in San Francisco and 65 in Roboto.
+
+Each reading role has four tokens, named `--cinder-reading-<role>-font-size`, `-line-height`, `-font-weight` and `-letter-spacing`; use all four together. Set `max-inline-size: var(--cinder-reading-measure)` and the body role on the element that holds the article, because the measure is in `ch` and follows that element's font.
+
+| Role | `<role>` | Use it for |
+| --- | --- | --- |
+| Body | `body` | The paragraphs and lists of an article. |
+| Small and caption | `small` | Captions, footnotes, bylines and asides, usually in `--cinder-text-muted`. |
+| Code | `code` | Code samples and inline code, in `--cinder-font-mono`. |
+| Heading 1 | `heading-1` | The article's title. |
+| Heading 2 | `heading-2` | A part of the article. |
+| Heading 3 | `heading-3` | A section inside a part. |
+| Heading 4 | `heading-4` | The deepest heading, at the body size and told apart by weight. |
+
+Use application roles for anything a person operates, and reading roles only for long prose. They do not restyle rendered Markdown, and `--cinder-content-width-prose` and `--cinder-content-width-reading` keep their own uses.
 
 ## Density
 
