@@ -69,12 +69,12 @@ test('a tinted selection draws no bar, and keeps a system-color border under for
   const fill = (indicator: string) =>
     row(indicator).evaluate((element) => getComputedStyle(element).backgroundColor);
 
-  expect((await paint('bar', '::before')).content).toBe('""');
-  expect((await paint('tint', '::before')).content).toBe('none');
+  await expect(paint('bar', '::before')).resolves.toMatchObject({ content: '""' });
+  await expect(paint('tint', '::before')).resolves.toMatchObject({ content: 'none' });
   expect(await fill('tint')).toBe(await fill('bar'));
   await expect(row('tint').getByRole('button')).toHaveAttribute('aria-current', 'true');
 
   await page.emulateMedia({ forcedColors: 'active' });
   expect(await paint('tint', '::after')).toEqual({ content: '""', border: '2px' });
-  expect((await paint('bar', '::after')).content).toBe('none');
+  await expect(paint('bar', '::after')).resolves.toMatchObject({ content: 'none' });
 });
