@@ -328,7 +328,7 @@ describe('an account that fails in refreshStale', () => {
     await expectOneAttempt(shop, 'ada');
   });
 
-  test('takes an unreadable account another call moved, on the last try, for moved', async () => {
+  test('reports no lost write when another call moved the key on the last try', async () => {
     const shop = await buyers('ada');
     await shop.put(shop.keys.account('ada'), 'not a record');
     const [visited] = await shop.attemptKeys();
@@ -374,6 +374,26 @@ describe('an account that fails in refreshStale', () => {
       more: false,
     });
     expect(await shop.attemptKeys()).toEqual([attemptKey(shop, now, 'ada')]);
+  });
+
+  test('keeps another key of an unreadable record when the one it visited is taken', async () => {
+    const shop = await buyers('ada');
+    await shop.put(shop.keys.account('ada'), 'not a record');
+    const [newer] = await shop.attemptKeys();
+    const older = attemptKey(shop, START - HOUR, 'ada');
+    await shop.put(older, { version: 1, account: 'ada' });
+    // Another call drops the older key as its spare, just as this one comes to move it.
+    const storage: Shop['storage'] = {
+      ...writing(shop, (conditions, operations) =>
+        shop.storage.conditionalBatch!(conditions, operations),
+      ),
+      get: async (key) => {
+        if (key === older) await shop.storage.delete(key);
+        return shop.storage.get(key);
+      },
+    };
+    await shop.connect({ storage }).billing.refreshStale({ limit: 10 });
+    expect(await shop.attemptKeys()).toEqual([newer!]);
   });
 
   test('keeps one key of an unreadable record when two calls overlap, and `more` ends', async () => {

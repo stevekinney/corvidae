@@ -19,12 +19,13 @@ export interface RefreshStaleResult {
 }
 
 /**
- * Puts an account that failed behind the others, and says whether it did. A record that cannot be
- * read is left as it is, and only its key moves.
+ * Puts an account that failed behind the others, and says whether this call did. A record that
+ * cannot be read is left as it is, and only its key moves.
  *
  * Only that move needs the visited key to be there still, because the record cannot say which key
- * is current. A key that is gone was moved by another call, which counts as moved here: a second
- * key would follow the record for good. A write that saves a record never needs the old key.
+ * is current. A key that is gone was taken by another call, so there is nothing to retry or report.
+ * It does not count as moved by this one: that call may have dropped it as spare, and dropping the
+ * account's other key here would leave none. A write that saves a record never needs the old key.
  */
 async function moveToBack(
   context: BillingContext,
@@ -42,7 +43,7 @@ async function moveToBack(
     const conditions = [{ key: account, expectedValue: bytes }];
     if (record === undefined) {
       const held = await storage.get(visited);
-      if (held === null) return true;
+      if (held === null) return false;
       conditions.push({ key: visited, expectedValue: held });
     }
     const at = now();
@@ -63,8 +64,8 @@ async function moveToBack(
       operations.push({ type: 'put', key: account, value });
     }
     if (await write(conditions, operations)) return true;
-    // Lost to the call that moved the key: nothing to retry, and nothing to report.
-    if (record === undefined && (await storage.get(visited)) === null) return true;
+    // Lost to the call that took the key: nothing to retry, and nothing to report.
+    if (record === undefined && (await storage.get(visited)) === null) return false;
   }
   store.conflict(accountId);
   return false;
