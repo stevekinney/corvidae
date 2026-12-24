@@ -1,0 +1,129 @@
+{
+  "issue": "COR-3563_COR-3573",
+  "branch": "steve/cor-3563-billing-facts",
+  "checkedAt": "99b61ef325dc8c0d25453adb7c349338c481ae09",
+  "briefVersion": "5b6d1190dee0",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3563 AC1",
+      "status": "met-on-branch",
+      "evidence": "billing.test.ts describe 'createBilling'; src/catalog.ts is unchanged."
+    },
+    {
+      "id": "COR-3563 AC2",
+      "status": "met-on-branch",
+      "evidence": "billing.test.ts describe 'refresh': makes no request with no customer, reads every page, keeps only completed sessions, reads each dispute and unpaid first invoice, saves in one write."
+    },
+    {
+      "id": "COR-3563 AC3",
+      "status": "met-on-branch",
+      "evidence": "billing.test.ts 'types `has` from the catalog and rejects any other name', 'has and summary read storage only', 'gives an existing buyer a feature added to a product, with no new request', 'gives it again when a removed product is put back'."
+    },
+    {
+      "id": "COR-3563 AC4",
+      "status": "met-on-branch",
+      "evidence": "summary.test.ts 'a subscription: <row>' table and the plan tests."
+    },
+    {
+      "id": "COR-3563 AC5",
+      "status": "met-on-branch",
+      "evidence": "summary.test.ts 'features come from every subscription that gives them', 'after buying again'; billing.test.ts 'buying again after cancelling', 'two live at once'."
+    },
+    {
+      "id": "COR-3563 AC6",
+      "status": "met-on-branch",
+      "evidence": "summary.test.ts 'a one-time purchase: <row>' table and 'a subscription payment is never a purchase'."
+    },
+    {
+      "id": "COR-3563 AC7",
+      "status": "met-on-branch",
+      "evidence": "billing.contract.test-support.ts over memory (billing.concurrency.test.ts): 'two refresh calls for one account', 'two ensureCustomer calls for one account', 'refresh held while ensureCustomer replaces a deleted customer', 'ensureCustomer replacing a deleted customer held during a refresh', 'refresh held while grant gives a feature', 'refresh held while removeGrant takes one away', 'a write that keeps losing gives up after five tries'."
+    },
+    {
+      "id": "COR-3563 AC8",
+      "status": "met-on-branch",
+      "evidence": "customers.test.ts, one test per row, plus reading the email before the first await."
+    },
+    {
+      "id": "COR-3563 AC9",
+      "status": "met-on-branch",
+      "evidence": "billing.test.ts 'leaves the last facts in place when any request fails'."
+    },
+    {
+      "id": "COR-3563 AC10",
+      "status": "met-on-branch",
+      "evidence": "billing.test.ts describe 'malformed input', one test per row."
+    },
+    {
+      "id": "COR-3563 AC11",
+      "status": "met-on-branch",
+      "evidence": "billing.test.ts describe 'a deleted customer'; customers.test.ts 'finds the account from a customer, deleted or new'."
+    },
+    {
+      "id": "COR-3563 AC12",
+      "status": "met-on-branch",
+      "evidence": "billing.test.ts describe 'stored records': 'are exactly those of the contract', 'of two applications, and of test and live, are never seen by each other'."
+    },
+    {
+      "id": "COR-3563 AC13",
+      "status": "met-on-branch",
+      "evidence": "billing.test.ts describe 'onError'."
+    },
+    {
+      "id": "COR-3563 AC14",
+      "status": "met-on-branch",
+      "evidence": "testing-accounts.test.ts, one test per action, including paging and refused parameters."
+    },
+    {
+      "id": "COR-3573 AC1",
+      "status": "met-on-branch",
+      "evidence": "grants.test.ts 'gives its feature until it expires', 'works for an account with no customer', 'is never removed by a refresh, a refund, a cancellation or a deletion'; describe 'removeGrant'."
+    },
+    {
+      "id": "COR-3573 AC2",
+      "status": "met-on-branch",
+      "evidence": "grants.test.ts 'refuses <case> before any read or write' table."
+    },
+    {
+      "id": "COR-3573 AC3",
+      "status": "met-on-branch",
+      "evidence": "stale.test.ts 'refreshes the accounts tried longest ago, and says whether more remain', 'alone corrects access when every webhook was missed'."
+    },
+    {
+      "id": "COR-3573 AC4",
+      "status": "met-on-branch",
+      "evidence": "stale.test.ts describes 'an account that fails in refreshStale' and 'an attempt key that no account answers to'."
+    },
+    {
+      "id": "COR-3573 AC5",
+      "status": "met-on-branch",
+      "evidence": "purchase-hook.test.ts 'is told once of each paid session', 'is not told of a renewal or a plan switch', 'waits for a slow payment', 'is told of a price the catalog has since dropped'."
+    },
+    {
+      "id": "COR-3573 AC6",
+      "status": "met-on-branch",
+      "evidence": "purchase-hook.test.ts 'has to run is saved with the payment', 'that throws is tried once by each later refresh', 'added later is not told of purchases already saved'."
+    },
+    {
+      "id": "COR-3573 AC7",
+      "status": "met-on-branch",
+      "evidence": "billing.contract.test-support.ts overlaps: refresh with refreshStale both ways, refresh with grant and removeGrant both ways, grant with removeGrant both ways, two grants, two refreshes seeing a waiting purchase."
+    },
+    {
+      "id": "COR-3573 AC8",
+      "status": "met-on-branch",
+      "evidence": "billing.integration.test.ts: the shared set on SQLite, D1 in workerd and Postgres, passed on the author's machine at 99b61ef325's tree. Hosted run not done."
+    },
+    {
+      "id": "COR-3573 AC9",
+      "status": "met-on-branch",
+      "evidence": "scripts/sandbox-billing.ts and sandbox.test.ts against a fake of Stripe. NOT run against Stripe: the coordinator runs test:sandbox with a test key and records the commit and exit code."
+    },
+    {
+      "id": "COR-3573 AC10",
+      "status": "met-on-branch",
+      "evidence": "release.integration.test.ts; a local pack of billing and Storage passed verify-agent-library-release.ts. The GitHub workflow itself was not run."
+    }
+  ]
+}
