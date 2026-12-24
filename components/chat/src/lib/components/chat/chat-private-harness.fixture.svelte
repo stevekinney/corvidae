@@ -137,6 +137,8 @@
   // has started — so an already-dequeued timer can't write into a fresh stream.
   let activeOperation = 0;
   let holdNextFirstStreamToken = false;
+  // Sends the first chunk of a held reply. A held reply waits for the test, never for a timer.
+  let sendHeldFirstToken: (() => void) | undefined;
   // Test hook: keep a streamed reply open after its last chunk, so the Stop
   // affordance lasts until the test stops it instead of until a timer fires.
   let holdStreamOpen = false;
@@ -271,21 +273,16 @@
     if (streamMechanism === 'imperative') {
       chat?.beginStreaming(messageId);
     }
-    // Deterministic cadence: a fixed number of chunks at a fixed delay so an
-    // intermediate partial state is reliably observable before completion. A
-    // one-shot test hook can hold the first chunk long enough to observe the
-    // post-beginStreaming, pre-first-token presentation state.
+    // A fixed number of chunks at a fixed delay. A test that asserts on a
+    // streaming reply holds it: a one-shot hook keeps the first chunk back until
+    // released, and `holdStreamOpen` keeps the reply open after its last chunk.
     const chunks = splitIntoChunks(trimmed, 5);
     if (holdNextFirstStreamToken) {
-      later(() => releaseFirstStreamToken(chunks, activeOperation), 600);
+      holdNextFirstStreamToken = false;
+      sendHeldFirstToken = () => streamChunk(chunks, 0, operation);
     } else {
-      streamChunk(chunks, 0, activeOperation);
+      streamChunk(chunks, 0, operation);
     }
-  }
-
-  function releaseFirstStreamToken(chunks: string[], operation: number): void {
-    holdNextFirstStreamToken = false;
-    streamChunk(chunks, 0, operation);
   }
 
   function streamChunk(chunks: string[], index: number, operation: number): void {
@@ -617,6 +614,7 @@
     corvidaeChatHarnessSetCustomMessageSnippets?: (enabled: boolean) => void;
     corvidaeChatHarnessUseAdapter?: () => void;
     corvidaeChatHarnessHoldNextFirstStreamToken?: () => void;
+    corvidaeChatHarnessReleaseFirstStreamToken?: () => void;
     corvidaeChatHarnessHoldStreamOpen?: (held: boolean) => void;
     corvidaeChatHarnessPushTypingSnapshot?: (participants: TypingParticipant[]) => void;
     corvidaeChatHarnessSetDirectTypingParticipants?: (
@@ -924,6 +922,10 @@
     harnessWindow.corvidaeChatHarnessHoldNextFirstStreamToken = () => {
       holdNextFirstStreamToken = true;
     };
+    harnessWindow.corvidaeChatHarnessReleaseFirstStreamToken = () => {
+      sendHeldFirstToken?.();
+      sendHeldFirstToken = undefined;
+    };
     harnessWindow.corvidaeChatHarnessHoldStreamOpen = (held) => {
       holdStreamOpen = held;
     };
@@ -943,6 +945,7 @@
       delete harnessWindow.corvidaeChatHarnessSetCustomMessageSnippets;
       delete harnessWindow.corvidaeChatHarnessUseAdapter;
       delete harnessWindow.corvidaeChatHarnessHoldNextFirstStreamToken;
+      delete harnessWindow.corvidaeChatHarnessReleaseFirstStreamToken;
       delete harnessWindow.corvidaeChatHarnessHoldStreamOpen;
       delete harnessWindow.corvidaeChatHarnessPushTypingSnapshot;
       delete harnessWindow.corvidaeChatHarnessSetDirectTypingParticipants;
