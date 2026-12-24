@@ -59,6 +59,35 @@
       ],
     },
   ];
+  const clock = (id: string, start: string, end: string, status: 'succeeded' | 'failed') => ({
+    id,
+    label: id,
+    start: `2026-11-01T${start}Z`,
+    end: `2026-11-01T${end}Z`,
+    status,
+  });
+  // New York's clocks show 1:00 to 2:00 twice on this night.
+  const repeated: GanttRow[] = [
+    {
+      id: 'backup',
+      label: 'Backup',
+      bars: [clock('first-pass', '05:05', '05:50', 'succeeded')],
+    },
+    {
+      id: 'report',
+      label: 'Report',
+      bars: [clock('second-pass', '06:10', '06:55', 'succeeded')],
+    },
+    // Ten seconds and no time at all: a failed instant beside bars with room for its icon.
+    {
+      id: 'alerts',
+      label: 'Alerts',
+      bars: [
+        clock('page', '05:20', '05:20', 'failed'),
+        clock('retry', '06:30:00', '06:30:10', 'failed'),
+      ],
+    },
+  ];
 </script>
 
 <div class="gantt-states">
@@ -72,6 +101,28 @@
       scale="time"
       timeZone="America/New_York"
       xAxis={{ label: 'New York time' }}
+    />
+  </div>
+  <div data-testid="repeated-hour">
+    <GanttChart
+      label="The repeated hour"
+      rows={repeated}
+      scale="time"
+      timeZone="America/New_York"
+    />
+  </div>
+  <!-- Ticks with seconds: the longest labels that cannot break. -->
+  <div data-testid="seconds">
+    <GanttChart
+      label="Seconds"
+      rows={[
+        {
+          id: 'probe',
+          label: 'Probe',
+          bars: [clock('request', '17:00:05', '17:00:45', 'succeeded')],
+        },
+      ]}
+      scale="time"
     />
   </div>
   <div data-testid="loading">

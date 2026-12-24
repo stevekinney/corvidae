@@ -12,6 +12,7 @@
     GANTT_STATUS_LABELS,
     type GanttPlacedBar,
   } from '../../_internal/chart/gantt-model.ts';
+  import { iconsBeside, ticksThatFit } from '../../_internal/chart/gantt-layout.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
@@ -117,7 +118,34 @@
     });
   });
 
-  /** The ticks a narrow chart leaves out: all but the ends, and the middle one when there is one. */
+  // Once the script runs, what fits is measured. Before that, the rule below stands in.
+  let layout = $state.raw<{ ticks: Set<number>; icons: Map<string, 'before' | 'after'> }>();
+
+  $effect(() => {
+    void interaction.measuredWidth;
+    const plot = plotElement;
+    const { rows: laidOut } = model;
+    if (!mounted || loading || !plot) {
+      layout = undefined;
+      return;
+    }
+    let current = true;
+    const measure = (): void => {
+      if (!current) return;
+      const labels = plot.querySelectorAll('.cinder-gantt-chart__tick > span');
+      const track = plot.querySelector('.cinder-gantt-chart__track');
+      layout = {
+        ticks: ticksThatFit([...labels].map((span) => span.getBoundingClientRect())),
+        icons: iconsBeside(laidOut, track?.getBoundingClientRect().width ?? 0),
+      };
+    };
+    measure();
+    // A web font that arrives later changes how wide the labels are.
+    void document.fonts?.ready.then(measure);
+    return () => (current = false);
+  });
+
+  /** The ticks a narrow chart leaves out before it is measured: all but the ends and the middle. */
   function minor(index: number): boolean {
     const last = model.ticks.length - 1;
     return index !== 0 && index !== last && index * 2 !== last;
@@ -138,6 +166,7 @@
     data-cinder-lane={item.lane}
     data-cinder-instant={item.size === 0 ? '' : undefined}
     data-cinder-target-id={item.targetId}
+    data-cinder-icon={layout?.icons.get(item.targetId)}
     style:--_cinder-gantt-start="{item.start}%"
     style:--_cinder-gantt-size="{item.size}%"
     style:--_cinder-gantt-lane={item.lane}
@@ -197,7 +226,8 @@
             {#each model.ticks as tick, index (tick.value)}
               <span
                 class="cinder-gantt-chart__grid-line"
-                data-cinder-minor={minor(index) ? '' : undefined}
+                data-cinder-minor={!mounted && minor(index) ? '' : undefined}
+                data-cinder-hidden={layout && !layout.ticks.has(index) ? '' : undefined}
                 style:--_cinder-gantt-start="{tick.position}%"
                 aria-hidden="true"
               ></span>
@@ -219,7 +249,8 @@
               <span
                 class="cinder-gantt-chart__tick"
                 data-cinder-edge={index === 0 ? 'start' : index === last ? 'end' : undefined}
-                data-cinder-minor={minor(index) ? '' : undefined}
+                data-cinder-minor={!mounted && minor(index) ? '' : undefined}
+                data-cinder-hidden={layout && !layout.ticks.has(index) ? '' : undefined}
                 style:--_cinder-gantt-start="{tick.position}%"
                 ><span><bdi>{tick.label}</bdi></span></span
               >

@@ -1,7 +1,8 @@
 /**
  * The time axis of a Gantt chart: ticks and text for elapsed milliseconds, and for instants read
- * in a named time zone. Calendar boundaries come from the zone's wall clock through `Intl`, never
- * from adding 24 hours, so a day that a daylight saving change shortens or lengthens stays a day.
+ * in a named time zone. Days and longer come from the zone's wall clock through `Intl`, never from
+ * adding 24 hours, so a day that a daylight saving change shortens or lengthens stays a day.
+ * Shorter steps are real time apart, so an hour the clocks repeat has ticks on both passes.
  */
 
 const SECOND = 1_000;
@@ -131,8 +132,10 @@ const TIME_STEPS: TimeStep[] = [
   })),
 ];
 
+type CalendarStep = Exclude<TimeStep, { unit: 'clock' }>;
+
 /** Wall times at `step`, from the boundary at or before `wall` onwards. */
-function wallBoundaries(wall: number, step: TimeStep): (index: number) => number {
+function wallBoundaries(wall: number, step: CalendarStep): (index: number) => number {
   if (step.unit === 'month') {
     const date = new Date(wall);
     const months = date.getUTCFullYear() * 12 + date.getUTCMonth();
@@ -143,11 +146,29 @@ function wallBoundaries(wall: number, step: TimeStep): (index: number) => number
       return boundary.getTime();
     };
   }
-  const size = step.unit === 'day' ? step.size * DAY : step.size;
+  const size = step.size * DAY;
   // Weeks start on Monday; 5 January 1970 was one.
-  const origin = step.unit === 'day' && step.size % 7 === 0 ? 4 * DAY : 0;
+  const origin = step.size % 7 === 0 ? 4 * DAY : 0;
   const first = Math.floor((wall - origin) / size) * size + origin;
   return (index) => first + index * size;
+}
+
+/**
+ * Ticks a fixed stretch of real time apart, round on the zone's clock as it reads at `start`. After
+ * a change the same stretch continues, so six-hour ticks from midnight read 7:00 once the clocks
+ * spring forward. Walking the wall clock instead would leave a repeated hour with no ticks.
+ */
+function clockTicks(
+  clock: ReturnType<typeof createZoneClock>,
+  start: number,
+  end: number,
+  size: number,
+): number[] | undefined {
+  const offset = clock.toWall(start) - start;
+  const first = Math.floor((start + offset) / size) * size - offset;
+  const count = Math.max(1, Math.ceil((end - first) / size)) + 1;
+  if (count > MAXIMUM_TICKS) return undefined;
+  return Array.from({ length: count }, (_, index) => first + index * size);
 }
 
 /** The ticks that cover `start` to `end` at `step`, or `undefined` when there are too many. */
@@ -157,19 +178,15 @@ function ticksAt(
   end: number,
   step: TimeStep,
 ): number[] | undefined {
-  const approximate =
-    step.unit === 'clock' ? step.size : step.size * (step.unit === 'day' ? DAY : 30 * DAY);
+  if (step.unit === 'clock') return clockTicks(clock, start, end, step.size);
+  const approximate = step.size * (step.unit === 'day' ? DAY : 30 * DAY);
   if ((end - start) / approximate > MAXIMUM_TICKS) return undefined;
   const wallAt = wallBoundaries(clock.toWall(start), step);
   const ticks: number[] = [];
-  for (let index = 0, asked = 0; asked < MAXIMUM_TICKS * 3; index++, asked++) {
+  for (let index = 0; index < MAXIMUM_TICKS * 3; index++) {
     const instant = clock.fromWall(wallAt(index));
-    if (instant === ticks.at(-1)) {
-      // Every skipped boundary is this same instant, so go on from the first one past the change.
-      const past = (clock.toWall(instant) - wallAt(0)) / (wallAt(1) - wallAt(0));
-      index = Math.max(index, Math.ceil(past) - 1);
-      continue;
-    }
+    // Two days a change skips are the same instant.
+    if (instant === ticks.at(-1)) continue;
     if (instant <= start) ticks.length = 0;
     ticks.push(instant);
     if (instant >= end && ticks.length > 1) {
@@ -225,14 +242,19 @@ export function createTimeAxis(
   const maximum = ticks.at(-1)!;
   const dayOf = (instant: number): number => Math.floor(clock.toWall(instant) / DAY);
   const yearOf = (instant: number): number => new Date(clock.toWall(instant)).getUTCFullYear();
-  const tickFormat = new Intl.DateTimeFormat(locale, {
+  const tickOptions: Intl.DateTimeFormatOptions = {
     timeZone,
     ...tickFormatOptions(
       step,
       dayOf(minimum) !== dayOf(maximum),
       yearOf(minimum) !== yearOf(maximum),
     ),
-  });
+  };
+  const tickFormat = new Intl.DateTimeFormat(locale, tickOptions);
+  const zonedFormat = new Intl.DateTimeFormat(locale, { ...tickOptions, timeZoneName: 'short' });
+  const labels = ticks.map((value) => tickFormat.format(value));
+  const seen = new Map<string, number>();
+  for (const label of labels) seen.set(label, (seen.get(label) ?? 0) + 1);
   // The zone's short name keeps the two 1:30s of a day with a repeated hour apart.
   const valueFormat = new Intl.DateTimeFormat(locale, {
     timeZone,
@@ -248,11 +270,12 @@ export function createTimeAxis(
   return {
     minimum,
     maximum,
-    ticks: ticks.map((value) => ({
-      value,
+    ticks: ticks.map((value, index) => {
+      // A repeated hour reads the same twice, so both passes name the zone they are in.
+      const label = seen.get(labels[index]!)! > 1 ? zonedFormat.format(value) : labels[index]!;
       // A wrapped label breaks after the date, never between a time and its AM or PM.
-      label: tickFormat.format(value).replace(/ (?=[AP]M$)/, '\u00a0'),
-    })),
+      return { value, label: label.replace(/ (?=[AP]M\b)/, '\u00a0') };
+    }),
     formatValue: (value) => valueFormat.format(value),
   };
 }

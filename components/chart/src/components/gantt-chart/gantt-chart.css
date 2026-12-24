@@ -158,6 +158,22 @@
     }
   }
 
+  /* A bar too narrow for its icon shows it alongside, where its lane has room. */
+  .cinder-gantt-chart__bar[data-cinder-icon] .cinder-gantt-chart__bar-icon {
+    display: flex;
+    position: absolute;
+    inset-block: 0;
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-gantt-chart__bar[data-cinder-icon='after'] .cinder-gantt-chart__bar-icon {
+    inset-inline-start: calc(100% + 2px);
+  }
+
+  .cinder-gantt-chart__bar[data-cinder-icon='before'] .cinder-gantt-chart__bar-icon {
+    inset-inline-end: calc(100% + 2px);
+  }
+
   .cinder-gantt-chart .cinder-gantt-chart__icon {
     flex: none;
     inline-size: 0.875rem;
@@ -203,7 +219,10 @@
   .cinder-gantt-chart__tick > span {
     flex: none;
     inline-size: max-content;
-    max-inline-size: 5.5rem;
+    /* Narrow enough that a date and a time take a line each, so more labels fit side by side. */
+    max-inline-size: 4rem;
+    /* A time with seconds cannot break, and its box must still cover it to be measured. */
+    min-inline-size: min-content;
     text-align: center;
   }
 
@@ -221,6 +240,15 @@
     display: none;
   }
 
+  /* A label that would collide with its neighbor. It keeps its box, so it can be measured again. */
+  .cinder-gantt-chart__tick[data-cinder-hidden] {
+    visibility: hidden;
+  }
+
+  .cinder-gantt-chart__grid-line[data-cinder-hidden] {
+    display: none;
+  }
+
   .cinder-gantt-chart__axis-title {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
@@ -230,6 +258,10 @@
   @container cinder-gantt-chart (min-width: 640px) {
     .cinder-gantt-chart__row {
       grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    }
+
+    .cinder-gantt-chart__tick > span {
+      max-inline-size: 5.5rem;
     }
 
     .cinder-gantt-chart__tick[data-cinder-minor] {
@@ -272,6 +304,11 @@
 
     .cinder-gantt-chart__bar[data-cinder-status='skipped'][data-cinder-instant] {
       border: var(--cinder-border-width) dotted CanvasText;
+    }
+
+    /* An icon beside its bar is on the page, not on the bar's fill. */
+    .cinder-gantt-chart__bar[data-cinder-icon] .cinder-gantt-chart__bar-icon {
+      color: CanvasText;
     }
 
     /* Lighter than a bar's edge, so the two are told apart. Opacity does it in any palette,

@@ -142,7 +142,14 @@ async function expectTicksApart(page: Page): Promise<void> {
   for (const axis of await page.locator('.cinder-gantt-chart__ticks').all()) {
     const boxes = await axis.locator('.cinder-gantt-chart__tick > span').evaluateAll((nodes) =>
       nodes
-        .map((node) => node.getBoundingClientRect())
+        // A label hidden for want of room keeps its box.
+        .filter((node) => getComputedStyle(node).visibility !== 'hidden')
+        // The text's own boxes, so a label that spills out of its element is seen.
+        .map((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect();
+        })
         .filter((box) => box.width > 0)
         .map(({ left, right }) => ({ left, right }))
         // Right to left the ticks run the other way, so take them in screen order.
@@ -195,7 +202,8 @@ for (const chart of CHARTS) {
         );
         expect(overflow).toBeLessThanOrEqual(0);
         await capture(page, `${chart.component}-default-${state}`);
-        const others = chart.component === 'dot-plot' ? ['limits', 'crowded'] : [];
+        const others =
+          chart.component === 'dot-plot' ? ['limits', 'crowded'] : ['repeated-hour', 'seconds'];
         for (const name of ['long', 'empty', 'loading', ...others]) {
           await capture(page.getByTestId(name), `${chart.component}-${name}-${state}`);
         }
@@ -226,6 +234,15 @@ for (const chart of CHARTS) {
         await page.mouse.move(0, 0);
         await page.emulateMedia({ colorScheme: theme, forcedColors: 'active' });
         await capture(page, `${chart.component}-forced-colors-${state}`);
+        const focused =
+          chart.component === 'dot-plot'
+            ? page.getByRole('img', { name: 'Observed, Above, 38, above the axis' })
+            : page.getByRole('img', { name: /^page, Alerts/ });
+        await focused.focus();
+        await expect(page.getByRole('tooltip')).toBeVisible();
+        await capture(page, `${chart.component}-forced-colors-focused-${state}`, {
+          fullPage: false,
+        });
       });
     }
   }
@@ -239,25 +256,68 @@ for (const chart of CHARTS) {
   });
 }
 
-test('a Gantt bar draws its icon from 20 pixels and never less than 2 pixels', async ({ page }) => {
+test('a Gantt bar holds its icon from 20 pixels, or has it alongside, clear of others', async ({
+  page,
+}) => {
   await openHydrated(page, CHARTS[1], 320, 'light');
-  const bars = await page
-    .getByTestId('pipeline')
-    .locator('.cinder-gantt-chart__bar')
-    .evaluateAll((nodes) =>
-      nodes.map((node) => ({
-        name: node.getAttribute('aria-label'),
-        width: node.getBoundingClientRect().width,
-        icon: (node.querySelector('svg')?.getBoundingClientRect().width ?? 0) > 0,
-      })),
-    );
+  const bars = await page.locator('.cinder-gantt-chart__bar').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      const icon = node.querySelector('svg')!.getBoundingClientRect();
+      const track = node.parentElement!.getBoundingClientRect();
+      // The other bars of this one's lane that the icon would cover.
+      const covers = [...node.parentElement!.querySelectorAll('.cinder-gantt-chart__bar')].filter(
+        (other) => {
+          if (other === node) return false;
+          const at = other.getBoundingClientRect();
+          return at.top === box.top && icon.left < at.right && at.left < icon.right;
+        },
+      ).length;
+      return {
+        name: node.getAttribute('aria-label')!,
+        width: box.width,
+        icon: icon.width > 0,
+        beside: node.hasAttribute('data-cinder-icon'),
+        inside: icon.width === 0 || (icon.left >= track.left - 1 && icon.right <= track.right + 1),
+        covers,
+        // Beside its bar an icon is on the page, so it takes the page's text color.
+        color: getComputedStyle(node.querySelector('svg')!).color,
+        ink: getComputedStyle(node.closest('figure')!).color,
+      };
+    }),
+  );
   for (const bar of bars) {
-    expect(bar.width, bar.name!).toBeGreaterThanOrEqual(2);
-    expect(bar.icon, JSON.stringify(bar)).toBe(bar.width >= 20);
+    expect(bar.width, bar.name).toBeGreaterThanOrEqual(2);
+    expect(bar.icon, JSON.stringify(bar)).toBe(bar.width >= 20 || bar.beside);
+    if (bar.beside) {
+      expect(bar.width, bar.name).toBeLessThan(20);
+      expect(bar.color, JSON.stringify(bar)).toBe(bar.ink);
+    }
+    expect(bar.covers, JSON.stringify(bar)).toBe(0);
+    expect(bar.inside, JSON.stringify(bar)).toBe(true);
   }
-  expect(bars.some((bar) => bar.icon)).toBe(true);
-  expect(bars.some((bar) => !bar.icon)).toBe(true);
+  expect(bars.find((bar) => bar.name.startsWith('page,'))!.beside).toBe(true);
 });
+
+for (const width of [320, 375, 1280]) {
+  test(`Gantt hides a tick label at ${width} only where it would collide`, async ({ page }) => {
+    await openHydrated(page, CHARTS[1], width, 'light');
+    await expectTicksApart(page);
+    for (const axis of await page.locator('.cinder-gantt-chart__ticks').all()) {
+      const spans = await axis.locator('.cinder-gantt-chart__tick > span').evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { left, right } = node.getBoundingClientRect();
+          return { left, right, hidden: getComputedStyle(node).visibility === 'hidden' };
+        }),
+      );
+      const collide = spans.some((span, index) => {
+        const next = spans[index + 1];
+        return next !== undefined && span.right + 4 > next.left;
+      });
+      expect(spans.some((span) => span.hidden)).toBe(collide);
+    }
+  });
+}
 
 for (const chart of CHARTS) {
   for (const width of OTHER_WIDTHS) {

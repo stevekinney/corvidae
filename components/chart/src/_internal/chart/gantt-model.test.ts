@@ -255,9 +255,14 @@ describe('the time axis around clock changes', () => {
           const positions = model.ticks.map((tick) => tick.position);
           const ordered = positions.every((at, index) => index === 0 || at > positions[index - 1]!);
           const unique = new Set(model.ticks.map((tick) => tick.label)).size === positions.length;
-          if (item!.start >= 0 && item!.start + item!.size <= 100 + 1e-9 && ordered && unique) {
-            continue;
-          }
+          const spaced = evenlySpaced(
+            model.ticks.map((tick) => tick.value),
+            start,
+            // Bars at one instant are given a minute of axis.
+            start + (duration || MINUTES),
+          );
+          const onAxis = item!.start >= 0 && item!.start + item!.size <= 100 + 1e-9;
+          if (onAxis && ordered && unique && spaced) continue;
           broken.push(
             `${new Date(start).toISOString()} +${duration / MINUTES}min: ${item!.start.toFixed(1)}% ${model.ticks.map((tick) => tick.label).join(' | ')}`,
           );
@@ -265,5 +270,78 @@ describe('the time axis around clock changes', () => {
       }
     }
     expect(broken.slice(0, 5)).toEqual([]);
+  });
+
+  /**
+   * Ticks less than a day apart are all one step apart in real time, and the axis is less than one
+   * step wider than the bars at each end. Longer steps follow the calendar.
+   */
+  function evenlySpaced(ticks: number[], start: number, end: number): boolean {
+    const step = ticks[1]! - ticks[0]!;
+    if (step > 12 * HOUR) return true;
+    return (
+      ticks.every((value, index) => index === 0 || value === ticks[index - 1]! + step) &&
+      ticks[0]! > start - step &&
+      ticks.at(-1)! < end + step
+    );
+  }
+
+  const spanOf = (timeZone: string, start: string, end: string) => {
+    const model = time(timeZone, bar('a', start, end));
+    return { model, bar: model.bars[0]!, labels: model.ticks.map((tick) => tick.label) };
+  };
+  const plain = (labels: string[]) => labels.map((label) => label.replace(/\s/g, ' '));
+
+  test('ticks through the second 1:00 hour', () => {
+    const inside = spanOf('America/New_York', '2026-11-01T06:10Z', '2026-11-01T06:55Z');
+    expect(plain(inside.labels)).toEqual(['1:00 AM', '1:15 AM', '1:30 AM', '1:45 AM', '2:00 AM']);
+    expect(inside.bar.size).toBeCloseTo(75, 5);
+    const short = spanOf('America/New_York', '2026-11-01T06:10:00Z', '2026-11-01T06:10:10Z');
+    expect(short.bar.size).toBeGreaterThan(50);
+  });
+
+  test.each([
+    ['America/New_York', '2026-11-01T05:00Z', '2026-11-01T07:00Z'],
+    // A half-hour change.
+    ['Australia/Lord_Howe', '2026-04-04T14:00Z', '2026-04-04T16:00Z'],
+    // A change at midnight, so the repeated hour is 11 PM.
+    ['America/Santiago', '2026-04-05T02:00Z', '2026-04-05T04:00Z'],
+  ])('tells the two passes of the repeated hour apart in %s', (timeZone, start, end) => {
+    const { model, labels } = spanOf(timeZone, start, end);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(
+      evenlySpaced(
+        model.ticks.map((tick) => tick.value),
+        Date.parse(start),
+        Date.parse(end),
+      ),
+    ).toBe(true);
+    expect(model.ticks.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test('names the zone on the labels that repeat, and only on those', () => {
+    const { labels } = spanOf('America/New_York', '2026-11-01T05:00Z', '2026-11-01T07:00Z');
+    expect(plain(labels)).toEqual([
+      '1:00 AM EDT',
+      '1:30 AM EDT',
+      '1:00 AM EST',
+      '1:30 AM EST',
+      '2:00 AM',
+    ]);
+  });
+
+  test('keeps a multi-hour step the same real length across a change', () => {
+    // Six hours from midnight: after the clocks spring forward the ticks read 7, 1 and 7.
+    const { model, labels } = spanOf('America/New_York', '2026-03-08T05:00Z', '2026-03-09T01:00Z');
+    expect(model.ticks.map((tick) => new Date(tick.value).getUTCHours())).toEqual([
+      5, 11, 17, 23, 5,
+    ]);
+    expect(plain(labels).map((label) => label.replace(/^.*?(\d+:\d\d [AP]M)$/, '$1'))).toEqual([
+      '12:00 AM',
+      '7:00 AM',
+      '1:00 PM',
+      '7:00 PM',
+      '1:00 AM',
+    ]);
   });
 });
