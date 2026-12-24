@@ -17,7 +17,7 @@ import {
 
 async function openAlignment(page: Page): Promise<void> {
   await page.goto(fixtureRoute('toggle', { fixtureName: 'alignment' }), { waitUntil: 'load' });
-  await page.locator('[data-testid="single-line"] button.cinder-toggle').waitFor({
+  await page.locator('[data-testid="single-line"] .cinder-toggle').waitFor({
     state: 'visible',
   });
 }
@@ -36,7 +36,7 @@ async function coarsePage(browser: Browser): Promise<{ page: Page; close: () => 
 // label, not above it. Returns how many lines the label takes.
 async function expectBesideFirstLine(page: Page, testId: string): Promise<number> {
   const root = page.locator(`[data-testid="${testId}"]`);
-  const box = await boxOf(root.locator('button.cinder-toggle'));
+  const box = await boxOf(root.locator('.cinder-toggle'));
   const label = root.locator('.cinder-toggle-field__label');
   const line = await firstLineOf(label);
   const labelBox = await boxOf(label);
@@ -59,7 +59,7 @@ test.describe('Toggle first-line alignment', () => {
     page,
   }) => {
     const field = await boxOf(page.locator('[data-testid="single-line"] .cinder-toggle-field'));
-    const button = await boxOf(page.locator('[data-testid="single-line"] button.cinder-toggle'));
+    const button = await boxOf(page.locator('[data-testid="single-line"] .cinder-toggle'));
     expect(field.bottom - field.top).toBeCloseTo(button.bottom - button.top, 0);
   });
 

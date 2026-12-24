@@ -145,7 +145,7 @@
       return;
     event.preventDefault();
     surface?.parentElement
-      ?.querySelector<HTMLElement>('[role="slider"]')
+      ?.querySelector<HTMLElement>('input[type="range"]')
       ?.focus({ preventScroll: true });
     gesture = {
       pointer: event.pointerId,

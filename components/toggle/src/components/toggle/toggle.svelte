@@ -73,8 +73,17 @@
   // A read-only switch keeps its place in the tab order and its value in the form, but a press
   // changes nothing: it shows a setting that something else owns. A pending switch is the same
   // until the read or the change it waits on is done.
-  function toggle(): void {
-    if (!resolvedDisabled && !staleInert && !readonly && !pending) {
+  const locked = $derived(readonly || pending);
+  let hasMounted = $state(false);
+  $effect(() => {
+    hasMounted = true;
+  });
+
+  // The browser has already flipped the checkbox when this runs. Preventing the click puts it back
+  // whenever the press did not become the value.
+  function handleClick(event: MouseEvent & { currentTarget: HTMLInputElement }): void {
+    const input = event.currentTarget;
+    if (!resolvedDisabled && !staleInert && !locked) {
       commitValue(
         !checked,
         onCheckedChangeRequest,
@@ -84,46 +93,57 @@
         onCheckedChange,
       );
     }
+    if (input.checked !== checked) event.preventDefault();
+  }
+
+  // A checkbox leaves Enter to the form, and a switch answers it.
+  function handleKeyDown(event: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    event.currentTarget.click();
   }
 </script>
 
 {#snippet control()}
-  <button
-    id={resolvedId}
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-labelledby={nameDetail ? undefined : labelId}
-    aria-label={nameDetail ? `${label}, ${nameDetail}` : undefined}
-    aria-describedby={describedBy}
-    aria-readonly={readonly ? 'true' : undefined}
-    disabled={resolvedDisabled}
-    aria-disabled={staleInert || pending ? 'true' : undefined}
-    aria-busy={pending ? 'true' : undefined}
-    onclick={toggle}
+  <!--
+    The wrapper draws the track and thumb. The checkbox covers it: it is what a person presses and
+    focuses, and what a form submits, with or without this script.
+  -->
+  <span
     class={classNames('cinder-toggle', customClassName)}
     data-cinder-checked={checked ? '' : undefined}
+    data-cinder-server-locked={locked && !hasMounted && !resolvedDisabled ? '' : undefined}
     data-cinder-readonly={readonly ? '' : undefined}
     data-cinder-pending={pending ? '' : undefined}
     data-cinder-control-height={controlHeight}
   >
+    <!-- A checkbox has no read-only state. The server renders a locked one disabled, so nothing
+         can change it before mount; after mount it is focusable and refuses the press. -->
+    <input
+      id={resolvedId}
+      class="cinder-toggle__input"
+      type="checkbox"
+      role="switch"
+      name={locked ? undefined : name}
+      {value}
+      {form}
+      bind:checked
+      aria-labelledby={nameDetail ? undefined : labelId}
+      aria-label={nameDetail ? `${label}, ${nameDetail}` : undefined}
+      aria-describedby={describedBy}
+      aria-readonly={readonly ? 'true' : undefined}
+      disabled={resolvedDisabled || (locked && !hasMounted)}
+      aria-disabled={staleInert || pending ? 'true' : undefined}
+      aria-busy={pending ? 'true' : undefined}
+      onclick={handleClick}
+      onkeydown={handleKeyDown}
+    />
     <span aria-hidden="true" class="cinder-toggle__thumb"
       >{#if readonly}<Lock size={10} strokeWidth={2.5} class="cinder-toggle__lock" />{/if}</span
     >
-  </button>
-  {#if name}
-    <!--
-      Form participation: a `hidden` checkbox mirrors `checked` so the toggle
-      submits with a native form. The <button role="switch"> stays the only thing
-      users tab to or operate. We use the `hidden` attribute (display:none) rather
-      than a visually-hidden + aria-hidden + tabindex="-1" input: a display:none
-      control is genuinely non-focusable and out of the accessibility tree, so it
-      avoids the aria-hidden-focus WCAG violation (aria-hidden on a still-focusable
-      element). `hidden` form controls STILL submit when named, checked, and not
-      disabled — only `disabled` excludes a control from the form data set.
-      Rendered only when `name` is set, so a client-side-only toggle pays nothing.
-    -->
-    <input type="checkbox" hidden {name} {value} {form} disabled={resolvedDisabled} bind:checked />
+  </span>
+  {#if name && locked && checked}
+    <input type="hidden" {name} {value} {form} disabled={resolvedDisabled} />
   {/if}
 {/snippet}
 

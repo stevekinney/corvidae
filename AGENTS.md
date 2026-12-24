@@ -52,7 +52,7 @@ The [npm library release](.github/workflows/cinder-npm-release.yml) workflow bui
 
 Mechanics: [Turborepo stage mechanics](documentation/repository/turborepo-stage-mechanics.md).
 
-- Only applications have `build` tasks. Lint, test, and development tasks consume library source and never depend on library builds; `typecheck` depends only on its dependencies' `types` tasks.
+- Only applications have `build` tasks. Lint, test, and development tasks consume library source and never depend on library builds; `typecheck` and `lint` wait for declarations only, from their own package's `types` task and, through it, their dependencies'.
 - Declare an environment variable in `turbo.json` only when it changes the task's result; give tasks that write reusable artifacts outputs, and keep watchers and mutation tasks uncached. `scripts/task-cache.integration.test.ts` enforces the cache rules.
 - Use `--filter` for focused work, or `bun run check` for what a change can reach (`bun scripts/affected-tests.ts --explain` says why). Coverage is a report (`bun run coverage`) that never fails on a floor (owner decision, 2026-11-10).
 - No host lock, slot pool or memory admission (owner decision "rip it all out", 2026-11-29): heavy work runs on disposable Sprites or in CI. Run `bun run preflight` after manifest changes to install and check `node_modules` against `bun.lock`.

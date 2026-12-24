@@ -64,7 +64,7 @@ on:
         description: Published Weft dependency version for Operative.
         type: string
       storage-version:
-        description: Published Storage dependency version for Storage Postgres, Storage D1, Storage Cloudflare, Credentials, and MCP (and for a Backchannel MCP dry run).
+        description: Published Storage dependency version for Billing, Storage Postgres, Storage D1, Storage Cloudflare, Credentials, and MCP (and for a Backchannel MCP dry run).
         type: string
       storage-postgres-version:
         description: Published Storage Postgres version that MCP names as the floor of its optional peer (and for a Backchannel MCP dry run).
@@ -229,7 +229,7 @@ jobs:
             echo '::error::Set operative-openai-version for Operative OpenRouter.'
             exit 1
           fi
-          if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp ]] && [[ -z "$STORAGE_VERSION" ]]; then
+          if [[ "$PACKAGE" == billing || "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp ]] && [[ -z "$STORAGE_VERSION" ]]; then
             echo '::error::Set storage-version to the published Storage version.'
             exit 1
           fi
@@ -398,7 +398,7 @@ jobs:
               ;;
             armorer|billing|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
-              if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
+              if [[ "$PACKAGE" == billing || "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
                 bun scripts/pack-agent-library-release.ts --package storage --version "$STORAGE_VERSION" --outdir "$staging"
                 dependencies+=("$staging/lostgradient-storage-$STORAGE_VERSION.tgz")
