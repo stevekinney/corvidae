@@ -279,7 +279,7 @@
   /* The lead is a fixed column, right-aligned, wide enough for "11 pm–2 am" at the comfortable
      density, so the windows of every row line up on their last character: 112px on a wide row,
      where the window is two steps over the name, and 100px on a narrow one (below), where it is one
-     step over. It aligns to the first line of a wrapping name. The row's title and subtitle are
+     step over. A page sets another width with `--cinder-grouped-list-item-time-column-width`. It aligns to the first line of a wrapping name. The row's title and subtitle are
      the basic row's own: the lead is the only thing a time-led row adds. */
   .cinder-grouped-list-item__lead.cinder-grouped-list-item__lead--timed {
     display: flex;
@@ -287,7 +287,7 @@
     flex-direction: column;
     align-items: flex-end;
     align-self: flex-start;
-    inline-size: 7rem;
+    inline-size: var(--cinder-grouped-list-item-time-column-width, 7rem);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-base);
     text-align: end;
@@ -350,7 +350,7 @@
   }
 
   .cinder-grouped-list-item__lead-caption {
-    font-size: var(--cinder-text-sm);
+    font-size: var(--cinder-grouped-list-item-time-caption-font-size, var(--cinder-text-sm));
     line-height: var(--cinder-leading-snug, 1.35);
     color: var(--cinder-text-muted);
   }
@@ -594,7 +594,7 @@
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__lead {
       grid-row: 1;
-      inline-size: 6.25rem;
+      inline-size: var(--cinder-grouped-list-item-time-column-width, 6.25rem);
       margin-inline-end: var(--cinder-space-3);
     }
 
@@ -605,7 +605,7 @@
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
       .cinder-grouped-list-item__lead-caption {
-      font-size: var(--cinder-text-xs);
+      font-size: var(--cinder-grouped-list-item-time-caption-font-size, var(--cinder-text-xs));
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__heading {

@@ -32,9 +32,11 @@ describe('GroupedListItem time-led row', () => {
     expect(css).toMatch(/__lead-window \{[^}]*white-space: nowrap/);
     // 112px on a wide row and 100px on a narrow one, each wide enough for "11 pm–2 am" at the
     // window's size there (measured in `grouped-list-time-led-fit.playwright.ts`).
-    expect(css).toMatch(/__lead--timed \{[^}]*inline-size: 7rem/);
     expect(css).toMatch(
-      /--timed \.cinder-grouped-list-item__lead \{[^}]*inline-size: 6\.25rem[^}]*\}/,
+      /__lead--timed \{[^}]*inline-size: var\(--cinder-grouped-list-item-time-column-width, 7rem\)/,
+    );
+    expect(css).toMatch(
+      /--timed \.cinder-grouped-list-item__lead \{[^}]*inline-size: var\(--cinder-grouped-list-item-time-column-width, 6\.25rem\)/,
     );
     expect(css).toMatch(/__lead--timed \{[^}]*flex: none/);
   });

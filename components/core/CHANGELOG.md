@@ -2,6 +2,8 @@
 
 ## 0.42.0
 
+- `GroupedList` accepts `edged`: with `edged={false}` the group draws no line around it, and in the light theme takes a tint so it stands apart from the white page.
+- `GroupedListItem`'s time-led column can be sized with `--cinder-grouped-list-item-time-column-width`, and its caption with `--cinder-grouped-list-item-time-caption-font-size`.
 - `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
