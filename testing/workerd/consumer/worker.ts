@@ -96,6 +96,7 @@ export default {
       return issuer.handle(request);
     }
     application ??= createApplication({
+      publicOrigin: origin,
       generation: { directory: '', manifest },
       registry,
       assets: fetchAssetSource(environment.ASSETS),

@@ -1329,7 +1329,7 @@ try {
       }
       const { manifest } = await import(join(generation.directory, 'velveteen-manifest.js'));
       const { registry } = await import(join(generation.directory, 'velveteen-registry.js'));
-      const application = await createApplication({ generation: { directory: generation.directory, manifest }, registry });
+      const application = await createApplication({ publicOrigin: 'https://example.test', generation: { directory: generation.directory, manifest }, registry });
       const response = await application.fetch(new Request('https://example.test/'));
       strictEqual(response.status, 200);
       strictEqual((await response.text()).includes('Installed Velveteen'), true);
