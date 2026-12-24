@@ -36,7 +36,7 @@ export const COMPONENT_AUTHORING_CHECKLIST = [
   },
   {
     id: 'behavior-first-admission',
-    text: 'A new component requires behavior, state, or accessibility semantics its parts do not already provide; layout or presentation variations become props, variants, or documented example presets (see documentation/decisions/component-admission-bar.md).',
+    text: 'A new component requires behavior, state, or accessibility semantics its parts do not already provide; layout or presentation variations become props, variants, or documented example presets (see documentation/component-api-conventions.md, "Admitting a component").',
     references: ['#919', '#929'],
   },
   {

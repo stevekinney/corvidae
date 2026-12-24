@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3520",
+  "branch": "steve/cor-3520-provider-fixes",
+  "checkedAt": "9a14e1860bfaa191fd83fdd40dadf78eb9e484ad",
+  "briefVersion": "2acd4a7b99b2",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "stop-replacement.test.ts, null finishReason after STOP; failed on the old source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "stop-replacement.test.ts, no-candidate and usage-only rows; guard is the finishReason != null condition in gemini.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "stop-replacement.test.ts, null-only and absent finishReason report no-terminal-signal"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "stop-replacement.test.ts, safety stop kept after a null; failed on the old source"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "every provider adapter listed with its guard in the pull request"
+    }
+  ]
+}

@@ -145,7 +145,26 @@ Each `parseWorker*` function returns `{ ok: true, value }` or `{ ok: false, issu
 - Input is copied from own enumerable data properties first. Inherited fields, accessors, symbols, class instances, array extras, deep or oversized input and non-finite numbers are refused as `unsafe_shape`.
 - Unknown keys, duplicates inside arrays, out-of-range numbers, over-long strings and over-long arrays are refused.
 - A parsed object cannot show a repeated key, because `JSON.parse` keeps the last one. To refuse a repeated key at any depth, parse the raw text with the `parseWorker*Text` entries (`parseWorkerRegistrationRequestText` and its siblings). They return `duplicate_key` or `malformed_json` and then apply the same validation. Text longer than 262,144 characters is `malformed_json`.
-- Strings that look like a credential (a known token prefix, a `Bearer` header, a JWT, a long opaque run or a URL) are refused as `secret_shaped`. Strings that look like a local path are refused as `local_path`. Activity names are names, never command lines: letters, digits, `_` and `-` in segments joined by single `.`, `:` or `/` (for example `payments:charge`), at most 128 characters.
+- Strings that look like a credential are refused as `secret_shaped`, and strings that look like a local path as `local_path`. [What is refused](#what-is-refused) lists the shapes. Activity names are names, never command lines: letters, digits, `_` and `-` in segments joined by single `.`, `:` or `/` (for example `payments:charge`), at most 128 characters.
+
+### What is refused
+
+A field that starts with one of these is refused:
+
+- a credential prefix: `sk`, `pk` or `rk` followed by `-` or `_`, `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `xox` and one of `abprs` and `-`, `glpat-`, `AKIA`, `ASIA` or `eyJ`;
+- `Bearer`, `Basic` or `Token` and a space, in any case;
+- `/`, `~`, `.` or a drive letter such as `C:\`, in free text.
+
+These are refused anywhere in a field: a URL (`://`), a run of 40 or more token characters, and in free text a backslash or `/..`. A field that is wholly three dot-separated runs of eight or more characters is read as a JWT.
+
+Inside other text, a shape is refused only where a token or a path starts:
+
+- A token starts at the start of the field or after any character that is not a letter or a digit, so `task-queue` holds no `sk-` key. A prefix alone is ordinary there (`keys/pk-import`, `checkout-sk-notifications-v2`, `orders-sk-3f4e5d6c7b8a`), so what follows it must look like a key: an AWS key identifier is `AKIA` or `ASIA` and 16 capitals or digits; `eyJ` starts a part, between `-` or `_`, of 16 or more; `sk`, `pk` and `rk` are followed directly by 20 or more unbroken letters and digits, or by a vendor marker (`ant-`, `proj-`, `svcacct-`, `admin-`, `or-v1-`, `live_` or `test_`) and, later in the same token, 16 or more; a GitHub or GitLab prefix is followed by 16 or more characters, and a Slack one by 10 or more with a digit.
+- `Bearer` must be followed by at least six credential characters. `Basic` and `Token` are ordinary words, so what follows either must hold six or more unbroken letters and digits with both in them: `Claude Basic gpt-4o-mini`, `Session token v2.0.1` and `access token model` are accepted.
+- A path starts after a space or one of `=` `:` `,` `;` `|` `(` `[` `{` `<` or a quotation mark, and is `~/`, `~name/`, `./`, `../` or a drive letter and `/`; a `/` followed by a name counts after any of those but `:`. So `task-queue/orders.v2`, `orders / payments` and `orders:/priority` are accepted.
+- A home directory, `/Users/` or `/home/` and a name, is refused after any character other than a letter, a digit, `.`, `_` or `-`, and after a one-letter flag such as `-C`. So `team/home/alerts` is accepted.
+
+This is a check of shape. It is not proof that a value holds no secret or names nothing on a machine: a short or unusual credential, a password in plain words, an encoded `Basic` credential or a `Token` with no digit in it, a path such as `cwd:/srv/x` or `node/Users/alice`, and a JWT inside other text that does not start with `eyJ` all pass. A field may also be refused by a rule above although it holds nothing secret: an identifier of 40 or more token characters, such as one ending in a UUID, is one. A Worker must not put a secret or a local path in any field.
 
 ## Examples
 

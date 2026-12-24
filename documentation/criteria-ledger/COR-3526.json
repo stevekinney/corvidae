@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3526",
+  "branch": "steve/cor-3526-unreliable-tests",
+  "checkedAt": "8aa977eb97fe956c19cc9c326e65f7fbcfec46f2",
+  "briefVersion": "da7b5d0ccdb0",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Caller: sdk-core EphemeralServer::start readiness loop (online-checker), identified by reading; not reproduced locally. Named in the pull request."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "diagnostics.test.ts 'recognizes a readiness check refused while the server starts': exit 1 before the change, 0 after."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "diagnostics.test.ts 'keeps the same refusal once the server is ready' and 'keeps a startup refusal with another %s', exit 0."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "ordinary-deployment and temporal-agent-step integration tests call temporalDiagnostics (git grep). Their runtime run is left to CI."
+    }
+  ]
+}

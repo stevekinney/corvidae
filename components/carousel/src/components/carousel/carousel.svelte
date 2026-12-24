@@ -43,7 +43,7 @@
     slidesPerView = 1,
     gap,
     align = 'start',
-    onSlideChange,
+    onActiveIndexChange,
     slide: slideSnippet,
     class: className,
     onkeydown: consumerOnKeydown,
@@ -218,7 +218,7 @@
     scrollToActiveSlide(immediate ? 'auto' : undefined, source);
     if (changed) {
       const slide = slides[nextIndex];
-      if (slide) onSlideChange?.(nextIndex, slide);
+      if (slide) onActiveIndexChange?.(nextIndex, slide);
     }
   }
 
@@ -547,7 +547,7 @@
       transferFocusFromOutgoingSlide();
       activeIndex = nextIndex;
       const slide = slides[nextIndex];
-      if (slide) onSlideChange?.(nextIndex, slide);
+      if (slide) onActiveIndexChange?.(nextIndex, slide);
     }
   }
 

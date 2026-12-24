@@ -19,9 +19,9 @@ export type ToggleProps = {
   /** Whether the toggle is currently checked. Bindable — defaults to false. */
   checked?: boolean;
   /** Intercept a proposed checked state before the bindable value is written. Return a replacement value to transform it. */
-  onValueChangeRequest?: (next: boolean) => boolean | void;
+  onCheckedChangeRequest?: (next: boolean) => boolean | void;
   /** Notify after the bindable value has been committed. */
-  onValueChange?: (next: boolean) => void;
+  onCheckedChange?: (next: boolean) => void;
   /** Visible label text. Always the accessible name, even when `labelVisible` is set. Required. */
   label: string;
   /** Prevents interaction when true. Sets `disabled` attribute. */

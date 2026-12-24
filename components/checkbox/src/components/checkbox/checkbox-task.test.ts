@@ -81,34 +81,34 @@ describe('Checkbox hit area (COR-2316)', () => {
   });
 
   test('a press on the row outside the box toggles the checkbox once', async () => {
-    const onValueChange = mock((_next: boolean) => {});
-    const { container } = render(Checkbox, { id: 'row-press', label: 'Row', onValueChange });
+    const onCheckedChange = mock((_next: boolean) => {});
+    const { container } = render(Checkbox, { id: 'row-press', label: 'Row', onCheckedChange });
     const input = requiredInstance(container.querySelector('#row-press'), HTMLInputElement);
     const row = requiredInstance(container.querySelector('.cinder-checkbox-row'), HTMLElement);
 
     await fireEvent.click(row);
 
     expect(input.checked).toBe(true);
-    expect(onValueChange).toHaveBeenCalledTimes(1);
-    expect(onValueChange).toHaveBeenCalledWith(true);
+    expect(onCheckedChange).toHaveBeenCalledTimes(1);
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
   test('a press on the input itself is not forwarded a second time', async () => {
-    const onValueChange = mock((_next: boolean) => {});
-    const { container } = render(Checkbox, { id: 'input-press', onValueChange });
+    const onCheckedChange = mock((_next: boolean) => {});
+    const { container } = render(Checkbox, { id: 'input-press', onCheckedChange });
     const input = requiredInstance(container.querySelector('#input-press'), HTMLInputElement);
 
     await fireEvent.click(input);
 
     expect(input.checked).toBe(true);
-    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onCheckedChange).toHaveBeenCalledTimes(1);
   });
 
   test('a press on the touch hit area toggles the checkbox once, and never when disabled', async () => {
     for (const disabled of [false, true]) {
-      const onValueChange = mock((_next: boolean) => {});
+      const onCheckedChange = mock((_next: boolean) => {});
       const id = `hit-area-press-${disabled}`;
-      const { container } = render(Checkbox, { id, label: 'Row', disabled, onValueChange });
+      const { container } = render(Checkbox, { id, label: 'Row', disabled, onCheckedChange });
       const input = requiredInstance(container.querySelector(`#${id}`), HTMLInputElement);
       const hitArea = requiredInstance(
         container.querySelector('.cinder-checkbox-row__hit-area'),
@@ -118,20 +118,20 @@ describe('Checkbox hit area (COR-2316)', () => {
       await fireEvent.click(hitArea);
 
       expect(input.checked).toBe(!disabled);
-      expect(onValueChange).toHaveBeenCalledTimes(disabled ? 0 : 1);
+      expect(onCheckedChange).toHaveBeenCalledTimes(disabled ? 0 : 1);
     }
   });
 
   test('a press on the row of a disabled checkbox changes nothing', async () => {
-    const onValueChange = mock((_next: boolean) => {});
-    const { container } = render(Checkbox, { id: 'row-disabled', disabled: true, onValueChange });
+    const onCheckedChange = mock((_next: boolean) => {});
+    const { container } = render(Checkbox, { id: 'row-disabled', disabled: true, onCheckedChange });
     const input = requiredInstance(container.querySelector('#row-disabled'), HTMLInputElement);
     const row = requiredInstance(container.querySelector('.cinder-checkbox-row'), HTMLElement);
 
     await fireEvent.click(row);
 
     expect(input.checked).toBe(false);
-    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onCheckedChange).not.toHaveBeenCalled();
   });
 });
 

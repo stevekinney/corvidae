@@ -57,7 +57,7 @@
         label="Reviewed"
         checked={entry.reviewed}
         disabled={readonly}
-        onValueChange={(next) => onreviewedchange(entry.targetId, entry.fileOccurrence, next)}
+        onCheckedChange={(next) => onreviewedchange(entry.targetId, entry.fileOccurrence, next)}
       />
     </li>
   {/each}

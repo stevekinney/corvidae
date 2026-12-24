@@ -20,40 +20,40 @@ const slides = [
   { id: 'three', label: 'Slide three', title: 'Three', description: 'Third' },
 ];
 
-describe('onSlideChange', () => {
+describe('onActiveIndexChange', () => {
   test('fires with the new index and slide when internal navigation moves the active slide', async () => {
-    const onSlideChange = jest.fn();
-    const { container } = render(Carousel, { slides, onSlideChange });
+    const onActiveIndexChange = jest.fn();
+    const { container } = render(Carousel, { slides, onActiveIndexChange });
     const controls = container.querySelectorAll('.cinder-carousel__control');
 
     await fireEvent.click(requiredInstance(controls[1], HTMLButtonElement));
 
-    expect(onSlideChange).toHaveBeenCalledWith(1, slides[1]);
+    expect(onActiveIndexChange).toHaveBeenCalledWith(1, slides[1]);
   });
 
   test('does not fire for a parent-driven activeIndex update', async () => {
-    const onSlideChange = jest.fn();
-    const { rerender } = render(Carousel, { slides, activeIndex: 0, onSlideChange });
+    const onActiveIndexChange = jest.fn();
+    const { rerender } = render(Carousel, { slides, activeIndex: 0, onActiveIndexChange });
 
-    await rerender({ slides, activeIndex: 2, onSlideChange });
+    await rerender({ slides, activeIndex: 2, onActiveIndexChange });
 
-    expect(onSlideChange).not.toHaveBeenCalled();
+    expect(onActiveIndexChange).not.toHaveBeenCalled();
   });
 
   test('does not fire on initial mount', () => {
-    const onSlideChange = jest.fn();
-    render(Carousel, { slides, activeIndex: 1, onSlideChange });
+    const onActiveIndexChange = jest.fn();
+    render(Carousel, { slides, activeIndex: 1, onActiveIndexChange });
 
-    expect(onSlideChange).not.toHaveBeenCalled();
+    expect(onActiveIndexChange).not.toHaveBeenCalled();
   });
 
   test('does not fire when a boundary click clamps to the same index', async () => {
-    const onSlideChange = jest.fn();
-    const { container } = render(Carousel, { slides, activeIndex: 0, onSlideChange });
+    const onActiveIndexChange = jest.fn();
+    const { container } = render(Carousel, { slides, activeIndex: 0, onActiveIndexChange });
     const controls = container.querySelectorAll('.cinder-carousel__control');
 
     await fireEvent.click(requiredInstance(controls[0], HTMLButtonElement));
 
-    expect(onSlideChange).not.toHaveBeenCalled();
+    expect(onActiveIndexChange).not.toHaveBeenCalled();
   });
 });

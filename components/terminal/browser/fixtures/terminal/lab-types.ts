@@ -17,7 +17,7 @@ export type LabProps = {
   ariaLabel: string;
   /** Pass `onLinkActivate`, which turns links on. */
   links: boolean;
-  /** Pass `onRecoveryRequest`, which gives a recovery control to the states that offer one. */
+  /** Pass `onRecover`, which gives a recovery control to the states that offer one. */
   recovery: boolean;
   /** Pass every recovery action handler, so each state shows the buttons it offers. */
   actions: boolean;

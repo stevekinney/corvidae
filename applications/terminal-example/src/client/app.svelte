@@ -41,7 +41,7 @@
       injected === 'cleanup-incomplete'
         ? 'Injected by the review controls: the host reported no cleanup result.'
         : (model.message ?? ''),
-    onRecoveryRequest: () => {
+    onRecover: () => {
       injected = undefined;
     },
     cleanupPending: model.cleanupPending,
@@ -168,7 +168,7 @@
       id="read-only"
       label="Open read-only"
       checked={model.readOnly}
-      onValueChange={chooseReadOnly}
+      onCheckedChange={chooseReadOnly}
     />
     <Toggle id="announce-output" label="Announce output" bind:checked={announceOutput} />
     <Toggle id="mouse-reporting" label="Report the mouse" bind:checked={mouseReporting} />

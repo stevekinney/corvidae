@@ -62,12 +62,16 @@ export type ToolPickerProps = {
    * click outside, and opens with the chosen items as `selected` says.
    */
   open: boolean;
+  /** Called with the new state when the picker closes itself, before `onDone` or `onCancel`. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /**
    * The values of the chosen items. Bindable. The picker works on a copy while it is open: Done
    * writes it back (in the order of `items`, keeping any value no item names), and Cancel and
    * dismissing leave it alone.
    */
   selected?: string[];
+  /** Called with the new values when Done changes `selected`, before `onDone`. Done with nothing changed calls only `onDone`. */
+  onSelectedChange?: (selected: string[]) => void;
   /**
    * The text in the search field. Bindable. It is cleared when the picker closes, so it opens empty
    * unless the page sets it before opening, such as to open on a search that matches nothing.
