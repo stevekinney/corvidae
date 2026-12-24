@@ -82,10 +82,7 @@ export function buildTerminalResolutionWrites(
  * it from the terminal record, so a recovered workflow hears what a running one would have.
  * `value` is the completed result, which the record holds only as a digest.
  */
-export function terminalOutcome(
-  record: RemoteTaskTerminal,
-  value?: unknown,
-): RemoteActivityResultOutcome {
+function terminalOutcome(record: RemoteTaskTerminal, value?: unknown): RemoteActivityResultOutcome {
   if (record.disposition === 'cancelled') {
     return failure(record.cancellationReason, 'cancellation');
   }

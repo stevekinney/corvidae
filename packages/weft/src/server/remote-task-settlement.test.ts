@@ -166,7 +166,7 @@ type Host = Awaited<ReturnType<typeof createHost>>;
 
 type Ending = {
   name: string;
-  maxAttempts?: number;
+  attempts?: number;
   end: (host: Host) => Promise<void>;
   hears: { value: string } | { error: string; category: 'application' | 'cancellation' };
 };
@@ -281,7 +281,7 @@ const endings: Ending[] = [
   },
   {
     name: 'the last attempt’s lease lapsing',
-    maxAttempts: 1,
+    attempts: 1,
     async end(host) {
       await host.claim();
       host.advance(61_000);
@@ -323,8 +323,9 @@ async function heard(engine: Engine, workflowId: string) {
 }
 
 describe.each(['live', 'recovered'] as const)('a remote task ending, told %s', (delivery) => {
-  it.each(endings)('$name', async ({ end, hears, maxAttempts = 3 }) => {
-    const host = await createHost(maxAttempts, delivery);
+  it.each(endings)('$name', async ({ end, hears, attempts }) => {
+    const allowed = attempts ?? 3;
+    const host = await createHost(allowed, delivery);
     const answer = delivery === 'live' ? heard(host.engine, host.handle.id) : null;
 
     await end(host);
@@ -338,7 +339,7 @@ describe.each(['live', 'recovered'] as const)('a remote task ending, told %s', (
       expect(parked?.status).toBe('running');
       await host.server[Symbol.asyncDispose]();
       await host.engine[Symbol.asyncDispose]();
-      const recovering = createEngine(host.storage, maxAttempts);
+      const recovering = createEngine(host.storage, allowed);
       await recovering.recoverAll();
       outcome = await heard(recovering, host.handle.id);
     }
