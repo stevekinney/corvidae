@@ -1,0 +1,43 @@
+{
+  "issue": "COR-3493",
+  "branch": "steve/cinder-control-options",
+  "checkedAt": "e47505e91f425bbcf5d1730e66229c350daf11de",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "slider-snap-to-ticks.test.ts, mouse and touch drags commit 18.5, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "slider-snap-to-ticks.test.ts, arrow, page, Home, End and Shift+arrow cases, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "slider-snap-to-ticks.test.ts, marks identical with snapping on and off, exit 0; a guard that also passes on the old source"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "slider-snap-to-ticks.test.ts, both range thumbs by key and pointer, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "slider-snap-to-ticks.test.ts default case and components/examples/src/components/slider tests, unmodified, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Slider README, Ticks, and the ticks and snapToTicks prop documentation, read"
+    },
+    {
+      "id": "DESIGN",
+      "status": "met-on-branch",
+      "evidence": "design review of pull request 1981, free-tick slider captures from a Sprite at 5bdb1064fd: nothing blocking"
+    }
+  ]
+}
