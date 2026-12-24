@@ -109,6 +109,12 @@ Use `variant="table"` while a `Table` with `fit` loads. Pass the loaded table's 
 />
 ```
 
+For a time-led list, pass `timed`: each row is drawn in `GroupedListItem`'s own time-led layout, so its lead column, its narrow form and its separator match the loaded rows.
+
+```svelte
+<Skeleton variant="grouped" timed trailing chevronColumn rows={4} label="Loading places" />
+```
+
 ### Loading rules
 
 Cinder's loading rules are timing rules, and Skeleton implements them so each view does not rebuild them:
@@ -183,6 +189,7 @@ Both timers start when the Skeleton mounts, so render it only while the request 
 | `statusMarker` | `"bar"` \| `"dot"` | no | `"bar"` | What fills the status column of each row when `variant` is `'list'`. `'bar'` is a short bar where the status word reads; `'dot'` is a small circle where the status dot sits. The column keeps its width either way, so nothing shifts when data arrives. Ignored by other variants. |
 | `stillLoadingAfter` | `number` | no | — | Milliseconds after mounting at which a "Still loading" status replaces silence, with a Cancel button when `onCancel` is set. Counted from mount, not from the end of `delay`. Use `10000` for the Cinder loading rule. Omit to never show the status. |
 | `stillLoadingLabel` | `string` | no | `"Still loading. This is taking longer than usual."` | Text of the "Still loading" status. Pages replace the default with their own noun, for example `'Still loading runs. This is taking longer than usual.'`. |
+| `timed` | `boolean` | no | `false` | Draw each row as a `GroupedListItem`'s time-led row when `variant` is `'grouped'`: a window bar over a caption bar in the lead column, then the name, trailing (with `trailing`) and subtitle bars, in the real row's own layout. `chevronColumn` keeps a linked row's chevron column; `leading` and `action` are ignored. |
 | `trailing` | `boolean` | no | `false` | Draw a short bar at the inline end of each row's title line when `variant` is `'grouped'`, standing for a trailing value such as a time. It is the height of small text and stays on the title's line at every width, unlike `action`'s button block. Ignored by other variants. |
 | `variant` | `"row"` \| `"card"` \| `"list"` \| `"grouped"` \| `"form"` \| `"table"` | no | `"row"` | Shape of the group. `'row'` stacks the bars directly; `'card'` wraps a heading bar and the `lines` bars in a bordered card; `'list'` draws `rows` status-first list rows; `'grouped'` draws `rows` grouped-list rows; `'form'` draws `rows` fields, a label bar over a control bar each; `'table'` draws `rows` rows using Table's wide and stacked layouts. |
 | `width` | `string` | no | — | CSS width value applied as an inline style on the skeleton block (e.g. `'200px'`, `'100%'`). |

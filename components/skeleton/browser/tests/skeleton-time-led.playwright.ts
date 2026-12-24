@@ -1,0 +1,57 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { expect, test, type Locator } from '@playwright/test';
+import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
+
+// COR-3558 AC3: a time-led placeholder's bars stand where the loaded row's text stands.
+
+/** Where a row's parts start and end, from the row's own corner. */
+function measure(rows: Locator, parts: Record<string, string>) {
+  return rows.evaluateAll((elements, selectors) => {
+    return elements.map((row) => {
+      const origin = row.getBoundingClientRect();
+      const boxes = Object.fromEntries(
+        Object.entries(selectors).map(([name, selector]) => {
+          const element = row.querySelector(selector);
+          if (element === null) throw new Error(`The row drew no ${name}`);
+          const box = element.getBoundingClientRect();
+          return [name, { left: box.left - origin.left, right: box.right - origin.left }];
+        }),
+      );
+      return { height: origin.height, ...boxes };
+    });
+  }, parts);
+}
+
+for (const width of [350, 720] as const) {
+  test(`in a ${width}px container the placeholder lines up with the loaded row`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 900, height: 900 });
+    await page.goto(fixtureRoute('skeleton-time-led'), { waitUntil: 'load' });
+    const host = page.getByTestId(`width-${width}`);
+    const placeholder = await measure(
+      host.getByTestId('placeholder').locator('.cinder-grouped-list-item'),
+      {
+        window: '.cinder-skeleton-window-bar',
+        name: '.cinder-skeleton-title-bar',
+        trailing: '.cinder-skeleton-trailing-bar',
+        subtitle: '.cinder-skeleton-meta-bar',
+      },
+    );
+    const loaded = await measure(host.getByTestId('loaded').locator('.cinder-grouped-list-item'), {
+      window: '.cinder-grouped-list-item__lead-window',
+      name: '.cinder-grouped-list-item__title',
+      trailing: '.cinder-grouped-list-item__trailing',
+      subtitle: '.cinder-grouped-list-item__subtitle',
+    });
+    expect(placeholder).toHaveLength(2);
+    for (const [index, row] of placeholder.entries()) {
+      const real = loaded[index]!;
+      expect(row.name!.left).toBeCloseTo(real.name!.left, 0);
+      expect(row.subtitle!.left).toBeCloseTo(real.subtitle!.left, 0);
+      expect(row.window!.right).toBeCloseTo(real.window!.right, 0);
+      expect(row.trailing!.right).toBeCloseTo(real.trailing!.right, 0);
+      expect(Math.abs(row.height - real.height)).toBeLessThanOrEqual(1);
+    }
+  });
+}

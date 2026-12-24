@@ -857,6 +857,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       // COR-2227: a `grouped` row's icon block and its trailing bar.
       leading: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       trailing: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      // COR-3558: a `grouped` row drawn as a time-led GroupedListItem.
+      timed: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       chevronColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       dayBand: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2423: the day band's own words, its label and an optional muted detail

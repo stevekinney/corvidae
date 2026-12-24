@@ -87,6 +87,17 @@
     white-space: nowrap;
   }
 
+  /* titleWrap: the whole title, on as many lines as it takes, with room above and below. */
+  .cinder-app-bar[data-cinder-title-wrap] .cinder-app-bar__title {
+    padding-block: var(--cinder-space-2);
+  }
+
+  .cinder-app-bar[data-cinder-title-wrap] .cinder-app-bar__title-text {
+    overflow: visible;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
   /* A coarse pointer's 44px target is the Button's own pseudo-element hit area (button.css), so an
      icon action keeps its painted size and takes no extra layout space. */
 

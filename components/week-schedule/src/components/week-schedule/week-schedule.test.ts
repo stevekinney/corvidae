@@ -70,6 +70,59 @@ describe('WeekSchedule', () => {
     );
   });
 
+  test('a day holds several windows under one row, label, fill and current date', () => {
+    const { container } = render(WeekSchedule, {
+      days: [
+        {
+          day: 'Today',
+          today: true,
+          windows: [
+            { start: '3 pm', end: '6 pm', description: 'Wine', live: true },
+            { start: '10 pm', end: '1 am', description: 'Late night', endsNextDay: true },
+          ],
+        },
+      ],
+    });
+    expect(container.querySelectorAll('li')).toHaveLength(1);
+    expect(container.querySelectorAll('[aria-current="date"]')).toHaveLength(1);
+    expect(container.querySelectorAll('.cinder-week-schedule__day')).toHaveLength(1);
+    const texts = (name: string) =>
+      [...container.querySelectorAll(`.cinder-week-schedule__${name}`)].map((element) =>
+        element.textContent?.trim(),
+      );
+    expect(texts('times')).toEqual(['3 pm – 6 pm', '10 pm – 1 am next day']);
+    expect(texts('description')).toEqual(['On now Wine', 'Late night']);
+  });
+
+  test('rangeLabel sets the words between a start and an end', () => {
+    const { container } = render(WeekSchedule, {
+      rangeLabel: 'to',
+      days: [
+        { day: 'Mon', start: '3', end: '6 pm' },
+        { day: 'Tue', windows: [{ start: '4', end: '7 pm' }] },
+      ],
+    });
+    expect(
+      [...container.querySelectorAll('.cinder-week-schedule__times')].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(['3 to 6 pm', '4 to 7 pm']);
+  });
+
+  test('windows replace a day’s own window, and closed wins over both', () => {
+    const { container } = render(WeekSchedule, {
+      days: [
+        { day: 'Mon', start: '1 pm', end: '2 pm', windows: [{ start: '4 pm', end: '7 pm' }] },
+        { day: 'Tue', closed: true, windows: [{ start: '4 pm', end: '7 pm' }] },
+      ],
+    });
+    expect(
+      [...container.querySelectorAll('.cinder-week-schedule__times')].map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(['4 pm – 7 pm', 'Closed']);
+  });
+
   test('merges a custom class and names the list', () => {
     const { container } = render(WeekSchedule, { days: [], class: 'extra', label: 'Hours' });
     const list = container.querySelector('ol');

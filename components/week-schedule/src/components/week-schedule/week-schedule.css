@@ -45,6 +45,20 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* A day with several windows: each is a range and a description in the row's own columns, under
+     the one day label. The wrapper is only a hook for the space between windows. */
+  .cinder-week-schedule__window {
+    display: contents;
+  }
+
+  .cinder-week-schedule__window > .cinder-week-schedule__times {
+    grid-column: 2;
+  }
+
+  .cinder-week-schedule__window ~ .cinder-week-schedule__window > * {
+    margin-block-start: var(--cinder-space-2);
+  }
+
   /* A closed day keeps its row; its word is muted so it reads as an absence, not a window. */
   .cinder-week-schedule__closed {
     color: var(--cinder-text-muted);
@@ -80,6 +94,13 @@
 
     .cinder-week-schedule__description {
       grid-column: 2;
+    }
+
+    /* Under its own range, a later window's description keeps no space of its own. */
+    .cinder-week-schedule__window
+      ~ .cinder-week-schedule__window
+      > .cinder-week-schedule__description {
+      margin-block-start: 0;
     }
   }
 

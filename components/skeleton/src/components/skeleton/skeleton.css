@@ -369,6 +369,34 @@
     margin-inline-end: calc(1rem + var(--cinder-space-3));
   }
 
+  /* A time-led row's bars sit inside the real row's lines, beside the zero-width space that gives
+     each line its height. */
+  .cinder-grouped-list-item
+    :is(
+      .cinder-skeleton-window-bar,
+      .cinder-skeleton-caption-bar,
+      .cinder-skeleton-title-bar,
+      .cinder-skeleton-meta-bar,
+      .cinder-skeleton-trailing-bar
+    ) {
+    display: inline-block;
+    vertical-align: middle;
+  }
+
+  .cinder-skeleton-window-bar {
+    height: 0.625rem;
+    width: 4rem;
+  }
+
+  .cinder-skeleton-caption-bar {
+    height: 0.5rem;
+    width: 3.25rem;
+  }
+
+  .cinder-grouped-list-item .cinder-skeleton-trailing-bar {
+    inline-size: 2.25rem;
+  }
+
   /* The button's painted height, not its control height: a coarse pointer raises the control
    * height to 44px while a Button is drawn 28px and reaches 44px through its hit area, so a 44px
    * block made the placeholder taller than the row it stands for (COR-2489: Home moved 32px on a

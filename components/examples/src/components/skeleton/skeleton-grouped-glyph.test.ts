@@ -34,6 +34,21 @@ describe('Skeleton grouped leading and trailing', () => {
     expect(container.querySelector('.cinder-skeleton-trailing-bar')).toBeNull();
   });
 
+  test('timed draws the time-led row’s own parts, and is off unless asked for', () => {
+    const plain = render(Skeleton, { props: { variant: 'grouped', rows: 2 } });
+    expect(plain.container.querySelector('.cinder-grouped-list-item')).toBeNull();
+    cleanup();
+    const { container } = render(Skeleton, {
+      props: { variant: 'grouped', rows: 3, timed: true, trailing: true },
+    });
+    expect(container.querySelectorAll('.cinder-grouped-list-item--timed')).toHaveLength(3);
+    expect(container.querySelectorAll('.cinder-skeleton-window-bar')).toHaveLength(3);
+    expect(container.querySelectorAll('.cinder-skeleton-caption-bar')).toHaveLength(3);
+    expect(
+      container.querySelectorAll('.cinder-grouped-list-item__trailing > .cinder-skeleton'),
+    ).toHaveLength(3);
+  });
+
   test('leading draws an icon block before each row’s content, and trailing a bar on the title’s line', () => {
     const { container } = render(Skeleton, {
       props: { variant: 'grouped', rows: 3, leading: true, trailing: true },
