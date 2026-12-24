@@ -44,7 +44,7 @@
     "test:slow": "bun run prepare:reference && bun ../../scripts/bun-test-selected.ts .integration.test.ts",
     "test:routing": "bun ../../scripts/bun-test.ts src/routing",
     "test:batch-c": "bun run test:routing && bun run test:first-batch",
-    "test:build": "bun ../../scripts/bun-test.ts tests/build/native-bundler.test.ts tests/build/native-serving.test.ts tests/build/browser-boundary.test.ts tests/build/graph.test.ts tests/build/server-assets.test.ts tests/build/build.test.ts tests/build/publication.test.ts tests/build/serving.test.ts",
+    "test:build": "bun ../../scripts/bun-test.ts tests/build/native-bundler.test.ts tests/build/native-serving.test.ts tests/build/browser-boundary.test.ts tests/build/graph.test.ts tests/build/server-assets.test.ts tests/build/build.test.ts tests/build/error-stylesheets.test.ts tests/build/publication.test.ts tests/build/serving.test.ts",
     "test:package": "bun ../../scripts/bun-test.ts tests/build/package.test.ts",
     "audit:production": "bun ../../scripts/bun-test.ts tests/audit/production-artifact.test.ts",
     "test:batch-d": "bun run test:build && bun run test:package && bun run test:batch-c && bun run audit:production",

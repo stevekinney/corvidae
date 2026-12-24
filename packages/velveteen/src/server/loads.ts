@@ -8,6 +8,7 @@ import type {
 import { emptyUses, trackLoad } from "../data/tracking.ts";
 import { LoadFailure } from "../data/errors.ts";
 import { loadOutput, type LoadObserver } from "../data/loads.ts";
+import type { RouteStylesheets } from "../build/manifest-types.ts";
 import { registryNode } from "../data/registry-node.ts";
 import { resolvePageOptions } from "./page-options.ts";
 import type { RequestEvent, ServerModule } from "./types.ts";
@@ -17,7 +18,7 @@ export async function preparePage(
   route: Route,
   event: RequestEvent,
   basePath: string,
-  stylesheets: string[],
+  styles: RouteStylesheets | undefined,
 ) {
   const nodes: LoadNode[] = [];
   const branch: PagePayload["branch"] = [];
@@ -62,7 +63,8 @@ export async function preparePage(
     version: 1,
     url: event.url.href,
     basePath,
-    stylesheets,
+    stylesheets: styles?.stylesheets ?? [],
+    errorStylesheets: styles?.errorStylesheets,
     routeId: route.id,
     params: event.params,
     status: 200,
