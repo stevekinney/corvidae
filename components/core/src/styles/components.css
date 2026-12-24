@@ -208,6 +208,8 @@
 @import '@lostgradient/policy-lock/components/policy-lock/policy-lock.css';
 @import '@lostgradient/pricing-card/components/pricing-card/pricing-card.css';
 @import '@lostgradient/pricing-comparison/components/pricing-comparison/pricing-comparison.css';
+@import '@lostgradient/plan-summary/components/plan-summary/plan-summary.css';
+@import '@lostgradient/upgrade-prompt/components/upgrade-prompt/upgrade-prompt.css';
 @import '@lostgradient/preview-panel/components/preview-panel/preview-panel.css';
 @import '@lostgradient/parameter-field/components/parameter-field/parameter-field.css';
 @import '@lostgradient/qr-code/components/qr-code/qr-code.css';

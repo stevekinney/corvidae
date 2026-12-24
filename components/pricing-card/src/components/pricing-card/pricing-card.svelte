@@ -3,8 +3,12 @@
 </script>
 
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { createFormSubmission } from '@lostgradient/foundation/utilities/form-submission.svelte.ts';
+  import { splitPrice } from '@lostgradient/foundation/utilities/split-price.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import type { PricingCardProps } from './pricing-card.types.ts';
@@ -15,10 +19,14 @@
     price,
     period,
     description,
+    headingLevel = 3,
     features,
     callToActionLabel,
     onPlanSelect,
     href,
+    formAction,
+    loadingStatus = 'Submitting…',
+    selectedLabel = 'Selected',
     target,
     rel,
     caveat,
@@ -28,6 +36,8 @@
     class: className,
     ...rest
   }: PricingCardProps = $props();
+
+  const submission = createFormSubmission();
 
   // Deduplicate features by value (first occurrence wins) so the keyed {#each}
   // never receives duplicate keys and Svelte cannot throw each_key_duplicate.
@@ -53,16 +63,12 @@
     return result;
   });
 
-  // A price written with its period ('$9/mo') is split into the amount and the period, so every
-  // card in a row sets its unit in the same small muted type whichever way its price was written.
-  const pricePeriodPattern = /^([^/]+?)\s*(\/\s*[^/]{1,12})$/;
-  const priceParts = $derived.by(() => {
-    if (period) return { amount: price, unit: period };
-    const match = pricePeriodPattern.exec(price.trim());
-    return match
-      ? { amount: match[1] ?? price, unit: match[2]?.replace(/\s+/g, '') ?? '' }
-      : { amount: price, unit: '' };
-  });
+  const priceParts = $derived(splitPrice(price, period));
+
+  // Only 2 to 6 are typed; an untyped caller's other value falls back to 3, never <h0> or <h9>.
+  const level = $derived(
+    Number.isInteger(headingLevel) && headingLevel >= 2 && headingLevel <= 6 ? headingLevel : 3,
+  );
 
   // The recommended tier's action is the strongest on the card, unless this is the visitor's own
   // plan: a "Current plan" action has nothing left to push, and the Selected flag, the accent
@@ -86,6 +92,8 @@
   });
 </script>
 
+<svelte:window onpageshow={submission.onpageshow} />
+
 <div
   class={classNames('cinder-pricing-card', className)}
   data-cinder-selected={selected ? '' : undefined}
@@ -95,7 +103,7 @@
 >
   <div class="cinder-pricing-card__header">
     <div class="cinder-pricing-card__heading-row">
-      <h3 class="cinder-pricing-card__name">{name}</h3>
+      <svelte:element this={`h${level}`} class="cinder-pricing-card__name">{name}</svelte:element>
       <!-- A visible, non-color cue for the selected plan: the accent border and
            CTA tint alone would not be perceivable to a colour-blind sighted
            user (WCAG 1.4.1), so the selected state also carries explicit text. -->
@@ -105,14 +113,21 @@
         >
       {/if}
       {#if selected}
-        <span class="cinder-pricing-card__selected-flag">Selected</span>
+        <Badge
+          variant="accent"
+          appearance="outlined"
+          size="sm"
+          class="cinder-pricing-card__selected-flag">{selectedLabel}</Badge
+        >
       {/if}
     </div>
     {#if description}
       <p class="cinder-pricing-card__description">{description}</p>
     {/if}
     <p class="cinder-pricing-card__price">
-      {priceParts.amount}{#if priceParts.unit}<span class="cinder-pricing-card__period"
+      {priceParts.amount}{#if priceParts.unit}<span
+          class="cinder-pricing-card__period"
+          data-cinder-separate={period || !/^\s/.test(priceParts.unit) ? '' : undefined}
           >{priceParts.unit}</span
         >{/if}
     </p>
@@ -121,7 +136,10 @@
   <div class="cinder-pricing-card__body">
     <ul class="cinder-pricing-card__features">
       {#each renderableFeatures as feature (feature)}
-        <li class="cinder-pricing-card__feature">{feature}</li>
+        <li class="cinder-pricing-card__feature">
+          <span class="cinder-pricing-card__mark" aria-hidden="true"><Check /></span>
+          <span>{feature}</span>
+        </li>
       {/each}
     </ul>
 
@@ -133,7 +151,7 @@
   </div>
 
   <div class="cinder-pricing-card__footer">
-    <!-- Only the inner CTA element swaps between an anchor and a button — the
+    <!-- Only the inner CTA element swaps between an anchor, a button and a form — the
          outer card structure stays a fixed div (see steps.svelte for the same
          per-item action-swap pattern). onPlanSelect is not mutually exclusive
          with href: both may be passed, mirroring Button's own anchor branch,
@@ -148,6 +166,21 @@
         rel={composedRel}
         onclick={onPlanSelect}
       />
+    {:else if formAction !== undefined}
+      <form method="post" action={formAction.action} onsubmit={submission.onsubmit()}>
+        {#each Object.entries(formAction.fields ?? {}) as [fieldName, fieldValue] (fieldName)}
+          <input type="hidden" name={fieldName} value={fieldValue} />
+        {/each}
+        <Button
+          type="submit"
+          label={callToActionLabel}
+          variant={ctaVariant}
+          fullWidth
+          onclick={onPlanSelect}
+          loading={submission.isPending()}
+          {loadingStatus}
+        />
+      </form>
     {:else}
       <Button label={callToActionLabel} variant={ctaVariant} fullWidth onclick={onPlanSelect} />
     {/if}

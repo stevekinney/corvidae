@@ -1451,6 +1451,7 @@
         "@lostgradient/person-card": "workspace:*",
         "@lostgradient/phone-input": "workspace:*",
         "@lostgradient/pin-input": "workspace:*",
+        "@lostgradient/plan-summary": "workspace:*",
         "@lostgradient/policy-lock": "workspace:*",
         "@lostgradient/popover": "workspace:*",
         "@lostgradient/portal": "workspace:*",
@@ -1521,6 +1522,7 @@
         "@lostgradient/tooltip": "workspace:*",
         "@lostgradient/transfer-list": "workspace:*",
         "@lostgradient/tree": "workspace:*",
+        "@lostgradient/upgrade-prompt": "workspace:*",
         "@lostgradient/video-thumbnail": "workspace:*",
         "@lostgradient/virtual-list": "workspace:*",
         "@lostgradient/visually-hidden": "workspace:*",
@@ -2098,6 +2100,7 @@
         "postcss": "catalog:",
         "postcss-selector-parser": "catalog:",
         "svelte-check": "catalog:",
+        "svelte2tsx": "catalog:",
         "typescript": "catalog:",
         "zod": "catalog:",
       },
@@ -3563,6 +3566,29 @@
         "typescript": "catalog:",
       },
     },
+    "components/plan-summary": {
+      "name": "@lostgradient/plan-summary",
+      "dependencies": {
+        "@lostgradient/badge": "workspace:*",
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/card": "workspace:*",
+        "@lostgradient/empty-state": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/policy-lock": {
       "name": "@lostgradient/policy-lock",
       "dependencies": {
@@ -3647,7 +3673,9 @@
       "dependencies": {
         "@lostgradient/badge": "workspace:*",
         "@lostgradient/button": "workspace:*",
+        "@lostgradient/card": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -5026,6 +5054,26 @@
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@playwright/test": "catalog:",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/upgrade-prompt": {
+      "name": "@lostgradient/upgrade-prompt",
+      "dependencies": {
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/card": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -7296,6 +7344,8 @@
 
     "@lostgradient/pin-input": ["@lostgradient/pin-input@workspace:components/pin-input"],
 
+    "@lostgradient/plan-summary": ["@lostgradient/plan-summary@workspace:components/plan-summary"],
+
     "@lostgradient/playground": ["@lostgradient/playground@workspace:applications/playground"],
 
     "@lostgradient/plugin-anthropic": ["@lostgradient/plugin-anthropic@workspace:plugins/anthropic"],
@@ -7495,6 +7545,8 @@
     "@lostgradient/tree": ["@lostgradient/tree@workspace:components/tree"],
 
     "@lostgradient/typescript": ["@lostgradient/typescript@workspace:configuration/typescript"],
+
+    "@lostgradient/upgrade-prompt": ["@lostgradient/upgrade-prompt@workspace:components/upgrade-prompt"],
 
     "@lostgradient/velveteen": ["@lostgradient/velveteen@workspace:packages/velveteen"],
 

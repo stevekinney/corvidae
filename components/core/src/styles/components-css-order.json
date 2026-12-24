@@ -182,6 +182,8 @@
   "../components/policy-lock/policy-lock.css",
   "../components/pricing-card/pricing-card.css",
   "../components/pricing-comparison/pricing-comparison.css",
+  "../components/plan-summary/plan-summary.css",
+  "../components/upgrade-prompt/upgrade-prompt.css",
   "../components/preview-panel/preview-panel.css",
   "../components/parameter-field/parameter-field.css",
   "../components/qr-code/qr-code.css",
