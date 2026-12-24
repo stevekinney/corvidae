@@ -84,7 +84,14 @@ test('A6: outlines mark only what can be seen, and they and their note go after 
         const box = mark.getBoundingClientRect();
         const over = hidden.find((element) => {
           const rect = element.getBoundingClientRect();
-          return Math.abs(rect.left - box.left - 2) < 1 && Math.abs(rect.top - box.top - 2) < 1;
+          // All four edges: a closed tab panel's content, in the page but not shown, can share a
+          // corner with the visible tab an outline is rightly drawn around.
+          return (
+            Math.abs(rect.left - box.left - 2) < 1 &&
+            Math.abs(rect.top - box.top - 2) < 1 &&
+            Math.abs(rect.width - box.width + 4) < 1 &&
+            Math.abs(rect.height - box.height + 4) < 1
+          );
         });
         if (over !== undefined) record.outlinedHidden.push(over.tagName + '.' + over.className);
       }
