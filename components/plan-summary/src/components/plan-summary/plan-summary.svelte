@@ -116,7 +116,9 @@
     <Card title={plan.name} {headingLevel} {...manageAction ? { footer: manageFooter } : {}}>
       <div class="cinder-plan-summary__body">
         <p class="cinder-plan-summary__price">
-          {price.amount}{#if price.unit}<span class="cinder-plan-summary__period">{price.unit}</span
+          {price.amount}{#if price.unit}<span
+              class="cinder-plan-summary__period"
+              data-cinder-separate={/^\s/.test(price.unit) ? undefined : ''}>{price.unit}</span
             >{/if}
         </p>
         <div class="cinder-plan-summary__status" role="status">

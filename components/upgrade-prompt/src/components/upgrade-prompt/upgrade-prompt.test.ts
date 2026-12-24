@@ -61,6 +61,16 @@ describe.each(['block', 'row'] as const)('UpgradePrompt %s layout', (layout) => 
   });
 });
 
+test.each([
+  ['$29/month', true],
+  ['$29 / month', false],
+])('sets the period of %s off by a margin only without a space', (price, separate) => {
+  const { container } = render(UpgradePrompt, { ...BASE, price, href: '/pricing' });
+  const period = container.querySelector('.cinder-upgrade-prompt__period')!;
+  expect(period.hasAttribute('data-cinder-separate')).toBe(separate);
+  expect(container.querySelector('.cinder-upgrade-prompt__price')?.textContent).toBe(price);
+});
+
 test('the block puts its action in the card footer, and the row does not use a card', () => {
   const block = render(UpgradePrompt, { ...BASE, formAction: FORM });
   expect(block.container.querySelector('.cinder-card__footer form')).not.toBeNull();

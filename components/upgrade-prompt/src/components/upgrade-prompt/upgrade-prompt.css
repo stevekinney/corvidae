@@ -69,6 +69,10 @@
     font-weight: var(--cinder-font-bold);
   }
 
+  .cinder-upgrade-prompt__period[data-cinder-separate] {
+    margin-inline-start: var(--cinder-space-1);
+  }
+
   .cinder-upgrade-prompt__period {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);

@@ -25,6 +25,10 @@
     line-height: var(--cinder-leading-snug);
   }
 
+  .cinder-plan-summary__period[data-cinder-separate] {
+    margin-inline-start: var(--cinder-space-1);
+  }
+
   .cinder-plan-summary__period {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);

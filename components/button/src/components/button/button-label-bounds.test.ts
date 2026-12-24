@@ -48,12 +48,15 @@ describe('a long Button label is bounded by its container', () => {
   test('a loading button with its words as children keeps them on one line', () => {
     // Children text has no label box for the no-shrink rule to hold, so the spinner would
     // otherwise take its room and wrap a short label such as "Manage plan".
+    // The condition sits in `:where()`, which adds no specificity, so a component that lets its
+    // own button wrap still wins over this rule.
     expect(
       declarationsFor(
         css,
-        '.cinder-button[data-cinder-loading]:not(:has(> .cinder-button__label))',
+        '.cinder-button[data-cinder-loading]:where(:not(:has(> .cinder-button__label)))',
       ).get('white-space'),
     ).toBe('nowrap');
+    expect(css).not.toContain('[data-cinder-loading]:not(:has(');
   });
 
   test('a wrapped label is centred whether the button is a link or a form button', () => {

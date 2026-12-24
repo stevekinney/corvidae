@@ -105,7 +105,7 @@
 
   /* Words passed as children have no label box for the no-shrink rule below to hold, so without
      this the spinner would take their room and wrap a short label while the button loads. */
-  .cinder-button[data-cinder-loading]:not(:has(> .cinder-button__label)) {
+  .cinder-button[data-cinder-loading]:where(:not(:has(> .cinder-button__label))) {
     white-space: nowrap;
   }
 

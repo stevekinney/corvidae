@@ -39,6 +39,16 @@ describe('PlanSummary with a plan', () => {
   });
 
   test.each([
+    ['$29/month', true],
+    ['$29 / month', false],
+  ])('sets the period of %s off by a margin only without a space', (price, separate) => {
+    const { container } = render(PlanSummary, { plan: { ...plan('active'), price } });
+    const period = container.querySelector('.cinder-plan-summary__period')!;
+    expect(period.hasAttribute('data-cinder-separate')).toBe(separate);
+    expect(container.querySelector('.cinder-plan-summary__price')?.textContent).toBe(price);
+  });
+
+  test.each([
     ['active', 'Active', 'Renews on 3 March 2027.'],
     ['ending', 'Ending', 'Ends on 3 March 2027.'],
     [

@@ -44,7 +44,9 @@
       <span class="cinder-upgrade-prompt__plan-name">{planName}</span>
     </p>
     <p class="cinder-upgrade-prompt__price">
-      {priceParts.amount}{#if priceParts.unit}<span class="cinder-upgrade-prompt__period"
+      {priceParts.amount}{#if priceParts.unit}<span
+          class="cinder-upgrade-prompt__period"
+          data-cinder-separate={/^\s/.test(priceParts.unit) ? undefined : ''}
           >{priceParts.unit}</span
         >{/if}
     </p>
