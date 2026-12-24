@@ -139,11 +139,13 @@
     };
   }
 
-  const hostReady = $derived(!host || host.extensions !== undefined);
-
   $effect(() => {
     const parent = editorHostNode;
-    if (!parent || !hostReady) return;
+    if (!parent) return;
+    // A host's chunk and the runtime are fetched together. In series the editor mounts late enough
+    // that a page acting on it just after it renders finds only the textarea.
+    const hostLoading = host?.loading;
+    if (host && !hostLoading) return;
 
     let cancelled = false;
     let created: CodeEditorHandle | undefined;
@@ -151,7 +153,7 @@
       try {
         const [{ createCodeEditor }, languageExtension] = await Promise.all([
           codeEditorLoaders.runtime(),
-          host ? [] : languageLoaders[untrack(() => language)](),
+          hostLoading ? hostLoading.then(() => []) : languageLoaders[untrack(() => language)](),
         ]);
         if (cancelled) return;
         const textarea = untrack(() => textareaNode);

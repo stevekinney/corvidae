@@ -8,8 +8,16 @@ import type { Extension } from '@codemirror/state';
 
 import type { CodeEditorLanguage } from './code-editor.types.ts';
 
+let runtimeChunk: Promise<typeof import('./code-editor-runtime.ts')> | undefined;
+
 export const codeEditorLoaders = {
-  runtime: () => import('./code-editor-runtime.ts'),
+  // Kept once fetched: importing a loaded module again still waits for a turn of the event loop,
+  // and a later editor would mount that much after it renders. A failed fetch is tried again.
+  runtime: () =>
+    (runtimeChunk ??= import('./code-editor-runtime.ts').catch((error: unknown) => {
+      runtimeChunk = undefined;
+      throw error;
+    })),
 };
 
 async function extensionOf(chunk: Promise<{ language: () => Extension }>): Promise<Extension> {

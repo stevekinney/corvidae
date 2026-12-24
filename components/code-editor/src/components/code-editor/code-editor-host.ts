@@ -10,7 +10,12 @@ import type { HTMLAttributes } from 'svelte/elements';
 export interface CodeEditorHost {
   /** The class name the host's elements are named after, beside CodeEditor's own. */
   readonly classPrefix: string;
-  /** The host's language and behavior, or `undefined` while it is still loading. */
+  /**
+   * The fetch of the host's own chunk, or `undefined` until it starts. The editor mounts once this
+   * and the runtime have both arrived.
+   */
+  readonly loading: Promise<void> | undefined;
+  /** The host's language and behavior, set before `loading` resolves. */
   readonly extensions: Extension | undefined;
   /** Content drawn inside the frame, above the text. */
   readonly toolbar: Snippet;

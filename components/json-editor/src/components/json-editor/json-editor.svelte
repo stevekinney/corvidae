@@ -1,5 +1,9 @@
 <script lang="ts" module>
   export type { JsonEditorProps } from './json-editor.types.ts';
+
+  // Kept once fetched, as CodeEditor keeps its runtime: importing a loaded module again still waits
+  // for a turn of the event loop.
+  let enhancementChunk: Promise<typeof import('./json-editor-enhancement.ts')> | undefined;
 </script>
 
 <script lang="ts">
@@ -61,20 +65,21 @@
     draftValue = value;
   });
 
+  let loading: Promise<void> | undefined = $state.raw();
+
   $effect(() => {
-    let cancelled = false;
     const load = async (): Promise<void> => {
-      try {
-        const loaded = await import('./json-editor-enhancement.ts');
-        if (!cancelled) enhancement = loaded;
-      } catch {
-        // The textarea is already a complete editor; a chunk that fails to load leaves it in place.
-      }
+      enhancement = await (enhancementChunk ??= import('./json-editor-enhancement.ts').catch(
+        (error: unknown) => {
+          enhancementChunk = undefined;
+          throw error;
+        },
+      ));
     };
-    void load();
-    return () => {
-      cancelled = true;
-    };
+    const started = load();
+    // CodeEditor keeps the textarea when this fails; it may also unmount before it looks.
+    started.catch(() => undefined);
+    loading = started;
   });
 
   const extensions = $derived(enhancement?.jsonEditorExtensions(schema));
@@ -202,6 +207,9 @@
 
   setCodeEditorHost({
     classPrefix: 'cinder-json-editor',
+    get loading() {
+      return loading;
+    },
     get extensions() {
       return extensions;
     },

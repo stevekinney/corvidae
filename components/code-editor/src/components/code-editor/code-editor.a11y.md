@@ -6,7 +6,7 @@ Once the editor mounts, the textarea stays in the form but is hidden from the pa
 
 ## Design review (required)
 
-- Reviewer: The implementing agent. No independent design reviewer has looked at it.
+- Reviewer: None. No independent design reviewer had looked at it when this was written.
 - Review outcome: Built from JsonEditor's frame with Cinder's tokens unchanged; awaiting an independent look.
 - Nearest neighbours: JsonEditor, CodeBlock, Textarea.
 - Why this component exists: CodeBlock only displays source and JsonEditor only edits JSON. JavaScript, TypeScript, Markdown and YAML source needs an editor that loads one language and still posts with its form.
@@ -15,8 +15,8 @@ Once the editor mounts, the textarea stays in the form but is hidden from the pa
 ## Novel interaction accessibility review
 
 - Applies: yes, because `tabIndents` makes Tab indent and needs Escape to release it.
-- Reviewer: The implementing agent. No independent accessibility reviewer has looked at it.
-- Review outcome: Keyboard behavior is covered by unit and browser specs; no screen reader pass has run.
+- Reviewer: None. No independent screen reader pass was done.
+- Review outcome: Keyboard behavior is covered by unit and browser specs only.
 
 ### Focus management
 
