@@ -43,9 +43,31 @@ export type TableOfContentsProps = Omit<
    * @default "0% 0% -70% 0%"
    */
   observeRootMargin?: string;
+  /**
+   * Puts the list inside a `<details>` disclosure whose summary reads the `ariaLabel` text.
+   * @default false
+   */
+  collapsible?: boolean;
+  /**
+   * Whether the collapsible list is shown. Bindable. Ignored unless `collapsible`.
+   * @default true
+   */
+  open?: boolean;
+  /** Called when the person opens or closes the collapsible list, with the new value. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 export interface TableOfContentsSchemaProps {
+  /**
+   * Puts the list inside a `<details>` disclosure whose summary reads the `ariaLabel` text.
+   * @default false
+   */
+  collapsible?: boolean;
+  /**
+   * Whether the collapsible list is shown. Ignored unless `collapsible`.
+   * @default true
+   */
+  open?: boolean;
   /**
    * Accessible name for the nav landmark.
    * @default "On this page"

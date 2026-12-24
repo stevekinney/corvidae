@@ -4,6 +4,8 @@
      own width through a container query, so it behaves the same in a narrow column as on a phone. */
   .cinder-faq {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     box-sizing: border-box;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);

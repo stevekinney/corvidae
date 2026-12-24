@@ -15,6 +15,7 @@
 import { CONTRAST_PAIRINGS, type ContrastPairing } from '@lostgradient/cinder/tokens/runtime';
 
 import { catalogueRowByPath } from './theme-builder-catalogue.ts';
+import { describeContexts } from './theme-check-grouping.ts';
 import type { ReportRecord } from './theme-check-types.ts';
 import type { OutputGamut } from './theme-chroma-grid.ts';
 import { readDtcgColor } from './theme-color-model.ts';
@@ -49,7 +50,7 @@ export type RemediationAction =
 export const ACTION_LABELS: Record<RemediationAction, string> = {
   'replace-oklch': 'Adjust the color',
   'detach-and-repair': 'Detach and repair',
-  'restore-overrides': 'Restore affected overrides',
+  'restore-overrides': 'Go back to Cinder’s values',
   'restore-last-valid': 'Restore last valid value',
 };
 
@@ -184,7 +185,8 @@ export function contrastFixFor(
     return failure('This finding is not a contrast failure with a foreground token.');
   }
   const row = catalogueRowByPath(path);
-  const where = `${path} in ${record.context}`;
+  const contextWords = describeContexts([record.context]);
+  const where = `${path} in ${contextWords}`;
   if (row === undefined) return failure(`${path} is not an editable token.`);
   if ((draft.envelope.locked ?? []).includes(path)) {
     return failure(`${path} is locked, so no fix may change it. Unlock it to allow a fix.`, {
@@ -193,7 +195,7 @@ export function contrastFixFor(
   }
   if (row.edit === 'css-only') {
     return failure(`${where} is a CSS-only value, which a fix does not rewrite.`, {
-      manual: `Change the CSS value of ${path} in ${record.context} so it contrasts with its background.`,
+      manual: `Change the CSS value of ${path} in ${contextWords} so it contrasts with its background.`,
     });
   }
   const context = previewContextOf(record.context);
@@ -240,7 +242,7 @@ export async function proposeContrastFix(
     return failure(search.message, {
       blockers: search.blockers.map((blocker) =>
         blocker.reachableAlone
-          ? `${blocker.description}: can pass alone (best ${blocker.bestRatio?.toFixed(2)}:1).`
+          ? `${blocker.description}: fixable by itself (up to ${blocker.bestRatio?.toFixed(2)}:1).`
           : `${blocker.description}: needs ${blocker.required}:1, best reachable ${blocker.bestRatio?.toFixed(2) ?? 'none'}:1.`,
       ),
     });
@@ -254,7 +256,7 @@ export async function proposeContrastFix(
   };
   // The first note is the plain summary shown beside Apply; the rest are the details.
   const notes = [
-    `Makes ${fix.path} ${search.deltaLightness >= 0 ? 'lighter' : 'darker'} in ${context.colorMode} mode so it reads clearly. It keeps its hue, and nothing else changes.${
+    `Makes the color ${search.deltaLightness >= 0 ? 'lighter' : 'darker'} in ${context.colorMode} mode so it reads clearly, and keeps its hue. Tokens that take their value from it follow.${
       fix.mode === 'alias'
         ? ' It is a linked alias, so the fix unlinks it first.'
         : fix.mode === 'recipe'

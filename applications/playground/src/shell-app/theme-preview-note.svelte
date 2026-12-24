@@ -8,9 +8,14 @@
   import { EVERYTHING_PREVIEW_ID } from './theme-preview-selection.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
-  type Props = { workbench: ThemeWorkbenchState; short: boolean };
+  type Props = {
+    workbench: ThemeWorkbenchState;
+    /** The phone's strip has room for a few words; the phone's sheet covers the preview. */
+    place: 'preview' | 'strip' | 'sheet';
+  };
 
-  let { workbench, short }: Props = $props();
+  let { workbench, place }: Props = $props();
+  const short = $derived(place === 'strip');
 
   const report = $derived(workbench.shownChangeReport);
   const placesText = (count: number): string => `${count} ${count === 1 ? 'place' : 'places'}`;
@@ -25,19 +30,37 @@
       : `Previewing the proposal in ${workbench.context.colorMode} mode. Apply saves these changes to your theme.`}
   </p>
 {:else if workbench.livePreview}
-  <p class="preview__stale" data-testid="live-preview" role="status">
-    {short ? 'Previewing your value' : 'Previewing your value. Press Enter or Apply to keep it.'}
-  </p>
+  <!-- The sheet says nothing about a value not applied yet: an enabled Apply already does, and a
+       line that appears mid-drag moves the control under the finger. -->
+  {#if place !== 'sheet'}
+    <p class="preview__stale" data-testid="live-preview" role="status">
+      {#if workbench.typedValueInvalid}
+        {short ? 'Not applied yet' : 'Previewing a value that is not applied yet.'}
+      {:else}
+        {short
+          ? 'Previewing your value'
+          : 'Previewing your value. Press Enter or Apply to keep it.'}
+      {/if}
+    </p>
+  {/if}
 {:else if workbench.previewIsLastValid}
-  <p class="preview__stale" data-testid="stale-preview" role="status">
-    {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
-  </p>
+  {#if place !== 'sheet'}
+    <p class="preview__stale" data-testid="stale-preview" role="status">
+      {short
+        ? 'Not applied yet'
+        : workbench.typedValueInvalid
+          ? 'Not applied yet. Correct the value to see it here.'
+          : 'Not applied yet. Press Enter or Apply to see your value here.'}
+    </p>
+  {/if}
 {:else if report !== null}
   <p class="preview__stale" data-testid="change-report" data-places={report.places} role="status">
     {#if report.places > 0}
       {short
         ? `Changed ${placesText(report.places)}`
-        : `Changed ${placesText(report.places)} in the preview, outlined for a moment.`}
+        : place === 'sheet'
+          ? `Changed ${placesText(report.places)}. Close this to see the preview.`
+          : `Changed ${placesText(report.places)} in the preview, outlined for a moment.`}
     {:else}
       {short
         ? 'Not shown in this view'

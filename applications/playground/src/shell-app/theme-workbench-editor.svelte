@@ -8,6 +8,8 @@
    * disclosure come last. When the palette generator is open, it takes the editor's place.
    */
   import { Button } from '@lostgradient/cinder';
+
+  import { backIcon, resetIcon, showIcon } from './theme-action-icons.svelte';
   import { tick, type Snippet } from 'svelte';
 
   import {
@@ -16,11 +18,14 @@
     type CatalogueRow,
   } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import ThemeCodeText from './theme-code-text.svelte';
   import { editableState } from './theme-draft-types.ts';
   import { resetState } from './theme-draft.ts';
+  import { setReviewHost } from './theme-editor-actions.svelte';
   import ThemePalettePanel from './theme-palette-panel.svelte';
-  import ThemeReferencePanel from './theme-reference-panel.svelte';
+  import { anchoredFamily } from './theme-palette-proposal.ts';
   import ThemeScalePresets from './theme-scale-presets.svelte';
+  import { firstSentence } from './theme-token-edit.ts';
   import { editorForToken } from './theme-token-editors.ts';
   import ThemeTypographySpecimen from './theme-typography-specimen.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -33,6 +38,16 @@
     inSheet?: boolean;
   };
   let { workbench, editor, controller, inSheet = false }: Props = $props();
+
+  // A review opened anywhere in here pins its own Apply where the editor's Apply is.
+  setReviewHost({
+    get workbench() {
+      return workbench;
+    },
+    get inSheet() {
+      return inSheet;
+    },
+  });
 
   const row = $derived(catalogueRowByPath(workbench.selectedTokenPath));
   /** The token the builder opens on, the brand color: the first change most people make. */
@@ -63,6 +78,13 @@
   }
 
   const family = $derived(row === undefined ? undefined : familyOf(row));
+
+  const familyChanged = $derived(
+    family !== undefined &&
+      [...(controller?.changedPaths ?? [])].some((path) =>
+        family.prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}.`)),
+      ),
+  );
 
   async function resetFamily(): Promise<void> {
     const draft = controller?.draft;
@@ -106,21 +128,27 @@
       {controller}
       {workbench}
       {inSheet}
-      onClose={() => (workbench.paletteOpen = false)}
+      onClose={() => {
+        // The phone's sheet closes and takes the palette with it; a column shows the token again.
+        if (inSheet) workbench.editorSheetOpen = false;
+        else workbench.paletteOpen = false;
+      }}
     />
   {:else if row === undefined}
     <h2 id="editor-heading" class="sr-only">Selected token</h2>
     <p class="muted">Choose a token to edit it.</p>
   {:else}
+    <!-- Outside the header, so it can stay at the top of the column while the rest scrolls. -->
+    <h2
+      id="editor-heading"
+      class="editor__title"
+      class:sr-only={inSheet}
+      data-testid="selected-token-name"
+      tabindex="-1"
+    >
+      {row.name}
+    </h2>
     <header class="editor__header">
-      <h2
-        id="editor-heading"
-        class:sr-only={inSheet}
-        data-testid="selected-token-name"
-        tabindex="-1"
-      >
-        {row.name}
-      </h2>
       {#snippet pathFact()}
         <div>
           <dt>Path</dt>
@@ -128,7 +156,9 @@
         </div>
       {/snippet}
       {#if row.path === STARTING_PATH}
-        <p class="editor__start" data-testid="start-here">
+        <!-- The phone's list says this beside the button that opens the sheet, and the picker needs
+             the room. -->
+        <p class="editor__start" class:sr-only={inSheet} data-testid="start-here">
           Your brand color appears on primary buttons, checked boxes and selected tabs.
         </p>
       {/if}
@@ -136,7 +166,7 @@
            CSS property and type are for someone wiring the theme into code: they are in the
            editor's Advanced section, last, so the value editor starts higher (UX audit B4). -->
       {#if row.path !== STARTING_PATH && row.description !== ''}
-        <p class="muted">{row.description}</p>
+        <p class="muted"><ThemeCodeText text={firstSentence(row.description)} /></p>
       {/if}
       <!-- The phone's half-height sheet has room for the value only without the path, which its
            Advanced section shows instead; the list row and the sheet's title name the token. -->
@@ -147,9 +177,9 @@
         <div>
           <Button
             label={`Change every ${family.label} step at once`}
-            variant="ghost"
+            leadingIcon={showIcon}
+            variant="secondary"
             size="sm"
-            flush
             onclick={() => showPresets(family.scale!)}
           />
         </div>
@@ -158,6 +188,7 @@
         <div>
           <Button
             label="Back to originating token"
+            leadingIcon={backIcon}
             aria-label={`Back to originating token ${workbench.originTokenPath}`}
             variant="secondary"
             size="sm"
@@ -188,19 +219,21 @@
           {#if family.label === 'typography'}
             <ThemeTypographySpecimen {controller} />
           {/if}
-          <div>
-            <Button
-              label={`Reset ${family.label}`}
-              variant="secondary"
-              size="sm"
-              onclick={() => void resetFamily()}
-            />
-          </div>
+          <!-- A family's main color has its own Reset for the whole family already. -->
+          {#if anchoredFamily(row.path) === undefined}
+            <div>
+              <Button
+                label={`Reset all ${family.label.replaceAll('-', ' ')} tokens`}
+                leadingIcon={resetIcon}
+                variant="secondary"
+                size="sm"
+                disabled={!familyChanged}
+                onclick={() => void resetFamily()}
+              />
+            </div>
+          {/if}
         </div>
       {/if}
-      {#key row.path}
-        <ThemeReferencePanel {controller} {workbench} {row} />
-      {/key}
     {:else}
       <p class="muted">Value editors appear once the theme has loaded.</p>
     {/if}
@@ -216,20 +249,43 @@
     padding: 16px;
     overflow-wrap: anywhere;
     /* The surface the editor sits on, for a pinned row inside it to cover what scrolls beneath:
-       the inspector column is raised, the phone's sheet (a non-modal drawer) is inset. */
+       the inspector column and the phone's modal sheet are both raised. */
     --_theme-editor-surface: var(--cinder-surface-raised);
   }
   .editor--sheet {
     /* The drawer body already insets its content to the title's edge; the editor's own padding
        doubled it to 36px a side, which wrapped Apply and Reset onto two rows at 320px. */
     padding: 0;
-    --_theme-editor-surface: var(--cinder-surface-inset);
-    /* The drawer body's end padding, which a pinned row covers to sit on the sheet's edge. */
-    --_theme-editor-end-inset: var(--cinder-space-4);
   }
   .editor__header {
     display: grid;
     gap: 8px;
+  }
+  /* A header that holds only hidden words takes no row, so the value starts under the title. */
+  .editor--sheet .editor__header:not(:has(> :not(.sr-only))) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .editor__title {
+    margin-block-end: -8px;
+  }
+  /* The inspector column scrolls on its own, so the token's name stays at its top. */
+  @media (min-width: 1200px) {
+    .editor__title {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      margin-block: -16px;
+      padding-block: 16px 8px;
+      background: var(--_theme-editor-surface);
+    }
+    /* A control reached with Tab stops below the name rather than under it. */
+    .editor :global(:is(a[href], button, input, select, textarea)) {
+      scroll-margin-block-start: 4rem;
+    }
   }
   h2 {
     margin: 0;

@@ -35,9 +35,11 @@
     },
   ]);
 
-  function describeRejection({ file, maxSize = 0 }: FileUploadRejection): string {
+  function describeRejection({ file, path, maxSize = 0 }: FileUploadRejection): string {
+    // A dropped folder has no file to measure.
+    if (file === undefined) return `${path} is a folder. Nothing was added.`;
     const size = `${Math.round(file.size / megabyte)} MB`;
-    return `${file.name} is ${size}; documents can be up to ${maxSize / megabyte} MB. Nothing was added.`;
+    return `${path} is ${size}; documents can be up to ${maxSize / megabyte} MB. Nothing was added.`;
   }
 </script>
 

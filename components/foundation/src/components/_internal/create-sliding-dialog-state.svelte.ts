@@ -4,6 +4,7 @@ import { captureFocus, lockBodyScroll, pushEscapeHandler } from '../../_internal
 import { playReducedMotionFade } from '../../_internal/reduced-motion-fade.ts';
 import { waitForTransitionCompletion } from '../../_internal/transition-completion.ts';
 import { restoreFocusTo } from '../../utilities/focus.ts';
+import { INPUT_MODALITY_ATTRIBUTE } from '../../utilities/input-modality.ts';
 
 // `onClosed` now fires from inside a `tick().then()` continuation (see
 // `#finishClosing` below), not synchronously from a DOM event listener. A
@@ -35,7 +36,11 @@ export type SlidingDialogStateOptions = {
    */
   getFadeOnReducedMotion?: () => boolean;
   getTriggerRef: () => HTMLElement | null;
-  onOpen?: () => void;
+  /**
+   * `focusWasVisible` says whether the control that had focus as this opened was showing its ring,
+   * as it does for a keyboard. A tapped button shows none, and in Safari takes no focus at all.
+   */
+  onOpen?: (opening: { focusWasVisible: boolean }) => void;
   onClosed?: () => void;
 };
 
@@ -145,7 +150,7 @@ export class SlidingDialogState {
         // hosts re-apply their initial-focus policy for this new open cycle —
         // the closing panel was `inert`, which blurred focus to document.body,
         // and nothing else will bring it back.
-        this.#options.onOpen?.();
+        this.#options.onOpen?.({ focusWasVisible: false });
       }
 
       if (!this.renderPanel) {
@@ -154,10 +159,11 @@ export class SlidingDialogState {
 
       if (!dialogElement.open) {
         this.#capturedFocus = captureFocus();
+        const focusWasVisible = this.#capturedFocus?.matches(':focus-visible') ?? false;
         dialogElement.showModal();
         this.#acquireScrollLock();
         this.#acquireEscapeMarker();
-        this.#options.onOpen?.();
+        this.#options.onOpen?.({ focusWasVisible });
       }
       return;
     }
@@ -668,6 +674,8 @@ export function focusDialogBodyUnlessAutofocused(options: {
   getOpen: () => boolean;
   getDialogElement: () => HTMLDialogElement | undefined;
   getBodyElement: () => HTMLElement | undefined;
+  /** From `onOpen`. When false, focusing the body draws no ring around the whole panel. */
+  focusWasVisible: boolean;
 }): void {
   // Called as the dialog opens, so this is what `showModal()` picked. It reads only `autofocus`:
   // with content already in place, that is the first focusable element, not the marked one.
@@ -708,8 +716,17 @@ export function focusDialogBodyUnlessAutofocused(options: {
       const stillOnBrowserPick =
         marked && !autofocusTarget.matches(':disabled') && active === browserPick;
       if (!focusInsideDialog || stillOnBrowserPick) {
-        // Draw the ring `autofocus` drew: script focus after a pointer press shows none.
-        autofocusTarget.focus(marked ? { focusVisible: true } : undefined);
+        // Draw the ring `autofocus` drew: script focus after a pointer press shows none. A finger
+        // has no Enter key for the ring to explain; a keyboard beside a touch screen does.
+        const ringed =
+          !window.matchMedia('(pointer: coarse)').matches ||
+          document.documentElement.getAttribute(INPUT_MODALITY_ATTRIBUTE) === 'keyboard';
+        // `showModal()` may have focused it already, ring and all, and Safari ignores a second
+        // focus on what has it.
+        if (marked && !ringed && activeElementIn(dialogElement) === autofocusTarget) {
+          autofocusTarget.blur();
+        }
+        autofocusTarget.focus(marked ? { focusVisible: ringed } : undefined);
         // An unfocusable autofocus target (disabled, hidden) makes focus()
         // a no-op — fall through to the body fallback rather than stranding
         // focus on document.body outside the open dialog.
@@ -720,7 +737,9 @@ export function focusDialogBodyUnlessAutofocused(options: {
     }
     // No autofocus: the body container is always the initial focus target,
     // regardless of where `showModal()`'s default focusing steps landed.
-    options.getBodyElement()?.focus();
+    // Safari does not focus a tapped button, so it takes this for keyboard focus and would ring the
+    // panel; say otherwise unless the keyboard really opened it.
+    options.getBodyElement()?.focus(options.focusWasVisible ? undefined : { focusVisible: false });
   };
   void tick().then(applyInitialFocusPolicy);
 }

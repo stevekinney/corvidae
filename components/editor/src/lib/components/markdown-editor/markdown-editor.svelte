@@ -982,6 +982,8 @@
     flex-direction: column;
     min-height: var(--editor-min-height);
     overflow: hidden;
+    /* The layout inside is a size container, which takes no width from its contents (COR-3515). */
+    inline-size: 100%;
   }
 
   /* A host that frames the editor as its own control (MarkdownField) draws the edge, the fill and

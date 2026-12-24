@@ -80,7 +80,22 @@ describe('the preset controls', () => {
     const region = target.querySelector('[data-testid="proposal-spacing"]')!;
     expect(region.textContent).toContain('Shared (all modes)');
     expect(region.querySelectorAll('tbody tr')).toHaveLength(19);
+    // Numbered steps read in number order, on screen as in the catalogue's numbers.
+    const steps = [...region.querySelectorAll('tbody tr[data-path^="space."]')]
+      .map((row) => Number(row.getAttribute('data-path')!.slice('space.'.length).replace('-', '.')))
+      .filter((step) => !Number.isNaN(step));
+    expect(steps.length).toBeGreaterThan(10);
+    expect(steps).toEqual(steps.toSorted((first, second) => first - second));
+    // One review, one Apply: the review's own.
+    expect(
+      [...target.querySelectorAll('button')].filter((candidate) =>
+        /^Apply( to \d+ tokens?)?$/.test(candidate.textContent?.trim() ?? ''),
+      ),
+    ).toHaveLength(1);
     expect(region.textContent).toContain('1.25rem');
+    // The sentence counts the followers; their names wait behind it.
+    button('Which values follow').click();
+    await settle();
     expect(
       target.querySelector('[data-testid="proposal-spacing-dependents"]')?.textContent,
     ).toContain('stacked-sections.gap');
@@ -97,6 +112,9 @@ describe('the preset controls', () => {
   test('every alias a proposal mentions is named once, as following or as left alone', async () => {
     await open({ scale: 'radius' });
     button('Rounder (1.25)').click();
+    await settle();
+    button('Which values follow').click();
+    button('Which values are left')?.click();
     await settle();
     const following = target.querySelector('[data-testid="proposal-radius-dependents"]');
     const leftAlone = target.querySelector('[data-testid="proposal-radius-skipped"]');
@@ -187,7 +205,7 @@ describe('the preset controls', () => {
     expect(box('space.3').disabled).toBe(false);
     expect(box('space.3').checked).toBe(false);
     expect(box('space.2').checked).toBe(true);
-    expect(box('space.2').labels?.[0]?.textContent ?? '').toContain('space.2');
+    expect(box('space.2').labels?.[0]?.textContent ?? '').toContain('Spacing 2');
   });
 
   test('an invalid custom multiplier is refused in the field', async () => {
@@ -196,7 +214,7 @@ describe('the preset controls', () => {
     field.value = '5';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
-    button('Review values').click();
+    button('Apply multiplier').click();
     await settle();
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(target.querySelector('[data-testid="proposal-spacing"]')).toBeNull();

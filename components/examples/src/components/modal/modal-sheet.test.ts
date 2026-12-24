@@ -254,7 +254,8 @@ describe('modal.css and confirm-dialog.css sheet form', () => {
     );
     const rule = modalCss.slice(start, modalCss.indexOf('}', start));
     expect(rule).toContain('border-radius: 1.25rem 1.25rem 0 0;');
-    expect(rule).toMatch(/box-shadow:\s*0 -/);
+    // The surface carried on under Safari's toolbar, over the upward shadow.
+    expect(rule).toMatch(/box-shadow:\s*0 6rem 0 0 var\(--cinder-surface-raised\),\s*0 -/);
     expect(rule).toContain(
       'padding-block-end: max(var(--cinder-space-8), env(safe-area-inset-bottom));',
     );

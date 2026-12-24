@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3461",
+  "branch": "steve/cor-3461-date-and-folder-fields",
+  "checkedAt": "98d4b5e9f247b6d431db09d4e1ca62c7f121985d",
+  "briefVersion": "26af39e9825a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "date-picker-form.test.ts test.each by granularity; date-picker tests exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "date-range-field-form.test.ts test.each name.start and name.end; exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-date-fields.playwright.ts with JavaScript off and on, on a Sprite at 98d4b5e9f2; exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "form tests: date from calendar, range from calendar, preset over a malformed draft; exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "form tests for clamping and form reset in both components; exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "form tests: empty submits empty string, disabled submits nothing; exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "form tests: required reaches the visible inputs and blocks an empty form; exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "date-picker.ssr.integration.test.ts and date-range-field.ssr.integration.test.ts; exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "the same spec passes at 98d4b5e9f2 and failed 6 of 6 at 24a1679dbd with the date component sources restored to 0a4c3b9587"
+    }
+  ]
+}

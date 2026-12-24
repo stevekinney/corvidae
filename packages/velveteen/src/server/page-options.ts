@@ -16,6 +16,23 @@ const defaults: PageOptions = {
   trailingSlash: "never",
 };
 
+/** The path a page answers at. The server redirects its other spelling here. */
+export const servedPathname = (
+  pathname: string,
+  trailingSlash: PageOptions["trailingSlash"],
+  base: string,
+): string => {
+  if (trailingSlash === "always" && !pathname.endsWith("/"))
+    return `${pathname}/`;
+  if (
+    trailingSlash === "never" &&
+    pathname.endsWith("/") &&
+    pathname !== `${base}/`
+  )
+    return pathname.slice(0, -1);
+  return pathname;
+};
+
 const readModule = async (loader: (() => Promise<unknown>) | undefined) => {
   if (!loader) return {};
   const value: unknown = await loader();

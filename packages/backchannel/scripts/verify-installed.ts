@@ -476,10 +476,12 @@ async function schemaImports(consumer: string): Promise<string[]> {
 /** Installs the pinned prior reader, after its integrity matches, into an empty directory. */
 async function installPriorReader(directory: string): Promise<void> {
   await Bun.write(join(directory, 'package.json'), '{"private":true,"type":"module"}');
-  const [packed] = (await $`npm pack ${`${PRIOR_READER.name}@${PRIOR_READER.version}`} --json`
+  const receipts = (await $`npm pack ${`${PRIOR_READER.name}@${PRIOR_READER.version}`} --json`
     .cwd(directory)
     .quiet()
-    .json()) as [{ integrity: string; filename: string }];
+    .json()) as object;
+  // npm 11 lists the receipts and npm 12 keys them by package name.
+  const [packed] = Object.values(receipts) as [{ integrity: string; filename: string }];
   assertSame('prior reader integrity', packed.integrity, PRIOR_READER.integrity);
   await $`npm install --ignore-scripts --no-audit --no-fund ${join(directory, packed.filename)} ${`typescript@${catalog.typescript}`}`
     .cwd(directory)
