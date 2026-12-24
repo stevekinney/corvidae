@@ -4,7 +4,7 @@ import type { Purchase } from '@lostgradient/billing';
 import type { Storage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
-import { createShop, shopCatalog, type ShopOptions } from './billing.test-support.ts';
+import { createShop, shopCatalog, type Shop, type ShopOptions } from './billing.test-support.ts';
 import { defineCatalog } from './catalog.ts';
 
 /** A shop whose hook notes each call, and throws while `failing` says so. */
@@ -156,6 +156,24 @@ describe('onPurchase', () => {
       ['themes.lifetime', 'done'],
     ]);
   });
+
+  for (const [what, failing] of [
+    ['', false],
+    [', even if it then throws', true],
+  ] as const) {
+    test(`can grant, and refresh returns what it saved${what}`, async () => {
+      const shop: Shop = await createShop({
+        onPurchase: async ({ accountId }) => {
+          await shop.billing.grant(accountId, { feature: 'priority', reason: 'Bonus' });
+          if (failing) throw new Error('No');
+        },
+      });
+      await shop.buy('ada', 'themes.lifetime');
+      const returned = await shop.billing.refresh('ada');
+      expect(returned.features).toEqual(['themes', 'priority']);
+      expect(returned).toEqual(await shop.billing.summary('ada'));
+    });
+  }
 
   test('added later is not told of purchases already saved', async () => {
     const shop = await createShop();

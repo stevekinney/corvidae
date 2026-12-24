@@ -448,6 +448,80 @@ describe('malformed input', () => {
     });
   }
 
+  /** A stored record with every time field set, to the value given for one of them. */
+  function timed(field: string, value: number) {
+    const at = (name: string) => (name === field ? value : 0);
+    return {
+      version: 1,
+      customers: [],
+      customerRequest: { idempotencyKey: 'key', email: null, startedAt: at('startedAt') },
+      attemptedAt: at('attemptedAt'),
+      facts: {
+        readNumber: 1,
+        readStartedAt: at('readStartedAt'),
+        subscriptions: [
+          {
+            id: 'sub_1',
+            customer: 'cus_1',
+            product: 'pro',
+            amount: 1200,
+            currency: 'usd',
+            interval: 'monthly',
+            status: 'active',
+            createdAt: at('subscription createdAt'),
+            periodEndsAt: at('periodEndsAt'),
+            endsAt: at('endsAt'),
+            endedAt: at('endedAt'),
+          },
+        ],
+        sessions: [
+          {
+            id: 'cs_1',
+            customer: 'cus_1',
+            price: 'themes.lifetime',
+            createdAt: at('session createdAt'),
+            subscription: null,
+            firstInvoice: null,
+            charge: null,
+            hook: 'not-due',
+          },
+        ],
+      },
+      grants: [{ id: 'grant_1', feature: 'export', reason: '', expiresAt: at('expiresAt') }],
+    };
+  }
+
+  /** The furthest a `Date` reaches from 1970, either way. */
+  const FURTHEST = 8.64e15;
+  const TIME_FIELDS = [
+    'startedAt',
+    'attemptedAt',
+    'readStartedAt',
+    'subscription createdAt',
+    'periodEndsAt',
+    'endsAt',
+    'endedAt',
+    'session createdAt',
+    'expiresAt',
+  ];
+
+  for (const field of TIME_FIELDS) {
+    test(`a stored ${field} no date can hold is refused as an invalid record`, async () => {
+      const shop = await createShop();
+      for (const value of [FURTHEST + 1, -FURTHEST - 1]) {
+        await shop.put(shop.keys.account('ada'), timed(field, value));
+        expect(await failureOf(shop.billing.has('ada', 'export'))).toMatchObject({
+          name: 'BillingError',
+          code: 'invalid-record',
+        });
+      }
+      for (const value of [FURTHEST, -FURTHEST]) {
+        await shop.put(shop.keys.account('ada'), timed(field, value));
+        expect(await failureOf(shop.billing.has('ada', 'export'))).toBe('resolved');
+      }
+    });
+  }
+
   /** What `refresh` reports, and that neither `has` nor `summary` reports anything. */
   async function reportedByRefresh(shop: Shop) {
     const summary = await shop.billing.refresh('ada');
@@ -746,6 +820,52 @@ describe('stored records', () => {
       customers: [{ note: 'kept' }],
       facts: { readNumber: 2, sessions: [{ returnTo: '/a' }] },
     });
+  });
+
+  /** An account with a disputed theme pack and a slow subscription, read once. */
+  async function withNestedFacts() {
+    const shop = await createShop();
+    const theme = await shop.buy('ada', 'themes.lifetime');
+    shop.standIn.openDispute(theme.charge, 'won');
+    await shop.buy('ada', 'pro.monthly', { payment: 'processing' });
+    await shop.billing.refresh('ada');
+    return shop;
+  }
+
+  /** Rewrites each saved charge, first invoice and dispute, as a later version might have. */
+  async function rewriteNested(shop: Shop, change: (saved: { id: string }) => object) {
+    const record = await shop.record('ada');
+    const sessions = record.facts!.sessions.map((session) => ({
+      ...session,
+      firstInvoice: session.firstInvoice && change(session.firstInvoice),
+      charge: session.charge && {
+        ...change(session.charge),
+        disputes: session.charge.disputes.map(change),
+      },
+    }));
+    await shop.put(shop.keys.account('ada'), { ...record, facts: { ...record.facts, sessions } });
+  }
+
+  test('keep a field a later version wrote in a charge, a first invoice and a dispute', async () => {
+    const shop = await withNestedFacts();
+    await rewriteNested(shop, (saved) => ({ ...saved, note: 'kept' }));
+    await shop.billing.refresh('ada');
+    expect(await shop.record('ada')).toMatchObject({
+      facts: {
+        readNumber: 2,
+        sessions: [
+          { firstInvoice: { note: 'kept', paid: false } },
+          { charge: { note: 'kept', disputes: [{ note: 'kept', status: 'won' }] } },
+        ],
+      },
+    });
+  });
+
+  test('start a charge, a first invoice or a dispute of another id fresh', async () => {
+    const shop = await withNestedFacts();
+    await rewriteNested(shop, (saved) => ({ ...saved, id: `old_${saved.id}`, note: 'old' }));
+    await shop.billing.refresh('ada');
+    expect(JSON.stringify(await shop.record('ada'))).not.toContain('old');
   });
 
   test('of two applications, and of test and live, are never seen by each other', async () => {

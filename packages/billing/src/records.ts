@@ -166,6 +166,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const string: Check = (value) => typeof value === 'string';
 const boolean: Check = (value) => typeof value === 'boolean';
 const number: Check = (value) => Number.isFinite(value);
+/** Milliseconds a `Date` can hold. */
+const time: Check = (value) => typeof value === 'number' && Math.abs(value) <= 8.64e15;
 const nullable =
   (check: Check): Check =>
   (value) =>
@@ -197,7 +199,7 @@ const SESSION = shape({
   id: string,
   customer: string,
   price: string,
-  createdAt: number,
+  createdAt: time,
   subscription: nullable(string),
   firstInvoice: nullable(shape({ id: string, paid: boolean })),
   charge: nullable(CHARGE),
@@ -212,30 +214,28 @@ const SUBSCRIPTION = shape({
   currency: string,
   interval: oneOf('monthly', 'yearly'),
   status: string,
-  createdAt: number,
-  periodEndsAt: number,
-  endsAt: nullable(number),
-  endedAt: nullable(number),
+  createdAt: time,
+  periodEndsAt: time,
+  endsAt: nullable(time),
+  endedAt: nullable(time),
 });
 
 const ACCOUNT = shape({
   version: oneOf(1),
   customers: listOf(shape({ id: string, deleted: boolean })),
   customerRequest: nullable(
-    shape({ idempotencyKey: string, email: nullable(string), startedAt: number }),
+    shape({ idempotencyKey: string, email: nullable(string), startedAt: time }),
   ),
-  attemptedAt: nullable(number),
+  attemptedAt: nullable(time),
   facts: nullable(
     shape({
       readNumber: number,
-      readStartedAt: number,
+      readStartedAt: time,
       subscriptions: listOf(SUBSCRIPTION),
       sessions: listOf(SESSION),
     }),
   ),
-  grants: listOf(
-    shape({ id: string, feature: string, reason: string, expiresAt: nullable(number) }),
-  ),
+  grants: listOf(shape({ id: string, feature: string, reason: string, expiresAt: nullable(time) })),
 });
 
 const POINTER = shape({ version: oneOf(1), account: isAccountId });

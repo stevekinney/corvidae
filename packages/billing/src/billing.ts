@@ -15,6 +15,7 @@ import {
   recordKeys,
   WRITE_ATTEMPTS,
   type AccountRecord,
+  type ChargeFact,
   type HookState,
 } from './records.ts';
 import { refreshStale, type RefreshStaleResult } from './stale.ts';
@@ -145,6 +146,33 @@ function hookState(
 }
 
 /**
+ * A saved fact with what was read put over it, so that a field it has and the read does not is
+ * kept. A fact of another id starts fresh.
+ */
+function over<Read extends { id: string }>(saved: Read | null | undefined, read: Read): Read;
+function over<Read extends { id: string }>(
+  saved: Read | null | undefined,
+  read: Read | null,
+): Read | null;
+function over<Read extends { id: string }>(
+  saved: Read | null | undefined,
+  read: Read | null,
+): Read | null {
+  return read !== null && saved?.id === read.id ? { ...saved, ...read } : read;
+}
+
+function chargeOver(saved: ChargeFact | null | undefined, read: ChargeFact | null) {
+  const charge = over(saved, read);
+  if (charge === null) return null;
+  // A dispute is its own id's, whichever charge object it came back in.
+  const disputes = new Map(saved?.disputes.map((dispute) => [dispute.id, dispute]));
+  return {
+    ...charge,
+    disputes: charge.disputes.map((dispute) => over(disputes.get(dispute.id), dispute)),
+  };
+}
+
+/**
  * The record with what was read put in it. Everything `refresh` does not own is kept, including
  * what another caller changed while Stripe was being read.
  */
@@ -167,13 +195,15 @@ function withReading(
       ...facts,
       readNumber: readNumberOf(record) + 1,
       readStartedAt: startedAt,
-      subscriptions: reading.subscriptions.map((entry) => ({
-        ...subscriptions.get(entry.id),
-        ...entry,
-      })),
+      subscriptions: reading.subscriptions.map((entry) => over(subscriptions.get(entry.id), entry)),
       sessions: reading.sessions.map((entry) => {
         const before = sessions.get(entry.id);
-        return { ...before, ...entry, hook: hookState(before?.hook, entry, hooked) };
+        return {
+          ...over(before, entry),
+          firstInvoice: over(before?.firstInvoice, entry.firstInvoice),
+          charge: chargeOver(before?.charge, entry.charge),
+          hook: hookState(before?.hook, entry, hooked),
+        };
       }),
     },
   };
@@ -213,17 +243,18 @@ function told(record: AccountRecord, sessionId: string): AccountRecord | undefin
 
 /**
  * Tells `onPurchase` of each purchase still waiting. One that throws stays waiting for the next
- * `refresh`, and does not stop the others.
+ * `refresh`, and does not stop the others. Returns the record as it is saved afterwards, since
+ * `onPurchase` may have changed it.
  */
 async function tellOfPurchases(
   context: BillingContext,
   accountId: string,
   record: AccountRecord,
-): Promise<void> {
+): Promise<AccountRecord> {
   const { onPurchase, report, store } = context;
-  if (onPurchase === undefined) return;
-  for (const { id, price, hook } of record.facts?.sessions ?? []) {
-    if (hook !== 'waiting') continue;
+  const waiting = record.facts?.sessions.filter(({ hook }) => hook === 'waiting') ?? [];
+  if (onPurchase === undefined || waiting.length === 0) return record;
+  for (const { id, price } of waiting) {
     const product = productNameOfPrice(price);
     try {
       await onPurchase({ accountId, purchaseId: id, product, price });
@@ -240,6 +271,8 @@ async function tellOfPurchases(
       return marked ? { record: marked, result: undefined } : { result: undefined };
     });
   }
+  const saved = await store.load(accountId);
+  return saved.record;
 }
 
 /**
@@ -272,8 +305,8 @@ async function refreshAccount<Feature extends string>(
       const operations = store.moveAttempt(accountId, loaded.record.attemptedAt, startedAt);
       if (await store.save(accountId, loaded, record, operations)) {
         reportRead(context, accountId, reading, record);
-        await tellOfPurchases(context, accountId, record);
-        return summarize(record, catalog, now());
+        const saved = await tellOfPurchases(context, accountId, record);
+        return summarize(saved, catalog, now());
       }
     }
     if (attempt === WRITE_ATTEMPTS) throw store.conflict(accountId);
