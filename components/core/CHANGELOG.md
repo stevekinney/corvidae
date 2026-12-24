@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## Unreleased
+
+- `ThemeSwitch` inside a disabled `fieldset` now draws itself disabled. Its positions could not be pressed, but it looked the same as a working one. Its disabled look follows the positions rather than the `disabled` prop alone, and a switch disabled by the prop looks as it did.
+
 ## 0.40.0
 
 - Breaking: callbacks are named one way across Cinder. A callback that reports a bindable prop is `on<Prop>Change`, `on<Prop>ChangeRequest` can refuse the change, `onDismiss` means the person closed it, `onExitComplete` means the closing animation finished, and a lowercase name is always the DOM's own event. The old names are gone:

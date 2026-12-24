@@ -182,8 +182,12 @@
 
   /* A disabled switch is repainted with the disabled tokens whatever it is set to: the sky and
      night tints would otherwise make it look the same as a live Light or Dark (UI-040). The
-     selection stays readable from the thumb's place and the darker selected icon. */
-  .cinder-theme-switch[data-cinder-disabled] {
+     selection stays readable from the thumb's place and the darker selected icon.
+
+     The look hangs on the positions, not on the `disabled` prop: a disabled `fieldset` around the
+     switch disables all three without the prop. "No position is enabled" rather than "a position is
+     disabled", so a position with its own `disabled` taken off draws as a live one. */
+  .cinder-theme-switch:not(:has(> .cinder-theme-switch__option:enabled)) {
     --_cinder-theme-switch-track: var(--cinder-control-background-disabled);
     --_cinder-theme-switch-track-border: var(--cinder-control-border-disabled);
     --_cinder-theme-switch-icon: var(--cinder-text-disabled);
@@ -194,7 +198,8 @@
 
   /* The locked thumb is the raised surface on the inset track and keeps a one-border-width ring, so
      the chosen position stays readable instead of a grey disc on a grey track. */
-  .cinder-theme-switch[data-cinder-disabled] .cinder-theme-switch__thumb {
+  .cinder-theme-switch:not(:has(> .cinder-theme-switch__option:enabled))
+    .cinder-theme-switch__thumb {
     box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
