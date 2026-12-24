@@ -1,4 +1,5 @@
 import type { CatalogOperationTypes } from '@lostgradient/bureau-sdk';
+import { failureCategoryLabel } from '@lostgradient/interborough-plugin/failure-explanation';
 import { formatCost } from '~/src/lib/format/cost.ts';
 import {
   catalogCall,
@@ -522,15 +523,15 @@ function explanationText(explanation: RecordValue): string {
   const step = record(explanation['step']);
   const lines = [words(explanation['summary'])];
   const category = cause['category'];
-  lines.push(`Cause: ${typeof category === 'string' ? category : 'not classified'}`);
+  lines.push(`Cause: ${failureCategoryLabel(typeof category === 'string' ? category : null)}`);
   for (const [label, key] of [
     ['Code', 'code'],
     ['Kind', 'kind'],
   ] as const) {
     if (typeof cause[key] === 'string') lines.push(`${label}: ${cause[key]}`);
   }
-  if (step !== undefined && typeof step['index'] === 'number')
-    lines.push(`Step: ${step['index']} ${words(step['label'])}`);
+  // The Bureau's name for the step; its index and label are the engine's own, and stay in the JSON.
+  if (typeof step?.['name'] === 'string') lines.push(`Step: ${step['name']}`);
   if (typeof explanation['tries'] === 'number') lines.push(`Tries: ${explanation['tries']}`);
   const verdicts = Array.isArray(explanation['verdicts']) ? explanation['verdicts'] : [];
   for (const verdict of verdicts.map(record)) {

@@ -43,7 +43,7 @@ test('operator finds, reads, and exports a failed workflow', async ({ page, chec
   // answered as not found), so its failure shows the engine's own category as a badge and says
   // nothing the browser made up for it (COR-2533).
   await expect(page.locator('[data-run-failure] [data-run-failure-category]')).toContainText(
-    'application',
+    'Error during the run',
   );
   await checkA11y('workflow detail — overview (failure explanation)');
 

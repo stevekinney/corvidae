@@ -6,8 +6,10 @@
    * unchanged. Nothing is fetched and nothing is read as code. A failed apply leaves the
    * draft, history and preview as they were.
    */
-  import { Button, Callout, FileUpload, Modal, Textarea } from '@lostgradient/cinder';
+  import { Button, Callout, Collapsible, FileUpload, Modal, Textarea } from '@lostgradient/cinder';
+  import { tick } from 'svelte';
 
+  import { addIcon, applyIcon, downloadIcon, reviewIcon } from './theme-action-icons.svelte';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { downloadChosenFile, downloadFile } from './theme-export-delivery.ts';
   import { applyImport, type ApplyMode } from './theme-import-apply.ts';
@@ -19,22 +21,24 @@
   let { controller, open, onClose }: Props = $props();
 
   let result = $state.raw<PreflightResult | null>(null);
+  let resultSection = $state<HTMLElement>();
   let pasted = $state('');
   let busy = $state(false);
   let announcement = $state('');
   let failure = $state('');
+  let detailsOpen = $state(false);
 
   const OUTCOME_LABELS: Record<PreflightOutcome, string> = {
     'cinder-envelope': 'Theme source file',
     'dtcg-document': 'DTCG token document',
     'unsupported-profile': 'Unsupported profile',
-    invalid: 'Invalid input',
+    invalid: 'This can’t be imported',
   };
 
   function variantOf(preflight: PreflightResult): 'success' | 'info' | 'warning' | 'danger' {
     if (preflight.outcome === 'invalid') return 'danger';
     if (preflight.outcome === 'unsupported-profile') return 'info';
-    return preflight.base !== null && !preflight.base.compatible ? 'warning' : 'success';
+    return canApply(preflight) && preflight.changes !== 0 ? 'success' : 'warning';
   }
 
   $effect(() => {
@@ -48,15 +52,16 @@
 
   function show(next: PreflightResult): void {
     result = next;
+    detailsOpen = !canApply(next);
     failure = '';
-    announcement = `${OUTCOME_LABELS[next.outcome]}. ${next.headline}. ${
+    announcement = `${OUTCOME_LABELS[next.outcome]}. ${next.headline.replace(/\.$/, '')}. ${
       canApply(next) ? 'You can apply it.' : 'Your draft is unchanged.'
     }`;
   }
 
   async function check(text: string, filename: string): Promise<void> {
     const current = controller.draft?.envelope;
-    if (current === undefined) return;
+    if (current === undefined || busy) return;
     busy = true;
     show(await preflightImport(text, filename, current));
     busy = false;
@@ -116,19 +121,31 @@
       label="Or paste JSON"
       variant="code"
       rows={5}
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      spellcheck={false}
       bind:value={pasted}
     />
+    <!-- Not disabled while it checks: that would drop focus onto the dialog's scroll area. -->
     <div>
       <Button
         label="Check pasted JSON"
+        leadingIcon={reviewIcon}
         variant="secondary"
-        disabled={busy || pasted.trim() === ''}
-        onclick={() => void check(pasted, 'pasted.json')}
+        disabled={pasted.trim() === ''}
+        onclick={async () => {
+          await check(pasted, 'pasted.json');
+          // The result lands under the field, which on a phone is off the bottom of the dialog.
+          await tick();
+          resultSection?.scrollIntoView({ block: 'nearest' });
+        }}
       />
     </div>
 
     {#if result !== null}
       <section
+        bind:this={resultSection}
         class="import__result"
         aria-labelledby="theme-import-outcome"
         data-testid="import-result"
@@ -137,36 +154,7 @@
         <Callout variant={variantOf(result)} title={OUTCOME_LABELS[result.outcome]}>
           <span id="theme-import-outcome" data-testid="import-headline">{result.headline}</span>
         </Callout>
-        <p>{result.detail}</p>
-
-        {#if result.base !== null}
-          <dl class="import__facts" data-testid="import-base">
-            <div>
-              <dt>This file's Cinder base</dt>
-              <dd>{result.base.packageVersion}</dd>
-            </div>
-            <div>
-              <dt>Digest</dt>
-              <dd>{result.base.sourceDigest}</dd>
-            </div>
-            <div>
-              <dt>This build</dt>
-              <dd>{result.base.currentPackageVersion}</dd>
-            </div>
-            <div>
-              <dt>Digest</dt>
-              <dd>{result.base.currentSourceDigest}</dd>
-            </div>
-          </dl>
-        {/if}
-        {#if result.axes.length > 0}
-          <div>
-            <h3>Detected axes</h3>
-            <ul data-testid="import-axes">
-              {#each result.axes as axis (axis)}<li>{axis}</li>{/each}
-            </ul>
-          </div>
-        {/if}
+        {#if result.detail !== ''}<p>{result.detail}</p>{/if}
         {#if result.unsupported.length > 0}
           <div>
             <h3>Not imported</h3>
@@ -175,43 +163,78 @@
             </ul>
           </div>
         {/if}
-        {#if result.facts.length > 0}
-          <dl class="import__facts" data-testid="import-facts">
-            {#each result.facts as fact (fact.label)}
-              <div>
-                <dt>{fact.label}</dt>
-                <dd>{fact.value}</dd>
-              </div>
-            {/each}
-          </dl>
-        {/if}
         {#if result.findings.length > 0}
           <div>
-            <h3>Findings</h3>
+            <h3>What’s wrong</h3>
             <ul data-testid="import-findings">
               {#each result.findings as finding, index (index)}
-                <li><code>{finding.path}</code>: {finding.message}</li>
+                <li>
+                  {#if finding.path !== '$'}<code>{finding.path}</code>:
+                  {/if}{finding.message}
+                </li>
               {/each}
             </ul>
           </div>
         {/if}
         <div class="import__actions" role="group" aria-label="Import actions">
-          <Button label="Download unchanged" variant="secondary" onclick={downloadUnchanged} />
+          <Button
+            label="Apply to this theme"
+            leadingIcon={applyIcon}
+            variant="primary"
+            disabled={busy || !canApply(result)}
+            onclick={() => void apply('replace')}
+          />
           <Button
             label="Import as a copy"
+            leadingIcon={addIcon}
             variant="secondary"
             disabled={busy || !canApply(result)}
             onclick={() => void apply('copy')}
           />
           <Button
-            label="Apply to this theme"
-            variant="primary"
-            disabled={busy || !canApply(result)}
-            onclick={() => void apply('replace')}
+            label="Download unchanged"
+            leadingIcon={downloadIcon}
+            variant="secondary"
+            onclick={downloadUnchanged}
           />
         </div>
         {#if failure !== ''}
           <p class="import__failure" role="alert" data-testid="import-failure">{failure}</p>
+        {/if}
+        <!-- What the check read, for whoever wants it. A file that was refused shows it at once,
+             because that is where the reason is. -->
+        {#if result.base !== null || result.axes.length > 0 || result.facts.length > 0}
+          <Collapsible lazy variant="flat" trigger="Details" bind:open={detailsOpen}>
+            <dl class="import__facts">
+              {#if result.base !== null}
+                <div data-testid="import-base">
+                  <dt>Made with</dt>
+                  <dd>
+                    Cinder {result.base.packageVersion} <code>{result.base.sourceDigest}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>This build</dt>
+                  <dd>
+                    Cinder {result.base.currentPackageVersion}
+                    <code>{result.base.currentSourceDigest}</code>
+                  </dd>
+                </div>
+              {/if}
+              {#if result.axes.length > 0}
+                <div data-testid="import-axes">
+                  <dt>Modes</dt>
+                  <dd>{result.axes.join('; ')}</dd>
+                </div>
+              {/if}
+              {#each result.facts as fact (fact.label)}
+                <div>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              {/each}
+            </dl>
+          </Collapsible>
         {/if}
       </section>
     {/if}
@@ -253,12 +276,8 @@
   }
   .import__facts {
     display: grid;
-    gap: 4px;
-  }
-  .import__facts div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
+    gap: 8px;
+    font-size: var(--cinder-text-sm);
   }
   .import__facts dt {
     color: var(--cinder-text-muted);

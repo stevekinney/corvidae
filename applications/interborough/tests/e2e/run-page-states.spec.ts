@@ -730,7 +730,7 @@ for (const width of WIDTHS) {
       // next follows. The page words neither.
       await expect(
         page.getByTestId('run-step-failure').locator('[data-explanation="summary"]'),
-      ).toContainText('GitHub returned HTTP 503');
+      ).toHaveText('The step “Collect merged changes” failed because GitHub returned HTTP 503.');
       await expect(page.getByTestId('run-step-failure')).toContainText('What to do next');
       // The words on which version each button runs on start on the title's edge, under it.
       const beside = page.locator('[data-run-beside]');

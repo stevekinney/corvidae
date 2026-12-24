@@ -256,6 +256,8 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     timeline?: readonly unknown[],
     options: {
       readonly explained?: boolean;
+      /** Serves the run as one that finished on that older version. */
+      readonly finished?: boolean;
       /** Serves the run as one a person started on the current version and that has not ended. */
       readonly running?: { readonly startedAgo: number; readonly signals?: readonly string[] };
     } = {},
@@ -315,7 +317,7 @@ describe('an instance of a workflow file opened from the Runs list', () => {
         summary:
           'The step "Collect merged changes" failed because the code it ran raised an error.',
         cause: { category: 'application', code: null, kind: null },
-        step: { index: 1, label: 'Collect merged changes' },
+        step: { index: 1, label: 'agent', name: 'Collect merged changes' },
         tries: 2,
         verdicts: [],
         remediation: 'Read the run’s failure message, then start the run again.',
@@ -376,6 +378,10 @@ describe('an instance of a workflow file opened from the Runs list', () => {
             : { waitingForSignals: options.running.signals }),
         }),
       );
+      return;
+    }
+    if (options.finished === true) {
+      routeEngine('release-run', engineRun({ result: {} }));
       return;
     }
     routeEngine(
@@ -509,6 +515,19 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     expect(block.textContent).not.toContain('Interborough tried');
   });
 
+  test('that finished on an older version names the current one in the rail, where no header line does (row 55d)', async () => {
+    serveFailedReleaseNotes(undefined, { finished: true });
+
+    const view = mount('release-run');
+
+    await waitFor(() =>
+      expect(view.container.querySelector('aside')?.textContent).toMatch(
+        /1\.2\.0\s+Older version\s*The current version is 1\.3\.0\./,
+      ),
+    );
+    expect(view.container.querySelector('[data-run-beside]')).toBeNull();
+  });
+
   test('that failed says where: at step 2 of 4 beside Failed, the failing step’s block, and the version it ran (rows 54y, 14t, 55b, 55d)', async () => {
     serveFailedReleaseNotes();
 
@@ -556,7 +575,8 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     expect(block.querySelector('[data-explanation="remediation"]')?.textContent).toContain(
       'Read the run’s failure message, then start the run again.',
     );
-    expect(block.querySelector('[data-explanation="cause"]')?.textContent).toContain('application');
+    // The sentence says the cause, so the category is not shown beside it.
+    expect(block.textContent).not.toContain('Error during the run');
     expect(block.querySelector('#failure-explanation')).not.toBeNull();
     // The failure is told once, on the step, and no banner repeats it.
     expect(view.container.querySelectorAll('.weft-overview-tab__failure')).toHaveLength(1);
@@ -564,9 +584,8 @@ describe('an instance of a workflow file opened from the Runs list', () => {
       const version = view.container.querySelector('[data-version-state]');
       expect(version?.textContent).toMatch(/1\.2\.0\s+Older version/);
     });
-    expect(view.container.querySelector('aside')?.textContent).toContain(
-      'Ran on an older version of this workflow. The current one is 1.3.0.',
-    );
+    // The header names the current version beside Run again, so the rail does not say it again.
+    expect(view.container.querySelector('aside')?.textContent).not.toContain('1.3.0');
     const headerElement = view.container.querySelector('[data-run-header]');
     expect(headerElement?.textContent).toContain('Retry from this step runs on 1.2.0');
     expect(headerElement?.textContent).toContain('Run again runs on 1.3.0');

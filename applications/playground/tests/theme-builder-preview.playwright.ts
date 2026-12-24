@@ -352,7 +352,7 @@ test.describe('responsive layout', () => {
       const result = await page.locator('.app-bar').evaluate((bar) => {
         const spill: string[] = [];
         const rows = [...bar.querySelectorAll('.app-bar__start, .app-bar__end')];
-        for (const selector of ['#theme-builder-heading', '[data-testid="save-state"]']) {
+        for (const selector of ['#theme-builder-heading', '.app-bar__save-word']) {
           const host = bar.querySelector(selector)!;
           const node = [...host.childNodes].find(
             (candidate): candidate is Text =>
@@ -474,7 +474,10 @@ test.describe('responsive layout', () => {
 
       // The checks open in a drawer on every width.
       const checks = await openChecks(page);
-      await expect(page.getByRole('complementary', { name: 'Checks' })).toBeVisible();
+      // A side panel on a wide screen, a modal sheet on a phone.
+      await expect(
+        page.getByRole(size.width >= 768 ? 'complementary' : 'dialog', { name: 'Checks' }),
+      ).toBeVisible();
       await expect(checks).toBeVisible();
       expect(await hasNoHorizontalOverflow(page)).toBe(true);
       await closeChecks(page);
@@ -491,7 +494,7 @@ test.describe('responsive layout', () => {
       const row = page.locator('[data-token-row-button]').first();
       const name = await row.getAttribute('aria-label');
       await row.click();
-      await expect(page.getByRole('complementary', { name: name! })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: name! })).toBeVisible();
       await expect(page.getByTestId('editor-slot')).toBeVisible();
       expect(await hasNoHorizontalOverflow(page)).toBe(true);
     });

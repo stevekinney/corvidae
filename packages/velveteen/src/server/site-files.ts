@@ -7,7 +7,7 @@ import {
 import { entryPath } from "../prerender/entries.ts";
 import type { ClientRouteEntry } from "../routing/manifest-types.ts";
 import { matchRoute } from "../routing/match.ts";
-import { resolvePageOptions } from "./page-options.ts";
+import { resolvePageOptions, servedPathname } from "./page-options.ts";
 import type { RequestEvent } from "./types.ts";
 
 type Site = {
@@ -89,14 +89,25 @@ const escapeXml = (value: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
 
+/** A page to list: its root-relative path, alone or with the date its content last changed. */
+export type SitemapEntry =
+  | string
+  | {
+      /** The page's root-relative path. */
+      path: string;
+      /** When the page's content last changed, written as `<lastmod>`. */
+      lastModified?: Date | undefined;
+    };
+
 export type SitemapOptions = {
   /**
    * Root-relative paths of pages whose routes take parameters, or whose metadata function overrides
    * a layout's `noindex`. A `noindex` or `canonical` in the page's own metadata object still applies.
+   * Give an entry as `{ path, lastModified }` to say when the page last changed.
    */
   entries?: (
     event: RequestEvent,
-  ) => readonly string[] | Promise<readonly string[]>;
+  ) => readonly SitemapEntry[] | Promise<readonly SitemapEntry[]>;
   /** Root-relative paths to leave out, for pages whose metadata function decides `noindex`. */
   exclude?: readonly string[];
 };
@@ -107,10 +118,11 @@ export function sitemap({ entries, exclude = [] }: SitemapOptions = {}) {
     const site = siteOf(event);
     const { registry, basePath } = site;
     const origin = await siteOrigin(site, event);
-    const urls = new Set<string>();
+    const urls = new Map<string, string | undefined>();
     const add = async (
       route: ClientRouteEntry,
       href: string,
+      lastModified?: string,
       named = false,
     ) => {
       const { noindex, canonical } = await staticMetadata(
@@ -123,41 +135,68 @@ export function sitemap({ entries, exclude = [] }: SitemapOptions = {}) {
         !noindex &&
         (canonical === undefined || new URL(canonical, origin).href === href)
       )
-        urls.add(href);
+        urls.set(href, lastModified ?? urls.get(href));
+    };
+    /** Find a path's page, and spell its address as the page answers it, so each is listed once. */
+    const locate = async (path: string) => {
+      const url = new URL(path, origin);
+      const { pathname } = url;
+      // A mount or a static file may serve an address that no route matches.
+      const route =
+        pathname === basePath || pathname.startsWith(`${basePath}/`)
+          ? matchRoute(
+              registry.manifest,
+              pathname.slice(basePath.length) || "/",
+              registry.matchers,
+            )?.route
+          : undefined;
+      if (route) {
+        const { trailingSlash } = await resolvePageOptions(registry, route);
+        url.pathname = servedPathname(pathname, trailingSlash, basePath);
+      }
+      return { route, href: url.href };
     };
     for (const route of registry.manifest.routes) {
       if (route.leaf === undefined || route.params.length) continue;
       const { trailingSlash } = await resolvePageOptions(registry, route);
       const pathname = basePath + entryPath(registry.manifest, route);
       const { href } = new URL(
-        trailingSlash === "always" && !pathname.endsWith("/")
-          ? `${pathname}/`
-          : pathname,
+        servedPathname(pathname, trailingSlash, basePath),
         origin,
       );
       await add(route, href);
     }
-    for (const path of (await entries?.(event)) ?? []) {
+    for (const entry of (await entries?.(event)) ?? []) {
+      const { path, lastModified } =
+        typeof entry === "string"
+          ? { path: entry, lastModified: undefined }
+          : entry;
       if (!path.startsWith("/") || path.startsWith("//"))
         throw new TypeError(
           `Sitemap entry must be a root-relative path, not ${path}`,
         );
-      const { href, pathname } = new URL(path, origin);
-      const matched =
-        pathname === basePath || pathname.startsWith(`${basePath}/`)
-          ? matchRoute(
-              registry.manifest,
-              pathname.slice(basePath.length) || "/",
-              registry.matchers,
-            )
-          : undefined;
-      // A mount or a static file may serve an address that no route matches.
-      if (matched) await add(matched.route, href, true);
-      else urls.add(href);
+      if (
+        lastModified !== undefined &&
+        !(
+          lastModified instanceof Date &&
+          Number.isFinite(lastModified.getTime())
+        )
+      )
+        throw new TypeError(
+          `Sitemap entry ${path} must have a valid Date as lastModified`,
+        );
+      const modified = lastModified?.toISOString();
+      const { route, href } = await locate(path);
+      if (route) await add(route, href, modified, true);
+      else urls.set(href, modified ?? urls.get(href));
     }
-    for (const path of exclude) urls.delete(new URL(path, origin).href);
+    for (const path of exclude) {
+      const { href } = await locate(path);
+      urls.delete(href);
+    }
     const locations = [...urls].map(
-      (url) => `  <url><loc>${escapeXml(url)}</loc></url>\n`,
+      ([url, modified]) =>
+        `  <url><loc>${escapeXml(url)}</loc>${modified ? `<lastmod>${modified}</lastmod>` : ""}</url>\n`,
     );
     return new Response(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.join("")}</urlset>\n`,

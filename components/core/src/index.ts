@@ -712,6 +712,7 @@ export { default as Input } from '@lostgradient/input/components/input/index.ts'
 export type {
   InputProps,
   InputType,
+  InputUnit,
   InputVariant,
 } from '@lostgradient/input/components/input/index.ts';
 

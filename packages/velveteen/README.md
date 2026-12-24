@@ -89,6 +89,24 @@ export const GET = sitemap({
 });
 ```
 
+When you know when a page's content last changed, give its entry as an object with a `Date`, and the sitemap writes it as `<lastmod>`:
+
+```ts
+// routes/sitemap.xml/+server.ts
+import { sitemap } from "@lostgradient/velveteen/server";
+import { articles } from "../../articles.ts";
+
+export const GET = sitemap({
+  entries: async () =>
+    (await articles()).map(({ slug, updatedAt }) => ({
+      path: `/articles/${slug}`,
+      lastModified: updatedAt,
+    })),
+});
+```
+
+An entry can also date a page the sitemap lists by itself, such as `{ path: "/", lastModified }`. Each address appears once: when several entries name it, the last date given is used. An invalid date is an error.
+
 ```ts
 // routes/robots.txt/+server.ts
 import { robots } from "@lostgradient/velveteen/server";
@@ -104,7 +122,7 @@ The sitemap lists every page route without parameters, plus `entries`. It leaves
 export const GET = sitemap({ entries: () => ["/"] });
 ```
 
-Naming a page doesn't override `noindex: true` in its own metadata object, or a layout's when the page has no metadata function. Paths in `entries` and `exclude` are full paths on the site, including any base path. `robots` names the sitemap when the application has a `/sitemap.xml` route. Both need the origin as part of a metadata object, not a function, or from `createApplication`.
+Naming a page doesn't override `noindex: true` in its own metadata object, or a layout's when the page has no metadata function. Paths in `entries` and `exclude` are full paths on the site, including any base path, and either spelling of a trailing slash finds the page. `robots` names the sitemap when the application has a `/sitemap.xml` route. Both need the origin as part of a metadata object, not a function, or from `createApplication`.
 
 ## Prerendered navigation on static hosts
 

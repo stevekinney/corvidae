@@ -109,10 +109,29 @@ describe('reading what a part uses', () => {
     expect(picks).toHaveLength(1);
     expect(picks[0]).toEqual([
       '--cinder-space-0',
+      '--cinder-border',
       '--cinder-accent-contrast',
       '--cinder-accent-solid',
-      '--cinder-border',
     ]);
+  });
+
+  it('names what a variant paints before the plain fill it replaces', () => {
+    const root = stage(
+      `.cinder-button { background: var(--cinder-button-background); }
+       .cinder-button.primary { background: var(--cinder-accent-solid); }`,
+      `<button class="cinder-button primary">Go</button>`,
+    );
+    const picks: string[][] = [];
+    const picking = startPickMode({
+      document,
+      allowed: PUBLIC_THEME_PROPERTIES,
+      onPicked: ({ properties }) => picks.push(properties),
+      onCancel: () => undefined,
+    });
+    picking.set(true);
+    root.querySelector('button')!.click();
+    picking.dispose();
+    expect(picks[0]?.slice(0, 2)).toEqual(['--cinder-accent-solid', '--cinder-button-background']);
   });
 });
 

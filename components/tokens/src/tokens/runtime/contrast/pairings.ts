@@ -238,12 +238,18 @@ export const CONTRAST_PAIRINGS: readonly ContrastPairing[] = [
     background,
     description: `Accent text on ${label}`,
   })),
-  ...(['solid', 'solid-hover', 'solid-active-on-fill'] as const).map((state): ContrastPairing => ({
+  ...(
+    [
+      ['solid', 'solid fill'],
+      ['solid-hover', 'hovered solid fill'],
+      ['solid-active-on-fill', 'pressed solid fill'],
+    ] as const
+  ).map(([state, label]): ContrastPairing => ({
     id: `accent:contrast:${state}`,
     ...text('accent'),
     foreground: '--cinder-accent-contrast',
     background: `--cinder-accent-${state}`,
-    description: `Accent label on the ${state} fill`,
+    description: `Accent label on the ${label}`,
   })),
   {
     id: 'accent:soft:text',

@@ -245,7 +245,7 @@ const SCHEMA_SAFE_OUTPUTS: Readonly<Record<string, string>> = {
   'bureau.runs.timeline':
     'projectRunTimeline copies a step’s label, kind, status, start, duration and tries from an allowlist and never an input or output summary (run-timeline.ts).',
   'bureau.tasks.explain':
-    'The explanation is built from identifiers only: the failure category, the error’s code and kind, the step’s label and the guardrails’ names and outcomes, never an error message, a stack or a flagged text (run-failure-explanation.ts, run-failure-verdicts.ts).',
+    'The explanation is built from identifiers and a workflow step’s title: the failure category, the error’s code and kind, the step’s label and name and the guardrails’ names and outcomes, never an error message, a stack or a flagged text (run-failure-explanation.ts, run-failure-verdicts.ts).',
   'bureau.settings.events':
     'The subscription response is a subscription identifier; its separately inventoried event carries the change (settings event output schema).',
   'bureau.tasks.events':

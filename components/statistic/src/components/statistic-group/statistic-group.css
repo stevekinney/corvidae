@@ -75,6 +75,14 @@
     margin-block-start: var(--cinder-statistic-row-gap, var(--cinder-space-1));
   }
 
+  /* Safari leaves out a subgrid's padding on a side whose track holds nothing, so a card with no
+     caption or change lost all its room under the value. An empty box in the last track keeps it. */
+  .cinder-statistic-group__grid > .cinder-statistic::after {
+    content: '';
+    grid-row: 4;
+    grid-column: 1;
+  }
+
   .cinder-statistic-group[data-cinder-columns='auto'] > .cinder-statistic-group__grid {
     grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   }

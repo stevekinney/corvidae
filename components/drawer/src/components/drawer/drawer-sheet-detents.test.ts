@@ -188,6 +188,34 @@ describe('Drawer detent dragging', () => {
     expect(detentOf(container)).toBe('large');
   });
 
+  // The 12px grabber is a small thing to catch with a thumb.
+  test('the header moves the sheet too, and a press on its close button does not', async () => {
+    const { container } = render(Drawer, { props: sheetProps() });
+    const header = container.querySelector<HTMLElement>('.cinder-drawer__header')!;
+    const close = container.querySelector<HTMLElement>('.cinder-drawer__close')!;
+    const top = 600 - viewportHeight() * 0.4;
+
+    await fireEvent.pointerDown(close, { pointerId: 1, button: 0, clientY: 600 });
+    await fireEvent.pointerMove(close, { pointerId: 1, clientY: top });
+    expect(panelOf(container).hasAttribute('data-cinder-dragging')).toBe(false);
+
+    await fireEvent.pointerDown(header, { pointerId: 1, button: 0, clientY: 600 });
+    await fireEvent.pointerMove(header, { pointerId: 1, clientY: top });
+    await fireEvent.pointerUp(header, { pointerId: 1, clientY: top });
+    expect(detentOf(container)).toBe('large');
+  });
+
+  test('a drag starts from the height the sheet really has, not the share it asks for', async () => {
+    const { container } = render(Drawer, { props: sheetProps() });
+    const grabber = grabberOf(container);
+    const measured = Math.round(detentHeight('medium', viewportHeight())) + 60;
+    Object.defineProperty(panelOf(container), 'offsetHeight', { value: measured });
+
+    await fireEvent.pointerDown(grabber, { pointerId: 1, button: 0, clientY: 600 });
+    await fireEvent.pointerMove(grabber, { pointerId: 1, clientY: 590 });
+    expect(Number.parseFloat(panelOf(container).style.height)).toBe(measured + 10);
+  });
+
   test('a drag down past the smallest detent holds at it and rests at peek', async () => {
     const { container } = render(Drawer, { props: sheetProps() });
     const grabber = grabberOf(container);
