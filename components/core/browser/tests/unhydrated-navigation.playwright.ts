@@ -470,6 +470,34 @@ test.describe('the open menu', () => {
     expect(items!.y).toBeGreaterThanOrEqual(navigation!.y + navigation!.height);
   });
 
+  test('is drawn only under the bar when the script opens it without anchor positioning', async ({
+    page,
+  }) => {
+    await withoutAnchorPositioning(page);
+    const hydrating = await openHydrating(page, 'light', 'default');
+    await hydrating.hydrate();
+    await page.evaluate(() => {
+      const seen = window as Window & { tops?: number[] };
+      seen.tops = [];
+      const items = document.querySelector('nav[aria-label="Scene"] .cinder-navigation__items')!;
+      const read = (): void => {
+        if (items.checkVisibility({ visibilityProperty: true })) {
+          seen.tops!.push(items.getBoundingClientRect().top);
+        }
+        requestAnimationFrame(read);
+      };
+      requestAnimationFrame(read);
+    });
+
+    await sceneToggle(page).click();
+    await expectPanelAgainstBar(page, 'Scene');
+
+    const settled = (await scenePanel(page).boundingBox())!.y;
+    const tops = await page.evaluate(() => (window as Window & { tops?: number[] }).tops!);
+    expect(Math.max(...tops)).toBeLessThanOrEqual(settled + 1);
+    expect(hydrating.errors).toEqual([]);
+  });
+
   test('keeps focus and stays drawn while it hydrates', async ({ page }) => {
     const hydrating = await openHydrating(page, 'light', 'default');
     await sceneToggle(page).click();
