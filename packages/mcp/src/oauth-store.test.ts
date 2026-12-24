@@ -504,10 +504,14 @@ describe('OAuthStore consent', () => {
       refreshExpiresAt: expiresAt,
       scopes: ['read'],
     };
-    expect(await store.rotate(rotation)).toBe('rotated');
+    const revoked: string[] = [];
+    const record = (grantId: string) => revoked.push(grantId);
+    expect(await store.rotate(rotation, record)).toBe('rotated');
     expect(await store.getAccess('access')).toBeNull();
-    expect(await store.rotate({ ...rotation, client: 'other' })).toBe('invalid');
-    expect(await store.rotate({ ...rotation, resource: 'https://other.test' })).toBe('invalid');
+    expect(await store.rotate({ ...rotation, client: 'other' }, record)).toBe('invalid');
+    expect(await store.rotate({ ...rotation, resource: 'https://other.test' }, record)).toBe(
+      'invalid',
+    );
     expect(await store.getAccess('new-access')).toEqual(
       expect.objectContaining({
         subject: 'subject',
@@ -517,8 +521,17 @@ describe('OAuthStore consent', () => {
         scopes: ['read'],
       }),
     );
-    expect(await store.rotate(rotation)).toBe('replay_revoked');
+    expect(revoked).toEqual([]);
+    // The revoking write lands and reports failure, and reading back shows it.
+    const write = storage.conditionalBatch.bind(storage);
+    spyOn(storage, 'conditionalBatch').mockImplementationOnce(async (...batch) => {
+      await write(...batch);
+      throw new Error('lost reply');
+    });
+    expect(await store.rotate(rotation, record)).toBe('replay_revoked');
     expect(await store.getAccess('new-access')).toBeNull();
+    expect(await store.rotate(rotation, record)).toBe('invalid');
+    expect(revoked).toEqual(['grant']);
   });
 
   test('a retained spent refresh token revokes its family after its own expiry', async () => {
