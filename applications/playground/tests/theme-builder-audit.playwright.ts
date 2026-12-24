@@ -707,6 +707,43 @@ test('a ready-made theme opens as its own theme, without outlines, and leaves th
   await expect(page.getByTestId('draft-value').first()).toHaveText(shipped);
 });
 
+// An Apply pressed while the palette is still being fitted waits for that. The panel stays open
+// across a theme switch, so the waiting Apply once landed on the theme switched to.
+test('switching themes drops an Apply that is waiting for its palette', async ({ page }) => {
+  await openBuilder(page, DESKTOP);
+  await chooseThemeMenuItem(page, 'Paperback');
+  await expect(page.getByTestId('theme-name')).toHaveText('Paperback');
+  await waitForPreviewApplied(page);
+  await chooseCategory(page, 'Colors');
+  await page.getByRole('button', { name: 'Create palette' }).click();
+  const panel = page.getByTestId('palette-panel');
+  await panel.getByRole('textbox', { name: 'Seed color' }).fill('#0f766e');
+  // Both presses land inside the fit, which waits a quarter of a second before it even starts.
+  await page.evaluate(async () => {
+    const find = (selector: string, text: RegExp) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].find((node) =>
+        text.test(node.getAttribute('aria-label') ?? node.textContent ?? ''),
+      );
+    find('[data-testid="palette-panel"] button', /Apply palette/)!.click();
+    find('button', /^Theme: /)!.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (document.querySelector('[data-testid="palette-fit"][data-state="fitted"]')) {
+      throw new Error('The palette was already fitted, so this would prove nothing.');
+    }
+    find('[role="menuitemradio"]', /Cinder default/)!.click();
+  });
+  await expect(page.getByTestId('theme-name')).toHaveText('Cinder default');
+  await expect(page.locator('[data-testid="palette-fit"][data-state="fitted"]')).toBeAttached({
+    timeout: 30_000,
+  });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Apply palette' })).toBeEnabled();
+  await expect(page.getByTestId('workbench-announcer')).not.toContainText('Applied the');
+  await expect(
+    page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true }),
+  ).toBeDisabled();
+});
+
 test('a key in running text leaves the lines of its paragraph evenly spaced', async ({ page }) => {
   await openBuilder(page, DESKTOP);
   const frame = await previewFrame(page);

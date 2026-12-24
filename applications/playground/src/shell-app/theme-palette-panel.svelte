@@ -85,8 +85,11 @@
     );
   }
   let applying = $state(false);
-  /** Apply was pressed while the palette was still being fitted; it applies when that ends. */
-  let applyWhenFitted = $state(false);
+  /**
+   * The theme Apply was pressed for while its palette was still being fitted; it applies when that
+   * ends. Switching themes drops it: the panel stays open and fits the same color to the new theme.
+   */
+  let applyWhenFitted = $state<string | null>(null);
   let message = $state<string | null>(null);
 
   const envelope = $derived(controller.draft?.envelope ?? null);
@@ -101,7 +104,7 @@
     if (current !== null) seed = displayText(current);
   });
   function chooseSeed(next: string): void {
-    applyWhenFitted = false;
+    applyWhenFitted = null;
     seedChosen = true;
     seed = next;
   }
@@ -151,6 +154,7 @@
     untrack(() => {
       fitted = null;
       fitting = base !== null && envelope !== null;
+      if (applyWhenFitted !== envelope?.id) applyWhenFitted = null;
     });
     if (base === null || envelope === null) return;
     const source = envelope;
@@ -171,11 +175,11 @@
         fitted = next;
       } catch (error) {
         if (error instanceof PaletteFitCancelled || !isCurrent()) return;
-        applyWhenFitted = false;
+        applyWhenFitted = null;
         message = `The text in this palette could not be checked: ${error instanceof Error ? error.message : String(error)}`;
       }
       fitting = false;
-      if (applyWhenFitted && (!inSheet || workbench.editorSheetOpen)) void apply();
+      if (applyWhenFitted === source.id && (!inSheet || workbench.editorSheetOpen)) void apply();
     })();
   });
   const proposal = $derived(fitted ?? generated);
@@ -255,12 +259,14 @@
   async function apply(): Promise<void> {
     // Fitting takes a moment. A press during it counts, rather than asking for a second one.
     if (fitting && fitted === null) {
-      applyWhenFitted = true;
+      applyWhenFitted = envelope?.id ?? null;
       return;
     }
-    applyWhenFitted = false;
+    applyWhenFitted = null;
     if (envelope === null || fitted === null || chosen.length === 0 || applying) return;
     const toApply = fitted;
+    const themeId = envelope.id;
+    const isCurrent = () => controller.draft?.envelope.id === themeId;
     applying = true;
     previewing = false;
     const modes = PALETTE_COLOR_MODES.filter((mode) => selectedModes.has(mode));
@@ -272,10 +278,12 @@
       kind: 'edit',
       label: `Apply ${familyLabel} palette (${modes.join(', ')})`,
       state: applyPaletteState(envelope, toApply, selection),
+      isCurrent,
     });
     applying = false;
     if (!outcome.ok) {
-      message = outcome.message;
+      // A switch to another theme ends the commit, and that theme has nothing to be told.
+      if (isCurrent()) message = outcome.message;
       return;
     }
     const summary = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode.`;
@@ -297,7 +305,7 @@
   }
 
   function cancel(): void {
-    applyWhenFitted = false;
+    applyWhenFitted = null;
     if (previewing) {
       previewing = false;
       void controller.previewState(null);
@@ -314,7 +322,7 @@
     options={PALETTE_FAMILY_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
     value={family}
     onchange={(event) => {
-      applyWhenFitted = false;
+      applyWhenFitted = null;
       family = event.currentTarget.value as PaletteFamily;
     }}
   />
@@ -465,7 +473,7 @@
           leadingIcon={applyIcon}
           variant="primary"
           disabled={chosen.length === 0 || (fitted === null && !fitting)}
-          loading={applying || applyWhenFitted}
+          loading={applying || applyWhenFitted !== null}
           loadingStatus="Checking that text stays readable"
           onclick={() => void apply()}
         />
