@@ -98,6 +98,27 @@ test.each([false, true])(
   },
 );
 
+test('an aborted signal ends a request the service never answers', async () => {
+  let received = 0;
+  await withWorker(
+    {
+      entry,
+      outboundService: () => {
+        received += 1;
+        return new Promise<Response>(() => {});
+      },
+    },
+    async ({ dispatchFetch }) => {
+      const response = await dispatchFetch('https://web-push.test/', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'abort' } satisfies Scenario),
+      });
+      expect(await response.json()).toEqual({ outcome: 'retry-later' });
+    },
+  );
+  expect(received).toBe(1);
+});
+
 test('refuses every refused endpoint under workerd, including on an old compatibility date', async () => {
   expect(await run({ kind: 'refusals' })).toEqual({ requests: 0, accepted: [] });
   // Before standard URL parsing, workerd keeps a numeric host as written.

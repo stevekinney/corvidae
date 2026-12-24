@@ -19,7 +19,7 @@ export type SigningIdentity = {
 /** Checks the shape of the keys and the contact URI, reading each value once. */
 export function parseSigningIdentity(vapid: unknown): SigningIdentity {
   if (typeof vapid !== 'object' || vapid === null) {
-    throw new WebPushError('invalid-vapid-keys', 'The `vapid` option is required');
+    throw new WebPushError('invalid-option', 'The `vapid` option is required');
   }
   const { publicKey, privateKey, subject } = vapid as Record<string, unknown>;
   const publicKeyBytes = fromBase64Url(publicKey);

@@ -28,7 +28,8 @@ const RESERVED_IPV4: readonly (readonly [string, number])[] = [
   ['240.0.0.0', 4],
 ];
 
-const RESERVED_NAMES = ['localhost', 'local', 'internal'];
+/** Refused along with every name under them: this machine, or a local or home network. */
+const RESERVED_NAMES = ['localhost', 'local', 'localdomain', 'internal', 'home.arpa'];
 
 /** The 32-bit value of a canonical dotted IPv4 address, or `undefined`. */
 function ipv4Value(host: string): number | undefined {
@@ -89,6 +90,8 @@ function isPublicHost(hostname: string): boolean {
     const value = ipv4Value(name);
     return value !== undefined && isPublicIpv4(value);
   }
+  // A single label resolves only on a local network or through its search suffix.
+  if (!name.includes('.')) return false;
   return !RESERVED_NAMES.some((reserved) => name === reserved || name.endsWith('.' + reserved));
 }
 

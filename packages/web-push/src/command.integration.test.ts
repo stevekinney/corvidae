@@ -11,6 +11,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { REFUSED_ENDPOINTS } from './endpoint.test-support.ts';
 
 const repository = resolve(import.meta.dir, '../../..');
 const root = await mkdtemp(join(tmpdir(), 'web-push-command-'));
@@ -131,6 +132,37 @@ await Bun.write(
 // The command's `#!/usr/bin/env node` needs a path that holds Node, and nothing else of ours.
 const node = Bun.which('node');
 if (node === null) throw new Error('This test needs Node');
+// Every refused endpoint, given to the installed sender: what it requested and what it let through.
+await Bun.write(
+  join(consumer, 'refuse.mjs'),
+  `
+  import { createECDH, randomBytes } from 'node:crypto';
+  import { sendWebPush } from '@lostgradient/web-push';
+
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  const { keys, endpoints } = JSON.parse(input);
+  const userAgent = createECDH('prime256v1');
+  const subscriptionKeys = {
+    p256dh: userAgent.generateKeys('base64url'),
+    auth: randomBytes(16).toString('base64url'),
+  };
+  let requests = 0;
+  const notRefused = [];
+  for (const endpoint of endpoints) {
+    const code = await sendWebPush({ endpoint, keys: subscriptionKeys }, 'x', {
+      vapid: { ...keys, subject: 'mailto:push@example.com' },
+      fetch: async () => {
+        requests += 1;
+        return new Response(null, { status: 201 });
+      },
+    }).then(() => 'sent', (error) => error.code);
+    if (code !== 'endpoint-refused') notRefused.push(endpoint);
+  }
+  process.stdout.write(JSON.stringify({ requests, notRefused }));
+`,
+);
+
 const filesBefore = await filesUnder(root);
 const generated = await run([join(consumer, 'node_modules/.bin/generate-vapid-keys')], {
   cwd: join(sandbox, 'work'),
@@ -151,6 +183,19 @@ for (const runtime of ['node', 'bun']) {
   sent.push(answer.output);
 }
 const internal = await run(['node', 'internal.mjs'], { cwd: consumer });
+const refused = await run(['node', 'refuse.mjs'], {
+  cwd: consumer,
+  stdin: Buffer.from(
+    JSON.stringify({
+      keys: JSON.parse(generated.output) as unknown,
+      endpoints: Object.values(REFUSED_ENDPOINTS).flat(),
+    }),
+  ),
+});
+
+test('the installed sender refuses every refused endpoint under Node', () => {
+  expect(JSON.parse(refused.output)).toEqual({ requests: 0, notRefused: [] });
+});
 
 test('the command prints one key pair to standard output and writes no file', async () => {
   const { output, errors } = generated;

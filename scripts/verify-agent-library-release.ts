@@ -1843,6 +1843,9 @@ try {
       import { createECDH, randomBytes } from 'node:crypto';
       import { sendWebPush } from '@lostgradient/web-push';
 
+      // The keys arrive on standard input, so no file holds the private one.
+      let input = '';
+      for await (const chunk of process.stdin) input += chunk;
       let length = 0;
       const result = await sendWebPush(
         {
@@ -1854,7 +1857,7 @@ try {
         },
         'release smoke',
         {
-          vapid: { ...${keys.trim()}, subject: 'mailto:release@example.com' },
+          vapid: { ...JSON.parse(input), subject: 'mailto:release@example.com' },
           fetch: async (url, init) => {
             length = init.body.length;
             return new Response(null, { status: 201 });
@@ -1865,8 +1868,8 @@ try {
       strictEqual(length, 86 + 'release smoke'.length + 17);
     `,
     );
-    await $`node ${verificationFile}`.cwd(consumer);
-    await $`bun ${verificationFile}`.cwd(consumer);
+    await $`node ${verificationFile} < ${Buffer.from(keys)}`.cwd(consumer);
+    await $`bun ${verificationFile} < ${Buffer.from(keys)}`.cwd(consumer);
     // The sender runs on Web Crypto alone, so the root entry bundles for a Worker.
     const browserEntry = join(consumer, 'browser.js');
     await Bun.write(browserEntry, `export * from ${JSON.stringify(packageName)};`);

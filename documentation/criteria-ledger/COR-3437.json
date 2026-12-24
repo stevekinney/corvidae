@@ -18,7 +18,7 @@
     {
       "id": "AC-3",
       "status": "met-on-branch",
-      "evidence": "endpoint.test.ts and send.test.ts refuse every form in endpoint.test-support.ts before any request, and a payload of 3,994 bytes. Single-label hosts, .home.arpa and .lan are accepted: the criterion does not name them."
+      "evidence": "endpoint.test.ts and send.test.ts refuse every form in endpoint.test-support.ts before any request, and a payload of 3,994 bytes. Single-label hosts, home.arpa, .home.arpa and .localdomain are refused too, on Bun, Node and workerd; other private suffixes such as .lan are accepted."
     },
     {
       "id": "AC-4",

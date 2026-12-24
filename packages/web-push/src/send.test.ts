@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import type { PushSubscription, SendWebPushOptions } from './index.ts';
+import type { SendWebPushOptions, WebPushSubscription } from './index.ts';
 import { MAXIMUM_PAYLOAD_BYTES, sendWebPush, WebPushError } from './index.ts';
 import { createPushService, createSubscriber, createVapid } from './subscriber.test-support.ts';
 
@@ -18,7 +18,7 @@ async function refusal(
 ): Promise<WebPushError> {
   const service = createPushService(created);
   const error: unknown = await sendWebPush(
-    subscription as PushSubscription,
+    subscription as WebPushSubscription,
     payload as string,
     { vapid, fetch: service.fetch, ...options } as SendWebPushOptions,
   ).then(
@@ -167,6 +167,61 @@ describe('a sent message', () => {
   });
 });
 
+describe('a request that may never answer', () => {
+  test('is retry later once its signal aborts', async () => {
+    const controller = new AbortController();
+    let received = 0;
+    // A server that takes the request and never answers it.
+    using server = Bun.serve({
+      port: 0,
+      fetch: () => {
+        received += 1;
+        controller.abort();
+        return new Promise<Response>(() => {});
+      },
+    });
+
+    const result = await sendWebPush(createSubscriber().subscription, 'x', {
+      vapid,
+      signal: controller.signal,
+      fetch: (_url, init) => fetch(server.url.href, init),
+    });
+
+    expect(result).toEqual({ outcome: 'retry-later' });
+    expect(received).toBe(1);
+  });
+
+  test('has no signal unless one is given', async () => {
+    const service = createPushService(created);
+    await sendWebPush(createSubscriber().subscription, 'x', { vapid, fetch: service.fetch });
+    expect(service.requests[0]?.init.signal).toBeUndefined();
+  });
+});
+
+describe('the body of the answer', () => {
+  const answering = (cancel: () => Promise<void>) =>
+    createPushService(() => new Response(new ReadableStream({ cancel }), { status: 410 }));
+
+  test.each([
+    ['never settles', () => new Promise<void>(() => {})],
+    ['fails', () => Promise.reject(new Error('the connection dropped'))],
+  ])('does not hold the result back when releasing it %s', async (_name, cancel) => {
+    let released = 0;
+    const service = answering(() => {
+      released += 1;
+      return cancel();
+    });
+
+    const result = await sendWebPush(createSubscriber().subscription, 'x', {
+      vapid,
+      fetch: service.fetch,
+    });
+
+    expect(result).toEqual({ outcome: 'gone', statusCode: 410 });
+    expect(released).toBe(1);
+  });
+});
+
 describe('the payload limit', () => {
   test('is 3993 bytes, and a message that size fills 4096', async () => {
     expect(MAXIMUM_PAYLOAD_BYTES).toBe(3993);
@@ -190,6 +245,13 @@ describe('the payload limit', () => {
     const error = await refusal(createSubscriber().subscription, payload);
     expect(error.code).toBe('payload-too-large');
     expect(error.message).toBe('The payload is 3994 bytes; a push message holds at most 3993');
+  });
+
+  test('measures the bytes it copies, whatever the array says its length is', async () => {
+    const payload = new Uint8Array(3994);
+    Object.defineProperty(payload, 'length', { value: 1 });
+    const error = await refusal(createSubscriber().subscription, payload);
+    expect(error.code).toBe('payload-too-large');
   });
 
   test('counts bytes: 1996 two-byte characters fit', async () => {
@@ -232,7 +294,8 @@ describe('untrusted input', () => {
     ['a topic of 33 characters', 'x', { topic: 'a'.repeat(33) }, 'invalid-option'],
     ['a topic with a line break', 'x', { topic: 'a\r\nb' }, 'invalid-option'],
     ['a fetch that is not a function', 'x', { fetch: 'no' }, 'invalid-option'],
-    ['no VAPID keys', 'x', { vapid: undefined }, 'invalid-vapid-keys'],
+    ['no `vapid` option', 'x', { vapid: undefined }, 'invalid-option'],
+    ['a signal that is not an AbortSignal', 'x', { signal: {} }, 'invalid-option'],
   ])('refuses %s', async (_name, payload, options, code) => {
     const error = await refusal(valid, payload, options);
     expect(error.code).toBe(code as WebPushError['code']);

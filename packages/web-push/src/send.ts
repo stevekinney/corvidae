@@ -12,8 +12,12 @@ import { WebPushError } from './errors.ts';
 import { parseRetryAfter } from './retry-after.ts';
 import { parseSigningIdentity, vapidAuthorization } from './vapid.ts';
 
-/** A browser's subscription, in the shape `PushSubscription.toJSON()` returns. */
-export type PushSubscription = {
+/**
+ * The parts of a browser's subscription a message needs. The browser's
+ * `PushSubscription.toJSON()` returns them, but its type, `PushSubscriptionJSON`, marks `endpoint`
+ * and `keys` optional: check that they are present before passing them on.
+ */
+export type WebPushSubscription = {
   /** The push resource URL. It is a secret: anyone holding it may be able to send to it. */
   endpoint: string;
   /** The subscription's keys, unpadded base64url. */
@@ -46,8 +50,14 @@ export type SendWebPushOptions = {
   /** Replaces an undelivered message with the same topic: 1 to 32 base64url characters. */
   topic?: string;
   /**
-   * The `fetch` to send with, for tests. It receives `redirect: 'manual'` and must honor it. It
-   * does not relax any check on the endpoint.
+   * Ends the request when it aborts, and the result is then `retry-later`: the message may or may
+   * not have arrived. There is no default timeout, so a push service that never answers leaves the
+   * send pending; `AbortSignal.timeout()` bounds it.
+   */
+  signal?: AbortSignal;
+  /**
+   * The `fetch` to send with, for tests. It receives `redirect: 'manual'` and the `signal`, and
+   * must honor both. It does not relax any check on the endpoint.
    */
   fetch?: (input: string, init: RequestInit) => Promise<Response>;
 };
@@ -59,7 +69,8 @@ export type PushResult =
   /** The subscription no longer exists: delete it. */
   | { outcome: 'gone'; statusCode: 404 | 410 }
   /**
-   * Keep the subscription and try later. `statusCode` is absent when the request itself failed.
+   * Keep the subscription and try later. `statusCode` is absent when the request itself failed or
+   * was aborted.
    * `retryAfterSeconds` is present when the service gave a usable delay, at most 86400.
    */
   | { outcome: 'retry-later'; statusCode?: number; retryAfterSeconds?: number }
@@ -71,9 +82,10 @@ const MAXIMUM_TIME_TO_LIVE_SECONDS = 2_147_483_647;
 const URGENCIES: readonly unknown[] = ['very-low', 'low', 'normal', 'high'];
 
 function copyPayload(payload: unknown): Uint8Array {
-  let bytes: Uint8Array;
+  // The copy is what gets measured: a caller's array can claim any `length`.
+  let bytes: Uint8Array<ArrayBuffer>;
   if (typeof payload === 'string') bytes = new TextEncoder().encode(payload);
-  else if (payload instanceof Uint8Array) bytes = payload;
+  else if (payload instanceof Uint8Array) bytes = new Uint8Array(payload);
   else throw new WebPushError('invalid-payload', 'The payload must be a string or a Uint8Array');
   if (bytes.length > MAXIMUM_PAYLOAD_BYTES) {
     throw new WebPushError(
@@ -81,7 +93,7 @@ function copyPayload(payload: unknown): Uint8Array {
       `The payload is ${bytes.length} bytes; a push message holds at most ${MAXIMUM_PAYLOAD_BYTES}`,
     );
   }
-  return new Uint8Array(bytes);
+  return bytes;
 }
 
 function parseSubscription(subscription: unknown) {
@@ -107,7 +119,7 @@ function parseSubscription(subscription: unknown) {
 
 /** Everything a request is built from, read and copied before anything is awaited. */
 function snapshot(
-  subscription: PushSubscription,
+  subscription: WebPushSubscription,
   payload: string | Uint8Array,
   options: SendWebPushOptions,
 ) {
@@ -119,6 +131,7 @@ function snapshot(
     timeToLiveSeconds = DEFAULT_TIME_TO_LIVE_SECONDS,
     urgency,
     topic,
+    signal,
     fetch: send = fetch,
   } = options;
   if (
@@ -133,6 +146,9 @@ function snapshot(
   }
   if (topic !== undefined && !(typeof topic === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(topic))) {
     throw new WebPushError('invalid-option', 'topic must be 1 to 32 base64url characters');
+  }
+  if (signal !== undefined && !(signal instanceof AbortSignal)) {
+    throw new WebPushError('invalid-option', 'signal must be an AbortSignal');
   }
   if (typeof send !== 'function') {
     throw new WebPushError('invalid-option', 'fetch must be a function');
@@ -149,6 +165,7 @@ function snapshot(
       ...(topic === undefined ? {} : { Topic: topic }),
     },
     send,
+    ...(signal === undefined ? {} : { signal }),
   };
 }
 
@@ -190,7 +207,7 @@ function resultOf(response: Response): PushResult {
  * Encrypts `payload` for one subscription, signs the request and sends it once.
  *
  * @throws {@link WebPushError} before any request, for an endpoint, subscription, key, option or
- * payload it refuses. A failed request does not throw: it is a `retry-later` result.
+ * payload it refuses. A failed or aborted request does not throw: it is a `retry-later` result.
  *
  * @example
  * ```ts
@@ -201,7 +218,7 @@ function resultOf(response: Response): PushResult {
  * ```
  */
 export async function sendWebPush(
-  subscription: PushSubscription,
+  subscription: WebPushSubscription,
   payload: string | Uint8Array,
   options: SendWebPushOptions,
 ): Promise<PushResult> {
@@ -218,12 +235,14 @@ export async function sendWebPush(
       headers: { ...request.headers, Authorization: authorization },
       body,
       redirect: 'manual',
+      ...(request.signal === undefined ? {} : { signal: request.signal }),
     });
   } catch {
     // The error is dropped: it can name the endpoint.
     return { outcome: 'retry-later' };
   }
-  // The body is not read; releasing it must not turn an answer into a failure.
-  await response.body?.cancel().catch(() => {});
+  // The body is not read. The status is already known, so releasing the body is not waited for,
+  // and a failure to release it is not a failure to send.
+  void response.body?.cancel().catch(() => {});
   return resultOf(response);
 }

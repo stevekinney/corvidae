@@ -2,7 +2,7 @@
 
 import { REFUSED_ENDPOINTS } from './endpoint.test-support.ts';
 import { generateVapidKeys } from './generate-keys.ts';
-import { sendWebPush, type PushSubscription, type SendWebPushOptions } from './index.ts';
+import { sendWebPush, type SendWebPushOptions, type WebPushSubscription } from './index.ts';
 import { encryptRfcExample, RFC_8291 } from './rfc8291.test-support.ts';
 
 export type Scenario =
@@ -12,10 +12,12 @@ export type Scenario =
   | { kind: 'failure' }
   /** The platform `fetch`, left to the default or passed in as the option. */
   | { kind: 'platform'; passed: boolean }
+  /** The platform `fetch`, to a service that never answers, with a signal that aborts. */
+  | { kind: 'abort' }
   | { kind: 'refusals' }
   | { kind: 'rfc' };
 
-const subscription: PushSubscription = {
+const subscription: WebPushSubscription = {
   endpoint: 'https://push.example.net/push/secret-capability',
   keys: { p256dh: RFC_8291.receiverPublicKey, auth: RFC_8291.authenticationSecret },
 };
@@ -43,7 +45,10 @@ async function run(scenario: Scenario): Promise<unknown> {
     return { requests, accepted };
   }
   const options: SendWebPushOptions = { vapid };
-  if (scenario.kind === 'platform') {
+  if (scenario.kind === 'abort') {
+    // The delay only has to end: the service never answers, however long it is.
+    options.signal = AbortSignal.timeout(250);
+  } else if (scenario.kind === 'platform') {
     if (scenario.passed) options.fetch = fetch;
   } else if (scenario.kind === 'failure') {
     options.fetch = async () => {
