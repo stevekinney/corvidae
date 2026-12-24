@@ -5784,6 +5784,7 @@
     "packages/node-host": {
       "name": "@lostgradient/node-host",
       "dependencies": {
+        "@types/ws": "catalog:",
         "ws": "catalog:",
       },
       "devDependencies": {
@@ -5791,7 +5792,6 @@
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
-        "@types/ws": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },

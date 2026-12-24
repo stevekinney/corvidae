@@ -8,6 +8,7 @@ import { awakeTurns, quietFor } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import type { ActivityInterceptor } from '../core/interceptor.ts';
 import { RemoteWorker } from './index.ts';
+import type { InternalRemoteWorkerOptions } from './options.ts';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -3864,7 +3865,7 @@ describe('RemoteWorker — send-failure recovery and backpressure', () => {
       serverUrl: `ws://localhost:${server.port}`,
       deploymentName: 'test-deployment',
       buildId: 'test-build',
-      maxBufferedResults: 0,
+      ...({ maxBufferedResults: 0 } satisfies Partial<InternalRemoteWorkerOptions>),
       workflows: workflowsOf({
         declined: async () => {
           declinedRan = true;

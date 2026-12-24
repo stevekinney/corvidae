@@ -24,7 +24,7 @@ import { ActivityCompletedEvent } from '../../core/events.ts';
 import { tagWorkflowEventGeneration } from '../../core/events/workflow-event-generation.ts';
 import type { MetricsCollector } from '../../observability/metrics.ts';
 import type { ServeOptions } from '../index.ts';
-import { bridgeRemoteActivityResult } from './remote-activity-result-bridge.ts';
+import { tellParkedWorkflow } from './remote-activity-result-bridge.ts';
 import {
   commitTaskLedgerCompletion,
   dispatchTaskDeadLetteredEvent,
@@ -44,29 +44,21 @@ export type TaskResultApplicationResult =
     }>;
 
 /**
- * COR-152: deliver the real value/error a worker just sent to whichever
- * workflow's `ctx.run()` is parked on this `operationId`, if any — see
- * `remote-activity-result-bridge.ts`'s module doc comment. Only reached for
- * a genuinely FRESH `applied`/`resolved` commit; a `duplicate` resend (the
- * outcome was already delivered by the first delivery) and a
- * `dead-lettered` result (nothing to deliver) are both skipped.
+ * COR-152: tell whichever workflow's `ctx.run()` is parked on this
+ * `operationId`, if any, how the worker's answer ended the task, whether it
+ * resolved it or confirmed a cancellation. Only a genuinely FRESH `applied`
+ * commit: a `duplicate` resend was already delivered, and a `dead-lettered`
+ * result has not ended the task, which can still be retried.
  */
-async function bridgeIfResolvedApplied(
+async function tellIfApplied(
   options: ServeOptions,
   input: TaskLedgerCompletionInput,
   committed: Awaited<ReturnType<typeof commitTaskLedgerCompletion>>,
 ): Promise<void> {
   if (!committed.ok || committed.disposition !== 'applied') return;
-  if (committed.terminal?.disposition !== 'resolved') return;
+  if (committed.terminal === undefined) return;
   dispatchActivityCompletedEvent(options, committed);
-  await bridgeRemoteActivityResult(
-    options.engine,
-    input.operationId,
-    committed.terminal.status === 'completed'
-      ? { status: 'completed', value: input.value }
-      : { status: 'failed', error: committed.terminal.error ?? 'Remote activity failed' },
-    committed.completing?.workflowExecutionToken,
-  );
+  await tellParkedWorkflow(options.engine, committed.terminal, input.value);
 }
 
 function dispatchActivityCompletedEvent(
@@ -128,7 +120,7 @@ export async function applyWorkerTaskResult(
         Date.now(),
       );
     }
-    await bridgeIfResolvedApplied(options, input, committed);
+    await tellIfApplied(options, input, committed);
     return { ok: true, disposition: committed.disposition };
   }
 

@@ -1,5 +1,5 @@
 /**
- * Unit test for `bridgeRemoteActivityResult`'s residual branch: the
+ * Unit test for `tellParkedWorkflow`'s residual branch: the
  * catch-and-log path taken when `engine.completeAsyncActivity`/
  * `failAsyncActivity` rejects after `isPendingAsyncActivityToken` already
  * reported the token live — the legitimate race described in the module
@@ -14,11 +14,22 @@ import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { waitForCondition } from '@lostgradient/testing/fake-timers';
 import { Engine } from '../../core/engine.ts';
-import type { RemoteTaskRecord } from '../../core/task-ledger/task-ledger.ts';
+import type { RemoteTaskRecord, RemoteTaskTerminal } from '../../core/task-ledger/task-ledger.ts';
 import { decodeRemoteTaskRecord } from '../../core/task-ledger/task-ledger.ts';
 import type { WorkflowContext } from '../../core/types.ts';
 import { activity, workflow } from '../../core/types.ts';
-import { bridgeRemoteActivityResult } from './remote-activity-result-bridge.ts';
+import { tellParkedWorkflow } from './remote-activity-result-bridge.ts';
+
+/** The record as a worker's result would leave it. */
+function resolved(record: RemoteTaskRecord, status: 'completed' | 'failed'): RemoteTaskTerminal {
+  return {
+    ...record,
+    state: 'terminal',
+    disposition: 'resolved',
+    status,
+    ...(status === 'failed' ? { error: 'card declined' } : {}),
+  } as RemoteTaskTerminal;
+}
 
 async function readOnlyTaskLedgerRecord(engine: Engine): Promise<RemoteTaskRecord | null> {
   for await (const [, value] of engine.storage.scan('task-ledger:')) {
@@ -27,7 +38,7 @@ async function readOnlyTaskLedgerRecord(engine: Engine): Promise<RemoteTaskRecor
   return null;
 }
 
-describe('bridgeRemoteActivityResult — lost race between the pending check and delivery', () => {
+describe('tellParkedWorkflow — lost race between the pending check and delivery', () => {
   let engine: Engine | undefined;
 
   afterEach(() => {
@@ -65,7 +76,7 @@ describe('bridgeRemoteActivityResult — lost race between the pending check and
     const operationId = record!.operationId;
 
     // Simulate the concurrent-delivery race directly: the pending-token
-    // check inside bridgeRemoteActivityResult has already run by the time
+    // check inside tellParkedWorkflow has already run by the time
     // completeAsyncActivity is invoked, so forcing that call to reject
     // reproduces "the token was consumed between the check and this call"
     // without needing a genuinely concurrent second caller.
@@ -74,14 +85,7 @@ describe('bridgeRemoteActivityResult — lost race between the pending check and
     });
     using errorSpy = spyOn(console, 'error').mockImplementation(() => {});
 
-    expect(
-      await bridgeRemoteActivityResult(
-        engine,
-        operationId,
-        { status: 'completed', value: 42 },
-        record!.workflowExecutionToken,
-      ),
-    ).toBeUndefined();
+    expect(await tellParkedWorkflow(engine, resolved(record!, 'completed'), 42)).toBeUndefined();
 
     expect(completeSpy).toHaveBeenCalledWith(operationId, 42);
     expect(errorSpy).toHaveBeenCalledWith(
@@ -126,17 +130,7 @@ describe('bridgeRemoteActivityResult — lost race between the pending check and
     });
     using errorSpy = spyOn(console, 'error').mockImplementation(() => {});
 
-    expect(
-      await bridgeRemoteActivityResult(
-        engine,
-        operationId,
-        {
-          status: 'failed',
-          error: 'card declined',
-        },
-        record!.workflowExecutionToken,
-      ),
-    ).toBeUndefined();
+    expect(await tellParkedWorkflow(engine, resolved(record!, 'failed'))).toBeUndefined();
 
     expect(failSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy).toHaveBeenCalledWith(
@@ -172,11 +166,10 @@ describe('bridgeRemoteActivityResult — lost race between the pending check and
     );
     const record = await readOnlyTaskLedgerRecord(engine);
     using completeSpy = spyOn(engine, 'completeAsyncActivity');
-    await bridgeRemoteActivityResult(
+    await tellParkedWorkflow(
       engine,
-      record!.operationId,
-      { status: 'completed', value: 'stale' },
-      'old-execution-token',
+      { ...resolved(record!, 'completed'), workflowExecutionToken: 'old-execution-token' },
+      'stale',
     );
     expect(completeSpy).not.toHaveBeenCalled();
   });
