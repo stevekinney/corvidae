@@ -321,6 +321,90 @@ test("reloads a document that has no client code", async () => {
   await color("#outer", "rgb(17, 18, 19)");
 });
 
+test("forwards a WebSocket to the Worker with the browser's own headers", async () => {
+  await open("/");
+  await page
+    .context()
+    .addCookies([{ name: "session", value: "obviously-fake", url: url.href }]);
+  // Opened by the page, so the headers are the ones a browser chooses.
+  const seen = await page.evaluate(
+    () =>
+      new Promise<Record<string, string>>((resolve, reject) => {
+        const socket = new WebSocket(
+          `${location.origin.replace("http", "ws")}/live`,
+        );
+        socket.onmessage = ({ data }) => resolve(JSON.parse(String(data)));
+        socket.onerror = () => reject(new Error("the socket failed"));
+      }),
+  );
+
+  expect(seen).toMatchObject({
+    host: url.host,
+    origin: url.origin,
+    cookie: expect.stringContaining("session=obviously-fake"),
+  });
+});
+
+test("serves the service worker, revalidated, and replaces it after an edit", async () => {
+  const served = () => fetch(new URL("/service-worker.js", url));
+  const first = await served();
+  expect(first.headers.get("cache-control")).toBe("no-cache");
+  expect(await first.text()).toContain("first worker");
+
+  await open("/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/service-worker.js", {
+      updateViaCache: "all",
+    });
+    await navigator.serviceWorker.ready;
+  });
+  const version = () =>
+    page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      return new Promise<string>((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = ({ data }) => resolve(String(data));
+        registration.active!.postMessage("version", [channel.port2]);
+      });
+    });
+  expect(await version()).toBe("first worker");
+
+  const before = rebuilds();
+  await edit("src/service-worker.ts", "first worker", "second worker");
+  await waitUntil(() => rebuilds() > before, { message: output });
+  progress.progressed();
+  // The new script is served, without a restart or a second edit.
+  await waitUntil(
+    async () => (await (await served()).text()).includes("second worker"),
+    { message: "the rebuilt service worker" },
+  );
+  progress.progressed();
+  // Nothing messages the old worker meanwhile: a busy worker is not replaced.
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    const activated = new Promise<void>((resolve) => {
+      registration.addEventListener(
+        "updatefound",
+        () => {
+          const next = registration.installing!;
+          next.addEventListener("statechange", () => {
+            if (next.state === "activated") resolve();
+          });
+        },
+        { once: true },
+      );
+    });
+    await registration.update();
+    await activated;
+  });
+  progress.progressed();
+  expect(await version()).toBe("second worker");
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.unregister();
+  });
+});
+
 test("navigates between pages in the client and reports no problems", async () => {
   await open("/");
   await page.click('a[href="/plain"]');

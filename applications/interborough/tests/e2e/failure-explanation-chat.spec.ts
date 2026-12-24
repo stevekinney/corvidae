@@ -1,7 +1,7 @@
 /**
  * Chat opens the failure explanation inline (COR-2543). A scripted agent asked to explain a failed
  * run calls `bureau:tasks-explain` on it, and Chat draws the failure explanation panel over that
- * call's result, in the tool-call row, from the answer the Bureau stored: the sentence, the cause,
+ * call's result, in the tool-call row, from the answer the Bureau stored: the sentence,
  * the tries and what to do next.
  *
  * Captured for the design review in `/chats/:chat`'s `failure explanation inline` state. Not run on

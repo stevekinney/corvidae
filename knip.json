@@ -635,6 +635,7 @@
         "!src/**/*.bench.ts!",
         "!src/authentication/credential-stores.test-d.ts!",
         "!src/worker-contracts.test-d.ts!",
+        "!src/{live-feed,live-feed-workerd-fixture}.test-support.ts!",
         "!src/semantic-events-v2.test-support.ts!",
         "!src/worker-contracts.test-support.ts!",
         "!src/worker-eligibility.test-support.ts!",
