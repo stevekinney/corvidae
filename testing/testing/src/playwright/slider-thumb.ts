@@ -25,11 +25,8 @@ type ShadowNode = {
 /** The node of the user-agent part named `-webkit-slider-thumb`. */
 function findThumb(node: ShadowNode): ShadowNode | undefined {
   const attributes = node.attributes ?? [];
-  for (let index = 0; index < attributes.length; index += 2) {
-    if (attributes[index] === 'pseudo' && attributes[index + 1] === '-webkit-slider-thumb') {
-      return node;
-    }
-  }
+  // Attributes arrive as name, value, name, value.
+  if (attributes.includes('-webkit-slider-thumb')) return node;
   for (const child of [...(node.shadowRoots ?? []), ...(node.children ?? [])]) {
     const found = findThumb(child);
     if (found) return found;
@@ -63,9 +60,11 @@ async function read(client: CDPSession): Promise<PaintedSliderThumb> {
   };
 }
 
-/** Measures the thumb of `input`, an `input[type="range"]`. Chromium only. */
+/**
+ * Measures the thumb of `input`, an `input[type="range"]`, where it is now: scroll it into view first
+ * to point at it. Chromium only.
+ */
 export async function paintedSliderThumb(input: Locator): Promise<PaintedSliderThumb> {
-  await input.scrollIntoViewIfNeeded();
   await input.evaluate((element, probe) => element.setAttribute(probe, ''), PROBE);
   const client = await input.page().context().newCDPSession(input.page());
   try {

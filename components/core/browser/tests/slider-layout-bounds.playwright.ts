@@ -35,6 +35,7 @@ async function requiredBox(locator: Locator, name: string): Promise<Box> {
 
 /** Puts the pointer on the painted thumb, the only part of its input that takes it. */
 async function hoverThumb(page: Page, thumb: Locator): Promise<void> {
+  await thumb.scrollIntoViewIfNeeded();
   const { box } = await paintedSliderThumb(thumb);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 }

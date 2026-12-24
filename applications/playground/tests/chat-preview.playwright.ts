@@ -231,6 +231,7 @@ test('Kitchen Sink controls keep their labels and keyboard targets at phone widt
   await expect(toggle).toBeChecked({ checked: !checked });
 
   const thumb = settings.getByRole('slider').first();
+  await thumb.scrollIntoViewIfNeeded();
   const { box, boxShadow } = await paintedSliderThumb(thumb);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await expect.poll(async () => (await paintedSliderThumb(thumb)).boxShadow).not.toBe(boxShadow);

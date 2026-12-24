@@ -331,9 +331,12 @@
   }
 
   function ariaValueNowFromText(text: string): number | undefined {
-    const result = parseLocaleNumber(text, resolvedLocale, format);
-    if (result.status !== 'valid') return undefined;
-    return Number.isFinite(result.value) ? result.value : undefined;
+    const result = readText(text);
+    if (result.status !== 'valid' || result.value === null) return undefined;
+    // `value` holds a percent as a fraction; the field shows it as a percentage.
+    const shown =
+      format?.style === 'percent' ? roundToPrecision(result.value * 100, 12) : result.value;
+    return Number.isFinite(shown) ? shown : undefined;
   }
 
   const resolvedAriaValueNow = $derived(

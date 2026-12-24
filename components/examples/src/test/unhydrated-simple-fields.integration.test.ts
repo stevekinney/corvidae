@@ -458,6 +458,9 @@ describe('a draft still being typed at hydration', () => {
     expect(onValueChange).not.toHaveBeenCalled();
 
     await type(input, continued);
+    // The spoken value comes from the same reading: `1.5` is not the German fifteen.
+    const spoken = name === 'numberPercent' ? Number(expected) * 100 : Number(expected);
+    expect(Number(input.getAttribute('aria-valuenow'))).toBe(spoken);
     await leave(input);
 
     expect(submitted(form)).toEqual([['n', expected]]);
