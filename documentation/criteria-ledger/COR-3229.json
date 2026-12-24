@@ -1,7 +1,7 @@
 {
   "issue": "COR-3229",
   "branch": "steve/cor-3229-remote-worker-client",
-  "checkedAt": "a7b2bcfda3",
+  "checkedAt": "3a662bd4a1a23c94ef6735f6641e7a49af4d5719",
   "briefVersion": "702971c3efa8",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "registration-refusal.test.ts, long-poll-session-loss.test.ts, server/long-poll-lease-lapse.test.ts and server/remote-task-settlement.test.ts: every way a remote task ends tells the parked workflow once"
+      "evidence": "registration-refusal.test.ts, long-poll-session-loss.test.ts, server/long-poll-lease-lapse.test.ts and server/remote-task-settlement.test.ts: every way a remote task ends tells the parked workflow once, a requested cancellation is not retried, and a failed claim is offered again"
     },
     {
       "id": "AC3",
