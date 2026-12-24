@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The icon set and the package root export `ListChecks`, `Folder`, `Users` and `Library`, Lucide glyphs for a task application's navigation.
 - `ThemeSwitch` inside a disabled `fieldset` now draws itself disabled. Its positions could not be pressed, but it looked the same as a working one. Its disabled look follows the positions rather than the `disabled` prop alone, and a switch disabled by the prop looks as it did.
 
 ## 0.40.0
