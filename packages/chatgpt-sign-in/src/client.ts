@@ -114,6 +114,11 @@ interface Snapshot {
   record: CredentialRecord;
   /** The store revision the record derives from; the next write names it. */
   revision: string;
+  /**
+   * The access tokens of this client's renewals that no write is known to have saved. A write can
+   * land and report that it did not, so a record holding one is this client's own.
+   */
+  unconfirmed?: ReadonlySet<string>;
 }
 
 /** A renewal whose save failed. */
@@ -268,8 +273,12 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   const begunSaves = new Map<string, number>();
   /** For each client, the number of the latest begun save known to have landed. */
   const landedSaves = new Map<string, number>();
-  /** For each client, the `idToken` of each sign-in a save known to have landed replaced. */
-  const replacedSignIns = new Map<string, Set<string>>();
+  /**
+   * For each client, the `idToken` the latest save known to have landed replaced, and that save's
+   * number. One is enough: only one save begun before a renewal was read can land after it, and
+   * any save that pushes that one out of here began later, which `landedSaves` answers for.
+   */
+  const replacedSignIns = new Map<string, { save: number; idToken: string }>();
   /** The revocations running now, so a token two operations drop at once is sent once. */
   const revoking = new Map<string, Promise<RevocationOutcome>>();
   const droppingNow = new Set<Promise<void>>();
@@ -646,7 +655,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
    */
   function hasSeenReplacement(clientId: string, renewal: HeldRenewal): boolean {
     if ((landedSaves.get(clientId) ?? 0) > renewal.seen) return true;
-    return replacedSignIns.get(clientId)?.has(renewal.record.idToken) === true;
+    return replacedSignIns.get(clientId)?.idToken === renewal.record.idToken;
   }
 
   /** Stops serving a held renewal and settles its token. Only the first caller does either. */
@@ -677,22 +686,75 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     };
   }
 
+  /**
+   * Where a renewal whose write threw, or was refused, stands. `saved`: the write landed.
+   * `unsaved`: it is still to be written, over `revision`. `over`: a sign-in, another renewal or a
+   * sign-out has replaced it. `unknown`: the store cannot say.
+   */
+  type Standing =
+    | { is: 'saved' | 'unsaved'; revision: string }
+    | { is: 'over' }
+    | { is: 'unknown'; error: unknown };
+
+  async function standingOf(
+    clientId: string,
+    renewal: HeldRenewal,
+    threw: boolean,
+  ): Promise<Standing> {
+    let stored: Stored | undefined;
+    try {
+      stored = await readStored(clientId);
+    } catch (error) {
+      return hasSeenReplacement(clientId, renewal) ? { is: 'over' } : { is: 'unknown', error };
+    }
+    // Asked after the read: a sign-in may be saved while it runs.
+    if (hasSeenReplacement(clientId, renewal)) return { is: 'over' };
+    const record = stored?.record;
+    const kept: Standing = { is: 'unsaved', revision: renewal.revision };
+    // A record that cannot be read or is gone says nothing about a write that only threw.
+    if (stored === undefined || record === undefined) return threw ? kept : { is: 'over' };
+    if (record.idToken !== renewal.record.idToken) return { is: 'over' };
+    const { revision } = stored;
+    const accessToken = record.tokens?.accessToken;
+    if (accessToken === renewal.record.tokens?.accessToken) return { is: 'saved', revision };
+    // This client's own earlier write, which reported that it did not land.
+    if (accessToken !== undefined && renewal.unconfirmed?.has(accessToken) === true)
+      return { is: 'unsaved', revision };
+    // A refusal that moved nothing is the store's, not another writer's.
+    return threw || revision === renewal.revision ? kept : { is: 'over' };
+  }
+
   /** Tries to save a renewed record the last call could not. Returns the snapshot to continue from. */
   async function settleUnsaved(clientId: string, held: HeldRenewal): Promise<Snapshot | undefined> {
+    let threw = false;
     try {
       const written = await store.write(clientId, held.record, held.revision);
       if (written.ok) {
         unsaved.delete(clientId);
         return { record: held.record, revision: written.revision };
       }
-      // Another write won: a renewal, which retired ours, or a sign-in, which left ours to revoke.
-      await discard(clientId, held);
-      return undefined;
     } catch {
-      if (!(await isReplaced(clientId, held))) return held;
+      threw = true;
+    }
+    const standing = await standingOf(clientId, held, threw);
+    // Let go while the read ran, by a sign-in that saved.
+    if (unsaved.get(clientId) !== held) return undefined;
+    if (standing.is === 'over') {
       await discard(clientId, held);
       return undefined;
     }
+    if (standing.is === 'unknown') {
+      // A refusal that cannot be explained: nothing is sent until the store answers.
+      if (!threw) throw standing.error;
+      return held;
+    }
+    if (standing.is === 'saved') {
+      unsaved.delete(clientId);
+      return { record: held.record, revision: standing.revision };
+    }
+    const moved = { ...held, revision: standing.revision };
+    unsaved.set(clientId, moved);
+    return moved;
   }
 
   async function clearTokens(clientId: string, snapshot: Snapshot): Promise<boolean> {
@@ -750,13 +812,16 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         const stored = await readSnapshot(clientId);
         const based = snapshot;
         snapshot = undefined;
-        if (stored !== undefined && stored.revision !== based.revision) {
+        // A record holding this client's own earlier write is not a newer one: its token is spent.
+        const own = based.unconfirmed?.has(stored?.record.tokens?.accessToken ?? '') === true;
+        if (stored !== undefined && stored.revision !== based.revision && !own) {
           // Another process saved a newer record than the one we sent from: adopt it.
           unsaved.delete(clientId);
           held = undefined;
           continue;
         }
-        if (stored === undefined || !(await clearTokens(clientId, held ?? stored))) continue;
+        const target = own ? stored : (held ?? stored);
+        if (target === undefined || !(await clearTokens(clientId, target))) continue;
         unsaved.delete(clientId);
         throw signInAgain();
       }
@@ -775,32 +840,45 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       if (response.earliestRefreshAt !== undefined)
         renewed.earliestRefreshAt = response.earliestRefreshAt;
       const baseRevision = snapshot.revision;
+      const unconfirmed = new Set(snapshot.unconfirmed).add(response.accessToken);
+      const failed: HeldRenewal = { record: renewed, revision: baseRevision, seen, unconfirmed };
+      snapshot = undefined;
+      let threw = false;
       try {
         const written = await store.write(clientId, renewed, baseRevision);
         if (written.ok) {
           unsaved.delete(clientId);
           return tokenOf(renewed);
         }
-        // The write lost: adopt what was stored.
-        await dropSuperseded(clientId, renewed);
-        unsaved.delete(clientId);
-        held = undefined;
-        snapshot = undefined;
       } catch {
-        const failed: HeldRenewal = { record: renewed, revision: baseRevision, seen };
-        // A sign-in saved over this one: the renewal is settled as one that lost its write.
-        if (await isReplaced(clientId, failed)) {
-          // What it was renewed from is spent, so it is forgotten before anything else can meet it.
-          unsaved.delete(clientId);
-          await dropSuperseded(clientId, renewed);
-          held = undefined;
-          snapshot = undefined;
-          continue;
-        }
-        // The renewed token is the only live one: hold it, return it, and save it on the next call.
-        unsaved.set(clientId, failed);
+        threw = true;
+      }
+      const standing = await standingOf(clientId, failed, threw);
+      if (standing.is === 'saved') {
+        unsaved.delete(clientId);
         return tokenOf(renewed);
       }
+      // A refusal that cannot be explained may be the store's own, with the token just sent still
+      // saved: the renewal is kept, and nothing is sent until the store answers. It is reported too,
+      // since another writer may have won, and then nothing keeps it.
+      if (standing.is === 'unknown' && !threw) {
+        leave(clientId);
+        unsaved.set(clientId, failed);
+        throw standing.error;
+      }
+      if (standing.is === 'unsaved' || standing.is === 'unknown') {
+        // The renewed token is the only live one: hold it, and save it next.
+        const moved =
+          standing.is === 'unsaved' ? { ...failed, revision: standing.revision } : failed;
+        unsaved.set(clientId, moved);
+        if (threw) return tokenOf(renewed);
+        held = moved;
+        continue;
+      }
+      // What it was renewed from is spent, so it is forgotten before anything else can meet it.
+      unsaved.delete(clientId);
+      await dropSuperseded(clientId, renewed);
+      held = undefined;
     }
     throw new ChatgptSignInError(
       'store_conflict',
@@ -954,8 +1032,12 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     if (existing !== undefined && existing.record === undefined) leave(clientId);
     const replaced = new Set<string>();
     if (held?.record.tokens) replaced.add(held.record.tokens.refreshToken);
-    // A held renewal spent the token of the record it was made from, so that one is not sent.
-    if (existing?.record?.tokens && existing.revision !== held?.revision)
+    // A held renewal used up the token of the record it was made from, so that one is not sent.
+    if (
+      existing?.record?.tokens &&
+      existing.revision !== held?.revision &&
+      held?.unconfirmed?.has(existing.record.tokens.accessToken) !== true
+    )
       replaced.add(existing.record.tokens.refreshToken);
     replaced.delete(kept);
     for (const refreshToken of replaced) {
@@ -971,8 +1053,9 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
    */
   async function letGo(clientId: string, save: number, over: string | undefined): Promise<void> {
     landedSaves.set(clientId, Math.max(save, landedSaves.get(clientId) ?? 0));
-    if (over !== undefined)
-      replacedSignIns.set(clientId, new Set(replacedSignIns.get(clientId)).add(over));
+    // Kept by save number: a save that reports late does not push out a later one's.
+    if (over !== undefined && save > (replacedSignIns.get(clientId)?.save ?? 0))
+      replacedSignIns.set(clientId, { save, idToken: over });
     const held = unsaved.get(clientId);
     if (held !== undefined && hasSeenReplacement(clientId, held)) await discard(clientId, held);
   }
@@ -1061,13 +1144,13 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       let revocation: RevocationOutcome | undefined;
       for (let pass = 0; pass < signOutPasses; pass += 1) {
         if (current === undefined || current.record.tokens === null) break;
-        revocation = combine(
-          revocation,
-          await revoke(clientId, current.record.tokens.refreshToken),
-        );
+        const { accessToken, refreshToken } = current.record.tokens;
+        // Read back, a held renewal's own write holds what this run sent or what it used up.
+        if (current === held || held?.unconfirmed?.has(accessToken) !== true)
+          revocation = combine(revocation, await revoke(clientId, refreshToken));
         if (await clearTokens(clientId, current)) {
           unsaved.delete(clientId);
-          return { revocation, clearedLocally: true };
+          return { revocation: revocation ?? 'already_invalid', clearedLocally: true };
         }
         current = await readSnapshot(clientId);
       }
