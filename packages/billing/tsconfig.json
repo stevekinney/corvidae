@@ -1,5 +1,11 @@
 {
   "extends": "@lostgradient/typescript/library.json",
   "include": ["src", "scripts"],
-  "exclude": ["node_modules", "coverage"]
+  "exclude": ["node_modules", "coverage"],
+  "references": [
+    { "path": "../storage/tsconfig.source.json" },
+    { "path": "../storage-bun-sqlite/tsconfig.source.json" },
+    { "path": "../storage-d1/tsconfig.source.json" },
+    { "path": "../storage-postgres/tsconfig.source.json" }
+  ]
 }

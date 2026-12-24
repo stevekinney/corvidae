@@ -140,8 +140,22 @@
     border: 0;
   }
 
+  /* The native checkbox covers the drawn switch, padding and all: it takes the press and the focus,
+     and the box around it paints what `:checked` and `:focus-visible` say, so an unhydrated page
+     shows the change too. */
+  .cinder-toggle__input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    appearance: none;
+    opacity: 0;
+    cursor: inherit;
+  }
+
   .cinder-toggle {
-    /* The button's own box is the hit area, and the visible track is the box minus its padding:
+    /* This box is the hit area, and the visible track is the box minus its padding:
      * the track is 32 × 18, and the padding grows the box around it. With a fine pointer the box
      * is the track plus 3px above and below, 32 × 24, which keeps the 24px floor of WCAG 2.5.8 on
      * the element's own box. A coarse pointer pads it out to 44 × 44 (WCAG 2.5.5) below while the
@@ -233,7 +247,7 @@
  * Pressed (on) state
  * ---------------------------------------- */
 
-  .cinder-toggle[data-cinder-checked] {
+  .cinder-toggle:has(> :checked) {
     background-color: var(--cinder-toggle-track-on, var(--cinder-accent-solid));
   }
 
@@ -241,7 +255,7 @@
  * Focus
  * ---------------------------------------- */
 
-  .cinder-toggle:focus-visible {
+  .cinder-toggle:has(> :focus-visible) {
     outline: var(--cinder-ring-width, 2px) solid transparent;
     box-shadow:
       0 0 0 var(--cinder-ring-offset, 2px) var(--cinder-ring-offset-color, var(--cinder-surface)),
@@ -251,7 +265,7 @@
 
   /* The on track is a solid accent fill, so the ring gets a page-coloured gap
    * (COR-1498). Inline so a consumer's --cinder-toggle-ring still applies. */
-  .cinder-toggle[data-cinder-checked]:focus-visible {
+  .cinder-toggle:has(> :checked):has(> :focus-visible) {
     box-shadow:
       0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
       0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
@@ -259,7 +273,7 @@
   }
 
   @media (forced-colors: active) {
-    .cinder-toggle[data-cinder-checked]:focus-visible {
+    .cinder-toggle:has(> :checked):has(> :focus-visible) {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 3px;
     }
@@ -269,7 +283,7 @@
  * we switch to a solid outline. ButtonText is guaranteed to contrast the button surface.
  */
   @media (forced-colors: active) {
-    .cinder-toggle:focus-visible {
+    .cinder-toggle:has(> :focus-visible) {
       outline: var(--cinder-ring-width, 2px) solid ButtonText;
       outline-offset: 3px;
     }
@@ -280,14 +294,16 @@
  * ---------------------------------------- */
 
   @media (hover: hover) {
-    .cinder-toggle:hover:not(:disabled):not([aria-disabled='true']) {
+    .cinder-toggle:hover:not(:has(> :disabled)):not(:has(> [aria-disabled='true'])) {
       background-color: var(
         --cinder-toggle-track-off-hover,
         var(--cinder-toggle-track-off-hover-resting)
       );
     }
 
-    .cinder-toggle[data-cinder-checked]:hover:not(:disabled):not([aria-disabled='true']) {
+    .cinder-toggle:has(> :checked):hover:not(:has(> :disabled)):not(
+        :has(> [aria-disabled='true'])
+      ) {
       background-color: var(--cinder-toggle-track-on-hover, var(--cinder-accent-solid-hover));
     }
   }
@@ -320,13 +336,15 @@
     color: var(--cinder-text-muted);
   }
 
-  .cinder-toggle[data-cinder-readonly]:hover:not(:disabled):not([aria-disabled='true']) {
+  .cinder-toggle[data-cinder-readonly]:hover:not(:has(> :disabled)):not(
+      :has(> [aria-disabled='true'])
+    ) {
     background-color: var(--cinder-toggle-track-off, var(--cinder-toggle-track-off-resting));
   }
 
-  .cinder-toggle[data-cinder-readonly][data-cinder-checked],
-  .cinder-toggle[data-cinder-readonly][data-cinder-checked]:hover:not(:disabled):not(
-      [aria-disabled='true']
+  .cinder-toggle[data-cinder-readonly]:has(> :checked),
+  .cinder-toggle[data-cinder-readonly]:has(> :checked):hover:not(:has(> :disabled)):not(
+      :has(> [aria-disabled='true'])
     ) {
     background-color: var(--_cinder-toggle-track-readonly);
   }
@@ -341,8 +359,8 @@
  * ---------------------------------------- */
 
   /* `aria-disabled` is an inert switch that keeps focus (a stale region's mutating switch). */
-  .cinder-toggle:disabled,
-  .cinder-toggle[aria-disabled='true'] {
+  .cinder-toggle:has(> :disabled):not([data-cinder-server-locked]),
+  .cinder-toggle:has(> [aria-disabled='true']) {
     cursor: not-allowed;
     /* The switch carries no text, so it is muted with a filter, never `opacity`. */
     filter: grayscale(0.4);
@@ -351,8 +369,8 @@
   /* The track is repainted with the disabled tokens, so a disabled or inert switch never wears the
      full accent of a live one: on is the disabled fill, off is the disabled control surface, and
      the thumb's place still says which. A pending switch keeps its colour (below). */
-  .cinder-toggle:disabled:not([data-cinder-pending]),
-  .cinder-toggle[aria-disabled='true']:not([data-cinder-pending]) {
+  .cinder-toggle:has(> :disabled):not([data-cinder-server-locked]):not([data-cinder-pending]),
+  .cinder-toggle:has(> [aria-disabled='true']):not([data-cinder-pending]) {
     /* The disabled fill, not the disabled control surface: in dark that surface is the page's own
        colour, which left only a floating thumb. */
     background-color: var(--cinder-fill-disabled);
@@ -361,8 +379,8 @@
 
   /* The thumb is dimmed with the track: a pure white thumb on a dim track read brighter than the
      disabled controls beside it. */
-  .cinder-toggle:disabled:not([data-cinder-pending]),
-  .cinder-toggle[aria-disabled='true']:not([data-cinder-pending]) {
+  .cinder-toggle:has(> :disabled):not([data-cinder-server-locked]):not([data-cinder-pending]),
+  .cinder-toggle:has(> [aria-disabled='true']):not([data-cinder-pending]) {
     /* @runtime-state */
     --cinder-toggle-thumb-color: color-mix(
       in oklab,
@@ -372,10 +390,12 @@
   }
 
   /* A disabled track draws an inset edge: in dark the disabled fill sits about 1.05:1 from the
-     page, so without an edge only the thumb showed. The button's own box is the hit area, larger
+     page, so without an edge only the thumb showed. This box is the hit area, larger
      than the track, so the edge is drawn on a box the track's size and never around the padding. */
-  .cinder-toggle:disabled:not([data-cinder-pending])::before,
-  .cinder-toggle[aria-disabled='true']:not([data-cinder-pending])::before {
+  .cinder-toggle:has(> :disabled):not([data-cinder-server-locked]):not(
+      [data-cinder-pending]
+    )::before,
+  .cinder-toggle:has(> [aria-disabled='true']):not([data-cinder-pending])::before {
     content: '';
     position: absolute;
     inset-block: var(--_cinder-toggle-pad-block);
@@ -390,8 +410,10 @@
 
   /* On is the same fill stepped toward the disabled ink, so the two positions still differ by
      colour as well as by where the thumb sits. */
-  .cinder-toggle[data-cinder-checked]:disabled:not([data-cinder-pending]),
-  .cinder-toggle[data-cinder-checked][aria-disabled='true']:not([data-cinder-pending]) {
+  .cinder-toggle:has(> :checked):has(> :disabled):not([data-cinder-server-locked]):not(
+      [data-cinder-pending]
+    ),
+  .cinder-toggle:has(> :checked):has(> [aria-disabled='true']):not([data-cinder-pending]) {
     background-color: color-mix(
       in oklch,
       var(--cinder-fill-disabled),
@@ -459,7 +481,7 @@
  * ---------------------------------------- */
 
   .cinder-toggle__thumb {
-    /* Remove from pointer events — the button handles all interaction. */
+    /* Remove from pointer events — the checkbox handles all interaction. */
     pointer-events: none;
 
     /* Circle sitting inside the track, vertically centered with a gap on every side. */
@@ -501,7 +523,7 @@
 
   /* Pressed: slide thumb to the end. Travel distance is track-width minus thumb-size minus
  * the 2px gap on each side: 32 - 14 - 4 = 14px = 0.875rem. */
-  .cinder-toggle[data-cinder-checked] .cinder-toggle__thumb {
+  .cinder-toggle:has(> :checked) .cinder-toggle__thumb {
     transform: translate(var(--cinder-toggle-thumb-travel, 0.875rem), -50%);
   }
 
@@ -529,12 +551,12 @@
 
     /* The box is mostly empty here and reaches past one end of the track, so a ring around it is
      * lopsided. The ring is drawn on a box the size of the track instead. */
-    .cinder-toggle:focus-visible,
-    .cinder-toggle[data-cinder-checked]:focus-visible {
+    .cinder-toggle:has(> :focus-visible),
+    .cinder-toggle:has(> :checked):has(> :focus-visible) {
       box-shadow: none;
     }
 
-    .cinder-toggle:focus-visible::before {
+    .cinder-toggle:has(> :focus-visible)::before {
       content: '';
       position: absolute;
       inset-block: var(--_cinder-toggle-pad-block);

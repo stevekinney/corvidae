@@ -335,7 +335,7 @@ describe('the list (rows R10-01 to R10-03)', () => {
       return found;
     });
     const toggle = within(row).getByRole('switch');
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle).toHaveProperty('checked', false);
     expect(toggle.hasAttribute('disabled') || toggle.getAttribute('aria-disabled') === 'true').toBe(
       true,
     );
@@ -367,7 +367,7 @@ describe('the list (rows R10-01 to R10-03)', () => {
     });
     await waitFor(() => expect(document.body.textContent).toContain(HOOKS_COPY.toggleFailed));
     // The switch follows the saved state.
-    expect(within(row).getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(within(row).getByRole('switch')).toHaveProperty('checked', true);
   });
 });
 

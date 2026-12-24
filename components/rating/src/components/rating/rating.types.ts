@@ -9,7 +9,7 @@ export type RatingPrecision = 'whole' | 'half';
  * interactive mode with a non-interactive readonly display mode.
  */
 export type RatingProps = {
-  /** Stable id used as the radio-group id prefix and as the hidden input id. */
+  /** Stable id used as the radio-group id prefix. */
   id: string;
   /**
    * Bindable rating value. `0` represents an unrated state. External values
@@ -51,7 +51,7 @@ export type RatingProps = {
   readonly?: boolean;
   /** Mark the group as required for assistive technology. */
   required?: boolean;
-  /** Form-control name applied to the hidden `<input>` that submits with the form. */
+  /** Form-control name. The checked radio submits it; an unrated rating submits nothing. */
   name?: string;
   /** Extra class names appended to the root group element. */
   class?: string;

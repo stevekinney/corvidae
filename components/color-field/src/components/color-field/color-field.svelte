@@ -22,6 +22,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
+  import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatColor, parseCssColor } from '@lostgradient/foundation/utilities/color-format.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
@@ -224,6 +225,23 @@
     }
   }
 
+  // ── Server HTML ──────────────────────────────────────────────────────────
+
+  const fieldKey = $props.id();
+  let hasMounted = $state(false);
+  $effect(() => {
+    hasMounted = true;
+    untrack(syncCustomValidity);
+  });
+
+  // Text typed into the server's HTML before this hydrated stays, and is committed as leaving the
+  // field would commit it, without `onValueChange`. A field still being typed in commits later.
+  const served = serverField(fieldKey)?.querySelector<HTMLInputElement>('input.cinder-input');
+  if (served && isEdited(served)) {
+    visibleText = served.value;
+    if (document.activeElement !== served) untrack(() => runCommit(false));
+  }
+
   // ── Bindable value sync ─────────────────────────────────────────────────
 
   function reconcileFromValue(next: string): void {
@@ -392,7 +410,7 @@
 
   // ── Commit pipeline (blur + Enter) ──────────────────────────────────────
 
-  function runCommit(): { committed: boolean; emittedHex: string | null } {
+  function runCommit(notify = true): { committed: boolean; emittedHex: string | null } {
     const trimmed = visibleText.trim();
 
     if (trimmed === '') {
@@ -404,7 +422,7 @@
       if (hadCommitted || hadInvalidReconciledValue) {
         lastReconciledValue = '';
         value = '';
-        onValueChange?.('');
+        if (notify) onValueChange?.('');
         return { committed: true, emittedHex: '' };
       }
       return { committed: false, emittedHex: null };
@@ -437,7 +455,7 @@
     lastReconciledValue = normalized;
     value = normalized;
     if (normalized !== previousHex) {
-      onValueChange?.(normalized);
+      if (notify) onValueChange?.(normalized);
       return { committed: true, emittedHex: normalized };
     }
     return { committed: true, emittedHex: null };
@@ -628,9 +646,13 @@
 <div
   class={classNames('cinder-color-field', className)}
   data-cinder-disabled={disabled ? '' : undefined}
+  data-cinder-adopt={fieldKey}
 >
+  <!-- In the server's HTML this input carries the name. After mount the name moves to the hidden
+       input below, which holds the parsed color. -->
   <Input
     {id}
+    name={hasMounted ? undefined : name}
     bind:value={visibleText}
     {disabled}
     {required}
@@ -647,7 +669,7 @@
 
   <input
     type="hidden"
-    {name}
+    name={hasMounted ? name : undefined}
     disabled={disabled || undefined}
     value={committedHex}
     bind:this={anchorInput}

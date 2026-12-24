@@ -1,6 +1,6 @@
 # Billing
 
-`@lostgradient/billing` lets an application describe what it sells in one TypeScript file, and makes a [Stripe](https://docs.stripe.com) account match it with `billing push`.
+`@lostgradient/billing` lets an application describe what it sells in one TypeScript file, makes a [Stripe](https://docs.stripe.com) account match it with `billing push`, and answers what each account has paid for.
 
 ## Workspace usage
 
@@ -65,9 +65,138 @@ It reads and changes only objects whose `application` metadata is the catalog's,
 
 A push that is stopped partway finishes when it is run again. Do not run two at once: each could create the same product.
 
+## What an account has paid for
+
+```typescript
+import { createBilling } from '@lostgradient/billing';
+import { defineCatalog, once } from '@lostgradient/billing/catalog';
+import { MemoryStorage } from '@lostgradient/storage';
+
+// Usually the default export of the catalog file that `billing push` reads.
+const catalog = defineCatalog({
+  application: 'hemitone',
+  currency: 'usd',
+  features: ['themes'],
+  products: {
+    themes: {
+      name: 'Theme pack',
+      taxCode: 'txcd_10302000',
+      features: ['themes'],
+      prices: { lifetime: once(2500) },
+    },
+  },
+});
+
+const billing = createBilling({
+  catalog,
+  storage: new MemoryStorage(),
+  stripe: { secretKey: process.env['STRIPE_SECRET_KEY']! },
+  onError: (error) => console.error(error.code, error.accountId, error.message),
+});
+
+await billing.refresh('account-1'); // Reads Stripe and saves what it says.
+await billing.has('account-1', 'themes'); // Reads storage only.
+await billing.summary('account-1'); // Reads storage only.
+```
+
+Use a store that lasts, such as SQLite, D1 or Postgres: `MemoryStorage` forgets on restart. It must support `conditionalBatch`, and the key must be a secret or restricted one, test or live. Test and live mode, and each application, keep their own records in one store. A restricted key needs read access to Customers, Subscriptions, Checkout Sessions, Charges, Disputes and Invoices, and write access to Customers.
+
+`refresh`, and `refreshStale` through it, are the only calls that write what Stripe says. `has` and `summary` answer from what it last saved, and work out features from the catalog each time they are asked, so a feature added to a product reaches earlier buyers at once. When Stripe cannot be reached, `refresh` rejects and the last answer stands.
+
+A summary holds:
+
+- `plan`: the newest subscription that has not ended, or else the newest, or `null`. `price` is what the subscriber pays. `status` is `active` (with `renewsAt`), `ending` (with `endsAt`), `payment-problem`, `processing` or `ended`.
+- `purchases`: one-time purchases, newest first. `status` is `owned`, `processing`, `disputed` while a dispute is open, or `refunded` after a full refund or a lost dispute. A purchase whose payment failed is left out.
+- `grants`: features given without a purchase, that have not expired.
+- `features`: what the account has now.
+- `checkedAt`: when Stripe was last read, or `null`.
+
+A subscription gives nothing until its first invoice is paid, because Stripe calls it `active` before a slow bank payment arrives. It keeps giving its features while Stripe retries a failed renewal, and stops when Stripe marks it `canceled` or `unpaid`. A subscription set to end stops at that time, with or without a `refresh`.
+
+### Free access
+
+`grant(accountId, { feature, reason, expiresAt? })` gives an account a feature without a purchase, and returns the grant with its `id`. `expiresAt` is an ISO 8601 date and time with its time zone, such as `2027-02-01T00:00:00Z`, and has to be in the future. `removeGrant(accountId, id)` takes it away and says whether there was one. Both work for an account that never bought anything, and nothing Stripe says removes a grant.
+
+### Missed updates
+
+`refreshStale({ limit, before? })` refreshes the accounts tried longest ago, at most `limit` of them, so that a webhook that never arrived is put right. Billing starts no timer: call it from your own schedule. It tries only accounts last tried before `before`, a time in milliseconds from the same clock as `now`, which is the time the call began unless you give an earlier one. A later one is refused. It returns `{ refreshed, failed, more }`, where `more` says such an account remains. An account that fails is reported as `refresh-failed` and moved to the back. Only accounts with a Stripe customer are in the queue. If the store fails to move an account's place in the queue, as when it is full or read-only, the call tries its other accounts and then rejects with `refresh-failed`, so that a loop stops.
+
+A scheduled call can leave alone the accounts read in the last day. To go through every account, set `before` once ahead of the loop, so that no account is tried twice and the loop ends:
+
+```typescript
+import type { Billing } from '@lostgradient/billing';
+
+declare const billing: Billing;
+
+// Up to 100 of the accounts not read in the last day.
+const DAY = 24 * 60 * 60 * 1000;
+await billing.refreshStale({ limit: 100, before: Date.now() - DAY });
+
+// Every account, 100 at a time.
+const before = Date.now();
+let more: boolean;
+do {
+  ({ more } = await billing.refreshStale({ limit: 100, before }));
+} while (more);
+```
+
+### After a purchase
+
+```typescript
+import { createBilling, type Purchase } from '@lostgradient/billing';
+import { defineCatalog, once } from '@lostgradient/billing/catalog';
+import { MemoryStorage } from '@lostgradient/storage';
+
+const catalog = defineCatalog({
+  application: 'hemitone',
+  currency: 'usd',
+  features: ['themes'],
+  products: {
+    themes: {
+      name: 'Theme pack',
+      taxCode: 'txcd_10302000',
+      features: ['themes'],
+      prices: { lifetime: once(2500) },
+    },
+  },
+});
+
+createBilling({
+  catalog,
+  storage: new MemoryStorage(),
+  stripe: { secretKey: process.env['STRIPE_SECRET_KEY']! },
+  async onPurchase({ accountId, purchaseId, product, price }: Purchase) {
+    // Send the receipt, keyed by `purchaseId` so that a repeat sends nothing.
+    console.log(accountId, purchaseId, product, price);
+  },
+});
+```
+
+`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. It can also run twice for one `purchaseId`, when two calls refresh the account at once or the process stops at the wrong moment, so make it safe to repeat. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later.
+
+### Errors
+
+`onError` gets a `BillingError` with a `code`, an `accountId` when there is one, and a message that holds no key, email address or Stripe object. It can change no result.
+
+| `code` | When |
+| --- | --- |
+| `invalid-record` | A stored record cannot be read. The call rejects and the record is left as it is. |
+| `unknown-product` | Stripe holds a purchase of a product the catalog does not have. It gives nothing. |
+| `foreign-object` | A customer, subscription or session does not name this application and account. It is not saved. |
+| `unknown-status` | Stripe reported a subscription or dispute status billing does not know. A dispute counts as open. |
+| `charge-unavailable` | Stripe no longer has a charge of a deleted customer. Its last state is kept. |
+| `multiple-subscriptions` | The account has two subscriptions that have not ended. |
+| `write-conflict` | The record kept changing, so the call rejected after five tries. |
+| `refresh-failed` | `refreshStale` could not refresh an account. `refresh` for that account rejects with the reason. `refreshStale` rejects with it, naming no account, when the store failed to move a key. |
+| `purchase-hook-failed` | `onPurchase` threw. The next `refresh` calls it again. |
+
+A call also rejects with `invalid-input` for an account id that is empty, longer than 256 bytes of UTF-8 or not valid Unicode, for a feature the catalog does not have, and for a grant, a `limit` or a `before` it cannot accept.
+
 ## Testing
 
-`createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations, idempotency keys and Stripe's errors for them. It refuses any other path or parameter, and a value it can tell is wrong. It does not know Stripe's tax codes, so it accepts any string as one.
+`createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations, customers, Checkout Sessions, subscriptions, invoices, charges, disputes, idempotency keys and Stripe's errors for them. It refuses any other path or parameter, and a value it can tell is wrong. It does not know Stripe's tax codes, so it accepts any string as one.
+
+It also does what only a buyer, a bank or Stripe can: `completeSession`, `settlePayment`, `renewSubscription`, `failSubscription`, `endSubscription`, `setSubscriptionStatus`, `switchSubscription`, `refund`, `openDispute`, `settleDispute`, `deleteCustomer` and `setMetadata`. `failNextPost` makes it answer 500 to the next `POST`, and replay that for the request's idempotency key. Give it the same `now` as `createBilling` to control both clocks.
 
 ```typescript
 import { createStripeStandIn } from '@lostgradient/billing/testing';
@@ -80,4 +209,4 @@ const stripe = new Stripe('sk_test_stand_in', {
 await stripe.products.create({ name: 'Pro' });
 ```
 
-The stand-in can differ from Stripe. `bun run --filter '@lostgradient/billing' test:sandbox` runs a push against the test account named by `STRIPE_SECRET_KEY`, which then also needs write access to Customers, Payment methods and Subscriptions. It refuses a live key, archives what it made and runs in no CI job.
+The stand-in can differ from Stripe. `bun run --filter '@lostgradient/billing' test:sandbox` runs against the test account named by `STRIPE_SECRET_KEY`: first a push, then real test payments, renewals on test clocks, slow bank payments, a dispute and a refund, printing one line for each that compares the summary with the expected one. It takes some minutes. The key then also needs write access to everything it touches, so use the account's test secret key. It refuses a live key, deletes or archives what it made and runs in no CI job.

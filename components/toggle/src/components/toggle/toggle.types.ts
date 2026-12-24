@@ -14,7 +14,7 @@
  * never removes the accessible name.
  */
 export type ToggleProps = {
-  /** Native id placed on the `<button>`; the rendered label uses `aria-labelledby` to name it (label id is derived as `${id}-label`). */
+  /** Native id placed on the switch `<input>`; the rendered label uses `aria-labelledby` to name it (label id is derived as `${id}-label`). */
   id: string;
   /** Whether the toggle is currently checked. Bindable — defaults to false. */
   checked?: boolean;
@@ -86,7 +86,7 @@ export type ToggleProps = {
    * Words beside the switch that follow `checked`, such as `{ on: 'On', off: 'Off' }`: the `on`
    * word while checked, the `off` word otherwise. They sit next to the switch, so with
    * `labelVisible={false}` they are the only words drawn. They are decorative (`aria-hidden`): the
-   * label stays the accessible name and `aria-checked` carries the state. A press on them flips the
+   * label stays the accessible name and the switch's checked state carries it. A press on them flips the
    * switch, as a press on the label does.
    */
   stateText?: { on: string; off: string };
@@ -112,23 +112,22 @@ export type ToggleProps = {
    */
   controlHeight?: 'sm';
   /**
-   * Form field name. When set, a hidden checkbox mirrors `checked` so the toggle
-   * participates in native form submission. Omit for purely client-side toggles
-   * (no hidden input is rendered, so there is zero overhead).
+   * Form field name. The switch is a native checkbox, so `name=value` submits
+   * while it is checked. Omit for purely client-side toggles.
    */
   name?: string;
   /**
-   * Value submitted for the hidden checkbox when `checked` and `name` is set.
+   * Value submitted when `checked` and `name` is set.
    * Mirrors native checkbox semantics: the pair `name=value` is sent only while
    * checked. Defaults to `'on'`. Ignored when `name` is unset.
    */
   value?: string;
   /**
-   * Associates the hidden checkbox with a form by id, matching the native
+   * Associates the switch with a form by id, matching the native
    * `form` attribute. Lets the toggle submit with a form it is not nested in.
    * Ignored when `name` is unset.
    */
   form?: string;
-  /** Additional class names merged with `.cinder-toggle` on the switch button. */
+  /** Additional class names merged with `.cinder-toggle` on the element around the switch. */
   class?: string;
 };

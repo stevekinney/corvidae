@@ -1,4 +1,4 @@
-import { parseLocaleNumber } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
+import type { ParseLocaleNumberResult } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
 import { ownEntry } from '@lostgradient/tokens/own-entry';
 
 export type CommitSource = 'typed' | 'delta' | 'reset';
@@ -181,10 +181,10 @@ export function normalizeCommitValue({
 
 type StepControllerOptions = {
   getValue: () => number | null | undefined;
-  getEditorBuffer: () => string;
+  /** The number the text being edited stands for, in the units the value holds. */
+  readEditor: () => ParseLocaleNumberResult;
   setEditorBuffer: (value: string) => void;
   getFocused: () => boolean;
-  getLocale: () => string;
   getFormat: () => Intl.NumberFormatOptions | undefined;
   getMin: () => number;
   getMax: () => number;
@@ -196,14 +196,8 @@ type StepControllerOptions = {
 
 export function createStepController(options: StepControllerOptions) {
   function getBase(direction: 'increment' | 'decrement'): number {
-    const parsed = options.getFocused()
-      ? parseLocaleNumber(options.getEditorBuffer(), options.getLocale(), options.getFormat())
-      : null;
-    if (parsed?.status === 'valid') {
-      return options.getFormat()?.style === 'percent'
-        ? roundToPrecision(parsed.value / 100, Math.max(2, fractionalDigits(parsed.value) + 2))
-        : parsed.value;
-    }
+    const parsed = options.getFocused() ? options.readEditor() : null;
+    if (parsed?.status === 'valid') return parsed.value;
     const bound = direction === 'increment' ? options.getMin() : options.getMax();
     return options.getValue() ?? (Number.isFinite(bound) ? bound : 0);
   }

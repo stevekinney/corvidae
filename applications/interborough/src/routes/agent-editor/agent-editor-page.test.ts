@@ -802,10 +802,10 @@ describe('an agent that exists', () => {
     const calls = bureau();
     const { findByRole, getByRole } = mountEditor('researcher');
     const a2a = await findByRole('switch', { name: AGENT_EDITOR_COPY.a2aLabel });
-    expect(a2a).toHaveAttribute('aria-checked', 'false');
+    expect(a2a).toHaveProperty('checked', false);
 
     await fireEvent.click(a2a);
-    await waitFor(() => expect(a2a).toHaveAttribute('aria-checked', 'true'));
+    await waitFor(() => expect(a2a).toHaveProperty('checked', true));
     // Turning the switch sends nothing: it is saved with the definition.
     expect(calls.callsTo('bureau.agents.definitions.update')).toEqual([]);
     await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.saveAction }));
@@ -822,7 +822,7 @@ describe('an agent that exists', () => {
     await type(await findByRole('textbox', { name: /^Instructions/ }), 'Unsaved.');
     const a2a = getByRole('switch', { name: AGENT_EDITOR_COPY.a2aLabel });
     await fireEvent.click(a2a);
-    await waitFor(() => expect(a2a).toHaveAttribute('aria-checked', 'true'));
+    await waitFor(() => expect(a2a).toHaveProperty('checked', true));
 
     expect(getByRole('textbox', { name: /^Instructions/ })).toHaveValue('Unsaved.');
     expect(calls.callsTo('bureau.agents.definitions.update')).toEqual([]);

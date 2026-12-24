@@ -2,6 +2,8 @@
 
 Controlled free-form JSON editing on a lazily loaded CodeMirror 6 editor, drawn as one frame. The validity status and a Format button sit in a slim toolbar row at the top of the frame, above the code and never over it; the frame holds line numbers, code folding, bracket matching, schema completion, marked problem lines, and a height that fits the content. A native textarea stays behind the editor for form posting and as a fallback.
 
+JsonEditor is built on [`CodeEditor`](../../../../code-editor/src/components/code-editor/README.md), which owns the textarea and the CodeMirror view.
+
 The editor runtime is a separate chunk. It loads through a dynamic `import()` when the first `JsonEditor` mounts, so a page without one never downloads it. Until it arrives, on the server, and if it fails to load, the textarea is the editor. The `value`, `onValueChange`, `id`, `label`, and form posting contract is the same in both modes, and the textarea carries any `name` or `form` attribute you pass, so the field posts whichever editor is showing.
 
 ## Usage
@@ -44,7 +46,7 @@ When the source does not parse, the editor marks the line to fix: the line and t
 />
 ```
 
-The `error` prop is for a message that belongs to the whole field. It turns the frame's border red and shows the message under the field with an error glyph. Bind the component with `bind:this` and call `focusProblem()` to take a person to the first marked line when they press Save, or `focusLine(n)` for a specific line. Both work before the editor chunk loads, by placing the caret in the textarea.
+The `error` prop is for a message that belongs to the whole field. It turns the frame's border red and shows the message under the field with an error glyph. Lines marked through `diagnostics` turn the border red too, since a marked line may be out of view; a parse problem alone does not. Bind the component with `bind:this` and call `focusProblem()` to take a person to the first marked line when they press Save, or `focusLine(n)` for a specific line. Both work before the editor chunk loads, by placing the caret in the textarea.
 
 ## Empty values
 
