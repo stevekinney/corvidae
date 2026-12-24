@@ -2,6 +2,7 @@
 
 ## 0.41.0
 
+- New `--cinder-reading-*` tokens set long text for reading: seven roles, each with a size, line height, weight and letter spacing, and `--cinder-reading-measure`, a line of about 68 letters. The theme builder edits them.
 - Breaking: `Collapsible`, `AccordionItem` and `Faq` are a native `<details>` and `<summary>`, so a page that runs no script opens them, and closed content is in the server HTML. The trigger is no longer a `button`: it carries no `aria-expanded`, and a disabled one carries `aria-disabled`. `lazy` on `Collapsible` and `AccordionItem` mounts content only while open.
 - Breaking: every `TabPanel` is in the page, the inactive ones hidden until found, and each `Tab` is a link, so a disabled one carries `aria-disabled` rather than `disabled`. `lazy` on `TabPanel` mounts content only while active. `Tabs` accepts `links`, which draws the bar as a list of the caller's links.
 - `LoadMore` accepts `href` and `Table` accepts `sortLinks`, so a page that runs no script can page and sort.
@@ -14,7 +15,7 @@
 - `PlanSummary` shows a person's current plan and its status, and `UpgradePrompt` says which plan opens a locked feature.
 - A word too long for a `PricingCard` feature now wraps instead of being cut off, a price period keeps its own spaces, and each `PricingComparison` call to action stands further from its price. `PricingComparison` accepts `featuresLabel`.
 - `PricingCard` draws check marks instead of dots, its plan name larger, and `selected` as a sentence-case badge. It accepts `headingLevel`.
-- `PricingComparison` lines its plans up along the bottom of the table header, and in a wide stacked card a call to action takes its own width. A link and a form button are now the same height.
+- `PricingComparison`'s table header has a row each for name, price, description and call to action, so every plan's price and action line up whatever wraps, and a plan's price is a column header of its own. The header sticks again and group labels are start aligned. In a wide stacked card a call to action takes its own width. A link and a form button are now the same height.
 - A wrapped `Button` label is now centred on a link as it is on a button.
 - `DatePicker` and `DateRangeField` accept `name` and `required`, so a native form submits them, including in server HTML that is never hydrated. `DateRangeField` submits `name.start` and `name.end`.
 - A form reset now empties the value of `DateRangeField` along with its text, and its text follows the value when a clamp keeps it. A reset button now empties the value of `DatePicker` too.

@@ -4,11 +4,10 @@
  * light and dark for review.
  */
 
-import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { join } from 'node:path';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const VIEWPORTS = [320, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
@@ -32,14 +31,10 @@ async function open(
 /** Takes the whole page, what the viewport shows, or one element. */
 async function capture(
   target: Page | Locator,
-  testInfo: TestInfo,
   name: string,
   { fullPage = true } = {},
 ): Promise<void> {
-  const directory = environmentConfiguration().cinderVisualCaptureDirectory;
-  const path = directory
-    ? join(directory, 'chart-annotations', `${name}.png`)
-    : testInfo.outputPath(`${name}.png`);
+  const path = reviewPicturePath('chart-annotations', name);
   if ('goto' in target) await target.screenshot({ path, fullPage, animations: 'disabled' });
   else await target.screenshot({ path, animations: 'disabled' });
 }
@@ -49,19 +44,14 @@ async function capture(
  * which takes the pointer off the plot and closes the readout, so this takes the viewport alone
  * and checks the readout on both sides of the screenshot.
  */
-async function captureHovered(
-  page: Page,
-  chart: Locator,
-  testInfo: TestInfo,
-  name: string,
-): Promise<void> {
+async function captureHovered(page: Page, chart: Locator, name: string): Promise<void> {
   const drawn = async () => {
     await expect(page.getByRole('tooltip').getByText('6 July')).toBeVisible();
     await expect(chart.locator('.cinder-chart-scrubber__crosshair')).toHaveCount(1);
     await expect(chart.locator('.cinder-chart-scrubber__dot').first()).toBeVisible();
   };
   await drawn();
-  await capture(page, testInfo, name, { fullPage: false });
+  await capture(page, name, { fullPage: false });
   await drawn();
 }
 
@@ -88,7 +78,7 @@ async function expectApart(elements: Locator): Promise<void> {
 test.describe('chart annotations', () => {
   for (const width of VIEWPORTS) {
     for (const theme of THEMES) {
-      test(`labels do not cover each other at ${width} in ${theme}`, async ({ page }, testInfo) => {
+      test(`labels do not cover each other at ${width} in ${theme}`, async ({ page }) => {
         await open(page, 'annotations', width, theme);
         const endLabels = page.locator(
           '[data-testid="end-labels"] .cinder-chart-end-labels__label',
@@ -115,19 +105,19 @@ test.describe('chart annotations', () => {
           'opacity',
           '0.72',
         );
-        await capture(page, testInfo, `annotations-${width}-${theme}`);
+        await capture(page, `annotations-${width}-${theme}`);
         // The range cuts one line off at the top of the plot, where its label has to sit.
         const cutOff = page.getByTestId('clipped');
-        await capture(cutOff, testInfo, `end-labels-cut-off-${width}-${theme}`);
+        await capture(cutOff, `end-labels-cut-off-${width}-${theme}`);
       });
 
-      test(`scrub reads every series at ${width} in ${theme}`, async ({ page }, testInfo) => {
+      test(`scrub reads every series at ${width} in ${theme}`, async ({ page }) => {
         await open(page, 'scrub', width, theme);
         const chart = page.locator('[data-testid="scrub"]');
         const slider = chart.getByRole('slider');
         const tooltip = page.getByRole('tooltip');
 
-        await capture(page, testInfo, `scrub-selected-${width}-${theme}`);
+        await capture(page, `scrub-selected-${width}-${theme}`);
         // Keyboard focus, on the week with no 95th percentile.
         await chart.getByRole('button', { name: 'Service level objective' }).focus();
         await page.keyboard.press('Tab');
@@ -136,7 +126,7 @@ test.describe('chart annotations', () => {
         await page.keyboard.press('ArrowRight');
         await expect(slider).toHaveAttribute('aria-valuetext', /No value/);
         await expect(tooltip.getByText('No value')).toBeVisible();
-        await capture(page, testInfo, `scrub-keyboard-${width}-${theme}`);
+        await capture(page, `scrub-keyboard-${width}-${theme}`);
 
         // The pointer goes where the open tooltip may lie, and still reaches the slider.
         const box = (await slider.boundingBox())!;
@@ -149,7 +139,7 @@ test.describe('chart annotations', () => {
             return card.x >= 4 && card.x + card.width <= width - 4;
           })
           .toBe(true);
-        await captureHovered(page, chart, testInfo, `scrub-pointer-${width}-${theme}`);
+        await captureHovered(page, chart, `scrub-pointer-${width}-${theme}`);
 
         const stackedChart = page.locator('[data-testid="scrub-stacked"]');
         const stacked = stackedChart.getByRole('slider');
@@ -157,7 +147,7 @@ test.describe('chart annotations', () => {
         const area = (await stacked.boundingBox())!;
         await page.mouse.move(area.x + area.width * 0.95, area.y + area.height / 2);
         await expect(stacked).toHaveAttribute('aria-valuetext', /6 July/);
-        await captureHovered(page, stackedChart, testInfo, `scrub-stacked-${width}-${theme}`);
+        await captureHovered(page, stackedChart, `scrub-stacked-${width}-${theme}`);
       });
     }
   }

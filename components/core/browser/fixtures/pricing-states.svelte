@@ -184,6 +184,38 @@
     />
   </section>
 
+  <section data-state="comparison-uneven-text">
+    <h2 class="cinder-sr-only">Comparison with uneven descriptions and labels</h2>
+    <PricingComparison
+      caption="Plans with uneven text"
+      tiers={[
+        {
+          id: 'starter',
+          name: 'Starter',
+          price: '$0',
+          callToAction: { label: 'Start free', href: '#starter' },
+        },
+        {
+          id: 'team',
+          name: 'Team',
+          price: '$29',
+          period: '/month',
+          featured: true,
+          description: `${long}. ${long}. ${long}.`,
+          callToAction: { label: `Choose ${long}`, formAction },
+        },
+        {
+          id: 'custom',
+          name: long,
+          price: 'Contact us',
+          description: 'Priced by the seat.',
+          callToAction: { label: 'Talk to us', href: '#custom' },
+        },
+      ]}
+      {groups}
+    />
+  </section>
+
   <section data-state="long-labels">
     <h2 class="cinder-sr-only">Unbroken button labels</h2>
     <PricingCard
