@@ -20,6 +20,8 @@ const markdown = serialize(result.ast);
 
 The parser returns an mdast syntax tree. Serialization produces a deterministic Markdown representation of that tree.
 
+Nesting is limited to 32 block quotes, list levels and footnote definitions around a line, and, counted separately, 32 `*` or `_` characters, 32 `~` runs and 32 `[` or `![` waiting to close. A marker past the limit is ordinary text, so deeply nested input stays cheap to parse and loses no words.
+
 ## Rendering HTML
 
 ```ts

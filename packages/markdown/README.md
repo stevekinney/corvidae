@@ -20,6 +20,19 @@ if (!parsed.success) throw parsed.error;
 console.log(serialize(parsed.ast));
 ```
 
+## Nesting limit
+
+The CommonMark parser's cost grows with the square of the nesting depth or worse, so every parse in this package (`parse`, the renderers, the placeholder scanner and everything built on them) has a fixed limit of 32 open at once:
+
+- block quotes, list levels and footnote definitions around a line, counted together;
+- `*` and `_` characters waiting for their closer (`**` counts as two);
+- `~` runs waiting for their closer;
+- `[` and `![` waiting for their `]`.
+
+A marker past the limit is ordinary text, so no words are lost. A document inside the limit parses as it would without it; the deepest of 2,113 real Markdown documents nests six containers and two inline marks. Serializing a document past the limit escapes the extra markers once, and a second round trip leaves it unchanged. A run of more than 32 `*` or `_` characters never opens emphasis. Diffs compare source text and do not parse Markdown.
+
+The limit bounds nesting, not document size: cost still grows with the length of the input, and a long run of marks that close nothing can still grow faster than that.
+
 ## Render HTML
 
 `renderMarkdown` returns sanitized HTML alongside the original Markdown and code-block metadata. The returned `hadUnsafeContent` flag lets a host explain that content was removed without rendering the unsafe source as HTML.
