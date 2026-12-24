@@ -304,7 +304,7 @@ const writable = (
   },
   registry: {
     ...registry(),
-    manifest: writableManifest,
+    manifest: writableRouting,
     nodes: [
       ...registry().nodes,
       {
