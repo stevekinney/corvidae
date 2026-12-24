@@ -16,6 +16,12 @@ const lostShardDuringShutdown =
 const abandonedMetricsTrailer =
   /^time=\S+ level=ERROR msg="unable to add metrics baggage to gRPC trailer" error="rpc error: code = Internal desc = transport: SendHeader called multiple times"$/gm;
 
+// The Temporal SDK's own readiness check (sdk-core `EphemeralServer::start`) connects until the
+// server answers, and each connection asks `GetSystemInfo`. A frontend that is listening but not
+// yet healthy refuses the request and logs it. Expected only before the server is ready.
+const refusedReadinessCheck =
+  /^time=\S+ level=ERROR msg="service failures" operation=GetSystemInfo grpc_code=Unavailable error="Frontend is not healthy yet"$/gm;
+
 /** Recognize the pinned Temporal tooling diagnostics at their expected phases. */
 export function temporalDiagnostics(stderr: string) {
   const startupParts = stderr.split(developmentServerReady);
@@ -24,7 +30,11 @@ export function temporalDiagnostics(stderr: string) {
   const [startup] = startupParts;
   const [worker, teardown] = runtimeParts;
   return {
-    startup: startup?.replace(generatedClusterId, '').replace(localShardInitialization, '').trim(),
+    startup: startup
+      ?.replace(generatedClusterId, '')
+      .replace(localShardInitialization, '')
+      .replace(refusedReadinessCheck, '')
+      .trim(),
     worker: worker
       ?.replace(temporalBundlerDeprecation, '')
       .replace(abandonedMetricsTrailer, '')

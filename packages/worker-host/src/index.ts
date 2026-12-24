@@ -14,6 +14,19 @@ export {
   type EnrollmentRecord,
 } from './enrollment-record.ts';
 export { ENROLLMENT_STORAGE_KEY } from './enrollment-store.ts';
+export type { WorkerPairingIdentity } from './pairing-identity.ts';
 export type * from './types.ts';
 export { createWorkerBinding } from './worker-binding.ts';
+export {
+  createWorkerConnectionActivities,
+  type LocalConnectionGrant,
+  type WorkerConnectionActivities,
+  type WorkerConnectionEnrollment,
+  type WorkerConnectionPorts,
+  type WorkerConnectionRequest,
+  type WorkerConnectionResult,
+  type WorkerConnectionSummary,
+  type WorkerModelActivity,
+  type WorkerProviderCall,
+} from './worker-connection.ts';
 export { createWorkerHost, type WorkerHost } from './worker-host.ts';

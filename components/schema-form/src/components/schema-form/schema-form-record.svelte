@@ -22,5 +22,5 @@
   {entries}
   addLabel={`Add ${label} entry`}
   removeLabel={(key) => `Remove ${label} entry${key ? ` ${key}` : ''}`}
-  {onValueChange}
+  onEntriesChange={onValueChange}
 />

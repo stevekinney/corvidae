@@ -91,7 +91,7 @@ describe('structure', () => {
       title: 'Shell',
       state: 'engine-load-failed',
       error: 'Could not start the shell.',
-      onRecoveryRequest: () => {
+      onRecover: () => {
         requests += 1;
       },
     });

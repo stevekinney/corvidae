@@ -1829,7 +1829,7 @@
               <section class="dx-section dx-raw">
                 <Collapsible
                   trigger="Raw artifacts"
-                  onToggle={(open) => {
+                  onOpenChange={(open) => {
                     if (open) hasOpenedRawArtifacts = true;
                   }}
                 >

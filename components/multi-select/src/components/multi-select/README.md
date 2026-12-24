@@ -72,6 +72,7 @@ The options list stays anchored to the field at every viewport width inside an o
 | `warning` | `string` | no | — | Warning text rendered below the control and included in aria-describedby. |
 | `filter` | `(opaque)` | no | — | Custom option filter callback. Defaults to case-insensitive label/description matching. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | Full option set. The sole inference source for T. Not expressible in JSON Schema; see the component types for the signature. |
+| `onSelectedIdsChange` | `(opaque)` | no | — | Called with the new IDs when a person changes the selection. Not called when the parent sets `selectedIds` or a form resets. Not expressible in JSON Schema; see the component types for the signature. |
 | `selectedIds` | `(opaque)` | no | — | Bindable selected IDs. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

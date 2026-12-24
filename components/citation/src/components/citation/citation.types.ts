@@ -25,8 +25,8 @@ export type CitationProps = Omit<HTMLAttributes<HTMLSpanElement>, 'class'> & {
   onExpandedChange?: ((expanded: boolean) => void) | undefined;
   /** Closes an open panel when a previously displayed source is withdrawn by the host. */
   closeOnSourceRemoval?: boolean;
-  /** Called after an open source panel or sheet has fully closed. */
-  onCloseComplete?: (() => void) | undefined;
+  /** Called once the source popover or sheet has finished closing. A panel placed in the page has no closing animation and does not call it. */
+  onExitComplete?: (() => void) | undefined;
   children?: Snippet;
 };
 

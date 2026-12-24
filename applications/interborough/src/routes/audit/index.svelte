@@ -687,7 +687,7 @@
                 groupBy={(row) => dayGroupOf(row.at, now)}
                 openRowId={body.selectedKey}
                 onRowOpen={(row) => body.open(row.id)}
-                onReachEnd={trail.hasNextPage && !narrowing && !trail.isError
+                onEndReached={trail.hasNextPage && !narrowing && !trail.isError
                   ? () => void trail.fetchNextPage()
                   : undefined}
               >

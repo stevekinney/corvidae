@@ -263,9 +263,9 @@
     onAttachmentRemove,
     onAttachmentFailure,
     onComposerInput,
-    oncomposerkeydown,
-    oncomposerselectionchange,
-    oncomposerblur,
+    onComposerKeyDown,
+    onComposerSelectionChange,
+    onComposerBlur,
     composerRole,
     composerAriaExpanded,
     composerAriaControls,
@@ -3540,9 +3540,9 @@
           {allowAttachments}
           onstop={composerStopping ? stopGenerating : undefined}
           {onComposerInput}
-          {oncomposerkeydown}
-          {oncomposerselectionchange}
-          {oncomposerblur}
+          {onComposerKeyDown}
+          {onComposerSelectionChange}
+          {onComposerBlur}
           {composerRole}
           {composerAriaExpanded}
           {composerAriaControls}
@@ -3570,7 +3570,7 @@
         open={quoteSelection.open}
         position={quoteSelection.position}
         label="Quote selection"
-        onClose={quoteSelection.dismiss}
+        onDismiss={quoteSelection.dismiss}
       >
         {#snippet actions({ close })}
           <Button

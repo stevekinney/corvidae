@@ -142,11 +142,11 @@
      * Called with each keydown in the composer's editor, before its own keys (Enter to send, the
      * formatting shortcuts, the editor's keymaps). Calling `preventDefault()` takes the key.
      */
-    oncomposerkeydown?: ((event: KeyboardEvent) => void) | undefined;
+    onComposerKeyDown?: ((event: KeyboardEvent) => void) | undefined;
     /** Called after pointer or key activity may have moved the composer caret. */
-    oncomposerselectionchange?: ((event: Event) => void) | undefined;
+    onComposerSelectionChange?: ((event: Event) => void) | undefined;
     /** Called when focus leaves the composer's editor. */
-    oncomposerblur?: ((event: FocusEvent) => void) | undefined;
+    onComposerBlur?: ((event: FocusEvent) => void) | undefined;
     /** Called when an attachment is added */
     onAttachmentAdd?: ((attachment: ChatAttachment) => void) | undefined;
     /** Called when an attachment is removed */
@@ -387,9 +387,9 @@
     onsubmit,
     onstop,
     onComposerInput,
-    oncomposerkeydown,
-    oncomposerselectionchange,
-    oncomposerblur,
+    onComposerKeyDown,
+    onComposerSelectionChange,
+    onComposerBlur,
     onAttachmentAdd,
     onAttachmentRemove,
     onAttachmentFailure,
@@ -609,8 +609,8 @@
   $effect(() => {
     const element = composer?.element;
     if (element === undefined) return undefined;
-    const selectionChange = (event: Event): void => oncomposerselectionchange?.(event);
-    const blur = (event: FocusEvent): void => oncomposerblur?.(event);
+    const selectionChange = (event: Event): void => onComposerSelectionChange?.(event);
+    const blur = (event: FocusEvent): void => onComposerBlur?.(event);
     element.addEventListener('pointerup', selectionChange);
     element.addEventListener('keyup', selectionChange);
     element.addEventListener('blur', blur);
@@ -1640,7 +1640,7 @@
       return true;
     }
 
-    oncomposerkeydown?.(event);
+    onComposerKeyDown?.(event);
     if (event.defaultPrevented) return true;
 
     const format = composerShortcutFormat(event);
