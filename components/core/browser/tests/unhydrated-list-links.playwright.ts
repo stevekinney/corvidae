@@ -6,8 +6,7 @@
  * with it on, so nothing that only works with scripting disabled can pass.
  */
 
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { resolve } from 'node:path';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
@@ -20,6 +19,8 @@ import {
 
 const SOURCE = new URL('./server-rendered/list-links.svelte', import.meta.url).pathname;
 const PATH = '/server-rendered/list-links';
+const images =
+  'components/examples/browser/fixture-support/test-results/fixture-screenshots/unhydrated-list-links';
 
 let rendered: ServerRenderedPage;
 
@@ -29,9 +30,13 @@ test.beforeAll(async () => {
 
 /** A full-page image for design review, in the folder the browser workflow uploads. */
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  const directory = process.env['CINDER_VISUAL_CAPTURE_DIRECTORY'] ?? testInfo.outputDir;
-  await mkdir(directory, { recursive: true });
-  await page.screenshot({ path: join(directory, `${name}.png`), fullPage: true });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  // `rootDir` is the repository: the config's `testDir`.
+  const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
 for (const javaScriptEnabled of [false, true]) {

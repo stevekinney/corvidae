@@ -16,13 +16,13 @@
       <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
     </Tabs.List>
 
-    <Tabs.Panel value="overview">
+    <Tabs.Panel lazy value="overview">
       <p>Project health, release notes, and the current delivery window.</p>
     </Tabs.Panel>
-    <Tabs.Panel value="activity">
+    <Tabs.Panel lazy value="activity">
       <p>Three review comments and one pending deployment are ready for follow-up.</p>
     </Tabs.Panel>
-    <Tabs.Panel value="settings">
+    <Tabs.Panel lazy value="settings">
       <p>Adjust notification, review, and release preferences for this workspace.</p>
     </Tabs.Panel>
   </Tabs>

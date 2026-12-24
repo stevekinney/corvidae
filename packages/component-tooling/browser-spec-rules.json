@@ -28,8 +28,11 @@
     "tree-dnd.playwright.ts": "@lostgradient/cinder",
     "remaining-public-mounts.playwright.ts": "@lostgradient/cinder",
     "image-sources.playwright.ts": "@lostgradient/image",
+    "unhydrated-disclosures.playwright.ts": "@lostgradient/cinder",
     "unhydrated-image.playwright.ts": "@lostgradient/cinder",
-    "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder"
+    "unhydrated-list-links.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-tabs.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {
     "keyboard-scroll.playwright.ts": [

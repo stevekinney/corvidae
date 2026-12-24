@@ -20,6 +20,11 @@ const { default: Harness } = await import('./tabs-hydration-harness.svelte');
 const sourcePath = new URL('./tabs-hydration-harness.svelte', import.meta.url).pathname;
 await prepareSvelteServerSource(sourcePath);
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
+// A fragment percent-encodes the first two; the third holds what looks like an escape already.
+const encodedValues = ['履歴', 'past orders', 'a%20b'] as const;
+const encodedHtml = await Promise.all(
+  encodedValues.map((second) => renderSvelteOnServer(sourcePath, { second })),
+);
 const [tabHtml, lazyHtml, linkHtml, linksWithoutHrefHtml, hrefsWithoutLinksHtml] =
   await Promise.all([
     renderSvelteOnServer(sourcePath, {}),
@@ -59,11 +64,12 @@ async function hydrated(html: string, props: Record<string, unknown> = {}) {
 }
 
 /** The server HTML as the browser leaves it once a person has followed a link into panel two. */
-const revealedSecond = (html: string) => {
+const revealed = (html: string, name: string) => {
   const { host, panel } = parse(html);
-  panel('two')!.removeAttribute('hidden');
+  panel(name)!.removeAttribute('hidden');
   return host.innerHTML;
 };
+const revealedSecond = (html: string) => revealed(html, 'two');
 
 function click(target: Element, modifiers: MouseEventInit = {}): MouseEvent {
   const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...modifiers });
@@ -134,6 +140,50 @@ describe('Tabs hydration', () => {
       expect(page.panel('two').hasAttribute('hidden')).toBe(false);
       expect(page.panel('one').getAttribute('hidden')).toBe('until-found');
     } finally {
+      await page.cleanup();
+    }
+  });
+
+  for (const [index, second] of encodedValues.entries()) {
+    test(`keeps the panel whose link a person followed, when its value is "${second}"`, async () => {
+      const served = revealed(encodedHtml[index]!, second);
+      const id = parse(served).panel(second)!.id;
+      // The served link holds the id as written; the address encodes it, and keeps an escape.
+      const link = parse(served).tab(second).getAttribute('href')!;
+      expect(link).toBe(`#${id}`);
+      window.location.hash = link;
+      const page = await hydrated(served, { second });
+      try {
+        expect(page.read('value-readout')).toBe(second);
+        expect(page.panel(second).hasAttribute('hidden')).toBe(false);
+      } finally {
+        window.location.hash = '';
+        await page.cleanup();
+      }
+    });
+  }
+
+  test('reads a malformed fragment as naming no panel', async () => {
+    const served = revealedSecond(tabHtml);
+    window.location.hash = `#${parse(served).panel('two')!.id.replace(/two$/, '%E5%')}`;
+    const page = await hydrated(served);
+    try {
+      expect(page.read('value-readout')).toBe('two');
+    } finally {
+      window.location.hash = '';
+      await page.cleanup();
+    }
+  });
+
+  test('passes over a revealed panel when the address names another', async () => {
+    const served = revealedSecond(tabHtml);
+    window.location.hash = `#${parse(served).panel('one')!.id}`;
+    const page = await hydrated(served);
+    try {
+      expect(page.read('value-readout')).toBe('one');
+      expect(page.panel('two').getAttribute('hidden')).toBe('until-found');
+    } finally {
+      window.location.hash = '';
       await page.cleanup();
     }
   });

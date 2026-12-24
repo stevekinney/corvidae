@@ -42,12 +42,24 @@
       : { hidden: 'until-found' as const, [SERVED_HIDDEN]: '' },
   );
 
+  // The id the address names, read as the browser reads a fragment: the raw text if an element has
+  // that id, else the percent-decoded one. A malformed escape names nothing.
+  function addressedId(): string {
+    const fragment = window.location.hash.slice(1);
+    if (document.getElementById(fragment)) return fragment;
+    try {
+      return decodeURIComponent(fragment);
+    } catch {
+      return '';
+    }
+  }
+
   const followsTabs: Attachment<HTMLDivElement> = (node) => {
     untrack(() => {
       const revealed = node.hasAttribute(SERVED_HIDDEN) && !node.hasAttribute('hidden');
       node.removeAttribute(SERVED_HIDDEN);
       // With several revealed, the panel the address names is the one the person followed last.
-      const named = window.location.hash.slice(1);
+      const named = addressedId();
       const passedOver = named.startsWith(`${tabs.baseId}-panel-`) && named !== node.id;
       if (revealed && !passedOver) tabs.reveal(value);
     });

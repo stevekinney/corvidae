@@ -16,12 +16,15 @@
     hrefs = links,
     lazy = false,
     refuse = false,
+    second = 'two',
   }: {
     initialValue?: string;
     links?: boolean;
     hrefs?: boolean;
     lazy?: boolean;
     refuse?: boolean;
+    /** The second tab's value, for one a fragment has to encode. */
+    second?: string;
   } = $props();
 
   let value = $state(untrack(() => initialValue));
@@ -39,10 +42,10 @@
 >
   <TabList label="Harness">
     <Tab value="one" {...hrefs ? { href: '/one' } : {}}>One</Tab>
-    <Tab value="two" {...hrefs ? { href: '/two' } : {}}>Two</Tab>
+    <Tab value={second} {...hrefs ? { href: '/two' } : {}}>Two</Tab>
     <Tab value="three" disabled {...hrefs ? { href: '/three' } : {}}>Three</Tab>
   </TabList>
   <TabPanel value="one" {lazy}>first body</TabPanel>
-  <TabPanel value="two" {lazy}>second body</TabPanel>
+  <TabPanel value={second} {lazy}>second body</TabPanel>
   <TabPanel value="three" {lazy}>third body</TabPanel>
 </Tabs>
