@@ -12,8 +12,7 @@ export const editorAppFixtureDeclarations = {
   'markdown-editor-template-placeholders': ['assertion'],
   // `states` captures what the first page cuts off: required, error, disabled, read-only and a
   // hidden toolbar.
-  // `suppressed` shows the chosen toolbar buttons and a held-back image. Its control, `loading`,
-  // requests remote images, so only the spec that answers them opens it.
+  // `suppressed` shows the chosen toolbar buttons and a held-back image.
   'markdown-field': ['assertion', 'states', 'suppressed'],
   'review-editor': ['assertion'],
   'review-editor-accessibility': ['assertion'],

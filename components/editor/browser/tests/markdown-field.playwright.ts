@@ -588,17 +588,13 @@ const PIXEL = Buffer.from(
 );
 
 /** Opens the options fixture, collecting every request for a remote image from before it loads. */
-async function openOptions(
-  componentPage: ComponentPage,
-  fixtureName: 'suppressed' | 'loading',
-  viewport = VIEWPORT,
-) {
+async function openOptions(componentPage: ComponentPage, viewport = VIEWPORT) {
   const requested: string[] = [];
   const page = await componentPage.open({
     entry,
     theme: 'light',
     viewport,
-    fixtureName,
+    fixtureName: 'suppressed',
     onPage: async (opened) => {
       await opened.route('https://images.example/**', async (route) => {
         requested.push(new URL(route.request().url()).pathname);
@@ -660,7 +656,8 @@ async function sendImages(page: Page): Promise<void> {
 const ARRIVING = ['html', 'picture', 'plain', 'flavor', 'dropped', 'typed'];
 
 test('loads remote images when nothing holds them back', async ({ componentPage }) => {
-  const { page, requested } = await openOptions(componentPage, 'loading');
+  const { page, requested } = await openOptions(componentPage);
+  await page.getByRole('button', { name: 'Load remote images' }).click();
   await sendImages(page);
   // The control for the test below: each route draws an image, so a count of none means held back.
   await expect
@@ -671,7 +668,7 @@ test('loads remote images when nothing holds them back', async ({ componentPage 
 test('requests no remote image, however it arrives, and keeps it in the value', async ({
   componentPage,
 }) => {
-  const { page, requested } = await openOptions(componentPage, 'suppressed');
+  const { page, requested } = await openOptions(componentPage);
   await sendImages(page);
   await expect(page.locator('#held .markdown-editor-held-image')).toHaveText(
     'Remote image not loaded: Later',
@@ -689,7 +686,7 @@ test('requests no remote image, however it arrives, and keeps it in the value', 
 test('shows the four chosen buttons at 390 pixels, under the chosen name', async ({
   componentPage,
 }) => {
-  const { page } = await openOptions(componentPage, 'suppressed', { ...VIEWPORT, width: 390 });
+  const { page } = await openOptions(componentPage, { ...VIEWPORT, width: 390 });
   const toolbar = page.locator('#held-toolbar');
   await expect(toolbar).toHaveAccessibleName('Formatting');
   const buttons = toolbar.getByRole('button');
