@@ -72,11 +72,9 @@ test.describe('the list of agents', () => {
     await expect(row(page, TEXT_ECHO_AGENT_NAME).getByTestId('agent-last-chat')).toHaveText(
       /^\d{1,2}:\d{2}\s[AP]M$/,
     );
-    // An agent nobody has chatted with says so, and has no activity to date.
+    // An agent nobody has chatted with says so once, and has no activity to date.
     await expect(chatCount(page, 'demo:internal')).toHaveText('No chats yet');
-    await expect(row(page, 'demo:internal').getByTestId('agent-last-chat')).toHaveText(
-      'No activity yet',
-    );
+    await expect(row(page, 'demo:internal').getByTestId('agent-last-chat')).toHaveCount(0);
   });
 
   test('opens an agent’s memory from its row', async ({ page }) => {

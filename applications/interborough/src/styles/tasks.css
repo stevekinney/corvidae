@@ -376,6 +376,18 @@
   color: var(--cinder-text-muted);
 }
 
+/* What follows the name of the thing that started a run: its own piece, set apart by space and never
+ * a comma, with a capital like every other fact. */
+.ib-run-origin__fact {
+  display: inline-block;
+  max-inline-size: 100%;
+  margin-inline-start: var(--cinder-space-1-5);
+}
+
+.ib-run-origin__fact::first-letter {
+  text-transform: uppercase;
+}
+
 /* A row one level in hangs from the row above it by an elbow, so the indent reads as "started
  * this", never as a stray label (owner, 2026-12-02: "Run This run" read as a broken button). */
 .ib-run-lineage :is(.ib-run-lineage__item, .ib-run-lineage__self):not([data-depth='1']) {

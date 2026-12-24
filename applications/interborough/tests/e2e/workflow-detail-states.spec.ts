@@ -333,14 +333,19 @@ for (const width of WIDTHS) {
         await expect(versions.filter({ hasText: version })).toBeVisible();
       }
       const current = versions.filter({ hasText: '1.3.0' });
-      const { tabs, title, label, copy } = await readBoxes(page, {
+      await expect(current).toHaveText('Version 1.3.0');
+      // Only the version new runs start on is marked.
+      const rows = detail(page).locator('[data-version]');
+      await expect(rows.locator('.cinder-badge')).toHaveText([WORKFLOW_COPY.revisions.current]);
+      await expect(rows.first().locator('.cinder-badge')).toBeVisible();
+      const { tabs, list, first } = await readBoxes(page, {
         tabs: detail(page).getByRole('tablist', { name: WORKFLOW_COPY.page.tabsLabel }),
-        title: current,
-        label: current.getByText('Version 1.3.0, current version', { exact: true }),
-        copy: current.getByRole('button', { name: WORKFLOW_COPY.revisions.copyVersion('1.3.0') }),
+        list: detail(page).getByTestId('workflow-revisions'),
+        first: rows.first(),
       });
-      expect(title.y - (tabs.y + tabs.height)).toBeCloseTo(24, 0);
-      expect(copy.x - (label.x + label.width)).toBeCloseTo(8, 0);
+      expect(list.y - (tabs.y + tabs.height)).toBeCloseTo(24, 0);
+      // A version is two lines, so the versions before it are in view with it.
+      expect(first.height).toBeLessThanOrEqual(width === 375 ? 112 : 80);
       await expect(detail(page).getByTestId('workflow-revisions-footnote')).toContainText(
         'Scheduled and chat runs always start on the current version.',
       );
@@ -389,8 +394,8 @@ for (const width of WIDTHS) {
         await expect(line).toContainText('Waiting for the signal');
         await expect(line.locator('code', { hasText: 'notes-approved' })).toBeVisible();
         const runs = detail(page).getByTestId('workflow-recent-runs');
-        await expect(runs).toContainText('Workflow You waiting for the signal notes-approved');
-        await expect(runs).toContainText('step 4 of 4');
+        await expect(runs).toContainText('Workflow You Waiting for the signal notes-approved');
+        await expect(runs).toContainText('Step 4 of 4');
         await expect(runs).toContainText('Waiting');
         await captureForDesignReview(page, {
           route: '/workflows/:workflow',

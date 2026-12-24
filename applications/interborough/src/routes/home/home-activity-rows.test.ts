@@ -6,6 +6,7 @@
 import { Activity, CalendarClock, Server, Workflow } from '@lucide/svelte';
 import { describe, expect, test } from 'bun:test';
 
+import { HOME_COPY } from '~/src/application/copy/home.ts';
 import type { FormattedBureauEvent } from '~/src/lib/bureau-event-format.ts';
 import type { BureauEventFrame } from '~/src/lib/live-source/bureau-event-frame.ts';
 import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
@@ -123,6 +124,17 @@ describe('a Bureau event', () => {
     expect(entry.tier).toBe('info');
     expect(entry.href).toBe('/runs/run-goal');
     expect(lineTwoText(entry)).toBeUndefined();
+  });
+
+  test('an unclaimed kind named for Interborough’s own parts is titled in words a newcomer knows', () => {
+    const titleOf = (kind: string) => bureauEntry(envelope({ kind }), null).title;
+    expect(titleOf('steering.applied')).toBe('Change to a chat applied');
+    expect(titleOf('memory.governance')).toBe('Memories updated');
+    for (const title of Object.values(HOME_COPY.activity.agentEvents)) {
+      expect(title).not.toMatch(/steering|governance|settled|taint|multiagent|registered/i);
+    }
+    // A kind that is also the name of an inherited member is not looked up on the prototype.
+    expect(titleOf('constructor')).toBe('Constructor');
   });
 
   test('an event of a format call that failed takes the same form, its run read from the payload', () => {

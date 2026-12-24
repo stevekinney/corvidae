@@ -251,7 +251,6 @@ export const WORKFLOW_COPY = {
       startsOnPlugin: (what: string): string => `Starts when ${what}`,
       /** Several schedules start a type that code registered. */
       startsFromMany: (count: number): string => `Starts from ${String(count)} schedules`,
-      startYourself: 'you can also start it yourself',
       runsAs: (agent: string): string => `runs as ${agent}`,
       /** "Last run" and the date, which is a link to the run, follow each other. */
       lastRunLabel: 'Last run',
@@ -262,10 +261,6 @@ export const WORKFLOW_COPY = {
       lastRunToday: (clock: string): string => `Last run today, ${clock}`,
       todayAt: (clock: string): string => `today, ${clock}`,
       neverRun: 'Never run',
-      /** "file" and the file's name, which is set in monospace, follow each other. */
-      fileLabel: 'file',
-      /** The schedule the file defines, with its name as a link between these. */
-      scheduleDefined: { before: 'Schedule: ', after: ', defined in this file.' },
       /** A schedule that starts the workflow without being defined in the file. */
       alsoStartedBy: { before: 'Also started by the ', after: ' schedule' },
       alsoStartedByMany: (count: number): string => `Also started by ${String(count)} schedules.`,
@@ -993,9 +988,8 @@ export const WORKFLOW_COPY = {
     heading: 'Saved versions',
     description: 'Saved versions of this workflow, newest first.',
     caption: 'Saved versions of this workflow',
-    /** One row's title: the day the version first ran and its short hash, "Oct 19, 8:00 AM, version 1.3.0, current version". */
-    versionTitle: (when: string, shortVersion: string, current: boolean): string =>
-      `${when}, version ${shortVersion}, ${current ? 'current version' : 'older version'}`,
+    /** One row's title: "Version 1.3.0". */
+    versionTitle: (version: string): string => `Version ${version}`,
     /** The accessible name of the control that copies a version's full hash. */
     copyVersion: (shortVersion: string): string => `Copy version ${shortVersion}`,
     /** When the version last ran, after its verdict: "last run Thu, Oct 29, 9:15 AM". */
@@ -1008,12 +1002,10 @@ export const WORKFLOW_COPY = {
     renamedStep: (step: number): string => `renamed step ${String(step)}`,
     changedStep: (step: number): string => `changed step ${String(step)}`,
     changedFile: 'changed workflow settings',
-    runsKeepGoing: 'Runs in flight keep going.',
-    current: 'current version',
-    older: 'older version',
+    /** The mark on the one version new runs start on. */
+    current: 'Current',
     runsOnVersion: (count: number, date?: string): string =>
-      `Run${count === 1 ? '' : 's'} on this version: ${String(count)}${date === undefined ? '' : ` (${date})`}`,
-    noRunsOnVersion: 'No runs on this version yet',
+      `${String(count)} ${count === 1 ? 'run' : 'runs'}${date === undefined ? '' : ` (last ${date})`}`,
     /** The footnote under the list. */
     footnote:
       'Compatibility says whether a run started on one version can continue after the next is saved. Scheduled and chat runs always start on the current version.',

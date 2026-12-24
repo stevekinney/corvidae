@@ -34,6 +34,7 @@
     DataList,
     EmptyState,
     ListDetail,
+    Popover,
     SearchField,
     SectionHeading,
     Select,
@@ -43,7 +44,15 @@
     Tooltip,
     type ListDetailSelectionChange,
   } from '@lostgradient/cinder';
-  import { Brain, ChevronLeft, ChevronRight, Download, Plus, ShieldAlert } from '@lucide/svelte';
+  import {
+    Brain,
+    ChevronLeft,
+    ChevronRight,
+    Download,
+    ListFilter,
+    Plus,
+    ShieldAlert,
+  } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
@@ -426,6 +435,12 @@
     return writerOptions.find((option) => option.value === value)?.value ?? 'all';
   }
 
+  /** How many filters are on, which the phone's Filter button says. */
+  const filtersOn = $derived((kindFilter === 'all' ? 0 : 1) + (writerFilter === 'all' ? 0 : 1));
+
+  /** Whether the phone's sheet of filters is open. */
+  let filtersOpen = $state(false);
+
   /** Clears the search and the filters, and stays in the view they were cleared in. */
   function clearAll(): void {
     typed = '';
@@ -686,23 +701,29 @@
             <Button
               data-changes
               variant="secondary"
-              size={phone.current ? 'md' : 'sm'}
+              {...phone.current
+                ? { size: 'md' as const, iconOnly: true as const }
+                : { size: 'sm' as const }}
+              aria-label={exporting
+                ? MEMORY_COPY.govern.export.exporting
+                : MEMORY_COPY.govern.export.action}
               disabled={governancePending}
               onclick={() => governance?.exportAll()}
             >
-              {#snippet leadingIcon()}<Download aria-hidden="true" size={14} />{/snippet}
-              {exporting ? MEMORY_COPY.govern.export.exporting : MEMORY_COPY.govern.export.action}
+              <Download aria-hidden="true" size={phone.current ? 16 : 14} />
+              {#if !phone.current}
+                {exporting ? MEMORY_COPY.govern.export.exporting : MEMORY_COPY.govern.export.action}
+              {/if}
             </Button>
           {/if}
           {#if !firstUse && !quarantinedView}
-            {#snippet addButton()}
+            <Tooltip text={MEMORY_COPY.add.action}>
               <Button
                 data-changes
                 mutating
                 variant="secondary"
-                {...phone.current
-                  ? { size: 'md' as const }
-                  : { size: 'sm' as const, iconOnly: true as const }}
+                size={phone.current ? 'md' : 'sm'}
+                iconOnly
                 aria-label={MEMORY_COPY.add.action}
                 aria-disabled={readOnly ? 'true' : undefined}
                 aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
@@ -710,15 +731,9 @@
                   if (!readOnly) adding?.ask();
                 }}
               >
-                <Plus aria-hidden="true" size={phone.current ? 14 : 16} />
-                {#if phone.current}{MEMORY_COPY.add.action}{/if}
+                <Plus aria-hidden="true" size={16} />
               </Button>
-            {/snippet}
-            {#if phone.current}
-              {@render addButton()}
-            {:else}
-              <Tooltip text={MEMORY_COPY.add.action}>{@render addButton()}</Tooltip>
-            {/if}
+            </Tooltip>
           {/if}
         {/snippet}
       </SectionHeading>
@@ -868,6 +883,25 @@
               </h2>
             {/if}
             {#if showControls}
+              {#snippet filters()}
+                <Select
+                  id="ib-memory-kind"
+                  aria-label={MEMORY_COPY.filter.kindLabel}
+                  size={phone.current ? 'md' : 'sm'}
+                  options={kindOptions}
+                  value={kindFilter}
+                  onchange={(event) => (kindFilter = kindNamed(event.currentTarget.value))}
+                />
+                <Select
+                  id="ib-memory-writer"
+                  aria-label={MEMORY_COPY.filter.writerLabel}
+                  size={phone.current ? 'md' : 'sm'}
+                  options={writerOptions}
+                  value={writerFilter}
+                  onchange={(event) => (writerFilter = writerNamed(event.currentTarget.value))}
+                />
+              {/snippet}
+              <!-- A phone keeps one row of controls above the memories: the filters open in a sheet. -->
               <div class="ib-memory__search">
                 <SearchField
                   id="ib-memory-search"
@@ -876,28 +910,29 @@
                   bind:value={typed}
                   onClear={() => (typed = '')}
                 />
+                {#if phone.current}
+                  <Popover
+                    bind:open={filtersOpen}
+                    label={MEMORY_COPY.filter.sheetTitle}
+                    placement="bottom-end"
+                  >
+                    {#snippet trigger()}
+                      <Button
+                        variant="secondary"
+                        iconOnly
+                        aria-label={MEMORY_COPY.filter.open(filtersOn)}
+                        onclick={() => (filtersOpen = !filtersOpen)}
+                      >
+                        <ListFilter aria-hidden="true" size={16} />
+                      </Button>
+                    {/snippet}
+                    <div class="ib-memory__filters" data-stacked>{@render filters()}</div>
+                  </Popover>
+                {/if}
               </div>
-              <div
-                class={['ib-memory__filters', { 'ib-memory__filters-pending': framePending }]}
-                data-stacked={phone.current ? '' : undefined}
-              >
-                <Select
-                  id="ib-memory-kind"
-                  aria-label={MEMORY_COPY.filter.kindLabel}
-                  size="sm"
-                  options={kindOptions}
-                  value={kindFilter}
-                  onchange={(event) => (kindFilter = kindNamed(event.currentTarget.value))}
-                />
-                <Select
-                  id="ib-memory-writer"
-                  aria-label={MEMORY_COPY.filter.writerLabel}
-                  size="sm"
-                  options={writerOptions}
-                  value={writerFilter}
-                  onchange={(event) => (writerFilter = writerNamed(event.currentTarget.value))}
-                />
-              </div>
+              {#if !phone.current}
+                <div class="ib-memory__filters">{@render filters()}</div>
+              {/if}
             {/if}
             {#if pinned.length > 0 && shown.length === 0}
               <div data-testid="memory-pinned-status">{@render emptiness()}</div>
@@ -1036,7 +1071,16 @@
     font-weight: 600;
   }
 
+  /* The field takes the row; on a phone the Filter button stands at its end. */
   .ib-memory__search {
+    display: flex;
+    gap: var(--cinder-space-2);
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .ib-memory__search > :global(:first-child) {
+    flex: 1 1 0;
     min-inline-size: 0;
   }
 
@@ -1054,19 +1098,9 @@
     min-inline-size: 0;
   }
 
-  /* On a phone the two selects stack at the full width, so each value reads whole ("Written by:
-     Anyone" was cut to "A…" beside "Kind: All"). */
+  /* In the phone's sheet the two selects stack at the full width, so each value reads whole. */
   .ib-memory__filters[data-stacked] > :global(*) {
     flex-basis: 100%;
-  }
-
-  /* Until the first read answers, filters have nothing to filter. At the smallest phone width,
-     letting their two full touch targets stack would hide the feedback they are waiting on. Search
-     remains available, and the normal controls return unchanged when the list has loaded. */
-  @media (max-width: 20rem) {
-    .ib-memory__filters-pending {
-      display: none;
-    }
   }
 
   .ib-memory__count {

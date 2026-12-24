@@ -114,7 +114,7 @@ describe('the header every tab of an agent’s page shares', () => {
 
     const status = await findByTestId('agent-status');
     await waitFor(() =>
-      expect(status.textContent).toContain('Waiting on you, 2 chats started by you'),
+      expect(status.textContent).toMatch(/Waiting on you\s+2 chats started by you/),
     );
     expect(status.querySelector('[data-cinder-status="warning"]')).not.toBeNull();
     // A comma separates the parts: never a middle dot.
@@ -368,7 +368,7 @@ describe('the page of an agent a disabled plugin ships', () => {
     const awaited301 = await findByTestId('agent-identifier');
     expect(awaited301.textContent).toBe('demo:release-helper');
     const status = await findByTestId('agent-status');
-    await waitFor(() => expect(status.textContent).toContain('Unavailable, 1 chat started by you'));
+    await waitFor(() => expect(status.textContent).toMatch(/Unavailable\s+1 chat started by you/));
     expect(status.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
 
     const duplicate = within(header).getByRole('button', {

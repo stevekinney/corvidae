@@ -1,6 +1,6 @@
 /**
  * `<ScheduleLastFire>` follows the engine: it is shown once a schedule has fired, and the word
- * after the date is how the newest run ended ("Last run Oct 30, failed"). The fleet feed moves it when the schedule fires
+ * after the date is how the newest run ended ("Last ran Oct 30 and failed"). The fleet feed moves it when the schedule fires
  * again and when that run settles (Codex review on COR-1654): the cached history of an earlier fire
  * must never sit beside a later fire's time.
  */
@@ -89,13 +89,13 @@ describe('ScheduleLastFire in the summary line of a schedule’s page', () => {
       },
     });
     await waitFor(() =>
-      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}, done$/),
+      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and finished$/),
     );
 
     history.runs = [run('run-2', 'failed', 2_000), run('run-1', 'completed', 1_000)];
     await rerender({ lastFireAt: 2_000 });
     await waitFor(() =>
-      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}, failed$/),
+      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and failed$/),
     );
 
     await rerender({ lastFireAt: undefined });
@@ -181,7 +181,7 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
     });
     await waitFor(() => expect(textOf(container)).toBe('Waiting on you'));
     await rerender({ waitingRunIds: new Set() });
-    expect(textOf(container)).toMatch(/^Last run [A-Z][a-z]{2} \d{1,2}$/);
+    expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}$/);
   });
 
   test('says where a failed run stopped in the summary line, and only there', async () => {
@@ -192,7 +192,7 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
     });
     await waitFor(() =>
       expect(textOf(summary.container)).toMatch(
-        /^Last ran [A-Z][a-z]{2} \d{1,2}, failed at step 2$/,
+        /^Last ran [A-Z][a-z]{2} \d{1,2} and failed at step 2$/,
       ),
     );
     summary.unmount();
@@ -201,7 +201,7 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
       props: { client, scheduleId: 'nightly', lastFireAt: 2_000 },
     });
     await waitFor(() =>
-      expect(textOf(list.container)).toMatch(/^Last run [A-Z][a-z]{2} \d{1,2}, failed$/),
+      expect(textOf(list.container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and failed$/),
     );
   });
 
@@ -219,7 +219,7 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
       },
     });
     await waitFor(() =>
-      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}, failed at step 2$/),
+      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and failed at step 2$/),
     );
   });
 });
@@ -241,7 +241,7 @@ describe('ScheduleLastFire as the schedule fires again', () => {
     await waitFor(() =>
       expect(queryClient?.getQueryState(scopedHistoryKey('nightly'))?.status).toBe('success'),
     );
-    expect(textOf(container)).toMatch(/^Last run [A-Z][a-z]{2} \d{1,2}$/);
+    expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}$/);
     history.runs = [run('run-1', 'running', 1_000)];
     applyFleetEventFrame(queryClient!, frame('workflow:started', 'run-1'));
     await waitFor(() => expect(textOf(container)).toBe('Running'));
@@ -263,7 +263,7 @@ describe('ScheduleLastFire as the schedule fires again', () => {
     const outcome = () =>
       container.querySelector('[data-testid="schedule-last-fire"]')?.getAttribute('data-outcome');
     await waitFor(() => expect(outcome()).toBe('succeeded'));
-    expect(textOf(container)).toMatch(/^Last run [A-Z][a-z]{2} \d{1,2}$/);
+    expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}$/);
 
     // The same wiring the shell makes: one subscription, applying each frame to the query cache.
     const deliver = (next: FleetEventFrame) => applyFleetEventFrame(queryClient!, next);
@@ -280,7 +280,7 @@ describe('ScheduleLastFire as the schedule fires again', () => {
     history.runs = [run('run-2', 'failed', 2_000), run('run-1', 'completed', 1_000)];
     deliver(frame('workflow:failed', 'run-2'));
     await waitFor(() => expect(outcome()).toBe('failed'));
-    expect(textOf(container)).toMatch(/^Last run [A-Z][a-z]{2} \d{1,2}, failed$/);
+    expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and failed$/);
   });
 
   test('a run that settles in a history the schedule does not own leaves the outcome alone', async () => {
@@ -333,7 +333,7 @@ describe('ScheduleLastFire for a schedule that has not fired', () => {
       },
     });
     await waitFor(() =>
-      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}, canceled$/),
+      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and was canceled$/),
     );
   });
 });

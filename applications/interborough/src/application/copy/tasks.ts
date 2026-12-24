@@ -64,21 +64,21 @@ export const TASK_COPY = {
     /** What a schedule tick recorded, on line two: missed runs it noticed, or a schedule that came due. */
     tick: {
       missed: (count: number): string =>
-        `logged ${String(count)} missed ${count === 1 ? 'run' : 'runs'}`,
+        `Logged ${String(count)} missed ${count === 1 ? 'run' : 'runs'}`,
       cameDue: (schedule: string | null): string =>
-        schedule === null ? 'a schedule came due' : `${schedule} came due`,
+        schedule === null ? 'A schedule came due' : `${schedule} came due`,
     },
     /** How far an instance of a workflow file got: the step it is at, or failed at, of its steps. */
     stepOf: (at: number, total: number): string =>
-      `step\u00A0${String(at)} of\u00A0${String(total)}`,
+      `Step\u00A0${String(at)} of\u00A0${String(total)}`,
     failedAtStep: (at: number, total: number): string =>
-      `failed at step ${String(at)} of ${String(total)}`,
+      `Failed at step ${String(at)} of ${String(total)}`,
     /** What an instance parked at an `await-signal` step waits for, and how long it has. */
-    waitingForSignal: (signal: string): string => `waiting for signal ${signal}`,
-    waitingForWorkflowSignal: (signal: string): string => `waiting for the signal ${signal}`,
-    waitingForRunSlot: 'waiting for a run slot',
-    /** When a run that asked to be woken is due, at the end of line two: "due today at 11:00 AM". */
-    dueAt: (when: string): string => `due ${when}`,
+    waitingForSignal: (signal: string): string => `Waiting for signal ${signal}`,
+    waitingForWorkflowSignal: (signal: string): string => `Waiting for the signal ${signal}`,
+    waitingForRunSlot: 'Waiting for a run slot',
+    /** When a run that asked to be woken is due, at the end of line two: "Due today at 11:00 AM". */
+    dueAt: (when: string): string => `Due ${when}`,
     due: { today: 'today', tomorrow: 'tomorrow' },
     /** The word "at" between a day and a time in a due time ("today at 11:00 AM"). */
     dueAtTime: (day: string, time: string): string => `${day} at ${time}`,
@@ -90,22 +90,22 @@ export const TASK_COPY = {
      */
     engineRunLocked: 'Only someone who can see workflow runs can open this',
     /** How long a run has waited on a person, at the end of line two. */
-    waitingFor: (duration: string): string => `waiting ${duration}`,
+    waitingFor: (duration: string): string => `Waiting ${duration}`,
     /**
      * The step a running run is on a second or later try of, and which try that is (COR-2535),
-     * before how long it has been going: "retrying charge-card, try 3".
+     * before how long it has been going: "Retrying charge-card, try 3".
      */
-    retrying: (step: string, attempt: number): string => `retrying ${step}, try ${String(attempt)}`,
+    retrying: (step: string, attempt: number): string => `Retrying ${step}, try ${String(attempt)}`,
     /** How long a run has been going, at the end of line two. */
-    runningFor: (duration: string): string => `running ${duration}`,
+    runningFor: (duration: string): string => `Running ${duration}`,
     /** Which attempt of a goal a run is. */
-    attempt: (number: number, of: number): string => `attempt ${String(number)} of ${String(of)}`,
+    attempt: (number: number, of: number): string => `Attempt ${String(number)} of ${String(of)}`,
     /** When a canceled run stopped, and how long it had run. The event names no one who canceled it. */
-    canceledAt: (time: string, duration: string): string => `canceled at ${time} after ${duration}`,
+    canceledAt: (time: string, duration: string): string => `Canceled at ${time} after ${duration}`,
     /** What holds a due run's schedule from starting it, said before its agent (row 10h). */
     holds: {
       cannotLoad: (workflow: string): string => `${workflow} can’t load`,
-      noProvider: 'no provider is connected',
+      noProvider: 'No provider is connected',
     },
     /** The collapsed row of the runs a schedule missed. */
     missed: {

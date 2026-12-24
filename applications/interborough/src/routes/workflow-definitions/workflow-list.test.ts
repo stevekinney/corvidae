@@ -192,7 +192,7 @@ describe('the list of workflows', () => {
     expect(router.pathname).toBe('/workflows/new');
   });
 
-  test('titles a row from its file with the identifier beside it once, and shows a file with no title by its identifier alone', async () => {
+  test('titles a row from its file with the identifier beside it once, and names a file with no title by its identifier in words', async () => {
     const { container } = open();
     await waitFor(() => expect(rowCount(container)).toBe(4));
 
@@ -202,10 +202,11 @@ describe('the list of workflows', () => {
     expect(testId(digest, 'workflow-identifier')?.tagName).toBe('CODE');
     expect(digest.querySelectorAll('[data-testid="workflow-identifier"]')).toHaveLength(1);
 
-    // A file with no title is its identifier alone, in monospace, with nothing beside it.
+    // A file with no title reads like every other row: its name in words, in the same face.
     const flaky = row(container, 'flaky');
     expect(testId(flaky, 'workflow-identifier')).toBeNull();
-    expect(flaky.querySelector('code.ib-workflow-row__id')?.textContent).toBe('flaky');
+    expect(flaky.textContent).toContain('Flaky');
+    expect(flaky.querySelector('code')).toBeNull();
   });
 
   test('says when a file last ran at the right edge, what is running first under the title, then its steps and how many runs began lately, and never the date twice', async () => {

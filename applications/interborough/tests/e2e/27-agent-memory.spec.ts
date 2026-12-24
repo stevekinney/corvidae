@@ -101,6 +101,36 @@ test.describe('the memory page /agents/:agent/memory', () => {
     });
   }
 
+  test('a phone keeps the search and one Filter button above the memories, and filters from its sheet', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await page.goto(`${E2E_SHOWCASE_URL}/agents/tool-runner/memory`);
+    const rows = page.locator('[data-memory]');
+    await expect(rows.first()).toBeVisible();
+    const all = await rows.count();
+    const filter = page.getByRole('button', { name: MEMORY_COPY.filter.open(0) });
+    const { searchBox, filterBox, rowBox } = await readBoxes(page, {
+      searchBox: searchOf(page),
+      filterBox: filter,
+      rowBox: rows.first(),
+    });
+    // One row of controls: the button stands at the end of the search, and the first memory follows.
+    expect(filterBox.x).toBeGreaterThanOrEqual(searchBox.x + searchBox.width);
+    expect(filterBox.y).toBeLessThan(searchBox.y + searchBox.height);
+    expect(rowBox.y).toBeGreaterThan(filterBox.y + filterBox.height);
+    // The first memory starts in the upper half of the page, not below two stacked filters.
+    expect(rowBox.y).toBeLessThan(450);
+
+    await filter.click();
+    const sheet = page.getByRole('dialog', { name: MEMORY_COPY.filter.sheetTitle });
+    await sheet.getByLabel(MEMORY_COPY.filter.writerLabel).selectOption('you');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: MEMORY_COPY.filter.open(1) })).toBeVisible();
+    expect(await rows.count()).toBeLessThan(all);
+  });
+
   test('renders the five-row Memory loading state under the live header at desktop and phone (COR-2023 45y)', async ({
     page,
   }) => {

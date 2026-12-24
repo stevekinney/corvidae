@@ -127,7 +127,7 @@ test.describe('/hooks: the hooks list states', () => {
     await expect(refund.locator('[data-status-word]')).toHaveCount(0);
     await expect(refund.locator('.cinder-stacked-list-item__time')).toHaveCount(0);
     await expect(refund.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
-    await expect(refund).toContainText('only for Tool runner');
+    await expect(refund).toContainText('Only for Tool runner');
     await expect(refund).not.toContainText(String.fromCodePoint(0xb7));
 
     await captureForDesignReview(page, { route: '/hooks', state: 'ready', source: SOURCE });

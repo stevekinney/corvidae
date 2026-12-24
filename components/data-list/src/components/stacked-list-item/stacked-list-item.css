@@ -569,7 +569,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    column-gap: var(--cinder-space-2);
+    /* The gap between two facts of a meta line, so the status reads as the first of them. */
+    column-gap: var(--cinder-space-3);
   }
 
   .cinder-stacked-list-item--status-inline .cinder-stacked-list-item__status-inline {

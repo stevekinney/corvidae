@@ -362,6 +362,39 @@ describe('the list', () => {
     ]);
   });
 
+  test('keeps one row of controls on a phone: the search, and a button that opens the filters and says how many are on', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      bureau();
+      const view = open();
+      await view.findByText(AISLE.content);
+      expect(view.queryByLabelText(MEMORY_COPY.filter.kindLabel)).toBeNull();
+      expect(view.queryByLabelText(MEMORY_COPY.filter.writerLabel)).toBeNull();
+      // Export and Add are icons with their names, so neither takes a row of its own.
+      for (const name of [MEMORY_COPY.govern.export.action, MEMORY_COPY.add.action]) {
+        expect(textOf(view.getByRole('button', { name }))).toBe('');
+      }
+
+      await fireEvent.click(view.getByRole('button', { name: MEMORY_COPY.filter.open(0) }));
+      const writer = await view.findByLabelText<HTMLSelectElement>(MEMORY_COPY.filter.writerLabel);
+      await fireEvent.change(writer, { target: { value: 'you' } });
+      await waitFor(() => expect(view.container.querySelectorAll('[data-memory]')).toHaveLength(1));
+      expect(
+        view.getByRole('button', { name: MEMORY_COPY.filter.open(1), hidden: true }),
+      ).not.toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   test('hides Export and the header’s plus for an agent with no memory, whose empty state holds the one Add a memory', async () => {
     bureau({ 'bureau.memory.list': () => ({ memories: [], nextOffset: null }) });
     const view = open();

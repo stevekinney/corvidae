@@ -582,11 +582,13 @@
           <p class="ib-agent__description">{description}</p>
         {/if}
         {#if shownStatus !== undefined}
-          <p class="ib-agent__status" data-testid="agent-status">
+          <p class="ib-agent__status ib-fact-line" data-testid="agent-status">
             {#if shownStatus.tone === null}
-              {shownStatus.text}
+              <span>{shownStatus.text}</span>
             {:else}
-              <StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} />
+              <span><StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} /></span
+              >
+              {#if shownStatus.chats !== undefined}<span>{shownStatus.chats}</span>{/if}
             {/if}
           </p>
         {/if}

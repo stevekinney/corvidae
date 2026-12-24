@@ -397,7 +397,7 @@ test.describe('a new workflow', () => {
       await root.getByRole('button', { name: WORKFLOW_COPY.creator.saveAction }).click();
 
       await expect(page).toHaveURL(/\/workflows\/e2e-brand-new$/);
-      await expect(detail(page).getByRole('heading', { level: 1 })).toHaveText('e2e-brand-new');
+      await expect(detail(page).getByRole('heading', { level: 1 })).toHaveText('E2e brand new');
       await expect(detail(page).getByTestId('workflow-description')).toHaveText(
         'Made from the template.',
       );
@@ -539,15 +539,14 @@ test.describe('an agent-authored type', () => {
       await page.goto(`/workflows/${SEEDED_WORKFLOWS.digest}`);
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       const root = detail(page);
-      await expect(root.getByRole('heading', { level: 1 })).toHaveText(SEEDED_WORKFLOWS.digest);
+      await expect(root.getByRole('heading', { level: 1 })).toHaveText('E2e digest');
       await expect(root).not.toContainText(WORKFLOW_COPY.agentAuthoredBadge);
       await expect(root.getByTestId('workflow-description')).toHaveText('Writes the daily digest.');
-      // The header's first line: what starts it, that a person can too, and the agent it runs as.
+      // The header's first line: what starts it and the agent it runs as.
       const starts = root.getByTestId('workflow-line-starts');
       await expect(starts).toContainText(
         new RegExp(describeCadence({ intervalMs: 86_400_000 }), 'i'),
       );
-      await expect(starts).toContainText(WORKFLOW_COPY.page.header.startYourself);
       await expect(starts).toContainText(/runs as .*assistant/i);
       // Active is shown by absence: no word beside the title.
       await expect(root.getByTestId('workflow-state')).toHaveCount(0);
@@ -561,10 +560,8 @@ test.describe('an agent-authored type', () => {
       );
       await expect(root).not.toContainText(/\bNone\b/);
 
-      // The header names the file, and the Code tab says where it is.
-      await expect(root.getByTestId('workflow-line-last-run')).toContainText(
-        `${SEEDED_WORKFLOWS.digest}.json`,
-      );
+      // The Code tab says where the file is, and the header does not repeat it.
+      await expect(root.getByTestId('workflow-line-last-run')).not.toContainText('.json');
       await openTab(root, WORKFLOW_COPY.page.tabs.code);
       // Named relative to the home: a host path never shows (owner, 2026-11-19).
       await expect(root.getByTestId('workflow-file-path')).toHaveText(
@@ -583,9 +580,10 @@ test.describe('an agent-authored type', () => {
       await openTab(root, WORKFLOW_COPY.page.tabs.history);
       const revisions = root.getByTestId('workflow-revisions').locator('[data-version]');
       await expect(revisions).toHaveCount(1);
-      await expect(revisions.first()).toContainText('Version 1.0.0, current version');
+      await expect(revisions.first()).toContainText('Version 1.0.0');
+      await expect(revisions.first()).toContainText(WORKFLOW_COPY.revisions.current);
       await expect(revisions.first()).toContainText(WORKFLOW_COPY.revisions.noComparison);
-      await expect(revisions.first()).toContainText(WORKFLOW_COPY.revisions.noRunsOnVersion);
+      await expect(revisions.first()).not.toContainText(/\bruns?\b/i);
       await expect(root.getByRole('button', { name: /Activate/ })).toHaveCount(0);
       await checkA11y(`an agent-authored type at ${width}px`);
     });
@@ -620,7 +618,7 @@ test.describe('an agent-authored type', () => {
     await expect(versions.nth(0).getByTestId('workflow-revision-verdict')).toContainText(
       WORKFLOW_COPY.revisions.incompatible,
     );
-    await expect(versions.nth(0)).toContainText(WORKFLOW_COPY.revisions.noRunsOnVersion);
+    await expect(versions.nth(0)).not.toContainText(/\d+ runs?\b/);
     await expect(versions.nth(1)).toContainText(WORKFLOW_COPY.revisions.noComparison);
     await expect(versions.nth(1)).toContainText(WORKFLOW_COPY.revisions.runsOnVersion(1));
     // Let the instance finish, so it does not stay in the host.

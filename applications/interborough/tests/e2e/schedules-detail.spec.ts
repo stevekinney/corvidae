@@ -343,7 +343,7 @@ test('Inbox triage is paused and its workflow is paused too,with the link that r
     'Resuming this schedule would schedule runs that won’t start',
   );
   // Paused is said by the status and the sentence above; the summary only says when it last ran.
-  await expect(main.getByTestId('schedule-summary')).toHaveText('Last ran Oct 24, done');
+  await expect(main.getByTestId('schedule-summary')).toHaveText('Last ran Oct 24 and finished');
   // Edit opens the workflow's editor, so it is a link; the rest are buttons.
   await expect(
     main.locator('.cinder-page-header').getByRole('link', { name: 'Edit' }),
@@ -1222,7 +1222,7 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   const main = page.locator('main');
   const summary = main.getByTestId('schedule-summary');
   await expect(summary).toHaveText(
-    'Next Tue Nov 3, 3:00\u00a0AM (in 16 hours), Last ran Oct 29, done',
+    'Next Tue Nov 3, 3:00\u00a0AM (in 16 hours) Last ran Oct 29 and finished',
   );
   const upcoming = runsList(page).locator('li[data-cinder-tone="pending"]');
   const rows = await upcoming.count();
@@ -1236,7 +1236,7 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   await expect(banner).toContainText('Can’t reach the Interborough server.');
 
   // Old data, controls inert: no relative time it can no longer keep, the same runs, Skip held.
-  await expect(summary).toHaveText('Next Tue Nov 3, 3:00\u00a0AM, Last ran Oct 29, done');
+  await expect(summary).toHaveText('Next Tue Nov 3, 3:00\u00a0AM Last ran Oct 29 and finished');
   await expect(upcoming).toHaveCount(rows);
   await expect(skip).toBeDisabled();
   await expect(runsList(page).locator('li[data-cinder-kind="now"]')).toBeVisible();

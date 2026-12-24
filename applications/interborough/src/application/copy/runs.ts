@@ -561,8 +561,8 @@ export const RUN_DETAIL_COPY = {
       triesIn: (tries: string, took: string): string => `${tries}, ${took} in all`,
     },
     /** The Version row: which version the run ran, and where it stands against the current one. */
-    versionCurrent: (version: string): string => `${version}, current version`,
-    versionOlder: (version: string): string => `${version}, older version`,
+    versionCurrent: 'Current version',
+    versionOlder: 'Older version',
     versionOlderNote: (current: string): string =>
       `Ran on an older version of this workflow. The current one is ${current}.`,
     /** The header's primary action on a failed run of a workflow file (row 54z). */

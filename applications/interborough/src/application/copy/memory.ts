@@ -121,6 +121,10 @@ export const MEMORY_COPY = {
   filter: {
     kindLabel: 'Kind',
     writerLabel: 'Written by',
+    /** The phone's sheet of filters, and the button that opens it, which says how many are on. */
+    sheetTitle: 'Filter memories',
+    open: (on: number): string =>
+      on === 0 ? 'Filter memories' : `Filter memories (${String(on)} on)`,
     kind: { all: 'Kind: All', fact: 'Kind: Fact', howTo: 'Kind: How-to' },
     writer: {
       all: 'Written by: Anyone',

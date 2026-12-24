@@ -173,3 +173,9 @@ export function rowStatus(row: AgentRow): 'waiting' | 'unavailable' | 'disabled'
   if (row.state === 'disabled') return 'disabled';
   return row.usage !== undefined && row.usage.waiting > 0 ? 'waiting' : undefined;
 }
+
+/** Whether two names spell the same words, whatever joins them: "Tool runner" and `tool-runner`. */
+export function sameWords(first: string, second: string): boolean {
+  const letters = (text: string): string => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '');
+  return letters(first) === letters(second);
+}

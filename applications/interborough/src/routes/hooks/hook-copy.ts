@@ -60,8 +60,8 @@ export const HOOKS_COPY = {
     startWorkflow: (workflow: string): string => `start the ${workflow} workflow`,
     /** What a scope adds: a workflow reads inside the sentence, any other subject after it. */
     inWorkflow: (workflow: string): string => `in ${workflow}`,
-    onlyFor: (subject: string): string => `only for ${subject}`,
-    lastDelivery: (when: string): string => `last delivery ${when}`,
+    onlyFor: (subject: string): string => `Only for ${subject}`,
+    lastDelivery: (when: string): string => `Last delivery ${when}`,
     /**
      * Line two of a hook whose newest delivery is retrying: when the next try is, from
      * `nextTryWords`. Line one's status word already says Retrying, so line two adds only the time.

@@ -101,7 +101,7 @@ test.describe('Settings › Data and retention', () => {
       'retention.notifications',
       'retention.hookDeliveries',
     ]) {
-      await expect(row(page, key).locator('.cinder-setting-row__identifier')).toHaveText(key);
+      await expect(row(page, key)).not.toContainText(key);
       // Receipts offers no Keep forever, so it draws its days alone and not a one-segment control.
       await (key === 'retention.receipts'
         ? expect(row(page, key).getByRole('spinbutton')).toBeVisible()

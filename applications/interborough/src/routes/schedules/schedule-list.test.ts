@@ -254,7 +254,7 @@ describe('the rows', () => {
     expect(columns(daily!)).toEqual([
       expect.stringMatching(/^Every day at /),
       'Chat with an agent | Assistant',
-      expect.stringMatching(/^Last run [A-Z][a-z]{2} \d{1,2}$/),
+      expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}$/),
     ]);
     expect(columns(refund!)).toEqual([
       expect.stringMatching(/^Every Monday at /),
