@@ -55,7 +55,9 @@
     onValueChange,
     name,
     textInputValue = $bindable(''),
-    options,
+    // Required by the type. Server markup reads it at once, so an untyped mount without it gets
+    // an empty list, as it did when only an open panel read it.
+    options = [],
     label,
     'aria-label': ariaLabel,
     placeholder,

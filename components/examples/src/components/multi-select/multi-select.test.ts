@@ -60,6 +60,14 @@ async function openMenu(container: HTMLElement): Promise<void> {
 }
 
 describe('MultiSelect', () => {
+  // The type requires `items`, but an untyped mount without them must still draw the field.
+  test('mounts without `items`', () => {
+    const { container } = renderIntoContainer(MultiSelect, {
+      props: { id: 'bare', label: 'Bare' } as never,
+    });
+    expect(container.querySelector('#bare')).not.toBeNull();
+  });
+
   test('mounts where the browser has no popovers and `:popover-open` is not a selector', () => {
     const matches = HTMLElement.prototype.matches;
     // Named by its string overload: the stub is no type predicate, and nothing here needs one.
