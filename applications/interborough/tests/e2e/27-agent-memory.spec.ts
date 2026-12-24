@@ -687,7 +687,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
     await expect(field).toHaveValue(flagged);
   });
 
-  test('opens a row on click, and names its kind, writer and time in plain words', async ({
+  test('opens a row on click, and names its kind and time in plain words', async ({
     page,
     request,
   }) => {
@@ -701,8 +701,10 @@ test.describe('the memory page /agents/:agent/memory', () => {
     // A row has one button: the opener. Correct and Forget are on the open memory.
     await expect(row.locator('xpath=ancestor::li').getByRole('button')).toHaveCount(1);
     await expect(row.locator('[data-memory-line]')).toContainText(
-      new RegExp(`^${MEMORY_COPY.kind.fact} From `),
+      new RegExp(`^${MEMORY_COPY.kind.fact} `),
     );
+    // The agent wrote it, and this is the agent's own page.
+    await expect(row.locator('[data-memory-line]')).not.toContainText('From ');
     await expect(row).not.toContainText('Episodic');
 
     await row.locator('.ib-memory__content').click();

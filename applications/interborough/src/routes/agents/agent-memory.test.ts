@@ -282,9 +282,9 @@ describe('the list', () => {
       'memory-aisle',
       'memory-window',
     ]);
-    // Line two says what it is, who wrote it and when, each its own part and with no status dot.
+    // Line two says what it is, who wrote it when that is not this agent, and when, each its own part.
     const line = (row: Element | undefined) => textOf(row?.querySelector('[data-memory-line]'));
-    expect(line(rows[0])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact} From ${AGENT_NAME} `));
+    expect(line(rows[0])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact} (?!From)`));
     expect(line(rows[1])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact} From you `));
     expect(line(rows[0])).not.toContain(String.fromCodePoint(0xb7));
     // The engine's own terms are nowhere in the list.

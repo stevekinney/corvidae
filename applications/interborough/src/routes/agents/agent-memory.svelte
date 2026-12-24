@@ -968,7 +968,6 @@
             {:else}
               <MemoryRow
                 {agentId}
-                {agentName}
                 id={row.id}
                 memory={row.memory}
                 query={applied}

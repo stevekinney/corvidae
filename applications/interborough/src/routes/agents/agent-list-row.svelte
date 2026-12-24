@@ -27,7 +27,7 @@
   import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
   import { agentEditPath, agentMemoryPath, agentPath } from '~/src/lib/agent-paths.ts';
   import { router } from '~/src/lib/router.svelte.ts';
-  import { rowStatus, sameWords, type AgentRow } from './agent-list-model.ts';
+  import { nameSaysIdentifier, rowStatus, type AgentRow } from './agent-list-model.ts';
   import { chatCountText, newChatPath } from './agent-presentation.ts';
 
   interface Props {
@@ -48,8 +48,6 @@
 
   /** When an agent was last used, and nothing for one that never was: its count says so. */
   const time = $derived(row.usage?.lastChatAt == null ? undefined : activity);
-  /** A name that only spells the identifier out ("Tool runner" for tool-runner) says it all. */
-  const nameSaysIdentifier = $derived(sameWords(row.title, row.id.slice(row.id.indexOf(':') + 1)));
   const status = $derived(countsKnown ? rowStatus(row) : undefined);
   const count = $derived(
     row.state === 'unavailable' && row.usage === undefined
@@ -74,8 +72,9 @@
 {#snippet titleLine()}
   <span class="ib-agent-row__title">
     <span class="ib-agent-name">{row.title}</span>
-    {#if !phone && !nameSaysIdentifier}<code class="ib-agent-id" data-testid="agent-identifier"
-        >{row.id}</code
+    {#if !phone && !nameSaysIdentifier(row.title, row.id)}<code
+        class="ib-agent-id"
+        data-testid="agent-identifier">{row.id}</code
       >{/if}
   </span>
 {/snippet}

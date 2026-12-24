@@ -692,12 +692,13 @@ describe('one agent’s page', () => {
   });
 
   test.each([
-    { displayName: 'tool-runner', label: 'Tool runner' },
-    { displayName: undefined, label: 'Tool runner' },
-    { displayName: 'Order tools', label: 'Order tools' },
+    { displayName: 'tool-runner', label: 'Tool runner', identifier: undefined },
+    { displayName: undefined, label: 'Tool runner', identifier: undefined },
+    // Its identifier stands beside a name that does not say it, and never in the heading.
+    { displayName: 'Order tools', label: 'Order tools', identifier: 'tool-runner' },
   ])(
     'names a built-in agent with catalog display name $displayName',
-    async ({ displayName, label }) => {
+    async ({ displayName, label, identifier }) => {
       serve({ ...AGENT, name: 'tool-runner', displayName });
       const path = '/agents/tool-runner';
       landAt(path);
@@ -706,7 +707,7 @@ describe('one agent’s page', () => {
       const header = await findByTestId('agent-header');
       expect(header.querySelector('h1')?.textContent?.trim()).toBe(label);
       expect(header.querySelector('[data-testid="agent-identifier"]')?.textContent).toBe(
-        'tool-runner',
+        identifier,
       );
       expect(breadcrumbTrail(path)).toEqual([{ label: 'Agents', href: '/agents' }, { label }]);
     },

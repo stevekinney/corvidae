@@ -179,3 +179,8 @@ export function sameWords(first: string, second: string): boolean {
   const letters = (text: string): string => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '');
   return letters(first) === letters(second);
 }
+
+/** Whether an agent's name only spells its identifier out, so the identifier adds nothing: "Tool runner" and `demo:tool-runner`. */
+export function nameSaysIdentifier(name: string, id: string): boolean {
+  return sameWords(name, id.slice(id.indexOf(':') + 1));
+}
