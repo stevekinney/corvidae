@@ -90,6 +90,7 @@ test('independent approvals retain native tool access after one grant is revoked
         scopes: ['read'],
       }),
     ).toBe(true);
+    expect(await storeA.activateGrant(id)).toBe(true);
     expect(
       await storeB.exchange({
         issuer: consent.issuer,

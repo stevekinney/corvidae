@@ -2,7 +2,7 @@
 import type { DurableObjectNamespace } from '@cloudflare/workers-types';
 import { MemoryStorage } from '@lostgradient/storage';
 import { D1Storage, migrate, type D1Database } from '@lostgradient/storage-d1';
-import { runInDurableObject } from '@lostgradient/workerd-testing/runtime';
+import { runDurableObjectAlarm, runInDurableObject } from '@lostgradient/workerd-testing/runtime';
 import { env } from 'cloudflare:workers';
 
 import { describeApprovalContract } from './fixtures/approval-contract.ts';
@@ -57,7 +57,12 @@ function objectStore(binding: string): AlarmUnderTest {
       }),
     plant: (personId, key, record) =>
       inside(personId, (_object, storage) => storage.put(key, record)),
-    purgeExpired: (_sessions, personId) => inside(personId, async (object) => object.alarm()),
+    // As the platform does it: the alarm is cleared, then its handler runs.
+    async purgeExpired(_sessions, personId) {
+      await runDurableObjectAlarm(
+        find(personId) as unknown as Parameters<typeof runDurableObjectAlarm>[0],
+      );
+    },
     scheduled: (personId) => inside(personId, (_object, storage) => storage.getAlarm()),
     schedule: (personId, time) => inside(personId, (_object, storage) => storage.setAlarm(time)),
     endedByAlarm: () => endedByAlarm,
@@ -81,8 +86,10 @@ for (const [name, open] of Object.entries(stores)) {
   describeSessionContract(api, name, open);
   describeApprovalContract(api, name, open);
 }
-for (const binding of ['PERSON_SESSIONS', 'KEY_VALUE_SESSIONS']) {
-  describeSessionAlarmContract(api, async () => objectStore(binding));
-}
+for (const [name, binding] of [
+  ['SQLite objects', 'PERSON_SESSIONS'],
+  ['key-value objects', 'KEY_VALUE_SESSIONS'],
+] as const)
+  describeSessionAlarmContract(api, name, async () => objectStore(binding));
 const objects = env['PERSON_SESSIONS'] as DurableObjectNamespace<PersonSessions>;
 describeSessionObjectContract(() => objects.get(objects.idFromName('calls')));

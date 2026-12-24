@@ -1111,8 +1111,12 @@ export function describeStorageStoreContract(api: Api, memory: () => Storage): v
 }
 
 /** The alarm, which only the Durable Object store has. */
-export function describeSessionAlarmContract(api: Api, open: () => Promise<AlarmUnderTest>): void {
-  describe('the alarm of a person’s object', () => {
+export function describeSessionAlarmContract(
+  api: Api,
+  storeName: string,
+  open: () => Promise<AlarmUnderTest>,
+): void {
+  describe(`the alarm of a person’s object in ${storeName}`, () => {
     let under: AlarmUnderTest;
     let person: string;
 
