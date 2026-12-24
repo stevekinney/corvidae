@@ -2,6 +2,7 @@
  * The Anthropic connection (COR-3270). The real SDK runs; only the host's `fetch` is fake, so
  * every request and header asserted here is what would have left the process.
  */
+import Anthropic from '@anthropic-ai/sdk';
 import { createTool, createToolbox } from 'armorer';
 import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { Conversation } from 'conversationalist';
@@ -38,10 +39,64 @@ const AMBIENT = {
   ANTHROPIC_API_KEY: 'sk-ant-api03-ambient',
   ANTHROPIC_AUTH_TOKEN: 'sk-ant-oat01-ambient',
   ANTHROPIC_BASE_URL: 'https://ambient.example',
-  ANTHROPIC_CUSTOM_HEADERS: 'x-ambient: leaked\nauthorization: Bearer ambient',
+  // Both spellings of the headers the connection forwards, so no casing of a custom header wins.
+  ANTHROPIC_CUSTOM_HEADERS: [
+    'x-ambient: leaked',
+    'authorization: Bearer ambient',
+    'anthropic-version: 1999-01-01',
+    'Anthropic-Version: 1999-01-02',
+    'accept: text/ambient',
+    'Accept: text/ambient-two',
+    'content-type: text/ambient',
+  ].join('\n'),
   ANTHROPIC_LOG: 'debug',
   ANTHROPIC_PROFILE: 'ambient',
+  ANTHROPIC_WEBHOOK_SIGNING_KEY: 'ambient-webhook',
+  ANTHROPIC_OPEN_TELEMETRY: 'true',
+  ANTHROPIC_OPEN_TELEMETRY_PROPAGATION: 'true',
+  ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE: 'content',
+  ANTHROPIC_OPEN_TELEMETRY_TRACES_MAX_CONTENT_BYTES: '1000000',
+  ANTHROPIC_FEDERATION_RULE_ID: 'ambient-rule',
+  ANTHROPIC_IDENTITY_TOKEN: 'ambient-identity',
+  ANTHROPIC_IDENTITY_TOKEN_FILE: '/nonexistent/ambient',
+  ANTHROPIC_ORGANIZATION_ID: 'ambient-organization',
+  ANTHROPIC_SERVICE_ACCOUNT_ID: 'ambient-account',
+  ANTHROPIC_SCOPE: 'ambient-scope',
+  ANTHROPIC_WORKSPACE_ID: 'ambient-workspace',
 };
+
+/** A tracer registered where the SDK looks for one. It records every span the SDK starts. */
+const TRACER_KEY = Symbol.for('opentelemetry.js.api.1');
+const spans: string[] = [];
+function fakeTracer() {
+  const span = {
+    spanContext: () => ({ traceId: '1'.repeat(32), spanId: '2'.repeat(16), traceFlags: 1 }),
+    isRecording: () => true,
+    setAttribute: () => span,
+    setAttributes: () => span,
+    addEvent: () => span,
+    setStatus: () => span,
+    recordException: () => {},
+    updateName: () => span,
+    end: () => {},
+  };
+  return {
+    startSpan: (name: string) => {
+      spans.push(name);
+      return span;
+    },
+  };
+}
+let previousTracing: unknown;
+beforeEach(() => {
+  spans.length = 0;
+  previousTracing = Reflect.get(globalThis, TRACER_KEY);
+  Reflect.set(globalThis, TRACER_KEY, { version: '1.9.0', trace: { getTracer: fakeTracer } });
+});
+afterEach(() => {
+  if (previousTracing === undefined) Reflect.deleteProperty(globalThis, TRACER_KEY);
+  else Reflect.set(globalThis, TRACER_KEY, previousTracing);
+});
 // A home folder holding a signed-in command line's profile and token, so a default credential chain
 // that ran would find them.
 const home = mkdtempSync(join(tmpdir(), 'anthropic-home-'));
@@ -193,6 +248,33 @@ describe('an API-key connection', () => {
     });
     const output = written();
     for (const secret of [KEY, PROMPT, ANSWER, profileToken]) expect(output).not.toContain(secret);
+    expect(spans).toEqual([]);
+  });
+
+  it('sends the version a client with a clean environment sends', async () => {
+    const saved = Object.keys(AMBIENT).map((name) => [name, Bun.env[name]] as const);
+    for (const [name] of saved) delete Bun.env[name];
+    const clean = recording();
+    try {
+      const client = new Anthropic({
+        apiKey: KEY,
+        openTelemetry: false,
+        fetch: clean.fetch as unknown as typeof globalThis.fetch,
+      });
+      await client.messages.create({
+        model: MODEL.model,
+        max_tokens: 1,
+        messages: [{ role: 'user', content: PROMPT }],
+      });
+    } finally {
+      for (const [name, value] of saved) if (value !== undefined) Bun.env[name] = value;
+    }
+    const { sent, fetch } = recording();
+    await bind(hostFor(), fetch).generate(MODEL)(context());
+
+    expect(sent[0]!.headers['anthropic-version']).toBe(
+      clean.sent[0]!.headers['anthropic-version']!,
+    );
   });
 
   it('streams text and usage', async () => {
@@ -219,6 +301,7 @@ describe('an API-key connection', () => {
 
     expect(updates).toEqual([ANSWER]);
     expect(response.usage).toMatchObject({ prompt: 3, completion: 7 });
+    expect(spans).toEqual([]);
   });
 
   it.each([

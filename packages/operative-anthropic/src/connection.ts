@@ -36,6 +36,12 @@ import { createAnthropicProvider } from './anthropic.ts';
 /** The only endpoint a connection sends to. */
 const ANTHROPIC_CONNECTION_BASE_URL = 'https://api.anthropic.com';
 
+/**
+ * The headers the connection forwards that the SDK would otherwise take from
+ * `ANTHROPIC_CUSTOM_HEADERS`. The version is the pinned SDK's own, which a test compares.
+ */
+const CONNECTION_HEADERS = { accept: 'application/json', 'anthropic-version': '2026-10-21' };
+
 /** A Developer API key from the Claude Console. OAuth and plan tokens start otherwise. */
 const DEVELOPER_API_KEY_PREFIX = 'sk-ant-api';
 
@@ -66,7 +72,6 @@ export function createAnthropicConnection<
     provider: 'anthropic',
     baseURL: ANTHROPIC_CONNECTION_BASE_URL,
     accepts: ['api-key/api-key'],
-    // The API version is the SDK's: it matches the body the SDK builds.
     forwardHeaders: ['content-type', 'accept', 'anthropic-version'],
     authorize: (headers, credential) => headers.set('x-api-key', credential),
     acceptsCredential: (credential) => credential.startsWith(DEVELOPER_API_KEY_PREFIX),
@@ -83,6 +88,12 @@ export function createAnthropicConnection<
         baseURL: ANTHROPIC_CONNECTION_BASE_URL,
         maxRetries: 0,
         logLevel: 'off',
+        // Given, so the four ANTHROPIC_OPEN_TELEMETRY variables are ignored. A span can carry the
+        // prompt, the answer or a vendor's error text, so the connection starts none.
+        openTelemetry: { propagation: false, traces: false },
+        // A `Headers` is applied after the environment's custom headers, whatever their casing.
+        // Any other header they add is not forwarded.
+        defaultHeaders: new Headers(CONNECTION_HEADERS),
         fetch,
       },
       isAnthropicStreamingClient,
