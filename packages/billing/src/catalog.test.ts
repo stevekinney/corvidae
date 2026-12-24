@@ -73,6 +73,8 @@ describe('refuses, naming the entry,', () => {
     ['an upper-case currency', { ...catalog, currency: 'USD' }, 'currency'],
     ['a missing tax code', withProduct({ taxCode: undefined }), 'products.pro.taxCode'],
     ['an empty display name', withProduct({ name: ' ' }), 'products.pro.name'],
+    ['no products', { ...catalog, products: undefined }, 'products must be an object'],
+    ['a product that is no object', { ...catalog, products: { pro: null } }, 'products.pro must'],
     ['an unknown seller', { ...catalog, seller: 'other' }, 'seller'],
     [
       'a lookup key over 200 characters',

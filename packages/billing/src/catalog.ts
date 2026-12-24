@@ -157,9 +157,11 @@ export function defineCatalog<
   checkFeatures('features', features);
   const known = new Set<string>(features);
   const copy: Record<string, Product<Feature>> = {};
+  if (typeof products !== 'object' || products === null) fail('products', 'must be an object');
   for (const [name, product] of Object.entries(products as Record<string, Product<Feature>>)) {
     const entry = `products.${name}`;
     checkName(`the product name of ${entry}`, name);
+    if (typeof product !== 'object' || product === null) fail(entry, 'must be an object');
     checkText(`${entry}.name`, product.name);
     checkText(`${entry}.taxCode`, product.taxCode);
     checkFeatures(`${entry}.features`, product.features);
