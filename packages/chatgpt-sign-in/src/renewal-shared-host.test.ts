@@ -140,6 +140,21 @@ describe('a store that drops claims and reports a landed host write as failed', 
   );
 });
 
+describe('a sign-out under way', () => {
+  test('already reads as signed out, as its refusal of every token says', async () => {
+    const world = await createWorld();
+    const by = world.client();
+    const id = await world.signIn(by);
+
+    const signedOut = by.signOut(id);
+    const refused = by.getAccessToken(id).catch((error: unknown) => error);
+
+    expect(await refused).toMatchObject({ code: 'sign_in_again' });
+    expect(await by.getSession(id)).toMatchObject({ signedIn: false, expiresAt: undefined });
+    await signedOut;
+  });
+});
+
 describe('claims', () => {
   test('are removed when their account signs out', async () => {
     const { world, clients, ids } = await accounts(3, 1);
