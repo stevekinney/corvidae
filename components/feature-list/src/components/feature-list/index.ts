@@ -6,6 +6,7 @@ export type {
   FeatureListHeadingLevel,
   FeatureListIconStyle,
   FeatureListItem,
+  FeatureListLink,
   FeatureListPresentation,
   FeatureListProps,
 } from './feature-list.types.ts';

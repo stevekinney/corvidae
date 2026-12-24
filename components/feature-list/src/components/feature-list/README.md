@@ -34,6 +34,41 @@ An item's `icon` is a snippet, such as a `@lucide/svelte` icon rendered in it, t
 
 An item with an `href` gets a link after its description. Its visible text is `linkLabel` (default "Learn more"), and its accessible name adds the feature's title, such as "Learn more about Push to deploy", so a list of links is not a list of identical names.
 
+With `titleHref`, the title is a link, named by the title, that reads as the heading and underlines on hover; an inline icon stays outside it. With a non-empty `links`, an array of `{ label, href }`, a row of links follows the description, wrapping as it needs to, and `href` and `linkLabel` are ignored. Each link's accessible name is its `label` plus "about" and the title, such as "GitHub about Cinder". Both work in either presentation.
+
+```svelte
+<script lang="ts">
+  import { FeatureList } from '@lostgradient/cinder';
+
+  const items = [
+    {
+      id: 'cinder',
+      title: 'Cinder',
+      titleHref: '/projects/cinder',
+      description: 'A Svelte component library.',
+      links: [
+        { label: 'GitHub', href: 'https://github.com/example/cinder' },
+        { label: 'npm', href: 'https://www.npmjs.com/package/cinder' },
+      ],
+    },
+  ];
+</script>
+
+<FeatureList {items} />
+```
+
+## Title settings
+
+Set these CSS custom properties on the list, or on an ancestor, to change the titles. Unset, they look as they always have, except that a word too long for its item wraps instead of running out of it.
+
+- `--cinder-feature-list-title-font-family`: the font, `inherit` by default, so the list's sans font. Only the title reads it.
+- `--cinder-feature-list-title-font-size`: the size, `var(--cinder-text-lg)` by default. A `cqi` in your value resolves against the list's width.
+- `--cinder-feature-list-title-font-weight`: the weight, `var(--cinder-font-semibold)` by default.
+- `--cinder-feature-list-title-letter-spacing`: the letter spacing, `revert-layer` by default: the base styles' heading spacing when they are loaded, and otherwise inherited.
+- `--cinder-feature-list-title-line-height`: the line height, `var(--cinder-leading-snug)` by default.
+
+The size and line height settings apply to `grid` only. In `list` the title runs into the description on one line, and the icon tile is centred on that line, which depends on the two sharing a size and line height.
+
 The section's title belongs to `Section`: wrap the list in a display `Section` with an eyebrow, and set `headingLevel` one deeper than the Section's.
 
 ## Props

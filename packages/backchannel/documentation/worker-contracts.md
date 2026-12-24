@@ -161,10 +161,20 @@ Inside other text, a shape is refused only where a token or a path starts:
 
 - A token starts at the start of the field or after any character that is not a letter or a digit, so `task-queue` holds no `sk-` key. A prefix alone is ordinary there (`keys/pk-import`, `checkout-sk-notifications-v2`, `orders-sk-3f4e5d6c7b8a`), so what follows it must look like a key: an AWS key identifier is `AKIA` or `ASIA` and 16 capitals or digits; `eyJ` starts a part, between `-` or `_`, of 16 or more; `sk`, `pk` and `rk` are followed directly by 20 or more unbroken letters and digits, or by a vendor marker (`ant-`, `proj-`, `svcacct-`, `admin-`, `or-v1-`, `live_` or `test_`) and, later in the same token, 16 or more; a GitHub or GitLab prefix is followed by 16 or more characters, and a Slack one by 10 or more with a digit.
 - `Bearer` must be followed by at least six credential characters. `Basic` and `Token` are ordinary words, so what follows either must hold six or more unbroken letters and digits with both in them: `Claude Basic gpt-4o-mini`, `Session token v2.0.1` and `access token model` are accepted.
-- A path starts after a space or one of `=` `:` `,` `;` `|` `(` `[` `{` `<` or a quotation mark, and is `~/`, `~name/`, `./`, `../` or a drive letter and `/`; a `/` followed by a name counts after any of those but `:`. So `task-queue/orders.v2`, `orders / payments` and `orders:/priority` are accepted.
-- A home directory, `/Users/` or `/home/` and a name, is refused after any character other than a letter, a digit, `.`, `_` or `-`, and after a one-letter flag such as `-C`. So `team/home/alerts` is accepted.
+- A path starts after a space or one of `=` `:` `,` `;` `|` `(` `[` `{` `<` or a quotation mark, and is `~/`, `~name/`, `./`, `../` or a drive letter and `/`; a `/` followed by a name counts after any of those but `:`, and after `>`. So `task-queue/orders.v2`, `orders / payments` and `orders:/priority` are accepted.
+- A home directory, `/Users/` or `/home/` and a name, is refused after any character other than a letter, a digit, `.`, `_` or `-`, and after a flag such as `-C` or `--cwd`. So `team/home/alerts` is accepted.
 
 This is a check of shape. It is not proof that a value holds no secret or names nothing on a machine: a short or unusual credential, a password in plain words, an encoded `Basic` credential or a `Token` with no digit in it, a path such as `cwd:/srv/x` or `node/Users/alice`, and a JWT inside other text that does not start with `eyJ` all pass. A field may also be refused by a rule above although it holds nothing secret: an identifier of 40 or more token characters, such as one ending in a UUID, is one. A Worker must not put a secret or a local path in any field.
+
+Known limits of the check, where the answer is not the one a reader would give:
+
+- `checkout-pk-processCustomerRefund` is refused: `pk-` and 20 or more unbroken letters is the shape of a key.
+- `eu-sk-admin-reconciliationjobs` is refused: `sk-` with a vendor marker and a long word after it is the shape of a key.
+- `OAuth bearer tokens` is refused: any six characters after `bearer` count.
+- `OpenAI basic o4mini` is refused: `o4mini` holds letters and digits, as an encoded credential does.
+- `app:/home/alerts` is refused: a home directory after `:` is also how `cwd:/home/alice` names one.
+- `n Token abcdefghijklmnop` is accepted: nothing after `Token` holds a digit.
+- `node:/root/x` is accepted, as `cwd:/srv/x` is: after `:`, only `/Users/` and `/home/` name a directory.
 
 ## Examples
 

@@ -44,6 +44,19 @@ The cover picture is a `figure` drawn eagerly with high fetch priority, because 
 
 For a whole article, put the header and a `Markdown` body in one prose-width `Container`.
 
+## Title settings
+
+Set these CSS custom properties on the header, or on an ancestor, to change the title. Unset, the header looks as it always has.
+
+- `--cinder-article-header-title-font-family`: the font, `inherit` by default, so the header's sans font. Only the title reads it.
+- `--cinder-article-header-title-font-size`: the size, `clamp(var(--cinder-text-3xl), 6cqi, var(--cinder-text-5xl))` by default. A `cqi` in your value resolves against the header's width.
+- `--cinder-article-header-title-font-weight`: the weight, `var(--cinder-font-bold)` by default.
+- `--cinder-article-header-title-letter-spacing`: the letter spacing, `var(--cinder-tracking-display)` by default.
+- `--cinder-article-header-title-line-height`: the line height, `var(--cinder-leading-tight)` by default.
+- `--cinder-article-header-title-max-inline-size`: the widest the title block (eyebrow, title and description) may be, `var(--cinder-content-width-prose)` by default, never wider than the header. The description keeps a reading width of its own, centered when the header is, and the byline and tags keep theirs.
+
+A large size needs the width property too: at the default width a long word at display size breaks across lines.
+
 ## Props
 
 <!-- generated:props:start -->

@@ -4,6 +4,7 @@
     FeatureListHeadingLevel,
     FeatureListIconStyle,
     FeatureListItem,
+    FeatureListLink,
     FeatureListPresentation,
     FeatureListProps,
   } from './feature-list.types.ts';
@@ -60,7 +61,18 @@
 </script>
 
 {#snippet itemLink(item: FeatureListItem)}
-  {#if item.href}
+  {#if item.links?.length}
+    <ul class="cinder-feature-list__links">
+      <!-- Unkeyed: two entries may share a label and a URL. -->
+      {#each item.links as link}
+        <li>
+          <Link href={link.href}
+            >{link.label}<VisuallyHidden>{` about ${item.title}`}</VisuallyHidden></Link
+          >
+        </li>
+      {/each}
+    </ul>
+  {:else if item.href}
     <p class="cinder-feature-list__link">
       <Link href={item.href}
         >{item.linkLabel ?? 'Learn more'}<VisuallyHidden>{` about ${item.title}`}</VisuallyHidden
@@ -90,7 +102,9 @@
             {#if item.icon && iconStyle === 'inline'}
               <span class="cinder-feature-list__icon" aria-hidden="true">{@render item.icon()}</span
               >
-            {/if}{item.title}</svelte:element
+            {/if}{#if item.titleHref}<Link href={item.titleHref} color="inherit" underline="hover"
+                >{item.title}</Link
+              >{:else}{item.title}{/if}</svelte:element
           >
           <span class="cinder-feature-list__description">{item.description}</span>
           {@render itemLink(item)}

@@ -35,5 +35,31 @@
     "container"
   ],
   "rationale": "Nearest alternative: PageHeader — the title band of an application page, with actions, breadcrumbs and status; ArticleHeader is the editorial opening of a post, with a standfirst, a byline, tags and a cover figure.",
-  "exampleOrder": ["centred-cover", "start-plain", "article-page"]
+  "exampleOrder": ["centred-cover", "start-plain", "article-page", "display-title"],
+  "settableVariables": [
+    {
+      "name": "--cinder-article-header-title-font-family",
+      "description": "The title's font (default: inherit, the header's sans font). Only the title reads it."
+    },
+    {
+      "name": "--cinder-article-header-title-font-size",
+      "description": "The title's size (default: clamp(var(--cinder-text-3xl), 6cqi, var(--cinder-text-5xl))). Its cqi resolves against the header's width."
+    },
+    {
+      "name": "--cinder-article-header-title-font-weight",
+      "description": "The title's weight (default: var(--cinder-font-bold))."
+    },
+    {
+      "name": "--cinder-article-header-title-letter-spacing",
+      "description": "The title's letter spacing (default: var(--cinder-tracking-display))."
+    },
+    {
+      "name": "--cinder-article-header-title-line-height",
+      "description": "The title's line height (default: var(--cinder-leading-tight))."
+    },
+    {
+      "name": "--cinder-article-header-title-max-inline-size",
+      "description": "Widest the title block (eyebrow, title, description) may be, inside the header (default: var(--cinder-content-width-prose)). The description keeps the prose width."
+    }
+  ]
 }
