@@ -222,7 +222,10 @@ test.describe('copy-and-inline-markdown-states: /settings', () => {
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}/settings`);
     await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
-    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await page
+      .locator('summary')
+      .filter({ hasText: /^\s*Advanced\s*$/ })
+      .click();
 
     const row = page.locator('[data-setting="engine.retention"]');
     await expect(row).toBeVisible();

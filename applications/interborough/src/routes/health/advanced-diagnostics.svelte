@@ -106,6 +106,7 @@
 </script>
 
 <Collapsible
+  lazy
   {open}
   onOpenChange={(next) => show(next ? 'open' : null)}
   chevron="start"

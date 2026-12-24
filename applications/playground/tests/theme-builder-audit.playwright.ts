@@ -84,7 +84,14 @@ test('A6: outlines mark only what can be seen, and they and their note go after 
         const box = mark.getBoundingClientRect();
         const over = hidden.find((element) => {
           const rect = element.getBoundingClientRect();
-          return Math.abs(rect.left - box.left - 2) < 1 && Math.abs(rect.top - box.top - 2) < 1;
+          // All four edges: a closed tab panel's content, in the page but not shown, can share a
+          // corner with the visible tab an outline is rightly drawn around.
+          return (
+            Math.abs(rect.left - box.left - 2) < 1 &&
+            Math.abs(rect.top - box.top - 2) < 1 &&
+            Math.abs(rect.width - box.width + 4) < 1 &&
+            Math.abs(rect.height - box.height + 4) < 1
+          );
         });
         if (over !== undefined) record.outlinedHidden.push(over.tagName + '.' + over.className);
       }
@@ -327,16 +334,19 @@ for (const size of [
     await expect(editor.getByTestId('color-authored-text')).toHaveCount(0);
     // One disclosure for the rest, not a header "Details" as well.
     await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveCount(0);
-    const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
-    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('summary').filter({ hasText: /^\s*Details\s*$/ })).toHaveCount(0);
+    const advanced = page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ });
+    await expect(advanced.locator('..')).toHaveJSProperty('open', false);
     await advanced.click();
     await expect(page.getByLabel('Color space')).toBeVisible();
     // Opened once, it stays open for the next color, so a reader of channels is not asked again.
     await selectToken(page, 'Colors', 'accent.text');
-    await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    await expect(
+      page
+        .locator('summary')
+        .filter({ hasText: /^\s*Advanced\s*$/ })
+        .locator('..'),
+    ).toHaveJSProperty('open', true);
   });
 }
 
@@ -356,10 +366,12 @@ for (const size of [
     await expect.poll(() => valueFieldClear(page)).toBe(true);
     // The picker is there without opening anything: folded into Advanced, it went unnoticed.
     await expect(page.getByRole('button', { name: 'More ways to set the color' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    await expect(
+      page
+        .locator('summary')
+        .filter({ hasText: /^\s*Advanced\s*$/ })
+        .locator('..'),
+    ).toHaveJSProperty('open', false);
     await expect(page.getByTestId('color-picker-region')).toBeVisible();
     // Apply stays pinned in view while the picker is, so a picked color can be applied.
     await page.getByTestId('color-picker-region').scrollIntoViewIfNeeded();
@@ -376,8 +388,9 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
   await openAdvanced(page);
   const disclosures = ['Colors that follow this one', 'Where this value comes from'];
   for (const name of disclosures) {
-    const toggle = page.getByRole('button', { name, exact: true });
-    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+    const toggle = page.locator('summary').filter({ hasText: name });
+    const open = await toggle.locator('..').evaluate((details) => details.hasAttribute('open'));
+    if (!open) await toggle.click();
   }
   await expect(page.getByTestId('source-revision')).toBeVisible();
   // A long token path may wrap. The action for each path still belongs in one column.
@@ -423,12 +436,12 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
 
   // Moving the editor into the phone sheet and back must preserve the open inspector.
   await resizeAndSettle(page, { width: 375, height: 667 });
-  await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toBeHidden();
+  await expect(page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ })).toBeHidden();
   await resizeAndSettle(page, DESKTOP);
   for (const name of ['Advanced', ...disclosures]) {
-    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true',
+    await expect(page.locator('summary').filter({ hasText: name }).locator('..')).toHaveJSProperty(
+      'open',
+      true,
     );
   }
 });
@@ -671,7 +684,7 @@ test('C6: Export names the files after the theme, shows both ways to load it, an
   const downloaded = await download;
   expect(downloaded.suggestedFilename()).toBe('harbor-lights.css');
   // With every format open, nothing runs off the dialog's edge, and one button closes it.
-  await dialog.getByRole('button', { name: 'Other formats' }).click();
+  await dialog.locator('summary').filter({ hasText: 'Other formats' }).click();
   const overflow = await dialog
     .getByTestId('export-dialog')
     .evaluate((body) => body.scrollWidth - body.clientWidth);

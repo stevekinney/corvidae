@@ -115,13 +115,13 @@ test('a signal, an update and a query are sent from the section on the page, wit
   const section = page.locator('[data-section="change"]');
   await expect(section).toBeVisible();
 
-  await section.getByRole('button', { name: 'Send a signal' }).click();
+  await section.locator('summary').filter({ hasText: 'Send a signal' }).click();
   await section.getByLabel('Signal name').fill('ping');
   await section.getByRole('button', { name: 'Send signal', exact: true }).click();
   await expect(section.getByLabel('Signal name')).toHaveValue('');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await section.getByRole('button', { name: 'Ask a question' }).click();
+  await section.locator('summary').filter({ hasText: 'Ask a question' }).click();
   await section.getByLabel('Query name').fill('nothingAnswersThis');
   await section.getByRole('button', { name: 'Run', exact: true }).click();
   // The workflow has no such query, and whatever the server answers is read in the section.

@@ -1100,6 +1100,7 @@
     </div>
   {:else if field.kind === 'object' && largeForm && !hosted}
     <Collapsible
+      lazy
       idBase={id}
       class="cinder-schema-form__group"
       data-cinder-span={span}
