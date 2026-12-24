@@ -9,6 +9,11 @@ import {
   rewriteDocument,
   type Revision,
 } from "./documents.ts";
+import {
+  forwardedSockets,
+  forwardWebSocket,
+  type Pairing,
+} from "./websocket-forwarding.ts";
 
 const shellPath = "/__velveteen/client";
 
@@ -88,20 +93,19 @@ export function serveFront(options: {
     return rewriteDocument(response, tags, state);
   }
 
-  const server = Bun.serve({
+  const server = Bun.serve<Pairing>({
     hostname: options.hostname,
     port: options.port,
     // Event streams stay open between edits.
     idleTimeout: 0,
     development: { hmr: true, console: false },
     routes: { [shellPath]: options.shell },
+    websocket: forwardedSockets,
     fetch(request, self) {
       const url = new URL(request.url);
       if (url.pathname === eventsPath) return events();
-      if (request.headers.has("upgrade"))
-        return new Response("velveteen dev does not forward WebSockets", {
-          status: 501,
-        });
+      if (request.headers.get("upgrade")?.toLowerCase() === "websocket")
+        return forwardWebSocket(request, self, options.upstream);
       return proxy(request, url, self.url);
     },
   });

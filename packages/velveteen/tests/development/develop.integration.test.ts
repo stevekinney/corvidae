@@ -321,6 +321,30 @@ test("reloads a document that has no client code", async () => {
   await color("#outer", "rgb(17, 18, 19)");
 });
 
+test("forwards a WebSocket to the Worker with the browser's own headers", async () => {
+  await open("/");
+  await page
+    .context()
+    .addCookies([{ name: "session", value: "obviously-fake", url: url.href }]);
+  // Opened by the page, so the headers are the ones a browser chooses.
+  const seen = await page.evaluate(
+    () =>
+      new Promise<Record<string, string>>((resolve, reject) => {
+        const socket = new WebSocket(
+          `${location.origin.replace("http", "ws")}/live`,
+        );
+        socket.onmessage = ({ data }) => resolve(JSON.parse(String(data)));
+        socket.onerror = () => reject(new Error("the socket failed"));
+      }),
+  );
+
+  expect(seen).toMatchObject({
+    host: url.host,
+    origin: url.origin,
+    cookie: expect.stringContaining("session=obviously-fake"),
+  });
+});
+
 test("navigates between pages in the client and reports no problems", async () => {
   await open("/");
   await page.click('a[href="/plain"]');

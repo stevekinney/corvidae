@@ -39,6 +39,13 @@ let application;
 
 export default {
   async fetch(request, env) {
+    // What the Worker was sent on an upgrade, for the development server's forwarding.
+    if (request.headers.get("upgrade") === "websocket") {
+      const [client, server] = Object.values(new WebSocketPair());
+      server.accept();
+      server.send(JSON.stringify(Object.fromEntries(request.headers)));
+      return new Response(null, { status: 101, webSocket: client });
+    }
     application ??= createApplication({
       generation: { directory: "", manifest },
       registry,
