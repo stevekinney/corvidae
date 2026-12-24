@@ -199,6 +199,7 @@ for (const mounted of [false, true]) {
       };
       if (!mounted) return { fetch: applicationFetch, dispose: async () => {} };
       const app = await createApplication({
+        publicOrigin: options.publicOrigin,
         generation: {
           directory: '.',
           manifest: {
