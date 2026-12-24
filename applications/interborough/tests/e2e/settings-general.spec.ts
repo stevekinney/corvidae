@@ -206,7 +206,10 @@ test('the phone notice does not cover the Embedder description when Advanced ope
   const banner = page.getByTestId('settings-restart-summary');
   const boxes = await readBoxes(page, { section, banner });
   expect(boxes.banner.y).toBeGreaterThanOrEqual(boxes.section.y + boxes.section.height);
-  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await page
+    .locator('summary')
+    .filter({ hasText: /^\s*Advanced\s*$/ })
+    .click();
   const description = settingRow(page, 'memory.embedder').getByText(
     /How memories are indexed for search/,
   );
@@ -542,7 +545,10 @@ test.describe('Settings › General', () => {
   }, testInfo) => {
     await openGeneral(page);
     await resizeAndSettle(page, { width: 768, height: 900 });
-    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await page
+      .locator('summary')
+      .filter({ hasText: /^\s*Advanced\s*$/ })
+      .click();
 
     const runRow = settingRow(page, 'engine.maxConcurrentRuns');
     const advancedRow = settingRow(page, 'logs.maximumLinesPerRun');
@@ -758,8 +764,8 @@ test.describe('Settings › General', () => {
     page,
   }) => {
     await openGeneral(page);
-    const disclosure = page.getByRole('button', { name: 'Advanced' });
-    await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    const disclosure = page.locator('summary').filter({ hasText: 'Advanced' });
+    await expect(disclosure.locator('..')).toHaveJSProperty('open', false);
     await expect(settingRow(page, 'tools.wakeup')).toBeVisible();
     await expect(settingRow(page, 'engine.workflowClaimRenewInterval')).toBeVisible();
     await expect(settingRow(page, 'engine.maxConcurrentRuns')).toBeVisible();
@@ -768,7 +774,7 @@ test.describe('Settings › General', () => {
 
     await disclosure.focus();
     await page.keyboard.press('Enter');
-    await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    await expect(disclosure.locator('..')).toHaveJSProperty('open', true);
     const decide = settingRow(page, 'tools.decide');
     await expect(decide.getByRole('switch', { name: 'Decide' })).toBeVisible();
     await captureAtBothWidths(page, 'advanced settings open');
@@ -793,7 +799,7 @@ test.describe('Settings › General', () => {
       await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
     await expect(settingRow(page, 'future.setting')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Advanced' }).click();
+    await page.locator('summary').filter({ hasText: 'Advanced' }).click();
     await expect(settingRow(page, 'future.setting').getByRole('switch')).toBeVisible();
     await captureAtBothWidths(page, 'advanced settings unmatched General key');
 
@@ -816,6 +822,7 @@ test.describe('Settings › General', () => {
     });
     await openGeneral(page);
     await expect(page.getByRole('button', { name: 'Advanced' })).toHaveCount(0);
+    await expect(page.locator('summary').filter({ hasText: 'Advanced' })).toHaveCount(0);
     await expect(settingRow(page, 'tools.wakeup')).toBeVisible();
     await expect(settingRow(page, 'engine.maxConcurrentRuns')).toBeVisible();
     await captureAtBothWidths(page, 'advanced settings no qualifying rows');
@@ -826,7 +833,7 @@ test.describe('Settings › General', () => {
 
     test('reaches both edges and leaves the first advanced control usable', async ({ page }) => {
       await openGeneral(page);
-      const disclosure = page.getByRole('button', { name: 'Advanced', exact: true });
+      const disclosure = page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ });
       await disclosure.scrollIntoViewIfNeeded();
       const hit = await disclosure.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
@@ -846,7 +853,7 @@ test.describe('Settings › General', () => {
       expect(hit.face).toBeLessThan(44);
       expect(hit.reachesEdges).toEqual([true, true]);
       await page.touchscreen.tap(hit.x, hit.above);
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+      await expect(disclosure.locator('..')).toHaveJSProperty('open', true);
       const decide = settingRow(page, 'tools.decide').getByRole('switch', { name: 'Decide' });
       await decide.scrollIntoViewIfNeeded();
       expect(
@@ -964,7 +971,7 @@ test.describe('Settings › General', () => {
   }) => {
     const fixture = await stubSettings(page);
     await openGeneral(page);
-    await page.getByRole('button', { name: 'Advanced' }).click();
+    await page.locator('summary').filter({ hasText: 'Advanced' }).click();
     const row = settingRow(page, 'engine.workflowClaimTtl');
     await row.getByRole('spinbutton').fill('31');
     await settingRow(page, 'tools.wakeup').getByRole('switch').focus();
@@ -972,10 +979,10 @@ test.describe('Settings › General', () => {
     await expect.poll(() => fixture.updates).toEqual([{ 'engine.workflowClaimTtl': 31_000 }]);
     const banner = page.getByTestId('settings-restart-summary');
     await expect(banner).toContainText('2 changes wait for a restart');
-    await page.getByRole('button', { name: 'Advanced' }).click();
+    await page.locator('summary').filter({ hasText: 'Advanced' }).click();
     await expect(banner).toContainText('2 changes wait for a restart');
     await captureAtBothWidths(page, 'advanced settings collapsed with two pending changes');
-    await page.getByRole('button', { name: 'Advanced' }).click();
+    await page.locator('summary').filter({ hasText: 'Advanced' }).click();
     await expect(row.getByRole('spinbutton')).toHaveValue('31');
     await expect(row.getByRole('status')).toContainText('Saved, waiting for a restart');
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
@@ -988,7 +995,7 @@ test.describe('Settings › General', () => {
   }) => {
     const fixture = await stubSettings(page);
     await openGeneral(page);
-    const disclosure = page.getByRole('button', { name: 'Advanced' });
+    const disclosure = page.locator('summary').filter({ hasText: 'Advanced' });
     await disclosure.click();
     const decide = settingRow(page, 'tools.decide').getByRole('switch', { name: 'Decide' });
     await decide.click();
@@ -1008,7 +1015,7 @@ test.describe('Settings › General', () => {
     page,
   }) => {
     await openGeneral(page);
-    await page.getByRole('button', { name: 'Advanced' }).click();
+    await page.locator('summary').filter({ hasText: 'Advanced' }).click();
     const row = settingRow(page, 'logs.maximumLinesPerRun');
     await row.getByRole('spinbutton').fill('9999');
     await settingRow(page, 'tools.wakeup').getByRole('switch').focus();
@@ -1031,16 +1038,16 @@ test.describe('Settings › General', () => {
       let refusing = true;
       const fixture = await stubSettings(page, { refuseUpdate: () => refusing });
       await openGeneral(page);
-      await page.getByRole('button', { name: 'Advanced' }).click();
+      await page.locator('summary').filter({ hasText: 'Advanced' }).click();
       const row = settingRow(page, 'logs.maximumLinesPerRun');
       await row.getByRole('spinbutton').fill('321');
       await settingRow(page, 'tools.wakeup').getByRole('switch').focus();
       await expect(row).toContainText(SETTINGS_COPY.couldNotSave);
       await expect(row.getByRole('button', { name: 'Try again' })).toBeVisible();
       await expect(row.getByRole('spinbutton')).toHaveValue('321');
-      await page.getByRole('button', { name: 'Advanced' }).click();
+      await page.locator('summary').filter({ hasText: 'Advanced' }).click();
       await expect(row).toHaveCount(0);
-      await page.getByRole('button', { name: 'Advanced' }).click();
+      await page.locator('summary').filter({ hasText: 'Advanced' }).click();
       await expect(row).toContainText(SETTINGS_COPY.couldNotSave);
       await expect(row.getByRole('spinbutton')).toHaveValue('321');
       const retry = row.getByRole('button', { name: 'Try again' });
@@ -1146,7 +1153,7 @@ test.describe('Settings › General', () => {
     await expect(cap).toContainText(SETTINGS_COPY.lockedMessage);
     await expect(cap.getByRole('spinbutton')).toBeDisabled();
     await expect(cap.getByRole('spinbutton')).toHaveValue('4');
-    await page.getByRole('button', { name: 'Advanced' }).click();
+    await page.locator('summary').filter({ hasText: 'Advanced' }).click();
     const durable = settingRow(page, 'durable');
     await expect(durable).toContainText(SETTINGS_COPY.lockedMessage);
     await expect(durable.getByRole('switch')).toBeDisabled();

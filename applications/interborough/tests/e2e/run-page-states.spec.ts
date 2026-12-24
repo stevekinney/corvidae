@@ -64,7 +64,8 @@ const SINCE_HELP =
 const errorDetails = (page: Page): Locator =>
   page
     .locator('[data-section="what-happened"]')
-    .getByRole('button', { name: 'Error details', exact: true });
+    .locator('summary')
+    .filter({ hasText: /^\s*Error details\s*$/ });
 
 /** Opens `path` at `width` and waits until the run's header says its status. */
 async function openRun(page: Page, path: string, width: number): Promise<void> {
@@ -219,7 +220,7 @@ for (const width of WIDTHS) {
     const details = errorDetails(page);
     await details.focus();
     await details.press('Enter');
-    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    await expect(details.locator('..')).toHaveJSProperty('open', true);
     await expect(page.locator('[data-explanation="stack"]')).toBeVisible();
     await expect(page.locator('[data-explanation="stack"]')).not.toContainText('/Users/');
     await expect(page.locator('[data-explanation="stack"]')).not.toContainText('file:///');
@@ -231,7 +232,7 @@ for (const width of WIDTHS) {
       state: 'COR-2762 open error details',
       source: SOURCE,
       ready: async () => {
-        await expect(details).toHaveAttribute('aria-expanded', 'true');
+        await expect(details.locator('..')).toHaveJSProperty('open', true);
         await reveal(page.locator('[data-explanation="stack"]'));
       },
     });
@@ -301,10 +302,13 @@ for (const width of WIDTHS) {
       state: 'COR-2762 how it ran',
       source: SOURCE,
       ready: async () => {
-        await expect(how.getByRole('button', { name: /^How it ran/ }).first()).toHaveAttribute(
-          'aria-expanded',
-          'true',
-        );
+        await expect(
+          how
+            .locator('summary')
+            .filter({ hasText: /^\s*How it ran/ })
+            .first()
+            .locator('..'),
+        ).toHaveJSProperty('open', true);
         await reveal(how.locator('[data-step-row]').first());
       },
     });
@@ -319,17 +323,23 @@ for (const width of WIDTHS) {
       source: SOURCE,
       ready: () => reveal(how.locator('article[data-step]')),
     });
-    await rail.locator('[data-section="logs"]').getByRole('button', { name: /^Logs/ }).click();
+    await rail
+      .locator('[data-section="logs"]')
+      .locator('summary')
+      .filter({ hasText: /^\s*Logs/ })
+      .click();
     await captureForDesignReview(page, {
       route: '/runs/:run',
       state: 'COR-2762 logs open',
       source: SOURCE,
       ready: async () => {
         const logs = rail.locator('[data-section="logs"]');
-        await expect(logs.getByRole('button', { name: /^Logs/ })).toHaveAttribute(
-          'aria-expanded',
-          'true',
-        );
+        await expect(
+          logs
+            .locator('summary')
+            .filter({ hasText: /^\s*Logs/ })
+            .locator('..'),
+        ).toHaveJSProperty('open', true);
         await reveal(logs);
       },
     });
@@ -472,7 +482,7 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     await details.focus();
     await details.press('Enter');
     await expect(details).toBeFocused();
-    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    await expect(details.locator('..')).toHaveJSProperty('open', true);
 
     const stack = page.locator('[data-explanation="stack"]');
     await expect(stack).toBeVisible();
@@ -517,14 +527,14 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
       state: 'phone failure disclosure keeps frame names and line numbers intact',
       source: SOURCE,
       ready: async () => {
-        await expect(details).toHaveAttribute('aria-expanded', 'true');
+        await expect(details.locator('..')).toHaveJSProperty('open', true);
         await reveal(stack);
       },
     });
 
     await details.press('Enter');
     await expect(details).toBeFocused();
-    await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await expect(details.locator('..')).toHaveJSProperty('open', false);
   });
 }
 
@@ -604,7 +614,7 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       const input = detail.getByRole('group', { name: 'Input', exact: true });
       const error = detail.getByRole('group', { name: 'Error', exact: true });
       const log = detail.getByRole('list', { name: 'Log lines' });
-      const logs = detail.getByRole('button', { name: 'Logs', exact: true });
+      const logs = detail.locator('summary').filter({ hasText: /^\s*Logs\s*$/ });
       await expect(log).toContainText(message);
       const loadedReads = calls.length;
       expect(calls).toContain('weft.workflows.timeline.get');
@@ -687,10 +697,10 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       }
 
       await logs.click();
-      await expect(logs).toHaveAttribute('aria-expanded', 'false');
+      await expect(logs.locator('..')).toHaveJSProperty('open', false);
       await expect(log).toBeHidden();
       await logs.click();
-      await expect(logs).toHaveAttribute('aria-expanded', 'true');
+      await expect(logs.locator('..')).toHaveJSProperty('open', true);
       await expect(log).toContainText(message);
       await error.getByRole('radio', { name: 'Fields', exact: true }).click();
       await expect(error.getByRole('radio', { name: 'Fields', exact: true })).toBeChecked();
@@ -794,10 +804,12 @@ for (const width of WIDTHS) {
         (await connect.getAttribute('id')) ?? '',
       );
       // The page as it opens: How it ran closed (54a, 54e), the rail's facts (54j).
-      await expect(page.getByRole('button', { name: /^How it ran/ })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
+      await expect(
+        page
+          .locator('summary')
+          .filter({ hasText: /^\s*How it ran/ })
+          .locator('..'),
+      ).toHaveJSProperty('open', false);
       await captureForDesignReview(page, {
         route: '/runs/:run',
         state: 'finished chat run',

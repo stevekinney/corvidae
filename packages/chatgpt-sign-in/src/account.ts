@@ -576,7 +576,19 @@ export function createChatgptAccount<Catalog = never>(
     }
   }
 
-  async function renew(): Promise<{ token: string; active: Active }> {
+  /** A renewal, which `close` waits out: it may be sending a token and saving what comes back. */
+  function renew(): Promise<{ token: string; active: Active }> {
+    const renewing = renewNow();
+    const over = renewing.then(
+      () => undefined,
+      () => undefined,
+    );
+    running.add(over);
+    void over.finally(() => running.delete(over));
+    return renewing;
+  }
+
+  async function renewNow(): Promise<{ token: string; active: Active }> {
     if (closed) throw new ChatgptAccountError('closed');
     const before = await requireActive();
     let token;

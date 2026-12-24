@@ -1978,16 +1978,13 @@ for (const width of WIDTHS) {
     const item = page
       .getByTestId('hook-deliveries')
       .locator('li[data-delivery="delivery-run-error"]');
-    await item.locator('button[aria-expanded]').first().click();
+    await item.locator('summary').first().click();
     const testEvent = page
       .getByTestId('hook-deliveries')
       .locator('li[data-delivery="delivery-test-event"]');
     await expect(testEvent.getByText('Test event', { exact: true })).toBeVisible();
     await expect(testEvent.getByRole('img', { name: 'Delivered, 200 OK' })).toBeVisible();
-    await expect(testEvent.locator('button[aria-expanded]')).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    await expect(testEvent.locator('details')).toHaveJSProperty('open', false);
     await expect(item.getByRole('button', { name: 'Retry delivery' })).toBeVisible();
 
     const payload = item.getByTestId('hook-delivery-payload');
@@ -2074,7 +2071,7 @@ for (const width of WIDTHS) {
     const item = page
       .getByTestId('hook-deliveries')
       .locator('li[data-delivery="delivery-receipt"]');
-    await item.locator('button[aria-expanded]').first().click();
+    await item.locator('summary').first().click();
     const facts = item.getByTestId('hook-delivery-facts');
     await expect(facts.getByText('Posted the review to #ops')).toBeVisible();
     await expect(facts.getByRole('link', { name: 'slack.example' })).toHaveAttribute(

@@ -270,6 +270,20 @@ describe('/mcp-server', () => {
   });
 });
 
+describe('/typography', () => {
+  it('returns the type roles and the article under one heading, linked from the guide', async () => {
+    const response = await handleRequest(req('/typography'));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('<title>Typography');
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain('Application roles');
+    expect(html).toContain('<article');
+    const guide = await handleRequest(req('/guide'));
+    expect(await guide.text()).toContain('href="/typography"');
+  });
+});
+
 describe('/fonts/schibsted-grotesk.woff2', () => {
   it('serves the typeface the wordmark and titles use', async () => {
     const response = await handleRequest(req('/fonts/schibsted-grotesk.woff2'));

@@ -60,7 +60,7 @@ test('operator finds, reads, and exports a failed workflow', async ({ page, chec
 
   // The engine's events are in How it ran's Events and logs tab (COR-2424).
   await page.getByRole('tab', { name: 'Events and logs' }).click();
-  await page.getByRole('button', { name: 'Events' }).click();
+  await page.locator('summary').filter({ hasText: 'Events' }).click();
   await expect(page.getByText('step: ')).toBeVisible();
   await page.getByRole('button', { name: 'Download' }).click();
   await expect(page.getByRole('menu')).toBeVisible();

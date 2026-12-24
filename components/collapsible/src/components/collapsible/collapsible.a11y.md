@@ -4,20 +4,20 @@
 
 The collapsible implementation follows the [WAI-ARIA Disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/).
 
-### Trigger button
+### Trigger
 
-- Uses a native `<button type="button">`, so Enter and Space activation and tab-order placement come from the browser without any additional key handlers.
-- `aria-expanded="true|false"` — reflects whether the controlled panel is currently visible. Screen readers announce "expanded" or "collapsed" alongside the button label.
+- Uses a native `<summary>` inside a `<details>`, so Enter and Space activation and tab-order placement come from the browser, with or without script.
+- The browser announces whether the `<details>` is open, so the trigger carries no `aria-expanded`.
 - Optional `aria-label` override via `triggerAriaLabel` — accepts a static string or a state-aware function (`{ open, disabled } => string`) for cases where the visible trigger content is not the desired accessible name.
-- `aria-controls="{base}-panel"` — emitted only while the panel exists in the DOM. When the panel is removed on close, the attribute is dropped so it never points to a missing element. This differs from `AccordionItem`, which always emits `aria-controls` because its panel IDs are stable and predictable — see [Relation to Accordion](#relation-to-accordion).
+- `aria-controls="{base}-panel"` — names the panel. With `lazy` it is emitted only while the panel exists, so it never points to a missing element.
 - `id="{base}-header"` — stable ID used by `aria-controls` and internal trigger/panel wiring.
-- `disabled` — the native HTML boolean is used exclusively; `aria-disabled` is intentionally omitted alongside native `disabled` on a `<button>` to avoid double-announcement in some screen reader + browser combinations.
+- `disabled` — a `<summary>` has no native `disabled`, so it carries `aria-disabled="true"` and `tabindex="-1"`, takes no pointer events, and refuses activation.
 
 ### Panel
 
 - `role="region"` — applied to every open panel, making it a named landmark. Use Collapsible when a single disclosure should be reachable by landmark navigation (e.g., a prominent filter panel or a help section).
 - `aria-labelledby="{base}-label"` — associates the panel region with the visible trigger label content so trigger-only `aria-label` overrides do not rename the panel landmark.
-- Removed from the DOM when closed. Standard disclosure behavior — no `display:none` or `visibility:hidden` approach. `aria-controls` on the trigger is cleared simultaneously.
+- Stays in the DOM while closed, hidden by the closed `<details>`, so find-in-page and a page without script can reach it. With `lazy` it is mounted only while open.
 
 > [!NOTE] Landmark count Every open Collapsible panel becomes a named `region` landmark. On pages with many simultaneously open Collapsibles, landmark navigation lists grow proportionally. If landmark pollution is a concern, use a plain `{#if}` panel or consider whether the `Accordion` pattern (which intentionally omits `role="region"` per the WAI-ARIA APG) better fits the use case.
 
@@ -25,20 +25,20 @@ The collapsible implementation follows the [WAI-ARIA Disclosure pattern](https:/
 
 | Key           | Behaviour                                                       |
 | ------------- | --------------------------------------------------------------- |
-| Tab           | Moves focus to the trigger button (in natural tab order).       |
+| Tab           | Moves focus to the trigger (in natural tab order).              |
 | Shift + Tab   | Moves focus backward.                                           |
 | Enter / Space | When focus is on the trigger, toggles the panel open or closed. |
 
-No custom key handlers are implemented for Enter or Space — the browser's native button activation handles both. This guards against a keydown-only toggle that would fire without a synthetic click event in environments that separate the two.
+No custom key handlers are implemented for Enter or Space — the browser's native `<summary>` activation handles both.
 
 ## Focus Management
 
 - Focus never moves programmatically on open or close. The trigger retains focus after activation, consistent with the ARIA disclosure authoring practice.
-- Focus ring styles use `outline` on the trigger button. Forced-colors mode uses the `ButtonText` system color so the ring remains visible in Windows High Contrast mode.
+- Focus ring styles use `outline` on the trigger. Forced-colors mode uses the `ButtonText` system color so the ring remains visible in Windows High Contrast mode.
 
 ## Reduced Motion
 
-The slide-in/slide-out animation uses the Svelte `slide` transition. Its duration is derived from the `useReducedMotion` utility: when `prefers-reduced-motion: reduce` is active, the duration collapses to `0ms`, making the panel appear and disappear instantly without removing the transition from the DOM lifecycle. The chevron rotation animation is additionally suppressed in CSS via `@media (prefers-reduced-motion: reduce)`.
+The slide is a CSS transition on `::details-content`, switched off under `prefers-reduced-motion: reduce`. A `lazy` panel uses the Svelte `slide` transition, whose duration comes from `useReducedMotion` and is `0ms` under the same preference. The chevron rotation is suppressed in CSS by the same media query.
 
 ## Relation to Accordion
 
@@ -48,8 +48,8 @@ Collapsible and AccordionItem solve overlapping but distinct problems.
 | --- | --- | --- |
 | Coordination with siblings | None — fully independent | Context-driven; Accordion parent enforces single/multiple mode |
 | Panel landmark | `role="region"` + `aria-labelledby` — panel is a named landmark | No `role="region"` — per WAI-ARIA APG, landmark pollution in multi-panel accordions outweighs the benefit |
-| Animation | JS-driven `slide` transition, respects `useReducedMotion` | Instant `{#if}` toggle; no JS animation |
-| `aria-controls` presence | Only when panel is in the DOM | Always present (panel ID is stable and predictable) |
+| Animation | `::details-content` transition; the JS `slide` transition with `lazy` | Instant; no animation |
+| `aria-controls` presence | Always, except while a `lazy` panel is unmounted | Always present (panel ID is stable and predictable) |
 | Trigger label | String or snippet receiving `{ open, disabled }` | String prop (`title`) |
 | State ownership | Internal (`open` bindable) or parent-controlled | Entirely context-driven via `expandedIds` on the Accordion |
 

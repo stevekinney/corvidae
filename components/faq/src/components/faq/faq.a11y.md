@@ -24,11 +24,11 @@ The accordion's triggers are the only tab stops, in source order, and activating
 
 ### Keyboard matrix
 
-| Key or gesture | Context           | Expected behavior                               |
-| -------------- | ----------------- | ----------------------------------------------- |
-| Tab            | Accordion         | Moves between question buttons in source order. |
-| Enter or Space | A question button | Opens or closes its answer.                     |
+| Key or gesture | Context    | Expected behavior                        |
+| -------------- | ---------- | ---------------------------------------- |
+| Tab            | Accordion  | Moves between questions in source order. |
+| Enter or Space | A question | Opens or closes its answer.              |
 
 ### Assistive-technology announcements
 
-Each accordion question is a button with `aria-expanded` and `aria-controls`, wrapped in a heading at `headingLevel`. A list is a `ul` of items, each holding a heading and a paragraph, so a screen reader announces the item count and can jump between the questions by heading. Pick `headingLevel` one deeper than the Section that titles the FAQ, so the outline has no skipped level.
+Each accordion question is a `summary` with `aria-controls`, holding a heading at `headingLevel`; the browser announces whether its answer is open. A list is a `ul` of items, each holding a heading and a paragraph, so a screen reader announces the item count and can jump between the questions by heading. Pick `headingLevel` one deeper than the Section that titles the FAQ, so the outline has no skipped level.

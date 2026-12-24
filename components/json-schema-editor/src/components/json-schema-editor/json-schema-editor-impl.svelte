@@ -508,7 +508,7 @@
         {/if}
       </TabList>
 
-      <TabPanel value="form">
+      <TabPanel lazy value="form">
         <FormView
           state={editorState}
           idPrefix={`${id}-form`}
@@ -522,7 +522,7 @@
           children={fieldsWithJson && fieldsSchema !== undefined ? renderFieldsTable : undefined}
         />
       </TabPanel>
-      <TabPanel value="json">
+      <TabPanel lazy value="json">
         <JsonView
           state={editorState}
           idPrefix={`${id}-json`}
@@ -532,7 +532,7 @@
         />
       </TabPanel>
       {#if !fieldsWithJson}
-        <TabPanel value="diff">
+        <TabPanel lazy value="diff">
           <DiffView state={editorState} />
         </TabPanel>
       {/if}

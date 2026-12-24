@@ -286,9 +286,11 @@ test.describe('a new agent', () => {
       await expect(lookup.getByTestId('agent-tool-line')).toHaveText(
         catalog.tools.find((tool) => tool.name === 'demo:lookup-order')?.description ?? '',
       );
-      await expect(lookup.getByRole('button', { name: copy.toolDisclosure })).toHaveCount(0);
+      await expect(lookup.locator('summary').filter({ hasText: copy.toolDisclosure })).toHaveCount(
+        0,
+      );
 
-      await row.getByRole('button', { name: copy.toolDisclosure }).click();
+      await row.locator('summary').filter({ hasText: copy.toolDisclosure }).click();
       await expect(row.getByTestId('agent-tool-full')).toHaveText(created?.description ?? '');
       await expectNoSidewaysScroll(page, 'the form with a tool opened');
       await checkA11y(`new agent with a tool opened at ${width}px`);

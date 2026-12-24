@@ -7,6 +7,8 @@ export type AccordionContext = {
   /** Default heading level inherited by items without an explicit level. */
   readonly headingLevel: SectionLevel;
   readonly expandedIds: string[];
+  /** The native `name` a single-open accordion's `<details>` share, so the browser closes the rest. */
+  readonly groupName: string | undefined;
   toggle: (id: string) => void;
 };
 

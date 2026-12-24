@@ -65,6 +65,29 @@ export interface HostRecord {
    * that names no account reuses it, so a rejected first exchange does not orphan a registration.
    */
   unclaimedClientId?: string;
+  /**
+   * For each client identifier, the latest claim to renew its sign-in, so that clients sharing a
+   * store do not send one refresh token twice. Absent until a renewal is claimed.
+   */
+  renewals?: Record<string, RenewalClaim>;
+}
+
+/** A client's claim to renew a sign-in, kept in the host record. It names no token. */
+export interface RenewalClaim {
+  /** A random value the claiming client chose for itself. */
+  holder: string;
+  /** SHA-256 digests of the refresh tokens the holder has sent, or is about to send. */
+  tokens: string[];
+  /**
+   * Milliseconds since the epoch at which the claim ends. One more than two minutes ahead of the
+   * reader's clock is read as ended.
+   */
+  until: number;
+  /**
+   * True once the holder has an answer it has not saved. The digests are then of spent tokens, so no
+   * other client sends one, however old the claim is.
+   */
+  spent?: boolean;
 }
 
 /** What the package tells the host about a situation it recovered from by itself. */
@@ -86,7 +109,11 @@ export interface Session {
   email: string | undefined;
   scopes: string[];
   planUse: PlanUse;
-  /** False after a terminal refresh error or a sign-out: sign in again with this `clientId`. */
+  /**
+   * False after a terminal refresh error or a sign-out, and while a sign-out runs: sign in again
+   * with this `clientId`. A renewal another client spent and never saved counts as such an error,
+   * once its claim and the saved access token have both run out.
+   */
   signedIn: boolean;
   expiresAt: number | undefined;
 }
