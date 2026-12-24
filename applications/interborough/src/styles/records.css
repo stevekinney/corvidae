@@ -7,6 +7,22 @@
   min-width: 0;
 }
 
+/* A line of short facts under a page's title: each child is one fact, set apart by space and never by
+ * a comma. A fact stays whole where the line wraps, and starts with a capital unless it is an
+ * identifier (`data-identifier`). */
+.ib-fact-line > * {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.ib-fact-line > :not(:last-child) {
+  margin-inline-end: var(--cinder-space-3);
+}
+
+.ib-fact-line > :not([data-identifier])::first-letter {
+  text-transform: uppercase;
+}
+
 /* An edge-to-edge list bleeds into the gutter, so it keeps names and right-aligned row facts within
  * the page's frame (`foundation.css`). */
 .ib-records__bounded-list {

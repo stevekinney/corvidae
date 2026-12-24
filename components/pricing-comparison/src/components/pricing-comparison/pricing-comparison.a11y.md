@@ -14,19 +14,20 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 A novel interaction model includes a new disclosure or keyboard pattern, entering or leaving the top layer, or making previously static content interactive.
 
-- Applies: No. PricingComparison is static content; its only controls are the call-to-action links.
+- Applies: No. PricingComparison is static content; its only controls are the call-to-action links and form buttons.
 - Reviewer: Not applicable.
 - Review outcome: Not applicable.
 
 ### Focus management
 
-PricingComparison takes no focus and moves none. The only tab stops are the call-to-action links, in plan order in both layouts.
+PricingComparison takes no focus and moves none. The only tab stops are the call-to-action links and buttons, in plan order in both layouts. A button that is sending its form stays focusable, carries `aria-busy`, and a status region beside it reads `loadingStatus`; a press while it is sending does nothing. Meanwhile every other form button carries `aria-disabled` and stays focusable, and pressing it does nothing; link calls to action are unchanged.
 
 ### Keyboard matrix
 
-| Key or gesture | Context               | Expected behavior                                     |
-| -------------- | --------------------- | ----------------------------------------------------- |
-| Tab            | Inside the comparison | Moves between the call-to-action links in plan order. |
+| Key or gesture | Context               | Expected behavior                                   |
+| -------------- | --------------------- | --------------------------------------------------- |
+| Tab            | Inside the comparison | Moves between the call-to-action links and buttons. |
+| Enter or Space | A form button         | Sends the form once.                                |
 
 ### Assistive-technology announcements
 

@@ -22,6 +22,7 @@ export const environmentBoundaries = [
       'applications/personal-worker/src/environment-configuration.ts',
       'applications/playground/src/environment-configuration.ts',
       'applications/terminal-example/src/server/environment-configuration.ts',
+      'packages/billing/src/environment-configuration.ts',
       'packages/bungalow/src/environment-configuration.ts',
       'packages/codex-app-server/src/environment-configuration.ts',
       'packages/operative/src/environment-configuration.ts',

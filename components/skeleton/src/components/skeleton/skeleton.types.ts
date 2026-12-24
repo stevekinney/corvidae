@@ -88,6 +88,20 @@ export type SkeletonProps = {
    */
   trailing?: boolean;
   /**
+   * With `false` and `variant` `'grouped'`, draw no line between rows, as a `GroupedList` set to
+   * `divided={false}` does.
+   * @default true
+   */
+  divided?: boolean;
+  /**
+   * Draw each row as a `GroupedListItem`'s time-led row when `variant` is `'grouped'`: a window bar
+   * over a caption bar in the lead column, then the name, trailing (with `trailing`) and subtitle
+   * bars, in the real row's own layout. `chevronColumn` keeps a linked row's chevron column;
+   * `leading` and `action` are ignored.
+   * @default false
+   */
+  timed?: boolean;
+  /**
    * With `trailing`, end the trailing bar before a grouped-list row's chevron column (the 16px
    * chevron and its gap), so the bar ends where the trailing value of a row that draws a chevron,
    * or keeps its column with `GroupedListItem`'s `chevronColumn`, ends. Ignored without

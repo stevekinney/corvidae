@@ -22,7 +22,7 @@ const resource = `${origin}/mcp`;
 const redirectUri = 'https://client.test/callback';
 const verifier = 'a'.repeat(43);
 
-// COR-2953: D1Storage reports conditionalBatchDeadline, so browser consent can run on D1.
+// COR-2953: browser consent runs on D1, with its transaction cookie and second look at the session.
 test('approves and denies browser consent on D1 under workerd with GitHub stubbed', async () => {
   const challenges = new Map<string, string>();
   const requests: string[] = [];

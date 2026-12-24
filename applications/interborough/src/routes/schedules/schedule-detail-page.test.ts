@@ -313,7 +313,7 @@ describe('a schedule while one of its runs is going (rows 73c, 73d and 73e)', ()
     const summary = await findByTestId('schedule-summary');
     await waitFor(() =>
       expect(summary.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
-        /^Running now: started \d+ seconds ago, Open run, Next .*\d{1,2}:\d{2} [AP]M, /,
+        /^Running now: started \d+ seconds ago Open run Next .*\d{1,2}:\d{2} [AP]M /,
       ),
     );
     expect(summary.textContent).not.toContain('(in ');

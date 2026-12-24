@@ -259,7 +259,7 @@ test('retains the actual agent view when selecting a tab', async ({ page }) => {
   const agentAddress = new URL(`/agents/${TEXT_ECHO_AGENT_NAME}`, host!.url).href;
   await page.goto(agentAddress);
   const header = page.getByTestId('agent-header');
-  await expect(header).toContainText(TEXT_ECHO_AGENT_NAME);
+  await expect(header).toContainText('Echo text');
   const previousHeader = await header.elementHandle();
   if (previousHeader === null) throw new Error('Agent view did not mount');
   const originalEntries = await page.evaluate(() => history.length);

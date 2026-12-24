@@ -37,6 +37,8 @@
 <PricingComparison caption="Feature comparison of the Starter and Team plans" {tiers} {groups} />
 ```
 
+A tier's `callToAction` takes a `label` and exactly one of `href`, which draws a link, and `formAction`, which draws a button in a form that sends a `POST` of its `fields` to its `action`, with or without JavaScript. Once hydrated, a second press while the form is being sent does nothing, and `loadingStatus` is announced.
+
 A feature's `values` are keyed by tier id. `true` draws a check and `false` a dash, each with visually hidden "Included" or "Not included" text (override them with `includedLabel` and `notIncludedLabel`); a string is drawn as it is, such as "5 GB". A tier missing from `values` does not include the feature.
 
 The component chooses its layout by its own width, not the viewport. At 48rem and wider it is a real table: a column per plan, a header row per group, and a row header per feature. Its plan header sticks to the top of the page as the table scrolls, and the table has no scroll container of its own, so sticky works against the page. A page with a sticky bar of its own sets `--cinder-pricing-comparison-sticky-offset` to the bar's height. Narrower, the table is hidden and one block per plan is shown instead, with its name as a heading at `headingLevel` (default 3), its price, its call to action, and only the features it includes, grouped. Exactly one of the two is ever displayed, so exactly one is read by assistive technology.
@@ -55,8 +57,10 @@ Wrap the comparison in a display `Section` for its title, and set `headingLevel`
 | `captionVisible` | `boolean` | no | `false` | Whether the caption is drawn. `false` keeps it in the table for assistive technology only. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-pricing-comparison`. |
 | `featuredLabel` | `string` | no | `"Most popular"` | The visible label in the featured tier's header. |
+| `featuresLabel` | `string` | no | `"Features"` | The heading, hidden visually, of the table's column of feature names. |
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The heading level of each plan's name in the stacked layout. Pick the level under the section's own title. |
 | `includedLabel` | `string` | no | `"Included"` | The text, hidden visually, of a feature a tier includes. |
+| `loadingStatus` | `string` | no | `"Submitting…"` | Announced while a tier's `formAction` form is being sent. |
 | `notIncludedLabel` | `string` | no | `"Not included"` | The text, hidden visually, of a feature a tier does not include. |
 | `groups` | `(opaque)` | yes | — | The feature groups, in row order. Not expressible in JSON Schema; see the component types for the signature. |
 | `tiers` | `(opaque)` | yes | — | The plans, in column order. With none, nothing is drawn. Not expressible in JSON Schema; see the component types for the signature. |

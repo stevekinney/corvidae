@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * One setting on the General page, drawn as a Cinder `SettingRow`: the label from the shared
-   * formatter with the raw key beside it, the Bureau's description, the control the schema shape
+   * formatter (its raw key is never drawn), the Bureau's description, the control the schema shape
    * calls for (`settings-controls.ts`), and the row's own save status. The setting saves when the
    * person leaves its field: a switch or a select as soon as it changes, any other control when
    * focus leaves it (`settings-autosave.svelte.ts`). An object is edited through a `SchemaForm`
@@ -29,7 +29,6 @@
   import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
   import { getAgentCatalog, isAvailableModel } from '~/src/lib/agent-definitions.ts';
   import type { SchemaNode, SettingKeyState } from '~/src/lib/bureau-settings.ts';
-  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { modelDisplayName } from './models/format-model.ts';
   import {
@@ -302,7 +301,6 @@
     {id}
     {label}
     {labelAsCaption}
-    {...phoneViewport.current ? {} : { identifier: name }}
     {description}
     {...descriptionAction === undefined ? {} : { descriptionAction }}
     {...status === undefined ? {} : { status }}

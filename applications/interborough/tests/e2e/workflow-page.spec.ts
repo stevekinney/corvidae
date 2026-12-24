@@ -320,7 +320,10 @@ test.describe('the "⋯" menu', () => {
     await page.goto(`/workflows/${id}`);
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     await choose(page, WORKFLOW_COPY.page.menu.delete);
-    const dialog = page.getByRole('dialog', { name: WORKFLOW_COPY.deleteDialog.title(id) });
+    // A file with no title is named in words, and the dialog names the file it removes.
+    const dialog = page.getByRole('dialog', {
+      name: WORKFLOW_COPY.deleteDialog.title('E2e page delete'),
+    });
     await expect(dialog).toContainText(`${id}.json`);
     await checkA11y('the delete dialog');
     await dialog.getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm }).click();
@@ -474,16 +477,33 @@ test.describe('the History tab', () => {
     const current = versions.nth(0);
     const initial = versions.nth(1);
     const copy = WORKFLOW_COPY.revisions;
-    await expect(current.getByTestId('workflow-revision-title')).toContainText(
-      `Version 1.1.0, ${copy.current}`,
-    );
+    await expect(current.getByTestId('workflow-revision-title')).toHaveText('Version 1.1.0');
+    await expect(current).toContainText(copy.current);
     await expect(current.getByTestId('workflow-revision-verdict')).toContainText(copy.incompatible);
-    await expect(current).toContainText(copy.noRunsOnVersion);
-    await expect(initial.getByTestId('workflow-revision-title')).toContainText(
-      `Version 1.0.0, ${copy.older}`,
-    );
+    // Nothing has run the newer version, and it does not say so.
+    await expect(current).not.toContainText(/\d+ runs?\b/);
+    await expect(initial.getByTestId('workflow-revision-title')).toHaveText('Version 1.0.0');
+    await expect(initial).not.toContainText(copy.current);
     await expect(initial.getByTestId('workflow-revision-verdict')).toContainText(copy.noComparison);
     await expect(initial).toContainText(copy.runsOnVersion(1));
+
+    // "Current" stands beside the version, or under it where it would cut the version's number.
+    const badge = current.locator('.cinder-badge');
+    const shownMarks = current.getByText(copy.current, { exact: true }).filter({ visible: true });
+    const title = current.getByTestId('workflow-revision-title').locator('..');
+    for (const [width, beside] of [
+      [1280, true],
+      [375, true],
+      [320, false],
+    ] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await expect(badge).toBeVisible({ visible: beside });
+      await expect(shownMarks).toHaveCount(1);
+      expect(
+        await title.evaluate((element) => element.scrollWidth <= element.clientWidth),
+        `the version is whole at ${width}px`,
+      ).toBe(true);
+    }
 
     await expect
       .poll(async () => {
@@ -496,7 +516,7 @@ test.describe('the History tab', () => {
 });
 
 test.describe('the header', () => {
-  test('says what starts the workflow, the agent it runs as, and its file on the lines under the title', async ({
+  test('says what starts the workflow and when it last ran on the lines under the title', async ({
     page,
     request,
   }) => {
@@ -515,11 +535,9 @@ test.describe('the header', () => {
     const starts = root.getByTestId('workflow-line-starts');
     await expect(starts).toContainText(WORKFLOW_COPY.page.header.startsOnSignal.before);
     await expect(starts.locator('code')).toHaveText('e2e-page-header-go');
-    await expect(starts).toContainText(WORKFLOW_COPY.page.header.startYourself);
-    // Nothing has run it, and the file is named once, on the second line.
+    // Nothing has run it, and the file is named on the Code tab alone.
     const last = root.getByTestId('workflow-line-last-run');
-    await expect(last).toContainText(WORKFLOW_COPY.page.header.neverRun);
-    await expect(last.locator('code')).toHaveText(`${id}.json`);
+    await expect(last).toHaveText(WORKFLOW_COPY.page.header.neverRun);
     // The Runs tab carries its count after the label once it is known.
     await expect(root.getByRole('tab', { name: /^Runs( 0)?$/ })).toBeVisible();
   });
@@ -549,7 +567,7 @@ test.describe('a file that cannot load', () => {
     await page.goto(`/workflows/${id}`);
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = detail(page);
-    await expect(root.getByRole('heading', { level: 1 })).toHaveText(id);
+    await expect(root.getByRole('heading', { level: 1 })).toHaveText('E2e page comma');
     await expect(root.getByTestId('workflow-state')).toContainText('Can’t load');
     await expect(root.getByTestId('workflow-problem')).toContainText(
       WORKFLOW_COPY.page.problem.located(`${id}.json`, 3, WORKFLOW_COPY.page.problem.expectedComma),

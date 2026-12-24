@@ -701,9 +701,8 @@ export const AGENT_PAGE_COPY = {
         : count === 1
           ? '1 chat started by you'
           : `${count} chats started by you`,
-    /** The status word, then the chat count: "Waiting on you, 3 chats started by you". */
-    status: (state: string, chats: string): string => `${state}, ${chats}`,
-    needsProvider: 'Can’t answer until a provider is connected,',
+    /** Before the link that fixes it. */
+    needsProvider: 'Needs a model provider.',
     connectProvider: 'Connect a provider',
     /**
      * The line on a copy whose source has changed since the copy was made: "Copied from Triager at
