@@ -123,6 +123,29 @@
     <UpgradePrompt {...offer} {formAction} />
   </section>
 
+  <section data-state="comparison-pending-long">
+    <h2 class="cinder-sr-only">Comparison with a long label being sent</h2>
+    <PricingComparison
+      caption="Plans while a long label is sent"
+      tiers={tiers('Team', `Choose ${long}`)}
+      {groups}
+    />
+  </section>
+
+  <section data-state="summary-pending-long">
+    <h2 class="cinder-sr-only">Plan with a long label being managed</h2>
+    <PlanSummary
+      plan={{ ...plan, status: 'active' }}
+      manageAction={{ action: '/billing' }}
+      manageLabel={`Manage ${long}`}
+    />
+  </section>
+
+  <section data-state="prompt-pending-long">
+    <h2 class="cinder-sr-only">Prompt with a long label being sent</h2>
+    <UpgradePrompt {...offer} callToActionLabel={`Upgrade to ${long}`} {formAction} />
+  </section>
+
   <section data-state="card-grid">
     <h2 class="cinder-sr-only">Three cards in a grid</h2>
     <Grid minItemWidth="16rem">

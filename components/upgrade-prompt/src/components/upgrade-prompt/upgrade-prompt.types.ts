@@ -40,7 +40,7 @@ export type UpgradePromptProps = SharedHtmlAttributes &
     reason: string;
     /** The name of the plan that opens the feature. */
     planName: string;
-    /** That plan's price as text, such as "$29 / month". It is shown as given. */
+    /** That plan's price as text, such as "$29 / month". It is shown as given, with a period after a slash set small and muted. */
     price: string;
     /**
      * The level of the title's heading.
@@ -77,7 +77,7 @@ export interface UpgradePromptSchemaProps {
   reason: string;
   /** The name of the plan that opens the feature. */
   planName: string;
-  /** That plan's price as text. It is shown as given. */
+  /** That plan's price as text. It is shown as given, with a period after a slash set small and muted. */
   price: string;
   /** Where the upgrade link goes. Pass exactly one of `href` and `formAction`. */
   href?: string;

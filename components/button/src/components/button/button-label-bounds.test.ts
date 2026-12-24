@@ -39,10 +39,25 @@ describe('a long Button label is bounded by its container', () => {
     expect(label.get('min-inline-size')).toBe('0');
   });
 
-  test('a loading button keeps its words on one line inside the pinned width', () => {
-    expect(declarationsFor(css, '.cinder-button[data-cinder-loading]').get('white-space')).toBe(
-      'nowrap',
+  test('a loading button lets a wrapped label stay wrapped instead of spilling out', () => {
+    expect(declarationsFor(css, '.cinder-button[data-cinder-loading]').has('white-space')).toBe(
+      false,
     );
+  });
+
+  test('a loading button with its words as children keeps them on one line', () => {
+    // Children text has no label box for the no-shrink rule to hold, so the spinner would
+    // otherwise take its room and wrap a short label such as "Manage plan".
+    expect(
+      declarationsFor(
+        css,
+        '.cinder-button[data-cinder-loading]:not(:has(> .cinder-button__label))',
+      ).get('white-space'),
+    ).toBe('nowrap');
+  });
+
+  test('a wrapped label is centred whether the button is a link or a form button', () => {
+    expect(declarationsFor(css, '.cinder-button').get('text-align')).toBe('center');
   });
 
   test('the icons and the shortcut hint keep their room while the label gives it up', () => {

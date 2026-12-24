@@ -28,6 +28,9 @@ const STATES = [
   'summary-none-form',
   'summary-pending',
   'prompt-pending',
+  'comparison-pending-long',
+  'summary-pending-long',
+  'prompt-pending-long',
   'card-grid',
   'comparison-uneven',
   'long-names',
@@ -175,15 +178,43 @@ for (const theme of THEMES) {
       await expect(other).toHaveAttribute('aria-disabled', 'true');
       await expect(other).not.toHaveAttribute('aria-busy', 'true');
 
+      const long = 'Enterprise collaboration with unlimited everything, annually';
+      for (const [state, name, path] of [
+        ['comparison-pending-long', `Choose ${long}`, '/checkout'],
+        ['summary-pending-long', `Manage ${long}`, '/billing'],
+        ['prompt-pending-long', `Upgrade to ${long}`, '/checkout'],
+      ] as const) {
+        await pressAndKeepPending(page, state, name, path);
+        // A wrapped label stays wrapped inside the button while the form is sent.
+        const label = page
+          .locator(`[data-state="${state}"]`)
+          .getByRole('button', { name })
+          .locator('.cinder-button__label');
+        const overflow = await label.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+      }
+
       for (const state of STATES) {
         const region = page.locator(`[data-state="${state}"]`);
         await expect(region).toBeVisible();
+        // A region taller than the window would be captured scrolled, with the table's sticky
+        // header drawn over its rows.
+        const box = await region.boundingBox();
+        await resizeAndSettle(page, {
+          width,
+          height: Math.max(900, Math.ceil(box?.height ?? 0) + 100),
+        });
+        // No button is captured in its hover colour.
+        await page.mouse.move(0, 0);
         await testInfo.attach(`${state}-${width}-${theme}`, {
           body: await region.screenshot(),
           contentType: 'image/png',
         });
       }
 
+      await resizeAndSettle(page, { width, height: 900 });
       expect(await clipped(page)).toEqual([]);
       await expectAlignedPlans(page, width);
 

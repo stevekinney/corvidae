@@ -9,7 +9,7 @@ export type PlanStatus = 'active' | 'ending' | 'payment-problem' | 'processing' 
 export type PlanSummaryPlan = {
   /** The plan's name, such as "Pro". It is the summary's heading. */
   name: string;
-  /** The price as text, such as "$29 / month". It is shown as given. */
+  /** The price as text, such as "$29 / month". It is shown as given, with a period after a slash set small and muted. */
   price: string;
   /** Where the plan stands. */
   status: PlanStatus;

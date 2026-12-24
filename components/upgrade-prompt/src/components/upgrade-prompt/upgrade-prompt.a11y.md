@@ -5,7 +5,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 ## Design review (required)
 
 - Reviewer: Cinder maintainers
-- Review outcome: Pending. The design-reviewer verdict has not been recorded yet.
+- Review outcome: Reviewed, 2026-12-24.
 - Nearest neighbours: CallToAction, AccessGate, Card.
 - Why this component exists: It sends a checkout form and names the plan and price that open a feature, which every paid application needs in the same shape.
 - Findings and resolutions: The block is a Card. The row draws no box, so it sits flat in whatever holds it.

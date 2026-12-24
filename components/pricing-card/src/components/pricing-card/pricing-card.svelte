@@ -125,8 +125,9 @@
       <p class="cinder-pricing-card__description">{description}</p>
     {/if}
     <p class="cinder-pricing-card__price">
-      {priceParts.amount}{#if priceParts.unit}<span class="cinder-pricing-card__period"
-          >{priceParts.unit}</span
+      {priceParts.amount}{#if priceParts.unit}<span
+          class="cinder-pricing-card__period"
+          data-cinder-separate={period ? '' : undefined}>{priceParts.unit}</span
         >{/if}
     </p>
   </div>

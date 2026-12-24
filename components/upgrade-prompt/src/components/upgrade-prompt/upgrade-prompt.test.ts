@@ -31,8 +31,8 @@ describe.each(['block', 'row'] as const)('UpgradePrompt %s layout', (layout) => 
     expect(screen.getByText(BASE.reason)).toBeDefined();
     expect(screen.getByText('Pro')).toBeDefined();
     const price = container.querySelector('.cinder-upgrade-prompt__price')!;
-    expect(price.textContent).toBe('$29/month');
-    expect(price.querySelector('.cinder-upgrade-prompt__period')?.textContent).toBe('/month');
+    expect(price.textContent).toBe('$29 / month');
+    expect(price.querySelector('.cinder-upgrade-prompt__period')?.textContent).toBe(' / month');
     expect(
       container.querySelector('.cinder-upgrade-prompt')?.getAttribute('data-cinder-layout'),
     ).toBe(layout);

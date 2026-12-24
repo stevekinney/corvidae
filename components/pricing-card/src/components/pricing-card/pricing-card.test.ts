@@ -347,15 +347,24 @@ describe('PricingCard CSS contract', () => {
   });
 
   test.each([
-    ['$9/mo', '$9', '/mo'],
-    ['$9 / month', '$9', '/month'],
-    ['29 € / par mois', '29 €', '/par mois'],
-  ])('splits %s and keeps the spaces inside the period', (price, amount, unit) => {
+    ['$9/mo', '/mo'],
+    ['$9 / month', ' / month'],
+    ['29 € / par mois', ' / par mois'],
+  ])('styles the period of %s and keeps the text as written', (price, unit) => {
     const { container } = render(PricingCard, { props: { ...BASE_PROPS, price } });
-    expect(container.querySelector('.cinder-pricing-card__period')?.textContent).toBe(unit);
-    expect(container.querySelector('.cinder-pricing-card__price')?.textContent).toBe(
-      `${amount}${unit}`,
-    );
+    const period = container.querySelector('.cinder-pricing-card__period');
+    expect(period?.textContent).toBe(unit);
+    expect(container.querySelector('.cinder-pricing-card__price')?.textContent).toBe(price);
+    // The application's own spacing stands, so no margin is added to it.
+    expect(period?.hasAttribute('data-cinder-separate')).toBe(false);
+  });
+
+  test('a period given apart from the price is set off from it', () => {
+    const { container } = render(PricingCard, {
+      props: { ...BASE_PROPS, price: '$15', period: '/month' },
+    });
+    const period = container.querySelector('.cinder-pricing-card__period');
+    expect(period?.hasAttribute('data-cinder-separate')).toBe(true);
   });
 
   test('featured shows the default badge, marks the root and makes the CTA primary', () => {

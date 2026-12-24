@@ -70,7 +70,6 @@
   }
 
   .cinder-upgrade-prompt__period {
-    margin-inline-start: var(--cinder-space-1);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);

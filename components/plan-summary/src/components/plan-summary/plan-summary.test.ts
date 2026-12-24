@@ -30,8 +30,8 @@ describe('PlanSummary with a plan', () => {
     const { container } = render(PlanSummary, { plan: plan('active'), headingLevel: 2 });
     expect(screen.getByRole('heading', { level: 2, name: 'Team' })).toBeDefined();
     const price = container.querySelector('.cinder-plan-summary__price')!;
-    expect(price.textContent).toBe('$29/month');
-    expect(price.querySelector('.cinder-plan-summary__period')?.textContent).toBe('/month');
+    expect(price.textContent).toBe('$29 / month');
+    expect(price.querySelector('.cinder-plan-summary__period')?.textContent).toBe(' / month');
     expect(screen.getAllByRole('listitem').map((item) => item.textContent?.trim())).toEqual([
       'Ten seats',
       'Audit log',

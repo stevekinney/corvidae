@@ -87,8 +87,11 @@
     line-height: 1;
   }
 
-  .cinder-pricing-card__period {
+  .cinder-pricing-card__period[data-cinder-separate] {
     margin-inline-start: var(--cinder-space-1);
+  }
+
+  .cinder-pricing-card__period {
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);
     color: var(--cinder-text-muted);
@@ -204,15 +207,6 @@
   .cinder-pricing-card__footer {
     padding: var(--cinder-space-3) var(--cinder-space-4) var(--cinder-space-4);
     border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
-  }
-
-  /* A long call-to-action label wraps inside the button, whose label is nowrap by default, instead
-     of running outside the pill. */
-  .cinder-pricing-card__footer .cinder-button {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    white-space: normal;
-    text-align: center;
   }
 
   /* ----------------------------------------
