@@ -1,19 +1,19 @@
 {
   "issue": "COR-3574",
   "branch": "steve/cor-3574-markdown-field",
-  "checkedAt": "a4c44a4f0ad3eac8fc0f0788f673ce3728c1e011",
+  "checkedAt": "ce4fcaafe8765e73fb9093c53fe172fb7876978c",
   "briefVersion": "5ea0a724c4f9",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "bun scripts/bun-test.ts scripts/svelte-compile-warnings.test.ts exit 0 on Svelte 5.61.1 and 5.63.0; verify-cinder-release.ts compiled the packed Editor on both with no warnings"
+      "evidence": "bun scripts/bun-test.ts scripts/svelte-compile-warnings.slow.test.ts exit 0 on Svelte 5.61.1 and 5.63.0; verify-cinder-release.ts compiled the packed Editor on both with no warnings"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "scripts/svelte-compile-warnings.test.ts: exit 1 on unchanged source (444 pass, 4 fail), exit 0 on the branch"
+      "evidence": "scripts/svelte-compile-warnings.slow.test.ts (root isolated lane): exit 1 on unchanged source (444 pass, 4 fail), exit 0 on the branch"
     },
     {
       "id": "AC3",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "not-met",
-      "evidence": "Owned by the launcher; blocked by the release verifier failure above"
+      "evidence": "Owned by the launcher. verify-cinder-release.ts editor now passes on a packed tarball (exit 0)"
     }
   ]
 }
