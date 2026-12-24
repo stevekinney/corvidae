@@ -45,8 +45,9 @@ export type MarkdownFieldProps = Omit<
   /** The toolbar's accessible name. Defaults to `"Formatting toolbar"`. */
   toolbarLabel?: string | undefined;
   /**
-   * Show a note in place of each remote image instead of requesting it, as the Markdown renderer's
-   * `suppressRemoteImages` does. The value keeps the image. Defaults to `false`.
+   * Hold back the images the Markdown renderer's `suppressRemoteImages` holds back, so none is
+   * requested. In place of each, the field shows a note: "Remote image blocked" and the image's
+   * alternative text. The value keeps the image. Defaults to `false`.
    */
   suppressRemoteImages?: boolean | undefined;
   /** Extra class names merged with `.cinder-markdown-field`. */

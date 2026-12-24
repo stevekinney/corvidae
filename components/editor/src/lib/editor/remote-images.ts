@@ -24,8 +24,8 @@ function createImageNodeView(suppresses: () => boolean): NodeViewConstructor {
       const alternativeText = String(node.attrs['alt'] ?? '');
       note.textContent =
         alternativeText === ''
-          ? 'Remote image not loaded'
-          : `Remote image not loaded: ${alternativeText}`;
+          ? 'Remote image blocked'
+          : `Remote image blocked: ${alternativeText}`;
       return { dom: note };
     }
     const toDOM = node.type.spec.toDOM;

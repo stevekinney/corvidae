@@ -672,7 +672,7 @@ test('requests no remote image, however it arrives, and keeps it in the value', 
   const { page, requested } = await openOptions(componentPage);
   await sendImages(page);
   await expect(page.locator('#held .markdown-editor-held-image')).toHaveText(
-    'Remote image not loaded: Later',
+    'Remote image blocked: Later',
   );
   for (const name of [...ARRIVING, 'typed']) {
     await expect(page.getByTestId('received-value')).toContainText(

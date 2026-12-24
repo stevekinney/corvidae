@@ -89,7 +89,7 @@ describe('MarkdownField suppressRemoteImages', () => {
 
   test('holds back an image already in the value, and keeps it in the Markdown', async () => {
     const field = await mount({ initialValue: SOURCE, suppressRemoteImages: true });
-    expect(held(field.surface())).toEqual(['Remote image not loaded: A cat']);
+    expect(held(field.surface())).toEqual(['Remote image blocked: A cat']);
     await field.press('a');
     await fireEvent.click(field.getByRole('button', { name: /^Bold/ }));
     await waitUntil(() => field.component.getValue().includes('**'), { message: 'the edit lands' });
@@ -101,7 +101,7 @@ describe('MarkdownField suppressRemoteImages', () => {
     const field = await mount({ initialValue: '', suppressRemoteImages: true });
     field.component.setValue('![](//images.example/protocol-relative.png)');
     await waitUntil(() => held(field.surface()).length === 1, { message: 'the value renders' });
-    expect(held(field.surface())).toEqual(['Remote image not loaded']);
+    expect(held(field.surface())).toEqual(['Remote image blocked']);
     expect(requested).toEqual([]);
   });
 
