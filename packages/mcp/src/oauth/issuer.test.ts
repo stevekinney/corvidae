@@ -278,6 +278,13 @@ describe('hosted OAuth issuer', () => {
           decision,
         }),
       });
+    // Without a second look there is no approval, and the consent form is still good afterwards.
+    session = { ...session, stillSignedIn: undefined as never };
+    const noSecondLook = await submit('approve');
+    expect(noSecondLook.status).not.toBe(302);
+    expect(await storedValues(storage, 'oauth:grant:')).toHaveLength(0);
+    expect(await storedValues(storage, 'oauth:code:')).toHaveLength(0);
+    session = { ...session, stillSignedIn };
     const csrfFailure = await submit('approve', 'wrong');
     expect(csrfFailure.status).toBe(400);
     session = { ...session, binding: 'other' };
