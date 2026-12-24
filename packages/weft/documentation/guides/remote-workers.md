@@ -47,7 +47,7 @@ A server that restarts, or hears nothing for the length of the session lease, no
 Running activities carry on, and each result is sent to the new session:
 
 - It is applied once if the server still holds that attempt's lease.
-- It is refused and dropped if the lease has lapsed or another worker holds the task. The new session cannot renew an attempt claimed by the old one, so an activity has at most one visibility timeout to finish after the loss. The server then offers the task again, or fails the workflow's activity if that was its last attempt.
+- It is refused and dropped if the lease has lapsed or another worker holds the task. The new session cannot renew an attempt claimed by the old one, so an activity has at most one visibility timeout to finish after the loss. The server then offers the task again. A task dispatched with a retry policy fails its activity instead once that policy's attempts are spent.
 - A cancellation requested after the loss does not reach an activity that was already running.
 
 `disconnect()` and `stop()` wait for running activities, not for acknowledgements: the server can apply a result before the worker hears that it has. To leave with nothing outstanding, wait for `unacknowledgedResultCount` to reach `0` first.
