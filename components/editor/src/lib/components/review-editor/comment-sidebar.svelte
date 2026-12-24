@@ -413,10 +413,10 @@
       <!-- Diff comments (COR-512 / DR-7): a third group in this same list, distinguished from
            the document threads above by `data-anchor-kind="diff"` and their own side/file badge. -->
       {#each diffComments as comment (comment.id)}
-        {@const status = diffReviewState
-          ? classifyDiffReviewAnchorStatus(diffReviewState, comment)
-          : 'removed'}
-        {@const capturedDetailId = `${id}-diff-comment-detail-${comment.id}`}
+        {const status = $derived(
+          diffReviewState ? classifyDiffReviewAnchorStatus(diffReviewState, comment) : 'removed',
+        )}
+        {const capturedDetailId = $derived(`${id}-diff-comment-detail-${comment.id}`)}
         <div class="thread-row" role="listitem" data-anchor-kind="diff" data-diff-status={status}>
           <button
             type="button"
