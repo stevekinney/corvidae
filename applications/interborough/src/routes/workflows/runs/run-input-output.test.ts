@@ -139,7 +139,7 @@ describe('a workflow’s input and output', () => {
     if (alert === null) throw new Error('Expected the run failure alert');
     // The sentence is the Bureau's (COR-2533), never the browser's own per category.
     await findByText('The step "fetch" failed because it ran past its deadline.');
-    expect(alert.textContent).toContain('timeout');
+    expect(alert.textContent).toContain('Ran out of time');
     expect(alert.textContent).toContain('the activity took too long');
     expect(alert.textContent).not.toContain('{');
     expect(alert.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
