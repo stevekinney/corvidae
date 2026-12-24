@@ -39,6 +39,10 @@ test('runs the scenario and archives what it made, and nothing else', async () =
   const { standIn, calls, fetch } = account();
   const stripe = clientFor(standIn.fetch);
   const other = await stripe.products.create({ name: 'Other test data' });
+  // The test account already has a default portal configuration, which must stay as it is.
+  await stripe.billingPortal.configurations.create({
+    features: { invoice_history: { enabled: true } },
+  });
   const lines: string[] = [];
   const code = await runSandbox({
     environment: { STRIPE_SECRET_KEY: SECRET_KEY },
@@ -48,6 +52,7 @@ test('runs the scenario and archives what it made, and nothing else', async () =
   expect(lines.filter((line) => line.startsWith('failed') || line.includes('cleanup'))).toEqual([]);
   expect(code).toBe(0);
   expect(lines.join('\n')).toContain('the subscription is still on the old price');
+  expect(lines.join('\n')).toContain('the retired product sells again');
   expect(lines.join('\n')).not.toContain(SECRET_KEY);
   expect(calls).toContain('DELETE /v1/subscriptions/sub_1');
   expect(calls).toContain('DELETE /v1/customers/cus_1');
@@ -56,7 +61,9 @@ test('runs the scenario and archives what it made, and nothing else', async () =
     other.name,
   ]);
   expect(state.prices.filter(({ active }) => active)).toEqual([]);
-  expect(state.portals.filter(({ active }) => active)).toEqual([]);
+  expect(state.portals.filter(({ active }) => active).map(({ isDefault }) => isDefault)).toEqual([
+    true,
+  ]);
 });
 
 test.each([

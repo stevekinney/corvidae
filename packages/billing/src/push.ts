@@ -7,7 +7,8 @@
  * search lags behind its writes.
  *
  * Writes go in one order: products, prices (which move lookup keys), the portal configuration, and
- * only then archives, so the portal never offers an archived price.
+ * only then archives, so the portal never offers an archived price. A retired product is archived
+ * before its prices, because Stripe refuses to archive the default price of an active product.
  */
 
 import type Stripe from 'stripe';
@@ -28,7 +29,14 @@ export class PushRefusedError extends Error {
 export type Change =
   | { kind: 'create-product'; product: string }
   | { kind: 'update-product'; product: string; id: string; differences: string[] }
-  | { kind: 'create-price'; product: string; price: string; replaces: number | undefined }
+  | {
+      kind: 'create-price';
+      product: string;
+      price: string;
+      replaces: number | undefined;
+      /** Whether this application's own price holds the lookup key, to be taken from it. */
+      transfer: boolean;
+    }
   | { kind: 'create-portal' }
   | { kind: 'update-portal'; id: string }
   | { kind: 'set-default-price'; product: string; id: string; price: string }
@@ -251,7 +259,9 @@ export async function planPush(stripe: Stripe, catalog: Catalog): Promise<PushPl
   const desiredKeys = Object.keys(catalog.products)
     .filter((name) => !productNamed(catalog, name).retired)
     .flatMap((name) => pricesOf(catalog, name).map(([price]) => `${application}.${name}.${price}`));
-  for (const holder of await lookupKeyHolders(stripe, desiredKeys)) {
+  const holders = await lookupKeyHolders(stripe, desiredKeys);
+  const heldKeys = new Set(holders.map((holder) => holder.lookup_key));
+  for (const holder of holders) {
     if (!owns(application, holder)) {
       refusals.push(
         `Price ${holder.id} holds the lookup key "${holder.lookup_key}" without this ` +
@@ -318,19 +328,22 @@ export async function planPush(stripe: Stripe, catalog: Catalog): Promise<PushPl
             product: name,
             price: priceName,
             replaces: holder?.unit_amount ?? undefined,
+            // Never asked for otherwise: Stripe would take the key from whoever got it since.
+            transfer: heldKeys.has(lookupKey),
           });
         }
       }
     }
 
-    // Stripe keeps a product's default price active and has no way to clear the default, only to
-    // move it. A product still sold moves it to a current price; a retired one keeps that one
-    // price, which nobody can buy from an archived product.
+    // Stripe cannot clear a product's default price, only move it. A product still sold moves it
+    // off a price that is archived, or about to be: one sold again still points at an old one.
     const defaultPrice = idOf(product?.default_price);
-    const archived = active.filter(
-      (price) => !kept.has(price.id) && !(definition.retired && price.id === defaultPrice),
-    );
-    if (product !== undefined && archived.some((price) => price.id === defaultPrice)) {
+    const archived = active.filter((price) => !kept.has(price.id));
+    if (
+      product !== undefined &&
+      !definition.retired &&
+      prices.some((price) => price.id === defaultPrice && !kept.has(price.id))
+    ) {
       defaults.push({
         kind: 'set-default-price',
         product: name,
@@ -367,8 +380,8 @@ export async function planPush(stripe: Stripe, catalog: Catalog): Promise<PushPl
       ...priceCreates,
       ...portalChanges,
       ...defaults,
-      ...priceArchives,
       ...productArchives,
+      ...priceArchives,
     ],
     products,
     prices: current,
@@ -422,8 +435,19 @@ function portalFeatures(offer: ReadonlyMap<string, string[]>) {
   } satisfies Stripe.BillingPortal.ConfigurationCreateParams['features'];
 }
 
+/** What the writes of a push left behind. */
+export interface PushResult {
+  /** The portal configuration it wrote, when that one is the account's default. */
+  readonly defaultPortal: string | undefined;
+}
+
 /** Makes the writes of a plan, in order. It never touches a subscription. */
-export async function applyPush(stripe: Stripe, plan: PushPlan): Promise<void> {
+export async function applyPush(stripe: Stripe, plan: PushPlan): Promise<PushResult> {
+  let defaultPortal: string | undefined;
+  // Stripe decides which configuration is the default; a push never asks to be it.
+  const noteDefault = (portal: Portal) => {
+    if (portal.is_default) defaultPortal = portal.id;
+  };
   const { catalog } = plan;
   const { application, currency } = catalog;
   const products = new Map(plan.products);
@@ -465,23 +489,27 @@ export async function applyPush(stripe: Stripe, plan: PushPlan): Promise<void> {
             ? {}
             : { recurring: { interval: price.interval === 'monthly' ? 'month' : 'year' } }),
           lookup_key: `${application}.${change.product}.${change.price}`,
-          transfer_lookup_key: true,
+          ...(change.transfer ? { transfer_lookup_key: true } : {}),
           metadata: { application, product: change.product },
         });
         prices.set(`${change.product}.${change.price}`, created.id);
         break;
       }
       case 'create-portal':
-        await stripe.billingPortal.configurations.create({
-          features: portalFeatures(offer()),
-          metadata: { application },
-        });
+        noteDefault(
+          await stripe.billingPortal.configurations.create({
+            features: portalFeatures(offer()),
+            metadata: { application },
+          }),
+        );
         break;
       case 'update-portal':
-        await stripe.billingPortal.configurations.update(change.id, {
-          active: true,
-          features: portalFeatures(offer()),
-        });
+        noteDefault(
+          await stripe.billingPortal.configurations.update(change.id, {
+            active: true,
+            features: portalFeatures(offer()),
+          }),
+        );
         break;
       case 'set-default-price':
         await stripe.products.update(change.id, {
@@ -496,4 +524,5 @@ export async function applyPush(stripe: Stripe, plan: PushPlan): Promise<void> {
         break;
     }
   }
+  return { defaultPortal };
 }

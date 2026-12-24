@@ -34,6 +34,8 @@ interface RunOptions {
   isTerminal?: boolean;
   answer?: boolean;
   fetch?: NonNullable<CommandHost['fetch']>;
+  /** What happens to the account while the person reads the plan. */
+  meanwhile?: () => Promise<unknown>;
 }
 
 async function run(
@@ -44,6 +46,7 @@ async function run(
     isTerminal = false,
     answer = false,
     fetch = standIn.fetch,
+    meanwhile,
   }: RunOptions = {},
 ): Promise<Run> {
   const lines: string[] = [];
@@ -53,6 +56,7 @@ async function run(
     isTerminal,
     confirm: async (question) => {
       asked.push(question);
+      await meanwhile?.();
       return answer;
     },
     write: (line) => void lines.push(line),
@@ -94,6 +98,37 @@ describe('billing push', () => {
     const again = await run(push$, { standIn, isTerminal: true });
     expect([again.code, again.asked]).toEqual([0, []]);
     expect(again.output).toContain('Nothing to change');
+  });
+
+  test('writes nothing when the plan changed while the person was reading it', async () => {
+    const standIn = createStripeStandIn();
+    let written = 0;
+    const result = await run(push$, {
+      standIn,
+      isTerminal: true,
+      answer: true,
+      // Someone else applies the same catalog first.
+      meanwhile: async () => {
+        await push(clientFor(standIn.fetch), before);
+        written = writes(standIn);
+      },
+    });
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('changed since the plan was shown');
+    expect(writes(standIn)).toBe(written);
+  });
+
+  test('says so when its portal configuration is the default, and not otherwise', async () => {
+    const line = 'portal sessions that name no configuration use it';
+    const fresh = await run([...push$, '--yes']);
+    expect(fresh.output).toContain(line);
+
+    const standIn = createStripeStandIn();
+    await clientFor(standIn.fetch).billingPortal.configurations.create({
+      features: { invoice_history: { enabled: true } },
+    });
+    const second = await run([...push$, '--yes'], { standIn });
+    expect([second.code, second.output.includes(line)]).toEqual([0, false]);
   });
 
   test('shows archived prices and a retirement', async () => {

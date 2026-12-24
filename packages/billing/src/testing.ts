@@ -3,8 +3,8 @@
  * runs in Bun and in workerd.
  *
  * It covers products, prices, lookup keys, customer portal configurations, idempotency keys and
- * Stripe's errors for them. It refuses a path or a parameter it does not cover, so a test cannot
- * pass on behaviour it only appears to have.
+ * Stripe's errors for them. It refuses a path, a parameter or a value it does not model, at any
+ * depth, so a test cannot pass on behaviour it only appears to have.
  *
  * ```typescript
  * import { createStripeStandIn } from '@lostgradient/billing/testing';
@@ -17,6 +17,22 @@
  * await stripe.products.create({ name: 'Pro' });
  * ```
  */
+
+import {
+  boolean,
+  decode,
+  integer,
+  list,
+  matching,
+  metadata,
+  object,
+  oneOf,
+  read,
+  StripeFailure,
+  text,
+  type Parameters_,
+  type Reader,
+} from './testing-parameters.ts';
 
 /** One request the stand-in received. */
 export interface StandInRequest {
@@ -41,8 +57,6 @@ export interface StripeStandInOptions {
   /** Accept only this key. Any secret or restricted key is accepted without it. */
   readonly secretKey?: string;
 }
-
-type Parameters_ = Record<string, unknown>;
 
 interface Product {
   id: string;
@@ -90,60 +104,52 @@ interface Portal {
   };
 }
 
-class StripeFailure extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-    readonly code?: string,
-    readonly type = 'invalid_request_error',
-  ) {
-    super(message);
-  }
-}
+const PRODUCT = { name: text, tax_code: text, active: boolean, metadata };
+const PRICE_CHANGE = { active: boolean, metadata, lookup_key: text, transfer_lookup_key: boolean };
+const PRICE = {
+  product: text,
+  currency: matching(/^[a-z]{3}$/),
+  unit_amount: integer(0),
+  recurring: object({ interval: oneOf('day', 'week', 'month', 'year') }),
+  lookup_key: text,
+  transfer_lookup_key: boolean,
+  metadata,
+};
+const OFFERED = 'features.subscription_update.products';
+const enabled = { enabled: boolean };
+const PORTAL: Record<string, Reader> = {
+  features: object({
+    subscription_cancel: object({ ...enabled, mode: oneOf('at_period_end', 'immediately') }),
+    payment_method_update: object(enabled),
+    invoice_history: object(enabled),
+    subscription_update: object({
+      ...enabled,
+      default_allowed_updates: list(oneOf('price', 'quantity', 'promotion_code')),
+      proration_behavior: oneOf('none', 'create_prorations', 'always_invoice'),
+      products: list(object({ product: text, prices: list(text) })),
+    }),
+  }),
+  metadata,
+  expand: list(oneOf(OFFERED)),
+};
+const PAGE = { limit: integer(1, 100), starting_after: text };
+const LISTS = {
+  products: { active: boolean, ...PAGE },
+  prices: { product: text, active: boolean, lookup_keys: list(text, 10), ...PAGE },
+  portals: {
+    active: boolean,
+    is_default: boolean,
+    expand: list(oneOf(`data.${OFFERED}`)),
+    ...PAGE,
+  },
+};
 
 const missing = (kind: string, id: string) =>
   new StripeFailure(`No such ${kind}: '${id}'`, 404, 'resource_missing');
 
-type Tree = Map<string, Tree | string>;
-
-/** `a[b][0]=c` as `{ a: { b: ['c'] } }`. */
-function decode(query: URLSearchParams): Parameters_ {
-  const root: Tree = new Map();
-  for (const [key, value] of query) {
-    const path = key.replaceAll(']', '').split('[');
-    const last = path.pop()!;
-    let node = root;
-    for (const segment of path) {
-      let child = node.get(segment);
-      if (!(child instanceof Map)) node.set(segment, (child = new Map() as Tree));
-      node = child;
-    }
-    node.set(last === '' ? String(node.size) : last, value);
-  }
-  return Object.fromEntries([...root].map(([key, value]) => [key, plain(value)]));
-}
-
-/** A branch whose keys are all numbers is a list. */
-function plain(value: Tree | string): unknown {
-  if (typeof value === 'string') return value;
-  const entries = [...value].map(([key, child]) => [key, plain(child)] as const);
-  if (entries.length > 0 && entries.every(([key]) => /^\d+$/.test(key))) {
-    return entries.toSorted(([a], [b]) => Number(a) - Number(b)).map(([, child]) => child);
-  }
-  return Object.fromEntries(entries);
-}
-
-function only(parameters: Parameters_, allowed: readonly string[]): void {
-  for (const key of Object.keys(parameters)) {
-    if (!allowed.includes(key)) {
-      throw new StripeFailure(`Received unknown parameter: ${key}`, 400, 'parameter_unknown');
-    }
-  }
-}
-
-function text(parameters: Parameters_, key: string): string {
+function required(parameters: Parameters_, key: string): string {
   const value = Object.hasOwn(parameters, key) ? parameters[key] : undefined;
-  if (typeof value !== 'string' || value === '') {
+  if (typeof value !== 'string') {
     throw new StripeFailure(`Missing required param: ${key}.`, 400, 'parameter_missing');
   }
   return value;
@@ -151,8 +157,11 @@ function text(parameters: Parameters_, key: string): string {
 
 const flag = (value: unknown): boolean => value === 'true';
 
-function metadata(current: Record<string, string>, update: unknown): Record<string, string> {
-  return { ...current, ...(update as Record<string, string> | undefined) };
+/** Metadata after an update: an empty value unsets its key, and `''` unsets them all. */
+function merged(current: Record<string, string>, update: unknown): Record<string, string> {
+  if (update === '') return {};
+  const entries = Object.entries({ ...current, ...(update as Record<string, string> | undefined) });
+  return Object.fromEntries(entries.filter(([, value]) => value !== ''));
 }
 
 /** Newest first, one page at a time, as Stripe lists. */
@@ -185,35 +194,33 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   }
 
   function createProduct(parameters: Parameters_): Product {
-    only(parameters, ['name', 'tax_code', 'active', 'metadata']);
     const product: Product = {
       ...next('prod'),
       object: 'product',
-      name: text(parameters, 'name'),
+      name: required(parameters, 'name'),
       active: parameters['active'] !== 'false',
       default_price: null,
       tax_code: (parameters['tax_code'] as string | undefined) ?? null,
-      metadata: metadata({}, parameters['metadata']),
+      metadata: merged({}, parameters['metadata']),
     };
     products.set(product.id, product);
     return product;
   }
 
   function updateProduct(id: string, parameters: Parameters_): Product {
-    only(parameters, ['name', 'tax_code', 'active', 'metadata', 'default_price']);
     const product = found(products, 'product', id);
     // A default price can be moved, never cleared.
     if (parameters['default_price'] !== undefined) {
-      const price = found(prices, 'price', text(parameters, 'default_price'));
+      const price = found(prices, 'price', required(parameters, 'default_price'));
       if (price.product !== id || !price.active) {
         throw new StripeFailure('The default price must be an active price of this product.');
       }
       product.default_price = price.id;
     }
-    if (parameters['name'] !== undefined) product.name = text(parameters, 'name');
-    if (parameters['tax_code'] !== undefined) product.tax_code = text(parameters, 'tax_code');
+    if (parameters['name'] !== undefined) product.name = required(parameters, 'name');
+    if (parameters['tax_code'] !== undefined) product.tax_code = required(parameters, 'tax_code');
     if (parameters['active'] !== undefined) product.active = flag(parameters['active']);
-    product.metadata = metadata(product.metadata, parameters['metadata']);
+    product.metadata = merged(product.metadata, parameters['metadata']);
     return product;
   }
 
@@ -230,32 +237,21 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   }
 
   function createPrice(parameters: Parameters_): Price {
-    only(parameters, [
-      'product',
-      'currency',
-      'unit_amount',
-      'recurring',
-      'lookup_key',
-      'transfer_lookup_key',
-      'metadata',
-    ]);
-    const product = found(products, 'product', text(parameters, 'product'));
-    const amount = Number(text(parameters, 'unit_amount'));
-    if (!Number.isInteger(amount) || amount < 0) {
-      throw new StripeFailure('Invalid integer: unit_amount', 400, 'parameter_invalid_integer');
-    }
+    const product = found(products, 'product', required(parameters, 'product'));
     const recurring = parameters['recurring'] as Parameters_ | undefined;
     const price: Price = {
       ...next('price'),
       object: 'price',
       active: true,
-      currency: text(parameters, 'currency'),
+      currency: required(parameters, 'currency'),
       lookup_key: null,
-      metadata: metadata({}, parameters['metadata']),
+      metadata: merged({}, parameters['metadata']),
       product: product.id,
-      recurring: recurring ? { interval: text(recurring, 'interval'), interval_count: 1 } : null,
+      recurring: recurring
+        ? { interval: required(recurring, 'interval'), interval_count: 1 }
+        : null,
       type: recurring ? 'recurring' : 'one_time',
-      unit_amount: amount,
+      unit_amount: Number(required(parameters, 'unit_amount')),
     };
     const key = parameters['lookup_key'] as string | undefined;
     if (key) takeLookupKey(price, key, flag(parameters['transfer_lookup_key']));
@@ -264,23 +260,21 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   }
 
   function updatePrice(id: string, parameters: Parameters_): Price {
-    only(parameters, ['active', 'metadata', 'lookup_key', 'transfer_lookup_key']);
     const price = found(prices, 'price', id);
     const active = parameters['active'];
-    if (active === 'false' && products.get(price.product)?.default_price === id) {
+    const product = products.get(price.product);
+    if (active === 'false' && product?.active && product.default_price === id) {
       throw new StripeFailure('You cannot archive the default price of its product.');
     }
     const key = parameters['lookup_key'] as string | undefined;
     if (key) takeLookupKey(price, key, flag(parameters['transfer_lookup_key']));
     if (active !== undefined) price.active = flag(active);
-    price.metadata = metadata(price.metadata, parameters['metadata']);
+    price.metadata = merged(price.metadata, parameters['metadata']);
     return price;
   }
 
   function listPrices(parameters: Parameters_) {
-    only(parameters, ['product', 'active', 'lookup_keys', 'limit', 'starting_after']);
     const keys = parameters['lookup_keys'] as string[] | undefined;
-    if (keys && keys.length > 10) throw new StripeFailure('Too many lookup_keys: at most 10.');
     // Only active prices, unless asked for the others.
     const active = parameters['active'] !== 'false';
     return page(
@@ -295,16 +289,21 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   }
 
   function offeredProducts(value: unknown): { product: string; prices: string[] }[] {
-    const entries = (value ?? []) as { product: string; prices: string[] }[];
+    const entries = value as Parameters_[];
     if (entries.length > 10) {
       throw new StripeFailure('subscription_update.products takes up to 10 products.');
     }
-    for (const entry of entries) {
-      found(products, 'product', entry.product);
+    return entries.map((entry) => {
+      const product = required(entry, 'product');
+      found(products, 'product', product);
+      const offered = entry['prices'] as string[] | undefined;
+      if (offered === undefined) {
+        throw new StripeFailure('Missing required param: prices.', 400, 'parameter_missing');
+      }
       const intervals = new Set<string>();
-      for (const id of entry.prices) {
+      for (const id of offered) {
         const price = found(prices, 'price', id);
-        if (price.product !== entry.product || !price.active || !price.recurring) {
+        if (price.product !== product || !price.active || !price.recurring) {
           throw new StripeFailure(`Price ${id} is not an active recurring price of its product.`);
         }
         if (intervals.has(price.recurring.interval)) {
@@ -312,18 +311,12 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
         }
         intervals.add(price.recurring.interval);
       }
-    }
-    return entries;
+      return { product, prices: offered };
+    });
   }
 
   function applyFeatures(portal: Portal, value: unknown): void {
     const features = (value ?? {}) as Record<string, Parameters_>;
-    only(features, [
-      'subscription_cancel',
-      'payment_method_update',
-      'invoice_history',
-      'subscription_update',
-    ]);
     const { subscription_cancel, payment_method_update, invoice_history, subscription_update } =
       features;
     const current = portal.features;
@@ -337,12 +330,6 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     }
     if (invoice_history) current.invoice_history.enabled = flag(invoice_history['enabled']);
     if (!subscription_update) return;
-    only(subscription_update, [
-      'enabled',
-      'default_allowed_updates',
-      'proration_behavior',
-      'products',
-    ]);
     const update = current.subscription_update;
     update.enabled = flag(subscription_update['enabled']);
     update.default_allowed_updates =
@@ -360,14 +347,14 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   }
 
   function writePortal(id: string | undefined, parameters: Parameters_): Portal {
-    only(parameters, ['features', 'metadata', 'expand', ...(id ? ['active'] : [])]);
     const portal: Portal = id
       ? structuredClone(found(portals, 'configuration', id))
       : {
           ...next('bpc'),
           object: 'billing_portal.configuration',
           active: true,
-          is_default: false,
+          // Stripe makes an account's first configuration its default without being asked.
+          is_default: portals.size === 0,
           metadata: {},
           features: {
             subscription_cancel: {
@@ -391,7 +378,7 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     }
     applyFeatures(portal, parameters['features']);
     if (parameters['active'] !== undefined) portal.active = flag(parameters['active']);
-    portal.metadata = metadata(portal.metadata, parameters['metadata']);
+    portal.metadata = merged(portal.metadata, parameters['metadata']);
     portals.set(portal.id, portal);
     return portal;
   }
@@ -403,37 +390,50 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     return copy;
   }
 
-  const OFFERED = 'features.subscription_update.products';
+  function productRoute(post: boolean, id: string | undefined, query: URLSearchParams): unknown {
+    const tree = decode(query);
+    if (post) {
+      if (!id) return createProduct(read(tree, PRODUCT));
+      return updateProduct(id, read(tree, { ...PRODUCT, default_price: text }));
+    }
+    if (id) {
+      read(tree, {});
+      return found(products, 'product', id);
+    }
+    const parameters = read(tree, LISTS.products);
+    const { active } = parameters;
+    return page(
+      [...products.values()].filter(
+        (product) => active === undefined || product.active === flag(active),
+      ),
+      parameters,
+    );
+  }
 
-  function route(method: string, path: string, parameters: Parameters_): unknown {
-    const [, resource, id, extra] =
-      /^\/v1\/(products|prices|billing_portal\/configurations)(?:\/([^/]+))?(\/.*)?$/.exec(path) ??
-      [];
-    const post = method === 'POST';
-    if (resource === undefined || extra !== undefined || (!post && method !== 'GET')) {
-      throw new StripeFailure(`Unrecognized request URL (${method}: ${path}).`, 404);
+  function priceRoute(post: boolean, id: string | undefined, query: URLSearchParams): unknown {
+    const tree = decode(query);
+    if (post) {
+      if (!id) return createPrice(read(tree, PRICE));
+      return updatePrice(id, read(tree, PRICE_CHANGE));
     }
-    if (resource === 'products') {
-      if (post) return id ? updateProduct(id, parameters) : createProduct(parameters);
-      if (id) return found(products, 'product', id);
-      only(parameters, ['active', 'limit', 'starting_after']);
-      const { active } = parameters;
-      return page(
-        [...products.values()].filter(
-          (product) => active === undefined || product.active === flag(active),
-        ),
-        parameters,
-      );
+    if (!id) return listPrices(read(tree, LISTS.prices));
+    read(tree, {});
+    return found(prices, 'price', id);
+  }
+
+  function portalRoute(post: boolean, id: string | undefined, query: URLSearchParams): unknown {
+    const tree = decode(query);
+    if (post) {
+      const parameters = read(tree, id ? { ...PORTAL, active: boolean } : PORTAL);
+      const expand = (parameters['expand'] as string[] | undefined) ?? [];
+      return shown(writePortal(id, parameters), expand.includes(OFFERED));
     }
-    if (resource === 'prices') {
-      if (post) return id ? updatePrice(id, parameters) : createPrice(parameters);
-      return id ? found(prices, 'price', id) : listPrices(parameters);
+    if (id) {
+      const { expand } = read(tree, { expand: list(oneOf(OFFERED)) });
+      return shown(found(portals, 'configuration', id), expand !== undefined);
     }
-    const expand = (parameters['expand'] as string[] | undefined) ?? [];
-    if (post) return shown(writePortal(id, parameters), expand.includes(OFFERED));
-    if (id) return shown(found(portals, 'configuration', id), expand.includes(OFFERED));
-    only(parameters, ['active', 'is_default', 'limit', 'starting_after', 'expand']);
-    const { active, is_default: isDefault } = parameters;
+    const parameters = read(tree, LISTS.portals);
+    const { active, is_default: isDefault, expand } = parameters;
     const listed = page(
       [...portals.values()].filter(
         (portal) =>
@@ -442,10 +442,29 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
       ),
       parameters,
     );
-    return {
-      ...listed,
-      data: listed.data.map((portal) => shown(portal, expand.includes(`data.${OFFERED}`))),
-    };
+    return { ...listed, data: listed.data.map((portal) => shown(portal, expand !== undefined)) };
+  }
+
+  const routes = new Map([
+    ['products', productRoute],
+    ['prices', priceRoute],
+    ['billing_portal/configurations', portalRoute],
+  ]);
+
+  function route(method: string, url: URL, body: string): unknown {
+    const [, resource = '', id, extra] =
+      /^\/v1\/(products|prices|billing_portal\/configurations)(?:\/([^/]+))?(\/.*)?$/.exec(
+        url.pathname,
+      ) ?? [];
+    const post = method === 'POST';
+    const answer = routes.get(resource);
+    if (answer === undefined || extra !== undefined || (!post && method !== 'GET')) {
+      throw new StripeFailure(`Unrecognized request URL (${method}: ${url.pathname}).`, 404);
+    }
+    if (post && url.search !== '') {
+      throw new StripeFailure(`This stand-in does not model a query on a POST: ${url.search}`);
+    }
+    return answer(post, id, post ? new URLSearchParams(body) : url.searchParams);
   }
 
   function authorize(header: string | null): void {
@@ -490,10 +509,7 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
           }
           return answer(earlier.status, earlier.body);
         }
-        const parameters = decode(
-          request.method === 'POST' ? new URLSearchParams(body) : url.searchParams,
-        );
-        const result = JSON.stringify(route(request.method, url.pathname, parameters));
+        const result = JSON.stringify(route(request.method, url, body));
         if (key !== null) saved.set(key, { request: fingerprint, status: 200, body: result });
         return answer(200, result);
       } catch (error) {

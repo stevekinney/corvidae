@@ -118,6 +118,11 @@ async function scenario(
   const made = await stripe.products.retrieve(old.product as string);
   check(!made.default_price, 'a pushed product has no default price', write);
 
+  // As someone would in the Dashboard. Stripe then refuses to archive the price until the
+  // product is archived.
+  const packProduct = pack.product as string;
+  await stripe.products.update(packProduct, { default_price: pack.id });
+
   await push(1500, true);
   const current = await priceFor(stripe, `${application}.pro.monthly`);
   check(
@@ -134,15 +139,26 @@ async function scenario(
     'the subscription is still on the old price',
     write,
   );
-  const retired = await stripe.products.retrieve(pack.product as string);
+  const retired = await stripe.products.retrieve(packProduct);
   check(!retired.active, 'the retired product is archived', write);
   const retiredPrice = await stripe.prices.retrieve(pack.id);
-  check(!retiredPrice.active, "the retired product's price is archived", write);
+  check(!retiredPrice.active, "the retired product's default price is archived", write);
 
-  const again = await push(1500, true);
+  await push(1500, false);
+  const resold = await stripe.products.retrieve(packProduct);
+  const lifetime = await priceFor(stripe, `${application}.pack.lifetime`);
+  check(resold.active && lifetime.id !== pack.id, 'the retired product sells again', write);
+  check(
+    resold.default_price === lifetime.id,
+    'its default price moved off the archived one',
+    write,
+  );
+
+  const again = await push(1500, false);
   check(again.includes('Nothing to change'), 'a second push changes nothing', write);
   const after = await defaultPortal(stripe);
-  check(after === before, 'the default portal is unchanged', write);
+  // An account with no default makes the first configuration pushed to it the default.
+  check(before === 'none' || after === before, 'the default portal is unchanged', write);
 }
 
 /** Archives and cancels what this run created, carrying on past a failure and reporting it. */
@@ -160,11 +176,12 @@ async function cleanUp(
       (id) =>
         [id, () => stripe.billingPortal.configurations.update(id, { active: false })] as const,
     ),
-    ...[...created['/v1/prices']].map(
-      (id) => [id, () => stripe.prices.update(id, { active: false })] as const,
-    ),
+    // Products first: the default price of an active product cannot be archived.
     ...[...created['/v1/products']].map(
       (id) => [id, () => stripe.products.update(id, { active: false })] as const,
+    ),
+    ...[...created['/v1/prices']].map(
+      (id) => [id, () => stripe.prices.update(id, { active: false })] as const,
     ),
   ] as [string, () => Promise<unknown>][];
   let clean = true;
@@ -206,7 +223,8 @@ export async function runSandbox(host: SandboxHost): Promise<number> {
       write(line);
     };
     const code = await runBillingCommand(['push', '--catalog', file, '--yes'], {
-      environment: host.environment,
+      // A copy for each push: the command removes the key from the one it is given.
+      environment: { STRIPE_SECRET_KEY: key },
       isTerminal: false,
       confirm: async () => false,
       write: keep,

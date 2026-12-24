@@ -19,7 +19,11 @@ const writes = (standIn: StripeStandIn) =>
 /** The kind of write a request is, in the words of AC4. */
 function kindOf(path: string, body: string): string {
   if (path === '/v1/products') return 'create product';
-  if (path === '/v1/prices') return 'create price with lookup key transfer';
+  if (path === '/v1/prices') {
+    return body.includes('transfer_lookup_key')
+      ? 'create price with lookup key transfer'
+      : 'create price';
+  }
   if (path.startsWith('/v1/prices/')) return 'archive price';
   if (path.startsWith('/v1/products/')) {
     if (body.includes('default_price')) return 'set default price';
@@ -61,7 +65,7 @@ function faultyFetch(
   };
 }
 
-/** Two dashboard-set default prices: a push moves one, and a retired product keeps the other. */
+/** Dashboard-set default prices: a push moves one off `pro`, and retires `theme` under its own. */
 async function setDefaultPrices(stripe: Stripe): Promise<void> {
   for await (const price of stripe.prices.list({ limit: 100 })) {
     if (price.recurring?.interval === 'year' || price.recurring === null) {
@@ -69,6 +73,20 @@ async function setDefaultPrices(stripe: Stripe): Promise<void> {
     }
   }
 }
+
+/** `before` with other products. */
+const withProducts = (products: Catalog['products']) =>
+  defineCatalog({ ...(before as Catalog), products });
+
+const retirement = withProducts({
+  pro: before.products.pro,
+  theme: { ...before.products.theme, retired: true },
+});
+
+const withoutYearly = withProducts({
+  pro: { ...before.products.pro, prices: { monthly: monthly(1200) } },
+  theme: before.products.theme,
+});
 
 interface Scenario {
   name: string;
@@ -82,11 +100,7 @@ const scenarios: Scenario[] = [
     name: 'the first push',
     prepare: async () => {},
     catalog: before,
-    kinds: [
-      'create portal configuration',
-      'create price with lookup key transfer',
-      'create product',
-    ],
+    kinds: ['create portal configuration', 'create price', 'create product'],
   },
   {
     name: 'a changed catalog',
@@ -98,12 +112,41 @@ const scenarios: Scenario[] = [
     kinds: [
       'archive price',
       'archive product',
+      'create price',
       'create price with lookup key transfer',
       'create product',
       'set default price',
       'update portal configuration',
       'update product',
     ],
+  },
+  {
+    name: "archiving a retired product's prices",
+    prepare: async (stripe) => {
+      await push(stripe, before);
+      await setDefaultPrices(stripe);
+    },
+    catalog: retirement,
+    kinds: ['archive price', 'archive product'],
+  },
+  {
+    name: 'selling a retired product again',
+    prepare: async (stripe) => {
+      await push(stripe, before);
+      await setDefaultPrices(stripe);
+      await push(stripe, retirement);
+    },
+    catalog: before,
+    kinds: ['create price with lookup key transfer', 'set default price', 'update product'],
+  },
+  {
+    name: 'restoring a dropped price',
+    prepare: async (stripe) => {
+      await push(stripe, before);
+      await push(stripe, withoutYearly);
+    },
+    catalog: before,
+    kinds: ['create price with lookup key transfer', 'update portal configuration'],
   },
 ];
 
@@ -204,7 +247,7 @@ describe('a changed catalog', () => {
     );
   });
 
-  test('moves a default price, and leaves the one a retired product cannot give up', async () => {
+  test('moves a default price, and archives every price of a retired product', async () => {
     const standIn = createStripeStandIn();
     const stripe = clientFor(standIn.fetch);
     await push(stripe, before);
@@ -214,10 +257,12 @@ describe('a changed catalog', () => {
     const named = (name: string) =>
       state.products.find(({ metadata }) => metadata['product'] === name)!;
     expect(named('pro').defaultPrice).toBe('pro 1500 month');
+    // Stripe keeps the default price set on an archived product, and lets it be archived.
     expect([named('theme').active, named('theme').defaultPrice]).toEqual([
       false,
       'theme 2500 once',
     ]);
+    expect(state.prices.filter(({ product, active }) => product === 'theme' && active)).toEqual([]);
     expect(await push(stripe, after)).toEqual([]);
   });
 
@@ -235,9 +280,32 @@ describe('a changed catalog', () => {
   });
 });
 
-/** `before` with other products. */
-const withProducts = (products: Catalog['products']) =>
-  defineCatalog({ ...(before as Catalog), products });
+test('leaves a lookup key another application takes after the plan', async () => {
+  const standIn = createStripeStandIn();
+  const stripe = clientFor(standIn.fetch);
+  let foreign: string | undefined;
+  const racing: StripeStandIn['fetch'] = async (input, init) => {
+    const request = new Request(input, init);
+    const { pathname } = new URL(request.url);
+    if (foreign === undefined && request.method === 'POST' && pathname === '/v1/prices') {
+      const product = await stripe.products.create({ name: 'Theirs' });
+      const price = await stripe.prices.create({
+        product: product.id,
+        currency: 'usd',
+        unit_amount: 1,
+        lookup_key: 'demo.pro.monthly',
+      });
+      foreign = price.id;
+    }
+    return standIn.fetch(request);
+  };
+  const failed = await push(clientFor(racing), before).then(
+    () => false,
+    () => true,
+  );
+  const holder = await stripe.prices.list({ lookup_keys: ['demo.pro.monthly'] });
+  expect([failed, holder.data[0]?.id]).toEqual([true, foreign]);
+});
 
 async function refusal(stripe: Stripe, standIn: StripeStandIn, catalog: Catalog): Promise<string> {
   const written = writes(standIn).length;
@@ -383,7 +451,7 @@ test('never changes objects of another application, or of none, past the first p
   expect(portals.data).toHaveLength(2);
 });
 
-test('keeps one portal configuration that is never the default', async () => {
+test('keeps one portal configuration, which a new account makes its default', async () => {
   const standIn = createStripeStandIn();
   const stripe = clientFor(standIn.fetch);
   await push(stripe, before);
@@ -391,7 +459,8 @@ test('keeps one portal configuration that is never the default', async () => {
   expect(first.portals).toEqual([
     {
       active: true,
-      isDefault: false,
+      // Stripe makes an account's first configuration its default without being asked.
+      isDefault: true,
       metadata: { application: 'demo' },
       cancel: 'at_period_end',
       cancelEnabled: true,
@@ -409,6 +478,19 @@ test('keeps one portal configuration that is never the default', async () => {
       { product: 'pro', prices: ['pro 1500 month'] },
     ],
   ]);
+  expect(await push(stripe, after)).toEqual([]);
+});
+
+test('leaves the default configuration an account already has', async () => {
+  const standIn = createStripeStandIn();
+  const stripe = clientFor(standIn.fetch);
+  const theirs = await stripe.billingPortal.configurations.create({
+    features: { invoice_history: { enabled: true } },
+  });
+  await push(stripe, before);
+  await push(stripe, after);
+  const { data } = await stripe.billingPortal.configurations.list({ is_default: true });
+  expect(data).toEqual([theirs]);
 });
 
 test('offers no switching without subscription products, and reactivates its configuration', async () => {

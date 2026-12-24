@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Stripe } from 'stripe';
 import { defineCatalog, type Catalog } from './catalog.ts';
-import { applyPush, describeChange, planPush } from './push.ts';
+import { applyPush, describeChange, planPush, type PushPlan } from './push.ts';
 
 const USAGE = `Usage: billing push --catalog <file> [--yes] [--live]
 
@@ -20,7 +20,8 @@ The Stripe secret or restricted key is read from STRIPE_SECRET_KEY.`;
 
 /** What the command reads from its host. */
 export interface CommandHost {
-  environment: Readonly<Record<string, string | undefined>>;
+  /** `STRIPE_SECRET_KEY` is removed from it before the catalog module runs. */
+  environment: Record<string, string | undefined>;
   /** Whether someone can answer a question. */
   isTerminal: boolean;
   confirm(question: string): Promise<boolean>;
@@ -58,20 +59,24 @@ function checkKey(key: string | undefined, live: boolean): asserts key is string
   if (mode === 'test' && live) throw new Error('--live was given with a test key.');
 }
 
+/** Everything of a plan that decides what applying it writes. */
+const writesOf = ({ changes, products, prices }: PushPlan): string =>
+  JSON.stringify([changes, [...products], [...prices]]);
+
 async function push(
   options: { catalog: string; yes: boolean; live: boolean },
+  key: string | undefined,
   host: CommandHost,
   write: (line: string) => void,
 ): Promise<number> {
   const catalog = loadCatalog(options.catalog);
-  const key = host.environment['STRIPE_SECRET_KEY'];
   checkKey(key, options.live);
   const stripe = new Stripe(key, {
     apiVersion: Stripe.API_VERSION,
     telemetry: false,
     ...(host.fetch ? { httpClient: Stripe.createFetchHttpClient(host.fetch as typeof fetch) } : {}),
   });
-  const plan = await planPush(stripe, catalog);
+  let plan = await planPush(stripe, catalog);
   const account = `the Stripe ${options.live ? 'LIVE' : 'test'} account`;
   if (plan.changes.length === 0) {
     write(`Nothing to change: ${account} matches ${catalog.application}.`);
@@ -88,9 +93,22 @@ async function push(
       write('Nothing changed.');
       return 1;
     }
+    // Someone may have taken minutes to answer, and only the plan they read was agreed to.
+    const fresh = await planPush(stripe, catalog);
+    if (writesOf(fresh) !== writesOf(plan)) {
+      write('Nothing changed: the account changed since the plan was shown. Run the push again.');
+      return 1;
+    }
+    plan = fresh;
   }
-  await applyPush(stripe, plan);
+  const { defaultPortal } = await applyPush(stripe, plan);
   write(`Applied ${plan.changes.length} changes.`);
+  if (defaultPortal !== undefined) {
+    write(
+      `Portal configuration ${defaultPortal} is this account's default: portal sessions that ` +
+        'name no configuration use it.',
+    );
+  }
   return 0;
 }
 
@@ -100,6 +118,8 @@ export async function runBillingCommand(
   host: CommandHost,
 ): Promise<number> {
   const key = host.environment['STRIPE_SECRET_KEY'];
+  // The catalog is someone's module running in this process, so it finds no key to print.
+  delete host.environment['STRIPE_SECRET_KEY'];
   const write = (line: string) => host.write(redact(line, key));
   const writeError = (line: string) => host.writeError(redact(line, key));
   try {
@@ -121,7 +141,8 @@ export async function runBillingCommand(
       writeError(USAGE);
       return 2;
     }
-    return await push({ catalog: values.catalog, yes: values.yes, live: values.live }, host, write);
+    const options = { catalog: values.catalog, yes: values.yes, live: values.live };
+    return await push(options, key, host, write);
   } catch (error) {
     // The message alone: an error object can carry request headers.
     writeError(error instanceof Error ? error.message : String(error));
