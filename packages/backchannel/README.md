@@ -100,7 +100,31 @@ Expiry, billing periods, budget hierarchies, caps on reservations in flight and 
 
 ## Live feed over hibernating WebSockets
 
-This is the contract of a feature in progress (COR-3438): the types exist and the behavior does not yet. A Durable Object keeps one hibernatable WebSocket for each client and is out of memory while nothing happens. The [event matrix](documentation/live-feed-matrix.md) says what a client sees, what is stored and what is sent in each failure case.
+A Durable Object keeps one hibernatable WebSocket for each client and is out of memory while nothing happens. The [event matrix](documentation/live-feed-matrix.md) says what a client sees, what is stored and what is sent in each failure case.
+
+### In the object
+
+`createSqliteReplayLog` keeps the events, and `createHibernatingLiveFeed` serves the sockets. The object hands the runtime's handlers to the feed:
+
+| The object's | Calls |
+| --- | --- |
+| upgrade request | `feed.accept(request, server, { session, tags })`; answer with the client end only when it resolves `true` |
+| `webSocketMessage(socket, data)` | `feed.message(socket, data)` |
+| `webSocketClose` and `webSocketError` | `feed.close(socket, code, reason)` |
+| write | `log.append(name, envelope)` inside `transactionSync`, then `feed.publish()` |
+| sign-out | `feed.closeByTag(tag)` |
+
+Each returns whether the socket is the feed's, so an application's own hibernating sockets in the same object are left to it. The feed tags its sockets `backchannel`, a reserved name; an application gives each socket at most nine tags of its own, none starting `backchannel:`. The one automatic response an object can register is the feed's ping, which the runtime also gives on the application's other sockets.
+
+`accept` checks the request's `Origin` against its own host and `allowedOrigins` (a request without one is not from a page), tags the socket and then asks `restoreSession`, so a session ended since the request was authenticated is still refused. `restoreSession` is asked again for every frame and every publish. Return `undefined` once a session has expired or been revoked: its commands stop running and it is sent nothing more, though frames already queued go out ahead of the close. A subscription that is denied on a later publish gets `terminated` with the fault, and the socket's others continue.
+
+`publish` is the catch-up call. It is safe to repeat, because a socket is never sent an event twice. Nothing sends by itself after a wake: what a wake sends is the next `publish`, and the replay of a subscription made then. A handler that throws between its commit and `publish` leaves the row unsent, so an application that must not wait for its next write calls `publish` from its alarm.
+
+### In the browser
+
+`webSocketSubscriptionTransport({ url, fallback })` is a `SubscriptionTransport` that reconnects with doubling, fully jittered delays and resumes each subscription after the last message its caller finished with. While a socket cannot be opened it reads `fallback`, usually `sseSubscriptionTransport` over the same operations. Without one it keeps trying, even against a server that refuses it for good.
+
+A reload means events were missed for good. Hold the events that follow it, read a snapshot together with the feed's `head`, replace the state, then apply only events above that `head`, and keep the new cursor only once all of that succeeded. A transport consumer does this in the loop body, which holds the stream while it runs. `@lostgradient/backchannel-svelte` does it for its bindings.
 
 A subscription operation returns `log.follow(feed, options)`, so one catalog operation serves both transports and its access policy covers both. The log is not a `ReplayLiveFeedBackend`: that interface answers a missed cursor with an application envelope followed by everything retained, and it cannot say reload. Over Server-Sent Events the iterable is read as it is, and `publish` wakes it after the same wait; over a hibernating socket, which keeps no iterable, the server reads the log itself.
 
@@ -108,7 +132,7 @@ The log is the only source of what a socket is sent. An application appends insi
 
 ### Cursor
 
-A cursor is the application's own sequence number in decimal, or `-1` for "before the first event". A feed's sequences only rise, may have gaps, and never restart: an application that resets its sequence uses a new feed name. Each feed has a `head`, the newest sequence appended, and `prunedThrough`, the newest sequence pruned.
+A cursor is the application's own sequence number in decimal, or `-1` for "before the first event". A feed's sequences are safe integers that only rise, may have gaps, and never restart: an application that resets its sequence uses a new feed name. Restarting under the same name, point-in-time recovery of the object included, can skip events without a reload for a client whose old cursor the new sequence has passed. Each feed has a `head`, the newest sequence appended, and `prunedThrough`, the newest sequence pruned.
 
 | Cursor | Result |
 | --- | --- |
@@ -121,16 +145,16 @@ A snapshot of application state hands out the feed's `head` as its cursor, not a
 
 ### Messages
 
-The socket speaks JSON-RPC 2.0. A client subscribes with the operation's name as the method and its input as the parameters, including `fromCursor` to resume, and unsubscribes with `weft.workflows.unsubscribe`. The result is `{ "subscriptionId", "cursor" }`. The server then sends these notifications:
+The socket speaks JSON-RPC 2.0. A client subscribes with the operation's name as the method and its input as the parameters, including `fromCursor` to resume, and unsubscribes with `weft.workflows.unsubscribe`. The result is `{ "subscriptionId", "cursor" }`, where `cursor` is where the replay starts: the one the client gave, or `prunedThrough` when it gave none. The server then sends these notifications:
 
 | Method                        | Parameters                           |
 | ----------------------------- | ------------------------------------ |
 | `weft.events.deliver`         | `{ subscriptionId, envelope }`       |
-| `weft.events.replay-complete` | `{ subscriptionId }`                 |
+| `weft.events.replay-complete` | `{ subscriptionId, cursor }`         |
 | `weft.events.reload`          | `{ subscriptionId, cursor }`         |
 | `weft.events.terminated`      | `{ subscriptionId, reason, fault? }` |
 
-The subscription stays live after a reload, and the events after `cursor` follow it. Over Server-Sent Events a reload is the frame `id: <cursor>`, `event: backchannel:reload`, `data: {"cursor":"<cursor>"}`. An application's event `kind` may not start with `backchannel:`. Both transports give a `SubscriptionTransport` the same `{ type: 'reload', id }`.
+The subscription stays live after a reload, and the events after `cursor` follow it. Over Server-Sent Events a reload is the frame `id: <cursor>`, `event: backchannel:reload`, `data: {"cursor":"<cursor>"}`. An application's event `kind` may not start with `backchannel:`. Both transports give a `SubscriptionTransport` the same `{ type: 'reload', id }`. A finished replay names its cursor on both too, in the notification and in the Server-Sent Events `ping` frame, so a tab that was sent no event still resumes from the right place.
 
 A client checks its socket by sending exactly `{"jsonrpc":"2.0","method":"backchannel.ping"}` and receives `{"jsonrpc":"2.0","method":"backchannel.pong"}`. The object registers the pair with `setWebSocketAutoResponse`, so the runtime answers while the object hibernates. A `/jsonrpc` session that does not hibernate answers the same frame the same way.
 
@@ -148,9 +172,9 @@ Hibernation discards memory, so each socket carries its own state, at most 16,38
 }
 ```
 
-It holds no principal, cookie or token. `session` is the application's own reference, which it turns back into a principal after every wake. Each subscription is then dispatched again through the catalog, so its access policy and `authorize` run again. A subscription that does not fit is refused with an invalid-request error and the reason `socket attachment is full`; the socket and its other subscriptions continue. Room is reserved for `after` to grow. A socket whose attachment this version cannot read is closed with `1012`.
+It holds no principal, cookie or token. `session` is the application's own reference, which it turns back into a principal after every wake. It must never be the cookie value or anything else that would sign a caller in. Each subscription's `input` is stored as the client sent it. Each subscription is then dispatched again through the catalog, so its access policy and `authorize` run again. A subscription that does not fit is refused with an invalid-request error and the reason `socket attachment is full`; the socket and its other subscriptions continue. Room is reserved for `after` to grow. A socket whose attachment this version cannot read is closed with `1012`.
 
-A socket's tags are set when it is accepted and cannot change. The runtime allows 10 tags of 256 characters each.
+A socket's tags are set when it is accepted and cannot change. The runtime allows 10 tags of 256 characters each. The runtime measures the 16,384 bytes of its own serialization, not the characters of the JSON above.
 
 ### Replay table
 

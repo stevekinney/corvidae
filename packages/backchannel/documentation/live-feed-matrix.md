@@ -11,7 +11,8 @@ Every send is one turn that reads the socket's position and the log, sends, and 
 | Write commits | The event once, in sequence order. | Row and new `head`, with the application's write; then each socket's `after`. | After `ctx.storage.sync()`, to each matching socket. |
 | Write rolls back | Nothing. | No row, `head` unchanged, pruning undone. | Nothing. A later `publish` finds nothing. |
 | Object evicted before the commit | Its socket stays open or reconnects; no event. | Nothing. | Nothing. |
-| Object evicted after the commit, before the send | The event, at the next wake. | Row. `after` still behind it. | By the next wake of any kind, which publishes to every socket, or to the client when it resumes. See the limit below. |
+| Object shut down after the commit, before the send | A closed socket, then the event after it reconnects. | Row. | To the new subscription, past the client's cursor. |
+| Handler throws after the commit, before `publish` | Nothing until the next `publish`. See the limit below. | Row. `after` still behind it. | By the next `publish`, or by the replay of a new subscription. |
 | Socket drops during replay | The events it received, then the rest after it reconnects. | The dropped socket's attachment goes with it. | The new subscription reads past the client's own cursor. |
 | New event during replay | The replay, then the event, once. | Row. | A replay is one turn, so the append lands before it (included) or after it (sent by its own `publish`). |
 | Cursor exactly at `prunedThrough` | Every retained event. No reload. | `after` at the cursor, then `head`. | The retained events, then replay-complete. |
@@ -21,7 +22,10 @@ Every send is one turn that reads the socket's position and the log, sends, and 
 | Cursor malformed | An invalid-parameters error. | Nothing. | The error only. |
 | Pruning during replay | The replay as read. A socket left behind the new `prunedThrough` gets one reload. | Marks move in the append or read that prunes. | Pruning cannot enter the replay turn. The next send compares `after` with `prunedThrough`. |
 | Two tabs | Each gets every event from its own cursor. | One attachment each. | Each socket separately; one tab's failure leaves the other. |
-| Socket closed by tag during replay | What the turn already sent, then the close. Nothing after. | The attachment goes with the socket. | The turn checks that the socket is open, after its awaits. |
+| Socket closed by tag during replay | Frames already queued, then the close. Nothing after. | The attachment goes with the socket. | The turn checks that the socket is open, after its awaits. |
+| Frame in flight after the close | No reply. | Nothing. | Nothing: the command does not run. |
+| Session expires while traffic keeps the object awake | A `1008` close at the next publish or frame. | Nothing changes in the log. | Nothing after the session is found ended. |
+| Subscription denied on a later publish | `terminated` with the fault; the others continue. | The attachment without it. | Its end only. |
 | Deploy restarts the object, attachment readable | No interruption when the object hibernated before the new code; a forced update disconnects and the client resumes. | Attachment kept, or lost with the socket. | From `after`, or from the client's cursor. |
 | Deploy restarts the object, attachment unreadable | A `1012` close, then a resume from its cursor. | Nothing changes in the log. | The close only. A rollback to older code is the same case. |
 | Subscription does not fit the attachment | An error on that subscribe; others continue. | The previous attachment. | The error only. |
@@ -29,19 +33,22 @@ Every send is one turn that reads the socket's position and the log, sends, and 
 
 ## Limits
 
-An object lost between a commit and its `publish` sends that event only when something wakes it again. Pings do not: the runtime answers them. A forced reset disconnects the sockets, so the client resumes at once; whether every other kind of reset does is not documented.
+A handler that throws between its commit and `publish` leaves the object awake with a row nobody was sent. Pings do not wake a sleeping object: the runtime answers them. The next `publish` or new subscription sends it, so an application that must not wait calls `publish` from its alarm.
+
+A Server-Sent Events response authorizes its session once, when it opens. A session revoked afterwards keeps receiving over that response until it ends, at most 15 minutes.
 
 ## Tests
 
 | Rows | Test |
 | --- | --- |
-| Commit, rollback | `src/sqlite-replay-live-backend.test.ts`; in workerd: stage two |
+| Commit, rollback, throw before publish, eviction, idle socket, close by tag, oversize attachment | `src/live-feed.integration.test.ts`, in workerd |
 | Edge, older, above the head, row and age pruning | `src/sqlite-replay-live-backend.test.ts` |
-| Malformed cursor | Stage two, the socket in workerd |
-| Unreadable attachment, oversize attachment | `src/hibernating-websocket.test.ts`; in workerd: stage two |
-| Reload on each transport | `src/handler/live-feed-reload.test.ts`, `src/client/sse-subscription-transport.test.ts`, `backchannel-svelte/src/subscription.test.ts` |
-| Nothing sent before `sync` settles | Stage two, a fast test with a `sync` that the test releases; workerd cannot show it |
-| Eviction, socket drop, new event, pruning during replay, two tabs, close by tag, deploy, revoked session | Stage two, workerd |
+| Nothing sent before `sync` settles, revoked and expired sessions, frames after a close, denied subscription, unreadable attachment | `src/hibernating-websocket.test.ts`; workerd cannot hold a `sync` back |
+| Drops, refused sockets and resumption across both transports | `src/live-feed-resume.test.ts`, seed 3438 |
+| Reconnection, backoff, fallback | `src/client/websocket-subscription-transport.test.ts` |
+| Reload and replay-complete on each transport | `src/handler/live-feed-reload.test.ts`, `src/client/sse-subscription-transport.test.ts`, `backchannel-svelte/src/subscription.test.ts` |
+
+No test drives a deploy, or two tabs, or pruning in the middle of a replay: each replay is one synchronous turn.
 
 ## What was checked
 
@@ -55,4 +62,4 @@ Read in Cloudflare's documentation on 2026-12-23:
 
 Inferred and not shown: that `sync` covers writes made with `sql.exec`, which the SQLite page does not say in those words.
 
-Run in workerd locally: `serializeAttachment` over the limit throws, and the previous attachment stays.
+Run in workerd: `serializeAttachment` over the limit throws and the previous attachment stays; a subscription survives an eviction; a ping is answered without constructing the object.
