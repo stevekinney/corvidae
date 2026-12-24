@@ -109,13 +109,18 @@
 
   /* The bar is a size container, so its icon can answer to its width before hydration. */
   .cinder-gantt-chart__bar {
+    /* The narrowest a bar is drawn, so an instant still shows. */
+    --_cinder-gantt-minimum: 2px;
+
     container: cinder-gantt-bar / inline-size;
     position: absolute;
-    inset-block-start: calc(var(--_cinder-gantt-lane) * var(--_cinder-gantt-lane-size) + 0.125rem);
+    inset-block-start: calc(
+      var(--_cinder-gantt-lane) * var(--_cinder-gantt-lane-size) + var(--cinder-space-1) / 2
+    );
     inset-inline: 0;
-    margin-inline: min(var(--_cinder-gantt-start), calc(100% - 2px)) auto;
+    margin-inline: min(var(--_cinder-gantt-start), calc(100% - var(--_cinder-gantt-minimum))) auto;
     inline-size: var(--_cinder-gantt-size);
-    min-inline-size: 2px;
+    min-inline-size: var(--_cinder-gantt-minimum);
     display: grid;
     min-block-size: calc(var(--_cinder-gantt-lane-size) - 0.25rem);
     border-radius: min(var(--cinder-radius-sm), 0.25rem);
