@@ -311,17 +311,17 @@
 /* In the drawer the navigation is the drawer's whole panel. Cinder pads the navigation and the
  * footer inside it, which would box this navigation in a gutter. The header holds the product name
  * and the close button and nothing else, so it is one compact row with no rule under it. */
-.weft-shell-sidebar--drawer:popover-open .cinder-sidebar__nav,
-.weft-shell-sidebar--drawer:popover-open .cinder-sidebar__footer {
+.weft-shell-sidebar--drawer .cinder-sidebar__nav,
+.weft-shell-sidebar--drawer .cinder-sidebar__footer {
   margin: 0;
 }
 
-.weft-shell-sidebar--drawer:popover-open .cinder-sidebar__header {
+.weft-shell-sidebar--drawer .cinder-sidebar__header {
   padding: var(--cinder-space-2) var(--cinder-space-3);
   border-block-end: none;
 }
 
-.weft-shell-sidebar--drawer:popover-open .cinder-sidebar__title {
+.weft-shell-sidebar--drawer .cinder-sidebar__title {
   font-size: var(--cinder-text-md);
 }
 

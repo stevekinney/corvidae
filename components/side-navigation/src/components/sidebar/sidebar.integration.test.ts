@@ -646,7 +646,7 @@ describe('Sidebar (mobile / drawer)', () => {
     });
     const css = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
     expect(css).toMatch(
-      /:popover-open > \.cinder-sidebar__panel \{[^}]*inline-size: min\(17\.5rem, 100vw\);/,
+      /\.cinder-sidebar:is\(\.cinder-sidebar--mobile, :popover-open\) > \.cinder-sidebar__panel \{[^}]*inline-size: min\(17\.5rem, 100vw\);/,
     );
     expect(container.querySelector('.cinder-sidebar__close')?.getAttribute('aria-label')).toBe(
       'Close navigation',
@@ -719,7 +719,7 @@ const COLLAPSED_SCOPE = '.cinder-sidebar[data-cinder-collapsed] ';
 /** The stylesheet with the clause every rail rule carries to leave the open drawer alone removed. */
 async function railCss(): Promise<string> {
   const css = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
-  return css.replaceAll(/:not\(\s*:where\(:popover-open\)\s*\)/g, '');
+  return css.replaceAll(/:not\(\s*:where\(\.cinder-sidebar--mobile,\s*:popover-open\)\s*\)/g, '');
 }
 
 // Each arm key maps to the selector substring that proves the rule covers

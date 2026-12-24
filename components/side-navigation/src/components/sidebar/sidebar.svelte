@@ -90,16 +90,33 @@
   const hasMatchMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
   let syncedMobileMediaQuery = $state(false);
   let mobile = $state(false);
+  // The value the page had for the wide layout, when one was seen. A phone's closed drawer is
+  // `collapsed` too, and must not become the wide sidebar's icon rail.
+  let wideCollapsed: boolean | undefined;
+  $effect(() => {
+    const next = collapsed;
+    // The query itself is asked, not `mobile`: a parent that answers the same query may change
+    // `collapsed` before this component's own listener has run.
+    if (hasMatchMedia && !window.matchMedia(mobileMediaQuery).matches) wideCollapsed = next;
+  });
   $effect(() => {
     if (!hasMatchMedia) return undefined;
     const list = window.matchMedia(mobileMediaQuery);
     const update = () => {
-      const entering = list.matches && !untrack(() => mobile);
+      const wasMobile = untrack(() => mobile);
       mobile = list.matches;
       syncedMobileMediaQuery = true;
       // On a phone the sidebar starts closed, unless the person opened it before this ran.
-      if (entering) {
-        untrack(() => setCollapsed(element === null || !isPopoverOpen(element)));
+      if (list.matches && !wasMobile) {
+        untrack(() => {
+          // A page loaded on a phone with `collapsed` unset wants an expanded sidebar when wide.
+          if (!collapsed) wideCollapsed ??= false;
+          setCollapsed(element === null || !isPopoverOpen(element));
+        });
+      } else if (!list.matches && wasMobile) {
+        untrack(() => {
+          if (wideCollapsed !== undefined) setCollapsed(wideCollapsed);
+        });
       }
     };
     update();
@@ -129,6 +146,26 @@
     if (collapsed === nextCollapsed) return;
     collapsed = nextCollapsed;
     onCollapsedChange?.(nextCollapsed);
+  }
+
+  /**
+   * Makes the rest of the page inert, as a modal dialog does, and returns what undoes it. A modal
+   * dialog opened over the drawer still works: it escapes the inertness around it.
+   */
+  function makeOutsideInert(node: HTMLElement): () => void {
+    const changed: Element[] = [];
+    let current: Element = node;
+    while (current !== document.body && current.parentElement) {
+      for (const sibling of current.parentElement.children) {
+        if (sibling === current || sibling.hasAttribute('inert')) continue;
+        sibling.setAttribute('inert', '');
+        changed.push(sibling);
+      }
+      current = current.parentElement;
+    }
+    return () => {
+      for (const sibling of changed) sibling.removeAttribute('inert');
+    };
   }
 
   // The state drives the popover.
@@ -167,6 +204,7 @@
         ? focused
         : pressedControl;
     const releaseScrollLock = lockBodyScroll();
+    const releaseInert = makeOutsideInert(node);
     const releaseEscape = pushEscapeHandler((event) => {
       event.preventDefault();
       setCollapsed(true);
@@ -176,6 +214,8 @@
     return () => {
       releaseScrollLock();
       releaseEscape();
+      // Before focus goes back: an inert control takes none.
+      releaseInert();
       const active = document.activeElement;
       if (active === null || active === document.body || node.contains(active)) {
         restoreFocusTo(opener);
@@ -217,7 +257,7 @@
   bind:this={element}
   {...rest}
   id={sidebarId}
-  popover="auto"
+  popover={syncedMobileMediaQuery && !mobile ? undefined : 'auto'}
   class={classNames(
     'cinder-sidebar',
     'cinder-sidebar--desktop',
