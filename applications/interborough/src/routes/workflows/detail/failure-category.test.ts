@@ -43,14 +43,15 @@ describe('the failure category module (COR-2533)', () => {
 });
 
 describe('failureCategoryLabel', () => {
-  test('labels every real category verbatim', () => {
+  test('words every real category, never the raw value or Unknown', () => {
     for (const category of ALL_CATEGORIES) {
-      expect(failureCategoryLabel(category)).toBe(category);
+      expect(failureCategoryLabel(category)).not.toBe(category);
+      expect(failureCategoryLabel(category)).not.toBe('Unknown');
     }
   });
 
-  test('null renders as "uncategorized"', () => {
-    expect(failureCategoryLabel(null)).toBe('uncategorized');
+  test('null renders as "Unknown"', () => {
+    expect(failureCategoryLabel(null)).toBe('Unknown');
   });
 
   test('undefined renders as empty string', () => {

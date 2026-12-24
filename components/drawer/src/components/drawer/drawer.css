@@ -19,9 +19,21 @@
     max-width: none;
     max-height: none;
     z-index: var(--cinder-z-modal);
+    /* A browser's dialog clips what it holds, which cut off the surface a bottom sheet paints past
+     * the viewport's edge. The panel is its own clip and the body its own scroller. */
+    overflow: visible;
+  }
+
+  /* Safari on a phone scrolls the locked page behind when a finger drags anything here that does
+   * not scroll. The body is its own scroller, so it still scrolls; pinch zoom stays. */
+  .cinder-drawer[data-cinder-modal='true'] {
+    touch-action: pinch-zoom;
   }
 
   .cinder-drawer::backdrop {
+    /* Safari on a phone tints the strip behind its toolbar from what is at the viewport's edge, and
+     * a sheet opened from a menu left it as dark as the backdrop until the backdrop ran on past it. */
+    inset-block-end: -50lvh;
     background-color: var(--cinder-overlay-backdrop);
     backdrop-filter: blur(var(--cinder-overlay-blur));
     transition:
@@ -183,6 +195,12 @@
     border-top: var(--cinder-border-width) solid var(--cinder-border);
     border-top-left-radius: var(--cinder-radius-lg);
     border-top-right-radius: var(--cinder-radius-lg);
+    /* The first shadow carries the surface on under Safari's toolbar, which shows what is painted
+     past the viewport's bottom edge: without it the dimmed page showed there. It lies over the
+     drop shadow, which otherwise drew a line between the sheet and its own continuation. */
+    box-shadow:
+      0 8rem 0 0 var(--cinder-surface-raised),
+      var(--cinder-shadow-lg);
   }
 
   /* The grabber: a 36 by 4 pill in a 12px band (design row 05d). Decorative until swipe-to-close
@@ -202,6 +220,10 @@
    * gesture, and a focus ring inside its band (the panel clips an outset ring). */
   .cinder-drawer__drag-handle[data-cinder-resizable] {
     cursor: grab;
+    touch-action: none;
+  }
+
+  .cinder-drawer__header[data-cinder-resizable] {
     touch-action: none;
   }
 
@@ -274,6 +296,8 @@
     position: relative;
     width: 1.75rem;
     height: 1.75rem;
+    /* The icon, not the button's empty edge, ends where the content does. */
+    margin-inline-end: calc(var(--cinder-space-1) * -1);
     padding: var(--cinder-space-1);
     border-radius: var(--cinder-radius-md);
     border: none;
@@ -328,6 +352,7 @@
    that keeps the 44px touch height instead of the square icon button. */
   .cinder-drawer__close[data-cinder-close-label] {
     width: auto;
+    margin-inline-end: 0;
     padding-inline: var(--cinder-space-2);
     color: var(--cinder-accent-text);
     font: inherit;
@@ -378,9 +403,7 @@
 
   /* The sticky fade meets the footer after the body's end padding, so a partial row
      cannot reappear below the gradient. */
-  .cinder-drawer[data-cinder-modal='false']
-    .cinder-drawer__panel:is([data-cinder-placement='left'], [data-cinder-placement='right'])
-    > .cinder-drawer__body.cinder-_scroll-fade {
+  .cinder-drawer__body.cinder-_scroll-fade {
     --_cinder-scroll-fade-end-padding: var(--cinder-space-4);
   }
 
@@ -407,6 +430,13 @@
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: calc(var(--cinder-ring-width) * -1);
     }
+  }
+
+  /* Safari matches `:focus-visible` when a tap opens the drawer, and ringed the whole body. */
+  :root[data-cinder-input-modality='pointer'] .cinder-drawer__body:focus {
+    /* cinder-focus-ring-owner: parent */
+    outline: none;
+    box-shadow: none;
   }
 
   .cinder-drawer__footer {
@@ -444,14 +474,30 @@
     content: '';
     position: absolute;
     inset-inline: 0;
-    inset-block-end: 100%;
+    /* One pixel over the bar: at a fractional height the two round apart and text showed between. */
+    inset-block-end: calc(100% - 1px);
     block-size: var(--cinder-space-6);
     background: linear-gradient(
       to bottom,
       transparent,
-      var(--_cinder-drawer-footer-fade-color, var(--cinder-surface-raised))
+      var(--_cinder-drawer-footer-fade-color, var(--cinder-surface-raised)) calc(100% - 2px)
     );
     pointer-events: none;
+    opacity: 0;
+  }
+
+  /* The fade says there is more below, so it goes once the last line is in view. */
+  .cinder-drawer__panel[data-cinder-placement='bottom']:has(
+      > .cinder-drawer__body[data-cinder-overflows]
+    )
+    .cinder-drawer__footer::before {
+    opacity: 1;
+  }
+
+  /* One fade, the bar's: the body's own on top of it made a solid stripe across the content. */
+  .cinder-drawer__panel[data-cinder-placement='bottom']:has(> .cinder-drawer__footer)
+    > .cinder-drawer__body::after {
+    content: none;
   }
 
   /* Content never shrinks inside the scrolling column (COR-2322 AC3). The body is a block
@@ -494,8 +540,10 @@
     height: var(--_cinder-drawer-peek-height);
   }
 
+  /* Half the screen, but never too short to use: on a phone on its side, or with text enlarged, half
+   * is a title and a footer. The 90dvh cap still holds. */
   .cinder-drawer__panel[data-cinder-detent='medium'] {
-    height: 50dvh;
+    height: max(50dvh, 22rem);
   }
 
   .cinder-drawer__panel[data-cinder-detent='large'] {

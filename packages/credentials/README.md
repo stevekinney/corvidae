@@ -218,10 +218,11 @@ An expired session is refused and not listed. Its row stays until `sessions.purg
 
 `end`, `endOthers`, `endAll` and `signOut` read the person's sessions and then remove the records, so the next lookup refuses them. A renewal or proof in progress cannot bring one back. A session whose `start` had not resolved when `endAll` began may survive it. `onSessionsEnded` is told afterwards, and also after a purge removes expired sessions; give `sessionObject` the same listener for the alarm. Its failure goes to `reportError` and undoes nothing. An ending or a purge that fails part way rejects after telling the listener what it removed, and running it again finishes the rest. After a lost reply it can name a session that is still live, so a listener should only close connections, which may reconnect.
 
-The listener hears of each removed session exactly once when a single storage call fails. Two cases fall outside that:
+The listener hears of each removed session exactly once when a single storage call fails. Three cases fall outside that:
 
 - When a removal fails and reading the store back fails too, what was removed cannot be known. The listener is told every session the removal selected, or the one a purge was deleting, so it can name a live session and name it again on the retry. It does not miss one.
 - A session created after an ending reads the person's sessions and before it removes them is removed with the rest. If that removal then rejects, the listener is never told of this one session.
+- A removal reports a failure, the check that follows still finds the session, and the removal lands later. The call rejects, and the listener is never told of this session, because running the ending again no longer finds it.
 
 [What concurrent calls do](./session-concurrency.md) lists every pair.
 

@@ -214,7 +214,7 @@ export function gamutSummary(info: GamutInfo): string {
   return 'Outside sRGB and Display P3';
 }
 
-const roundTo = (value: number, places: number): number => {
+export const roundTo = (value: number, places: number): number => {
   const factor = 10 ** places;
   return Math.round(value * factor) / factor;
 };
@@ -321,6 +321,16 @@ export function convertTo(color: DtcgColor, space: string): DtcgColor | null {
   return alpha === 1 ? { colorSpace: space, components } : { colorSpace: space, components, alpha };
 }
 
+/**
+ * An OKLCH value from the stylesheet written as the color field writes it, so one color never
+ * reads as two in the list, the editor and a proposed fix. Anything else is returned as it is.
+ */
+export function readableCss(css: string): string {
+  if (!css.startsWith('oklch(')) return css;
+  const parsed = parseColorText(css);
+  return parsed.ok ? displayText(parsed.color) : css;
+}
+
 export type ParsedColorText = { ok: true; color: DtcgColor } | { ok: false; message: string };
 
 /**
@@ -359,7 +369,8 @@ export function compositeOver(foreground: DtcgColor, background: DtcgColor): str
   const top = converter('rgb')(toCulori(foreground));
   const bottom = converter('rgb')(toCulori(background));
   const alpha = colorAlpha(foreground);
-  const mix = (a: number, b: number): number => a * alpha + b * (1 - alpha);
+  // Four decimals: this text is shown to a person, and it is a preview, not an authored value.
+  const mix = (a: number, b: number): number => roundTo(a * alpha + b * (1 - alpha), 4);
   return (
     formatCss({
       mode: 'rgb',

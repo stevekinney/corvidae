@@ -193,10 +193,12 @@ export function resetState(state: EditableState, scope: ResetScope): EditableSta
       for (const name of scopes) {
         overrides = { ...overrides, [name]: removeNode(overrides[name], scope.path) };
       }
+      // A token that is also a group is authored at its `$root`; its CSS is kept by public path.
+      const publicPath = scope.path.replace(/\.\$root$/, '');
       return {
         ...state,
         overrides,
-        cssOverrides: withoutCss(state.cssOverrides, scope.path, contextsReachedBy(scopes)),
+        cssOverrides: withoutCss(state.cssOverrides, publicPath, contextsReachedBy(scopes)),
       };
     }
     case 'fields': {
@@ -229,7 +231,7 @@ const ALL_CONTEXTS: readonly ThemeContextId[] = [
 ];
 
 /** The contexts an override document reaches: `shared` reaches all of them. */
-function contextsReachedBy(scopes: readonly OverrideScope[]): readonly ThemeContextId[] {
+export function contextsReachedBy(scopes: readonly OverrideScope[]): readonly ThemeContextId[] {
   return ALL_CONTEXTS.filter((context) => {
     const [colorMode, motion] = context.split('/');
     return scopes.some(

@@ -35,13 +35,32 @@
     width: 100%;
   }
 
+  /* The backdrop fades with the panel, as Modal's and Drawer's do. */
   .cinder-command-palette::backdrop {
-    background: var(--cinder-overlay-backdrop);
+    background-color: var(--cinder-overlay-backdrop);
+    backdrop-filter: blur(var(--cinder-overlay-blur));
+    transition:
+      background-color var(--cinder-duration-normal) var(--cinder-ease-standard),
+      backdrop-filter var(--cinder-duration-normal) var(--cinder-ease-standard);
+    transition-behavior: allow-discrete;
   }
 
-  @supports (backdrop-filter: blur(1px)) {
+  .cinder-command-palette[data-cinder-closing]::backdrop {
+    background-color: transparent;
+    backdrop-filter: blur(0);
+  }
+
+  @starting-style {
     .cinder-command-palette::backdrop {
-      backdrop-filter: blur(var(--cinder-overlay-blur));
+      background-color: transparent;
+      backdrop-filter: blur(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
+      .cinder-command-palette::backdrop {
+      transition: none;
     }
   }
 

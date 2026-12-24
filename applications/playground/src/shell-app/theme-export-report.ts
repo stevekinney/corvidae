@@ -23,7 +23,13 @@ const REPORT_LIMITATIONS: readonly string[] = [
   'Portable DTCG documents omit Cinder-only metadata: CSS bindings, trusted CSS recipes and usage categories.',
 ];
 
-export type ReportFile = { filename: string; mime: string; text: string };
+export type ReportFile = {
+  filename: string;
+  mime: string;
+  text: string;
+  /** What this file is among the others of its format, such as `Light, reduced motion`. */
+  label?: string;
+};
 
 export function buildValidationReport(
   snapshot: ExportSnapshot,
@@ -74,7 +80,7 @@ export function buildValidationReport(
     limitations: [...REPORT_LIMITATIONS, ...report.untested],
   };
   return {
-    filename: `${themeFileSlug(envelope.name)}-${envelope.id.slice(0, 8)}.validation-report.json`,
+    filename: `${themeFileSlug(envelope.name)}.validation-report.json`,
     mime: 'application/json',
     text: `${JSON.stringify(body, null, 2)}\n`,
   };
@@ -109,7 +115,8 @@ export function buildPortabilityReport(
     })),
   };
   return {
-    filename: `${themeFileSlug(envelope.name)}-${envelope.id.slice(0, 8)}.portability-report.json`,
+    filename: `${themeFileSlug(envelope.name)}.portability-report.json`,
+    label: 'Report on what was left out',
     mime: 'application/json',
     text: `${JSON.stringify(body, null, 2)}\n`,
   };

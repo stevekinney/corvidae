@@ -47,6 +47,11 @@ type Options = {
   /** Shared endpoint budgets, checked before processing. */
   admission?: OAuthAdmission;
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
+  /**
+   * Receives a failure of the `notifyGrantRevoked` that a reused refresh token causes, which the
+   * client's answer does not wait for. Defaults to `console.error`.
+   */
+  reportError?: (error: unknown) => void;
   /** Clock for recording grant use, in epoch milliseconds. Defaults to `Date.now`. */
   now?: () => number;
   /**
@@ -222,6 +227,11 @@ type HostedProfileOptions<T extends { delegableScopes: string[] }> = {
   /** Shared endpoint budgets, checked before processing. */
   admission?: OAuthAdmission;
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
+  /**
+   * Receives a failure of the `notifyGrantRevoked` that a reused refresh token causes, which the
+   * client's answer does not wait for. Defaults to `console.error`.
+   */
+  reportError?: (error: unknown) => void;
   now?: () => number;
   clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
   subscribeGrantRevocation?: (grantId: string, listener: () => void) => () => void;
@@ -264,6 +274,9 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
     ...(configuration.notifyGrantRevoked === undefined
       ? {}
       : { notifyGrantRevoked: configuration.notifyGrantRevoked.bind(configuration) }),
+    ...(configuration.reportError === undefined
+      ? {}
+      : { reportError: configuration.reportError.bind(configuration) }),
     ...(configuration.subscribeGrantRevocation === undefined
       ? {}
       : { subscribeGrantRevocation: configuration.subscribeGrantRevocation.bind(configuration) }),
@@ -319,6 +332,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
         ...(profile.notifyGrantRevoked === undefined
           ? {}
           : { notifyGrantRevoked: profile.notifyGrantRevoked }),
+        ...(profile.reportError === undefined ? {} : { reportError: profile.reportError }),
         ...(profile.now === undefined ? {} : { now: profile.now }),
         ...(deviceAuthorization === undefined ? {} : { deviceAuthorization }),
       });
@@ -697,6 +711,12 @@ function createHostedOAuth(configuration: Options) {
         return error(recorded === 'slow_down' ? 'slow_down' : 'authorization_pending');
     }
   };
+  /** Tells the host without making the client wait, or letting a failure change its answer. */
+  const tellReplayRevoked = (grantId: string) => {
+    void (async () => options.notifyGrantRevoked?.(grantId))().catch(
+      options.reportError ?? console.error,
+    );
+  };
   const token = async (request: Request) => {
     const text = await body(request, 'application/x-www-form-urlencoded');
     const form = text === null ? null : parameters(text);
@@ -770,17 +790,20 @@ function createHostedOAuth(configuration: Options) {
         : grant.scopes.filter((scope) => principal.delegableScopes.includes(scope));
       if (!scopes.length || scopes.some((scope) => !principal.delegableScopes.includes(scope)))
         return error('invalid_scope');
-      const result = await options.store.rotate({
-        issuer: options.issuer,
-        refresh: prior,
-        client: client.clientId,
-        resource: form.get('resource') ?? '',
-        access,
-        nextRefresh: refresh,
-        accessExpiresAt,
-        refreshExpiresAt,
-        scopes,
-      });
+      const result = await options.store.rotate(
+        {
+          issuer: options.issuer,
+          refresh: prior,
+          client: client.clientId,
+          resource: form.get('resource') ?? '',
+          access,
+          nextRefresh: refresh,
+          accessExpiresAt,
+          refreshExpiresAt,
+          scopes,
+        },
+        tellReplayRevoked,
+      );
       if (result !== 'rotated')
         return error(result === 'scope_rejected' ? 'invalid_scope' : 'invalid_grant');
     } else return error('unsupported_grant_type');

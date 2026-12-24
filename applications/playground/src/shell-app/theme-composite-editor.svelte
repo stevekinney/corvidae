@@ -2,9 +2,9 @@
   /*
    * The composite value editor (COR-488), registered for strokeStyle, border, transition,
    * shadow, gradient and typography. It keeps the typed editors' contract (Shipped and Draft
-   * values, an "Apply to" scope, Apply and Reset field) and edits every member of the value:
-   * the same numeric, color, font stack and cubic-bezier fields the other editors use, plus
-   * ordered layers, stops and dashes with Move up and Move down.
+   * values, an "Apply to" scope, Apply and Reset) and edits every member of the value: the same
+   * numeric, color, font stack and cubic-bezier fields the other editors use, plus ordered
+   * layers, stops and dashes with Move up and Move down. A shadow is drawn above its fields.
    *
    * The staged fields hold exactly what was typed. Apply builds the `$value` from them, the
    * runtime validates the whole theme, and only then does anything commit; a rejected edit
@@ -13,6 +13,7 @@
    * byte for byte, so editing one member never rewrites the others or their metadata.
    */
   import { Button, Select } from '@lostgradient/cinder';
+  import { addIcon, applyIcon, discardIcon, resetIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
@@ -31,12 +32,14 @@
     newLayer,
     readMember,
     serializeComposite,
+    shadowCss,
     type CompositeFields,
     type CompositeType,
     type Member,
     type MemberSpec,
   } from './theme-composite-values.ts';
   import { contextId, inputKey as bufferKey } from './theme-draft-types.ts';
+  import ThemeReferencePanel from './theme-reference-panel.svelte';
   import ThemeReorderControls from './theme-reorder-controls.svelte';
   import {
     fieldReset,
@@ -47,11 +50,13 @@
     literalValueOf,
     overrideScopeFor,
     overrideValue,
+    refusalMessage,
     resolvedValueOf,
     scopeOptions,
     type EditScope,
   } from './theme-token-edit.ts';
   import type { TokenEditorProps } from './theme-token-editors.ts';
+  import ThemeEditorActions from './theme-editor-actions.svelte';
   import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
   let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
@@ -128,6 +133,10 @@
   const built = $derived(compositeToValue(fields));
   const fieldErrors = $derived(dirty && !built.ok ? built.errors : {});
   const problem = $derived(buffered?.error ?? Object.values(fieldErrors)[0]);
+  /** The shadow as typed, or the last value the theme resolved while a part cannot be drawn. */
+  const sample = $derived(
+    type !== 'shadow' ? null : ((built.ok ? shadowCss(built.value) : null) ?? current),
+  );
 
   const announce = (message: string): void => {
     controller.announcement = message;
@@ -137,36 +146,32 @@
     fields = next;
     const text = serializeComposite(next);
     if (text === committedText) controller.clearInputBuffer(key);
-    else controller.setInputBuffer(key, { text, error: null });
+    else {
+      const value = compositeToValue(next);
+      const error = value.ok ? null : (Object.values(value.errors)[0] ?? null);
+      controller.setInputBuffer(key, { text, error });
+    }
+  }
+
+  function refused(message: string): false {
+    controller.setInputBuffer(key, { text: serializeComposite(fields), error: message });
+    announce(`${row.name}: ${message}`);
+    return false;
   }
 
   async function apply(): Promise<boolean> {
     if (envelope === null || !editable) return false;
     const value = compositeToValue(fields);
-    if (!value.ok) {
-      const message = `${row.path}: ${Object.values(value.errors)[0] ?? 'Invalid value.'}`;
-      controller.setInputBuffer(key, { text: serializeComposite(fields), error: message });
-      announce(message);
-      return false;
-    }
+    if (!value.ok) return refused(Object.values(value.errors)[0] ?? 'Invalid value.');
     const edit = buildEdit(row, envelope, workbench.context, scope, JSON.stringify(value.value));
-    if (!edit.ok) {
-      const message = `${row.path}: ${edit.message}`;
-      controller.setInputBuffer(key, { text: serializeComposite(fields), error: message });
-      announce(message);
-      return false;
-    }
+    if (!edit.ok) return refused(edit.message);
     const outcome = await controller.commit({
       kind: 'edit',
       label: `Edit ${row.name}`,
       edit: edit.edit,
       inputKey: key,
     });
-    if (outcome.ok) return true;
-    const message = `${outcome.path ?? row.path}: ${outcome.message}`;
-    controller.setInputBuffer(key, { text: serializeComposite(fields), error: message });
-    announce(message);
-    return false;
+    return outcome.ok ? true : refused(refusalMessage(outcome, row.path));
   }
 
   /** Back to Cinder's value in the scope "Apply to" names (UX audit A1). */
@@ -204,7 +209,8 @@
   const enter = (): void => void apply();
   const layerLabel = (kind: 'shadow' | 'gradient'): string =>
     kind === 'shadow' ? 'Shadow layer' : 'Gradient stop';
-  const applyDisabled = $derived(!editable || unreadable || !dirty);
+  // An invalid value says why in its own field, so Apply waits for it to be put right.
+  const applyDisabled = $derived(!editable || unreadable || !dirty || !built.ok);
 </script>
 
 <div
@@ -214,16 +220,16 @@
   onkeydown={discard}
   role="presentation"
 >
-  <dl class="values">
-    <div>
-      <dt>Cinder’s value</dt>
-      <dd><code data-testid="shipped-value">{shipped}</code></dd>
+  {#if sample !== null}
+    <div
+      class="sample"
+      class:sample--compact={compact}
+      data-testid="shadow-sample"
+      aria-hidden="true"
+    >
+      <span class="sample__card" style:box-shadow={sample}></span>
     </div>
-    <div>
-      <dt>Your value</dt>
-      <dd><code data-testid="draft-value">{current}</code></dd>
-    </div>
-  </dl>
+  {/if}
 
   <Select
     id={`${idBase}-scope`}
@@ -235,15 +241,14 @@
 
   {#if mode === 'alias'}
     <p class="note" data-testid="alias-note">
-      This token is an alias{row.aliases.length > 0 ? ` of ${row.aliases.join(', ')}` : ''}. Rebind
-      it under References, or replace it with a literal after seeing every change; it is never
-      severed silently.
+      This token is linked to {row.aliases.length > 0 ? row.aliases.join(', ') : 'another token'}.
+      Unlink it to edit it here; you see every change first.
     </p>
     <ThemeDetachControl {controller} {workbench} {row} {scope} disabled={locked} />
   {:else if mode === 'recipe'}
     <p class="note" data-testid="recipe-note">
-      This token's CSS comes from a trusted recipe. Change its inputs or give it a CSS value under
-      References, or replace it with a literal after seeing every change.
+      A CSS formula calculates this value. Unlink it to edit it here, or change the formula under
+      Advanced.
     </p>
     <ThemeDetachControl {controller} {workbench} {row} {scope} disabled={locked} />
   {:else if unreadable}
@@ -271,27 +276,29 @@
       <ol class="layers">
         {#each list.layers as layer, index (index)}
           {@const name = `${layerLabel(kind)} ${index + 1}`}
-          <li class="layer" data-testid="composite-layer">
-            <h4 class="layer__title">{name} of {list.layers.length}</h4>
-            <ThemeReorderControls
-              subject={name}
-              {index}
-              count={list.layers.length}
-              idBase={`${idBase}-layer`}
-              disabled={locked}
-              canRemove={list.layers.length > (kind === 'gradient' ? 2 : 1)}
-              onmove={(delta) => edited({ ...list, layers: moved(list.layers, index, delta) })}
-              onremove={() =>
-                edited({ ...list, layers: list.layers.filter((_, at) => at !== index) })}
-              {announce}
-            />
+          <li class="layer" data-testid="composite-layer" aria-label={name}>
+            <div class="layer__head">
+              <h4 class="layer__title">{name} of {list.layers.length}</h4>
+              <ThemeReorderControls
+                subject={name}
+                {index}
+                count={list.layers.length}
+                idBase={`${idBase}-layer`}
+                disabled={locked}
+                canRemove={list.layers.length > (kind === 'gradient' ? 2 : 1)}
+                onmove={(delta) => edited({ ...list, layers: moved(list.layers, index, delta) })}
+                onremove={() =>
+                  edited({ ...list, layers: list.layers.filter((_, at) => at !== index) })}
+                {announce}
+              />
+            </div>
             <ThemeCompositeLayer
               specs={MEMBER_SPECS[kind]}
               {layer}
               at={`layers.${index}.`}
               errors={fieldErrors}
               idBase={`${idBase}-layer-${index}`}
-              subject={`${subject} ${name.toLowerCase()}`}
+              subject={`${subject}, ${name.toLowerCase()}`}
               disabled={locked}
               onchange={(next) =>
                 edited({
@@ -311,6 +318,7 @@
       <Button
         id={`${idBase}-add-layer`}
         label={kind === 'shadow' ? 'Add layer' : 'Add stop'}
+        leadingIcon={addIcon}
         aria-label={`Add a ${layerLabel(kind).toLowerCase()} to ${subject}`}
         variant="secondary"
         disabled={locked}
@@ -341,42 +349,52 @@
     {/if}
   {/if}
 
-  {#if applyDisabled}
+  <dl class="values">
+    <div>
+      <dt>Cinder’s value</dt>
+      <dd><code data-testid="shipped-value">{shipped}</code></dd>
+    </div>
+    <div>
+      <dt>Your value</dt>
+      <dd><code data-testid="draft-value">{current}</code></dd>
+    </div>
+  </dl>
+
+  {#if locked || unreadable}
     <p class="note" id={`${idBase}-apply-reason`}>
-      {locked
-        ? 'Turn off Protect this value to edit it.'
-        : unreadable
-          ? 'Reset this value before editing it.'
-          : !editable
-            ? 'Detach this value to edit it.'
-            : 'Change a field to enable Apply.'}
+      {locked ? 'Turn off Protect this value to edit it.' : 'Reset this value before editing it.'}
     </p>
   {/if}
-  <div class="actions">
-    <Button
-      label="Apply"
-      variant="primary"
-      disabled={applyDisabled}
-      aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
-      onclick={(event) => {
-        const button = event.currentTarget;
-        void apply().then(() => keepFocusAfterApply(button, event));
-      }}
-    />
-    <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
-         value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
-    {#if drafted}
-      <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
-    {:else}
+  <ThemeEditorAdvanced {controller} {workbench} {row} {compact}>
+    {#snippet extra()}
+      <ThemeReferencePanel {controller} {workbench} {row} {scopeChoice} />
+    {/snippet}
+  </ThemeEditorAdvanced>
+  <!-- Last, so it stays pinned however many layers there are, as in the color editor. -->
+  <ThemeEditorActions {workbench} inSheet={compact}>
+    <div class="actions" class:actions--pinned={!compact}>
       <Button
-        label="Reset to Cinder’s value"
-        variant="ghost"
-        disabled={!overridden || locked}
-        onclick={() => void resetField()}
+        label="Apply"
+        leadingIcon={applyIcon}
+        variant="primary"
+        disabled={applyDisabled}
+        aria-describedby={locked || unreadable ? `${idBase}-apply-reason` : undefined}
+        onclick={(event) => {
+          const button = event.currentTarget;
+          void apply().then(() => keepFocusAfterApply(button, event));
+        }}
       />
-    {/if}
-  </div>
-  <ThemeEditorAdvanced {controller} {workbench} {row} {compact} />
+      <!-- One reset. Where something is typed over a changed value, dropping the typing and going
+         back to Cinder's value differ, so the button says which it does (UX audit A3). -->
+      <Button
+        label={drafted && overridden ? 'Back to saved value' : 'Reset'}
+        leadingIcon={drafted && overridden ? discardIcon : resetIcon}
+        variant="secondary"
+        disabled={!drafted && (!overridden || locked)}
+        onclick={() => (drafted ? discardDraft() : void resetField())}
+      />
+    </div>
+  </ThemeEditorActions>
 </div>
 
 <style>
@@ -389,12 +407,39 @@
     padding: 0;
     list-style: none;
   }
+  .sample {
+    display: grid;
+    place-items: center;
+    padding: var(--cinder-space-4);
+    /* Darker than the card, so the card's edge and its shadow both show. */
+    background: var(--cinder-surface-inset);
+    border-radius: var(--cinder-radius-md);
+  }
+  .sample__card {
+    inline-size: 6rem;
+    block-size: 3rem;
+    background: var(--cinder-surface-raised);
+    border-radius: var(--cinder-radius-md);
+  }
+  /* The phone's half-height sheet opens with the first color in view, not under Apply. */
+  .sample--compact {
+    padding: 12px;
+  }
+  .sample--compact .sample__card {
+    block-size: 1.5rem;
+  }
   .layer {
     display: grid;
     gap: 12px;
     padding: 12px;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
+  }
+  .layer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .layer__title {
     margin: 0;
@@ -439,9 +484,31 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  @media (max-width: 479.98px) {
-    .actions {
-      flex-direction: column;
-    }
+  .actions--pinned {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    margin-block-start: 12px;
+    padding-block: 8px;
+    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
+    background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+  }
+  /* What scrolls under the pinned row fades out above it, so no line of text is sliced in half. */
+  .actions--pinned::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: 24px;
+    background: linear-gradient(
+      to top,
+      var(--_theme-editor-surface, var(--cinder-surface-raised)) 25%,
+      transparent
+    );
+    pointer-events: none;
+  }
+  /* A field reached with Tab stops above the pinned row, not under it. */
+  .composite :global(:is(input, select, button)) {
+    scroll-margin-block-end: calc(var(--cinder-control-height-md) + 40px);
   }
 </style>
