@@ -1,7 +1,4 @@
-import {
-  parseWorkerPairingCommand,
-  WORKER_CONTRACT_VERSION,
-} from '@lostgradient/backchannel/worker-contracts';
+import { WORKER_CONTRACT_VERSION } from '@lostgradient/backchannel/worker-contracts';
 import { z } from 'zod';
 
 import { judgeActive, observeAttempt, sendCommand } from './controller-port.ts';
@@ -13,6 +10,7 @@ import {
   type EnrollmentContents,
   type LoadedEnrollment,
 } from './enrollment-store.ts';
+import { isControlPlane, sameControlPlane as samePlane } from './pairing-identity.ts';
 import type {
   WorkerBindingConfiguration,
   WorkerBindingPorts,
@@ -64,16 +62,7 @@ function holds<State extends EnrollmentBinding['state']>(
 /** The origin and scope are validated by the pairing contract itself, on a command that uses them. */
 function readConfiguration(input: WorkerBindingConfiguration) {
   const { origin, scopeId, revalidationWindowMilliseconds = DEFAULT_REVALIDATION_WINDOW } = input;
-  const probe = parseWorkerPairingCommand({
-    version,
-    kind: 'start',
-    origin,
-    scopeId,
-    installationId: scopeId,
-    attemptId: scopeId,
-    previousGeneration: 0,
-  });
-  if (!probe.ok || !(revalidationWindowMilliseconds > 0)) {
+  if (!isControlPlane({ origin, scopeId }) || !(revalidationWindowMilliseconds > 0)) {
     throw new TypeError('The Worker host configuration is invalid.');
   }
   return { origin, scopeId, windowMilliseconds: revalidationWindowMilliseconds };
@@ -143,7 +132,7 @@ export function createWorkerBinding(
   const configured = { origin: config.origin, scopeId: config.scopeId };
 
   function sameControlPlane({ controlPlane }: EnrollmentRecord): boolean {
-    return controlPlane.origin === config.origin && controlPlane.scopeId === config.scopeId;
+    return samePlane(controlPlane, configured);
   }
 
   function destinationOf(record: EnrollmentRecord): WorkerDestination {

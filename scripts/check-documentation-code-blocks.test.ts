@@ -280,6 +280,15 @@ describe('publishedModuleMap', () => {
 
     expect(modules?.get('@lostgradient/weft')).toBe(join(weftRoot, 'src/index.ts'));
     expect(modules?.get('@lostgradient/weft/testing')).toBe(join(weftRoot, 'src/testing/index.ts'));
+    for (const [subpath, workspace] of [
+      ['storage', 'storage'],
+      ['storage/bun-sqlite', 'storage-bun-sqlite'],
+      ['storage/indexeddb', 'storage-indexeddb'],
+    ] as const) {
+      expect(modules?.get(`@lostgradient/weft/${subpath}`)).toBe(
+        join(repositoryRoot, 'packages', workspace, 'src/index.ts'),
+      );
+    }
   });
 
   test('maps every TypeScript export of every published package to an existing source file', async () => {
