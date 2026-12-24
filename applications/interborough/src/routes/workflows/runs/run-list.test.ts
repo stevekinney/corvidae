@@ -326,7 +326,7 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
       view.container.querySelector(
         '[data-run="charge-retrying"] .cinder-stacked-list-item__line-two',
       )?.textContent,
-    ).toContain('retrying charge-card, try 3');
+    ).toContain('Retrying charge-card, try 3');
   });
 
   test('Failed at step suggests the steps the runs failed at, and a chosen one narrows the read', async () => {
@@ -722,7 +722,7 @@ describe('a schedule’s run that is due', () => {
         ?.textContent ?? '';
     await waitFor(() =>
       expect(meta()).toMatch(
-        /^Schedule Order refund can’t load no provider is connected Tool runner due /,
+        /^Schedule Order refund can’t load No provider is connected Tool runner Due /,
       ),
     );
   });
