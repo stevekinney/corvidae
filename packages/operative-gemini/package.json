@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./connection": "./src/connection.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
@@ -17,7 +18,7 @@
     "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
   },
   "dependencies": {
-    "@google/genai": "catalog:",
+    "@google/genai": "catalog:operative-gemini",
     "@lostgradient/cryptography": "workspace:*",
     "@lostgradient/environmentalist": "catalog:",
     "@lostgradient/lifecycle": "workspace:*",
@@ -27,6 +28,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@lostgradient/model-connections": "workspace:*",
     "@lostgradient/workerd-testing": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",

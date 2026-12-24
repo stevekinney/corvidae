@@ -5357,9 +5357,13 @@
         "billing": "./src/bin.ts",
       },
       "dependencies": {
+        "@lostgradient/storage": "workspace:*",
         "stripe": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/storage-bun-sqlite": "workspace:*",
+        "@lostgradient/storage-d1": "workspace:*",
+        "@lostgradient/storage-postgres": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -5671,11 +5675,19 @@
         "@types/mdast": "catalog:",
         "@types/unist": "catalog:",
         "comlink": "catalog:",
+        "decode-named-character-reference": "catalog:",
         "diff-match-patch": "catalog:",
         "hast-util-from-html-isomorphic": "catalog:",
         "hast-util-sanitize": "catalog:",
         "js-yaml": "catalog:",
         "katex": "catalog:",
+        "micromark-core-commonmark": "catalog:",
+        "micromark-extension-gfm-autolink-literal": "catalog:",
+        "micromark-extension-gfm-footnote": "catalog:",
+        "micromark-extension-gfm-strikethrough": "catalog:",
+        "micromark-util-decode-numeric-character-reference": "catalog:",
+        "micromark-util-html-tag-name": "catalog:",
+        "micromark-util-types": "catalog:",
         "rehype-katex": "catalog:",
         "rehype-sanitize": "catalog:",
         "rehype-stringify": "catalog:",
@@ -5820,6 +5832,7 @@
       "devDependencies": {
         "@anthropic-ai/sdk": "catalog:operative-anthropic",
         "@lostgradient/lifecycle": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -5858,7 +5871,7 @@
     "packages/operative-gemini": {
       "name": "@lostgradient/operative-gemini",
       "dependencies": {
-        "@google/genai": "catalog:",
+        "@google/genai": "catalog:operative-gemini",
         "@lostgradient/cryptography": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/lifecycle": "workspace:*",
@@ -5868,6 +5881,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -5906,6 +5920,8 @@
         "openai": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/credentials": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -6691,7 +6707,13 @@
     "katex": "0.19.1",
     "libphonenumber-js": "^1.13.3",
     "lmdb": "^3.5.9",
+    "micromark-core-commonmark": "^2.0.3",
+    "micromark-extension-gfm-autolink-literal": "^2.1.0",
+    "micromark-extension-gfm-footnote": "^2.1.0",
+    "micromark-extension-gfm-strikethrough": "^2.1.0",
     "micromark-util-decode-numeric-character-reference": "^2.0.0",
+    "micromark-util-html-tag-name": "^2.0.1",
+    "micromark-util-types": "^2.0.2",
     "miniflare": "^5.20261210.1",
     "openai": "^7.8.0",
     "openid-client": "6.9.1",
@@ -6745,6 +6767,9 @@
   "catalogs": {
     "operative-anthropic": {
       "@anthropic-ai/sdk": "^1.24.0",
+    },
+    "operative-gemini": {
+      "@google/genai": "2.22.0",
     },
     "velveteen": {
       "@types/node": "26.6.6",

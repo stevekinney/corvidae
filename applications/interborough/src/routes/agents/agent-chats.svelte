@@ -279,6 +279,7 @@
             ? []
             : [
                 {
+                  key: 'new-chat',
                   label: CHAT_COPY.newChat,
                   href: router.href(newChatPath(id)),
                 },

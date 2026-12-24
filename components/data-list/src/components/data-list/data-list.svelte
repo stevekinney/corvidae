@@ -4,6 +4,7 @@
 
 <script lang="ts" generics="T">
   import { tick } from 'svelte';
+  import { followRowFocus } from '@lostgradient/foundation/_internal/action-focus.svelte.ts';
   import { setDataListContext } from '../../_internal/data-list-context.ts';
   import { captureScrollAnchor } from '../../_internal/scroll-anchor.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -64,6 +65,18 @@
   });
 
   let listElement: HTMLUListElement | undefined = $state();
+
+  // Keeps focus on a row the list moves, and in the list when the focused row goes (COR-3457).
+  followRowFocus({
+    track: () => {
+      for (const segment of segments) for (const entry of segment.entries) void key(entry);
+    },
+    row: (focused) => {
+      const row = focused.closest('.cinder-data-list > li, .cinder-data-list-group__items > li');
+      return row?.closest('.cinder-data-list') === listElement ? row : undefined;
+    },
+    list: () => listElement,
+  });
 
   // Live insertion: announce rows that were not in the previous render, and hold still whatever
   // the reader is looking at. Neither state is reactive on purpose; they only carry the previous
