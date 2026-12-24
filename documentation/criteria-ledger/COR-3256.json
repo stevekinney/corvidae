@@ -1,34 +1,24 @@
 {
   "issue": "COR-3256",
   "branch": "steve/cor-3256-execution-controls",
-  "checkedAt": "6de2c7946eb63d9672d75f85e4761425140afdfa",
+  "checkedAt": "ab91d1b510e0d993f0208ab5949c3dc0eeec9be9",
   "briefVersion": "94253810d280",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
-      "status": "met-on-branch",
-      "evidence": "renewal-shared-store.test.ts: request, answer and save in transit; the six in-transit cases fail against the sources of main and pass here"
+      "status": "not-met",
+      "evidence": "Nothing is published. The release workflow accepts execution-controls; the first publish of the new name needs the staged procedure in documentation/repository/workspace-layout.md."
     },
     {
       "id": "AC2",
-      "status": "met-on-branch",
-      "evidence": "renewal-shared-store.test.ts: a renewing process that stops partway"
+      "status": "not-met",
+      "evidence": "No version is on npm yet. The clean consumer reads CORVIDAE_AGENT_CONTROLS_PACKAGE to run against a published version or a tarball."
     },
     {
       "id": "AC3",
-      "status": "met-on-branch",
-      "evidence": "renewal-shared-store.test.ts: leaves the credential record as it was, and a host record without one opens; the host record gains an optional renewals field"
-    },
-    {
-      "id": "AC4",
-      "status": "met-on-branch",
-      "evidence": "renewal-shared-store.test.ts: costs one process with one client no extra token request"
-    },
-    {
-      "id": "AC5",
-      "status": "met-on-branch",
-      "evidence": "packages/chatgpt-sign-in/README.md, section Sharing a store"
+      "status": "not-met",
+      "evidence": "No release job has run, and scripts/published-exports.json waits for the readback."
     }
   ]
 }
