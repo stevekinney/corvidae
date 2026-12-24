@@ -282,6 +282,9 @@ export function beginCompletion(
     ...pickLeaseHolderFields(current),
     generation: current.generation + 1,
     state: 'completing',
+    ...(current.state === 'cancelling'
+      ? { cancellationRequestedAt: current.cancellationRequestedAt }
+      : {}),
     pendingStatus: input.pendingStatus,
     pendingResultDigest: input.pendingResultDigest,
   };
@@ -321,6 +324,9 @@ export function commitTerminalResult(
     attemptToken: current.attemptToken,
     status: current.pendingStatus,
     ...(input.error !== undefined ? { error: input.error } : {}),
+    ...(current.cancellationRequestedAt !== undefined
+      ? { cancellationRequestedAt: current.cancellationRequestedAt }
+      : {}),
     resultDigest: current.pendingResultDigest,
     terminalAt: now,
     adopted: false,

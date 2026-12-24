@@ -88,7 +88,11 @@ function terminalOutcome(record: RemoteTaskTerminal, value?: unknown): RemoteAct
   }
   if (record.disposition === 'retryExhausted') return failure(record.error);
   if (record.status === 'completed') return { status: 'completed', value };
-  return failure(record.error ?? 'Remote activity failed');
+  const requested = record.cancellationRequestedAt !== undefined;
+  return failure(
+    record.error ?? 'Remote activity failed',
+    requested ? 'cancellation' : 'application',
+  );
 }
 
 function failure(

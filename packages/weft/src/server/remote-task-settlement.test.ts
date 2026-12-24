@@ -305,7 +305,8 @@ const endings: Ending[] = [
       expect(await worker.answer(task, boom)).toBe(200);
       host.advance(600_000);
     },
-    hears: { error: 'boom', category: 'application' },
+    // The worker's own error, as a cancellation: it was asked for, so nothing runs again.
+    hears: { error: 'boom', category: 'cancellation' },
   },
   {
     name: 'a cancellation nobody answers, then a late answer',
@@ -406,31 +407,28 @@ async function tasks(storage: MemoryStorage): Promise<number> {
 describe.each(['live', 'recovered'] as const)(
   'an activity with its own retry, told %s',
   (delivery) => {
-    it.each(endings.filter((ending) => ending.hears === operator))(
-      'is not run again: $name',
-      async ({ end }) => {
-        const host = await createHost(3, delivery, workflowRetry);
-        const answer = delivery === 'live' ? heard(host.engine, host.handle.id) : null;
-
-        await end(host);
-        await host.reaches('terminal');
-        const engine = answer === null ? await recover(host, 3, workflowRetry) : host.engine;
-
-        await waitForCondition(
-          async () => {
-            if ((await tasks(host.storage)) > 1) return true;
-            const state = await engine.get(host.handle.id);
-            return state?.status !== 'running';
-          },
-          { label: 'the workflow ending, or a second task' },
-        );
-        expect(await tasks(host.storage)).toBe(1);
-        expect(await (answer ?? heard(engine, host.handle.id))).toEqual({
-          error: 'operator',
-          category: 'cancellation',
-        });
-      },
+    const cancelled = endings.filter(
+      (ending) => 'category' in ending.hears && ending.hears.category === 'cancellation',
     );
+    it.each(cancelled)('is not run again: $name', async ({ end, hears }) => {
+      const host = await createHost(3, delivery, workflowRetry);
+      const answer = delivery === 'live' ? heard(host.engine, host.handle.id) : null;
+
+      await end(host);
+      await host.reaches('terminal');
+      const engine = answer === null ? await recover(host, 3, workflowRetry) : host.engine;
+
+      await waitForCondition(
+        async () => {
+          if ((await tasks(host.storage)) > 1) return true;
+          const state = await engine.get(host.handle.id);
+          return state?.status !== 'running';
+        },
+        { label: 'the workflow ending, or a second task' },
+      );
+      expect(await tasks(host.storage)).toBe(1);
+      expect(await (answer ?? heard(engine, host.handle.id))).toEqual(hears);
+    });
 
     it('is run again when its worker answered cancelled unasked', async () => {
       const host = await createHost(3, delivery, workflowRetry);
