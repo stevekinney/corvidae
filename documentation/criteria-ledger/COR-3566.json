@@ -1,7 +1,7 @@
 {
   "issue": "COR-3566",
   "branch": "steve/cor-3566-cinder-pricing-forms",
-  "checkedAt": "1d80643c1e169e22ee63a1b22da9222fea44a67a",
+  "checkedAt": "18bfa019ea147af2aad2f06ad78783b9c4dff6c0",
   "briefVersion": "2a89dfc62108",
   "status": "BLOCKED",
   "criteria": [
@@ -28,12 +28,12 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "plan-summary.test.ts, 18 pass"
+      "evidence": "plan-summary.test.ts, 24 pass"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "upgrade-prompt.test.ts, 7 pass"
+      "evidence": "upgrade-prompt.test.ts, 8 pass"
     },
     {
       "id": "AC7",
@@ -48,7 +48,7 @@
     {
       "id": "AC9",
       "status": "not-met",
-      "evidence": "102 captures, overflow and clipping check passes; the design review skill has not run"
+      "evidence": "132 captures, overflow, clipping and alignment checks pass; the second design review findings are addressed and await re-review"
     },
     {
       "id": "AC10",
