@@ -60,6 +60,17 @@
     margin-inline-start: auto;
   }
 
+  /* Copy's place: held in the server's HTML, where no button can work yet, and filled by hydration
+   * or by `@lostgradient/cinder/enhance`, which adds a second button beside it. The gap keeps the
+   * centers of the two a 44px touch target apart. */
+  .cinder-code-block__copy-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-5);
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+  }
+
   /* Only the language gives way in a narrow block; Copy keeps its size. */
   .cinder-code-block__meta > :not(.cinder-code-block__language) {
     flex-shrink: 0;
@@ -933,6 +944,15 @@
     /* The strip behind the copy button is the code's own surface, so no tinted column shows
      * where the button sits. */
     background: var(--cinder-code-block-background);
+  }
+
+  /* A second floating button (`@lostgradient/cinder/enhance`) takes its width and gap too. A
+   * hydrated block measures its row instead, and has one button. */
+  .cinder-code-block--floating-meta:has([data-cinder-enhance='image']) {
+    --_cinder-code-block-float-meta-width: calc(
+      2 * var(--_cinder-code-block-float-size) + var(--cinder-space-5) + 2 *
+        var(--_cinder-code-block-float-inset)
+    );
   }
 
   /* The block is at least as tall as Copy's target, so the clipped root never cuts it off. */
