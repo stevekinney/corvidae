@@ -7,6 +7,16 @@ import { OAuthStore } from './oauth-store.ts';
 import { hostedOAuth } from './oauth/issuer.ts';
 import { createPostgresGrantRevocationChannel } from './oauth/postgres.ts';
 
+/** Approves a consent and activates its grant, as the issuer does around its second look. */
+async function approved(
+  store: OAuthStore,
+  ...[id, bound, approval]: Parameters<OAuthStore['approveConsent']>
+): Promise<boolean> {
+  const written = await store.approveConsent(id, bound, approval);
+  if (written) await store.activateGrant(approval.grantId);
+  return written;
+}
+
 const database = await createPostgresTestServer();
 afterAll(async () => {
   await database[Symbol.asyncDispose]();
@@ -87,7 +97,7 @@ test('consent, exchange, rotation and revocation survive separate PostgreSQL poo
     await using storage = new PostgresStorage(configuration);
     const store = new OAuthStore(storage);
     expect(await store.createConsent('consent', consent)).toBe(true);
-    expect(await store.approveConsent('consent', binding, approval)).toBe(true);
+    expect(await approved(store, 'consent', binding, approval)).toBe(true);
   }
   {
     await using firstStorage = new PostgresStorage(configuration);
@@ -143,7 +153,7 @@ test('consent, exchange, rotation and revocation survive separate PostgreSQL poo
     );
     expect(await first.createConsent('replay', consent)).toBe(true);
     expect(
-      await first.approveConsent('replay', binding, {
+      await approved(first, 'replay', binding, {
         ...approval,
         grantId: 'replay-grant',
         code: 'replay-code',
@@ -177,7 +187,7 @@ test('consent, exchange, rotation and revocation survive separate PostgreSQL poo
     expect(await first.getAccess('rotated')).not.toBeNull();
     expect(await first.createConsent('collision', consent)).toBe(true);
     expect(
-      await first.approveConsent('collision', binding, {
+      await approved(first, 'collision', binding, {
         ...approval,
         grantId: 'collision-grant',
         code: 'collision-code',
@@ -201,7 +211,7 @@ test('consent, exchange, rotation and revocation survive separate PostgreSQL poo
     ).toBe(true);
     expect(await first.createConsent('race', consent)).toBe(true);
     expect(
-      await first.approveConsent('race', binding, {
+      await approved(first, 'race', binding, {
         ...approval,
         grantId: 'race-grant',
         code: 'race-code',
@@ -232,7 +242,7 @@ test('consent, exchange, rotation and revocation survive separate PostgreSQL poo
     ).toBe('invalid');
     expect(await first.createConsent('revoked', consent)).toBe(true);
     expect(
-      await first.approveConsent('revoked', binding, {
+      await approved(first, 'revoked', binding, {
         ...approval,
         grantId: 'revoked-grant',
         code: 'revoked-code',
@@ -293,7 +303,12 @@ test('separate live issuers enforce grant and current authority across restart',
       scopeDescriptions: { read: 'Read' },
       store: new OAuthStore(storage),
       identity: {
-        session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+        session: async () => ({
+          subject: 'subject',
+          tenant: 'tenant',
+          binding: 'session',
+          stillSignedIn: async () => true,
+        }),
         signIn: async () => new Response(null, { status: 401 }),
         principalForGrant: async () => {
           await onAuthority();
@@ -616,7 +631,7 @@ test('bounded PostgreSQL cleanup removes 1,000 expired records per OAuth family 
   async function approve(identifier: string, expiresAt: number) {
     expect(await store.createConsent(identifier, { ...consent, expiresAt })).toBe(true);
     expect(
-      await store.approveConsent(identifier, binding, {
+      await approved(store, identifier, binding, {
         grantId: identifier,
         code: identifier,
         tenant: consent.tenant,

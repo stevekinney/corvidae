@@ -1,14 +1,23 @@
 import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
 import { digestApiKey, findConstantTimeDigestMatch } from './api-key-verification.ts';
 
+/** What may be shown about a key. It never includes the key. */
 export type ApiKeyMetadata = {
+  /** The key's public id. */
   id: string;
+  /** The name a person gave it. */
   label: string;
+  /** The workspace it works in. */
   workspaceId: string;
+  /** The service account it acts as. */
   subject: string;
+  /** What it may do. */
   scopes: string[];
+  /** Epoch milliseconds after which it stops working. */
   expiresAt?: number;
+  /** Epoch milliseconds at which it was revoked. */
   revokedAt?: number;
+  /** Epoch milliseconds at which a rotated key stops working. */
   retiresAt?: number;
   /**
    * Epoch milliseconds of a recent successful `verify`, written at most once a minute and absent
@@ -18,20 +27,38 @@ export type ApiKeyMetadata = {
 };
 
 type Record = Omit<ApiKeyMetadata, 'lastUsedAt'> & { verifier: string };
-export type ApiKeyAuthority = { workspaceId: string; subject: string; scopes: readonly string[] };
-export type ApiKeyManagementRequest = {
-  action: 'issue' | 'list' | 'rotate' | 'revoke';
+/** What a service account may do now. */
+export type ApiKeyAuthority = {
+  /** The workspace. */
   workspaceId: string;
+  /** The service account. */
   subject: string;
+  /** Its current scopes. */
   scopes: readonly string[];
 };
+/** One change or read of keys that the host is asked to allow. */
+export type ApiKeyManagementRequest = {
+  /** What is being done. */
+  action: 'issue' | 'list' | 'rotate' | 'revoke';
+  /** The workspace concerned. */
+  workspaceId: string;
+  /** The service account concerned. */
+  subject: string;
+  /** The scopes concerned. */
+  scopes: readonly string[];
+};
+/** Options of {@link createApiKeys}. */
 export type ApiKeyOptions<Actor> = {
+  /** Storage with atomic conditional batches. */
   storage: Storage;
+  /** The account's current authority, or `null` when membership has ended. */
   resolveAuthority: (identity: {
     workspaceId: string;
     subject: string;
   }) => Promise<ApiKeyAuthority | null>;
+  /** Whether `actor` may do this now. */
   authorizeManagement: (actor: Actor, request: ApiKeyManagementRequest) => Promise<boolean>;
+  /** Clock in epoch milliseconds. Defaults to `Date.now`. */
   now?: () => number;
 };
 
