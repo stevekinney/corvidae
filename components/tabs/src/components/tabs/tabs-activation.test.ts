@@ -28,7 +28,7 @@ describe('Tabs activation', () => {
     const bTab = tabs[1];
     expect(bTab).toBeDefined();
     await fireEvent.click(requiredInstance(bTab, Element));
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('B body');
   });
 
@@ -42,7 +42,7 @@ describe('Tabs activation', () => {
     const dTab = tabs[3];
     expect(dTab).toBeDefined();
     await fireEvent.click(requiredInstance(dTab, Element));
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('A body');
   });
 });
@@ -62,7 +62,7 @@ describe('Tabs keyboard navigation', () => {
     );
     aTab.focus();
     await fireEvent.keyDown(aTab, { key: 'ArrowRight' });
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('B body');
   });
 
@@ -74,7 +74,7 @@ describe('Tabs keyboard navigation', () => {
     );
     aTab.focus();
     await fireEvent.keyDown(aTab, { key: 'ArrowLeft' });
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('C body');
   });
 
@@ -86,7 +86,7 @@ describe('Tabs keyboard navigation', () => {
     );
     cTab.focus();
     await fireEvent.keyDown(cTab, { key: 'Home' });
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('A body');
   });
 
@@ -98,7 +98,7 @@ describe('Tabs keyboard navigation', () => {
     );
     aTab.focus();
     await fireEvent.keyDown(aTab, { key: 'End' });
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('C body');
   });
 
@@ -116,7 +116,7 @@ describe('Tabs keyboard navigation', () => {
     aTab.focus();
     await fireEvent.keyDown(aTab, { key: 'ArrowDown' });
     // Manual activation: panel still A until Enter.
-    let panel = container.querySelector('[role="tabpanel"]');
+    let panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('A body');
 
     // Focus has moved to B; press Enter to activate.
@@ -125,7 +125,7 @@ describe('Tabs keyboard navigation', () => {
       HTMLElement,
     );
     await fireEvent.keyDown(bTab, { key: 'Enter' });
-    panel = container.querySelector('[role="tabpanel"]');
+    panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('B body');
   });
 
@@ -143,7 +143,7 @@ describe('Tabs keyboard navigation', () => {
     designTab.focus();
     await fireEvent.keyDown(designTab, { key: 'ArrowRight' });
 
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('Review body');
     expect(document.activeElement).toBe(reviewTab);
     expect(document.activeElement).not.toBe(shipTab);
@@ -171,11 +171,15 @@ describe('Tabs keyboard navigation', () => {
 
     reviewTab.focus();
     await fireEvent.keyDown(reviewTab, { key: 'Home' });
-    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain('Design body');
+    expect(container.querySelector('[role="tabpanel"]:not([hidden])')?.textContent).toContain(
+      'Design body',
+    );
 
     designTab.focus();
     await fireEvent.keyDown(designTab, { key: 'End' });
-    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain('Review body');
+    expect(container.querySelector('[role="tabpanel"]:not([hidden])')?.textContent).toContain(
+      'Review body',
+    );
   });
 
   test('disabled state updates remove tabs from keyboard navigation', async () => {
@@ -204,7 +208,7 @@ describe('Tabs keyboard navigation', () => {
     designTab.focus();
     await fireEvent.keyDown(designTab, { key: 'ArrowRight' });
 
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('Ship body');
   });
 });

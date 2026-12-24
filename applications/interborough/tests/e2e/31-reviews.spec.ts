@@ -1435,27 +1435,25 @@ test.describe('/reviews: a question a run asks', () => {
     await expect(paneOf(page)).toContainText('The agent continues as soon as you answer.');
     const disclosure = paneOf(page).getByTestId('review-said');
     await expect(disclosure).toBeVisible();
-    await expect(disclosure.getByRole('button')).toContainText(
-      `Request human input said “${said}”`,
-    );
-    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await expect(disclosure.locator('summary')).toContainText(`Request human input said “${said}”`);
+    await expect(disclosure.locator('details')).toHaveJSProperty('open', false);
     await expect(disclosure.locator('.ib-review-detail__said-text')).not.toBeVisible();
     await resizeAndSettle(page, { width: 375, height: 900 });
-    await disclosure.getByRole('button').click();
-    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    await disclosure.locator('summary').click();
+    await expect(disclosure.locator('details')).toHaveJSProperty('open', true);
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await resizeAndSettle(page, { width: 375, height: 900 });
-    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
-    await disclosure.getByRole('button').click();
+    await expect(disclosure.locator('details')).toHaveJSProperty('open', true);
+    await disclosure.locator('summary').click();
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await resizeAndSettle(page, { width: 375, height: 900 });
-    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
-    await disclosure.getByRole('button').click();
+    await expect(disclosure.locator('details')).toHaveJSProperty('open', false);
+    await disclosure.locator('summary').click();
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await rowOf(page, otherReview).click();
-    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await expect(disclosure.locator('details')).toHaveJSProperty('open', false);
     await rowOf(page, review).click();
-    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await expect(disclosure.locator('details')).toHaveJSProperty('open', false);
     await checkA11y('a question in the inbox');
     const originalViewport = page.viewportSize();
     if (originalViewport === null) throw new Error('The Reviews test requires a viewport.');

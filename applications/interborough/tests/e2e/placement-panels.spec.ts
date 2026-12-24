@@ -32,10 +32,11 @@ test.describe('a panel placed on a run’s page', () => {
     await runToEnd(request, 'demo:assistant', threadId, 'Say hello');
     const task = await taskOfSession(request, threadId);
     await page.goto(`/runs/${task.id}`);
-    const trigger = page.getByRole('button', { name: 'How it ran', exact: true });
+    const trigger = page.locator('summary').filter({ hasText: /^\s*How it ran\s*$/ });
     await expect(trigger).toBeVisible();
-    if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    if (!(await trigger.locator('..').evaluate((node) => node.hasAttribute('open'))))
+      await trigger.click();
+    await expect(trigger.locator('..')).toHaveJSProperty('open', true);
     // The panels are on How it ran's Inspector tab (COR-2424, row 54i); Steps opens first.
     await page.getByRole('tab', { name: 'Inspector' }).click();
     return task.id;

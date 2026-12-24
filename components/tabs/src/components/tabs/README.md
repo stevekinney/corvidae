@@ -32,6 +32,8 @@ The leaves are also named exports of `@lostgradient/cinder`.
 
 When a horizontal tab bar does not fit its container (`collapseOnOverflow`, on by default), it becomes one full-width select reading "Tab: Access", so a narrow pane shows a single control instead of a bar that scrolls sideways. The bar is measured as FilterBar measures its row, the width its tabs need against the width the container has, so three short tabs stay a bar on a phone and a set that overflows collapses at any viewport width. `collapseBelow` (a CSS length such as `"640px"`, off by default) also collapses the bar below a viewport width, fit or not. Picking an option selects its tab. The tab bar is hidden, not removed, so every tab still registers and every panel keeps its name. Each option's label is the tab's own text (without its count pill, which becomes the option's note); pass `label` on a trigger when the text changes after the first render. `collapseLabel` words the select's name and the prefix before its value, and `collapseBelow={false}` keeps the bar at every width. Vertical tabs never collapse.
 
+Every panel is in the server HTML, the inactive ones hidden until found, and each tab is a link to its panel, so a page that runs no script can still open one. Pass `lazy` to a `TabPanel` whose content should mount only while its tab is active. When the tabs go to other places, set `links` on `Tabs` and give each `Tab` an `href`: the bar becomes a list of links with `aria-current="page"` on the current one, and it scrolls sideways instead of collapsing.
+
 ## Caller-owned panels
 
 Use `Tabs.Panel` for ordinary tabs where each trigger owns one rendered panel. When the selected value controls one stable external surface, pass that panel id through `Tabs.Trigger`'s `controls` prop and render the panel yourself:
@@ -97,6 +99,7 @@ The `trailing` wrapper is `aria-hidden`, so its content is omitted from the tab'
 | `collapseOnOverflow` | `boolean` | no | `true` | Collapses a horizontal tab bar into a select reading "Tab: Access" when the bar does not fit its container, measured as FilterBar measures its row: the bar's content width against the width it has. Tabs that fit stay a bar at every width, so a phone with three short tabs keeps them. The tabs stay in the page, hidden, and the panels keep their names. Set `false` to keep a bar that scrolls sideways instead. Vertical tabs never collapse. |
 | `compactTouch` | `boolean` | no | — | Keep the collapsed selector's painted face compact while extending its touch target. |
 | `fill` | `boolean` | no | `false` | Fill the available space when Tabs is placed inside a bounded flex parent, letting the active TabPanel occupy the remaining height. |
+| `links` | `boolean` | no | `false` | The tabs go to other places: each Tab takes an `href` and the bar is a list of links, with the current one marked `aria-current="page"`. It has no tab roles and no roving focus, and it scrolls sideways rather than collapsing into a select. |
 | `orientation` | `"horizontal"` \| `"vertical"` | no | `"horizontal"` | Layout orientation. Affects which arrow keys move between tabs. |
 | `value` | `string` | no | — | Bound active tab value. |
 | `children` | `(opaque)` | yes | — | Tab and TabPanel children. Not expressible in JSON Schema; see the component types for the signature. |

@@ -135,7 +135,7 @@ for (const component of components) {
           const referenceCode = referenceText.replace(/\s+/g, ' ');
           expect(referenceCode).toContain(component.sharedCode);
 
-          await stage.getByRole('button', { name: 'Show code' }).click();
+          await stage.locator('summary').filter({ hasText: 'Show code' }).click();
           const code = stage.locator('pre').first();
           await expect(code).toBeVisible();
           const stageCode = await code.innerText();

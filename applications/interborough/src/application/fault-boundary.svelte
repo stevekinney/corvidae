@@ -92,7 +92,7 @@
       {/if}
 
       {#if stack}
-        <Collapsible trigger={errorName(error)}>
+        <Collapsible lazy trigger={errorName(error)}>
           <pre class="weft-fault-boundary__stack">{stack}</pre>
         </Collapsible>
       {/if}

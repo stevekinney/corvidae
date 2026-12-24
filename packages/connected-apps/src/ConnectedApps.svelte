@@ -86,7 +86,7 @@
               {#if duplicateNames.has(grant.clientName)}
                 <p class="grant-reference">Grant reference <code>{grant.grantId}</code></p>
               {/if}
-              <Collapsible trigger="Connection details" variant="disclosure" chevron="start">
+              <Collapsible lazy trigger="Connection details" variant="disclosure" chevron="start">
                 <dl>
                   {#if workspaceLabel || grant.workspace}
                     <div>

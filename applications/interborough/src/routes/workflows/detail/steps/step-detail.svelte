@@ -145,7 +145,7 @@
       data-section="step-logs"
     >
       {#if failed}
-        <Collapsible open animated={false} variant="flat" trigger={RUN_STEPS_COPY.logs}>
+        <Collapsible lazy open animated={false} variant="flat" trigger={RUN_STEPS_COPY.logs}>
           <LogLines lines={logs} label={RUN_STEPS_COPY.logsListLabel} />
         </Collapsible>
       {:else}

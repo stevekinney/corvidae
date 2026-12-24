@@ -92,10 +92,10 @@
         <Tabs.Trigger value={group} data-group={group}>{groupLabel(group)}</Tabs.Trigger>
       {/each}
     </Tabs.List>
-    <Tabs.Panel value="operations"><OperationsPanel /></Tabs.Panel>
-    <Tabs.Panel value="discovery"><DiscoveryPanel /></Tabs.Panel>
-    <Tabs.Panel value="scopes"><ScopesPanel /></Tabs.Panel>
-    <Tabs.Panel value="sources"><SourcesPanel /></Tabs.Panel>
+    <Tabs.Panel lazy value="operations"><OperationsPanel /></Tabs.Panel>
+    <Tabs.Panel lazy value="discovery"><DiscoveryPanel /></Tabs.Panel>
+    <Tabs.Panel lazy value="scopes"><ScopesPanel /></Tabs.Panel>
+    <Tabs.Panel lazy value="sources"><SourcesPanel /></Tabs.Panel>
   </Tabs>
 </div>
 

@@ -315,7 +315,7 @@
     <Feed.Event variant="minimal" datetime={entry.datetime} tone="info">
       {entry.summary}
       {#if entry.details !== undefined && entry.details !== null}
-        <Collapsible trigger="Details" class="weft-events-tab__details">
+        <Collapsible lazy trigger="Details" class="weft-events-tab__details">
           <JsonViewer value={entry.details} />
         </Collapsible>
       {/if}

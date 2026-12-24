@@ -138,7 +138,7 @@ export async function pickerToolCheckbox(page: Page, name: string): Promise<Loca
 
 /** Opens every collapsed group in the picker, as a person does to see all the tools at once. */
 export async function openEveryPickerGroup(picker: Locator): Promise<void> {
-  const closed = picker.locator('.weft-tool-picker__group-trigger[aria-expanded="false"]');
+  const closed = picker.locator('details:not([open]) > .weft-tool-picker__group-trigger');
   await expect(async () => {
     while ((await closed.count()) > 0) await closed.first().click();
   }).toPass();

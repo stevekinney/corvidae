@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { flushSync } from 'svelte';
+import { getDisclosure } from '../../../lib/disclosure.test-support.ts';
 
 import type { WorkflowEvent, WorkflowState, WorkflowTimelineEntry } from '@lostgradient/weft';
 
@@ -239,11 +240,11 @@ describe('EventsTab', () => {
       { type: 'workflow:checkpoint', timestamp: 1_000, data: { step: 1, note: 'first' } },
     ];
 
-    const { getByRole } = render(EventsTabHarness, {
+    const { container } = render(EventsTabHarness, {
       props: { client: client(events), workflow: workflow() },
     });
 
-    await waitFor(() => expect(getByRole('button', { name: /Details/ })).not.toBeNull());
+    await waitFor(() => expect(getDisclosure(container, /Details/)).not.toBeNull());
   });
 
   test('clicking "Event history, JSON" downloads the events export', async () => {
