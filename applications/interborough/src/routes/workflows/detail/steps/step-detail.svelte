@@ -14,13 +14,19 @@
   import { displayDocumentActivityInput } from '~/src/lib/run-diagnostic-display.ts';
   import { formatDuration } from '~/src/lib/format/index.ts';
   import LogLines from '../../runs/log-lines.svelte';
+  import type { InstanceStep } from '../../runs/run-instance.ts';
   import type { RunLogLine } from '../../runs/run-logs-data.ts';
   import { isDegradedCoordinationEntry } from '../timeline/timeline-mapping.ts';
+  import { documentBranchTitle } from './document-step-titles.ts';
   import { parseStepSummary, prettySummary, stepName, stepStatus } from './step-presentation.ts';
   import type { WaterfallBar } from '@lostgradient/interborough-plugin/step-waterfall';
 
   interface StepDetailProps {
     readonly entry: WorkflowTimelineEntry;
+    /** The step's title in the workflow file it belongs to, which is then its only name. */
+    readonly title?: string | undefined;
+    /** The steps of that file, which name the branches of a step that ran several at once. */
+    readonly documentSteps?: readonly InstanceStep[] | undefined;
     readonly documentWorkflowId?: string | undefined;
     readonly bar: WaterfallBar | undefined;
     /** Whether the run is still in this step; false for a `running` entry it has left. */
@@ -31,17 +37,28 @@
     readonly actions?: Snippet | undefined;
   }
 
-  let { entry, documentWorkflowId, bar, open, logs, actions }: StepDetailProps = $props();
+  let {
+    entry,
+    title,
+    documentSteps,
+    documentWorkflowId,
+    bar,
+    open,
+    logs,
+    actions,
+  }: StepDetailProps = $props();
 
   const displayInput = $derived(
     documentWorkflowId === undefined || entry.operationType !== 'activity'
       ? entry.inputSummary
       : displayDocumentActivityInput(entry.inputSummary, documentWorkflowId),
   );
-  const name = $derived(stepName(entry));
+  const name = $derived(stepName(entry, title));
   const status = $derived(stepStatus(entry.status, open));
   const failed = $derived(entry.status === 'failed' || entry.status === 'timed-out');
   const branches = $derived(entry.operationType === 'speculate' ? entry.children : entry.branches);
+  // The only race a workflow file runs is a wait for a signal against its time limit.
+  const timedWait = $derived(title !== undefined && entry.operationType === 'race');
   const degradedGroup = $derived(isDegradedCoordinationEntry(entry));
   const omitted = $derived(
     entry.operationType === 'speculate'
@@ -120,9 +137,17 @@
       <h4 class="ib-step-detail__label">{RUN_STEPS_COPY.branches}</h4>
       <ul class="ib-step-detail__branches">
         {#each branches as branch (branch.index)}
+          {@const branchTitle = documentBranchTitle(branch, documentSteps)}
           <li class="ib-step-detail__branch" data-outcome={branch.outcome}>
-            <span class="ib-step-detail__branch-name">{branch.key ?? branch.operationLabel}</span>
-            <code class="ib-step-detail__raw">{branch.operationType}</code>
+            <span class="ib-step-detail__branch-name"
+              >{branchTitle ??
+                (timedWait ? RUN_STEPS_COPY.timeLimit : undefined) ??
+                branch.key ??
+                branch.operationLabel}</span
+            >
+            {#if branchTitle === undefined && !timedWait}
+              <code class="ib-step-detail__raw">{branch.operationType}</code>
+            {/if}
             <span class="ib-step-detail__branch-outcome"
               >{RUN_STEPS_COPY.branchOutcome[branch.outcome]}</span
             >

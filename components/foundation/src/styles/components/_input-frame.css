@@ -73,6 +73,7 @@
      editor) kept a solid edge under the rule above. Doubling the class beats that shorthand
      whatever the source order (Loupe audit round four, 2026-12-17). */
   .cinder-input-group.cinder-input-group--disabled,
+  .cinder-code-editor__input.cinder-code-editor__input--disabled,
   .cinder-json-editor__input.cinder-json-editor__input--disabled {
     border-style: dashed;
   }
