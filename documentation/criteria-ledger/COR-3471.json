@@ -1,19 +1,19 @@
 {
   "issue": "COR-3471",
   "branch": "steve/cor-3471-reading-type",
-  "checkedAt": "7fef4bc156865d9254b87cf738dc159407dd234b",
+  "checkedAt": "8679f821cb64e0d291f9a9b57df6c1fe6bd2f958",
   "briefVersion": "5c04bbeac9c8",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "seven reading roles with four tokens each and --cinder-reading-measure; theme-builder-reading-roles.test.ts lists all 29, exit 0"
+      "evidence": "seven reading roles with four tokens each and --cinder-reading-measure (52ch); theme-builder-reading-roles.test.ts lists all 29, exit 0"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "tokens.css is a 7 line aggregator that did not change; diff of the generated tokens-base.css from base 0a4c3b9587 adds 58 lines and removes 0; main changed no token source since"
+      "evidence": "diff of the generated tokens-base.css from base 0a4c3b9587 adds 58 lines and removes 0"
     },
     {
       "id": "AC3",
@@ -28,12 +28,12 @@
     {
       "id": "AC5",
       "status": "needs-decision",
-      "evidence": "/typography page exists and six captures (light and dark at 390, 834, 1280) were taken on a Sprite at this head and inspected; they are not attached to the pull request because the gh command line cannot upload images"
+      "evidence": "/typography page exists; six captures (light and dark at 390, 834, 1280) retaken on a Sprite at this head with Roboto and inspected; not attached to the pull request"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "components/core/documentation/tokens.md lists every application and reading role with its use; tokens:check exit 0"
+      "evidence": "components/core/documentation/tokens.md lists every role with its use and explains the 52ch measure; tokens:check exit 0"
     }
   ]
 }
