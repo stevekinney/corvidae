@@ -12,6 +12,11 @@
 
   import Button from '@lostgradient/button/components/button/button.svelte';
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
+  import {
+    actionIdentity,
+    followActionFocus,
+    keyActions,
+  } from '@lostgradient/foundation/_internal/action-focus.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import './empty-state.css';
@@ -41,6 +46,16 @@
   const titleId = $props.id();
   /** The id of an inert action's reason, which describes its button. */
   const reasonId = (index: number): string => `${titleId}-action-${String(index)}-reason`;
+  const keyedActions = $derived(keyActions(actions));
+  let root: HTMLDivElement | undefined;
+
+  followActionFocus({
+    scope: titleId,
+    track: () => {
+      for (const { key, href } of actions) void [key, href];
+    },
+    owner: () => root,
+  });
 
   // Coerce + clamp at runtime: a consumer can pass 0, 7, NaN, or a non-numeric
   // value despite the TS literal union, and <h0>/<hNaN> is invalid markup.
@@ -83,6 +98,7 @@
 </script>
 
 <div
+  bind:this={root}
   {...rest}
   class={classNames('cinder-empty-state', className)}
   role="group"
@@ -128,7 +144,7 @@
       {#if showClearFilters}
         <Button variant="secondary" label={clearFiltersLabel} onclick={() => onClearFilters?.()} />
       {/if}
-      {#each actions as item, index (index)}
+      {#each keyedActions as { action: item, eachKey }, index (eachKey)}
         {const variant = $derived(item.variant ?? (index === 0 ? 'primary' : 'secondary'))}
         {const describedBy = $derived(item.inertReason ? reasonId(index) : undefined)}
         {#if item.inertReason}
@@ -140,6 +156,7 @@
             {...icon}
             {variant}
             href={item.href}
+            data-cinder-action={actionIdentity(titleId, eachKey)}
             target={item.external ? '_blank' : undefined}
             rel={item.external ? 'noopener noreferrer' : undefined}
             onclick={item.onclick}
@@ -155,6 +172,7 @@
           <Button
             {...icon}
             {variant}
+            data-cinder-action={actionIdentity(titleId, eachKey)}
             onclick={item.onclick}
             mutating={item.mutating ?? false}
             aria-disabled={item.inertReason ? 'true' : undefined}

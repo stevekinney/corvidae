@@ -114,6 +114,8 @@ The tile behind `leading` (`leadingTone`) is decoration and carries `aria-hidden
 
 `actions` render as buttons, or on a phone as one menu button named by `actionsLabel`. A disabled action keeps `aria-disabled="true"` and stays focusable; `disabledReason` is its `aria-describedby` text and its tooltip, so the reason is reachable by keyboard and screen reader, not only by hover.
 
+An action with a `key` keeps focus while its key stays, even when the row's actions change places or move between the buttons and the menu. When a focused action goes away, no other action takes its place under the focus: the open menu that held it keeps focus, a button that moved into the menu hands it to the menu button, and otherwise the row takes it. The row is focusable only until focus leaves it. Without a `key` a button is tied to its position, so key any list that can change.
+
 ## Reading Order and Container Queries
 
 The responsive layout (trailing dropping below body at narrow widths) is purely visual — implemented via CSS container queries on the `<li>`. DOM order is always `leading → title → description → meta → trailing`, regardless of how the grid re-flows at narrow container widths. (With `status`, the status element leads the order.) Screen readers follow DOM order, so the reading sequence is stable and predictable across all breakpoints.
