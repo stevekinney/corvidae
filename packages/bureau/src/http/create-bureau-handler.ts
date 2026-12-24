@@ -88,6 +88,7 @@ import {
   createPrunedCommandLedger,
 } from '../command-ledger.ts';
 import { isReservedOwnerSubject } from '../owner-of-record.ts';
+import { runFailureStateOf } from '../run-failure-read.ts';
 import { readRunVerdicts } from '../run-failure-verdicts.ts';
 import { type AgUiOptions, createAgUiMount } from './ag-ui-mount.ts';
 import { type BureauA2AMountOptions, createBureauA2AMount } from './a2a-mount.ts';
@@ -439,6 +440,7 @@ export type BureauHandlerSource = Pick<
     | 'eventFeed'
     | 'runEventFeeds'
     | 'taskRegistry'
+    | 'workflowRevisionSteps'
     | 'sessionStore'
     | 'hasDurableEngine'
     | 'auditTrail'
@@ -1516,20 +1518,12 @@ export function buildBureauHandlerHost(
         ...(compareOptions.limit === undefined ? {} : { limit: compareOptions.limit }),
         ...(compareOptions.cursor === undefined ? {} : { cursor: compareOptions.cursor }),
       }),
-    // What `bureau.tasks.explain` reads of a run it has authorized: the engine's state of it, and the
-    // guardrails the audit trail holds for it (and, for a workflow instance, for its steps).
-    runState: async (runId) => {
-      const state = await bureau.durableEngine()?.get(runId);
-      return state === null || state === undefined
-        ? undefined
-        : {
-            status: state.status,
-            failureCategory: state.failureCategory,
-            errorCode: state.errorCode,
-            upstreamFailure: state.upstreamFailure,
-            failedStep: state.failedStep,
-          };
-    },
+    // What `bureau.tasks.explain` reads of a run it has authorized: the engine's state of it, the
+    // steps of the workflow version it ran, and the guardrails the audit trail holds for it (and,
+    // for a workflow instance, for its steps).
+    runState: async (runId) => runFailureStateOf(await bureau.durableEngine()?.get(runId)),
+    revisionSteps: (type, workflowVersion) =>
+      bureau.internals.workflowRevisionSteps(type, workflowVersion),
     runVerdicts: (runId, kind) =>
       readRunVerdicts(
         { trail: bureau.internals.auditTrail, tasks: bureau.internals.taskRegistry },

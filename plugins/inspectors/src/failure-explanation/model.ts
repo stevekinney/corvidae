@@ -38,7 +38,10 @@ function isExplanation(value: unknown): value is Explanation {
     isNullableString(cause['code']) &&
     isNullableString(cause['kind']) &&
     (step === null ||
-      (isRecord(step) && Number.isInteger(step['index']) && typeof step['label'] === 'string')) &&
+      (isRecord(step) &&
+        Number.isInteger(step['index']) &&
+        typeof step['label'] === 'string' &&
+        (step['name'] === undefined || isNullableString(step['name'])))) &&
     (value['tries'] === null || Number.isInteger(value['tries'])) &&
     Array.isArray(value['verdicts']) &&
     value['verdicts'].every(isVerdict) &&
