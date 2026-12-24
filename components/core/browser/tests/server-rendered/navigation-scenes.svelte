@@ -54,7 +54,7 @@
         >
       {/each}
       {#if scene === 'dropdown'}
-        <Dropdown>
+        <Dropdown id="scene-more">
           <DropdownTrigger>More</DropdownTrigger>
           <DropdownMenu>
             <DropdownItem>Settings</DropdownItem>
