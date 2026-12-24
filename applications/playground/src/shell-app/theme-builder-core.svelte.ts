@@ -30,6 +30,7 @@ import {
   clearInput,
   commitInput,
   commitState,
+  landApplied,
   markSaved,
   resetState,
   restoreState,
@@ -46,6 +47,7 @@ import {
   currentState,
   dismissLimitNotice,
   endGesture,
+  gestureAfter,
   redo,
   redoLabel,
   undo,
@@ -568,14 +570,18 @@ export class ThemeBuilderCore {
       this.rejection = { message: values.message, path: values.path };
       return { ok: false, message: values.message, path: values.path };
     }
+    const current = this.library.entries[draft.envelope.id];
+    if (current === undefined) return { ok: false, message: SUPERSEDED, path: null };
     this.rejection = null;
     this.evaluationError = null;
     // A draft typed against a value this transaction changed would resurface with Apply lit
-    // and overwrite the new value, so it goes with the change.
+    // and overwrite the new value, so it goes with the change. One typed since Apply was
+    // pressed is newer than the change, so it stays.
+    const applied = withoutStaleInput(entry.draft.envelope, draft);
     this.setEntry({
-      ...entry,
-      draft: withoutStaleInput(entry.draft.envelope, draft),
-      history,
+      ...current,
+      draft: landApplied(entry.draft, applied, current.draft),
+      history: { ...history, gesture: gestureAfter(entry.history, history, current.history) },
     });
     this.draftValues = values.map;
     // Landing the context with the map completes a switch whose own request this one superseded.

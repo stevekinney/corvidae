@@ -277,6 +277,37 @@ export function commitInput(draft: ThemeDraft, key: string, edit: DraftEdit): Ed
   return { ...result, draft: clearInput(result.draft, key) };
 }
 
+/**
+ * `applied` was built from `before` and then checked, which takes time. This lands it on
+ * `current`, the draft as it is now: text typed or cleared during the check, a new name and
+ * a finished save all stay. Those are the only changes that do not wait their turn behind the
+ * check, so the applied overrides are never merged with others.
+ */
+export function landApplied(
+  before: ThemeDraft,
+  applied: ThemeDraft,
+  current: ThemeDraft,
+): ThemeDraft {
+  if (current === before) return applied;
+  const inputBuffer = { ...applied.inputBuffer };
+  for (const key of new Set([
+    ...Object.keys(before.inputBuffer),
+    ...Object.keys(current.inputBuffer),
+  ])) {
+    const now = current.inputBuffer[key];
+    if (now === before.inputBuffer[key]) continue;
+    if (now === undefined) delete inputBuffer[key];
+    else inputBuffer[key] = now;
+  }
+  return {
+    envelope: { ...applied.envelope, name: current.envelope.name },
+    revision: applied.revision + (current.revision - before.revision),
+    savedRevision: current.savedRevision,
+    inputBuffer,
+    unsavedInput: applied.unsavedInput || current.unsavedInput,
+  };
+}
+
 // --- rename and save bookkeeping -----------------------------------------------------
 
 export function renameDraft(draft: ThemeDraft, name: string): ThemeDraft {

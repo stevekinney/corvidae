@@ -265,6 +265,8 @@ describe('committing', () => {
     const { controller, workbench } = tab(memoryThemeStore());
     await controller.start();
     await controller.commit(setRadius(4));
+    // A save that lands later replaces the draft with one marked saved.
+    await controller.flush();
     const snapshot = controller.draft;
     const outcome = await controller.commit({
       kind: 'edit',
@@ -376,6 +378,71 @@ describe('committing', () => {
     expect(controller.draft!.revision).toBe(1);
     controller.clearInputBuffer('radius.medium@source');
     expect(workbench.previewIsLastValid).toBe(false);
+  });
+
+  // Apply checks the value first, and what changed during the check was put back as it had been.
+  describe('while Apply is still checking', () => {
+    const key = 'radius.medium@source';
+    const typed = (text: string) => ({ text, error: null });
+
+    /** A builder whose next evaluation waits for `release`. */
+    async function applying(change: (controller: ThemeBuilderController) => void) {
+      let holding = false;
+      const began = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const { controller } = tab(memoryThemeStore(), null, {
+        async evaluate(source, revision, context) {
+          if (holding) {
+            holding = false;
+            began.resolve();
+            await release.promise;
+          }
+          return evaluator.evaluate(source, revision, context);
+        },
+      });
+      await controller.start();
+      controller.setInputBuffer(key, typed('6px'));
+      controller.setInputBuffer('space.4@source', typed('1rem'));
+      holding = true;
+      const committing = controller.commit({ ...setRadius(6), inputKey: key });
+      await began.promise;
+      change(controller);
+      release.resolve();
+      expect(await committing).toEqual({ ok: true, changed: true });
+      return controller;
+    }
+
+    test('a newer value in the same field stays, unapplied', async () => {
+      const controller = await applying((current) => current.setInputBuffer(key, typed('9px')));
+      expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { medium: px(6) } });
+      expect(controller.draft!.inputBuffer[key]).toEqual(typed('9px'));
+      expect(controller.undoLabel).toBe('Edit radius');
+      await controller.undo();
+      expect(controller.canUndo).toBe(false);
+    });
+
+    test('a value typed in another field stays, and one cleared there stays cleared', async () => {
+      const controller = await applying((current) => {
+        current.setInputBuffer('radius.small@source', typed('3px'));
+        current.clearInputBuffer('space.4@source');
+      });
+      expect(controller.draft!.inputBuffer).toEqual({ 'radius.small@source': typed('3px') });
+    });
+
+    test('a new name stays, and the saved theme has both', async () => {
+      const controller = await applying((current) => {
+        expect(current.renameTheme(current.draft!.envelope.id, 'Harbor').ok).toBe(true);
+      });
+      expect(controller.draft!.envelope.name).toBe('Harbor');
+      await controller.flush();
+      expect(controller.conflict).toBeNull();
+      expect(controller.draft!.savedRevision).toBe(controller.draft!.revision);
+    });
+
+    test('nothing typed meanwhile leaves the applied field clear', async () => {
+      const controller = await applying(() => undefined);
+      expect(controller.draft!.inputBuffer).toEqual({ 'space.4@source': typed('1rem') });
+    });
   });
 
   test('a commit or an undo that changes a token drops the unapplied draft typed against it', async () => {
