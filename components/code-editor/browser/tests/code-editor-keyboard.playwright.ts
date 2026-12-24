@@ -158,14 +158,14 @@ for (const theme of ['light', 'dark'] as const) {
           text: style('.cm-content').color,
         };
       });
-      expect(await contrast(page, colors.caret, [colors.surface])).toBeGreaterThanOrEqual(3);
-      expect(
-        await contrast(page, colors.text, [colors.surface, colors.selection]),
-      ).toBeGreaterThanOrEqual(4.5);
+      const caret = await contrast(page, colors.caret, [colors.surface]);
+      const selected = await contrast(page, colors.text, [colors.surface, colors.selection]);
       console.log(
-        `${theme}: caret ${(await contrast(page, colors.caret, [colors.surface])).toFixed(2)}, ` +
-          `text on selection ${(await contrast(page, colors.text, [colors.surface, colors.selection])).toFixed(2)}`,
+        `${theme}: caret ${caret.toFixed(2)}, text on selection ${selected.toFixed(2)}`,
+        colors,
       );
+      expect(caret).toBeGreaterThanOrEqual(3);
+      expect(selected).toBeGreaterThanOrEqual(4.5);
     } finally {
       await page.context().close();
     }

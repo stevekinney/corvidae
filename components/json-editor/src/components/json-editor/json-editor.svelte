@@ -70,9 +70,9 @@
   $effect(() => {
     const load = async (): Promise<void> => {
       enhancement = await (enhancementChunk ??= import('./json-editor-enhancement.ts').catch(
-        (error: unknown) => {
+        (failure: unknown) => {
           enhancementChunk = undefined;
-          throw error;
+          throw failure;
         },
       ));
     };
