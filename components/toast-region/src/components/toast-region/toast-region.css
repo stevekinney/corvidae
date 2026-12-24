@@ -222,11 +222,10 @@
     animation: cinder-toast-spinner-spin var(--cinder-duration-spin) linear infinite;
   }
 
-  /* The message takes what the action leaves, and keeps a readable column: past that it is the
-   * action's label that wraps. */
+  /* The message asks for a readable column and takes any room left. When there is too little,
+   * the action gives way first, wrapping its label between words. */
   .cinder-toast__message {
-    flex: 1 1 0;
-    min-inline-size: 6rem;
+    flex: 1 1 6rem;
     padding-block: var(--cinder-space-2-5);
     line-height: var(--cinder-leading-normal);
   }
@@ -253,8 +252,9 @@
     font-weight: var(--cinder-font-semibold);
     cursor: pointer;
     border-radius: var(--cinder-button-radius);
-    flex: 0 1 auto;
-    overflow-wrap: anywhere;
+    flex: 0 100 auto;
+    max-inline-size: 8rem;
+    overflow-wrap: break-word;
   }
 
   @media (hover: hover) {

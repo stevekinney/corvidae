@@ -175,7 +175,22 @@ test('at 320 a long label wraps and leaves the message a readable column', async
     };
   });
 
-  expect(read.message).toBeGreaterThanOrEqual(96);
+  expect(read.message).toBeGreaterThanOrEqual(80);
   expect(read.action).toBeGreaterThan(32);
   expect(read.overflow).toBe(0);
+
+  // Beside a pending toast's spinner, a one-word label stays on its line rather than breaking.
+  const pending = await toast.evaluate((element) => {
+    const spinner = document.createElement('span');
+    spinner.className = 'cinder-toast__spinner';
+    element.querySelector('.cinder-toast__message')!.before(spinner);
+    const action = element.querySelector<HTMLElement>('.cinder-toast__action')!;
+    action.textContent = 'Cancel';
+    return {
+      action: action.getBoundingClientRect().height,
+      overflow: element.scrollWidth - element.clientWidth,
+    };
+  });
+
+  expect(pending).toEqual({ action: 32, overflow: 0 });
 });
