@@ -56,6 +56,7 @@ export type ConnectionRefusal =
 
 /** A refused operation. It carries only its code, never an identity, a key or a cause's text. */
 export class ConnectionRefusedError extends Error {
+  /** Why the operation was refused. */
   readonly code: ConnectionRefusal;
 
   constructor(code: ConnectionRefusal) {
@@ -67,13 +68,19 @@ export class ConnectionRefusedError extends Error {
 
 /** What a caller may be told about a connection. No reference, account or person. */
 export type ConnectionSummary = {
+  /** The connection's identifier in the home's registry. */
   readonly id: string;
+  /** The model provider it signs in to. */
   readonly provider: string;
+  /** How it signs in, such as an API key or a plan. */
   readonly kind: RegisteredConnection['kind'];
+  /** Whether one member owns it or the workspace shares it. */
   readonly ownership: ConnectionStanding['ownership'];
   /** Why the caller sees it. */
   readonly access: 'owner' | 'administrator' | 'grantee' | 'member';
+  /** Whether the caller may run work with it. */
   readonly canUse: boolean;
+  /** Whether the caller may disconnect it. */
   readonly canManage: boolean;
 };
 
@@ -85,15 +92,21 @@ export type GrantSummary = Pick<
 
 /** What an owner asks a grant to say. */
 export type GrantInput = {
+  /** The owner identity of the member who receives the grant. */
   readonly grantee: string;
+  /** What the grantee may do with the connection. */
   readonly permissions: readonly ConnectionPermission[];
+  /** When the grant ends, in milliseconds since the epoch, or `null` for no end. */
   readonly expiresAt: number | null;
+  /** What the owner last read: the grant's revision, or the record's `sequence` to create one. */
   readonly expectedRevision: number | null;
 };
 
 /** What {@link createConnectionAccess} reads. */
 export type ConnectionAccessOptions = {
+  /** Where the sealed record of owners and grants is kept. */
   readonly store: Pick<SealedCredentialStore, 'read' | 'write'>;
+  /** The workspace the record belongs to. */
   readonly workspaceId: string;
   /** The home's own owner, which the record is stored under. */
   readonly homeOwner: string;
@@ -112,7 +125,9 @@ export type ConnectionAccess = ReturnType<typeof createConnectionAccess>;
 
 /** A connection's owner record as one moment had it; both absent when it never had one. */
 export type PlanHolder = {
+  /** The owner identity recorded for the connection. */
   readonly owner: string | undefined;
+  /** Whether a disconnect ended that ownership. */
   readonly ended: boolean | undefined;
 };
 

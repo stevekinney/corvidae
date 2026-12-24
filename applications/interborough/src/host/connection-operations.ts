@@ -36,6 +36,7 @@ import {
 
 /** What {@link connectionOperations} reads, asked on each call: the home is open by then. */
 export type ConnectionOperationsHost = {
+  /** The gate every operation asks first. */
   readonly access: ConnectionAccess;
   /** The signed-in plan's connection identifier. */
   readonly planId: string;
