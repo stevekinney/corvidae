@@ -10,7 +10,7 @@ A production build can run on Node through any Fetch host, including `@lostgradi
 
 ## Public origin
 
-An application answers at one address, and `createApplication` requires it: `publicOrigin` is exactly an HTTPS origin, such as `https://example.com`, or an HTTP loopback origin, such as `http://localhost:8787`. Anything else throws. An application reached at two addresses is two applications.
+An application answers at one address, and `createApplication` requires it: `publicOrigin` is exactly an HTTPS origin, such as `https://example.com`, or an HTTP loopback origin, such as `http://localhost:8787`. Anything else throws. An application reached at two addresses is two applications. `prerender` renders at its `origin` option, which follows the same rule and defaults to `https://velveteen.invalid`.
 
 ```ts
 const application = await createApplication({
