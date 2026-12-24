@@ -202,7 +202,7 @@
 
   {#if logs !== undefined && logs.length > 0}
     <section
-      class="ib-step-detail__field"
+      class={['ib-step-detail__field', failed && 'ib-step-detail__disclosure']}
       aria-label={RUN_STEPS_COPY.logs}
       data-section="step-logs"
     >
@@ -222,21 +222,23 @@
   {/if}
 
   {#if rawInput || rawOutcome}
-    <Collapsible lazy animated={false} variant="flat" trigger={RUN_STEPS_COPY.rawPayloads}>
-      <div class="ib-step-detail__raw-payloads">
-        {#if rawOutcome}
-          <PayloadInspector
-            bare
-            view="json"
-            label={failed ? RUN_STEPS_COPY.error : RUN_STEPS_COPY.output}
-            value={entry.outputSummary}
-            parse={parseStepSummary}
-            redact={[]}
-          />
-        {/if}
-        {#if rawInput}{@render input('json')}{/if}
-      </div>
-    </Collapsible>
+    <div class="ib-step-detail__disclosure">
+      <Collapsible lazy animated={false} variant="flat" trigger={RUN_STEPS_COPY.rawPayloads}>
+        <div class="ib-step-detail__raw-payloads">
+          {#if rawOutcome}
+            <PayloadInspector
+              bare
+              view="json"
+              label={failed ? RUN_STEPS_COPY.error : RUN_STEPS_COPY.output}
+              value={entry.outputSummary}
+              parse={parseStepSummary}
+              redact={[]}
+            />
+          {/if}
+          {#if rawInput}{@render input('json')}{/if}
+        </div>
+      </Collapsible>
+    </div>
   {/if}
 </article>
 
@@ -291,6 +293,17 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     overflow-wrap: anywhere;
+  }
+
+  /* A disclosure's trigger and body carry room of their own, which would add to the gap between
+   * sections, so it is taken back: every section starts the same distance under the last. */
+  .ib-step-detail__disclosure {
+    min-width: 0;
+    margin-block: calc(-1 * var(--cinder-space-2));
+  }
+
+  .ib-step-detail__disclosure:has(:global(details[open])) {
+    margin-block-end: calc(-1 * var(--cinder-space-4));
   }
 
   .ib-step-detail__raw-payloads {
