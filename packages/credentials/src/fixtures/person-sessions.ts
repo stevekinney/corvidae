@@ -2,14 +2,17 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import { sessionObject, type SessionObjectCall } from '../sessions.ts';
-import { contractClock } from './session-contract.ts';
+import { contractClock, faultyObjectStorage, storeFaults } from './session-contract.ts';
 
 /** What the alarms of every object told their listener. */
 export const endedByAlarm: { personId: string; sessionIds: string[] }[] = [];
 
+/** Faults inside every object's storage. Idle until a case arms one. */
+export const objectFaults = storeFaults();
+
 /** One object per person, as an application would write it. */
 export class PersonSessions extends DurableObject {
-  #sessions = sessionObject(this.ctx.storage, {
+  #sessions = sessionObject(faultyObjectStorage(this.ctx.storage, objectFaults), {
     now: contractClock.now,
     onSessionsEnded: (ended) => {
       endedByAlarm.push(ended);

@@ -24,5 +24,7 @@ export function storageUnderTest(api: Api, storage: Storage): StoreUnderTest {
     plant: (_personId, key, record) =>
       storage.put(key, new TextEncoder().encode(JSON.stringify(record))),
     purgeExpired: (sessions) => sessions.purge(),
+    retryPurge: (sessions) => sessions.purge(),
+    storageFaults: faults,
   };
 }

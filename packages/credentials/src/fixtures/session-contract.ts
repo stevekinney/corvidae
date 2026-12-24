@@ -6,10 +6,12 @@
  */
 import { beforeEach, describe, expect, test } from 'bun:test';
 
-import type { Storage } from '@lostgradient/storage';
+import { MAX_BATCH_OPERATIONS, type Storage } from '@lostgradient/storage';
 
 import type {
+  SessionObjectStorage,
   SessionObjectStub,
+  SessionObjectTransaction,
   Sessions,
   SessionSelection,
   SessionsOptions,
@@ -65,7 +67,33 @@ export function storeFaults() {
   let refused = false;
   let readsFail: boolean | 'once' = false;
   let writes = 0;
+  let failing: { after: number; landed: boolean } | null = null;
+  /** One storage call, which the armed `failCall` may break. */
+  async function call<Result>(operation: () => Promise<Result>, atomic = false): Promise<Result> {
+    if (failing && failing.after-- === 0) {
+      const { landed } = failing;
+      failing = null;
+      // A transaction that rejects has rolled back, so it never lands.
+      if (landed && !atomic) await operation();
+      throw new Error('storage call failed');
+    }
+    return operation();
+  }
   return {
+    call,
+    /**
+     * Fails the call at `index`, counting reads and writes from the next one. With `landed`, the
+     * call takes effect before it rejects.
+     */
+    failCall(index: number, landed: boolean) {
+      failing = { after: index, landed };
+    },
+    /** Disarms `failCall`, answering whether the call it named was never made. */
+    disarm(): boolean {
+      const unreached = failing !== null;
+      failing = null;
+      return unreached;
+    },
     /** Every write the store attempted. */
     get writes() {
       return writes;
@@ -99,7 +127,7 @@ export function storeFaults() {
         throw new Error('store read failed');
       }
       const held = readReplyGates.shift();
-      const result = await operation();
+      const result = await call(operation);
       await held?.wait();
       return result;
     },
@@ -110,7 +138,7 @@ export function storeFaults() {
         refused = false;
         throw new Error('store write failed');
       }
-      const result = await operation();
+      const result = await call(operation);
       if (lost) {
         readsFail = lost.thenReads;
         lost = null;
@@ -141,6 +169,29 @@ export function faultyStorage(storage: Storage, faults: StoreFaults): Storage {
   };
 }
 
+/** An object's `ctx.storage` with every call, those inside a transaction too, through `faults`. */
+export function faultyObjectStorage(
+  storage: SessionObjectStorage,
+  faults: StoreFaults,
+): SessionObjectStorage {
+  const values = (target: SessionObjectTransaction): SessionObjectTransaction => ({
+    get: (key) => faults.call(() => target.get(key)),
+    list: (options) => faults.call(() => target.list(options)),
+    put: (key, value) => faults.call(() => target.put(key, value)),
+    delete: (key) => faults.call(() => target.delete(key)),
+  });
+  return {
+    ...values(storage),
+    transaction: (change) =>
+      faults.call(
+        () => storage.transaction((transaction) => change(values(transaction))),
+        /* atomic */ true,
+      ),
+    getAlarm: () => faults.call(() => storage.getAlarm()),
+    setAlarm: (at) => faults.call(() => storage.setAlarm(at)),
+  };
+}
+
 /** `find` with every call to an object routed through `faults`. */
 export function faultyFind(
   find: (personId: string) => SessionObjectStub,
@@ -164,13 +215,20 @@ export interface StoreUnderTest {
   plant(personId: string, key: string, record: unknown): Promise<void>;
   /** Removes the person's expired sessions: `sessions.purge()`, or the object's alarm. */
   purgeExpired(sessions: Sessions, personId: string): Promise<void>;
+  /** The same again after a failure: a second `purge()`, or the platform's retry of the alarm. */
+  retryPurge(sessions: Sessions, personId: string): Promise<void>;
+  /** Faults at each call of the underlying storage, inside a person's object included. */
+  storageFaults: StoreFaults;
+  /** When the person's object is next woken. Only the Durable Object store has one. */
+  scheduled?(personId: string): Promise<number | null>;
+  /** What the object half told its own listener. */
+  endedByAlarm?(): { personId: string; sessionIds: string[] }[];
 }
 
 /** The alarm of a person's object, which only the Durable Object store has. */
 export interface AlarmUnderTest extends StoreUnderTest {
   scheduled(personId: string): Promise<number | null>;
   schedule(personId: string, time: number): Promise<void>;
-  /** What the object half told its own listener. */
   endedByAlarm(): { personId: string; sessionIds: string[] }[];
 }
 
@@ -520,6 +578,133 @@ export function describeSessionContract(
         expect(rows).not.toContain(stale.session.id);
         expect(rows).toContain(fresh.session.id);
         expect(await live(sessions, fresh.setCookie)).toBe(fresh.session.id);
+      });
+    });
+
+    describe('a fault at each storage call in turn', () => {
+      /**
+       * Runs `attempt` with the first storage call failing, then the second, until the operation
+       * makes no further call: once rejecting without effect, once after taking effect.
+       */
+      const atEachCall = async (
+        attempt: (arm: () => void, disarm: () => boolean) => Promise<void>,
+      ) => {
+        for (const landed of [false, true]) {
+          let unreached = false;
+          for (let index = 0; index < 40; index += 1) {
+            await attempt(
+              () => under.storageFaults.failCall(index, landed),
+              // Answers whether the fault fired.
+              () => {
+                unreached = under.storageFaults.disarm();
+                return !unreached;
+              },
+            );
+            if (unreached) break;
+          }
+          expect(unreached).toBe(true);
+        }
+      };
+      /** A new person each time, so no earlier session or alarm stands in for this one's. */
+      const someone = () => `fault-${crypto.randomUUID()}`;
+      const stored = (personId: string, namespace = 'app') =>
+        under.store.list({ namespace, personId });
+      const storedIds = async (personId: string, namespace?: string) => {
+        const entries = await stored(personId, namespace);
+        return entries.map(({ id }) => id).toSorted();
+      };
+      /** Every session an object holds has an alarm no later than its expiry. */
+      const expectWoken = async (personId: string) => {
+        if (!under.scheduled) return;
+        const scheduled = await under.scheduled(personId);
+        for (const entry of await stored(personId)) {
+          expect(scheduled).not.toBeNull();
+          expect(scheduled!).toBeLessThanOrEqual((entry as StoredSession).expiresAt);
+        }
+      };
+      /** What both listeners heard about one person, a session named twice counted twice. */
+      const heard = (personId: string) =>
+        [...ended, ...(under.endedByAlarm?.() ?? [])]
+          .filter((value) => value.personId === personId)
+          .flatMap(({ sessionIds }) => sessionIds)
+          .toSorted();
+
+      test('a start either rejects and stores nothing, or stores a session with an alarm', async () => {
+        const sessions = service();
+        await atEachCall(async (arm, disarm) => {
+          const who = someone();
+          arm();
+          const outcome = await rejection(sessions.start(who, 'passkey'));
+          disarm();
+          expect(await stored(who)).toHaveLength(outcome === 'resolved' ? 1 : 0);
+          await expectWoken(who);
+        });
+      });
+
+      test('a proof with a sooner expiry is never stored without its alarm', async () => {
+        const sessions = service();
+        const shortened = service({ lifetimes: { idleMilliseconds: 30 * minute } });
+        await atEachCall(async (arm, disarm) => {
+          const who = someone();
+          const { session, setCookie } = await sessions.start(who, 'passkey');
+          const request = requestFor(setCookie);
+          arm();
+          const proven = await shortened.proveAgain(request, who, 'totp').catch(() => 'rejected');
+          disarm();
+          await expectWoken(who);
+          const cookie = typeof proven === 'string' ? setCookie : proven!.setCookie;
+          expect(await live(sessions, cookie)).toBe(session.id);
+        });
+      });
+
+      for (const name of ['end', 'endOthers', 'endAll', 'signOut'] as const)
+        test(`${name} and its retry report every removal exactly once`, async () => {
+          const sessions = service();
+          await atEachCall(async (arm, disarm) => {
+            const who = someone();
+            const first = await sessions.start(who, 'passkey');
+            const second = await sessions.start(who, 'passkey');
+            const third = await sessions.start(who, 'passkey');
+            const ids = [first, second, third].map(({ session }) => session.id);
+            const targets =
+              name === 'endAll' ? ids : name === 'endOthers' ? ids.slice(1) : [ids[0]!];
+            const run = async () => {
+              if (name === 'end') await sessions.end(who, ids[0]!);
+              else if (name === 'endOthers') await sessions.endOthers(who, ids[0]!);
+              else if (name === 'endAll') await sessions.endAll(who);
+              else await sessions.signOut(requestFor(first.setCookie));
+            };
+            arm();
+            const outcome = await rejection(run());
+            disarm();
+            if (outcome === 'rejected') await run();
+            // A success is only ever reported once the targets are gone.
+            expect(await storedIds(who)).toEqual(
+              ids.filter((id) => !targets.includes(id)).toSorted(),
+            );
+            expect(heard(who)).toEqual(targets.toSorted());
+          });
+        });
+
+      test('a purge that fails rejects, and with its retry reports every removal once', async () => {
+        await atEachCall(async (arm, disarm) => {
+          const who = someone();
+          // Its own namespace, so that a purge of shared storage meets only these rows.
+          const cookieName = under.scheduled ? 'app' : who;
+          const sessions = service({ cookieName });
+          const first = await sessions.start(who, 'passkey');
+          const second = await sessions.start(who, 'passkey');
+          contractClock.advance(30 * day);
+          const kept = await sessions.start(who, 'passkey');
+          arm();
+          const outcome = await rejection(under.purgeExpired(sessions, who));
+          const fired = disarm();
+          expect(outcome).toBe(fired ? 'rejected' : 'resolved');
+          if (fired) await under.retryPurge(sessions, who);
+          expect(await storedIds(who, cookieName)).toEqual([kept.session.id]);
+          expect(heard(who)).toEqual([first.session.id, second.session.id].toSorted());
+          if (under.scheduled) expect(await under.scheduled(who)).toBe(kept.session.expiresAt);
+        });
       });
     });
 
@@ -1088,6 +1273,32 @@ export function describeStorageStoreContract(api: Api, memory: () => Storage): v
       await purge;
       const listed = await sessions.list('person');
       expect(listed.map(({ id }) => id)).toEqual([session.id]);
+    });
+
+    test('ending more sessions than one batch holds, a later batch failing, reports each once', async () => {
+      contractClock.reset();
+      const storage = memory();
+      const faults = storeFaults();
+      const heard: string[] = [];
+      const sessions = api.createSessions({
+        publicOrigin: origin,
+        cookieName: 'app',
+        store: api.storageSessions(faultyStorage(storage, faults)),
+        now: contractClock.now,
+        onSessionsEnded: ({ sessionIds }) => {
+          heard.push(...sessionIds);
+        },
+      });
+      const ids = Array.from({ length: MAX_BATCH_OPERATIONS + 1 }, (_, index) => `id-${index}`);
+      for (const id of ids)
+        await storage.put(`sessions:app:${personSegment('person')}:${id}`, new Uint8Array());
+      // The listing, the removal's own scan and the first batch succeed.
+      faults.failCall(3, false);
+      expect(await rejection(sessions.endAll('person'))).toBe('rejected');
+      expect(faults.disarm()).toBe(false);
+      expect(heard).toHaveLength(MAX_BATCH_OPERATIONS);
+      await sessions.endAll('person');
+      expect(heard.toSorted()).toEqual(ids.toSorted());
     });
 
     test('a purge tells the listener what it removed', async () => {

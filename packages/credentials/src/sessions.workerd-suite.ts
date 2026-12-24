@@ -6,7 +6,7 @@ import { runDurableObjectAlarm, runInDurableObject } from '@lostgradient/workerd
 import { env } from 'cloudflare:workers';
 
 import { describeApprovalContract } from './fixtures/approval-contract.ts';
-import { endedByAlarm, type PersonSessions } from './fixtures/person-sessions.ts';
+import { endedByAlarm, objectFaults, type PersonSessions } from './fixtures/person-sessions.ts';
 import {
   describeCookieContract,
   describeSessionAlarmContract,
@@ -63,6 +63,11 @@ function objectStore(binding: string): AlarmUnderTest {
         find(personId) as unknown as Parameters<typeof runDurableObjectAlarm>[0],
       );
     },
+    // The platform retries a rejected alarm by running the handler again.
+    async retryPurge(_sessions, personId) {
+      await inside(personId, (object) => object.alarm());
+    },
+    storageFaults: objectFaults,
     scheduled: (personId) => inside(personId, (_object, storage) => storage.getAlarm()),
     schedule: (personId, time) => inside(personId, (_object, storage) => storage.setAlarm(time)),
     endedByAlarm: () => endedByAlarm,

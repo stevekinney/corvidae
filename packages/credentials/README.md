@@ -212,11 +212,11 @@ A Durable Object has one alarm. The object half sets it to the next expiry unles
 
 A session ends 30 days after its last renewal and 90 days after it started. An application may shorten both, or set `renew: false`, after which a lookup writes nothing and the idle lifetime counts from the start. A lookup renews once a sixtieth of the idle lifetime, or an hour if that is shorter, has passed since the last renewal. A session can therefore end that much sooner than the idle lifetime after its last use: up to an hour under 30 days, and up to 30 seconds under a 30-minute limit. When it renews, it returns the `Set-Cookie` value to send. A renewal response that reaches the browser after a later proof's response puts the old cookie back, and the person signs in again. Proving again does not move the 90-day limit.
 
-An expired session is refused and not listed. Its row stays until `sessions.purge()`, for a storage store, or the object's alarm.
+An expired session is refused and not listed. Its row stays until `sessions.purge()`, for a storage store, or the object's alarm. An object sets its alarm before it stores a session, and stores nothing if it cannot.
 
 ### Ending sessions
 
-`end`, `endOthers`, `endAll` and `signOut` read the person's sessions and then remove the records, so the next lookup refuses them. A renewal or proof in progress cannot bring one back. A session whose `start` had not resolved when `endAll` began may survive it. `onSessionsEnded` is told afterwards, and also after a purge removes expired sessions; give `sessionObject` the same listener for the alarm. Its failure goes to `reportError` and undoes nothing. After a lost reply it can name a session that is still live, so a listener should only close connections, which may reconnect.
+`end`, `endOthers`, `endAll` and `signOut` read the person's sessions and then remove the records, so the next lookup refuses them. A renewal or proof in progress cannot bring one back. A session whose `start` had not resolved when `endAll` began may survive it. `onSessionsEnded` is told afterwards, and also after a purge removes expired sessions; give `sessionObject` the same listener for the alarm. Its failure goes to `reportError` and undoes nothing. An ending or a purge that fails part way rejects after telling the listener what it removed, and running it again finishes the rest. After a lost reply it can name a session that is still live, so a listener should only close connections, which may reconnect.
 
 [What concurrent calls do](./session-concurrency.md) lists every pair.
 

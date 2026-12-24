@@ -284,9 +284,11 @@ export interface SessionStore {
   remove(person: SessionPerson, selection: SessionSelection): Promise<string[]>;
   /**
    * Removes the readable sessions of `namespace` whose `expiresAt` is at or before `now`, and none
-   * renewed since the store read it. A store that purges itself has no such method.
+   * renewed since the store read it. It calls `removed` for each session as it goes, so that a
+   * purge that rejects part way has already named what it removed. A store that purges itself has
+   * no such method.
    */
-  purge?(namespace: string, now: number): Promise<RemovedSession[]>;
+  purge?(namespace: string, now: number, removed: (session: RemovedSession) => void): Promise<void>;
 }
 
 const selects = (selection: SessionSelection, id: string) =>
@@ -384,23 +386,30 @@ export function storageSessions(storage: Storage): SessionStore {
         );
       return ids;
     },
-    async purge(namespace, now) {
+    async purge(namespace, now, removed) {
       const prefix = `sessions:${namespace}:`;
-      const removed: RemovedSession[] = [];
       for (const [key, bytes] of await rows(prefix)) {
         const [segment, id] = key.slice(prefix.length).split(':');
         const personId = personFromSegment(segment ?? '');
         if (personId === null || id === undefined) continue;
         const entry = decode(bytes, { namespace, personId }, id);
         if (!isReadable(entry) || entry.expiresAt > now) continue;
-        const deleted = await storageConditionalBatch(
-          storage,
-          [{ key, expectedValue: bytes }],
-          [{ type: 'delete', key }],
-        );
-        if (deleted) removed.push({ personId, sessionId: id });
+        let deleted: boolean;
+        try {
+          deleted = await storageConditionalBatch(
+            storage,
+            [{ key, expectedValue: bytes }],
+            [{ type: 'delete', key }],
+          );
+        } catch (error) {
+          // The delete may have landed, and no later purge would find the row. One that cannot be
+          // read back is named too: closing a live connection too often is safe.
+          const left = await storage.get(key).catch(() => null);
+          if (left === null) removed({ personId, sessionId: id });
+          throw error;
+        }
+        if (deleted) removed({ personId, sessionId: id });
       }
-      return removed;
     },
   };
 }
@@ -519,14 +528,15 @@ export interface SessionObjectTransaction {
  */
 export interface SessionObject {
   /**
-   * Serves one call. After writing a session it sets the object's alarm to that session's expiry,
-   * unless an earlier alarm is already set.
+   * Serves one call. Before writing a session it sets the object's alarm to that session's expiry,
+   * unless an earlier alarm is already set, and writes nothing if it cannot.
    */
   call(call: SessionObjectCall): Promise<SessionObjectReply>;
   /**
    * Removes expired sessions, then sets the alarm for the next expiry unless an earlier one is set.
    * Returns that expiry, or `null` when no readable session remains, so a class with its own use
-   * for the alarm can set the earlier of the two.
+   * for the alarm can set the earlier of the two. It rejects when the next alarm cannot be set,
+   * after telling the listener what it removed, so that the platform runs it again.
    */
   alarm(): Promise<number | null>;
 }
@@ -600,11 +610,6 @@ export function sessionObject(
     const current = await storage.getAlarm();
     if (current === null || current > time) await storage.setAlarm(time);
   };
-  const write = async (written: Promise<boolean>, session: StoredSession) => {
-    const result = await written;
-    if (result) await arm(session.expiresAt);
-    return result;
-  };
   return {
     async call(call) {
       const version: unknown = call.version;
@@ -613,7 +618,10 @@ export function sessionObject(
         case 'create':
         case 'replace': {
           const change = call.type === 'create' ? createInObject : replaceInObject;
-          const written = await write(change(storage, call.namespace, call.session), call.session);
+          // The alarm first, so that no session is stored without one. An alarm for a write that
+          // then fails or loses finds nothing of it and moves on to the next expiry.
+          await arm(call.session.expiresAt);
+          const written = await change(storage, call.namespace, call.session);
           return { version: 1, type: call.type, written };
         }
         case 'read': {
@@ -646,8 +654,13 @@ export function sessionObject(
         }
         return { removed: gone, next: soonest };
       });
-      if (next !== null) await arm(next);
-      await notifyRemoved(removed, onSessionsEnded, reportError);
+      // The platform's retry finds nothing left to report, so tell the listener even when this
+      // rejects.
+      try {
+        if (next !== null) await arm(next);
+      } finally {
+        await notifyRemoved(removed, onSessionsEnded, reportError);
+      }
       return next;
     },
   };
@@ -1188,8 +1201,14 @@ export function createSessions(options: SessionsOptions): Sessions {
     signOut: async (request) => signOut(service, request),
     async purge() {
       if (!service.store.purge) throw new TypeError('This store purges itself');
-      const removed = await service.store.purge(service.namespace, service.now());
-      await notifyRemoved(removed, service.listener, service.reportError);
+      const removed: RemovedSession[] = [];
+      try {
+        await service.store.purge(service.namespace, service.now(), (session) => {
+          removed.push(session);
+        });
+      } finally {
+        await notifyRemoved(removed, service.listener, service.reportError);
+      }
     },
     issuerSession: async (request) => issuerSession(service, request),
   };
