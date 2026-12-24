@@ -105,9 +105,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       chips.add(rest.chip);
     }
     expect([...styles]).toHaveLength(1);
-    // Cinder's own button shape: a pill with a button's side padding.
+    // Cinder's own button shape: a button's side padding, and corners of half the painted height,
+    // which is a pill on one line.
     const { shape } = await readAction(action);
-    expect(shape).toBe('12px 12px 9999px');
+    expect(shape).toBe('12px 12px 16px');
     // The four tones really were four chips.
     expect(chips.size).toBe(tones.length);
 

@@ -251,9 +251,10 @@
     font: inherit;
     font-weight: var(--cinder-font-semibold);
     cursor: pointer;
-    border-radius: var(--cinder-button-radius);
+    /* A pill on one line. A wrapped label keeps that line's corners, so it never turns oval. */
+    border-radius: min(var(--cinder-button-radius), var(--_cinder-painted-height-md) / 2);
     flex: 0 100 auto;
-    max-inline-size: 8rem;
+    max-inline-size: 10rem;
     overflow-wrap: break-word;
   }
 
