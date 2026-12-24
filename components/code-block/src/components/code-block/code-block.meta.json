@@ -31,6 +31,8 @@
     "with-language",
     "json-payload",
     "numbered",
-    "wrapped"
+    "wrapped",
+    "filename",
+    "highlighted-lines"
   ]
 }
