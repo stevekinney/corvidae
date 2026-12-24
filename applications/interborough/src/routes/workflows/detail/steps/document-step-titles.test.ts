@@ -97,11 +97,24 @@ describe('documentStepTitles', () => {
     expect(titlesOf([start], [STEPS[1]!, STEPS[1]!])).toEqual([undefined]);
   });
 
-  test('names a wait or a group that is still going, whose branches the engine has not recorded', () => {
+  test.each(['running', 'cancelled', 'timed-out', 'failed'] as const)(
+    'names a wait or a group left %s, whose branches the engine has not recorded',
+    (status) => {
+      const open = (operationType: string) =>
+        entry({ operationType, operationLabel: operationType, status });
+      expect(titlesOf([open('race')], STEPS, 3)).toEqual(['Wait for approval']);
+      expect(titlesOf([open('parallel')], STEPS, 5)).toEqual(['Check both sides']);
+      // Only the last entry is where the run is.
+      expect(titlesOf([open('race'), open('race')], STEPS, 3)).toEqual([
+        undefined,
+        'Wait for approval',
+      ]);
+    },
+  );
+
+  test('names no wait or group the history does not place', () => {
     const going = (operationType: string) =>
       entry({ operationType, operationLabel: operationType, status: 'running' });
-    expect(titlesOf([going('race')], STEPS, 3)).toEqual(['Wait for approval']);
-    expect(titlesOf([going('parallel')], STEPS, 5)).toEqual(['Check both sides']);
     // The history has not said where the run is, or says a step that is no wait.
     expect(titlesOf([going('race')], STEPS)).toEqual([undefined]);
     expect(titlesOf([going('race')], STEPS, 1)).toEqual([undefined]);
@@ -118,6 +131,10 @@ describe('documentStepTitles', () => {
       branches: [start, { ...start, index: 1 }],
     });
     expect(titlesOf([starts], steps)).toEqual(['Publish each']);
+    // Two steps of one group start the same workflow: the group is certain, the branch is not.
+    const twice = [{ title: 'Both', kind: 'map', over: 'notes', steps: [STEPS[1]!, STEPS[1]!] }];
+    expect(titlesOf([starts], twice)).toEqual(['Both']);
+    expect(documentBranchTitle(start, twice)).toBeUndefined();
     expect(documentBranchTitle(start, steps)).toBe('Publish the notes');
     expect(documentBranchTitle(branch({ documentStep: 1 }), steps)).toBe(
       'Check before “Publish the notes”',

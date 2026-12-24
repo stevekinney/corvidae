@@ -27,20 +27,24 @@ function groupsAround(ordered: readonly unknown[], index: number): number[] {
   });
 }
 
+/** The only one of `steps`, or `undefined` when there are none or several to choose from. */
+function onlyOne(steps: readonly number[]): number | undefined {
+  return steps.length === 1 ? steps[0] : undefined;
+}
+
 /**
- * The step that starts the workflow called `workflow`, when just one does. The engine records no
- * index for a start, only the workflow's name.
+ * Every step that starts the workflow called `workflow`. The engine records no index for a start,
+ * only the workflow's name, so several steps can fit one start.
  */
-function stepStarting(ordered: readonly unknown[], workflow: string): number | undefined {
-  const starting = ordered.flatMap((_, at) =>
+function stepsStarting(ordered: readonly unknown[], workflow: string): number[] {
+  return ordered.flatMap((_, at) =>
     fieldAt(ordered, at, 'kind') === 'workflow' && fieldAt(ordered, at, 'workflow') === workflow
       ? [at]
       : [],
   );
-  return starting.length === 1 ? starting[0] : undefined;
 }
 
-/** The steps a branch's own operation, or either side of the race it ran, was recorded under. */
+/** The steps a branch's own operation, or either side of the race it ran, can stand for. */
 function stepsOfBranch(
   branch: WorkflowTimelineOperationDetail,
   ordered: readonly unknown[],
@@ -49,7 +53,7 @@ function stepsOfBranch(
     (detail) =>
       detail.documentStep ??
       (detail.operationType === 'child-workflow'
-        ? (stepStarting(ordered, detail.operationLabel) ?? [])
+        ? stepsStarting(ordered, detail.operationLabel)
         : []),
   );
 }
@@ -79,7 +83,7 @@ export function documentBranchTitle(
 ): string | undefined {
   if (steps === undefined) return undefined;
   const ordered = canonicalSteps(steps);
-  const step = stepsOfBranch(branch, ordered)[0];
+  const step = onlyOne(stepsOfBranch(branch, ordered));
   return step === undefined ? undefined : titleOf(steps, ordered, step, branch.operationType);
 }
 
@@ -87,8 +91,8 @@ export function documentBranchTitle(
  * The step an entry that carries no index of its own stands for. A wait with a time limit is a race
  * whose branch names the step. A group is the one `map` or `parallel` around its branches; groups
  * inside groups leave more than one candidate, and then none is named. The engine records the
- * branches when the entry settles, so one still going is placed by `reached`, the step the run's
- * history last started, which is one of its branches.
+ * branches when the entry settles, so one that is still going, or was when the run ended, has none:
+ * it is placed by `reached`, the step the run's history last started, which is one of its branches.
  */
 function stepOfCoordinator(
   entry: WorkflowTimelineEntry,
@@ -96,17 +100,14 @@ function stepOfCoordinator(
   reached: number | undefined,
 ): number | undefined {
   if (entry.operationType !== 'race' && entry.operationType !== 'parallel') return undefined;
-  const going = entry.status === 'running' && entry.branches === undefined;
-  const inside = going
-    ? reached === undefined
-      ? []
-      : [reached]
-    : (entry.branches ?? []).flatMap((branch) => stepsOfBranch(branch, ordered));
+  const inside =
+    entry.branches?.flatMap((branch) => stepsOfBranch(branch, ordered)) ??
+    (reached === undefined ? [] : [reached]);
   if (entry.operationType === 'race') {
     return inside.find((step) => fieldAt(ordered, step, 'kind') === 'await-signal');
   }
   const groups = new Set(inside.flatMap((step) => groupsAround(ordered, step)));
-  return groups.size === 1 ? [...groups][0] : undefined;
+  return onlyOne([...groups]);
 }
 
 /**
@@ -125,7 +126,7 @@ function stepOfEntry(
   const checked = before?.documentStep;
   return checked !== undefined && fieldAt(ordered, checked, 'kind') === 'workflow'
     ? checked
-    : stepStarting(ordered, entry.operationLabel);
+    : onlyOne(stepsStarting(ordered, entry.operationLabel));
 }
 
 /**
@@ -144,7 +145,9 @@ export function documentStepTitles(
   const reached = reachedAt === undefined || reachedAt === null ? undefined : reachedAt - 1;
   for (const [position, entry] of entries.entries()) {
     const before = entries[position - 1];
-    const step = stepOfEntry(entry, before, ordered, reached);
+    // The step last started says where the run is, which is its last entry and no earlier one.
+    const here = position === entries.length - 1 ? reached : undefined;
+    const step = stepOfEntry(entry, before, ordered, here);
     const pause =
       step === undefined &&
       entry.operationType === 'sleep' &&
