@@ -1,14 +1,14 @@
 {
   "issue": "COR-3575",
   "branch": "steve/cor-3575-markdown-nesting",
-  "checkedAt": "1ac472586f",
+  "checkedAt": "6ffe7f96de3f0df19d0779bc9f906c1e10333e5a",
   "briefVersion": "e3f099aefc12",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/markdown/src/pathological-cases.test.ts 'nesting limit' and packages/markdown/src/pipeline/nesting-limit.test.ts: tree depth, search counts and construct order"
+      "evidence": "packages/markdown/src/pipeline/nesting-limit.slow.test.ts counts event reads for 204 generated openers; nesting-limit.test.ts and pathological-cases.test.ts in the fast lane"
     },
     {
       "id": "AC2",
