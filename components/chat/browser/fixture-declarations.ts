@@ -16,6 +16,7 @@ export const chatAppFixtureDeclarations = {
   'chat-composer-popover': ['assertion'],
   'chat-conversation-header': ['assertion'],
   'chat-navigation-rail': ['assertion'],
+  'size-containers': ['assertion'],
   'chat-stress': ['assertion'],
   'chat-sub-session': ['assertion'],
   'chat-tool-rows': ['assertion'],

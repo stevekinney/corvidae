@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3527",
+  "branch": "steve/cinder-small-fixes",
+  "checkedAt": "74ae9b29c87c8bf47d4c2aa87c96aa97d615a52d",
+  "briefVersion": "a1190e119eb0",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Spec passed on a Sprite. With the old stylesheet the overlay radius was 0px against 12px, 8px and 9999px frames."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Design review passed for Image, ArticleHeader and PersonCard, light and dark, at 320 and 1280."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "image.css gains only border-radius: inherit."
+    }
+  ]
+}

@@ -15,6 +15,8 @@
      fills a prose Container or a wide one; its text keeps a reading measure either way. */
   .cinder-article-header {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     box-sizing: border-box;
     min-inline-size: 0;
     color: var(--cinder-text-default);

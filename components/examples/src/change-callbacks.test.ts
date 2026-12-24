@@ -171,6 +171,16 @@ const cases = [
   { component: 'Sidebar', ...opened, act: press('Apple') },
   { component: 'StackedListItem', ...closed, act: press(/Show/) },
   { component: 'Text', ...opened, act: press('Show less') },
+  {
+    component: 'TableOfContents',
+    ...closed,
+    act: () => fireEvent.click(document.querySelector('summary')!),
+  },
+  {
+    component: 'TableOfContents',
+    ...opened,
+    act: () => fireEvent.click(document.querySelector('summary')!),
+  },
 ] as const satisfies readonly Case[];
 
 export type ChangeCallbackCase = (typeof cases)[number];

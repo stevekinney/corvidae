@@ -629,6 +629,8 @@
      though their inset makes them narrower. */
   .cinder-timeline[data-cinder-variant='list']:not(.cinder-timeline *) {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
   }
 
   @container (width < 640px) {

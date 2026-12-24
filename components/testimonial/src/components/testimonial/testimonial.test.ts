@@ -114,4 +114,9 @@ describe('Testimonial', () => {
     expect(image.getAttribute('src')).toBe('/priya.jpg');
     expect(image.getAttribute('alt')).toBe('');
   });
+
+  test('no font-family uses the heading weight token', async () => {
+    const css = await Bun.file(new URL('./testimonial.css', import.meta.url)).text();
+    expect(css).not.toMatch(/font-family:[^;]*--cinder-font-heading/);
+  });
 });
