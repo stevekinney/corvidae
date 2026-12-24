@@ -1,24 +1,24 @@
 {
   "issue": "COR-3246",
   "branch": "steve/cor-3246-agent-controls-install",
-  "checkedAt": "925577d59028f85ea7f1fb82a86daa676935a4c0",
+  "checkedAt": "cfe07d4fe8498bb1195dcab8b9f535b02e1e19f8",
   "briefVersion": "cc824dfbd88e",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "scripts/agent-controls-install.integration.test.ts: consumer type-check, Node server render, hydration with 0 of 355 elements replaced, one callback per keyboard selection, read-only cannot change; exit 0 at fa94635a56"
+      "evidence": "scripts/agent-controls-install.integration.test.ts: consumer type-check, Node server render, hydration with 0 of 355 elements replaced, one callback per keyboard selection, read-only cannot change; exit 0. Stale server markup exit 1."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "same file: lockfile provenance, no links, one Svelte and one Cinder, packed imports resolve to declared dependencies, no credential-shaped value, Node import without browser globals; exit 0 at fa94635a56"
+      "evidence": "same file: lockfile provenance, no links, one Svelte and one Cinder, packed imports resolve to declared dependencies, server build imports Cinder, no credential-shaped value; exit 0. Inlined Cinder, private app import, Bun types and a module-level window each exit 1."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "same file: export map and ranges, two packs byte-identical; removed ./usage export exit 1 and removed worker-list stylesheet exit 1 (the two style tests) at 2e3a01dd97"
+      "evidence": "same file: export map and ranges, two packs byte-identical; removed ./usage export exit 1, removed worker-list stylesheet exit 1 (the two style tests), a time-stamped pack fails the byte comparison."
     }
   ]
 }
