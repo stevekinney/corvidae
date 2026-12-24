@@ -279,4 +279,6 @@
 @import '@lostgradient/terminal-output/components/terminal-output/terminal-output.css';
 @import '@lostgradient/testimonial/components/testimonial/testimonial.css';
 @import '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/zoom-pan-viewer.css';
+@import '@lostgradient/chart/components/dot-plot/dot-plot.css';
+@import '@lostgradient/chart/components/gantt-chart/gantt-chart.css';
 /* </generated:component-imports> */

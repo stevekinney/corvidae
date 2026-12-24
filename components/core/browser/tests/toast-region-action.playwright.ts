@@ -7,6 +7,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator } from '@playwright/test';
 
 const tones = ['info', 'success', 'warning', 'danger'] as const;
@@ -159,7 +160,7 @@ test.describe('on a touch phone', () => {
 });
 
 test('at 320 a long label wraps and leaves the message a readable column', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+  await resizeAndSettle(page, { width: 320, height: 640 });
   await page.goto(fixtureRoute('toast-region'), { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Keep open after action' }).click();
   // The only toast, found without its words, which the readings below replace.

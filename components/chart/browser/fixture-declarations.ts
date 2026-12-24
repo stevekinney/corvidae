@@ -6,6 +6,8 @@ export const appFixtureDeclarations = {
   'area-chart': ['assertion'],
   'bar-chart': ['assertion'],
   'donut-chart': ['assertion'],
+  'dot-plot': ['assertion'],
+  'gantt-chart': ['assertion'],
   'line-chart': ['assertion'],
   'matrix-chart': ['assertion'],
   'radar-chart': ['assertion'],
