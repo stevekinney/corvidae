@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3575",
+  "branch": "steve/cor-3575-markdown-nesting",
+  "checkedAt": "d61ec0c6a5077a8a9b8772fb633b991179fb62c4",
+  "briefVersion": "e3f099aefc12",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/markdown/src/pipeline/nesting-limit.slow.test.ts, nesting-limit.siblings.test.ts, nesting-limit.test.ts and pathological-cases.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/markdown/src/rendering/raw-html.test.ts"
+    }
+  ]
+}

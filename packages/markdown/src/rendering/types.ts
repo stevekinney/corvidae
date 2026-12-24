@@ -47,6 +47,14 @@ export interface RenderOptions {
   nodePlaceholders?: boolean;
 
   /**
+   * Show the words inside raw HTML as escaped text instead of dropping them.
+   * Tags, attributes, comments and the content of `<script>` and `<style>` are
+   * still dropped, and no HTML is ever rendered.
+   * @default false
+   */
+  keepRawHtmlText?: boolean;
+
+  /**
    * Render remote images as their plain-text alt text.
    * When true, inline and reference-style images whose destination is an HTTP,
    * HTTPS or protocol-relative URL produce no `<img>` and no request URL. Relative

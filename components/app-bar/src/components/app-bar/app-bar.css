@@ -101,6 +101,19 @@
   /* A coarse pointer's 44px target is the Button's own pseudo-element hit area (button.css), so an
      icon action keeps its painted size and takes no extra layout space. */
 
+  /* The bar takes focus itself when the action that held it goes away. */
+  .cinder-app-bar[data-cinder-action-fallback]:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-app-bar[data-cinder-action-fallback]:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+  }
+
   @media (forced-colors: active) {
     .cinder-app-bar {
       background: Canvas;

@@ -11,6 +11,15 @@ export type AppBarHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type AppBarAction = {
   /** The accessible name and the tooltip, such as "Share" or "Save". */
   label: string;
+  /**
+   * Identifies the action within its bar, so a change to the list cannot turn a focused button
+   * into another action. It is a string unique within the bar. A keyed action that stays keeps
+   * focus, even when it moves; when its key goes away focus moves to the bar. Without a key the
+   * button is tied to its position, so it keeps focus only while nothing before it comes or goes:
+   * leave the key out only for a button that changes its label in place, such as Pause then
+   * Resume. Actions that share a key are treated as unkeyed.
+   */
+  key?: string;
   /** The icon. It is decorative; the label names the action. */
   icon: Snippet;
   /** Render the action as a link to this address instead of a button. */

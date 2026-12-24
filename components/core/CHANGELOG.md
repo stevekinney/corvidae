@@ -5,6 +5,9 @@
 - Breaking: `NavigationBar` is now `Navigation`, with no alias. Its types, the `@lostgradient/cinder/navigation-bar` subpaths, the `cinder-navigation-bar` classes and the container name are renamed the same way; `MIGRATION.md` lists each. `Navigation` from the package root is now the component, where it was the icon; `@lostgradient/cinder/icons` keeps the icon under that name.
 - `Navigation`'s collapsed menu opens with no script: it is a native popover, the toggle's attributes carry `popovertarget`, and the server HTML writes no `aria-expanded`. The open menu is no longer moved to `document.body`, so the `__portal-scope` and `__items-owner` elements are gone. A press outside the menu now closes it, and in the collapsed menu the first Escape closes an open `MegaMenu` panel before the second closes the menu.
 - `Navigation` accepts `overflow="wrap"`, so a bar with no `menuToggle` wraps its links instead of running off a narrow screen.
+- `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
+- `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
+- A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
 
 ## 0.41.0
 

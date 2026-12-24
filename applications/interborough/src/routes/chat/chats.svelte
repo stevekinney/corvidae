@@ -512,6 +512,8 @@
     create={ready === undefined
       ? undefined
       : {
+          // A different action per readiness, never the same button under a new name.
+          key: missing ?? 'new-chat',
           label: missing === undefined ? CHAT_COPY.newChat : CHAT_COPY.readiness[missing].action,
           href: router.href(destination),
         }}

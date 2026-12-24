@@ -45,7 +45,9 @@ When `items` is empty and an `empty` snippet is provided, the empty content is w
 
 ## Keyboard and focus
 
-DataList is a static, non-interactive list container. It applies no `tabindex`, `role`, or keyboard handling. Focus management is the responsibility of interactive controls inside each row (for example, an anchor in StackedListItem or a button in a trailing slot).
+DataList is a static, non-interactive list container. It applies no `role` or keyboard handling of its own, and each row's interactive controls (for example, an anchor in StackedListItem or a button in a trailing slot) are what a person tabs to.
+
+It does keep focus inside itself while its rows change. A row that holds focus, or a control in it, keeps focus when the list moves it, which a browser would otherwise drop. A row that stays while its focused control goes takes focus. When the focused row is taken out, the list takes it, so the next Tab goes on from the list rather than from the top of the page. The row or the list is focusable only until focus leaves it, and focus that a person has moved elsewhere is never taken back. A list that is replaced altogether, for an empty or loading state, has nothing left to hold focus.
 
 ## Row dividers
 

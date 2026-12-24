@@ -1311,6 +1311,7 @@
         "src/_internal/PLATFORM-POLICY.md",
         "src/_internal/RESPONSIVE-POLICY.md",
         "src/_internal/action-emphasis-context.ts",
+        "src/_internal/action-focus.svelte.ts",
         "src/_internal/anchored-overlay-exit.svelte.ts",
         "src/_internal/anchored-overlay-exit.test.ts",
         "src/_internal/anchored-overlay-prefetch.test.ts",
