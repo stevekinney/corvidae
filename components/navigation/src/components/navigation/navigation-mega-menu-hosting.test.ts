@@ -141,6 +141,24 @@ describe('Navigation with a MegaMenu in the collapsed mobile panel', () => {
       expect(getItemsRegion(container).getAttribute('data-open')).toBe('true');
     });
   });
+
+  test('a bar onkeydown that sets returnValue false keeps the menu open too', async () => {
+    await withResizeObserver(async () => {
+      const { container } = render(Harness, {
+        props: {
+          onkeydown: (event: KeyboardEvent) => {
+            event.returnValue = false;
+          },
+        },
+      });
+      const trigger = await openMobileMegaMenu(container);
+      for (const _press of ['closes the MegaMenu', 'is vetoed by the bar']) {
+        await fireEvent.keyDown(trigger, { key: 'Escape' });
+        await tick();
+      }
+      expect(getItemsRegion(container).getAttribute('data-open')).toBe('true');
+    });
+  });
 });
 
 describe('Navigation with a MegaMenu at desktop width', () => {
