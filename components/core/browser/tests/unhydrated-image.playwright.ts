@@ -145,6 +145,21 @@ for (const card of CARD_PICTURES) {
         return { inner: `${inner}px`, overlay: corners(getComputedStyle(image, '::after')) };
       });
     expect(radii.overlay).toEqual(card.rounded.map((rounded) => (rounded ? radii.inner : '0px')));
+    // Right to left, the card's start side is its right one.
+    await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+    const mirrored = await page
+      .getByTestId(card.place)
+      .locator('.cinder-image')
+      .evaluate((image) => {
+        const style = getComputedStyle(image, '::after');
+        return [
+          style.borderTopRightRadius,
+          style.borderTopLeftRadius,
+          style.borderBottomLeftRadius,
+          style.borderBottomRightRadius,
+        ];
+      });
+    expect(mirrored).toEqual(card.rounded.map((rounded) => (rounded ? radii.inner : '0px')));
   });
 }
 

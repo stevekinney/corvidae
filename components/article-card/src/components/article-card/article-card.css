@@ -33,8 +33,8 @@
   .cinder-article-card__media {
     position: relative;
     overflow: hidden;
-    border-start-start-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
-    border-start-end-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+    border-top-left-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+    border-top-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
   }
 
   .cinder-article-card__media :where(.cinder-image) {
@@ -315,8 +315,18 @@
       .cinder-article-card__media {
       min-block-size: 10rem;
       /* Beside the text, the picture meets the card's start corners instead of its top ones. */
-      border-start-end-radius: 0;
-      border-end-start-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-top-right-radius: 0;
+      border-bottom-left-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+    }
+
+    .cinder-article-card[data-cinder-layout='horizontal'][data-cinder-media]
+      .cinder-article-card__media:is([dir='rtl'], [dir='rtl'] *):where(
+        :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      border-top-left-radius: 0;
+      border-top-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-bottom-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-bottom-left-radius: 0;
     }
 
     .cinder-article-card[data-cinder-layout='horizontal'][data-cinder-media]
@@ -333,8 +343,18 @@
     .cinder-article-card[data-cinder-layout='featured'][data-cinder-media]
       .cinder-article-card__media {
       min-block-size: 16rem;
-      border-start-end-radius: 0;
-      border-end-start-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-top-right-radius: 0;
+      border-bottom-left-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+    }
+
+    .cinder-article-card[data-cinder-layout='featured'][data-cinder-media]
+      .cinder-article-card__media:is([dir='rtl'], [dir='rtl'] *):where(
+        :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      border-top-left-radius: 0;
+      border-top-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-bottom-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-bottom-left-radius: 0;
     }
 
     .cinder-article-card[data-cinder-layout='featured'][data-cinder-media]
