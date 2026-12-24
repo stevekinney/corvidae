@@ -348,13 +348,15 @@ export function storageSessions(storage: Storage): SessionStore {
     },
     async replace(namespace, next) {
       requireOneProof(next);
+      const { id, revision } = next;
       const person = { namespace, personId: next.personId };
-      const key = recordKey(person, next.id);
+      const key = recordKey(person, id);
+      // Encoded before the first await, so a later change to the caller's object is not written.
+      const value = encode(next);
       const bytes = await storage.get(key);
       if (!bytes) return false;
-      const current = decode(bytes, person, next.id);
-      if (!isReadable(current) || current.revision !== next.revision - 1) return false;
-      const value = encode(next);
+      const current = decode(bytes, person, id);
+      if (!isReadable(current) || current.revision !== revision - 1) return false;
       return storageConditionalBatch(
         storage,
         [{ key, expectedValue: bytes }],
@@ -362,6 +364,8 @@ export function storageSessions(storage: Storage): SessionStore {
       );
     },
     async remove(person, selection) {
+      person = { ...person };
+      selection = { ...selection };
       const prefix = personPrefix(person);
       let ids: string[];
       if (selection.scope === 'one') {
