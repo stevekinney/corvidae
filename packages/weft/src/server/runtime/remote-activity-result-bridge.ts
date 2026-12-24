@@ -21,7 +21,7 @@
  * exact mechanism an application's own `ctx.completeAsync()` callback
  * already relies on for the identical crash window.
  *
- * This module's `bridgeRemoteActivityResult` remains the LATENCY path: it
+ * This module's `tellParkedWorkflow` remains the LATENCY path: it
  * calls `engine.completeAsyncActivity`/`failAsyncActivity` immediately so a
  * live, in-process engine resumes the workflow without waiting for a future
  * `recoverAll()`. Gated by `isPendingAsyncActivityToken` (a live in-memory
@@ -38,7 +38,7 @@ import { buildAsyncActivityResolutionWrite } from '../../core/engine/async-activ
 import { isPendingAsyncActivityTokenForWorkflowExecution } from '../../core/engine/pending-async-activity-token.ts';
 import type { RemoteTaskRecord, RemoteTaskTerminal } from '../../core/task-ledger/task-ledger.ts';
 
-export type RemoteActivityResultOutcome =
+type RemoteActivityResultOutcome =
   | Readonly<{ status: 'completed'; value: unknown }>
   | Readonly<{ status: 'failed'; error: string; failureCategory?: 'application' | 'cancellation' }>;
 
@@ -99,39 +99,22 @@ function failure(
 }
 
 /**
- * The one step that tells the workflow parked on a task that it has ended. Call it after the
- * terminal record is durable. A task with no workflow parked on it, or one already told, is left
- * alone.
+ * The one step that tells the workflow parked on a task that it has ended, for immediate
+ * (same-process) resumption. Call it after the terminal record is durable. A no-op (not an error)
+ * when the task's `operationId` is not currently a pending async-activity token: either it is a
+ * standalone task with no workflow behind it, or (a legitimate race) the token was already
+ * consumed by a concurrent delivery.
  */
 export async function tellParkedWorkflow(
   engine: RegistryAgnosticEngine,
   record: RemoteTaskTerminal,
   value?: unknown,
 ): Promise<void> {
-  await bridgeRemoteActivityResult(
-    engine,
-    record.operationId,
-    terminalOutcome(record, value),
-    record.workflowExecutionToken,
-  );
-}
-
-/**
- * Deliver a resolved remote task's real value/error to the workflow parked
- * on it, if any, for immediate (same-process) resumption. A no-op (not an
- * error) when `operationId` is not currently a pending async-activity token
- * — either it is a standalone task with no workflow behind it, or (a
- * legitimate race) the token was already consumed by a concurrent delivery.
- */
-export async function bridgeRemoteActivityResult(
-  engine: RegistryAgnosticEngine,
-  operationId: string,
-  outcome: RemoteActivityResultOutcome,
-  workflowExecutionToken: string | undefined,
-): Promise<void> {
+  const { operationId, workflowExecutionToken } = record;
   if (!isPendingAsyncActivityTokenForWorkflowExecution(engine, operationId, workflowExecutionToken))
     return;
 
+  const outcome = terminalOutcome(record, value);
   try {
     if (outcome.status === 'completed') {
       await engine.completeAsyncActivity(operationId, outcome.value);
