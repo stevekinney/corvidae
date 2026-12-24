@@ -117,14 +117,13 @@ describe('the checks panel', () => {
     const { panel, workbench } = await open();
     const text = panel().textContent ?? '';
     expect(text).toContain('not every page you might build');
-    expect(text).toContain('Checked revision');
+    // An internal revision number means nothing to the person reading the result.
+    expect(text).not.toMatch(/revision/i);
     expect(text).not.toMatch(/\bWCAG[- ]certified\b/i);
     expect(text).not.toMatch(/\baccessible\b/i);
     expect(workbench.exportReadiness).toBe('ready');
     expect(workbench.findingsCount).toBe(0);
-    expect(
-      target.querySelector('[data-testid="count-accessibility-error"]')?.textContent,
-    ).toContain('0');
+    expect(target.querySelector('[data-testid="group-accessibility-error"]')).toBeNull();
   });
 
   test('a committed edit makes the old result stale at once, then replaces it', async () => {
@@ -151,15 +150,16 @@ describe('the checks panel', () => {
     expect(announcer()).toBe('');
     await controller.commit(edit);
     await until(() => announcer() !== '');
-    // The announcement says the summary's numbers, each finding once (UX audit C5).
+    // The announcement says the headings' numbers, each finding once (UX audit C5).
     const said =
       /^Checks for revision \d+: (\d+) too faint to read, (\d+) to review, (\d+) suggestions?\.$/.exec(
         announcer(),
       );
     expect(said).not.toBeNull();
     const shown = (severity: string) =>
-      /: (\d+)$/.exec(
-        target.querySelector(`[data-testid="count-${severity}"]`)?.textContent?.trim() ?? '',
+      // The first number in brackets is the group's own; a group with nothing in it is not shown.
+      /\((\d+)\)/.exec(
+        target.querySelector(`[data-testid="group-${severity}"]`)?.textContent ?? '(0)',
       )?.[1];
     expect([said![1], said![2], said![3]]).toEqual([
       shown('accessibility-error'),

@@ -17,7 +17,11 @@ import {
 } from '@lostgradient/cinder/tokens/runtime';
 
 import { reportFindings } from './theme-check-engine.ts';
-import { distinctAcknowledgeable, distinctOfSeverity } from './theme-check-grouping.ts';
+import {
+  describeContexts,
+  distinctAcknowledgeable,
+  distinctOfSeverity,
+} from './theme-check-grouping.ts';
 import { THEME_CONTEXT_IDS, type ThemeContextId } from './theme-draft-types.ts';
 import { envelopeDownload, themeFileSlug } from './theme-envelope.ts';
 import { planPortable, type PortablePlan } from './theme-export-portable.ts';
@@ -30,14 +34,17 @@ import type { ExportSnapshot } from './theme-export-snapshot.ts';
 import { renderTailwindAliases } from './theme-export-tailwind.ts';
 import { webFontImports } from './theme-web-fonts.ts';
 
-type ExportKind = 'source' | 'css' | 'tailwind' | 'portable' | 'portable-subset' | 'report';
+type ExportKind = 'source' | 'css' | 'tailwind' | 'portable' | 'report';
 
 export type ExportArtifact = {
   kind: ExportKind;
   /** The menu label: what the file is, in plain words. */
   title: string;
+  /** What the file is for. Code is written between backticks, as in Markdown. */
   description: string;
-  /** A short badge such as `Unvalidated`, or `null`. */
+  /** Particulars most people never need, folded under Details. Code between backticks, too. */
+  detail?: string;
+  /** A short badge such as `Has errors`, or `null`. */
   caveat: string | null;
   files: ReportFile[];
   available: boolean;
@@ -53,6 +60,12 @@ export type ExportPlan = {
 };
 
 type Block = string | null;
+
+/** `Light mode, reduced motion`, as the checks name a context, to head a file's row. */
+function contextTitle(context: ThemeContextId): string {
+  const words = describeContexts([context]);
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
 
 function normalBlock(
   snapshot: ExportSnapshot,
@@ -113,7 +126,7 @@ function tailwindArtifact(snapshot: ExportSnapshot, blockedReason: Block): Expor
         identity: `${envelope.name}, Cinder ${envelope.base.packageVersion} ${envelope.base.sourceDigest}`,
       });
       files.push({
-        filename: `${themeFileSlug(envelope.name)}-${envelope.id.slice(0, 8)}.tailwind-theme.css`,
+        filename: `${themeFileSlug(envelope.name)}.tailwind-theme.css`,
         mime: 'text/css',
         text: `${css}\n${renderTailwindAliases(maps)}`,
       });
@@ -167,16 +180,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
         };
   const validated = snapshot.sourceIsValid && snapshot.baseIsCurrent;
 
-  const complete: Block =
-    normal ??
-    (portable.omitted.length > 0
-      ? `${portable.omitted.length} tokens have no faithful DTCG representation (${portable.omitted
-          .slice(0, 4)
-          .map((o) => o.path)
-          .join(
-            ', ',
-          )}${portable.omitted.length > 4 ? ', ...' : ''}). Export the portable subset to see them listed.`
-      : null);
+  const omitted = portable.omitted.map(({ path }) => `\`${path}\``).join(', ');
 
   let cssResult: ReportFile[] = [];
   let cssBlock: Block = normal;
@@ -193,8 +197,8 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
       kind: 'source',
       title: 'Source file',
       description:
-        'Lossless: the embedded Cinder base, your overrides and CSS-only edits, aliases intact. A Cinder format, not a standard DTCG document. Re-import it to get this theme back exactly.',
-      caveat: validated ? null : 'Unvalidated',
+        'Everything needed to bring this theme back exactly: Cinder’s own values, your changes, and the links between tokens. It is a Cinder format, not a standard DTCG document.',
+      caveat: validated ? null : 'Has errors',
       files: [envelopeDownload(snapshot.envelope)],
       available: true,
       blockedReason: null,
@@ -203,7 +207,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
       kind: 'css',
       title: 'Theme CSS',
       description:
-        'To use it, load this file after Cinder: import it after @lostgradient/cinder in your application, or link it after Cinder’s stylesheet. It is a stylesheet in the cinder-theme layer for all six contexts: root and descendant [data-theme], reduced motion and forced reduced motion. No reset or component rules. Font availability is environment-dependent.',
+        'A stylesheet in the `cinder-theme` layer. It covers light and dark mode, on the page or on any element with `data-theme`, and reduced motion. It sets variables only, with no reset or component rules. Fonts must be available where the page is shown.',
       caveat: null,
       files: cssResult,
       available: cssBlock === null,
@@ -212,35 +216,20 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
     tailwindArtifact(snapshot, normal),
     {
       kind: 'portable',
-      title: 'Portable DTCG documents (complete, 6 files)',
+      title: 'Design tokens (DTCG)',
       description:
-        'For design tools and token pipelines that read the DTCG format. One DTCG 2025.10 token document per concrete context, named <theme>-<light|dark>-<default|reduced|forced-reduced-motion>.tokens.json. Blocked when any value has no faithful DTCG form.',
+        'For design tools that read the DTCG format: a file for each mix of color mode and motion setting.',
+      // Some of Cinder's own tokens are CSS that DTCG cannot express, so every theme leaves them out.
+      ...(omitted === ''
+        ? {}
+        : { detail: `DTCG has no way to write ${omitted}, so the files leave them out.` }),
       caveat: null,
-      files:
-        complete === null
-          ? portable.documents.map(({ filename, text }) => ({
-              filename,
-              mime: 'application/json',
-              text,
-            }))
-          : [],
-      available: complete === null,
-      blockedReason: complete,
-    },
-    {
-      kind: 'portable-subset',
-      title: 'Portable subset (6 files and a portability report)',
-      description: `The same documents without the tokens that have no faithful DTCG form${
-        portable.omitted.length > 0
-          ? ` (${portable.omitted.length} omitted, listed in the report)`
-          : ''
-      }. Nothing stands in for an omitted value.`,
-      caveat: 'Subset',
       files:
         normal === null
           ? [
-              ...portable.documents.map(({ filename, text }) => ({
+              ...portable.documents.map(({ context, filename, text }) => ({
                 filename,
+                label: contextTitle(context),
                 mime: 'application/json',
                 text,
               })),
@@ -252,9 +241,9 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
     },
     {
       kind: 'report',
-      title: 'Validation report (JSON)',
+      title: 'Check results (JSON)',
       description:
-        'The exact Cinder base and revision checked, a findings summary, and the limitations that remain.',
+        'What the checks found in this theme, which version of Cinder they ran against, and what they do not cover.',
       caveat: null,
       files: [buildValidationReport(snapshot, portable)],
       available: true,

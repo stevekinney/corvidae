@@ -57,6 +57,149 @@ const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: t
 async function oneMode(page: Page): Promise<void> {
   await page.getByLabel('Apply to').selectOption('color-mode');
 }
+// The rounded color was read back as the picker's value, so each small move turned the hue.
+test('the hue holds still while the picker is dragged along its vivid edge', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  // In OKLCH, the space the tokens are written in: rounding there moves the hue most.
+  await field(page, 'text').fill('oklch(0.887 0.182 166.5)');
+  const picker = page.getByTestId('color-picker-region');
+  const hue = picker.getByRole('slider', { name: 'Hue' });
+  const chosen = (await hue.getAttribute('aria-valuenow'))!;
+  const square = (await picker.locator('.cinder-color-picker__gradient').boundingBox())!;
+  // Pressed inside the square, whose rounded corner takes no pointer, then held past its edge.
+  await page.mouse.move(square.x + square.width - 12, square.y + 12);
+  await page.mouse.down();
+  for (let move = 0; move < 40; move += 1) {
+    await page.mouse.move(square.x + square.width + 5, square.y + 12 + (move % 20) * 4);
+  }
+  // The text follows the drag, and is not left at what was typed before it.
+  await expect(field(page, 'text')).not.toHaveValue('oklch(0.887 0.182 166.5)');
+  await expect(hue).toHaveAttribute('aria-valuenow', chosen);
+  await page.mouse.up();
+  await expect(hue).toHaveAttribute('aria-valuenow', chosen);
+});
+
+/** Drags across the picker's square and leaves the pointer down. */
+async function startDrag(page: Page): Promise<void> {
+  const picker = page.getByTestId('color-picker-region');
+  const square = (await picker.locator('.cinder-color-picker__gradient').boundingBox())!;
+  await page.mouse.move(square.x + square.width / 2, square.y + square.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(square.x + square.width / 3, square.y + square.height / 3, { steps: 4 });
+}
+
+// The box went on showing the discarded text beside a color that was saved.
+test('a typing mistake after an applied drag is cleared with its text', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  await startDrag(page);
+  await page.mouse.up();
+  const saved = await field(page, 'text').inputValue();
+  await apply(page).click();
+  await expect(apply(page)).toBeDisabled();
+  await field(page, 'text').fill('not a color');
+  await expect(page.getByText(/^Not a color/)).toBeVisible();
+  await page.getByRole('button', { name: 'Back to saved value', exact: true }).click();
+  await expect(page.getByText(/^Not a color/)).toHaveCount(0);
+  await expect(field(page, 'text')).toHaveValue(saved);
+});
+
+test('a drag hides a typing mistake, and canceling the drag brings both back', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  await field(page, 'text').fill('oklch(0.6 0.1 250)');
+  const shown = () => frameVariable(page, '--cinder-accent-solid');
+  await expect.poll(shown).toContain('60% 0.1 250');
+  await field(page, 'text').fill('not a color');
+  const mistake = page.getByText(/^Not a color/);
+  await expect(mistake).toBeVisible();
+  // Apply is off, so nothing tells a person to press it.
+  await expect(page.getByTestId('live-preview')).not.toContainText('Apply');
+  const hue = page.getByTestId('color-picker-region').getByRole('slider', { name: 'Hue' });
+  const box = (await hue.boundingBox())!;
+  const at = (x: number) => ({
+    pointerId: 9,
+    pointerType: 'touch',
+    isPrimary: true,
+    bubbles: true,
+    clientX: box.x + x,
+    clientY: box.y + box.height / 2,
+  });
+  await hue.evaluate((slider) => {
+    slider.setPointerCapture = () => {};
+    slider.releasePointerCapture = () => {};
+  });
+  await hue.dispatchEvent('pointerdown', at(40));
+  await hue.dispatchEvent('pointermove', at(120));
+  await expect(field(page, 'text')).toHaveValue(/^oklch/);
+  await expect(mistake).toHaveCount(0);
+  await expect.poll(shown).not.toContain('60% 0.1 250');
+  await hue.dispatchEvent('pointercancel', at(120));
+  await expect.poll(shown).toContain('60% 0.1 250');
+  await expect(field(page, 'text')).toHaveValue('not a color');
+  await expect(mistake).toBeVisible();
+  await expect(apply(page)).toBeDisabled();
+});
+
+test('a canceled swipe keeps the hue of the color dragged before it', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  const picker = page.getByTestId('color-picker-region');
+  const hue = picker.getByRole('slider', { name: 'Hue' });
+  const box = (await hue.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.29, box.y + box.height / 2);
+  const chosen = (await hue.getAttribute('aria-valuenow'))!;
+  // The most vivid corner, where reading the written color back turns the hue furthest.
+  const square = (await picker.locator('.cinder-color-picker__gradient').boundingBox())!;
+  await page.mouse.move(square.x + square.width - 12, square.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(square.x + square.width + 5, square.y - 5, { steps: 4 });
+  await page.mouse.up();
+  await expect(hue).toHaveAttribute('aria-valuenow', chosen);
+  const opacity = picker.getByRole('slider', { name: /alpha|opacity/i });
+  const track = (await opacity.boundingBox())!;
+  const at = (part: number) => ({
+    pointerId: 9,
+    pointerType: 'touch',
+    isPrimary: true,
+    bubbles: true,
+    clientX: track.x + track.width * part,
+    clientY: track.y + track.height / 2,
+  });
+  await opacity.evaluate((slider) => {
+    slider.setPointerCapture = () => {};
+    slider.releasePointerCapture = () => {};
+  });
+  await opacity.dispatchEvent('pointerdown', at(0.8));
+  await opacity.dispatchEvent('pointermove', at(0.4));
+  await expect(opacity).not.toHaveAttribute('aria-valuenow', '100');
+  await opacity.dispatchEvent('pointercancel', at(0.4));
+  await expect(opacity).toHaveAttribute('aria-valuenow', '100');
+  await expect(hue).toHaveAttribute('aria-valuenow', chosen);
+});
+
+test('Escape during a drag drops the color and the rest of the drag', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  const saved = await field(page, 'text').inputValue();
+  const square = page.getByTestId('color-picker-region').getByRole('application');
+  await square.focus();
+  await startDrag(page);
+  await expect(field(page, 'text')).not.toHaveValue(saved);
+  await page.keyboard.press('Escape');
+  await expect(field(page, 'text')).toHaveValue(saved);
+  // The square had the keyboard, and the one that replaces it keeps it.
+  await expect(square).toBeFocused();
+  await page.mouse.move(700, 400, { steps: 4 });
+  await page.mouse.up();
+  await expect(field(page, 'text')).toHaveValue(saved);
+  await expect(apply(page)).toBeDisabled();
+  await startDrag(page);
+  await page.mouse.up();
+  await expect(apply(page)).toBeEnabled();
+});
+
 // The app bar's Undo.
 const undo = (page: Page) =>
   page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
@@ -116,17 +259,21 @@ test('the picker, the text field and the channel fields edit one authored value'
   // Fields to text: a channel edit rewrites the text field in the same authored space.
   await field(page, 'l-input').fill('0.45');
   await expect(field(page, 'text')).toHaveValue(new RegExp(`^oklch\\(0\\.45 `));
-  await field(page, 'text').fill('oklch(0.4 0.18 250)');
+  // Within sRGB: the palette moves a stronger color, and this test is about keeping the typed one.
+  await field(page, 'text').fill('oklch(0.4 0.1 250)');
   await expect(field(page, 'l-input')).toHaveValue('0.4');
-  await expect(field(page, 'c-input')).toHaveValue('0.18');
+  await expect(field(page, 'c-input')).toHaveValue('0.1');
   await expect(field(page, 'h-input')).toHaveValue('250');
 
   await apply(page).click();
-  await expect(authored(page)).toHaveText('oklch(0.4 0.18 250)');
   await expect(undo(page)).toBeEnabled();
+  await expect(authored(page)).toHaveText('oklch(0.4 0.1 250)');
   await waitForPreviewApplied(page);
-  const shown = await page.getByTestId('draft-value').textContent();
-  expect(await frameVariable(page, '--cinder-accent-solid')).toBe(shown);
+  // The editor rounds the value it shows; the preview is given the exact CSS behind it.
+  const value = page.getByTestId('draft-value');
+  expect(await frameVariable(page, '--cinder-accent-solid')).toBe(
+    await value.getAttribute('data-css-value'),
+  );
 });
 
 test('the preview follows a typed color before Apply, and Escape puts it back', async ({
@@ -161,7 +308,7 @@ test('the preview follows a typed color before Apply, and Escape puts it back', 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test('a typed color keeps its note whole and uncovered in the editor sheet, and Apply in view', async ({
+  test('a typed color adds no note to the editor sheet, and keeps the field and Apply in view', async ({
     page,
   }) => {
     await page.goto('/theme-builder?filter=color');
@@ -170,19 +317,9 @@ test.describe('on a phone', () => {
     await page.locator(`[data-token-path="accent.solid"]`).click();
     await expect(page.getByTestId('color-token-editor')).toBeVisible();
     await field(page, 'text').fill('oklch(0.62 0.2 30)');
-    const note = page.getByTestId('live-preview');
-    await expect(note).toBeVisible();
-    // Under the strip, the note once went under the sheet, cut off mid-sentence; while the sheet
-    // is open it sits in the sheet, under Apply, whole and with nothing over it.
-    await expect(page.locator('.cinder-drawer').getByTestId('live-preview')).toBeVisible();
-    await expect(note).toBeInViewport({ ratio: 1 });
-    expect(
-      await note.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        return hit !== null && element.contains(hit);
-      }),
-    ).toBe(true);
+    await expect(apply(page)).toBeEnabled();
+    // A note above Apply appeared mid-drag and pushed the picker away: the sheet has none.
+    await expect(page.locator('.cinder-drawer').getByTestId('live-preview')).toHaveCount(0);
     await expect(apply(page)).toBeInViewport();
     // The field being typed in is in full view, not half under the pinned Apply row.
     await expect
@@ -192,10 +329,9 @@ test.describe('on a phone', () => {
         return fieldBox.y + fieldBox.height <= applyBox.y;
       })
       .toBe(true);
-    // The half-height sheet folds the picker away, which once pushed Apply out of view.
-    await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    // The picker sits in the half-height sheet without pushing Apply out of view.
     await expect(page.getByTestId('color-picker-region')).toBeVisible();
+    await expect(apply(page)).toBeInViewport();
   });
 
   test('Enter on a button in the editor presses that button instead of applying the color', async ({
@@ -267,7 +403,8 @@ test.describe('on a phone', () => {
     // scrolled clear of the pinned row when focus moves down the sheet to it. The sheet starts
     // scrolled to the top each time, so focusing a control lower down has to scroll to it.
     const covered = await editor.evaluate((root) => {
-      const pinned = root.querySelector('.actions');
+      // In the sheet the Apply row is the sheet's own footer, under its scrolling body.
+      const pinned = root.closest('.cinder-drawer')?.querySelector('.cinder-drawer__footer');
       const sheet = root.closest('.cinder-drawer__body');
       if (!pinned || !sheet) return ['no pinned row or sheet'];
       const controls = [
@@ -300,7 +437,7 @@ test("a family's main color sets light and dark mode, and the colors drawn from 
   await expect(page.getByTestId('compare-dark')).toContainText(/oklch\([\d.]+ 0\.1 250\)/);
   await expect(page.getByTestId('compare-light')).toContainText(/oklch\([\d.]+ 0\.1 250\)/);
   await expect(page.getByTestId('color-editor-notice')).toContainText(
-    'To keep text on it readable',
+    'text on it stays readable, your color became',
   );
   await waitForPreviewApplied(page);
   // One step: a single Undo takes the whole family back.
@@ -372,6 +509,9 @@ test('a Display P3 source survives edits, a reload and the picker unconverted', 
   await page.getByRole('button', { name: 'Edit with the picker (writes OKLCH)' }).click();
   await expect(page.getByTestId('color-editor-notice')).toContainText('written as OKLCH');
   await expect(authored(page)).toHaveText('color(display-p3 0.2 0.3 0.9)');
+  await startDrag(page);
+  await page.mouse.up();
+  await expect(page.getByTestId('color-editor-notice')).toContainText('is now written as OKLCH');
 });
 
 test('an alias stays linked until it is detached, and undo restores the link', async ({ page }) => {
@@ -379,7 +519,7 @@ test('an alias stays linked until it is detached, and undo restores the link', a
   await expect(page.getByTestId('alias-note')).toContainText('text.default');
   await expect(page.locator('[id="theme-builder-color-status-neutral-text-text"]')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Detach alias' }).click();
+  await page.getByRole('button', { name: 'Unlink', exact: true }).click();
   // Detaching proposes first: every change is listed, and nothing is committed until Apply.
   const impact = page.getByTestId('impact-list');
   await expect(impact).toBeVisible();
@@ -410,7 +550,9 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   ).toHaveText(/^oklch\(/);
   // The sky blue is too light for white labels in light mode: the fit moves the anchor's
   // lightness, keeps its hue, and the role says so. Dark mode keeps the seed.
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  await expect(page.getByTestId('palette-fit')).toContainText(
+    'Some colors were adjusted so text stays readable.',
+  );
   const lightAnchor = page.getByTestId('palette-roles-light').getByTestId('palette-role').first();
   await expect(lightAnchor.getByTestId('palette-proposed')).toHaveText(
     /^oklch\(0\.5\d* [\d.]+ 237\.322\)$/,
@@ -450,7 +592,7 @@ test('applying a palette says so in the app bar, and its Undo takes it back', as
   const shipped = (await authored(page).textContent())!;
   await showPaletteGenerator(page);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  await expect(page.getByTestId('palette-fit')).toHaveAttribute('data-state', 'fitted');
   await page.getByRole('button', { name: 'Apply palette' }).click();
   await expect(page.getByTestId('history-notice')).toHaveText(
     'Applied the Accent palette. Undo brings it back.',
@@ -470,7 +612,7 @@ test('a locked role and an existing override are never silently replaced', async
 
   await showPaletteGenerator(page);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await expect(page.getByText('Existing overrides')).toBeVisible();
+  await expect(page.getByText(/you set by hand (is|are) left alone/)).toBeVisible();
   await page.getByRole('button', { name: 'Apply palette' }).click();
   // The light accent.solid override was not included, so it keeps its value.
   await expect(authored(page)).toHaveText('oklch(0.6 0.1 250)');

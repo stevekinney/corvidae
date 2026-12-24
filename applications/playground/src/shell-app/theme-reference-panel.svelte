@@ -1,15 +1,19 @@
 <script lang="ts">
   /*
-   * References (COR-488): rebind an alias to a compatible token, replace an alias or a recipe
-   * with a literal, change a recipe through its inputs, or give it a complete CSS value. Each
-   * change is a proposal. Nothing commits until the author has seen every value that would
-   * change, in all six contexts, and applies that exact result; a proposal the runtime rejects
-   * (a type mismatch, a cycle, a missing target, an unsafe CSS value) is reported with the
-   * path it concerns and leaves the draft, history and preview untouched.
+   * References (COR-488): link a linked token to another compatible one, change a calculated
+   * value through its inputs, or give it a complete CSS value. It sits in the editor's Advanced
+   * section and writes to the scope the editor's "Apply to" names. Each change is a proposal.
+   * Nothing commits until the author has seen every value that would change, in all six
+   * contexts, and applies that exact result; a proposal the runtime rejects (a type mismatch, a
+   * cycle, a missing target, an unsafe CSS value) leaves the draft, history and preview
+   * untouched. Unlinking is the editor's own button.
    */
-  import { Button, Input, Select } from '@lostgradient/cinder';
-  import { untrack } from 'svelte';
+  import { Button, Input } from '@lostgradient/cinder';
+  import Check from '@lucide/svelte/icons/check';
+  import { linkIcon, showIcon } from './theme-action-icons.svelte';
 
+  import { catalogueRowByPath } from './theme-builder-catalogue.ts';
+  import { resolveCssValue } from './theme-foundation-values.ts';
   import ThemeProposalFlow from './theme-proposal-flow.svelte';
   import {
     aliasCandidates,
@@ -18,31 +22,33 @@
     type Proposal,
   } from './theme-reference-edits.ts';
   import { untrustedRecipes } from './theme-recipe-trust.ts';
-  import { THEME_CONTEXT_IDS, contextId } from './theme-draft-types.ts';
   import {
+    VERBATIM_FIELD,
+    cssOverrideReach,
     defaultScope,
     editorMode,
     overrideScopeFor,
-    scopeOptions,
     type EditScope,
   } from './theme-token-edit.ts';
   import type { TokenEditorProps } from './theme-token-editors.ts';
 
-  let { controller, workbench, row }: TokenEditorProps = $props();
+  let { controller, workbench, row, scopeChoice }: TokenEditorProps & { scopeChoice?: EditScope } =
+    $props();
 
-  let scopeChoice = $state<EditScope>(untrack(() => defaultScope(row)));
   let proposal = $state.raw<Proposal | null>(null);
+  let proposalKind = $state<'link' | 'css'>('link');
   let title = $state('');
   let picking = $state(false);
+  let chosen = $state<string | null>(null);
   let search = $state('');
   let overrideText = $state('');
-  let overrideScope = $state<'context' | 'all'>('context');
 
   const draft = $derived(controller.draft);
   const envelope = $derived(draft?.envelope ?? null);
-  const scope = $derived(overrideScopeFor(scopeChoice, workbench.context));
+  const editScope = $derived(scopeChoice ?? defaultScope(row));
+  const scope = $derived(overrideScopeFor(editScope, workbench.context));
+  const reach = $derived(cssOverrideReach(editScope, workbench.context));
   const mode = $derived(envelope === null ? 'literal' : editorMode(row, envelope, scope));
-  const options = $derived(scopeOptions(workbench.context));
   const idBase = $derived(`theme-builder-references-${row.path.replaceAll('.', '-')}`);
   const locked = $derived(controller.lockedPaths.has(row.path));
   const recipe = $derived(row.edit === 'recipe');
@@ -55,34 +61,33 @@
     picking && draft !== null ? aliasCandidates(draft, row, search) : { items: [], total: 0 },
   );
 
-  $effect(() => {
-    if (!options.find((option) => option.value === scopeChoice)?.disabled) return;
-    scopeChoice = defaultScope(row);
-  });
+  const nameOf = (path: string): string => catalogueRowByPath(path)?.name ?? path;
+  /** A color candidate's current color, to show in place of the word "color". */
+  const swatchOf = (path: string): string | undefined =>
+    resolveCssValue(controller.draftValues, catalogueRowByPath(path)?.cssProperty ?? '');
 
-  function propose(label: string, make: () => Proposal): void {
+  function propose(kind: 'link' | 'css', label: string, make: () => Proposal): void {
+    proposalKind = kind;
     title = label;
     proposal = draft === null ? null : make();
     if (proposal !== null && !proposal.ok) controller.announcement = proposal.message;
   }
 
-  const rebind = (target: string): void =>
-    propose(`Rebind ${row.path} to ${target}`, () =>
+  function link(target: string): void {
+    chosen = target;
+    propose('link', `Link ${row.name} to ${nameOf(target)}`, () =>
       proposeRebind(draft!, row, workbench.context, scope, target),
     );
+  }
 
   const override = (): void =>
-    propose(`Override the CSS value of ${row.path}`, () =>
-      proposeCssOverride(
-        draft!,
-        row,
-        overrideScope === 'all' ? THEME_CONTEXT_IDS : [contextId(workbench.context)],
-        overrideText,
-      ),
+    propose('css', `Set the CSS for ${row.name}`, () =>
+      proposeCssOverride(draft!, row, reach.contexts, overrideText),
     );
 
   const cancel = (): void => {
     proposal = null;
+    chosen = null;
     controller.announcement = 'Cancelled. Nothing changed.';
   };
 </script>
@@ -94,7 +99,7 @@
     {#if untrusted.length > 0}
       <div class="references__notice" data-testid="untrusted-recipe-note">
         <p>
-          This token carries a CSS recipe that Cinder does not recognize. It is kept in the draft
+          This token carries a CSS formula that Cinder does not recognize. It is kept in the theme
           and ignored: it never runs, and the token uses its value instead.
         </p>
         <ul>
@@ -105,30 +110,18 @@
       </div>
     {/if}
 
-    {#if mode !== 'css-only' && (mode === 'alias' || recipe)}
-      <Select
-        id={`${idBase}-scope`}
-        label="Change applies to"
-        {options}
-        value={scopeChoice}
-        onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
-      />
-    {/if}
-
     {#if mode === 'alias'}
-      <p class="references__note" data-testid="reference-alias">
-        This token is an alias{row.aliases.length > 0 ? ` of ${row.aliases.join(', ')}` : ''}. It
-        stays linked until you rebind it here or replace it with a literal in the editor above.
-      </p>
-      <div class="references__actions">
+      <div class="references__actions" data-testid="reference-alias">
         <Button
           label={picking ? 'Close the token list' : 'Link to another token'}
+          leadingIcon={linkIcon}
           variant="secondary"
           aria-expanded={picking}
           disabled={locked}
           onclick={() => {
             picking = !picking;
             proposal = null;
+            chosen = null;
           }}
         />
       </div>
@@ -136,10 +129,9 @@
         <div class="references__picker">
           <Input
             id={`${idBase}-search`}
-            label={`Search tokens ${row.path} can alias`}
-            description="Only tokens with the same effective type in every context are listed."
-            autocomplete="off"
-            spellcheck={false}
+            label="Search tokens"
+            description="Only tokens of the same type are listed."
+            {...VERBATIM_FIELD}
             value={search}
             onValueChange={(next) => (search = next)}
           />
@@ -152,15 +144,24 @@
               data-testid="alias-candidates"
             >
               {#each candidates.items as candidate (candidate.path)}
+                {@const color = candidate.type === 'color' ? swatchOf(candidate.path) : undefined}
                 <li>
+                  {#if color !== undefined}
+                    <span class="references__swatch" style:background={color} aria-hidden="true"
+                    ></span>
+                  {/if}
                   <Button
-                    label={`${candidate.path}`}
-                    aria-label={`Alias ${row.path} to ${candidate.path}`}
-                    variant="ghost"
+                    label={nameOf(candidate.path)}
+                    aria-label={`Link to ${nameOf(candidate.path)}`}
+                    aria-pressed={chosen === candidate.path}
+                    variant={chosen === candidate.path ? 'secondary' : 'ghost'}
                     size="sm"
-                    onclick={() => rebind(candidate.path)}
+                    {...chosen === candidate.path ? { leadingIcon: chosenMark } : {}}
+                    onclick={() => link(candidate.path)}
                   />
-                  <span class="references__type">{candidate.type}</span>
+                  {#if candidate.type !== 'color'}
+                    <span class="references__type">{candidate.type}</span>
+                  {/if}
                 </li>
               {/each}
             </ul>
@@ -176,9 +177,9 @@
 
     {#if recipe}
       <p class="references__note" data-testid="reference-recipe">
-        This token's CSS comes from a trusted recipe{row.recipeInputs.length > 0
-          ? ' that reads'
-          : '.'}
+        {row.recipeInputs.length > 0
+          ? 'Calculated from these tokens.'
+          : 'Calculated by a CSS formula.'}
       </p>
       {#if row.recipeInputs.length > 0}
         <ul class="references__list" aria-label="Recipe inputs">
@@ -187,7 +188,8 @@
               <code>{input}</code>
               <Button
                 label="Edit input"
-                aria-label={`Edit recipe input ${input}`}
+                leadingIcon={showIcon}
+                aria-label={`Edit input ${input}`}
                 variant="secondary"
                 size="sm"
                 onclick={() => workbench.followToken(input, row.path)}
@@ -199,25 +201,14 @@
       <div class="references__override">
         <Input
           id={`${idBase}-override`}
-          label={`Complete CSS value for ${row.path}`}
-          description="A typed CSS value or a var(--cinder-…) to a public token of the same kind. Urls, semicolons and other functions are rejected."
-          autocomplete="off"
-          spellcheck={false}
+          label="CSS value"
+          description={`A CSS value, or a var(--cinder-…) of the same kind. No URLs or semicolons. It applies to ${reach.label}.`}
+          {...VERBATIM_FIELD}
           value={overrideText}
-          {...proposal !== null && !proposal.ok && title.startsWith('Override')
+          {...proposal !== null && !proposal.ok && proposalKind === 'css'
             ? { error: proposal.message }
             : {}}
           onValueChange={(next) => (overrideText = next)}
-        />
-        <Select
-          id={`${idBase}-override-scope`}
-          label="Override applies to"
-          options={[
-            { value: 'context', label: `This context (${contextId(workbench.context)})` },
-            { value: 'all', label: 'All six contexts' },
-          ]}
-          value={overrideScope}
-          onchange={(event) => (overrideScope = event.currentTarget.value as 'context' | 'all')}
         />
         <div class="references__actions">
           <Button
@@ -235,16 +226,21 @@
       {proposal}
       {title}
       {idBase}
-      showError={!(title.startsWith('Override') && recipe)}
+      showError={!(proposalKind === 'css' && recipe)}
       onapplied={() => {
         proposal = null;
         picking = false;
+        chosen = null;
         search = '';
       }}
       oncancel={cancel}
     />
   </section>
 {/if}
+
+{#snippet chosenMark()}
+  <Check size={15} strokeWidth={2} aria-hidden="true" />
+{/snippet}
 
 <style>
   .references,
@@ -287,6 +283,14 @@
     align-items: center;
     gap: 8px;
   }
+  .references__swatch {
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border: 1px solid var(--cinder-border-control);
+    border-radius: var(--cinder-radius-md);
+    forced-color-adjust: none;
+  }
   .references__type {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
@@ -295,10 +299,5 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     overflow-wrap: anywhere;
-  }
-  @media (max-width: 479.98px) {
-    .references__actions {
-      flex-direction: column;
-    }
   }
 </style>

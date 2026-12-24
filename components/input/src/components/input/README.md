@@ -33,6 +33,28 @@ On touch, the field is at least 44px tall. With an addon, tapping the top or bot
 <Input id="email" appearance="filled" bind:value={email} label="Email" />
 ```
 
+## Units
+
+`units` puts a unit menu inside the field, at its end, so a value and its unit read as one control. Picking a unit calls `onUnitChange` and leaves the value alone: converting it is yours. Include the unit in use even when it is not one of the usual ones, or the menu has nothing to select. The menu takes the trailing slot, so it replaces `trailing`. NumberInput takes the same props.
+
+```svelte
+<script lang="ts">
+  import { Input } from '@lostgradient/cinder';
+
+  let blur = $state('4');
+  let unit = $state('px');
+</script>
+
+<Input
+  id="blur"
+  label="Blur"
+  inputmode="decimal"
+  bind:value={blur}
+  units={[{ value: 'px' }, { value: 'rem' }]}
+  bind:unit
+/>
+```
+
 ## Props
 
 <!-- generated:props:start -->
@@ -55,13 +77,17 @@ On touch, the field is at least 44px tall. With an addon, tapping the top or bot
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | `"md"` | Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px, `lg` 40px, the same heights as a Button of that size. Replaces the native character-width `size` attribute, which Cinder does not forward; set a width with CSS instead. |
 | `trailingInteractive` | `boolean` | no | — | When true, the trailing adornment is interactive and included in the accessibility tree. Default `false`. |
 | `type` | `"number"` \| `"date"` \| `"email"` \| `"password"` \| `"search"` \| `"tel"` \| `"text"` \| `"time"` \| `"url"` | no | — | Input type controlling the browser's built-in validation and keyboard. Default `"text"`. `"email"` also defaults `autocapitalize="none"`, `spellcheck={false}` and `autocomplete="email"`; pass your own attribute to replace one. |
+| `unit` | `string` | no | — | The unit in use, by its `value`. Bindable. |
+| `unitLabel` | `string` | no | — | Accessible name of the unit menu. Defaults to the label followed by "unit". |
 | `variant` | `"default"` \| `"code"` \| `"bare"` | no | `"default"` | Visual style. `"code"` applies a shared monospace metric set (font-family, font-size, line-height, tab-size) for source-like values such as regular expressions, URIs, or identifiers. `"bare"` is an editable title: text that looks like a 600-weight title, with no border at rest, a hover tint, a focus ring over the control fill, and a width that follows its content. |
 | `descriptionAction` | `(opaque)` | no | — | Rendered after the helper text inside the same paragraph, so it joins `aria-describedby`: a quiet link such as "Where do I get one?". Shown only with `description`. Not expressible in JSON Schema; see the component types for the signature. |
 | `inputAttachment` | `(opaque)` | no | — | Attachment for native input access and lifecycle-scoped listeners. Not expressible in JSON Schema; see the component types for the signature. |
 | `leading` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
+| `onUnitChange` | `(opaque)` | no | — | Called with the unit a person picks. The value is left as it is: converting it is yours. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChange` | `(opaque)` | no | — | Notify after the bindable value has been committed. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChangeRequest` | `(opaque)` | no | — | Intercept a proposed value before the bindable value is written. Return a replacement value to transform it. Not expressible in JSON Schema; see the component types for the signature. |
 | `trailing` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
+| `units` | `(opaque)` | no | — | Units the value can be written in. They become a menu inside the field, at its end, so a number and its unit read as one control. The menu takes the trailing slot, so it cannot be combined with `trailing`. A form submits the value alone, so send the unit yourself. Include the unit in use even when it is not one of the usual ones, or the menu has nothing to select. Not expressible in JSON Schema; see the component types for the signature. |
 | `value` | `(opaque)` | yes | — | Bindable current text value of the input. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

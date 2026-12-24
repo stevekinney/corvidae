@@ -78,26 +78,17 @@ test('the fix proposal sets its values on the type scale', async ({ page }) => {
   expect(await offScaleText(proposal)).toEqual([]);
 });
 
-test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', async ({
-  page,
-}) => {
+test('a keyboard-only fix: result to finding to proposal to Apply, then Undo', async ({ page }) => {
   await openFailingDraft(page);
 
   // From here on only the keyboard acts, so the browser reports keyboard modality.
   await page.keyboard.press('Shift');
 
-  // Summary to the first finding.
-  const summaryLink = page.getByRole('button', {
-    name: /Go to the first finding in Too faint to read/,
-  });
-  await summaryLink.focus();
-  await expect(summaryLink).toBeFocused();
-  await expect(await hasVisibleFocus(summaryLink)).toBe(true);
-  await page.keyboard.press('Enter');
-  await expect(focusedFinding(page)).toHaveCount(1);
-  await expect(await hasVisibleFocus(focusedFinding(page))).toBe(true);
+  const result = page.getByTestId('checks-status');
+  await result.focus();
+  await expect(await hasVisibleFocus(result)).toBe(true);
 
-  // To the exact editor and preview state.
+  // From the result to the first finding's exact editor and preview state.
   await tabTo(page, /Show in editor/);
   await page.keyboard.press('Enter');
   await expect(announcer(page)).toContainText('Showing text.default in the editor');
@@ -141,7 +132,7 @@ test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', 
       false,
   );
   expect(insidePanel).toBe(true);
-  await expect(page.getByTestId('count-accessibility-error')).toContainText('0');
+  await expect(page.getByTestId('count-accessibility-error')).toHaveCount(0);
 
   // Undo with the keyboard restores the failing source and returns focus to the finding.
   await tabTo(page, /Undo last fix/);
@@ -151,6 +142,7 @@ test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', 
     timeout: 30_000,
   });
   await expect(focusedFinding(page)).toHaveCount(1, { timeout: 20_000 });
+  await expect(await hasVisibleFocus(focusedFinding(page))).toBe(true);
   await expect(announcer(page)).toContainText('Undid');
   // Show in editor selected text.default; the editor beside the drawer shows the restored value.
   await expect(page.locator('[id="theme-builder-color-text-default-text"]')).toHaveValue(
