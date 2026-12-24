@@ -1,10 +1,12 @@
 import type { CatalogTransport, SubscriptionTransport } from '@lostgradient/backchannel/client';
 import { QueryObserver, type QueryClient } from '@tanstack/svelte-query';
 import { readonly, writable } from 'svelte/store';
+import { reloadUntilDone, type Reload, type ReloadHandler, type ReloadPolicy } from './reload.ts';
 export { activateResource, loadMoreWhenVisible } from './attachments.ts';
 export { getCatalogHost } from './context.ts';
 export { createPagination, type PaginationFields } from './pagination.ts';
 export { createReactiveRead } from './read.svelte.ts';
+export type { Reload, ReloadHandler, ReloadPolicy };
 
 /** A scoped owner for catalog reads and commands. */
 export type CatalogHost = ReturnType<typeof createCatalogHost>;
@@ -20,12 +22,14 @@ export class UnknownCommandOutcome extends Error {
 }
 
 /** Own the cache entries and in-flight requests for one authenticated scope. */
-export function createCatalogHost(options: {
-  readonly scope: string;
-  readonly cache: QueryClient;
-  readonly transport: CatalogTransport;
-  readonly subscription?: SubscriptionTransport | undefined;
-}) {
+export function createCatalogHost(
+  options: {
+    readonly scope: string;
+    readonly cache: QueryClient;
+    readonly transport: CatalogTransport;
+    readonly subscription?: SubscriptionTransport | undefined;
+  } & ReloadPolicy,
+) {
   if (!options.scope) throw new Error('A nonempty catalog scope is required');
   let disposed = false;
   const controllers = new Set<AbortController>();
@@ -57,6 +61,11 @@ export function createCatalogHost(options: {
     scope: options.scope,
     cache: options.cache,
     subscription: options.subscription,
+    reload: {
+      onReload: options.onReload,
+      onReloadError: options.onReloadError,
+      reloadRetryDelay: options.reloadRetryDelay,
+    },
     key(operation: string, input: unknown) {
       return [...prefix, operation, input] as const;
     },
@@ -149,18 +158,18 @@ export function createCatalogHost(options: {
 }
 
 /**
- * Observe a declared stream, retaining its cursor across explicit reconnects. `onReload` is
- * called when events were missed for good: read the state again, and keep listening.
+ * Observe a declared stream, retaining its cursor across explicit reconnects. When events were
+ * missed for good, `onReload` (or the host's) reads the state again before any later event is
+ * handed on; see {@link ReloadHandler}. With neither, `connect` rejects rather than leave the
+ * application stale without knowing it.
  */
 export function createSubscription<Event>(
   host: CatalogHost,
   operation: string,
   input: unknown,
   onEvent: (event: Event) => void,
-  onReload?: (cursor: string) => void,
+  onReload?: ReloadHandler<string>,
 ) {
-  // COR-3438 stage one: declared, not yet called.
-  void onReload;
   const transport = host.subscription;
   if (!transport) throw new Error('Subscription transport unsupported');
   let cursor: string | undefined;
@@ -173,24 +182,56 @@ export function createSubscription<Event>(
     controller?.abort();
   };
   host.own(dispose);
+  const requestInput = () =>
+    captured === undefined ? undefined : (JSON.parse(JSON.stringify(captured)) as unknown);
+
+  /** Reloads, and says whether the stream must be opened again from a newer cursor. */
+  async function reload(id: string, signal: AbortSignal): Promise<boolean> {
+    const own = onReload === undefined ? undefined : () => onReload(id);
+    const hosts = host.reload.onReload;
+    const attempt =
+      own ??
+      (hosts === undefined
+        ? undefined
+        : () => hosts({ operation, input: requestInput(), cursor: id }));
+    if (attempt === undefined) {
+      throw new Error(`Events were missed and nothing handles the reload of ${operation}`);
+    }
+    const head = await reloadUntilDone(attempt, id, host.reload, signal);
+    if (head === undefined) return false;
+    // Cursors may restart below what was seen, so nothing before the reload is a duplicate.
+    seen.clear();
+    cursor = head;
+    return head !== id;
+  }
+
+  /** Reads one stream. `true` means open another from the cursor. */
+  async function follow(open: SubscriptionTransport, signal: AbortSignal): Promise<boolean> {
+    for await (const message of open(operation, requestInput(), {
+      signal,
+      lastEventId: cursor,
+    })) {
+      if (signal.aborted || disposed || host.disposed) break;
+      if (message.type === 'reload') {
+        if (await reload(message.id, signal)) return true;
+      } else if (message.type === 'replay-complete') {
+        cursor = message.cursor ?? cursor;
+      } else if (!seen.has(message.id)) {
+        seen.add(message.id);
+        cursor = message.id;
+        onEvent(message.data as Event);
+      }
+    }
+    return false;
+  }
+
   return {
     async connect() {
       if (disposed || host.disposed) throw new Error('Subscription is disposed');
       controller?.abort();
       const current = new AbortController();
       controller = current;
-      const requestInput =
-        captured === undefined ? undefined : (JSON.parse(JSON.stringify(captured)) as unknown);
-      for await (const message of transport(operation, requestInput, {
-        signal: current.signal,
-        lastEventId: cursor,
-      })) {
-        if (current.signal.aborted || disposed || host.disposed) break;
-        if (message.type !== 'event' || seen.has(message.id)) continue;
-        seen.add(message.id);
-        cursor = message.id;
-        onEvent(message.data as Event);
-      }
+      while (await follow(transport, current.signal));
     },
     dispose,
   };
