@@ -3,8 +3,12 @@ import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts
 
 import { createCopyControl, type CopyControl } from './copy-control.ts';
 
-/** What sits in a cell and is not its value: header actions and decoration. */
-const NOT_A_VALUE = '.cinder-table__header-actions, [aria-hidden="true"]';
+/** What sits in a cell and is not its value: header actions, decoration and unshown choices. */
+const NOT_A_VALUE = '.cinder-table__header-actions, [aria-hidden="true"], datalist';
+/** A field that holds a password, or one that shows it while its reveal button is pressed. */
+const SECRET = '[type="password" i], [autocomplete*="password" i]';
+/** Input types whose value is not what the field shows. */
+const NOT_SHOWN = new Set(['button', 'file', 'hidden', 'image', 'reset', 'submit']);
 const SELECTION = '.cinder-table__cell--selection, .cinder-table__header-cell--selection';
 /** What is read apart from the text beside it. Inline markup is not, so a word stays whole. */
 const APART =
@@ -14,11 +18,53 @@ const APART =
 type Cell = { lines: string[]; header: boolean; column: number; columns: number; rows: number };
 type Row = { section: string; cells: Cell[]; width: number };
 
+/** A checkbox, radio or switch in words, or `null` for anything else. */
+function stateOf(control: Element): string | null {
+  const role = control.getAttribute('role');
+  const type = control instanceof HTMLInputElement ? control.type : null;
+  if (type !== 'checkbox' && type !== 'radio') {
+    if (role !== 'switch' && role !== 'checkbox' && role !== 'radio') return null;
+  }
+  const aria = control.getAttribute('aria-checked');
+  const mixed = control instanceof HTMLInputElement ? control.indeterminate : aria === 'mixed';
+  const checked = control instanceof HTMLInputElement ? control.checked : aria === 'true';
+  if (role === 'switch') return checked ? 'On' : 'Off';
+  if (type === 'radio' || role === 'radio') return checked ? 'Selected' : 'Not selected';
+  if (mixed) return 'Mixed';
+  return checked ? 'Checked' : 'Unchecked';
+}
+
+/**
+ * What a form control shows now, which its child text does not say, or `null` for an element that
+ * is read as its text.
+ */
+function valueOf(element: Element): string | null {
+  const state = stateOf(element);
+  const field =
+    element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement;
+  if (!field) return state;
+  // A hidden control is there for its form, as `Toggle`'s is behind its button.
+  if (element.hasAttribute('hidden')) return '';
+  if (element instanceof HTMLSelectElement) {
+    return Array.from(element.selectedOptions, (option) => option.textContent?.trim()).join(', ');
+  }
+  if (element instanceof HTMLInputElement && NOT_SHOWN.has(element.type)) return '';
+  return state ?? element.value;
+}
+
 function linesOf(cell: Element): string[] {
   let text = '';
   const read = (node: Node): void => {
     if (node instanceof Text) text += node.data.replace(/\s+/g, ' ');
     if (!(node instanceof Element) || node.matches(NOT_A_VALUE)) return;
+    const value = valueOf(node);
+    if (value !== null) {
+      // Apart from a label beside it, on the lines it holds.
+      if (value !== '') text += ` ${value.replace(/[^\S\n]+/g, ' ')} `;
+      return;
+    }
     const apart = node.matches(APART) || getComputedStyle(node).display === 'block';
     if (apart) text += '\n';
     for (const child of node.childNodes) read(child);

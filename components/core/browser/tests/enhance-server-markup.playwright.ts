@@ -112,7 +112,7 @@ test.afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-type Options = { body?: string; theme?: 'light' | 'dark'; strict?: boolean };
+type Options = { body?: string; theme?: 'light' | 'dark'; strict?: boolean; dir?: 'ltr' | 'rtl' };
 type Harness = {
   enhance: () => () => void;
   hydrateFixture: (props: unknown) => void;
@@ -120,7 +120,10 @@ type Harness = {
 };
 
 /** Serves the server HTML with its stylesheet and the built modules, and nothing else. */
-async function open(page: Page, { body = pageHtml, theme = 'light', strict = true }: Options = {}) {
+async function open(
+  page: Page,
+  { body = pageHtml, theme = 'light', strict = true, dir = 'ltr' }: Options = {},
+) {
   const requested: string[] = [];
   await page.addInitScript(() => {
     const violations: string[] = [];
@@ -136,7 +139,7 @@ async function open(page: Page, { body = pageHtml, theme = 'light', strict = tru
       await route.fulfill({
         contentType: 'text/html; charset=utf-8',
         headers: strict ? { 'content-security-policy': policy } : {},
-        body: `<!doctype html><html lang="en" data-theme="${theme}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="all.css"><script type="module" src="boot.js"></script></head><body><div id="app">${body}</div></body></html>`,
+        body: `<!doctype html><html lang="en" dir="${dir}" data-theme="${theme}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="all.css"><script type="module" src="boot.js"></script></head><body><div id="app">${body}</div></body></html>`,
       });
       return;
     }
@@ -392,7 +395,7 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-type Drawn = { text: string; right: number; width: number };
+type Drawn = { text: string; left: number; right: number; width: number };
 
 /** Records each run of text the picture draws, and hands the picture to the page. */
 const watchPicture = (page: Page) =>
@@ -402,7 +405,9 @@ const watchPicture = (page: Page) =>
     const fillText = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function record(text, x, y) {
       const width = this.canvas.width / this.getTransform().a;
-      drawn.push({ text, right: x + this.measureText(text).width, width });
+      const span = this.measureText(text).width;
+      const left = this.textAlign === 'right' ? x - span : x;
+      drawn.push({ text, left, right: left + span, width });
       fillText.call(this, text, x, y);
     };
     navigator.clipboard.write = async ([item]) => {
@@ -454,6 +459,84 @@ async function expectLabelAtTheEnd(page: Page): Promise<void> {
     .evaluate((meta) => Number.parseFloat(getComputedStyle(meta).paddingLeft));
   expect(Math.abs(label!.width - padding - label!.right)).toBeLessThanOrEqual(1);
 }
+
+for (const width of widths) {
+  test(`right to left, controls stand at the inline end and move no code at ${width}`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await open(page, { dir: 'rtl' });
+    const before = await codePositions(page);
+    await enhance(page, controls);
+    expect(await codePositions(page)).toEqual(before);
+    expect(await coveredCode(page)).toEqual([]);
+    const misplaced = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('button[data-cinder-enhance]')].filter((button) => {
+          const frame = button.closest('.cinder-code-block, .cinder-table-copy')!;
+          const box = button.getBoundingClientRect();
+          const around = frame.getBoundingClientRect();
+          return box.x + box.width / 2 > around.x + around.width / 2;
+        }).length,
+    );
+    expect(misplaced).toBe(0);
+  });
+}
+
+/** Where the picture's text belongs: within it, with the header's two ends at the block's. */
+const rightToLeftCases = [
+  { name: 'in a right-to-left page', file: 'rtl', block: 'rtl', scrolled: 0 },
+  { name: 'scrolled partway', file: 'rtl-partway', block: 'rtl', scrolled: 0.5 },
+  {
+    name: 'left to right inside a right-to-left page',
+    file: 'rtl-page-ltr',
+    block: 'ltr',
+    scrolled: 0.5,
+  },
+] as const;
+
+test.describe('the picture of a right-to-left block', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  for (const { name, file, block, scrolled } of rightToLeftCases) {
+    test(`holds all of it, ${name}`, async ({ page }) => {
+      await resizeAndSettle(page, { width: 320, height: 900 });
+      await open(page, { dir: 'rtl', strict: false });
+      await watchPicture(page);
+      const first = page.locator('.cinder-code-block').first();
+      await first.evaluate((element, direction) => element.setAttribute('dir', direction), block);
+      await enhance(page, controls);
+      const viewport = first.locator('.cinder-code-block__viewport');
+      const size = await viewport.evaluate((element, fraction) => {
+        const sign = getComputedStyle(element).direction === 'rtl' ? -1 : 1;
+        element.scrollLeft = sign * fraction * (element.scrollWidth - element.clientWidth);
+        return { scrollWidth: element.scrollWidth, clientWidth: element.clientWidth };
+      }, scrolled);
+      expect(size.scrollWidth).toBeGreaterThan(size.clientWidth);
+      const bytes = await takePicture(page, 0, `picture-${file}-320.png`);
+      expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(size.scrollWidth * 2);
+      const drawn = await page.evaluate(() => (window as unknown as { drawn: Drawn[] }).drawn);
+      const full = drawn[0]!.width;
+      expect(drawn.filter((run) => run.left < -0.5 || run.right > full + 0.5)).toEqual([]);
+      // The code reaches both sides, so none of the picture is left blank.
+      expect(Math.min(...drawn.map((run) => run.left))).toBeLessThanOrEqual(48);
+      expect(Math.max(...drawn.map((run) => run.right))).toBeGreaterThanOrEqual(full - 48);
+      const named = (text: string) => drawn.find((run) => run.text.includes(text))!;
+      const label = named('TYPESCRIPT');
+      // The first line's number stands where its line starts.
+      const number = drawn.find((run) => run.text === '1')!;
+      if (block === 'rtl') {
+        expect(label.left).toBeLessThanOrEqual(24);
+        expect(named('totals').right).toBeGreaterThanOrEqual(full - 24);
+        expect(number.left).toBeGreaterThan(full - 48);
+      } else {
+        expect(label.right).toBeGreaterThanOrEqual(full - 24);
+        expect(named('src').left).toBeLessThanOrEqual(24);
+        expect(number.right).toBeLessThan(48);
+      }
+    });
+  }
+});
 
 test.describe('the picture of a block', () => {
   test.use({ deviceScaleFactor: 2 });

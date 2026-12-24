@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 /** Presses the table's Copy and reads what reached the clipboard. */
-async function copy(markup: string): Promise<Copied> {
+async function copy(markup: string, change?: (table: HTMLTableElement) => void): Promise<Copied> {
   let parts: Record<string, Blob> | undefined;
   Object.defineProperty(globalThis, 'ClipboardItem', {
     configurable: true,
@@ -42,7 +42,9 @@ async function copy(markup: string): Promise<Copied> {
     },
   });
   document.body.innerHTML = `<table class="cinder-table">${markup}</table>`;
-  const remove = addTableCopy([document.querySelector('table')!]);
+  const table = document.querySelector('table')!;
+  change?.(table);
+  const remove = addTableCopy([table]);
   document.querySelector<HTMLButtonElement>('button[data-cinder-enhance="table"]')!.click();
   await waitUntil(() => parts !== undefined);
   const read = async (type: string): Promise<string> => {
@@ -182,5 +184,102 @@ describe('Markdown characters in a cell', () => {
         .slice(1)
         .map(([value]) => value),
     ).toEqual(values);
+  });
+});
+
+describe('a form control in a cell', () => {
+  const read = async (
+    markup: string,
+    change?: (table: HTMLTableElement) => void,
+  ): Promise<string> => {
+    const { markdown } = await copy(body(cells(markup)), change);
+    return parsed(markdown)[1]![0]!;
+  };
+  const input = (table: HTMLTableElement) => table.querySelector('input')!;
+
+  test.each(['text', 'search', 'email', 'url', 'tel', 'number', 'date', 'time'])(
+    'is read as its current value, type %s',
+    async (type) => {
+      const values: Record<string, string> = {
+        number: '42',
+        date: '2026-12-24',
+        time: '09:30',
+        email: 'ada@example.com',
+        url: 'https://example.com',
+      };
+      const value = values[type] ?? 'typed';
+      const changed = await read(`<input type="${type}">`, (table) => {
+        input(table).value = value;
+      });
+      expect(changed).toBe(value);
+    },
+  );
+
+  test('is read as what a textarea holds now, on its lines', async () => {
+    const { html } = await copy(body(cells('<textarea>before</textarea>')), (table) => {
+      table.querySelector('textarea')!.value = 'first\nsecond';
+    });
+    expect(html).toContain('<td>first<br>second</td>');
+  });
+
+  test("is read as a select's chosen option, or options", async () => {
+    const options = '<option>Small</option><option>Medium</option><option>Large</option>';
+    expect(
+      await read(`<select>${options}</select>`, (table) => {
+        table.querySelector('select')!.selectedIndex = 1;
+      }),
+    ).toBe('Medium');
+    expect(
+      await read(
+        '<select multiple><option selected>Small</option><option>Medium</option><option selected>Large</option></select>',
+      ),
+    ).toBe('Small, Large');
+  });
+
+  test('says whether a checkbox, radio or switch is set', async () => {
+    expect(await read('<input type="checkbox" checked>')).toBe('Checked');
+    expect(await read('<input type="checkbox">')).toBe('Unchecked');
+    expect(
+      await read('<input type="checkbox">', (table) => {
+        input(table).indeterminate = true;
+      }),
+    ).toBe('Mixed');
+    expect(await read('<label><input type="radio" checked> Small</label>')).toBe('Selected Small');
+    expect(await read('<input type="radio">')).toBe('Not selected');
+    expect(await read('<input type="checkbox" role="switch" checked>')).toBe('On');
+    expect(await read('<button role="switch" aria-checked="false"><span></span></button>')).toBe(
+      'Off',
+    );
+    expect(await read('<div role="checkbox" aria-checked="mixed"></div>')).toBe('Mixed');
+    // Cinder's `Toggle`: the button is the control, and the hidden input is only for its form.
+    expect(
+      await read(
+        '<button role="switch" aria-checked="true"></button><input type="checkbox" hidden>',
+      ),
+    ).toBe('On');
+  });
+
+  test('never gives away a password', async () => {
+    const markup = [
+      '<input type="password" value="hunter2">',
+      // A password shown by its reveal button is a text field until it is hidden again.
+      '<input type="text" autocomplete="current-password" value="hunter2">',
+      '<input type="text" autocomplete="new-password" value="hunter2">',
+    ];
+    const { markdown, html } = await copy(body(cells(...markup)));
+    expect(markdown).not.toContain('hunter2');
+    expect(html).not.toContain('hunter2');
+  });
+
+  test('reads nothing for a hidden or file field, or from a button input', async () => {
+    const markup = [
+      '<input type="hidden" value="token">',
+      '<input type="file">',
+      '<input type="submit" value="Save">',
+      '<input value="unseen" hidden>',
+      '<button>Edit</button>',
+    ];
+    const { markdown } = await copy(body(cells(...markup)));
+    expect(parsed(markdown)[1]).toEqual(['', '', '', '', 'Edit']);
   });
 });
