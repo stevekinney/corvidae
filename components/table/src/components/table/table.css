@@ -832,9 +832,6 @@
     padding-inline: var(--cinder-space-1);
   }
 
-  /* The select is compact, as wide as its longest option and the chevron, and 36px tall even on
-     a touch screen, where a field is raised to 43px. This box adds the padding that makes its hit
-     area 44px. */
   /* With `sortLinks` the stacked form lists them, wrapping, where the select would stand. */
   .cinder-table__stack-sort-label {
     align-self: center;
@@ -856,6 +853,11 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* The foundation's list item margin would set the links apart from their label (COR-2438). */
+  .cinder-table__stack-sort-links li {
+    margin: 0;
+  }
+
   .cinder-table__stack-sort-link {
     display: inline-flex;
     align-items: center;
@@ -869,6 +871,9 @@
     font-weight: var(--cinder-font-semibold);
   }
 
+  /* The select is compact, as wide as its longest option and the chevron, and 36px tall even on
+     a touch screen, where a field is raised to 43px. This box adds the padding that makes its hit
+     area 44px. */
   .cinder-table__stack-sort-hit {
     display: flex;
     min-inline-size: 0;

@@ -9,13 +9,13 @@
 </script>
 
 <Accordion multiple bind:expandedIds>
-  <Accordion.Item lazy id="faq-1" title="Can I use multiple themes?">
+  <Accordion.Item id="faq-1" title="Can I use multiple themes?">
     Yes — swap the CSS variables or layer your own tokens on top.
   </Accordion.Item>
-  <Accordion.Item lazy id="faq-2" title="Is it tree-shakeable?">
+  <Accordion.Item id="faq-2" title="Is it tree-shakeable?">
     Every component is individually importable via subpath exports.
   </Accordion.Item>
-  <Accordion.Item lazy id="faq-3" title="What browsers are supported?">
+  <Accordion.Item id="faq-3" title="What browsers are supported?">
     Modern evergreen browsers. IE is not supported.
   </Accordion.Item>
 </Accordion>

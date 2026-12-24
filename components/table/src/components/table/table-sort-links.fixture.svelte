@@ -11,12 +11,17 @@
   import Table from './table.svelte';
   import type { TableSort } from './table.types.ts';
 
-  let { links = true, sort: initialSort }: { links?: boolean; sort?: TableSort } = $props();
+  let {
+    links = true,
+    ascendingOnly = false,
+    sort: initialSort,
+  }: { links?: boolean; ascendingOnly?: boolean; sort?: TableSort } = $props();
 
   const sortLinks = [
     { columnKey: 'name', label: 'Name, A to Z', direction: 'ascending', href: '?sort=name' },
     { columnKey: 'name', label: 'Name, Z to A', direction: 'descending', href: '?sort=-name' },
   ] as const;
+  const listed = $derived(ascendingOnly ? sortLinks.slice(0, 1) : sortLinks);
 </script>
 
 <Table
@@ -24,7 +29,7 @@
   fit
   sortable
   {...initialSort === undefined ? {} : { sort: initialSort }}
-  {...links ? { sortLinks } : {}}
+  {...links ? { sortLinks: listed } : {}}
 >
   <TableHeader>
     <TableRow>

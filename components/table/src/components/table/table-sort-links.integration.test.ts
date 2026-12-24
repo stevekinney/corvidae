@@ -19,9 +19,10 @@ const sourcePath = new URL('./table-sort-links.fixture.svelte', import.meta.url)
 await prepareSvelteServerSource(sourcePath);
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
 const ascending = { column: 'name', direction: 'ascending' } as const;
-const [linkedHtml, plainHtml] = await Promise.all([
+const [linkedHtml, plainHtml, ascendingOnlyHtml] = await Promise.all([
   renderSvelteOnServer(sourcePath, { sort: ascending }),
   renderSvelteOnServer(sourcePath, { links: false }),
+  renderSvelteOnServer(sourcePath, { sort: ascending, ascendingOnly: true }),
 ]);
 
 function read(root: ParentNode) {
@@ -80,6 +81,13 @@ describe('Table sortLinks', () => {
     } finally {
       await page.cleanup();
     }
+  });
+
+  test('never sorts a linked column in place, even with no link for the next direction', () => {
+    const { header } = parsed(ascendingOnlyHtml);
+    expect(header('Name').querySelector('button, a')).toBeNull();
+    expect(header('Name').textContent?.trim()).toBe('Name');
+    expect(header('Name').getAttribute('aria-sort')).toBe('ascending');
   });
 
   test('without sortLinks keeps the buttons and the select', () => {

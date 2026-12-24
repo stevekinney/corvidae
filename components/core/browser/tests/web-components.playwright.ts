@@ -341,7 +341,7 @@ test('edits to authored items preserve the live panel contents', async ({ page }
     input.setAttribute('aria-label', 'Draft');
     element.append(input);
   });
-  const message = page.getByRole('button', { name: 'Message', exact: true });
+  const message = page.locator('summary').filter({ hasText: /^\s*Message\s*$/ });
   await message.click();
   const draft = page.getByRole('textbox', { name: 'Draft' });
   await draft.fill('Keep this text');
@@ -349,7 +349,7 @@ test('edits to authored items preserve the live panel contents', async ({ page }
   await message.click();
   await expect(draft).toHaveValue('Keep this text');
   await item.evaluate((element) => element.toggleAttribute('disabled', true));
-  await expect(message).toBeDisabled();
+  await expect(message).toHaveAttribute('aria-disabled', 'true');
   await item.evaluate((element) => element.remove());
   await expect(message).toHaveCount(0);
 
@@ -361,7 +361,7 @@ test('edits to authored items preserve the live panel contents', async ({ page }
     item.append(content);
     element.append(item);
   });
-  await page.getByRole('button', { name: 'New option' }).click();
+  await page.locator('summary').filter({ hasText: 'New option' }).click();
   await expect(page.getByText('Added after the accordion mounted.')).toBeVisible();
   await expect(
     page.locator('summary').filter({ hasText: 'As they arrive' }).locator('..'),

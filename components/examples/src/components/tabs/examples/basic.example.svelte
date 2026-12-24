@@ -16,13 +16,13 @@
     <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
   </Tabs.List>
 
-  <Tabs.Panel lazy value="overview">
+  <Tabs.Panel value="overview">
     <p>Cinder is a small but opinionated component library for Svelte 5.</p>
   </Tabs.Panel>
-  <Tabs.Panel lazy value="activity">
+  <Tabs.Panel value="activity">
     <p>You have 3 unread comments and 1 pending review.</p>
   </Tabs.Panel>
-  <Tabs.Panel lazy value="settings">
+  <Tabs.Panel value="settings">
     <p>Adjust your project preferences here.</p>
   </Tabs.Panel>
 </Tabs>

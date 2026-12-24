@@ -18,16 +18,16 @@
     <Tabs.Trigger value="audit" count={0}>Audit log</Tabs.Trigger>
   </Tabs.List>
 
-  <Tabs.Panel lazy value="overview">
+  <Tabs.Panel value="overview">
     <p>Overview and Audit log carry no chip.</p>
   </Tabs.Panel>
-  <Tabs.Panel lazy value="workers">
+  <Tabs.Panel value="workers">
     <p>One disconnected worker needs a look.</p>
   </Tabs.Panel>
-  <Tabs.Panel lazy value="storage">
+  <Tabs.Panel value="storage">
     <p>One storage alert is firing.</p>
   </Tabs.Panel>
-  <Tabs.Panel lazy value="audit">
+  <Tabs.Panel value="audit">
     <p>Nothing needs attention.</p>
   </Tabs.Panel>
 </Tabs>

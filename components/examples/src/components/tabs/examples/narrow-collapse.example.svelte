@@ -18,8 +18,8 @@
     <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
   </Tabs.List>
 
-  <Tabs.Panel lazy value="overview"><p>Overview.</p></Tabs.Panel>
-  <Tabs.Panel lazy value="access"><p>Three of nine tools are allowed.</p></Tabs.Panel>
-  <Tabs.Panel lazy value="memory"><p>Two memories wait for review.</p></Tabs.Panel>
-  <Tabs.Panel lazy value="settings"><p>Settings.</p></Tabs.Panel>
+  <Tabs.Panel value="overview"><p>Overview.</p></Tabs.Panel>
+  <Tabs.Panel value="access"><p>Three of nine tools are allowed.</p></Tabs.Panel>
+  <Tabs.Panel value="memory"><p>Two memories wait for review.</p></Tabs.Panel>
+  <Tabs.Panel value="settings"><p>Settings.</p></Tabs.Panel>
 </Tabs>

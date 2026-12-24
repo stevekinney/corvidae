@@ -19,7 +19,19 @@
   ];
 </script>
 
-{#if flexHeader}
+{#if parameters.has('reveal')}
+  <!-- Every panel mounted, so the browser has hidden words to find (COR-3464). -->
+  <Tabs value="first">
+    <Tabs.List label="Parcels">
+      <Tabs.Trigger value="first">First</Tabs.Trigger>
+      <Tabs.Trigger value="second">Second</Tabs.Trigger>
+    </Tabs.List>
+    <Tabs.Panel value="first"><p>Two boxes are on the way.</p></Tabs.Panel>
+    <Tabs.Panel value="second">
+      <p id="reveal-target">The marmalade arrives on Friday.</p>
+    </Tabs.Panel>
+  </Tabs>
+{:else if flexHeader}
   <header class="tabs-flex-header">
     <Tabs value="design" {...useDefaultCollapse ? {} : { collapseOnOverflow: false }}>
       <Tabs.List label="Header workflow stages">

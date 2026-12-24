@@ -139,10 +139,20 @@ test.describe('design review captures, unhydrated', () => {
         const name = `unhydrated-disclosures-${theme}-${width}`;
         await capture(page, testInfo, `${name}-closed`);
 
-        await item(page, 'accordion', 'Shipping').summary.click();
-        await item(page, 'collapsible', 'Order details').summary.click();
-        await item(page, 'faq', 'Is there a free trial?').summary.click();
+        // By key, not click: with scripting off, Playwright's wait for a still element can outlast
+        // the test once the first panels have slid open, though the box no longer moves. Clicks
+        // are tested above, each on a fresh page.
+        for (const [block, title] of [
+          ['accordion', 'Shipping'],
+          ['collapsible', 'Order details'],
+          ['faq', 'Is there a free trial?'],
+        ] as const) {
+          await item(page, block, title).summary.focus();
+          await page.keyboard.press('Enter');
+        }
         await expect(page.getByText('Orders ship in two days.')).toBeVisible();
+        // The panels slide open, and a screenshot does not finish a `::details-content` transition.
+        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
         await capture(page, testInfo, `${name}-open`);
       });
     }

@@ -11,7 +11,7 @@
 </script>
 
 <Accordion bind:expandedIds>
-  <Accordion.Item lazy id="notebook" title="Lobster Tank Notebook">
+  <Accordion.Item id="notebook" title="Lobster Tank Notebook">
     {#snippet meta()}
       <Badge variant="info">testing</Badge>
       <Badge>7 firsthand</Badge>

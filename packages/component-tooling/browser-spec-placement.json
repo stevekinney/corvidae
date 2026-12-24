@@ -243,6 +243,7 @@
     "table-stacked-card.playwright.ts": "data-table",
     "table-vertical-align.playwright.ts": "table",
     "tabs-focus-ring.playwright.ts": "tabs",
+    "tabs-reveal.playwright.ts": "tabs",
     "text-color.playwright.ts": "core",
     "text-disclosure-touch.playwright.ts": "core",
     "theme-change-transitions.playwright.ts": "examples",

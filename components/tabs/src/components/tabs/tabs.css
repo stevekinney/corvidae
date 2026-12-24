@@ -110,6 +110,9 @@
   }
 
   .cinder-tab-list__item {
+    /* The foundation gives every list item a bottom margin for running text (`:where(li)`), which
+       would lift the active underline off the bar's rule, as it did a crumb (COR-2438). */
+    margin: 0;
     display: flex;
     flex-shrink: 0;
   }

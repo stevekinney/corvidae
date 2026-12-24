@@ -18,7 +18,8 @@ test('at 320px a flat trigger stays inside its Collapsible, and its focus ring r
   await page.goto(fixtureRoute('collapsible'), { waitUntil: 'load' });
   const trigger = page
     .getByTestId('collapsible-nested-flat')
-    .getByRole('button', { name: 'Tracking events', exact: true });
+    .locator('summary')
+    .filter({ hasText: /^\s*Tracking events\s*$/ });
   await trigger.scrollIntoViewIfNeeded();
   const atRest = await trigger.evaluate((button) => {
     const host = button.parentElement!.getBoundingClientRect();
@@ -104,7 +105,8 @@ for (const width of [320, 375, 1280]) {
         // The easing is not linear: bisect the timeline for the frame that reads 45 degrees.
         // Opening turns away from 0 degrees and closing turns back toward it.
         const duration = Number(turning.effect!.getComputedTiming().duration);
-        const rising = (button.parentElement as HTMLDetailsElement).open;
+        // The component's state: a lazy panel's `<details>` stays open until its closing slide ends.
+        const rising = button.parentElement!.hasAttribute('data-cinder-expanded');
         let low = 0;
         let high = duration;
         for (let step = 0; step < 30; step += 1) {

@@ -141,6 +141,15 @@
       : undefined,
   );
 
+  // A column that has any link never sorts in place: with none for the next direction, the header
+  // keeps its name and caret and offers no control.
+  const linked = $derived(
+    isSortable && column
+      ? (table.sortLink?.(column, 'ascending') ?? table.sortLink?.(column, 'descending')) !==
+          undefined
+      : false,
+  );
+
   function handleClick(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
     if (!sortable || !column) return;
     table.onSortChange(column);
@@ -204,6 +213,8 @@
       >
         {@render sortContent()}
       </a>
+    {:else if linked}
+      {@render sortContent()}
     {:else if isSortable}
       <button
         {...sortButtonDescriptionAttributes}
