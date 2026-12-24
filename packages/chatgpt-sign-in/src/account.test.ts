@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { waitUntil } from '@lostgradient/testing';
+import { quietFor, waitUntil } from '@lostgradient/testing';
 
 import type { AccountPointer, ChatgptAccount } from './account.ts';
 import { ChatgptAccountError, parseAccountAuthority, parseAccountPointer } from './account.ts';
@@ -987,6 +987,37 @@ describe('guards of the account workflow', () => {
     expect(await reasonOfRefusal(account.signOut())).toBe('closed');
     expect(host.listeners).toHaveLength(listeners);
     expect(host.pending.size).toBe(0);
+  });
+
+  // A host releases its hold on the store once `close` resolves (COR-3553).
+  test('close waits for a renewal in flight to be saved', async () => {
+    const host = await createExampleHost();
+    const reached = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const account = host.startSession({
+      fetch: async (input, init) => {
+        if (typeof init?.body === 'string' && init.body.includes('=refresh_token')) {
+          reached.resolve();
+          await gate.promise;
+        }
+        return host.issuer.fetch(input, init);
+      },
+    });
+    await signInThrough(host, account);
+    const before = await tokensOf(host);
+    host.clock.time += 56 * 60_000;
+    const token = account.accessToken();
+    await reached.promise;
+
+    let closed = false;
+    const closing = account.close().then(() => (closed = true));
+    await quietFor(50);
+    expect(closed).toBe(false);
+
+    gate.resolve();
+    await closing;
+    expect(await tokensOf(host)).not.toEqual(before);
+    await token;
   });
 
   test('a close that lands while a sign-in is starting discards its verifier and closes its listener', async () => {

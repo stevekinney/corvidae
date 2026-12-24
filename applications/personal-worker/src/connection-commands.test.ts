@@ -6,6 +6,7 @@ import { chmodSync, cpSync, existsSync, readdirSync, readFileSync, writeFileSync
 import { join } from 'node:path';
 
 import { openLocalBungalow } from '@lostgradient/bungalow';
+import { hostRecordKey } from '@lostgradient/chatgpt-sign-in';
 import {
   credentialKeyOf,
   credentialSecretName,
@@ -633,6 +634,20 @@ describe('the capability summary', () => {
     expect(worker.world.issuer.requestsTo('/oauth/token')).toHaveLength(2);
     expect(after.providers).toEqual(before.providers);
     expect(after.generation).not.toBe(before.generation);
+  });
+
+  // A writer holds the home's lock, so its store keeps no renewal claim (COR-3553).
+  test('leaves no renewal claim in the host record after a renewal', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+
+    expect(await worker.code(['refresh', '--provider', 'chatgpt'])).toBe(0);
+
+    expect(worker.world.issuer.requestsTo('/oauth/token')).toHaveLength(2);
+    await alterRecords(worker.home, async (opened) => {
+      const host = await opened.signInStore.read(hostRecordKey);
+      expect(host?.value).not.toHaveProperty('renewals');
+    });
   });
 
   test.each([

@@ -5,7 +5,11 @@
  * through `generateFor`, because that is where a signed-out model is refused.
  */
 import { resolveProviderGenerate } from '@lostgradient/bureau';
-import { ChatgptSignInError, createChatgptSignIn } from '@lostgradient/chatgpt-sign-in';
+import {
+  ChatgptSignInError,
+  createChatgptSignIn,
+  hostRecordKey,
+} from '@lostgradient/chatgpt-sign-in';
 import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
 import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
@@ -692,6 +696,39 @@ describe('signing in (AC3)', () => {
     expect(await h.pending(restarted)).toBe(true);
     await restarted.close();
     h.expectNoSecrets(refusal);
+  });
+});
+
+// The home's lock keeps every other process out, so its store keeps no renewal claim (COR-3553).
+describe('a renewal in a locked home', () => {
+  test('leaves no claim, and one that was never saved reads as expired after a restart', async () => {
+    let failing = 0;
+    const h = await createHarness({
+      wrapStore: (inner) => ({
+        ...inner,
+        write: (key, value, expected) => {
+          if (key !== CREDENTIAL_KEY || failing === 0) return inner.write(key, value, expected);
+          failing -= 1;
+          return Promise.reject(new Error('EIO'));
+        },
+      }),
+    });
+    await h.signInThroughBrowser();
+    h.clock.time += 56 * MINUTE;
+    failing = 1;
+    await h.plan.accessToken();
+    const stored = await homeCredentialsOver(h.home, h.keys, () => h.clock.time).signInStore.read(
+      hostRecordKey,
+    );
+    expect(stored?.value).not.toHaveProperty('renewals');
+
+    await h.plan.close();
+    h.clock.time += 60 * MINUTE;
+    const restarted = h.makePlan();
+    await restarted.refresh();
+    await h.failure(restarted.accessToken());
+    expect(await restarted.status()).toMatchObject({ signedIn: false, expired: true });
+    await restarted.close();
   });
 });
 

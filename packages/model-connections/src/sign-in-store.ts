@@ -27,6 +27,8 @@
  * @module sign-in-store
  */
 
+import { hostRecordKey } from '@lostgradient/chatgpt-sign-in';
+
 import type { CredentialBinding, CredentialKeys } from './credential-store-format.ts';
 import { credentialKeyOf } from './credential-store-format.ts';
 import {
@@ -76,6 +78,23 @@ export function signInBindingOf(
 /** The sealed credential key of a raw store key in one home. */
 export function signInStoreKeyOf(ownerId: string, workspaceId: string, rawKey: string): string {
   return credentialKeyOf(signInBindingOf(ownerId, workspaceId, rawKey));
+}
+
+/**
+ * The store without the sign-in package's renewal claims in its host record, for a host whose lock
+ * covers every write and token request (COR-3553). No other process can be renewing then, so a
+ * claim read back could only be an exited process's: it would hold this one off, and hide from it
+ * that its token is spent.
+ */
+export function withoutRenewalClaims(store: SealedCredentialStore): SealedCredentialStore {
+  return {
+    ...store,
+    write(key, value, expectedRevision) {
+      if (key !== hostRecordKey) return store.write(key, value, expectedRevision);
+      const { renewals: _claims, ...record } = value as { renewals?: unknown };
+      return store.write(key, record, expectedRevision);
+    },
+  };
 }
 
 /** What {@link createSignInCredentialStore} reads. */
