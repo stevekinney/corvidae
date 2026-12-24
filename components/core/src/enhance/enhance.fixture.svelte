@@ -42,7 +42,7 @@
       ...(drawn === 'highlighter'
         ? { highlighter: (code: string) => highlight(code, 'dual') }
         : {}),
-      ...(drawn === 'highlightedHtml' ? { highlightedHtml: highlight(block.code) } : {}),
+      ...(drawn === 'highlightedHtml' ? { highlightedHtml: highlight(block.code, 'dual') } : {}),
       ...(drawn === 'no-lines'
         ? { highlightedHtml: `<pre class="shiki"><code>${escape(block.code)}</code></pre>` }
         : {}),

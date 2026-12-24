@@ -154,27 +154,32 @@ const enhance = async (page: Page, expected: number): Promise<void> => {
 const violations = (page: Page): Promise<string[]> =>
   page.evaluate(() => [...(window as unknown as Harness).violations]);
 
-/** Where each block's code sits, by the box of its first character. */
+/**
+ * Where every run of each block's code sits. A line that wraps at another word can leave the first
+ * character and the block's height alone, so only all of the runs will do.
+ */
 const codePositions = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('.cinder-code-block__viewport code')].map((code) => {
-      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
-      let node = walker.nextNode() as Text | null;
-      while (node && node.data.trim() === '') node = walker.nextNode() as Text | null;
       const range = document.createRange();
-      range.setStart(node!, 0);
-      range.setEnd(node!, 1);
-      const box = range.getBoundingClientRect();
-      // The height catches a line that wraps differently, which leaves its first character alone.
-      const height = Math.round(code.getBoundingClientRect().height);
-      return [Math.round(box.left), Math.round(box.top + window.scrollY), height];
+      range.selectNodeContents(code);
+      return [...range.getClientRects()].map((box) =>
+        [box.left, box.top + window.scrollY, box.width, box.height].map(Math.round),
+      );
     }),
   );
 
-test('adds its controls without Svelte and under the policy, without moving the code', async ({
-  context,
-  page,
-}) => {
+for (const width of [320, 1280] as const) {
+  test(`enhance moves no code at ${width}`, async ({ page }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await open(page);
+    const before = await codePositions(page);
+    await enhance(page, controls);
+    expect(await codePositions(page)).toEqual(before);
+  });
+}
+
+test('adds its controls without Svelte and under the policy', async ({ context, page }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -182,13 +187,11 @@ test('adds its controls without Svelte and under the policy, without moving the 
 
   await expect(page.locator('button.cinder-copy-button')).toHaveCount(0);
   await expect(page.locator('.cinder-code-block__copy-slot')).toHaveCount(blocks.length);
-  const before = await codePositions(page);
   // The server HTML's own style attributes are refused as it is parsed. Nothing after that may be.
   const parsed = await violations(page);
   expect(parsed.filter((directive) => directive !== 'style-src-attr')).toEqual([]);
 
   await enhance(page, controls);
-  expect(await codePositions(page)).toEqual(before);
   expect(requested.filter((name) => /svelte|hydrate/.test(name))).toEqual([]);
 
   const code = page.locator('button[data-cinder-enhance="code"]').first();
@@ -245,27 +248,28 @@ test('copies every source exactly from markup a browser parsed', async ({ page }
   );
 });
 
-test('hydration fills each place without a warning and without moving the code', async ({
-  page,
-}) => {
-  const messages: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error' || message.type() === 'warning') messages.push(message.text());
+for (const width of [320, 1280] as const) {
+  test(`hydration fills each place without a warning or a move at ${width}`, async ({ page }) => {
+    const messages: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') messages.push(message.text());
+    });
+    page.on('pageerror', (error) => messages.push(error.message));
+    await resizeAndSettle(page, { width, height: 900 });
+    await open(page, { strict: false });
+    await page.addScriptTag({ url: `${FIXTURE_ORIGIN}/enhance/hydrate.js`, type: 'module' });
+    await page.waitForFunction(() => 'hydrateFixture' in window);
+    const before = await codePositions(page);
+
+    await page.evaluate((fixtureProps) => {
+      (window as unknown as Harness).hydrateFixture(fixtureProps);
+    }, props);
+
+    await expect(page.locator('.cinder-code-block__copy-slot button')).toHaveCount(blocks.length);
+    expect(await codePositions(page)).toEqual(before);
+    expect(messages).toEqual([]);
   });
-  page.on('pageerror', (error) => messages.push(error.message));
-  await open(page, { strict: false });
-  await page.addScriptTag({ url: `${FIXTURE_ORIGIN}/enhance/hydrate.js`, type: 'module' });
-  await page.waitForFunction(() => 'hydrateFixture' in window);
-  const before = await codePositions(page);
-
-  await page.evaluate((fixtureProps) => {
-    (window as unknown as Harness).hydrateFixture(fixtureProps);
-  }, props);
-
-  await expect(page.locator('.cinder-code-block__copy-slot button')).toHaveCount(blocks.length);
-  expect(await codePositions(page)).toEqual(before);
-  expect(messages).toEqual([]);
-});
+}
 
 test.describe('the picture of a block', () => {
   test.use({ deviceScaleFactor: 2 });
