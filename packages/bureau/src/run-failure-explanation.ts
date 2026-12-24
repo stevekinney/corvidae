@@ -55,7 +55,7 @@ export interface WorkflowFailureStep {
 }
 
 /** The step a run failed at as an explanation answers it: the engine's own, and its name in words. */
-export interface ExplainedFailureStep extends RunFailureStep {
+interface ExplainedFailureStep extends RunFailureStep {
   /**
    * What to call the step, under a label that says "Step": a workflow step's title, or its number
    * when it has no title; an agent run's tool by its name, or `Model request`. `null` when nothing
@@ -144,7 +144,7 @@ export function classifyAgentRunFailure(stored: {
 const CATEGORY_CAUSE: Readonly<Record<FailureCategory | 'unclassified', string>> = {
   application: 'because the code it ran raised an error',
   timeout: 'because it ran past its deadline',
-  cancellation: 'because it was cancelled',
+  cancellation: 'because it was canceled',
   resource: 'because a quota or capacity limit was exceeded',
   system: 'because of a fault in the server, its storage or a worker',
   unclassified: 'for a reason that could not be classified',
@@ -168,7 +168,7 @@ const CATEGORY_REMEDIATION: Readonly<Record<FailureCategory | 'unclassified', st
   timeout:
     'Check whether the step is slow or its deadline is too short; fix the cause or lengthen the deadline, then start the run again.',
   cancellation:
-    'Find out who cancelled the run and why; start it again if the cancellation was not intended.',
+    'Find out who canceled the run and why; start it again if the cancellation was not intended.',
   resource:
     'Free or raise the quota, memory or capacity the step ran out of, then start the run again.',
   system:
