@@ -29,6 +29,7 @@ import {
   ToolCallParseError,
   withBackendDescriptors,
 } from '@lostgradient/operative/provider-kit';
+import { VERSION } from 'openai/version';
 
 import { openAIResponsesRows } from './openai-catalog.ts';
 import { isOpenAIOutputLimitError, OpenAIOutputLimitError } from './openai-errors.ts';
@@ -595,7 +596,7 @@ export function createOpenAIResponsesConnection<
       // Rebuilt, so a header `OPENAI_CUSTOM_HEADERS` put on the SDK's request is never sent.
       const built = new Headers(init?.headers);
       const headers = new Headers({ authorization: `Bearer ${token}` });
-      for (const name of ['content-type', 'accept']) {
+      for (const name of ['content-type', 'accept', 'user-agent']) {
         const value = built.get(name);
         if (value !== null) headers.set(name, value);
       }
@@ -624,7 +625,11 @@ export function createOpenAIResponsesConnection<
       maxRetries: 0,
       logLevel: 'off',
       // Applied after the environment's custom headers. The gate forwards no other custom header.
-      defaultHeaders: new Headers({ accept: 'application/json' }),
+      defaultHeaders: new Headers({
+        accept: 'application/json',
+        // The SDK's own value, stated so a custom header cannot replace it.
+        'user-agent': `OpenAI/JS ${VERSION}`,
+      }),
       fetch: clientFetch as unknown as typeof fetch,
     });
   }

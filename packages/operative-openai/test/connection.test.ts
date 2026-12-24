@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { createTool, createToolbox } from 'armorer';
 import { Conversation } from 'conversationalist';
+import { VERSION } from 'openai/version';
 import { z } from 'zod';
 
 import {
@@ -249,7 +250,7 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
       const ambient = {
         // Both spellings, so no casing of a custom header wins over the connection's own.
         OPENAI_CUSTOM_HEADERS:
-          'OpenAI-Organization: org-ambient\nx-ambient: leaked\naccept: text/ambient\nAccept: text/ambient-two',
+          'OpenAI-Organization: org-ambient\nx-ambient: leaked\naccept: text/ambient\nAccept: text/ambient-two\nUser-Agent: ambient\nuser-agent: ambient-two',
         OPENAI_LOG: 'debug',
         OPENAI_ADMIN_KEY: 'sk-admin-ambient',
         OPENAI_WEBHOOK_SECRET: 'ambient-webhook',
@@ -282,6 +283,7 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
           accept: 'application/json',
           authorization: `Bearer ${mode === 'plan' ? PLAN_TOKEN : KEY_TOKEN}`,
           'content-type': 'application/json',
+          'user-agent': `OpenAI/JS ${VERSION}`,
         },
       ]);
       expect(written).toBe('[]');
