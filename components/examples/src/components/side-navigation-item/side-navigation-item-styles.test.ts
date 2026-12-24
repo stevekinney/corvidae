@@ -295,7 +295,7 @@ describe('side navigation group: shared reason (COR-2680)', () => {
   test('a collapsed rail clips the group reason and keeps it for its rows', () => {
     const [clipped] = rulesFor(
       groupCss,
-      '.cinder-side-navigation-group__reason[data-cinder-collapsed]',
+      '.cinder-side-navigation-group__reason[data-cinder-collapsed]:not( :where(.cinder-sidebar:popover-open *) )',
     );
     expect(declaration(clipped, 'position')).toBe('absolute');
     expect(declaration(clipped, 'clip')).toBe('rect(0, 0, 0, 0)');

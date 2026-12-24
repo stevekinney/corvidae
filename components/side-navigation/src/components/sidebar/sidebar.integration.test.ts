@@ -699,6 +699,12 @@ function parseCssRules(css: string): CssRule[] {
 
 const COLLAPSED_SCOPE = '.cinder-sidebar[data-cinder-collapsed] ';
 
+/** The stylesheet with the clause every rail rule carries to leave the open drawer alone removed. */
+async function railCss(): Promise<string> {
+  const css = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
+  return css.replaceAll(/:not\(\s*:where\(:popover-open\)\s*\)/g, '');
+}
+
 // Each arm key maps to the selector substring that proves the rule covers
 // that arm. Substrings are anchored on the unique class+element pairing so
 // they cannot match unrelated selectors like `.cinder-side-navigation`
@@ -829,7 +835,7 @@ function parseDeclarations(declarationBlock: string): Array<[string, string]> {
 
 describe('Sidebar collapsed CSS contract', () => {
   test('all four arms × four rule groups are present', async () => {
-    const css = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
+    const css = await railCss();
     const rules = parseCssRules(css);
     const allArms = new Set<ArmKey>(ARM_KEYS);
 
@@ -881,7 +887,7 @@ describe('Sidebar collapsed CSS contract', () => {
   });
 
   test('visually-hidden rule preserves accessibility tree (required + banned declarations)', async () => {
-    const css = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
+    const css = await railCss();
     const rules = parseCssRules(css);
     const matches = rules.filter((rule) => rule.declarations.includes('clip-path: inset(50%)'));
     expect(matches.length, 'expected at least one visually-hidden rule').toBeGreaterThan(0);
@@ -925,7 +931,7 @@ describe('Sidebar collapsed CSS contract', () => {
   });
 
   test('the hide rules spare a row’s count pill, which rides the icon on the rail', async () => {
-    const css = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
+    const css = await railCss();
     const rules = parseCssRules(css).filter((rule) =>
       rule.declarations.includes('clip-path: inset(50%)'),
     );

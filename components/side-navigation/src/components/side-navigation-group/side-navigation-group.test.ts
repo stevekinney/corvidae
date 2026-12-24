@@ -36,7 +36,7 @@ describe('SideNavigationGroup', () => {
     expect(monogram?.getAttribute('aria-hidden')).toBe('true');
     const sidebarCss = await Bun.file(new URL('../sidebar/sidebar.css', import.meta.url)).text();
     expect(sidebarCss).toMatch(
-      /\.cinder-sidebar\[data-cinder-collapsed\] \.cinder-side-navigation-group__monogram\s*\{[^}]*display:\s*inline-flex;/,
+      /\.cinder-sidebar\[data-cinder-collapsed\]:not\(:where\(:popover-open\)\)\s*\.cinder-side-navigation-group__monogram\s*\{[^}]*display:\s*inline-flex;/,
     );
   });
 

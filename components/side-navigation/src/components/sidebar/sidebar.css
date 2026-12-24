@@ -275,10 +275,15 @@
     }
   }
 
-  /* Collapsed (icon-only) mode applies to the inline <aside>. The mobile drawer
- * surface ignores `data-cinder-collapsed` for sizing because drawer-closed is
- * the collapsed state on mobile. */
-  .cinder-sidebar[data-cinder-collapsed]:not(.cinder-sidebar--mobile) {
+  /* Collapsed (icon-only) mode applies to the inline <aside>. The open drawer ignores
+ * `data-cinder-collapsed`, because drawer-closed is the collapsed state on a phone, and a server
+ * that rendered `collapsed` leaves the attribute on until a script runs. `:where` keeps the rail
+ * rules in a browser that has no `:popover-open`. */
+  .cinder-sidebar:popover-open .cinder-side-navigation-item__monogram {
+    display: none;
+  }
+
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open)):not(.cinder-sidebar--mobile) {
     inline-size: 3.5rem;
   }
 
@@ -320,13 +325,17 @@
  * lands on the trigger or link.
  * ---------------------------------------- */
 
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__badge,
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__chevron,
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__panel {
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation-group__badge,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation-group__chevron,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation-group__panel {
     display: none;
   }
 
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__trigger {
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation-group__trigger {
     justify-content: center;
     /* The icon is the only visible content, so it sits on the button's own centre line, and
        enlarged text cannot spill past the rail's edge. */
@@ -340,7 +349,8 @@
     position: relative;
   }
 
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__monogram {
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation-group__monogram {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -354,20 +364,21 @@
     line-height: 1;
   }
 
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__label,
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation-group__label,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation
     a.cinder-navigation-item
     > :not([aria-hidden='true']):not(svg):not(img):not(.cinder-side-navigation-item__count),
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation
     button.cinder-navigation-item
     > :not([aria-hidden='true']):not(svg):not(img):not(.cinder-side-navigation-item__count),
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-sidebar__footer
     a.cinder-navigation-item
     > :not([aria-hidden='true']):not(svg):not(img):not(.cinder-side-navigation-item__count),
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-sidebar__footer
     button.cinder-navigation-item
     > :not([aria-hidden='true']):not(svg):not(img):not(.cinder-side-navigation-item__count) {
@@ -386,20 +397,20 @@
   /* A static section keeps its items on the icon rail, and its label becomes a hairline between
  * sections: the words stay in the accessibility tree, clipped, and the rule marks where one
  * section ends and the next begins. */
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation-group[data-cinder-static]
     > .cinder-side-navigation-group__panel {
     display: flex;
   }
 
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation-group[data-cinder-static]:not([data-cinder-label-hidden]) {
     margin-block-start: var(--cinder-space-2);
     padding-block-start: var(--cinder-space-2);
     border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation-group[data-cinder-static]
     > .cinder-side-navigation-group__heading {
     position: absolute;
@@ -416,21 +427,23 @@
 
   /* The brand and the primary action drop their row-aligning padding on the rail, where there is
  * no label column to line up with, and centre over the icons. */
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation__brand {
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open)) .cinder-side-navigation__brand {
     justify-content: center;
     padding-inline: 0;
   }
 
   /* The primary action collapses to its accent "+" on the rail, and the shortcut glyph steps
  * aside. `font-size: 0` hides the bare label text, which stays in the accessible name. */
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation__primary-action > :is(a, button) {
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation__primary-action
+    > :is(a, button) {
     justify-content: center;
     padding-inline: 0;
     gap: 0;
     font-size: 0;
   }
 
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation__primary-action
     > :is(a, button)
     [data-cinder-shortcut] {
@@ -441,49 +454,69 @@
  * covers bare text children that cannot be selected directly; element
  * children are additionally visually hidden above. The DOM text remains
  * available for accessible-name computation. */
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation a.cinder-navigation-item,
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation button.cinder-navigation-item,
-  .cinder-sidebar[data-cinder-collapsed] .cinder-sidebar__footer a.cinder-navigation-item,
-  .cinder-sidebar[data-cinder-collapsed] .cinder-sidebar__footer button.cinder-navigation-item {
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation
+    a.cinder-navigation-item,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation
+    button.cinder-navigation-item,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-sidebar__footer
+    a.cinder-navigation-item,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-sidebar__footer
+    button.cinder-navigation-item {
     justify-content: center;
     padding-inline: var(--cinder-space-2);
     gap: 0;
     font-size: 0;
   }
 
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation a.cinder-navigation-item > svg,
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation
+    a.cinder-navigation-item
+    > svg,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation
     button.cinder-navigation-item
     > svg,
-  .cinder-sidebar[data-cinder-collapsed] .cinder-sidebar__footer a.cinder-navigation-item > svg,
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-sidebar__footer
+    a.cinder-navigation-item
+    > svg,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-sidebar__footer
     button.cinder-navigation-item
     > svg,
-  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation a.cinder-navigation-item > img,
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-side-navigation
+    a.cinder-navigation-item
+    > img,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation
     button.cinder-navigation-item
     > img,
-  .cinder-sidebar[data-cinder-collapsed] .cinder-sidebar__footer a.cinder-navigation-item > img,
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
+    .cinder-sidebar__footer
+    a.cinder-navigation-item
+    > img,
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-sidebar__footer
     button.cinder-navigation-item
     > img,
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation
     a.cinder-navigation-item
     > [aria-hidden='true'],
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-side-navigation
     button.cinder-navigation-item
     > [aria-hidden='true'],
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-sidebar__footer
     a.cinder-navigation-item
     > [aria-hidden='true'],
-  .cinder-sidebar[data-cinder-collapsed]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))
     .cinder-sidebar__footer
     button.cinder-navigation-item
     > [aria-hidden='true'] {
@@ -495,7 +528,7 @@
    * the first letter of its label instead, as a chip like a group's monogram, and the rest of the
    * words stay in the accessible name and the tooltip. A word is never split across lines in a
    * column too narrow for it. */
-  .cinder-sidebar[data-cinder-collapsed]:not([data-cinder-rail-labels])
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open)):not([data-cinder-rail-labels])
     :is(.cinder-side-navigation, .cinder-sidebar__footer)
     :is(a, button).cinder-navigation-item:not([data-cinder-has-icon]):not(:has(> svg, > img)) {
     display: block;
@@ -507,7 +540,7 @@
     overflow: hidden;
   }
 
-  .cinder-sidebar[data-cinder-collapsed]:not([data-cinder-rail-labels])
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open)):not([data-cinder-rail-labels])
     :is(.cinder-side-navigation, .cinder-sidebar__footer)
     :is(a, button).cinder-navigation-item:not([data-cinder-has-icon]):not(
       :has(> svg, > img)
@@ -528,11 +561,13 @@
  * stylesheets load in.
  * ---------------------------------------- */
 
-  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]:not(.cinder-sidebar--mobile) {
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))[data-cinder-rail-labels]:not(
+      .cinder-sidebar--mobile
+    ) {
     inline-size: 4.75rem;
   }
 
-  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))[data-cinder-rail-labels]
     .cinder-side-navigation
     :is(a, button).cinder-side-navigation-item {
     flex-direction: column;
@@ -550,12 +585,14 @@
 
   /* The labelled rail's items span the 76px rail less one step each side (68px), so the nav gives
    * up its own inline padding here: an 11px label such as "Capabilities" needs about 62px. */
-  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]:not(.cinder-sidebar--mobile)
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))[data-cinder-rail-labels]:not(
+      .cinder-sidebar--mobile
+    )
     .cinder-sidebar__nav {
     padding-inline: var(--cinder-space-1);
   }
 
-  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))[data-cinder-rail-labels]
     .cinder-side-navigation
     :is(a, button).cinder-side-navigation-item[data-cinder-has-icon]
     > .cinder-side-navigation-item__label {
@@ -581,7 +618,7 @@
   /* The group break on the labelled rail is one step of space each side of the hairline: the
    * padding below it, and above it the margin plus the list's own gap (a token, 2px by default),
    * which together come to the same step. */
-  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))[data-cinder-rail-labels]
     .cinder-side-navigation-group[data-cinder-static]:not([data-cinder-label-hidden]) {
     margin-block-start: calc(
       var(--cinder-space-2) - var(--cinder-side-navigation-list-gap, var(--cinder-space-1))
@@ -591,12 +628,12 @@
 
   /* The count and the dot ride the icon's top-right corner, which is left of the row's edge now
  * that the row is the rail's full width. */
-  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))[data-cinder-rail-labels]
     .cinder-side-navigation-item[data-cinder-has-icon]
     :is(.cinder-side-navigation-item__count, .cinder-side-navigation-item__dot) {
     inset-block-start: var(--cinder-space-1-5);
   }
-  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))[data-cinder-rail-labels]
     .cinder-side-navigation-item[data-cinder-has-icon]
     :is(.cinder-side-navigation-item__count, .cinder-side-navigation-item__dot):where(
       :not([dir='rtl'], [dir='rtl'] *),
@@ -605,7 +642,7 @@
     ) {
     right: calc(50% - 1.25rem);
   }
-  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]
+  .cinder-sidebar[data-cinder-collapsed]:not(:where(:popover-open))[data-cinder-rail-labels]
     .cinder-side-navigation-item[data-cinder-has-icon]
     :is(.cinder-side-navigation-item__count, .cinder-side-navigation-item__dot):where(
       :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)

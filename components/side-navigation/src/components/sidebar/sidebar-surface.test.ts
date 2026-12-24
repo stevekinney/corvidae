@@ -7,7 +7,13 @@ import { describe, expect, test } from 'bun:test';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 
-const sidebarCss = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
+// The rail rules all leave the open drawer alone. The selectors below are read without that clause,
+// and on one line, because the clause changes where the formatter breaks them.
+const sidebarCss = (await Bun.file(new URL('./sidebar.css', import.meta.url)).text())
+  .replaceAll(/:not\(\s*:where\(:popover-open\)\s*\)/g, '')
+  .replaceAll(/\s+/g, ' ')
+  .replaceAll('( ', '(')
+  .replaceAll(' )', ')');
 
 describe('Sidebar surface', () => {
   test('is a tonal surface that sets the sidebar apart from the page', () => {

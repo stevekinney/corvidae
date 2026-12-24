@@ -94,6 +94,21 @@ for (const javaScriptEnabled of [false, true]) {
       await expect(sidebar).toBeHidden();
     });
 
+    test('a drawer served collapsed draws its words, not the icon rail', async ({ page }) => {
+      await page.getByRole('button', { name: 'Open rail' }).click();
+      const sidebar = page.locator('#rail-sidebar');
+      await expect(sidebar).toBeVisible();
+
+      for (const name of ['Inbox', 'Sent']) {
+        const link = sidebar.getByRole('link', { name });
+        // The rail sets `font-size: 0` and clips a label to one pixel.
+        await expect(link).not.toHaveCSS('font-size', '0px');
+        expect((await link.getByText(name).boundingBox())!.width).toBeGreaterThan(10);
+      }
+      await expect(sidebar.locator('.cinder-side-navigation-item__monogram').first()).toBeHidden();
+      await expect(sidebar.getByText('Archive', { exact: true })).toBeVisible();
+    });
+
     test('a closed group opens by pointer, Enter and Space', async ({ page }) => {
       const group = page.getByTestId('group');
       const summary = group.locator('summary');

@@ -69,6 +69,21 @@
   {/snippet}
 </Sidebar>
 
+<!-- A server that kept the person's collapsed preference renders the rail; on a phone the drawer
+     still has to draw its words. -->
+<button type="button" popovertarget="rail-sidebar">Open rail</button>
+
+<Sidebar id="rail-sidebar" label="Collapsed" collapsed>
+  {#snippet navigation()}
+    <SideNavigation ariaLabel="Collapsed sections">
+      <SideNavigationItem href="#inbox" label="Inbox">Inbox</SideNavigationItem>
+      <SideNavigationGroup label="Archive">
+        <SideNavigationItem href="#sent" label="Sent">Sent</SideNavigationItem>
+      </SideNavigationGroup>
+    </SideNavigation>
+  {/snippet}
+</Sidebar>
+
 <div data-testid="group">
   <SideNavigation ariaLabel="Sections">
     <SideNavigationGroup label="Settings" expanded={false}>

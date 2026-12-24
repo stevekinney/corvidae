@@ -195,7 +195,9 @@
   }
 
   /* An icon rail has no room for words: the reason is clipped and stays the rows' description. */
-  .cinder-side-navigation-group__reason[data-cinder-collapsed] {
+  .cinder-side-navigation-group__reason[data-cinder-collapsed]:not(
+      :where(.cinder-sidebar:popover-open *)
+    ) {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
