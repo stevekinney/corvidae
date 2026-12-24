@@ -51,6 +51,19 @@ test('an unreadable workflow leaves space before its Steps heading on a phone', 
   const boxes = await readBoxes(page, { problem, heading });
   expect(boxes.heading.y - (boxes.problem.y + boxes.problem.height)).toBeGreaterThanOrEqual(8);
 });
+
+test('the saved versions start on the page’s own line on a phone, never indented under the header', async ({
+  page,
+}) => {
+  await openWorkflow(page, '/workflows/release-notes', 375);
+  await detail(page).getByRole('tab', { name: WORKFLOW_COPY.page.tabs.history }).click();
+  await expect(detail(page).getByTestId('workflow-revisions-footnote')).toBeVisible();
+  const { title, footnote } = await readBoxes(page, {
+    title: detail(page).getByTestId('workflow-revision-title').first(),
+    footnote: detail(page).getByTestId('workflow-revisions-footnote'),
+  });
+  expect(title.x).toBeCloseTo(footnote.x, 0);
+});
 const DELETE = WORKFLOW_COPY.deleteDialog;
 
 type JsonRecord = Record<string, unknown>;

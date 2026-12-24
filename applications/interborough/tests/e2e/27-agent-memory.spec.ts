@@ -110,17 +110,25 @@ test.describe('the memory page /agents/:agent/memory', () => {
     await expect(rows.first()).toBeVisible();
     const all = await rows.count();
     const filter = page.getByRole('button', { name: MEMORY_COPY.filter.open(0) });
-    const { searchBox, filterBox, rowBox } = await readBoxes(page, {
+    const { searchBox, filterBox, exportBox, addBox, rowBox } = await readBoxes(page, {
       searchBox: searchOf(page),
       filterBox: filter,
+      exportBox: page.getByRole('button', { name: MEMORY_COPY.govern.export.action, exact: true }),
+      addBox: page.getByRole('button', { name: MEMORY_COPY.add.action, exact: true }),
       rowBox: rows.first(),
     });
-    // One row of controls: the button stands at the end of the search, and the first memory follows.
-    expect(filterBox.x).toBeGreaterThanOrEqual(searchBox.x + searchBox.width);
-    expect(filterBox.y).toBeLessThan(searchBox.y + searchBox.height);
-    expect(rowBox.y).toBeGreaterThan(filterBox.y + filterBox.height);
-    // The first memory starts in the upper half of the page, not below two stacked filters.
-    expect(rowBox.y).toBeLessThan(450);
+    // One row of controls: the buttons stand at the end of the search, and the first memory follows.
+    let end = searchBox.x + searchBox.width;
+    for (const box of [filterBox, exportBox, addBox]) {
+      expect(box.x).toBeGreaterThanOrEqual(end);
+      expect(box.y).toBeGreaterThanOrEqual(searchBox.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(searchBox.y + searchBox.height);
+      end = box.x + box.width;
+    }
+    // Nothing stands between that row and the first memory.
+    const below = rowBox.y - (searchBox.y + searchBox.height);
+    expect(below).toBeGreaterThan(0);
+    expect(below).toBeLessThanOrEqual(48);
 
     await filter.click();
     const sheet = page.getByRole('dialog', { name: MEMORY_COPY.filter.sheetTitle });
@@ -843,6 +851,8 @@ test.describe('the memory page /agents/:agent/memory', () => {
         const addAction = capturePage.getByRole('button', { name: MEMORY_COPY.add.action });
         await expect(heading).toBeInViewport({ ratio: 1 });
         await expect(description).toBeInViewport({ ratio: 1 });
+        // On a phone they stand in the list's search row, which an open memory replaces.
+        if ((capturePage.viewportSize()?.width ?? 0) < 640) return;
         await expect(exportAction).toBeInViewport({ ratio: 1 });
         await expect(addAction).toBeInViewport({ ratio: 1 });
       },

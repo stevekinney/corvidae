@@ -136,8 +136,7 @@ for (const width of WIDTHS) {
     await expect(sentence.getByRole('link', { name: 'Assistant' })).toBeVisible();
     const summary = main.getByTestId('schedule-summary');
     await expect(summary).toContainText('Next Tue Nov 3, 3:00\u00a0AM');
-    await expect(summary).toContainText('Last ran Oct 29');
-    await expect(summary).toContainText('done');
+    await expect(summary).toContainText('Last ran Oct 29 and finished');
     await expect(main.getByRole('heading', { level: 2, name: 'Runs' })).toBeVisible();
     await expect(main.getByTestId('schedule-zone')).toHaveText(
       'Upcoming above, past below, times in Central time',
@@ -1169,7 +1168,7 @@ for (const width of WIDTHS) {
       '/settings/models',
     );
     await expect(main.getByTestId('schedule-summary')).toHaveText(
-      'Due today, 11:00\u00a0AM (in 14 minutes), Never run',
+      'Due today, 11:00\u00a0AM (in 14 minutes) Never run',
     );
 
     // The reasons above say why it will not start once; the runs only list both fires.

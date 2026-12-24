@@ -53,7 +53,8 @@ test.describe('Settings › Data and retention', () => {
     // Audit records are deleted after 90 days; the other three are kept for ever.
     const audit = row(page, 'retention.audit');
     await expect(audit).toContainText('Audit records');
-    await expect(audit).toContainText('retention.audit');
+    // The stored key is the page's own business, never a word on the row.
+    await expect(audit).not.toContainText('retention.audit');
     await expect(audit.getByRole('radio', { name: 'Delete after' })).toHaveAttribute(
       'aria-checked',
       'true',

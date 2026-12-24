@@ -219,8 +219,8 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
     await expect(notes.getByTestId('workflow-run-counts')).toHaveText('1 run');
     const bounds = await notes.boundingBox();
     expect(bounds?.width).toBeLessThanOrEqual(Math.min(width, 1152));
-    // This sample file declares no title, so its identifier is the name of the link.
-    await expect(refund.getByRole('link', { name: 'order-refund', exact: true })).toBeVisible();
+    // This sample file declares no title, so its identifier in words is the name of the link.
+    await expect(refund.getByRole('link', { name: 'Order refund', exact: true })).toBeVisible();
     await expect(refund).toHaveAttribute('data-status', 'Can’t load');
     await expect(refund.getByTestId('workflow-problem')).toHaveText(
       'order-refund.json, line 12: expected a comma.',

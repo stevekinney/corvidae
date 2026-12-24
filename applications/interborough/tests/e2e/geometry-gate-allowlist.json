@@ -21,27 +21,6 @@
     "subject": "button.cinder-_input-frame[size=small] and button.cinder-button[size=medium]"
   },
   {
-    "route": "/agents",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__status and div.cinder-stacked-list-item__line-two"
-  },
-  {
-    "route": "/agents/:agent/access",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "edge-near-miss",
-    "subject": "code.ib-access-row__identifier and span.cinder-breadcrumbs__current"
-  },
-  {
-    "route": "/agents/:agent/access",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "code.ib-access-row__identifier and code.ib-access-row__identifier"
-  },
-  {
     "route": "/capabilities/connect",
     "width": 375,
     "pointer": "fine",
@@ -186,7 +165,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div.cinder-segmented-control-container"
+    "subject": "span.cinder-form-field__label and div.cinder-segmented-control-container"
   },
   {
     "route": "/settings",

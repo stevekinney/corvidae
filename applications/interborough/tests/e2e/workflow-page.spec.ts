@@ -320,7 +320,10 @@ test.describe('the "⋯" menu', () => {
     await page.goto(`/workflows/${id}`);
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     await choose(page, WORKFLOW_COPY.page.menu.delete);
-    const dialog = page.getByRole('dialog', { name: WORKFLOW_COPY.deleteDialog.title(id) });
+    // A file with no title is named in words, and the dialog names the file it removes.
+    const dialog = page.getByRole('dialog', {
+      name: WORKFLOW_COPY.deleteDialog.title('E2e page delete'),
+    });
     await expect(dialog).toContainText(`${id}.json`);
     await checkA11y('the delete dialog');
     await dialog.getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm }).click();

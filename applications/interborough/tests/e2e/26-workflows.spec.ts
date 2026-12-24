@@ -95,10 +95,10 @@ test.describe('the list', () => {
         '/workflows/new',
       );
 
-      // A code-defined type: its identifier, alone and monospaced, in a row of its own.
+      // A code-defined type with no title is named by its identifier in words.
       const code = row(page, 'inventory-sync-sweep');
       await expect(code).toHaveAttribute('data-kind', 'code');
-      await expect(code.getByRole('link', { name: 'inventory-sync-sweep' })).toBeVisible();
+      await expect(code.getByRole('link', { name: 'Inventory sync sweep' })).toBeVisible();
       // Only a workflow that is paused or cannot load has a status word.
       await expect(code).not.toHaveAttribute('data-status', /.+/);
 
@@ -134,7 +134,7 @@ test.describe('the list', () => {
   test('links a name to its page', async ({ page }) => {
     await page.goto('/workflows');
     await row(page, 'inventory-sync-sweep')
-      .getByRole('link', { name: 'inventory-sync-sweep' })
+      .getByRole('link', { name: 'Inventory sync sweep' })
       .click();
     await expect(page).toHaveURL(/\/workflows\/inventory-sync-sweep$/);
     await expect(detail(page)).toBeVisible();
@@ -461,7 +461,7 @@ test.describe('a code-defined type', () => {
       await page.goto('/workflows/inventory-sync-sweep');
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       await expect(
-        detail(page).getByRole('heading', { level: 1, name: 'inventory-sync-sweep' }),
+        detail(page).getByRole('heading', { level: 1, name: 'Inventory sync sweep' }),
       ).toBeVisible();
       await expect(detail(page)).not.toContainText(WORKFLOW_COPY.agentAuthoredBadge);
 
@@ -723,7 +723,7 @@ test.describe('pause, resume, and delete', () => {
       // Delete confirms, removes the file, and goes to the list, where the row is gone.
       await chooseFromMenu(page, WORKFLOW_COPY.page.menu.delete);
       const dialog = page.getByRole('dialog', {
-        name: WORKFLOW_COPY.deleteDialog.title('e2e-pausable'),
+        name: WORKFLOW_COPY.deleteDialog.title('E2e pausable'),
       });
       await checkA11y(`the delete confirmation at ${width}px`);
       await dialog.getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm }).click();
@@ -773,7 +773,7 @@ test.describe('pause, resume, and delete', () => {
     // Delete is refused the same way, and the file stays.
     await chooseFromMenu(page, WORKFLOW_COPY.page.menu.delete);
     await page
-      .getByRole('dialog', { name: WORKFLOW_COPY.deleteDialog.title('e2e-stale') })
+      .getByRole('dialog', { name: WORKFLOW_COPY.deleteDialog.title('E2e stale') })
       .getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm })
       .click();
     await expect(root).toHaveAttribute('data-condition', 'stale');
