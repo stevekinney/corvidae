@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3472",
+  "branch": "steve/cinder-chart-annotations",
+  "checkedAt": "742b866df63c4eae97a38a6ebef549879318d39c",
+  "briefVersion": "1ab09266edd5",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts and bar-chart-annotations.test.ts, exit 0; failed on main source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts, marker drawing and unknown series or x warnings, exit 0; failed on main source"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts checks the label layout, exit 0; the browser box overlap test in chart-annotations.playwright.ts has not run (CI only)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts and bar-chart-annotations.test.ts, limits, clipping, table rows and thrown errors, exit 0; failed on main source"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts, series lineStyle wins, exit 0; failed on main source"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "both annotation test files assert the data table rows, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "line-chart-server-render.integration.test.ts, exit 0; failed on main source"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "11 existing examples compared with main: 7 differ only in Svelte hydration anchor comments, 0 differ once those are removed"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "examples reference-lines, point-markers, end-labels, axis-range, line-styles under components/examples/src/components/line-chart/examples; core lint:checks exit 0"
+    }
+  ]
+}
