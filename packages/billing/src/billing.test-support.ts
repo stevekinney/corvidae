@@ -269,6 +269,10 @@ function holdingAt(index: number, moment: 'before' | 'after') {
       (fetch: Fetch): Fetch =>
       (input, init) =>
         at(() => fetch(input, init)),
+    hook:
+      <Told>(onPurchase: (told: Told) => void) =>
+      (told: Told) =>
+        at(async () => onPurchase(told)),
     storage: (storage: Storage): Storage => ({
       capabilities: () => storage.capabilities(),
       get: (key) => at(() => storage.get(key)),

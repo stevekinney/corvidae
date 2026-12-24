@@ -244,6 +244,8 @@ test('refuses every parameter and path it does not model for buyers', async () =
     ['GET', '/v1/charges', `${of}&payment_intent=pi_1`, 'payment_intent'],
     ['GET', '/v1/disputes', 'payment_intent=pi_1', 'payment_intent'],
     ['GET', '/v1/invoices/in_1', 'expand[0]=payments', 'expand'],
+    ['POST', '/v1/checkout/sessions', `${of}&cancel_url=https://example.com`, 'cancel_url'],
+    ['POST', '/v1/checkout/sessions', `${of}&managed_payments[enabled]=true`, 'managed_payments'],
   ];
   for (const [method, path, query, named] of cases) {
     const { status, message } = await send(standIn, method, path, query);
@@ -254,6 +256,7 @@ test('refuses every parameter and path it does not model for buyers', async () =
     ['POST', '/v1/charges'],
     ['GET', '/v1/disputes/dp_1'],
     ['POST', `/v1/customers/${customer.id}`],
+    ['DELETE', '/v1/subscriptions/sub_1'],
   ] as const) {
     const { status } = await send(standIn, method, path, '');
     expect([path, status]).toEqual([path, 404]);

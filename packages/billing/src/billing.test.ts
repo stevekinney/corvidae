@@ -271,6 +271,28 @@ describe('refresh', () => {
     expect(codes(shop)).toEqual(['multiple-subscriptions']);
   });
 
+  test('keeps a purchase owned after a partial refund', async () => {
+    const shop = await createShop();
+    const theme = await shop.buy('ada', 'themes.lifetime');
+    await shop.billing.refresh('ada');
+    shop.standIn.refund(theme.charge, 500);
+    expect(await shop.billing.refresh('ada')).toMatchObject({
+      purchases: [{ status: 'owned' }],
+      features: ['themes'],
+    });
+  });
+
+  test('changes nothing when a subscription payment is refunded', async () => {
+    const shop = await createShop();
+    const plan = await shop.buy('ada', 'pro.monthly');
+    const renewal = shop.standIn.renewSubscription(plan.subscription);
+    const before = await shop.billing.refresh('ada');
+    shop.standIn.refund(plan.charge);
+    shop.standIn.refund(renewal.charge);
+    expect(await shop.billing.refresh('ada')).toEqual(before);
+    expect(before).toMatchObject({ plan: { status: 'active' }, purchases: [] });
+  });
+
   test('leaves the last facts in place when any request fails', async () => {
     const shop = await createShop();
     const gone = await shop.buy('ada', 'themes.lifetime');

@@ -344,16 +344,15 @@ export function describeBillingContract(name: string, open: () => Promise<Storag
   async function waiting() {
     const told: string[] = [];
     const hook = { failing: true };
-    const made = await shop({
-      onPurchase: ({ purchaseId }) => {
-        if (hook.failing) throw new Error('Not yet');
-        told.push(purchaseId);
-      },
-    });
+    const onPurchase = ({ purchaseId }: { purchaseId: string }) => {
+      if (hook.failing) throw new Error('Not yet');
+      told.push(purchaseId);
+    };
+    const made = await shop({ onPurchase });
     const purchase = await made.buy('ada', 'themes.lifetime');
     await made.billing.refresh('ada');
     hook.failing = false;
-    return { ...made, purchase, told };
+    return { ...made, onPurchase, purchase, told };
   }
 
   test(`${name}: two refresh calls that both see a purchase waiting for onPurchase`, async () => {
@@ -366,6 +365,7 @@ export function describeBillingContract(name: string, open: () => Promise<Storag
           .connect({
             storage: hold.storage(made.storage),
             fetch: hold.fetch(made.standIn.fetch),
+            onPurchase: hold.hook(made.onPurchase),
           })
           .billing.refresh('ada'),
       fast: (made) => made.billing.refresh('ada'),
@@ -380,11 +380,10 @@ export function describeBillingContract(name: string, open: () => Promise<Storag
     expect([...runs].toSorted((a, b) => a - b)).toEqual([1, 2]);
   });
 
-  test(`${name}: a write that keeps losing gives up after five tries`, async () => {
-    const made = await bought();
-    const before = await made.storage.get(made.keys.account('ada'));
-    let writes = 0;
-    const losing: Storage = {
+  /** A store that loses every conditional write, and counts them. */
+  function losingStore(made: Shop) {
+    const writes = { count: 0 };
+    const storage: Storage = {
       capabilities: () => made.storage.capabilities(),
       get: (key) => made.storage.get(key),
       put: (key, value) => made.storage.put(key, value),
@@ -392,20 +391,44 @@ export function describeBillingContract(name: string, open: () => Promise<Storag
       batch: (operations) => made.storage.batch(operations),
       scan: (prefix, options) => made.storage.scan(prefix, options),
       conditionalBatch: async () => {
-        writes += 1;
+        writes.count += 1;
         return false;
       },
       [Symbol.dispose]: () => {},
     };
-    const refused = await made
-      .connect({ storage: losing })
-      .billing.refresh('ada')
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-    expect(refused).toMatchObject({ name: 'BillingError', code: 'write-conflict' });
-    expect(writes).toBe(5);
+    return { storage, writes };
+  }
+
+  const refusalOf = (call: Promise<unknown>) =>
+    call.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+  const conflicted = { name: 'BillingError', code: 'write-conflict' };
+
+  test(`${name}: ensureCustomer and grant give up after five lost writes`, async () => {
+    const made = await shop();
+    for (const call of [
+      (caller: ReturnType<Shop['connect']>) => caller.customers.ensureCustomer({ id: 'ada' }),
+      (caller: ReturnType<Shop['connect']>) => caller.billing.grant('ada', tester),
+    ]) {
+      const { storage, writes } = losingStore(made);
+      expect(await refusalOf(call(made.connect({ storage })))).toMatchObject(conflicted);
+      expect(writes.count).toBe(5);
+    }
+    expect(made.errors.map(({ code }) => code)).toEqual(['write-conflict', 'write-conflict']);
+    expect(await made.storage.get(made.keys.account('ada'))).toBeNull();
+    expect(await customerIds(made)).toEqual([]);
+  });
+
+  test(`${name}: a write that keeps losing gives up after five tries`, async () => {
+    const made = await bought();
+    const before = await made.storage.get(made.keys.account('ada'));
+    const { storage, writes } = losingStore(made);
+    const refused = await refusalOf(made.connect({ storage }).billing.refresh('ada'));
+    expect(refused).toMatchObject(conflicted);
+    expect(writes.count).toBe(5);
     expect(made.errors.map(({ code, accountId }) => [code, accountId])).toEqual([
       ['write-conflict', 'ada'],
     ]);

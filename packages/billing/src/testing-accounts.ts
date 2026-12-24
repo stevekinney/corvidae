@@ -13,7 +13,6 @@
 
 import { merged, missing, page, required } from './testing-page.ts';
 import {
-  boolean,
   decode,
   integer,
   list,
@@ -166,8 +165,6 @@ const SESSION = {
   metadata,
   subscription_data: object({ metadata }),
   success_url: text,
-  cancel_url: text,
-  managed_payments: object({ enabled: boolean }),
   allowed_payment_method_types: list(text),
 };
 
@@ -491,11 +488,6 @@ export function createAccountState(options: {
 
   const subscriptionRoute: Route = (method, id, query, path) => {
     const tree = decode(query);
-    if (method === 'DELETE' && id) {
-      read(tree, {});
-      actions.endSubscription(id);
-      return shownSubscription(found(subscriptions, 'subscription', id));
-    }
     if (method !== 'GET' || id) throw unrecognized(method, path);
     const parameters = read(tree, { ...PAGE, customer: text, status: oneOf('all') });
     // Canceled subscriptions are left out unless all are asked for.
