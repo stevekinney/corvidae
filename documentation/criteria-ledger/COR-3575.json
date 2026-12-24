@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3575",
+  "branch": "steve/cor-3575-markdown-nesting",
+  "checkedAt": "289d7f4189c59dc474496af25854a1e8267d57cc",
+  "briefVersion": "e3f099aefc12",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/markdown/src/pathological-cases.test.ts, 'nesting limit': tree depth and closer-search counts; 17 of 24 failed against main before the last two tests were added"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/markdown/src/rendering/raw-html.test.ts: 20 of 27 fail against main"
+    }
+  ]
+}
