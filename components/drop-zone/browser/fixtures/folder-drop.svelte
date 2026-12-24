@@ -28,7 +28,6 @@
 
   <FileUpload
     id="folder-upload"
-    label="Skill files"
     foldersAllowed
     onFilesWithPaths={(files) => {
       uploadPaths = files.map((item) => item.path);
