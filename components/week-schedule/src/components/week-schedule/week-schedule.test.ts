@@ -134,6 +134,7 @@ describe('WeekSchedule', () => {
   test('stylesheet keeps the range unbroken and the day column at 56px', () => {
     const css = readFileSync(new URL('./week-schedule.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-week-schedule__times \{[^}]*white-space: nowrap/);
-    expect(css).toMatch(/grid-template-columns: 3\.5rem/);
+    // The list's first column is 56px and the row's start padding, which a subgrid row takes out.
+    expect(css).toMatch(/grid-template-columns:\s*calc\(3\.5rem \+ var\(--cinder-space-3\)\)/);
   });
 });

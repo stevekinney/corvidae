@@ -57,5 +57,12 @@ test('in the wide schedule every day’s description starts at the same x', asyn
     .locator('.cinder-week-schedule__description')
     .evaluateAll((all) => all.map((element) => element.getBoundingClientRect().left));
   expect(lefts).toHaveLength(3);
+  // The day's column still holds 56px inside the row's padding.
+  const day = await page
+    .getByTestId('wide')
+    .locator('.cinder-week-schedule__day')
+    .first()
+    .boundingBox();
+  expect(day!.width).toBeCloseTo(56, 0);
   for (const left of lefts) expect(left).toBeCloseTo(lefts[0]!, 0);
 });
