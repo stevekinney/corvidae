@@ -324,7 +324,7 @@
         {#snippet subtitle()}Running{/snippet}
       </GroupedListItem>
       <GroupedListItem href="/runs/2">
-        {#snippet leading()}<span aria-hidden="true">·</span>{/snippet}
+        {#snippet leading()}<span aria-hidden="true">#</span>{/snippet}
         {#snippet title()}Index rebuild{/snippet}
       </GroupedListItem>
       <GroupedListItem actions={[{ label: 'Review', href: '/review' }]} suggested>

@@ -138,7 +138,7 @@
   [data-cinder-divided='false']
     > .cinder-grouped-list-item
     > .cinder-grouped-list-item__leading[data-cinder-leading='control'] {
-    padding-block-start: calc(var(--cinder-space-3) + (1lh - 1.25rem) / 2);
+    padding-block-start: calc(var(--cinder-space-3) + (1lh - var(--cinder-space-5)) / 2);
   }
 
   /* A time-led row's wrappers take no part in a wide row. */
