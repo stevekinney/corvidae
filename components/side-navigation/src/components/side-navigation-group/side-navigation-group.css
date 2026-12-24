@@ -36,14 +36,20 @@
 
     cursor: pointer;
     user-select: none;
+    /* A `<summary>` draws no marker of its own here; the chevron says it opens something. */
+    list-style: none;
 
     transition:
       color var(--cinder-duration-fast) var(--cinder-ease-standard),
       background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  .cinder-side-navigation-group__trigger::-webkit-details-marker {
+    display: none;
+  }
+
   @media (hover: hover) {
-    .cinder-side-navigation-group__trigger:hover:not(:disabled) {
+    .cinder-side-navigation-group__trigger:hover:not([aria-disabled='true']) {
       color: var(--cinder-text-default);
       /* The same neutral ink tint as a navigation row's hover, not `--cinder-surface-hover`: in dark
          that fill is 1.09:1 from the selected row's, so hovering a group read as selecting it. */
@@ -84,9 +90,11 @@
     }
   }
 
-  .cinder-side-navigation-group__trigger:disabled {
+  /* A `<summary>` has no `disabled`, so a disabled one takes no pointer and no tab stop. */
+  .cinder-side-navigation-group__trigger[aria-disabled='true'] {
     color: var(--cinder-text-disabled);
     cursor: not-allowed;
+    pointer-events: none;
   }
 
   /* ----------------------------------------
@@ -151,7 +159,10 @@
     transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
-  .cinder-side-navigation-group[data-cinder-expanded] .cinder-side-navigation-group__chevron {
+  .cinder-side-navigation-group
+    > details[open]
+    > .cinder-side-navigation-group__trigger
+    > .cinder-side-navigation-group__chevron {
     transform: rotate(180deg);
   }
 

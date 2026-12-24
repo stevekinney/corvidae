@@ -471,40 +471,6 @@ function expectQueryWasUsed(
   expect(mock.queries).toContain(expectedQuery);
 }
 
-// happy-dom doesn't implement HTMLDialogElement.showModal / close — stub them
-// the same way drawer.test.ts does so the mobile <Drawer> can render.
-if (typeof HTMLDialogElement !== 'undefined') {
-  if (!HTMLDialogElement.prototype.showModal) {
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-      value: function () {
-        Object.defineProperty(this, 'open', {
-          value: true,
-          configurable: true,
-          writable: true,
-        });
-        this.setAttribute('open', '');
-      },
-      configurable: true,
-      writable: true,
-    });
-  }
-  if (!HTMLDialogElement.prototype.close) {
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-      value: function () {
-        Object.defineProperty(this, 'open', {
-          value: false,
-          configurable: true,
-          writable: true,
-        });
-        this.removeAttribute('open');
-        this.dispatchEvent(new Event('close'));
-      },
-      configurable: true,
-      writable: true,
-    });
-  }
-}
-
 describe('Sidebar (mobile / drawer)', () => {
   let mock: ReturnType<typeof installMatchMediaMock> | undefined;
 
@@ -513,14 +479,41 @@ describe('Sidebar (mobile / drawer)', () => {
     mock = undefined;
   });
 
-  test('renders a <dialog> instead of an <aside>', () => {
+  test('renders the same <aside> as a popover, with no dialog of its own', () => {
     mock = installMatchMediaMock(true);
     const { container } = render(Sidebar, {
       props: { navigation: listSnippet('items') },
     });
     expectMobileQueryWasUsed(mock);
-    expect(container.querySelector('dialog')).not.toBeNull();
-    expect(container.querySelector('aside')).toBeNull();
+    expect(container.querySelector('aside')?.getAttribute('popover')).toBe('auto');
+    expect(container.querySelector('dialog')).toBeNull();
+  });
+
+  test('starts closed, and tells a bound `collapsed` so (COR-3469)', () => {
+    mock = installMatchMediaMock(true);
+    const changes: boolean[] = [];
+    const { container } = render(Sidebar, {
+      props: {
+        collapsed: false,
+        onCollapsedChange: (next: boolean) => changes.push(next),
+        navigation: listSnippet('items'),
+      },
+    });
+    expect(changes).toEqual([true]);
+    expect(container.querySelector('aside')?.hasAttribute('role')).toBe(false);
+  });
+
+  test('is a modal dialog, under the same name, only while open (COR-3469)', async () => {
+    mock = installMatchMediaMock(true);
+    const { container, rerender } = render(Sidebar, {
+      props: { label: 'Workspace', navigation: listSnippet('items') },
+    });
+    const aside = container.querySelector('aside');
+    expect(aside?.hasAttribute('aria-modal')).toBe(false);
+    await rerender({ collapsed: false });
+    expect(aside?.getAttribute('role')).toBe('dialog');
+    expect(aside?.getAttribute('aria-modal')).toBe('true');
+    expect(aside?.getAttribute('aria-label')).toBe('Workspace');
   });
 
   test('mobile branch wraps content in .cinder-sidebar.cinder-sidebar--mobile', () => {
@@ -529,7 +522,7 @@ describe('Sidebar (mobile / drawer)', () => {
       props: { navigation: listSnippet('items') },
     });
     expectMobileQueryWasUsed(mock);
-    const wrapper = container.querySelector('dialog .cinder-sidebar.cinder-sidebar--mobile');
+    const wrapper = container.querySelector('aside.cinder-sidebar.cinder-sidebar--mobile');
     expect(wrapper).not.toBeNull();
   });
 
@@ -539,7 +532,7 @@ describe('Sidebar (mobile / drawer)', () => {
       props: { class: 'my-sidebar', navigation: listSnippet('items') },
     });
     expectMobileQueryWasUsed(mock);
-    const wrapper = container.querySelector('dialog .cinder-sidebar.cinder-sidebar--mobile');
+    const wrapper = container.querySelector('aside.cinder-sidebar.cinder-sidebar--mobile');
     expect(wrapper?.classList.contains('my-sidebar')).toBe(true);
   });
 
@@ -549,12 +542,12 @@ describe('Sidebar (mobile / drawer)', () => {
       props: { label: 'Workspace', navigation: listSnippet('items') },
     });
     expectMobileQueryWasUsed(mock);
-    const wrapper = container.querySelector('dialog div.cinder-sidebar__nav');
+    const wrapper = container.querySelector('aside div.cinder-sidebar__nav');
     expect(wrapper).not.toBeNull();
     expect(wrapper?.hasAttribute('aria-label')).toBe(false);
   });
 
-  test('mobile branch forwards rest attributes onto the drawer dialog', () => {
+  test('mobile branch forwards rest attributes onto the sidebar', () => {
     mock = installMatchMediaMock(true);
     const { container } = render(Sidebar, {
       props: {
@@ -563,13 +556,10 @@ describe('Sidebar (mobile / drawer)', () => {
       } as never,
     });
     expectMobileQueryWasUsed(mock);
-    const dialog = container.querySelector('dialog');
-    const wrapper = container.querySelector('.cinder-sidebar.cinder-sidebar--mobile');
-    expect(dialog?.getAttribute('data-testid')).toBe('mobile-side');
-    expect(wrapper?.hasAttribute('data-testid')).toBe(false);
+    expect(container.querySelector('aside')?.getAttribute('data-testid')).toBe('mobile-side');
   });
 
-  test('mobile id lands on the persistent drawer dialog for aria-controls', () => {
+  test('mobile id lands on the persistent sidebar for popovertarget and aria-controls', () => {
     mock = installMatchMediaMock(true);
     const { container } = render(Sidebar, {
       props: {
@@ -579,13 +569,13 @@ describe('Sidebar (mobile / drawer)', () => {
       },
     });
     expectMobileQueryWasUsed(mock);
-    const dialog = container.querySelector('dialog');
-    const wrapper = container.querySelector('.cinder-sidebar.cinder-sidebar--mobile');
-    expect(dialog?.getAttribute('id')).toBe('primary-sidebar');
-    expect(wrapper).toBeNull();
+    expect(container.querySelector('aside')?.getAttribute('id')).toBe('primary-sidebar');
+    expect(container.querySelector('.cinder-sidebar__close')?.getAttribute('popovertarget')).toBe(
+      'primary-sidebar',
+    );
   });
 
-  test('mobile footer renders inside the drawer', () => {
+  test('mobile footer renders inside the sidebar', () => {
     mock = installMatchMediaMock(true);
     const { container } = render(Sidebar, {
       props: {
@@ -594,20 +584,18 @@ describe('Sidebar (mobile / drawer)', () => {
       },
     });
     expectMobileQueryWasUsed(mock);
-    expect(container.querySelector('dialog .cinder-sidebar__footer')?.textContent ?? '').toContain(
+    expect(container.querySelector('aside .cinder-sidebar__footer')?.textContent ?? '').toContain(
       'Sign out',
     );
-    expect(container.querySelector('dialog .cinder-drawer__footer')).toBeNull();
   });
 
-  test('mobile branch omits drawer footer when no footer snippet is provided', () => {
+  test('mobile branch omits the footer when no footer snippet is provided', () => {
     mock = installMatchMediaMock(true);
     const { container } = render(Sidebar, {
       props: { navigation: listSnippet('items') },
     });
     expectMobileQueryWasUsed(mock);
-    expect(container.querySelector('dialog .cinder-sidebar__footer')).toBeNull();
-    expect(container.querySelector('dialog .cinder-drawer__footer')).toBeNull();
+    expect(container.querySelector('aside .cinder-sidebar__footer')).toBeNull();
   });
 
   test('mobile wrapper does not carry data-cinder-collapsed', () => {
@@ -621,8 +609,7 @@ describe('Sidebar (mobile / drawer)', () => {
     });
     expectMobileQueryWasUsed(mock);
     const wrapper = container.querySelector('.cinder-sidebar.cinder-sidebar--mobile');
-    // collapsed=true with mobile=true → drawer closed → wrapper not rendered
-    expect(wrapper).toBeNull();
+    expect(wrapper?.hasAttribute('data-cinder-collapsed')).toBe(false);
   });
 
   test('drawerQuery joins the width breakpoint as an "or", so touch gets the drawer at tablet width', () => {
@@ -632,19 +619,19 @@ describe('Sidebar (mobile / drawer)', () => {
       props: { drawerQuery: touchTablet, navigation: listSnippet('items') },
     });
     expectQueryWasUsed(mock, `${SIDEBAR_MOBILE_MEDIA_QUERY}, ${touchTablet}`);
-    expect(container.querySelector('dialog')).not.toBeNull();
-    expect(container.querySelector('aside')).toBeNull();
+    expect(container.querySelector('aside.cinder-sidebar--mobile')).not.toBeNull();
   });
 
-  test('the drawer is 280px wide and its close button is named "Close navigation"', () => {
+  test('the drawer is 280px wide and its close button is named "Close navigation"', async () => {
     mock = installMatchMediaMock(true);
     const { container } = render(Sidebar, {
       props: { navigation: listSnippet('items') },
     });
-    expect(container.querySelector('.cinder-drawer__panel')?.getAttribute('data-cinder-size')).toBe(
-      'xs',
+    const css = await Bun.file(new URL('./sidebar.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /:popover-open > \.cinder-sidebar__panel \{[^}]*inline-size: min\(17\.5rem, 100vw\);/,
     );
-    expect(container.querySelector('.cinder-drawer__close')?.getAttribute('aria-label')).toBe(
+    expect(container.querySelector('.cinder-sidebar__close')?.getAttribute('aria-label')).toBe(
       'Close navigation',
     );
   });
@@ -654,7 +641,7 @@ describe('Sidebar (mobile / drawer)', () => {
     const { container } = render(Sidebar, {
       props: { closeLabel: 'Hide menu', navigation: listSnippet('items') },
     });
-    expect(container.querySelector('.cinder-drawer__close')?.getAttribute('aria-label')).toBe(
+    expect(container.querySelector('.cinder-sidebar__close')?.getAttribute('aria-label')).toBe(
       'Hide menu',
     );
   });
@@ -666,12 +653,11 @@ describe('Sidebar (mobile / drawer)', () => {
       props: { mobileBreakpoint: '64rem', navigation: listSnippet('items') },
     });
     expectQueryWasUsed(mock, customQuery);
-    const wrapper = container.querySelector('dialog .cinder-sidebar.cinder-sidebar--mobile');
+    const wrapper = container.querySelector('aside.cinder-sidebar.cinder-sidebar--mobile');
     expect(wrapper?.getAttribute('data-cinder-sidebar-mobile-breakpoint')).toBe('64rem');
     expect(wrapper?.getAttribute('style')).toContain('--cinder-sidebar-mobile-breakpoint: 64rem;');
   });
 });
-
 /**
  * Collapsed-state CSS contract.
  *

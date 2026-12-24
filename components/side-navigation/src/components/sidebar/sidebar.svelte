@@ -3,13 +3,16 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { SidebarProps } from './sidebar.types.ts';
 
   import { setSidebarContext, type SidebarContextValue } from '../../_internal/sidebar-context.ts';
+  import { lockBodyScroll, pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { isSimpleCssLength } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import Drawer from '@lostgradient/drawer/components/drawer/drawer.svelte';
+  import { restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
+  import { createFocusTrap } from '@lostgradient/focus-trap/components/focus-trap/index.ts';
   import { SIDEBAR_MOBILE_BREAKPOINT } from './sidebar.constants.ts';
   import './sidebar.css';
 
@@ -19,7 +22,7 @@
   };
 
   let {
-    id: sidebarId,
+    id: providedId,
     collapsed = $bindable(false),
     onCollapsedChange,
     label = 'Sidebar',
@@ -35,6 +38,10 @@
     ...rest
   }: SidebarRuntimeProps = $props();
 
+  const generatedId = $props.id();
+  // The close controls name the sidebar through `popovertarget`, so it always has an id.
+  const sidebarId = $derived(providedId ?? generatedId);
+
   const validatedLabel = $derived.by(() => {
     if (label.trim() === '') {
       devWarn('[cinder/Sidebar] label is empty — pass a non-empty label.');
@@ -42,14 +49,6 @@
     }
     return label;
   });
-  // Drawer's `title` prop is a required `string` — it renders as visible/
-  // sr-only heading text (`<h2>`), not an `aria-label` attribute, so ARIA
-  // §4.3's "empty string suppresses the fallback" concern that motivates
-  // `validatedLabel` being `undefined` on the desktop `<aside>` below does
-  // not apply here. Fall back to `''` only for this one required-string
-  // consumer; the desktop `aria-label` below still omits the attribute
-  // entirely on an empty label.
-  const drawerTitle = $derived(validatedLabel ?? '');
 
   const validatedMobileBreakpoint = $derived.by(() => {
     if (typeof mobileBreakpoint !== 'string') {
@@ -70,9 +69,16 @@
       ? `(max-width: ${validatedMobileBreakpoint})`
       : `(max-width: ${validatedMobileBreakpoint}), ${drawerQuery.trim()}`,
   );
+  // A browser without popovers drops the whole block and shows the sidebar in line.
   const responsiveFallbackCss = $derived(
-    `@media (max-width: ${validatedMobileBreakpoint}) { .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint="${validatedMobileBreakpoint}"][data-cinder-ssr-mobile-fallback], .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint="${validatedMobileBreakpoint}"][data-cinder-collapsed] { display: none; } }`,
+    `@supports selector(:popover-open) { @media (max-width: ${validatedMobileBreakpoint}) { .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint="${validatedMobileBreakpoint}"][data-cinder-ssr-mobile-fallback]:not(:popover-open), .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint="${validatedMobileBreakpoint}"][data-cinder-collapsed]:not(:popover-open) { display: none; } } }`,
   );
+
+  let element = $state<HTMLElement | null>(null);
+
+  function isPopoverOpen(node: HTMLElement): boolean {
+    return typeof node.showPopover === 'function' && node.matches(':popover-open');
+  }
 
   // The fully-parenthesized form is required — `window.matchMedia` rejects
   // bare media feature expressions on Firefox and Safari.
@@ -85,8 +91,13 @@
     if (!hasMatchMedia) return undefined;
     const list = window.matchMedia(mobileMediaQuery);
     const update = () => {
+      const entering = list.matches && !untrack(() => mobile);
       mobile = list.matches;
       syncedMobileMediaQuery = true;
+      // On a phone the sidebar starts closed, unless the person opened it before this ran.
+      if (entering) {
+        untrack(() => setCollapsed(element === null || !isPopoverOpen(element)));
+      }
     };
     update();
 
@@ -109,6 +120,7 @@
   const rendersCustomResponsiveFallbackStyle = $derived(
     usesSsrResponsiveFallback && validatedMobileBreakpoint !== SIDEBAR_MOBILE_BREAKPOINT,
   );
+  const openOnMobile = $derived(mobile && !collapsed);
 
   function setCollapsed(nextCollapsed: boolean): void {
     if (collapsed === nextCollapsed) return;
@@ -116,9 +128,69 @@
     onCollapsedChange?.(nextCollapsed);
   }
 
+  // The state drives the popover.
+  $effect(() => {
+    const node = element;
+    if (!node || !syncedMobileMediaQuery || typeof node.showPopover !== 'function') return;
+    const open = isPopoverOpen(node);
+    if (openOnMobile && !open) node.showPopover();
+    else if (!openOnMobile && open) node.hidePopover();
+  });
+
+  // The browser opens and closes it too: `popovertarget`, Escape and a press outside.
+  function handleToggle(event: Event): void {
+    if (event.target !== element || !element || !mobile) return;
+    setCollapsed(!isPopoverOpen(element));
+  }
+
+  // Safari focuses no button on a press, so the control that opened the sidebar is remembered.
+  let pressedControl: HTMLElement | null = null;
+  $effect(() => {
+    if (!mobile) return undefined;
+    const remember = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || element?.contains(event.target)) return;
+      pressedControl = event.target.closest<HTMLElement>('button, [popovertarget]');
+    };
+    document.addEventListener('click', remember, true);
+    return () => document.removeEventListener('click', remember, true);
+  });
+
+  $effect(() => {
+    const node = element;
+    if (!node || !openOnMobile || typeof node.showPopover !== 'function') return undefined;
+    const focused = document.activeElement;
+    const opener =
+      focused instanceof HTMLElement && focused !== document.body && !node.contains(focused)
+        ? focused
+        : pressedControl;
+    const releaseScrollLock = lockBodyScroll();
+    const releaseEscape = pushEscapeHandler((event) => {
+      event.preventDefault();
+      setCollapsed(true);
+    });
+    // Reading starts at the top of the panel, with no ring on the close button.
+    if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });
+    return () => {
+      releaseScrollLock();
+      releaseEscape();
+      const active = document.activeElement;
+      if (active === null || active === document.body || node.contains(active)) {
+        restoreFocusTo(opener);
+      }
+    };
+  });
+
+  // The focus trap wraps at the first and last control; the panel itself sits before the first.
+  function handleKeydown(event: KeyboardEvent): void {
+    if (!openOnMobile || event.key !== 'Tab' || !event.shiftKey || event.target !== element) return;
+    const controls = element?.querySelectorAll<HTMLElement>('a[href], button:not([tabindex="-1"])');
+    event.preventDefault();
+    controls?.[controls.length - 1]?.focus();
+  }
+
   const context: SidebarContextValue = {
     get collapsed() {
-      return collapsed;
+      return collapsed && !mobile;
     },
     expand() {
       setCollapsed(false);
@@ -127,64 +199,101 @@
   setSidebarContext(context);
 </script>
 
-{#snippet sidebarContents(isMobile: boolean)}
-  {#if navigationSnippet}
-    <!-- SideNavigation owns the navigation landmark and its accessible name.
-         This wrapper is structural so the documented composition never nests
-         one navigation landmark inside another. -->
-    <div class="cinder-sidebar__nav">
-      {@render navigationSnippet()}
-    </div>
-  {/if}
-
-  {#if footerSnippet}
-    <div class={classNames('cinder-sidebar__footer', isMobile && 'cinder-sidebar__footer--mobile')}>
-      {@render footerSnippet()}
-    </div>
-  {/if}
-{/snippet}
-
 {#if rendersCustomResponsiveFallbackStyle}
   <svelte:element this={"style"} data-cinder-sidebar-breakpoint-style>
     {responsiveFallbackCss}
   </svelte:element>
 {/if}
 
-{#if mobile}
-  <Drawer
-    {...rest}
-    bind:open={
-      () => !collapsed,
-      (value: boolean) => {
-        setCollapsed(!value);
-      }
-    }
-    placement="left"
-    size="xs"
-    closeIconLabel={closeLabel}
-    title={drawerTitle}
-    id={sidebarId}
-  >
-    <div
-      class={classNames('cinder-sidebar', 'cinder-sidebar--mobile', className)}
-      data-cinder-sidebar-mobile-breakpoint={validatedMobileBreakpoint}
-      style:--cinder-sidebar-mobile-breakpoint={validatedMobileBreakpoint}
-    >
-      {@render sidebarContents(true)}
-    </div>
-  </Drawer>
-{:else}
-  <aside
-    id={sidebarId}
-    {...rest}
-    class={classNames('cinder-sidebar', 'cinder-sidebar--desktop', className)}
-    aria-label={validatedLabel}
-    data-cinder-sidebar-mobile-breakpoint={validatedMobileBreakpoint}
-    data-cinder-collapsed={collapsed ? '' : undefined}
-    data-cinder-rail-labels={railLabels ? '' : undefined}
-    data-cinder-ssr-mobile-fallback={usesSsrResponsiveFallback ? '' : undefined}
-    style:--cinder-sidebar-mobile-breakpoint={validatedMobileBreakpoint}
-  >
-    {@render sidebarContents(false)}
-  </aside>
-{/if}
+<!-- One element in line and as a phone drawer: the stylesheet shows the popover in line above the
+     breakpoint, and below it the popover is closed until something opens it. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<aside
+  bind:this={element}
+  {...rest}
+  id={sidebarId}
+  popover="auto"
+  class={classNames(
+    'cinder-sidebar',
+    'cinder-sidebar--desktop',
+    mobile && 'cinder-sidebar--mobile',
+    className,
+  )}
+  role={openOnMobile ? 'dialog' : undefined}
+  aria-modal={openOnMobile ? 'true' : undefined}
+  aria-label={validatedLabel}
+  tabindex={openOnMobile ? -1 : undefined}
+  data-cinder-sidebar-mobile-breakpoint={validatedMobileBreakpoint}
+  data-cinder-collapsed={collapsed && !mobile ? '' : undefined}
+  data-cinder-rail-labels={railLabels ? '' : undefined}
+  data-cinder-ssr-mobile-fallback={usesSsrResponsiveFallback ? '' : undefined}
+  style:--cinder-sidebar-mobile-breakpoint={validatedMobileBreakpoint}
+  ontoggle={handleToggle}
+  onkeydown={handleKeydown}
+  {@attach createFocusTrap({
+    active: () => openOnMobile,
+    restoreFocus: false,
+    manageInitialFocus: false,
+  })}
+>
+  <div class="cinder-sidebar__panel">
+    {#if usesSsrResponsiveFallback || mobile}
+      <header class="cinder-sidebar__header">
+        <h2 class="cinder-sidebar__title">{validatedLabel}</h2>
+        <button
+          type="button"
+          class="cinder-sidebar__close"
+          popovertarget={sidebarId}
+          popovertargetaction="hide"
+          aria-label={closeLabel}
+          onclick={() => {
+            if (mobile) setCollapsed(true);
+          }}
+        >
+          <svg
+            class="cinder-sidebar__close-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
+            />
+          </svg>
+        </button>
+      </header>
+    {/if}
+
+    {#if navigationSnippet}
+      <!-- SideNavigation owns the navigation landmark and its accessible name.
+           This wrapper is structural so the documented composition never nests
+           one navigation landmark inside another. -->
+      <div class="cinder-sidebar__nav">
+        {@render navigationSnippet()}
+      </div>
+    {/if}
+
+    {#if footerSnippet}
+      <div class="cinder-sidebar__footer">
+        {@render footerSnippet()}
+      </div>
+    {/if}
+  </div>
+  <!-- The rest of the screen. A browser's popover backdrop takes no pointer events, so the sidebar
+       covers the page itself; this closes it, with or without a script. -->
+  {#if usesSsrResponsiveFallback || mobile}
+    <button
+      type="button"
+      class="cinder-sidebar__scrim"
+      popovertarget={sidebarId}
+      popovertargetaction="hide"
+      tabindex="-1"
+      aria-hidden="true"
+      onclick={() => {
+        if (mobile) setCollapsed(true);
+      }}
+    ></button>
+  {/if}
+</aside>

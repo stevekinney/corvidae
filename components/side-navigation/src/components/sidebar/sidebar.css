@@ -4,9 +4,9 @@
  * SIDEBAR
  * Layout-level vertical navigation container. Combines a nav region and an
  * optional footer. Delegates the actual list to
- * `side-navigation.svelte`. Below the default breakpoint (639.98px, so tablets keep the icon rail) the consuming
- * component swaps the inline <aside> for a <Drawer>; this stylesheet covers
- * both surfaces because the inner regions render the same elements.
+ * `side-navigation.svelte`. The <aside> is a popover: above the breakpoint (639.98px by default, so
+ * tablets keep the icon rail) it is shown in line, and below it the popover is closed until opened,
+ * then drawn as a drawer. The same markup serves both, with or without a script.
  * ======================================== */
 
   /* The expanded column is 190px and the icon rail 56px, the widths of the shell design. */
@@ -14,6 +14,12 @@
     display: flex;
     flex-direction: column;
     inline-size: 11.875rem;
+    /* In line, the popover's own box styles are undone. */
+    block-size: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
     /* Fill the parent's cross-axis. `align-self: stretch` makes a flex item
      fill its parent's cross-axis size. An explicit `block-size` here would
      opt out of stretch behavior, so we deliberately leave it off. */
@@ -37,51 +43,235 @@
     border-inline-end: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
-  /* The mobile surface is rendered inside <Drawer>, which already paints its
- * own surface and borders. Don't double up. */
-  .cinder-sidebar.cinder-sidebar--mobile {
-    inline-size: 100%;
-    block-size: 100%;
-    background: transparent;
+  /* The panel and the header add no box of their own in line. */
+  .cinder-sidebar__panel {
+    display: contents;
   }
 
-  .cinder-sidebar.cinder-sidebar--mobile::after {
-    border-inline-end: none;
+  .cinder-sidebar__header,
+  .cinder-sidebar__scrim {
+    display: none;
   }
 
-  /* The drawer paints the raised surface behind a modal sidebar: the selected row is the ink at
-   * about 7% there, over whatever the drawer paints. It sets only the fill, never `box-shadow`,
+  /* The sidebar paints the raised surface behind a modal sidebar: the selected row is the ink at
+   * about 7% there, over whatever the panel paints. It sets only the fill, never `box-shadow`,
    * because a vertical row draws its focus ring in that channel. */
   .cinder-sidebar--mobile .cinder-navigation-item[data-variant='vertical'][data-active='true'],
   .cinder-sidebar--mobile
+    .cinder-navigation-item[data-variant='vertical'][data-active='true']:hover,
+  .cinder-sidebar:is(:popover-open)
+    .cinder-navigation-item[data-variant='vertical'][data-active='true'],
+  .cinder-sidebar:is(:popover-open)
     .cinder-navigation-item[data-variant='vertical'][data-active='true']:hover {
     background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 93%);
   }
 
   /* The drawer is the phone's navigation, so its rows are touch targets (44px) whatever the
    * pointer: the list-row minimum that raises a row to 44px is zero only for a fine pointer. */
-  .cinder-sidebar--mobile .cinder-navigation-item[data-variant='vertical'] {
+  .cinder-sidebar--mobile .cinder-navigation-item[data-variant='vertical'],
+  .cinder-sidebar:is(:popover-open) .cinder-navigation-item[data-variant='vertical'] {
     min-block-size: 2.75rem;
   }
 
-  @media (max-width: 639.98px) {
-    .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint='639.98px'] {
+  /* Without popover support these rules do not apply and the sidebar stays in line. */
+  @supports selector(:popover-open) {
+    @media (max-width: 639.98px) {
+      .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint='639.98px'][data-cinder-ssr-mobile-fallback] {
+        display: none;
+      }
+
+      .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint='639.98px'][data-cinder-collapsed] {
+        display: none;
+      }
+    }
+
+    /* After hydration the media query is read, whatever breakpoint or `drawerQuery` it holds. */
+    .cinder-sidebar--mobile:not(:popover-open) {
+      display: none;
+    }
+
+    .cinder-sidebar--mobile {
+      transition:
+        display var(--cinder-duration-normal) allow-discrete,
+        overlay var(--cinder-duration-normal) allow-discrete;
+    }
+
+    .cinder-sidebar--mobile:not(:popover-open) .cinder-sidebar__panel {
+      translate: -100% 0;
+    }
+  }
+
+  @supports not selector(:popover-open) {
+    .cinder-sidebar[popover] {
       display: flex;
-      inline-size: 100%;
-      block-size: 100%;
-      background: transparent;
+    }
+  }
+
+  /* ----------------------------------------
+ * Open: the drawer. The popover covers the whole screen, so a press beside the panel lands on the
+ * sidebar and never on the page behind.
+ * ---------------------------------------- */
+
+  .cinder-sidebar.cinder-sidebar[data-cinder-sidebar-mobile-breakpoint]:popover-open {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: row;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+    overflow: visible;
+    background: transparent;
+    /* Safari on a phone scrolls the locked page behind when a finger drags anything here that
+     * does not scroll. */
+    touch-action: pinch-zoom;
+  }
+
+  .cinder-sidebar:popover-open::after {
+    display: none;
+  }
+
+  .cinder-sidebar:popover-open::backdrop {
+    background-color: var(--cinder-overlay-backdrop);
+    backdrop-filter: blur(var(--cinder-overlay-blur));
+  }
+
+  /* Takes the focus on opening, with no ring of its own. */
+  .cinder-sidebar:popover-open:focus {
+    /* cinder-focus-ring-owner: parent */
+    outline: none;
+  }
+
+  .cinder-sidebar:popover-open > .cinder-sidebar__panel {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    inline-size: min(17.5rem, 100vw);
+    block-size: 100%;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: var(--cinder-surface-raised);
+    box-shadow: var(--cinder-shadow-lg);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border);
+    color: var(--cinder-text-default);
+    translate: 0 0;
+    transition:
+      translate var(--cinder-duration-normal) var(--cinder-ease-spring),
+      opacity var(--cinder-duration-normal) var(--cinder-ease-standard);
+  }
+
+  .cinder-sidebar:popover-open > .cinder-sidebar__scrim {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: default;
+  }
+
+  .cinder-sidebar:popover-open > .cinder-sidebar__panel > .cinder-sidebar__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cinder-space-4);
+    flex-shrink: 0;
+    padding-block: var(--cinder-space-5) var(--cinder-space-3);
+    padding-inline: var(--cinder-space-5);
+    border-block-end: var(--cinder-border-width) solid transparent;
+  }
+
+  .cinder-sidebar:popover-open > .cinder-sidebar__panel > .cinder-sidebar__nav {
+    min-block-size: 0;
+    margin-block: var(--cinder-space-3) var(--cinder-space-4);
+    margin-inline: var(--cinder-space-5);
+  }
+
+  .cinder-sidebar:popover-open > .cinder-sidebar__panel > .cinder-sidebar__footer {
+    margin-inline: var(--cinder-space-5);
+  }
+
+  @starting-style {
+    .cinder-sidebar:popover-open > .cinder-sidebar__panel {
+      translate: -100% 0;
     }
 
-    .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint='639.98px']::after {
-      border-inline-end: none;
+    .cinder-sidebar:popover-open::backdrop {
+      background-color: transparent;
+      backdrop-filter: blur(0);
     }
+  }
 
-    .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint='639.98px'][data-cinder-ssr-mobile-fallback] {
-      display: none;
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
+      .cinder-sidebar
+      .cinder-sidebar__panel {
+      transition: none;
     }
+  }
 
-    .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint='639.98px'][data-cinder-collapsed] {
-      display: none;
+  .cinder-sidebar__title {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-sidebar__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    /* Painted at 28px; the 44px touch target is the ::after hit area. */
+    position: relative;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    margin-inline-end: calc(var(--cinder-space-1) * -1);
+    padding: var(--cinder-space-1);
+    border: none;
+    border-radius: var(--cinder-radius-md);
+    background: transparent;
+    color: var(--cinder-text-muted);
+    cursor: pointer;
+  }
+
+  .cinder-sidebar__close::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: 44px;
+    block-size: 44px;
+    transform: translate(-50%, -50%);
+  }
+
+  .cinder-sidebar__close-icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  @media (hover: hover) {
+    .cinder-sidebar__close:hover {
+      background: color-mix(in oklch, currentColor, transparent 85%);
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-sidebar__close:focus-visible {
+    /* cinder-focus-ring-owner: parent */
+    outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(var(--cinder-ring-width) * -1);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-sidebar__close:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+      box-shadow: none;
     }
   }
 
