@@ -72,6 +72,8 @@ async function run(transport: 'websocket' | 'long-poll') {
     await worker.connect();
     const ready = worker.ready;
     const completed = await handle.result();
+    // The server applies a result before the worker hears so; leave only once it has.
+    while (worker.unacknowledgedResultCount > 0) await new Promise(setImmediate);
     const drained =
       worker instanceof RemoteWorker ? await worker.disconnect() : await worker.stop();
     return { ready, completed, drained, readyAfter: worker.ready };

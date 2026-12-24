@@ -38,6 +38,8 @@ Await `connect()` on either class, and treat the worker as ready only once it re
 
 `LongPollWorker.start()` does not wait for the registration: it retries a refused one until `stop()`, and says nothing. Use it only when a worker should keep trying, and watch `ready`.
 
+`disconnect()` and `stop()` wait for running activities, not for acknowledgements: the server can apply a result before the worker hears that it has. To leave with nothing outstanding, wait for `unacknowledgedResultCount` to reach `0` first.
+
 Storage is the server's concern. `serve()` throws over storage without `conditionalBatch`, so no worker can register with it.
 
 ## Unsupported combinations
