@@ -56,6 +56,7 @@ import { assertPayloadWithinLimit } from '../payload-size.ts';
 import type { OperationOutcome } from '../types.ts';
 import { upstreamFailureOf } from '../upstream-http-failure.ts';
 import { WeftError } from '../weft-error.ts';
+import { asyncActivityFailureCategory } from './async-activity-cancellation.ts';
 import {
   buildAsyncActivityAcknowledgementOperations,
   queuePendingAsyncActivityResolution,
@@ -462,7 +463,7 @@ export async function driveWorkflowInterceptorGenerator(
 
 /**
  * Fail a deferred activity by throwing `error` into the parked generator, so the workflow's own
- * try/catch and configured retry policy apply just as for an inline activity.
+ * try/catch and retry policy apply as for an inline one (no retry after a requested cancel).
  */
 export async function failAsyncActivity(
   internals: EngineInternals,
@@ -490,7 +491,7 @@ export async function failAsyncActivity(
       status: 'failed',
       error: message,
       ...(errorName === undefined ? {} : { errorName }),
-      failureCategory: 'application',
+      failureCategory: asyncActivityFailureCategory(error),
       ...(upstreamFailure === undefined ? {} : { upstreamFailure }),
     },
     callbacks,

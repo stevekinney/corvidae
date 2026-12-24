@@ -27,6 +27,11 @@
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
+  import { untrack } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     computeNationalResult,
@@ -177,14 +182,29 @@
     },
     getOnValueChange: () => onValueChange,
   });
-  const { handleCountryChange, handleFormReset, handleNationalInput } = phoneInputState;
+  const {
+    chooseCountry,
+    enterNational,
+    handleCountryChange,
+    handleFormReset,
+    handleNationalInput,
+  } = phoneInputState;
+
+  // False in server HTML and until mount: the two visible controls always submit
+  // `name.country` and `name.national`, and `name` (E.164) is added at mount.
+  let mounted = $state(false);
+  // Read before the template writes over what a person entered into server HTML.
+  const enteredBeforeHydration = untrack(() => {
+    const select = unhydratedElement(`${id}-country`, 'select');
+    const input = unhydratedElement(id, 'input');
+    return select && input ? { country: select.value, national: input.value } : undefined;
+  });
 
   /**
-   * Synchronise to external `value` changes. Covers initial hydration too
-   * because `knownValue` starts as `null` — the first run sees a difference
-   * and parses whatever the consumer passed in.
+   * Synchronise to external `value` changes. It also runs while initializing, so server HTML
+   * shows a prefilled number under its own country.
    */
-  $effect(() => {
+  function showExternalValue(): void {
     if (value === knownValue) return;
     knownValue = value;
     if (!value) {
@@ -208,7 +228,9 @@
     country = parsed.country;
     knownCountry = parsed.country;
     nationalDisplay = parsed.formatted;
-  });
+  }
+  untrack(showExternalValue);
+  $effect(showExternalValue);
 
   /**
    * Synchronise to external `country` changes. Reformat the existing digits
@@ -271,6 +293,18 @@
         recomputeValue: shouldRecomputeValue,
       });
     }
+  });
+
+  // Declared after the synchronising effects, so what was entered lands last.
+  $effect(() => {
+    mounted = true;
+    const entered = enteredBeforeHydration;
+    if (!entered) return;
+    untrack(() => {
+      const shown = nationalDisplay;
+      if (entered.country !== selectedCountry) chooseCountry(entered.country);
+      if (entered.national !== shown) enterNational(entered.national);
+    });
   });
 
   $effect(() => {
@@ -419,6 +453,8 @@
       <span id={countryLabelId} class="cinder-sr-only">{countryAccessibleLabel}</span>
       <Select
         id={countrySelectId}
+        name={name ? `${name}.country` : undefined}
+        {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
         options={selectOptions}
         bind:value={selectedCountry}
         aria-label={controlAriaLabel(countryAccessibleLabel)}
@@ -437,6 +473,8 @@
     <span id={nationalLabelId} class="cinder-sr-only">Phone number</span>
     <Input
       id={nationalInputId}
+      name={name ? `${name}.national` : undefined}
+      {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
       class="cinder-phone-input__national"
       type="tel"
       inputmode="tel"
@@ -453,7 +491,7 @@
     />
   </div>
 
-  {#if name}
+  {#if name && mounted}
     <input
       type="hidden"
       {name}
