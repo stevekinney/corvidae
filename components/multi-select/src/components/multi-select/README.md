@@ -46,6 +46,12 @@ Give items a `group` name to render them under headings. Ungrouped items come fi
 
 The options list stays anchored to the field at every viewport width inside an open modal dialog, including a bottom sheet.
 
+## Native forms
+
+With `name`, a submitted form carries one `name` entry per selected item, mounted or not. Unhydrated (server HTML that no script has hydrated) the options are native checkboxes in a native popover, and the entries are in item order. Mounted, hidden inputs send them in the order they were selected. A selected item that is disabled is still sent; a disabled field sends nothing. Boxes checked before hydration stay checked.
+
+Without the script, `filterable` draws no filter field, arrow keys do not move between options (Tab does), the trigger keeps showing the selection the server rendered, and `required` is not enforced. A browser without popover support cannot open the list until the script runs.
+
 ## Props
 
 <!-- generated:props:start -->

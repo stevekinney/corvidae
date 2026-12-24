@@ -121,6 +121,17 @@ The `footer` snippet draws content under the options, outside the `role="listbox
 
 The options list stays anchored to the field at every viewport width inside an open modal dialog, including a bottom sheet.
 
+## Native forms
+
+With `name`, a submitted form carries these entries. "Unhydrated" is server HTML that no script has hydrated.
+
+| Entry       | Unhydrated            | Mounted                                                    |
+| ----------- | --------------------- | ---------------------------------------------------------- |
+| `name.text` | The text in the field | The text in the field                                      |
+| `name`      | Not sent              | The chosen option's value, or empty when nothing is chosen |
+
+A disabled field sends nothing. Unhydrated, the options are offered by a `datalist` and the server reads `name.text`, which is an option's label rather than its value. Text typed before hydration is kept: text that names an enabled option (or any text, with `customValueAllowed`) is chosen at mount, and other text stays on screen, marked invalid, with `name` empty. Filtering, the option list and its descriptions, `maxVisibleOptions` and the footer need the script, and so does `presentation="picker"`, which sends nothing without it.
+
 ## Props
 
 <!-- generated:props:start -->

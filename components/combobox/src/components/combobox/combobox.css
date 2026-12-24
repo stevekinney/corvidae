@@ -75,6 +75,12 @@
     min-height: var(--cinder-control-height-lg);
   }
 
+  /* The datalist that offers options before mount draws its own marker in some engines; the field
+     has its chevron, and typing still opens the list. */
+  .cinder-combobox__input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+
   .cinder-combobox__input::placeholder {
     color: var(--cinder-text-subtle);
   }

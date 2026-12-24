@@ -1,6 +1,6 @@
 # PinInput
 
-Segmented one-time-code input with auto-advance, paste distribution, and optional masking.
+Segmented one-time-code input: one native input with its character cells drawn behind it, and optional masking.
 
 ## Usage
 
@@ -12,6 +12,10 @@ Segmented one-time-code input with auto-advance, paste distribution, and optiona
 
 <PinInput id="otp" bind:value={code} label="Verification code" />
 ```
+
+## Native forms
+
+With `name`, a submitted form carries one `name` entry holding the whole code, mounted or not. A disabled field sends nothing. A code typed before hydration is kept. Unhydrated (server HTML that no script has hydrated) the input sends what was typed as it is: filtering to the `mode`'s character set, filtering a paste and marking the caret's cell need the script, so the server validates the code.
 
 ## Props
 

@@ -23,6 +23,10 @@
     resolveFieldControl,
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -222,13 +226,25 @@
     }
   });
 
+  // False in server HTML and until mount, so one set of markup submits and offers options with no
+  // script, and the script takes over in place.
+  let mounted = $state(false);
+  // Read before the template writes the input's value over what a person typed into server HTML.
+  const typedBeforeHydration = untrack(() => unhydratedElement(id, 'input')?.value);
+  // Text typed before hydration that names no option: it stays on screen, invalid, and `value`
+  // is empty so the form never sends the old choice in its place.
+  let refusedText = $state<string>();
+  const refused = $derived(refusedText !== undefined && textInputValue === refusedText);
+
   // When a value is provided externally, mirror its label in the input box.
   // The current input text is read untracked so typing can keep driving filtering.
-  $effect(() => {
+  function showValue(): void {
     if (!value) {
       // Clearing the value (deselect/reset) must also clear the visible text;
       // otherwise the input keeps showing the previously selected option's label.
-      if (untrack(() => textInputValue)) textInputValue = '';
+      // Refused text is the person's own, so it stays.
+      const shown = untrack(() => textInputValue);
+      if (shown && shown !== untrack(() => refusedText)) textInputValue = '';
       committedLabel = '';
       return;
     }
@@ -247,6 +263,40 @@
       committedLabel = value;
       if (untrack(() => textInputValue) !== value) textInputValue = value;
     }
+  }
+  // Once while initializing, so server HTML shows a prefilled field's text.
+  untrack(showValue);
+  $effect(showValue);
+
+  /** Takes the text a person typed before hydration, committing it where it names a choice. */
+  function adoptTypedText(typed: string): void {
+    if (typed === committedLabel) return;
+    textInputValue = typed;
+    const trimmed = typed.trim();
+    const matched = findCommittedOption(typed);
+    if (matched) {
+      selectOption(matched);
+      return;
+    }
+    const namesDisabledOption = options.some(
+      (option) => option.disabled && (option.value === trimmed || option.label === trimmed),
+    );
+    if (trimmed && customValueCommittable && !namesDisabledOption) {
+      commitCustomValue();
+      return;
+    }
+    hasUserCommittedValue = true;
+    if (trimmed) refusedText = typed;
+    committedLabel = '';
+    const previousValue = value;
+    value = '';
+    if (previousValue) onValueChange?.('' as T);
+  }
+
+  // Declared after the mirror effect, so what was typed lands last.
+  $effect(() => {
+    mounted = true;
+    if (typedBeforeHydration !== undefined) untrack(() => adoptTypedText(typedBeforeHydration));
   });
 
   // Escape ownership.
@@ -305,7 +355,7 @@
   // A field whose list failed to load is invalid while the message shows under it, so the frame
   // turns danger and the message reads as the field's own rather than loose text.
   const fieldAriaInvalid = $derived(
-    field.ariaInvalid ?? (loadErrorInlineVisible ? 'true' : undefined),
+    field.ariaInvalid ?? (loadErrorInlineVisible || refused ? 'true' : undefined),
   );
   const fieldDescribedBy = $derived(
     composeDescribedBy(describedBy, loadErrorInlineVisible ? loadErrorStatusId : undefined),
@@ -487,6 +537,11 @@
     const next = event.relatedTarget as Node | null;
     if (next && contentElement?.contains(next)) return;
     if (next && isPicker && next === triggerElement) return;
+    // Refused text stays: restoring the committed label would put the old choice back.
+    if (refused) {
+      open = false;
+      return;
+    }
     if (customValueCommittable && textInputValue.trim() && textInputValue !== committedLabel) {
       commitCustomValue();
       return;
@@ -543,6 +598,7 @@
     resetSyncTimeout = setTimeout(() => {
       resetSyncTimeout = undefined;
       if (event.defaultPrevented) return;
+      refusedText = undefined;
       // Use captured initialValue directly; don't fall back to defaultValue
       // because Svelte's reactive binding updates the attribute (and thus defaultValue).
       const resetValue = hasStoredInitialValue
@@ -579,7 +635,9 @@
 
   $effect(() => {
     inputElement?.setCustomValidity(
-      (resolvedRequired && !value) || (!customValueAllowed && textInputValue !== committedLabel)
+      (resolvedRequired && !value) ||
+        refused ||
+        (!customValueAllowed && textInputValue !== committedLabel)
         ? 'Please select an option.'
         : '',
     );
@@ -1017,6 +1075,9 @@
         autocomplete="off"
         autocorrect="off"
         spellcheck="false"
+        name={name ? `${name}.text` : undefined}
+        list={mounted ? undefined : `${id}-datalist`}
+        {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
         disabled={resolvedDisabled}
         readonly={loading || undefined}
         required={resolvedRequired}
@@ -1070,7 +1131,16 @@
     </div>
   {/if}
 
-  {#if name}
+  <!-- Offers the options until mount, when the listbox takes over. -->
+  {#if !mounted && !isPicker}
+    <datalist id="{id}-datalist">
+      {#each options.filter((option) => !option.disabled) as option (option.value)}
+        <option value={option.label}></option>
+      {/each}
+    </datalist>
+  {/if}
+
+  {#if name && mounted}
     <input
       bind:this={hiddenInputElement}
       type="hidden"

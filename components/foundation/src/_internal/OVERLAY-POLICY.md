@@ -46,6 +46,8 @@ This rule governs the overlay _surface_ — the floating panel, listbox, or dial
 
 `$effect` only runs on the client, so `hydrated` stays `false` through SSR. The conditional block keeps the server output empty whether `open` is `true` or `false`. The trade-off is a one-frame render delay on the client when an overlay starts open; the gain is a single, predictable hydration model with no `open={true}` server/client mismatch.
 
+MultiSelect is the exception (COR-3460). Its options are native checkboxes that submit a form nothing has hydrated, so its panel is in the server HTML as a native popover the trigger opens with `popovertarget`. Mounted, the same element is shown with `popover="manual"` in the top layer; without popover support it is mounted only while open and portaled, as before.
+
 A development-mode warning is logged if `open={true}` is detected during SSR (Phase 3 components). Production silently renders empty.
 
 Consumers needing server-rendered overlay content for first paint must compose the content outside the overlay (e.g. render the panel inline with `display: none` toggled by a script). Cinder does not support that path in v1.

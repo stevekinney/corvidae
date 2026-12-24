@@ -14,6 +14,10 @@
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     handleRovingKeydown,
@@ -221,6 +225,22 @@
         "[cinder/TagInput] ignores the native 'required' prop; set required on the wrapping FormField instead.",
       );
     }
+  });
+
+  // False in server HTML and until mount: the draft carries `name` so typed text submits as one
+  // more tag with no script. At mount a draft becomes a tag, and only tags submit.
+  let mounted = $state(false);
+  // Read before the template writes the input's value over what a person typed into server HTML.
+  const typedBeforeHydration = untrack(() => unhydratedElement(resolvedId, 'input')?.value);
+
+  $effect(() => {
+    mounted = true;
+    if (!typedBeforeHydration) return;
+    untrack(() => {
+      draftValue = typedBeforeHydration;
+      // A draft that fails validation stays in the input with its error.
+      commitDraft();
+    });
   });
 
   // Id-survival focus reconciliation. Runs whenever the reconciled id list
@@ -482,6 +502,13 @@
   data-readonly={resolvedReadonly && !field.disabled ? '' : undefined}
   data-cinder-flat={flat ? '' : undefined}
 >
+  <!-- Before the draft, so a form with no script sends the tags and then the typed one. -->
+  {#if name}
+    {#each currentTags as tag, index (`hidden:${tagIds[index]}`)}
+      <input type="hidden" {name} value={tag} disabled={field.disabled} />
+    {/each}
+  {/if}
+
   <div class="cinder-tag-input__control" data-disabled={field.disabled ? '' : undefined}>
     <!-- Committed tags are confirmed VALUES with a per-item "remove" command,
          not selectable options — so this is a plain list (implicit role="list"
@@ -535,6 +562,8 @@
     <input
       bind:this={inputElement}
       {...rest}
+      {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
+      name={mounted ? undefined : name}
       id={resolvedId}
       type="text"
       class="cinder-tag-input__input"
@@ -565,11 +594,6 @@
     <p id={inlineErrorId} class="cinder-tag-input__error" aria-live="polite">{inlineError}</p>
   {/if}
 
-  {#if name}
-    {#each currentTags as tag, index (`hidden:${tagIds[index]}`)}
-      <input type="hidden" {name} value={tag} disabled={field.disabled} />
-    {/each}
-  {/if}
   <VisuallyHiddenLiveRegion
     message={statusAnnouncement}
     announcementSequence={statusAnnouncementSequence}

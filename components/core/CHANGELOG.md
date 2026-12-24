@@ -2,6 +2,8 @@
 
 ## 0.40.0
 
+- `Combobox`, `MultiSelect`, `TagInput`, `PinInput` and `PhoneInput` submit what was entered in server HTML that is never hydrated, and keep it through hydration. Once mounted, `name` carries the same entries as before. New entries are `name.text` (`Combobox`'s visible text) and `name.country` and `name.national` (`PhoneInput`'s two controls), always sent. `MultiSelect`'s options are native checkboxes in a native popover, and `TagInput`'s draft submits as one more tag until mount.
+- Breaking: `PinInput` is one input with the character cells drawn behind it. The per-character inputs, their `id-segment-n` ids and "Character n of m" labels, and the hidden input are gone. `.cinder-pin-input__segment` is now a drawn cell, and the input, which has the field's `id` and `name`, is `.cinder-pin-input__input`.
 - Breaking: callbacks are named one way across Cinder. A callback that reports a bindable prop is `on<Prop>Change`, `on<Prop>ChangeRequest` can refuse the change, `onDismiss` means the person closed it, `onExitComplete` means the closing animation finished, and a lowercase name is always the DOM's own event. The old names are gone:
   - `Checkbox` and `Toggle`: `onValueChange` is `onCheckedChange`, and `onValueChangeRequest` is `onCheckedChangeRequest`.
   - `Collapsible`, and the detail of a `RunStepTimeline` step: `onToggle` is `onOpenChange`.

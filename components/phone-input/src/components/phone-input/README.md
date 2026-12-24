@@ -15,6 +15,18 @@ The two read as one field. The closed country control shows the region and dial 
 <PhoneInput id="phone" bind:value={phone} label="Phone number" />
 ```
 
+## Native forms
+
+With `name`, a submitted form carries these entries. "Unhydrated" is server HTML that no script has hydrated.
+
+| Entry           | Unhydrated          | Mounted                                                  |
+| --------------- | ------------------- | -------------------------------------------------------- |
+| `name.country`  | The chosen region   | The chosen region                                        |
+| `name.national` | The number as typed | The formatted number                                     |
+| `name`          | Not sent            | The E.164 value, or empty while the number is incomplete |
+
+A disabled field sends nothing. A country and number entered before hydration are kept. Formatting, the E.164 value and the closed control's "US +1" summary following a new choice need the script, so an unhydrated form is read from `name.country` and `name.national`.
+
 ## Props
 
 <!-- generated:props:start -->

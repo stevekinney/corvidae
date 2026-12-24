@@ -23,6 +23,8 @@ Free-form token entry field that turns committed text into removable tags while 
 
 For native forms, pass both `name` and `commitOnSubmit` when the expected path is "type a tag, click Save." `TagInput` commits a valid pending draft during the form's submit capture phase, so `new FormData(form).getAll(name)` includes the same values as the hidden inputs. Invalid, duplicate, or over-limit drafts use the existing inline validation path and block that submit attempt.
 
+Unhydrated (server HTML that no script has hydrated), a form carries one `name` entry per existing tag and then one for the text in the field, so typed text is one more tag and an untouched field adds one empty entry, which the server drops. At mount that text becomes a tag, or stays in the field with its error if it is refused, and only tags are sent. A disabled field sends nothing. Removing a tag, splitting typed text at delimiters, and the `max` and duplicate checks need the script.
+
 ### Use When
 
 - Collecting zero or more short free-form values such as labels, emails, or technologies.
