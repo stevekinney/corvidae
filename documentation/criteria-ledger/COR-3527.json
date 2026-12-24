@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3527",
+  "branch": "steve/cinder-small-fixes",
+  "checkedAt": "3eadfd58713c18ab628f4d7413e5878ba82705d5",
+  "briefVersion": "a1190e119eb0",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-image.playwright.ts written, not run (CI). One-off probe: overlay radius 0px before, equal to the frame's after."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Capture tests written; captures and design review pending."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "image.css gains only border-radius: inherit."
+    }
+  ]
+}

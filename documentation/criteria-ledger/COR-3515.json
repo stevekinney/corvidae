@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3515",
+  "branch": "steve/cinder-small-fixes",
+  "checkedAt": "3eadfd58713c18ab628f4d7413e5878ba82705d5",
+  "briefVersion": "9e9e5d14b200",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "size-containers.playwright.ts written, not run (CI). One-off headless probe: PageHeader 0 before, 1232 after in start, center and end stacks."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "size-containers.playwright.ts written, not run (CI). Probe: block and stretch widths equal the values before the change."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "54 roots measured by probe; collapsing ones fixed. Statistic with a trend stays 128px and is listed, not fixed."
+    }
+  ]
+}

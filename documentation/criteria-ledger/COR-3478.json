@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3478",
+  "branch": "steve/cinder-small-fixes",
+  "checkedAt": "3eadfd58713c18ab628f4d7413e5878ba82705d5",
+  "briefVersion": "c252b6aecfb1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "table-of-contents.ssr.integration.test.ts and change-callbacks.test.ts, exit 0."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-table-of-contents.playwright.ts written, not run (CI). SSR test shows native details markup."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-table-of-contents.playwright.ts written, not run (CI). SSR test shows nav wrapping details."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "table-of-contents-collapsible.test.ts (happy-dom, fake observer), exit 0."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "SSR test compares byte for byte with the HTML main renders, exit 0."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "README, Prerendered pages."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Browser spec written, not run (CI), and not run against main."
+    }
+  ]
+}
