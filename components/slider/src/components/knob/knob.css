@@ -15,6 +15,10 @@
   .cinder-knob__value {
     font-variant-numeric: tabular-nums;
   }
+  .cinder-knob__icon {
+    display: inline-flex;
+    color: var(--cinder-text-default);
+  }
   .cinder-knob__control {
     position: relative;
     width: var(--cinder-knob-size, 5.5rem);
@@ -68,6 +72,7 @@
       0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
       0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
   }
+  .cinder-knob[data-cinder-disabled] .cinder-knob__icon,
   .cinder-knob[data-cinder-disabled] .cinder-knob__label,
   .cinder-knob[data-cinder-disabled] .cinder-knob__value,
   .cinder-knob[data-cinder-disabled] .cinder-knob__control {

@@ -21,6 +21,11 @@ export type KnobProps = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'class
   labelVisible?: boolean;
   /** Whether the current value is visible. Hidden values remain accessible. */
   valueVisible?: boolean;
+  /**
+   * Icon drawn above the dial, before the label. Decorative: it is hidden from assistive
+   * technology, so `label` stays the name. With `labelVisible={false}` it stands in for the text.
+   */
+  icon?: Snippet;
   /** Disable all interaction. */
   disabled?: boolean;
   /** Additional wrapper classes. */

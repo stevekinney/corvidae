@@ -143,3 +143,22 @@ test(interactionCaptures.tooltipPosition.title, async ({ page }) => {
   );
   await captureScreenshot(page, interactionCaptures.tooltipPosition.key);
 });
+
+for (const { title, width, focus, key } of stateCaptures) {
+  test(title, async ({ componentPage }) => {
+    const entry = loadManifest().find((candidate) => candidate.slug === key.slug);
+    if (!entry) throw new Error(`Cached testing manifest does not include slug "${key.slug}".`);
+    const page = await componentPage.open({
+      entry,
+      theme: key.theme,
+      viewport: { name: key.viewport, width, height: 900 },
+      fixtureName: 'assertion',
+      hasTouch: width === 320,
+    });
+    if (focus !== undefined) {
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('slider', { name: focus })).toBeFocused();
+    }
+    await captureScreenshot(page, key);
+  });
+}

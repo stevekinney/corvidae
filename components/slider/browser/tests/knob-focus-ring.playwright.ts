@@ -29,6 +29,20 @@ test('a keyboard-focused Knob draws its ring in the ring color', async ({ page }
   await expect(knob).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
 });
 
+test("a disabled Knob's icon takes the disabled text color", async ({ page }) => {
+  await page.goto(ROUTE, { waitUntil: 'load' });
+  const icon = page.locator('.cinder-knob[data-cinder-disabled]').locator('.cinder-knob__icon');
+  const disabledText = await icon.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--cinder-text-disabled)';
+    element.parentElement!.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(icon).toHaveCSS('color', disabledText);
+});
+
 test('a focused Knob keeps a Highlight outline under forced colors', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   const knob = await focusKnob(page);
