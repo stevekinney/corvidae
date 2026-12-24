@@ -13,8 +13,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function switchOf(container: HTMLElement): HTMLButtonElement {
-  return requiredInstance(container.querySelector('button'), HTMLButtonElement);
+function switchOf(container: HTMLElement): HTMLInputElement {
+  return requiredInstance(container.querySelector('input[role="switch"]'), HTMLInputElement);
 }
 
 describe('Toggle pending', () => {
@@ -26,13 +26,13 @@ describe('Toggle pending', () => {
     const button = switchOf(container);
     expect(button.getAttribute('aria-busy')).toBe('true');
     expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(button.hasAttribute('data-cinder-pending')).toBe(true);
+    expect(button.closest('.cinder-toggle')!.hasAttribute('data-cinder-pending')).toBe(true);
     // Not natively disabled, so focus is not lost when the switch starts or stops waiting.
     expect(button.disabled).toBe(false);
     button.focus();
     expect(document.activeElement).toBe(button);
     await fireEvent.click(button);
-    expect(button.getAttribute('aria-checked')).toBe('true');
+    expect(button.checked).toBe(true);
     expect(onCheckedChange).not.toHaveBeenCalled();
   });
 
@@ -54,7 +54,7 @@ describe('Toggle pending', () => {
     await fireEvent.click(
       requiredInstance(container.querySelector('.cinder-toggle-field__state'), HTMLElement),
     );
-    expect(switchOf(container).getAttribute('aria-checked')).toBe('false');
+    expect(switchOf(container).checked).toBe(false);
     expect(onCheckedChange).not.toHaveBeenCalled();
   });
 
@@ -66,7 +66,7 @@ describe('Toggle pending', () => {
     const button = switchOf(container);
     expect(button.hasAttribute('aria-busy')).toBe(false);
     expect(button.hasAttribute('aria-disabled')).toBe(false);
-    expect(button.hasAttribute('data-cinder-pending')).toBe(false);
+    expect(button.closest('.cinder-toggle')!.hasAttribute('data-cinder-pending')).toBe(false);
     await fireEvent.click(button);
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });

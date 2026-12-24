@@ -15,6 +15,14 @@ import { durationWords } from './run-rows.ts';
 /** One step as a workflow file writes it. */
 export type InstanceStep = Readonly<Record<string, unknown>>;
 
+/** What names the entries of an instance's timeline (`document-step-titles.ts`). */
+export interface InstanceTimelineNames {
+  /** The steps of the version the run ran, or `undefined` when no version of a file says. */
+  readonly steps: readonly InstanceStep[] | undefined;
+  /** The step the run's history last started, counted from one, or `null` when it says none. */
+  readonly reachedAt: number | null;
+}
+
 /**
  * The step an instance's history last started, counted from one, or `null` when it has not started
  * one. The history names a step by its index from zero.

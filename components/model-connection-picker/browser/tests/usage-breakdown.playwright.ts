@@ -8,8 +8,8 @@
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { resolve } from 'node:path';
 
 const consumers = [
   'usage-local-reply',
@@ -19,11 +19,6 @@ const consumers = [
 ] as const;
 
 const widths = [320, 375, 1280, 1920] as const;
-
-// Not `CINDER_VISUAL_CAPTURE_DIRECTORY`: the visual renderer points that elsewhere and refuses an
-// image its inventory does not list. These are for people to look at and are compared with nothing.
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/usage-breakdown';
 
 function collectConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -62,9 +57,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string): Promise<voi
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  // `rootDir` is the config's `testDir`: the repository under the aggregate configuration CI runs,
-  // and not under a package's own.
-  const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+  const path = reviewPicturePath('usage-breakdown', name);
   await page.screenshot({ path, fullPage: true, animations: 'disabled' });
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }

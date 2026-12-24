@@ -1,35 +1,14 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
-  /* Compound with `.cinder-form-field` so `gap` out-specificities the shared
-     base rule (`var(--cinder-space-1-5)`) regardless of stylesheet load
-     order — json-editor's own gap is intentionally larger. */
+  /* The field is laid out and set as Textarea's is: label, control, description. */
   .cinder-json-editor,
   .cinder-json-editor.cinder-form-field {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-2);
+    gap: var(--cinder-space-1-5);
     /* A long line scrolls inside the editor, so the control never widens its container: a grid or
        flex parent may shrink it below the width of its widest line. */
     min-inline-size: 0;
-  }
-
-  /* FormFieldFrame's fixed render order is label, control, description,
-     message, error; these `order` overrides restore the original
-     label → description → input → feedback visual order. */
-  .cinder-json-editor > .cinder-form-field__label {
-    order: 1;
-  }
-
-  .cinder-json-editor > .cinder-form-field__description {
-    order: 2;
-  }
-
-  .cinder-json-editor > .cinder-json-editor__input {
-    order: 3;
-  }
-
-  .cinder-json-editor > .cinder-json-editor__feedback {
-    order: 4;
   }
 
   /* `__label` and `__description` also carry FormFieldFrame's generic
@@ -41,8 +20,9 @@
   .cinder-json-editor__label,
   .cinder-json-editor__label.cinder-form-field__label {
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-semibold);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-snug);
   }
 
   .cinder-json-editor__label.cinder-form-field__label[data-disabled] {
@@ -54,7 +34,8 @@
   .cinder-json-editor__feedback {
     margin: 0;
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-normal);
   }
 
   /* The frame: one bordered, rounded box around the editor, with the status and Format in a row
@@ -76,6 +57,17 @@
     border-color: var(--cinder-control-border-invalid);
   }
 
+  /* Read-only, framed as Textarea frames it: a recessed fill and a dashed edge. */
+  .cinder-json-editor__input.cinder-json-editor__input--readonly {
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm pick between two surface tokens, not a colour literal */
+    --_cinder-json-editor-surface: light-dark(
+      color-mix(in oklch, var(--cinder-surface-inset), var(--cinder-border-ink) 6%),
+      var(--cinder-surface-raised)
+    );
+    --_cinder-json-editor-gutter: var(--_cinder-json-editor-surface);
+    border-style: dashed;
+  }
+
   /* A disabled editor takes the disabled control surface and loses its colour, never an opacity
      fade: the highlighted code keeps its own contrast, and the status stays readable. */
   .cinder-json-editor__input--disabled {
@@ -94,6 +86,21 @@
        together read as one heavier shape than either was designed to be. */
     border-color: transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  .cinder-json-editor__input.cinder-json-editor__input--disabled {
+    border-color: var(--cinder-control-border-disabled);
+  }
+
+  /* A focused, invalid field keeps its danger tone, as Textarea's does. */
+  .cinder-json-editor__input.cinder-json-editor__input--invalid:has(.cm-focused),
+  .cinder-json-editor__input.cinder-json-editor__input--invalid:has(
+      .cinder-json-editor__textarea:focus-visible
+    ) {
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--cinder-status-danger-solid);
   }
 
   /* The status and Format sit in a toolbar row above the code, inside the frame, never over it.
@@ -191,77 +198,8 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  .cinder-json-editor__body {
-    display: flex;
-    flex-direction: column;
-    min-inline-size: 0;
-  }
-
-  /* CodeMirror themes itself (see json-editor-enhancement.ts) because its injected rules are
-     unlayered and would win over anything here; this host only reserves space until it mounts. */
-  .cinder-json-editor__editor:empty {
-    display: none;
-  }
-
-  .cinder-json-editor__editor {
-    min-inline-size: 0;
-  }
-
-  /* The textarea is the whole editor until CodeMirror loads, and again if it cannot. It grows
-     with its content where `field-sizing` exists and otherwise keeps the native `rows` height;
-     in both cases it never opens as a large empty box. It sits inside the frame, so it draws
-     neither a border nor a ring of its own. */
-  .cinder-json-editor__textarea {
-    display: block;
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-block-size: calc(3 * 1.5em + 2 * var(--cinder-space-2));
-    max-block-size: calc(var(--_cinder-json-editor-rows, 8) * 1.5em + 2 * var(--cinder-space-2));
-    resize: vertical;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-    padding: var(--cinder-space-2);
-    background: transparent;
-    color: var(--cinder-text-default);
-    font-family: var(--cinder-font-mono);
-    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
-    line-height: 1.5;
-    field-sizing: content;
-  }
-
-  .cinder-json-editor__textarea::-webkit-scrollbar {
-    inline-size: var(--cinder-scrollbar-size);
-    block-size: var(--cinder-scrollbar-size);
-  }
-
-  .cinder-json-editor__textarea::-webkit-scrollbar-track {
-    background: var(--cinder-scrollbar-track);
-  }
-
-  .cinder-json-editor__textarea::-webkit-scrollbar-thumb {
-    background: var(--cinder-scrollbar-thumb);
-    border-radius: var(--cinder-radius-sm);
-  }
-
-  @supports not selector(::-webkit-scrollbar) {
-    .cinder-json-editor__textarea {
-      scrollbar-width: thin;
-      scrollbar-color: var(--cinder-scrollbar-thumb) var(--cinder-scrollbar-track);
-    }
-  }
-
-  .cinder-json-editor__textarea:focus {
-    outline: none;
-  }
-
-  .cinder-json-editor__textarea[hidden] {
-    display: none;
-  }
-
-  .cinder-json-editor__textarea::placeholder {
-    color: var(--cinder-text-muted);
-  }
+  /* The textarea and the CodeMirror host inside the frame take their rules from CodeEditor's
+     stylesheet, which this field's elements also match. */
 
   /* The caller's error, under the field, with its glyph. */
   .cinder-json-editor__feedback {
@@ -283,6 +221,14 @@
     .cinder-json-editor__input:has(.cm-focused),
     .cinder-json-editor__input:has(.cinder-json-editor__textarea:focus-visible) {
       outline: var(--cinder-ring-width) solid ButtonText;
+      box-shadow: none;
+    }
+
+    .cinder-json-editor__input.cinder-json-editor__input--invalid:has(.cm-focused),
+    .cinder-json-editor__input.cinder-json-editor__input--invalid:has(
+        .cinder-json-editor__textarea:focus-visible
+      ) {
+      outline: var(--cinder-ring-width) solid Mark;
       box-shadow: none;
     }
   }

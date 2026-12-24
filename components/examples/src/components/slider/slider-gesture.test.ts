@@ -21,7 +21,7 @@ function mount() {
   });
   const track = result.container.querySelector<HTMLElement>('.cinder-slider__track')!;
   track.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
-  const thumb = result.container.querySelector<HTMLElement>('[role=slider]')!;
+  const thumb = result.container.querySelector<HTMLElement>('input[type="range"]')!;
   return { ...result, thumb, onValueChange, onValueCommit, onValueCancel };
 }
 test('only the owning pointer release settles a changed preview once', async () => {
@@ -84,10 +84,10 @@ test('range touch completion preserves endpoint order, focus and accessible text
   });
   const track = container.querySelector<HTMLElement>('.cinder-slider__track')!;
   track.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
-  const thumb = container.querySelector<HTMLElement>('[role=slider]')!;
+  const thumb = container.querySelector<HTMLElement>('input[type="range"]')!;
   await pointer(thumb, 'pointerdown');
   await pointer(document, 'pointermove', 2, 100);
-  expect(thumb.getAttribute('aria-valuenow')).toBe('20');
+  expect((thumb as HTMLInputElement).value).toBe('20');
   await pointer(document, 'pointermove', 1, 100);
   expect(thumb.getAttribute('aria-valuetext')).toBe('80 dollars');
   expect(document.activeElement).toBe(thumb);
@@ -98,21 +98,21 @@ test('range touch completion preserves endpoint order, focus and accessible text
 test('keyboard cancellation ignores orphan repeats and allows a fresh held-key gesture', async () => {
   const { thumb, onValueCancel, onValueCommit, onValueChange } = mount();
   await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-  expect(thumb.getAttribute('aria-valuenow')).toBe('21');
+  expect((thumb as HTMLInputElement).value).toBe('21');
   await fireEvent.keyDown(thumb, { key: 'Escape' });
-  expect(thumb.getAttribute('aria-valuenow')).toBe('20');
+  expect((thumb as HTMLInputElement).value).toBe('20');
   await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
   await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
   await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
-  expect(thumb.getAttribute('aria-valuenow')).toBe('20');
+  expect((thumb as HTMLInputElement).value).toBe('20');
   expect(onValueChange).toHaveBeenCalledTimes(1);
   expect(onValueCancel).toHaveBeenCalledTimes(1);
   expect(onValueCancel).toHaveBeenCalledWith(20);
   expect(onValueCommit).not.toHaveBeenCalled();
   await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-  expect(thumb.getAttribute('aria-valuenow')).toBe('21');
+  expect((thumb as HTMLInputElement).value).toBe('21');
   await fireEvent.keyDown(thumb, { key: 'ArrowRight', repeat: true });
-  expect(thumb.getAttribute('aria-valuenow')).toBe('22');
+  expect((thumb as HTMLInputElement).value).toBe('22');
   await fireEvent.keyUp(thumb, { key: 'ArrowRight' });
   expect(onValueCommit).toHaveBeenCalledTimes(1);
   expect(onValueCommit).toHaveBeenCalledWith(22);

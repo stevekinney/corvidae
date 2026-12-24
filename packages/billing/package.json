@@ -4,6 +4,7 @@
   "description": "Describe what an application sells in one TypeScript file, and make a Stripe account match it.",
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./catalog": "./src/catalog.ts",
     "./testing": "./src/testing.ts"
   },
@@ -14,13 +15,16 @@
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src scripts && bun ../../scripts/check-inherited-key-reads.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src scripts",
     "types": "tsc -b tsconfig.source.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -b tsconfig.json",
     "release:check": "bun ../../scripts/check-documentation-coverage.ts && bun ../../scripts/check-documentation-code-blocks.ts",
     "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.integration.test.ts'",
     "test:sandbox": "bun scripts/sandbox.ts",
     "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
   },
   "devDependencies": {
+    "@lostgradient/storage-bun-sqlite": "workspace:*",
+    "@lostgradient/storage-d1": "workspace:*",
+    "@lostgradient/storage-postgres": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@lostgradient/workerd-testing": "workspace:*",
@@ -30,6 +34,7 @@
   },
   "sideEffects": false,
   "dependencies": {
+    "@lostgradient/storage": "workspace:*",
     "stripe": "catalog:"
   }
 }

@@ -31,7 +31,7 @@ type SliderBaseProps = {
   snapToTicks?: boolean;
   /** Disables interaction. */
   disabled?: boolean;
-  /** Form field name. Renders hidden inputs for form submission. */
+  /** Form field name. The thumb itself submits it; a range slider submits `name.min` and `name.max`. */
   name?: string;
   /** Extra class names merged with `.cinder-slider`. */
   class?: string;
@@ -101,10 +101,10 @@ export type SliderRangeProps = SliderBaseProps & {
 /**
  * Props for the Slider component.
  *
- * Implements the WAI-ARIA `role="slider"` pattern. Each thumb is its own
- * focusable `<div role="slider">` carrying `aria-valuemin`, `aria-valuemax`,
- * `aria-valuenow`, optional `aria-valuetext`, and an accessible name from
- * either `aria-label` or `aria-labelledby`.
+ * Each thumb is its own native `<input type="range">` with an accessible name
+ * from either `aria-label` or `aria-labelledby`, and optional `aria-valuetext`.
+ * A range thumb's `aria-valuemin` or `aria-valuemax` follows the other thumb
+ * once mounted.
  *
  * `value` is bindable. `onValueChange` previews each keyboard step or pointer update.
  * `onValueCommit` settles a changed gesture once; `onValueCancel` provides its starting value.

@@ -551,3 +551,11 @@ bun run test:browser 'hydration.e2e|page.svelte.e2e|shiki-grammar-assets.e2e' --
 ```
 
 The command exercises the supported Vite development and production-preview toolchains, including actual hydration, streaming, cancellation, approval checks, and grammar assets. Its log and status are `chat-room-browser.log` and `chat-room-browser.status.json` in the evidence directory. The reviewed authored file list is `changed-paths.json`; `documentation-reviewed.json` confirms the document worker stayed within its two-file boundary. No source repository, unrelated user change, index entry, publication, or deployment was modified by this follow-on.
+
+## Cinder simple fields submit natively
+
+- An unrated `Rating` submits no entry under its `name`. It used to submit `0`; a server that read `0` as unrated should read a missing entry.
+- A `required` `Rating` now blocks native form submission while unrated.
+- `DurationField` also submits `name.unit` when the unit can be chosen.
+- Selectors and tests that found `button[role="switch"]`, `[role="slider"]`, `aria-checked`, `aria-valuenow` or a Toggle's, Slider's or Rating's hidden input read the native control instead: `input[role="switch"]` and `.checked`, `input[type="range"]` and `.value`, `input[type="radio"]`.
+- A Toggle's `class` and `data-cinder-*` state are on the `<span class="cinder-toggle">` around the switch. A query for the first `input` in a row that holds a Toggle now finds the switch.
