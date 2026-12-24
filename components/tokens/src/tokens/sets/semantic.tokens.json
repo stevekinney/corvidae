@@ -1614,6 +1614,392 @@
           "cssRecipe": null
         }
       }
+    },
+    "reading": {
+      "body": {
+        "font-size": {
+          "$value": "{font.size.xl}",
+          "$description": "Reading body text size (18px).",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-body-font-size",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "line-height": {
+          "$type": "number",
+          "$value": 1.65,
+          "$description": "Reading body line height.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-body-line-height",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "font-weight": {
+          "$type": "fontWeight",
+          "$value": "{font.normal}",
+          "$description": "Reading body font weight.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-body-font-weight",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "letter-spacing": {
+          "$value": { "value": 0, "unit": "rem" },
+          "$description": "Reading body letter spacing.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-body-letter-spacing",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        }
+      },
+      "small": {
+        "font-size": {
+          "$value": "{font.size.md}",
+          "$description": "Reading small text and caption size (15px).",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-small-font-size",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "line-height": {
+          "$type": "number",
+          "$value": "{leading.normal}",
+          "$description": "Reading small text and caption line height.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-small-line-height",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "font-weight": {
+          "$type": "fontWeight",
+          "$value": "{font.normal}",
+          "$description": "Reading small text and caption font weight.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-small-font-weight",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "letter-spacing": {
+          "$value": { "value": 0, "unit": "rem" },
+          "$description": "Reading small text and caption letter spacing.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-small-letter-spacing",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        }
+      },
+      "code": {
+        "font-size": {
+          "$value": "{font.size.md}",
+          "$description": "Reading code size (15px), in the mono font stack.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-code-font-size",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "line-height": {
+          "$type": "number",
+          "$value": 1.6,
+          "$description": "Reading code line height.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-code-line-height",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "font-weight": {
+          "$type": "fontWeight",
+          "$value": "{font.normal}",
+          "$description": "Reading code font weight.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-code-font-weight",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "letter-spacing": {
+          "$value": { "value": 0, "unit": "rem" },
+          "$description": "Reading code letter spacing.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-code-letter-spacing",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        }
+      },
+      "heading-1": {
+        "font-size": {
+          "$value": "{font.size.5xl}",
+          "$description": "Reading heading 1 size (36px).",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-1-font-size",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "line-height": {
+          "$type": "number",
+          "$value": "{leading.tight}",
+          "$description": "Reading heading 1 line height.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-1-line-height",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "font-weight": {
+          "$type": "fontWeight",
+          "$value": "{font.bold}",
+          "$description": "Reading heading 1 font weight.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-1-font-weight",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "letter-spacing": {
+          "$type": "dimension",
+          "$value": { "value": -0.045, "unit": "rem" },
+          "$description": "Reading heading 1 letter spacing, the display tracking (-0.02em). CSS only, because DTCG has no em unit; $value approximates it in rem at the role's size.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-1-letter-spacing",
+              "public": true,
+              "category": "typography",
+              "nonRepresentableValue": true,
+              "cssRecipe": "var(--cinder-tracking-display)"
+            }
+          }
+        }
+      },
+      "heading-2": {
+        "font-size": {
+          "$value": { "value": 1.75, "unit": "rem" },
+          "$description": "Reading heading 2 size (28px).",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-2-font-size",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "line-height": {
+          "$type": "number",
+          "$value": "{leading.heading}",
+          "$description": "Reading heading 2 line height.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-2-line-height",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "font-weight": {
+          "$type": "fontWeight",
+          "$value": "{font.heading}",
+          "$description": "Reading heading 2 font weight.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-2-font-weight",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "letter-spacing": {
+          "$type": "dimension",
+          "$value": { "value": -0.0175, "unit": "rem" },
+          "$description": "Reading heading 2 letter spacing, the tight tracking (-0.01em). CSS only, because DTCG has no em unit; $value approximates it in rem at the role's size.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-2-letter-spacing",
+              "public": true,
+              "category": "typography",
+              "nonRepresentableValue": true,
+              "cssRecipe": "var(--cinder-tracking-tight)"
+            }
+          }
+        }
+      },
+      "heading-3": {
+        "font-size": {
+          "$value": { "value": 1.375, "unit": "rem" },
+          "$description": "Reading heading 3 size (22px).",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-3-font-size",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "line-height": {
+          "$type": "number",
+          "$value": "{leading.snug}",
+          "$description": "Reading heading 3 line height.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-3-line-height",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "font-weight": {
+          "$type": "fontWeight",
+          "$value": "{font.heading}",
+          "$description": "Reading heading 3 font weight.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-3-font-weight",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "letter-spacing": {
+          "$type": "dimension",
+          "$value": { "value": -0.01375, "unit": "rem" },
+          "$description": "Reading heading 3 letter spacing, the tight tracking (-0.01em). CSS only, because DTCG has no em unit; $value approximates it in rem at the role's size.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-3-letter-spacing",
+              "public": true,
+              "category": "typography",
+              "nonRepresentableValue": true,
+              "cssRecipe": "var(--cinder-tracking-tight)"
+            }
+          }
+        }
+      },
+      "heading-4": {
+        "font-size": {
+          "$value": "{font.size.xl}",
+          "$description": "Reading heading 4 size (18px).",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-4-font-size",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "line-height": {
+          "$type": "number",
+          "$value": "{leading.snug}",
+          "$description": "Reading heading 4 line height.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-4-line-height",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "font-weight": {
+          "$type": "fontWeight",
+          "$value": "{font.heading}",
+          "$description": "Reading heading 4 font weight.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-4-font-weight",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        },
+        "letter-spacing": {
+          "$value": { "value": 0, "unit": "rem" },
+          "$description": "Reading heading 4 letter spacing.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-reading-heading-4-letter-spacing",
+              "public": true,
+              "category": "typography",
+              "cssRecipe": null
+            }
+          }
+        }
+      },
+      "measure": {
+        "$type": "dimension",
+        "$value": { "value": 42, "unit": "rem" },
+        "$description": "Reading measure, 68ch: the line length of an article. Set it on the element that carries the reading body size, because ch follows that element's font. CSS only, because DTCG has no ch unit; $value approximates it in rem.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-reading-measure",
+            "public": true,
+            "category": "layout",
+            "nonRepresentableValue": true,
+            "cssRecipe": "68ch"
+          }
+        }
+      }
     }
   },
   "radius": {
