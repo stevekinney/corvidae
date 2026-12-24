@@ -120,8 +120,8 @@ export const scheduleEditor: PluginPanel = {
 
 /**
  * The failure explanation (COR-2543): why one failed run failed, in the Bureau's own words from
- * what it stored about the run and nothing else: the summary, the cause, the step, how often it was
- * tried, the guardrails that fired and what to do next. A client opens it from the explain tool,
+ * what it stored about the run and nothing else: the summary, any error code, the step, how often it
+ * was tried, the guardrails that fired and what to do next. A client opens it from the explain tool,
  * which hands the page its result, Chat opens it inline when an agent calls its own `tasks-explain`
  * tool, and the page of a run that failed mounts it with the run's `taskId`, which the
  * page reads through the same tool. That read is the only call it makes, and it is a read, so the
