@@ -153,6 +153,7 @@
     "folder-drop.playwright.ts": "core",
     "unhydrated-date-fields.playwright.ts": "core",
     "unhydrated-own-forms.playwright.ts": "core",
+    "unhydrated-simple-fields.playwright.ts": "core",
     "unhydrated-pagination.playwright.ts": "core",
     "unhydrated-pricing-forms.playwright.ts": "core",
     "pricing-states.playwright.ts": "core",

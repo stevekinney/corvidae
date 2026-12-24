@@ -426,7 +426,7 @@ describe('Chat with an agent', () => {
     ).toEqual(['', 'assistant', 'tool-runner']);
     expect(view().getByText(COPY.messageDescription)).not.toBeNull();
     const toggle = view().getByRole('switch', { name: COPY.continueLabel });
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle).toHaveProperty('checked', false);
     expect(view().getByText(COPY.continueDescription)).not.toBeNull();
     // A scripted agent needs no provider, so there is no notice.
     expect(document.body.textContent).not.toContain(COPY.needsProvider);
