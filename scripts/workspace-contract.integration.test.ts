@@ -42,7 +42,7 @@ const componentLibraries = [
   'chat',
   'editor',
   'terminal',
-  'model-connection-picker',
+  'execution-controls',
   ...cinderFamilies,
 ];
 
@@ -199,7 +199,7 @@ const libraries = [
   'workerd',
   'terminal',
   'ventriloquist',
-  'model-connection-picker',
+  'execution-controls',
   'worker-host',
   'web-push',
   ...cinderFamilies,
@@ -253,7 +253,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/evaluation',
   '@lostgradient/lifecycle',
   '@lostgradient/model-connections',
-  '@lostgradient/model-connection-picker',
+  '@lostgradient/execution-controls',
   '@lostgradient/host-eligibility',
   '@lostgradient/bungalow',
   '@lostgradient/bureau',

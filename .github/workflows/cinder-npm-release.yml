@@ -11,6 +11,7 @@ on:
           - cinder
           - editor
           - chat
+          - execution-controls
           - armorer
           - conversationalist
           - hoard
@@ -48,7 +49,10 @@ on:
         description: Published Markdown dependency version for Cinder, Editor, and Chat.
         type: string
       cinder-version:
-        description: Published Cinder version Editor, Chat, API Key Settings and Connected Apps are built against, and the oldest their Cinder peer range accepts.
+        description: Published Cinder version Editor, Chat, Execution Controls, API Key Settings and Connected Apps are built against, and the oldest their Cinder peer range accepts.
+        type: string
+      model-connections-version:
+        description: Published Model Connections dependency version for Execution Controls.
         type: string
       conversationalist-version:
         description: Published Conversationalist dependency version for Chat and Operative.
@@ -158,6 +162,7 @@ jobs:
       RELEASE_SOURCE: ${{ needs.source.outputs.sha }}
       MARKDOWN_VERSION: ${{ inputs.markdown-version }}
       CINDER_VERSION: ${{ inputs.cinder-version }}
+      MODEL_CONNECTIONS_VERSION: ${{ inputs.model-connections-version }}
       CONVERSATIONALIST_VERSION: ${{ inputs.conversationalist-version }}
       EDITOR_VERSION: ${{ inputs.editor-version }}
       ARMORER_VERSION: ${{ inputs.armorer-version }}
@@ -178,7 +183,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|execution-controls|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -196,7 +201,7 @@ jobs:
             echo '::error::Set markdown-version to the published Markdown version.'
             exit 1
           fi
-          if [[ "$PACKAGE" == editor || "$PACKAGE" == chat || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$CINDER_VERSION" ]]; then
+          if [[ "$PACKAGE" == editor || "$PACKAGE" == chat || "$PACKAGE" == execution-controls || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$CINDER_VERSION" ]]; then
             echo '::error::Set cinder-version to the published Cinder version.'
             exit 1
           fi
@@ -296,8 +301,8 @@ jobs:
             markdown)
               bun packages/markdown/scripts/pack-release.ts --version "$VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            cinder|editor|chat)
-              bun scripts/pack-cinder-release.ts --package "$PACKAGE" --version "$VERSION" --markdown-version "$MARKDOWN_VERSION" --cinder-version "$CINDER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --editor-version "$EDITOR_VERSION" --outdir "$output" > "$output/receipt.json"
+            cinder|editor|chat|execution-controls)
+              bun scripts/pack-cinder-release.ts --package "$PACKAGE" --version "$VERSION" --markdown-version "$MARKDOWN_VERSION" --cinder-version "$CINDER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --editor-version "$EDITOR_VERSION" --model-connections-version "$MODEL_CONNECTIONS_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
             agent-fixtures)
               bun testing/evaluation/scripts/pack-agent-fixtures.ts --version "$VERSION" --armorer-version "$ARMORER_VERSION" --outdir "$output" > "$output/receipt.json"

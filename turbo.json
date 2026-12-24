@@ -1854,10 +1854,10 @@
         "$TURBO_ROOT$/scripts/workspace-directories.ts"
       ]
     },
-    "@lostgradient/model-connection-picker#test:slow": {
+    "@lostgradient/execution-controls#test:slow": {
       "outputs": [],
       "dependsOn": ["transit", "metadata", "^metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_AGENT_CONTROLS_PACKAGE"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/package.json",
