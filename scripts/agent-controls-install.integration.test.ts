@@ -61,7 +61,7 @@ async function packPicker(outdir: string): Promise<string> {
       'bun',
       'scripts/pack-cinder-release.ts',
       '--package',
-      'model-connection-picker',
+      packageName.replace('@lostgradient/', ''),
       '--version',
       fixtureVersion,
       '--cinder-version',
@@ -263,6 +263,17 @@ test('the tarball ships the library alone, with every import resolved and no cre
     }
   }
   expect(unresolved).toEqual([]);
+  // The server build imports Cinder and Svelte, and holds no copy of either.
+  for (const module of [
+    'index',
+    'components/usage-breakdown/index',
+    'components/worker-list/index',
+  ]) {
+    const server = await Bun.file(join(packageRoot, 'dist', `${module}.js`)).text();
+    expect(specifiersOf(`${module}.js`, server), module).toEqual(
+      expect.arrayContaining(['@lostgradient/cinder', 'svelte/internal/server']),
+    );
+  }
   expect(secrets).toEqual([]);
   for (const [name, text] of Object.entries(sources)) expect(holdsSecret(text), name).toBe(false);
 });
