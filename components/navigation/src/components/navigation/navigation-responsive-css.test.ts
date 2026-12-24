@@ -63,28 +63,6 @@ describe('Navigation responsive CSS', () => {
     );
   });
 
-  test('portaled scope keeps the mirrored root class selector-only, not box-producing', () => {
-    // The portal scope mirrors `cinder-navigation` purely so root-scoped
-    // consumer overrides keep matching while portaled — it must not also
-    // pick up the root rule's height/padding/background/border, or the
-    // portal target grows a blank second nav bar while the mobile menu is
-    // open.
-    expect(navigationCss).toMatch(
-      /\.cinder-navigation__portal-scope\.cinder-navigation\s*\{[\s\S]*?height:\s*auto;[\s\S]*?padding-inline:\s*0;[\s\S]*?background:\s*none;[\s\S]*?border-bottom:\s*none;/,
-    );
-  });
-
-  test('portaled scope is not a named container while it is a display:block portal target', () => {
-    // The mirrored class also mirrors the root's `container-name:
-    // cinder-navigation`. A `display: block` portal target sized to
-    // document.body would otherwise be a same-named query container that a
-    // future `@container cinder-navigation` rule could resolve against
-    // instead of the actual nav bar.
-    expect(navigationCss).toMatch(
-      /\.cinder-navigation__portal-scope\.cinder-navigation\s*\{[\s\S]*?container-type:\s*normal;[\s\S]*?container-name:\s*none;/,
-    );
-  });
-
   test('collapsed menu toggle stays with trailing actions instead of centering between brand and actions', () => {
     expect(navigationCss).toMatch(
       /@container cinder-navigation \(max-width: 47\.99rem\)[\s\S]*?\.cinder-navigation\[data-collapsible='true'\]\[data-cinder-menu-toggle-placement='after-brand'\][\s\S]*?\.cinder-navigation__menu-toggle\s*\{[\s\S]*?margin-inline-start:\s*auto;/,

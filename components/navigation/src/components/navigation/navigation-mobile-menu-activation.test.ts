@@ -174,17 +174,10 @@ describe('Navigation', () => {
     }
   });
 
-  test('keeps the mobile panel portaled through the exit transition (CIN-376)', async () => {
-    // Regression guard: `itemsPortalScope`'s `disabled` flag used to key off
-    // the live `mobileMenuOpen` bindable alone. Inside a transformed (or
-    // otherwise containing-block-forming) ancestor, disabling the portal the
-    // instant close begins moves the panel back inline while
-    // `anchoredItems` keeps writing viewport-relative fixed `top`/`left`
-    // coordinates for the rest of the exit (`exitState.isClosing`) — those
-    // coordinates are then interpreted in the ancestor's coordinate system,
-    // making the panel jump during the exit. The portal must stay attached
-    // to `document.body` for as long as the panel is retained
-    // (`exitState.renderPanel`), not just while `mobileMenuOpen` is live.
+  test('keeps the mobile panel positioned through the exit transition (CIN-376)', async () => {
+    // Regression guard: the positioning used to be able to drop the instant
+    // close began, while the panel was still retained for its exit
+    // (`exitState.renderPanel`), making it jump.
     const originalGetComputedStyle = window.getComputedStyle.bind(window);
     window.getComputedStyle = (target: Element) => {
       if (target instanceof HTMLElement && target.classList.contains('cinder-navigation__items')) {
@@ -210,23 +203,22 @@ describe('Navigation', () => {
 
         const nav = await openCollapsedMobileMenu(container);
         const itemsRegion = getItemsRegion(container);
-        expect(itemsRegion.parentElement?.parentElement).toBe(document.body);
+        expect(itemsRegion.parentElement).toBe(nav);
 
         const toggle = requiredInstance(nav.querySelector('#toggle-btn'), HTMLElement);
         await fireEvent.click(toggle);
 
         const closingRegion = getItemsRegion(container);
         expect(closingRegion.hasAttribute('data-cinder-closing')).toBe(true);
-        // Still portaled to `document.body`, not moved back inline under `nav`.
-        expect(closingRegion.parentElement?.parentElement).toBe(document.body);
-        expect(nav.contains(closingRegion)).toBe(false);
+        // Never moved: a popover reaches the top layer where it stands.
+        expect(closingRegion.parentElement).toBe(nav);
       });
     } finally {
       window.getComputedStyle = originalGetComputedStyle;
     }
   });
 
-  test('an open collapsed menu is portaled outside the navigation stacking context', async () => {
+  test('an open collapsed menu is a popover that stays in the bar', async () => {
     await withResizeObserver(async () => {
       const { container } = render(Navigation, {
         items: textSnippet('items'),
@@ -236,8 +228,8 @@ describe('Navigation', () => {
       const nav = await openCollapsedMobileMenu(container);
       const itemsRegion = getItemsRegion(container);
 
-      expect(nav.contains(itemsRegion)).toBe(false);
-      expect(itemsRegion.parentElement?.parentElement).toBe(document.body);
+      expect(itemsRegion.parentElement).toBe(nav);
+      expect(itemsRegion.getAttribute('popover')).toBe('auto');
       expect(itemsRegion.getAttribute('data-cinder-mobile-panel')).toBe('true');
     });
   });

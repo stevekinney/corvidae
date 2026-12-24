@@ -23,11 +23,9 @@ afterEach(() => {
 afterEach(() => cleanup());
 
 describe('Navigation', () => {
-  test('mirrors the root and custom classes onto the portaled items scope', async () => {
+  test('root-scoped consumer classes still match the open menu items', async () => {
     // A root-scoped consumer override like `.cinder-navigation.compact
-    // .cinder-navigation-item` must keep matching while the mobile items are
-    // portaled, so the portal scope needs both `cinder-navigation` and
-    // any custom class — not just its own `__portal-scope` marker.
+    // .cinder-navigation-item` must keep matching while the menu is open.
     await withResizeObserver(async () => {
       const { container } = render(Navigation, {
         items: textSnippet('items'),
@@ -35,17 +33,13 @@ describe('Navigation', () => {
         class: 'compact',
       });
 
-      const nav = await openCollapsedMobileMenu(container);
-      const portalScope = getItemsRegion(container).parentElement;
+      await openCollapsedMobileMenu(container);
 
-      expect(nav.contains(portalScope)).toBe(false);
-      expect(portalScope?.classList.contains('cinder-navigation__portal-scope')).toBe(true);
-      expect(portalScope?.classList.contains('cinder-navigation')).toBe(true);
-      expect(portalScope?.classList.contains('compact')).toBe(true);
+      expect(getItemsRegion(container).closest('.cinder-navigation.compact')).not.toBeNull();
     });
   });
 
-  test('owns portaled items before trailing navigation actions', async () => {
+  test('keeps the open menu items before trailing navigation actions', async () => {
     await withResizeObserver(async () => {
       const { container } = render(Navigation, {
         items: textSnippet('items'),
@@ -55,14 +49,13 @@ describe('Navigation', () => {
 
       const nav = await openCollapsedMobileMenu(container);
       const itemsRegion = getItemsRegion(container);
-      const owner = container.querySelector('.cinder-navigation__items-owner');
       const actions = container.querySelector('.cinder-navigation__actions');
 
-      expect(nav.hasAttribute('aria-owns')).toBe(false);
-      expect(owner?.getAttribute('aria-owns')).toBe(itemsRegion.id);
+      // Document order is the accessibility order, so nothing needs `aria-owns`.
+      expect(nav.querySelector('[aria-owns]')).toBeNull();
       expect(
-        owner && actions
-          ? Boolean(owner.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING)
+        actions
+          ? Boolean(itemsRegion.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING)
           : false,
       ).toBe(true);
     });
@@ -137,7 +130,7 @@ describe('Navigation', () => {
       await openCollapsedMobileMenu(container);
       const itemsRegion = await waitForMobilePanelPosition(container);
 
-      expect(itemsRegion.parentElement?.parentElement).toBe(dialog);
+      expect(itemsRegion.closest('dialog')).toBe(dialog);
     });
   });
 

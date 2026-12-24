@@ -26,15 +26,10 @@
     getTabIndexValue,
   } from '@lostgradient/foundation/utilities/focus.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
-  import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
   import {
     closestAcrossShadow,
-    createInheritedPortalStyle,
-    findNearestOpenTopLayer,
     getShadowHost,
-    isRedispatchedPortaledEvent,
     observePortalSourceAvailability,
-    redispatchPortaledEvent,
   } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import {
     findFirstBrandFocusTargetAfterToggle,
@@ -56,6 +51,7 @@
     labelsVisible = 'always',
     divided = true,
     menuTogglePlacement = 'after-brand',
+    overflow = 'nowrap',
     brand,
     items,
     actions,
@@ -70,6 +66,7 @@
     'data-cinder-label-visibility': _dataCinderLabelVisibility,
     'data-cinder-divided': _dataCinderDivided,
     'data-cinder-menu-toggle-placement': _dataCinderMenuTogglePlacement,
+    'data-cinder-overflow': _dataCinderOverflow,
     onclick: consumerOnClick,
     onkeydown: consumerOnKeyDown,
     ...rest
@@ -85,6 +82,8 @@
 
   const isCollapsible = $derived(placement === 'top' && menuToggle !== undefined);
   let isMobileLayout = $state(false);
+  // False until the bar has been measured, so a menu opened before hydration is not closed first.
+  let layoutMeasured = $state(false);
 
   // Stores the toggle element for focus return after Escape-close.
   let navigationElement: HTMLElement | null = null;
@@ -93,25 +92,6 @@
   let pendingTabFocusTarget = $state<SequentialFocusTarget | null>(null);
   let itemsRegionElement: HTMLDivElement | null = null;
   let sourceSubtreeUnavailable = $state(false);
-  const itemsPortalScope = createPortalAttachment({
-    // Gated on `mobileMenuOpen || exitState.renderPanel` (not `mobileMenuOpen`
-    // alone), same reasoning as `variant` and the `cinder-_floating-surface`
-    // class below: `mobileMenuOpen` flips false the instant close begins.
-    // Disabling the portal at that exact moment moves the panel back inline
-    // — under whatever transformed/containing-block-forming ancestor the
-    // Navigation itself sits in — while `anchoredItems` keeps writing
-    // viewport-relative fixed `top`/`left` coordinates for the rest of the
-    // exit transition (`exitState.isClosing`), which are then interpreted in
-    // the wrong coordinate system and make the panel jump during the exit.
-    disabled: () =>
-      !isMobileLayout || !(mobileMenuOpen || exitState.renderPanel) || sourceSubtreeUnavailable,
-    source: () => navigationElement,
-    target: () => {
-      const source = navigationElement;
-      if (!source) return null;
-      return findNearestOpenTopLayer(source);
-    },
-  });
   const mobilePanelOpen = $derived(isMobileLayout && mobileMenuOpen && !sourceSubtreeUnavailable);
   const reducedMotion = useReducedMotion();
   // Shared anchored-overlay exit-transition lifecycle (OVERLAY-POLICY.md §
@@ -132,7 +112,7 @@
     // tick before `exitState.sync()` ever runs — so `isClosing` still reads
     // its pre-close (false) value here, and `createAnchoredOverlay` would
     // briefly take its closed path, clearing the fixed coordinates and
-    // match-anchor width. Because `data-cinder-visible` and the portal
+    // match-anchor width. Because `data-cinder-visible` and the open popover
     // already retain the panel, it would visibly jump/reflow until Floating
     // UI asynchronously repositions it again. `renderPanel` doesn't have
     // this lag.
@@ -155,31 +135,20 @@
     // true (the exit transition hasn't finished), so this callback would
     // keep returning `true` and `anchoredItems.positionStyle` would keep
     // applying viewport-fixed mobile coordinates to what is now supposed to
-    // be an inline desktop nav — even though the portal (`itemsPortalScope`
-    // above) already correctly restores it inline and `variant`/
-    // `inheritedPortalStyle` already correctly stop treating it as mobile.
-    // Positioning must tear down in that same step, not lag behind on
-    // `renderPanel` alone.
+    // be an inline desktop nav. Positioning must tear down in that same
+    // step, not lag behind on `renderPanel` alone.
     //
-    // `!sourceSubtreeUnavailable` is read for the SAME reason as
-    // `isMobileLayout` (CIN-376 round 18 review): when the source ancestor
-    // becomes `inert`/`aria-hidden`/disabled, the availability observer sets
-    // `sourceSubtreeUnavailable` and closes the menu — `itemsPortalScope`
-    // above already includes this in its own `disabled` gate and
-    // immediately restores the panel inline, but this positioning gate
-    // stayed true through `exitState.renderPanel` regardless, so the
-    // restored (now inline, no longer portaled) panel kept its
-    // viewport-fixed coordinates and match-anchor width for the rest of the
-    // exit — coordinates that mean something different once reinterpreted
-    // under a transformed/containing-block-forming ancestor, making the
-    // panel visibly jump during this exceptional dismissal. Tearing down
-    // alongside the portal, not lagging behind it, fixes that.
+    // `!sourceSubtreeUnavailable` is read for the same reason: an ancestor
+    // that becomes `inert`/`aria-hidden`/disabled closes the menu, and the
+    // panel must not keep viewport coordinates through its exit.
     open: () => isMobileLayout && exitState.renderPanel && !sourceSubtreeUnavailable,
     anchor: () => navigationElement,
     panel: () => itemsRegionElement,
     placement: () => 'bottom-start' as Placement,
     offset: () => 0,
     widthMode: () => 'match-anchor',
+    // The open panel is a popover in the top layer, placed against the viewport even in a dialog.
+    strategy: () => 'fixed',
   });
 
   // Gated on `mobileMenuOpen || exitState.renderPanel` (not `mobileMenuOpen`
@@ -210,13 +179,43 @@
     return placement === 'bottom' ? trackDockedBar(bar) : undefined;
   }
 
-  const inheritedPortalStyle = createInheritedPortalStyle(
-    () => navigationElement,
-    // Same retention as `itemsPortalScope` above — keep inheriting the
-    // portaled subtree's theme/direction tokens through the exit
-    // transition too, not just while `mobileMenuOpen` is live.
-    () => isMobileLayout && (mobileMenuOpen || exitState.renderPanel) && !sourceSubtreeUnavailable,
-  );
+  /** Whether the items region is showing as an open popover, however it was opened. */
+  function isPanelShown(): boolean {
+    try {
+      return itemsRegionElement?.matches(':popover-open') ?? false;
+    } catch {
+      return false;
+    }
+  }
+
+  // A browser without popovers draws the links in line (the stylesheet's `@supports not` block), so
+  // the bar there never takes its collapsed layout.
+  function lacksPopover(): boolean {
+    return typeof CSS !== 'undefined' && !CSS.supports('selector(:popover-open)');
+  }
+
+  // The open menu is a native popover in the top layer. It stays shown through the exit transition,
+  // and leaves the top layer when that finishes or when the bar stops being collapsed.
+  $effect(() => {
+    const panel = itemsRegionElement;
+    if (!isCollapsible || !layoutMeasured || typeof panel?.showPopover !== 'function') return;
+    if (mobilePanelOpen) {
+      if (!isPanelShown()) panel.showPopover();
+      return;
+    }
+    if (isMobileLayout && exitState.renderPanel) return;
+    if (isPanelShown()) panel.hidePopover();
+  });
+
+  // The browser opens and closes a popover itself (the toggle before hydration, a press outside,
+  // a close request), and the menu's state follows it.
+  function handlePopoverToggle(event: ToggleEvent): void {
+    if (event.target !== itemsRegionElement || !isMobileLayout) return;
+    if (event.newState === 'closed' && !isPanelShown()) setMobileMenuOpen(false);
+    else if (event.newState === 'open' && !exitState.renderPanel && isPanelShown()) {
+      setMobileMenuOpen(true);
+    }
+  }
 
   $effect(() => {
     if (!mobileMenuOpen || !isMobileLayout) {
@@ -256,11 +255,21 @@
     return COLLAPSIBLE_MAX_WIDTH_REM * baseFontSize;
   }
 
+  let adoptedEarlyOpen = false;
+
   function updateMobileLayout(width: number): void {
     if (!Number.isFinite(width) || width <= 0) {
       return;
     }
-    isMobileLayout = width <= getCollapsibleMaxWidthPx();
+    const collapsed = width <= getCollapsibleMaxWidthPx() && !lacksPopover();
+    // A menu the browser opened before hydration stays open: the state adopts it on the first
+    // measurement, before anything can render the panel as closed.
+    if (!adoptedEarlyOpen) {
+      adoptedEarlyOpen = true;
+      if (collapsed && isPanelShown()) untrack(() => setMobileMenuOpen(true));
+    }
+    isMobileLayout = collapsed;
+    layoutMeasured = true;
   }
 
   $effect(() => {
@@ -320,6 +329,9 @@
   });
 
   function handleToggle(event: MouseEvent): void {
+    // The script owns opening and closing from here, so the toggle's own `popovertarget` action,
+    // which would show or hide the popover a second time and skip the exit motion, is cancelled.
+    event.preventDefault();
     toggleElement = event.currentTarget as HTMLElement | null;
     setMobileMenuOpen(!mobileMenuOpen);
   }
@@ -382,13 +394,10 @@
       // "return null rather than fall back to zero tier" rule: that rule
       // exists for callers with a further, reachable fallback to defer to
       // (a following composed-scope search, a menu toggle in the normal
-      // light DOM). Tab pressed on the toggle itself has nowhere else to
-      // defer to — the items panel is portaled out of normal document flow
-      // while open, so a `null` here would strand focus instead of letting
-      // native Tab find anything, since native Tab cannot reach a portaled
-      // subtree on its own. Landing on the first zero-tier item is the
-      // better outcome even though, in principle, a higher positive tier
-      // could theoretically exist elsewhere on the page.
+      // light DOM). Tab pressed on the toggle should land in the open menu,
+      // so landing on the first zero-tier item is the better outcome even
+      // though, in principle, a higher positive tier could theoretically
+      // exist elsewhere on the page.
       return (
         navigationItems.find((item) => getTabIndexValue(item) >= toggleTabIndex) ??
         navigationItems.find((item) => getTabIndexValue(item) === 0) ??
@@ -404,7 +413,7 @@
     return navigationItems.find((item) => getTabIndexValue(item) === 0) ?? null;
   }
 
-  function bridgeBrandTabToPortaledPanel(event: KeyboardEvent): boolean {
+  function bridgeBrandTabToPanel(event: KeyboardEvent): boolean {
     if (
       event.key !== 'Tab' ||
       event.shiftKey ||
@@ -433,9 +442,9 @@
     // reached the menu toggle's own zero/default tier — positive tiers
     // always precede the zero/default tier regardless of DOM position, so
     // if the toggle is still tier-wise "after" `composedTarget`, native Tab
-    // must land there next (the toggle is a normal, non-portaled control,
-    // so leaving `preventDefault()` uncalled lets the browser find it on
-    // its own). Only bridge straight into the portaled panel once nothing
+    // must land there next (the toggle is a normal control, so leaving
+    // `preventDefault()` uncalled lets the browser find it on its own).
+    // Only bridge straight into the panel once nothing
     // in the navigation bar's own light DOM — including the toggle — still
     // lies ahead of `composedTarget`.
     const menuToggleTarget = getSequentialFocusTargets(
@@ -511,9 +520,9 @@
 
     const activeElement = document.activeElement;
     if (activeElement instanceof Element && itemsRegionElement.contains(activeElement)) {
-      // Closing changes the items snippet from mobile to horizontal and moves
-      // the portaled region back inline. Restore focus after that DOM move so
-      // the browser cannot discard the focus request with the old subtree.
+      // Closing changes the items snippet from mobile to horizontal and hides
+      // the panel. Restore focus after that update so the browser cannot
+      // discard the focus request with the old subtree.
       queueMicrotask(focusMenuToggle);
     }
   }
@@ -567,22 +576,9 @@
 
   function dismissMobilePanel(event?: KeyboardEvent): void {
     const target = event?.target;
-    // The open mobile panel is portaled to `document.body` by default (no
-    // enclosing top layer to anchor to — see `itemsPortalScope` above), so a
-    // target inside it is no longer a DOM descendant of `navigationElement`
-    // once open. Check `itemsRegionElement` too: portaling re-parents that
-    // wrapper but never changes its own descendants, so this still correctly
-    // recognizes "inside the bar" regardless of where the wrapper currently
-    // sits. The original portaled-target event never reaches `handleKeyDown`
-    // directly (it isn't a DOM ancestor anymore), but `bridgePortaledEvents`
-    // below re-dispatches a bridged copy at `navigationElement` — which
-    // re-enters this same handler with a *new* event object, re-stashing
-    // `pendingEscapeEvent` to the one `handleKeyDown` will actually see.
-    if (
-      event &&
-      target instanceof Node &&
-      (navigationElement?.contains(target) || itemsRegionElement?.contains(target))
-    ) {
+    // The open panel stays inside `<nav>` (a popover moves to the top layer, not in the DOM), so
+    // one containment check recognizes a key pressed anywhere in the bar.
+    if (event && target instanceof Node && navigationElement?.contains(target)) {
       pendingEscapeEvent = event;
       return;
     }
@@ -616,7 +612,7 @@
     );
   }
 
-  function bridgePortaledPanelTab(event: KeyboardEvent, navigationItem: HTMLElement): boolean {
+  function bridgePanelTab(event: KeyboardEvent, navigationItem: HTMLElement): boolean {
     if (!anchoredItems.positionReady) return false;
 
     const sequentialItems = getSequentialFocusTargets(itemsRegionElement);
@@ -704,33 +700,6 @@
     setMobileMenuOpen(false);
   }
 
-  function bridgePortaledEvent(event: Event): void {
-    if (isRedispatchedPortaledEvent(event)) return;
-    redispatchPortaledEvent(event, navigationElement);
-  }
-
-  function bridgePortaledEvents(element: HTMLElement): () => void {
-    const eventTypes = [
-      'click',
-      'keydown',
-      'focusin',
-      'focusout',
-      'pointerdown',
-      'pointerup',
-      'mousedown',
-      'mouseup',
-      'input',
-      'change',
-    ] as const;
-    const handleEvent = (event: Event): void => {
-      if (isMobileLayout) bridgePortaledEvent(event);
-    };
-    for (const eventType of eventTypes) element.addEventListener(eventType, handleEvent);
-    return () => {
-      for (const eventType of eventTypes) element.removeEventListener(eventType, handleEvent);
-    };
-  }
-
   function focusAdjacentNavigationItem(currentItem: HTMLElement, direction: -1 | 1): void {
     const navigationItems = getNavigationItems();
     if (navigationItems.length === 0) return;
@@ -768,20 +737,27 @@
       // dispatched immediately afterward observes this close (and this
       // handler's stack release) synchronously, matching the guarantee the
       // shared escape stack gives every other overlay.
-      if (!event.defaultPrevented) flushSync(() => closeMobilePanel(event));
+      // A MegaMenu trigger cancels Escape even with its panel closed, so in the collapsed menu a
+      // closed one does not hold the bar open.
+      const closedMegaMenuTrigger =
+        event.target instanceof Element &&
+        event.target.matches('.cinder-mega-menu__trigger[aria-expanded="false"]');
+      if (!event.defaultPrevented || closedMegaMenuTrigger) {
+        flushSync(() => closeMobilePanel(event));
+      }
       return;
     }
 
     if (event.defaultPrevented) return;
 
-    if (bridgeBrandTabToPortaledPanel(event)) return;
+    if (bridgeBrandTabToPanel(event)) return;
 
     const navigationItem = getEventNavigationItem(event);
     if (
       event.key === 'Tab' &&
       event.target instanceof HTMLElement &&
       itemsRegionElement?.contains(event.target) &&
-      bridgePortaledPanelTab(event, event.target)
+      bridgePanelTab(event, event.target)
     ) {
       return;
     }
@@ -827,6 +803,9 @@
   data-cinder-label-visibility={labelsVisible}
   data-cinder-divided={divided ? undefined : 'false'}
   data-cinder-menu-toggle-placement={menuTogglePlacement}
+  data-cinder-overflow={overflow === 'wrap' && placement === 'top' && !isCollapsible
+    ? 'wrap'
+    : undefined}
   onclick={handleClick}
   onkeydown={handleKeyDown}
   {@attach publishBottomBarHeight}
@@ -834,8 +813,9 @@
   {#if isCollapsible && menuToggle && menuTogglePlacement === 'before-brand'}
     <div class="cinder-navigation__menu-toggle">
       {@render menuToggle({
-        'aria-expanded': (mobileMenuOpen ? 'true' : 'false') as 'true' | 'false',
+        ...(browser ? { 'aria-expanded': mobileMenuOpen ? 'true' : 'false' } : {}),
         'aria-controls': regionId,
+        popovertarget: regionId,
         ...(browser ? { onclick: handleToggle, onkeydown: handleToggleKeyDown } : {}),
       })}
     </div>
@@ -850,47 +830,41 @@
   {#if isCollapsible && menuToggle && menuTogglePlacement === 'after-brand'}
     <div class="cinder-navigation__menu-toggle">
       {@render menuToggle({
-        'aria-expanded': (mobileMenuOpen ? 'true' : 'false') as 'true' | 'false',
+        ...(browser ? { 'aria-expanded': mobileMenuOpen ? 'true' : 'false' } : {}),
         'aria-controls': regionId,
+        popovertarget: regionId,
         ...(browser ? { onclick: handleToggle, onkeydown: handleToggleKeyDown } : {}),
       })}
     </div>
   {/if}
 
-  {#if isMobileLayout && (mobileMenuOpen || exitState.renderPanel)}
-    <div class="cinder-navigation__items-owner" aria-owns={regionId}></div>
-  {/if}
-
+  <!-- A native popover, so the toggle's `popovertarget` opens it with no script. A wide bar's
+       stylesheet shows it in line without opening it. -->
   <div
-    {@attach itemsPortalScope}
-    class={classNames('cinder-navigation__portal-scope', 'cinder-navigation', className)}
-    style={`display: ${isMobileLayout && (mobileMenuOpen || exitState.renderPanel) ? 'block' : 'contents'};${inheritedPortalStyle.style}`}
+    bind:this={itemsRegionElement}
+    id={regionId}
+    popover={isCollapsible ? 'auto' : undefined}
+    ontoggle={handlePopoverToggle}
+    class={classNames(
+      'cinder-navigation__items',
+      // Keep the shared floating-surface chrome (border/radius/shadow)
+      // through the exit transition too — gating this purely on the live
+      // `mobileMenuOpen` bindable would strip it the instant close begins,
+      // stripping the surface's border/shadow before the 200ms exit
+      // transition has even started.
+      isMobileLayout && (mobileMenuOpen || exitState.renderPanel)
+        ? 'cinder-_floating-surface'
+        : undefined,
+    )}
+    data-open={mobileMenuOpen ? 'true' : 'false'}
+    data-cinder-mobile-panel={isMobileLayout || undefined}
+    data-cinder-position-ready={anchoredItems.positionReady || undefined}
+    data-cinder-visible={exitState.renderPanel ? '' : undefined}
+    data-cinder-closing={exitState.isClosing ? '' : undefined}
+    style={anchoredItems.positionStyle}
+    inert={isCollapsible && isMobileLayout && !mobileMenuOpen ? true : undefined}
   >
-    <div
-      bind:this={itemsRegionElement}
-      {@attach bridgePortaledEvents}
-      id={regionId}
-      class={classNames(
-        'cinder-navigation__items',
-        // Keep the shared floating-surface chrome (border/radius/shadow)
-        // through the exit transition too — gating this purely on the live
-        // `mobileMenuOpen` bindable would strip it the instant close begins,
-        // stripping the surface's border/shadow before the 200ms exit
-        // transition has even started.
-        isMobileLayout && (mobileMenuOpen || exitState.renderPanel)
-          ? 'cinder-_floating-surface'
-          : undefined,
-      )}
-      data-open={mobileMenuOpen ? 'true' : 'false'}
-      data-cinder-mobile-panel={isMobileLayout || undefined}
-      data-cinder-position-ready={anchoredItems.positionReady || undefined}
-      data-cinder-visible={exitState.renderPanel ? '' : undefined}
-      data-cinder-closing={exitState.isClosing ? '' : undefined}
-      style={anchoredItems.positionStyle}
-      inert={isCollapsible && isMobileLayout && !mobileMenuOpen ? true : undefined}
-    >
-      {@render items({ variant, placement, labelsVisible })}
-    </div>
+    {@render items({ variant, placement, labelsVisible })}
   </div>
 
   {#if actions}

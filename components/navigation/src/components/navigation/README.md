@@ -50,6 +50,10 @@ Each tab takes an `icon` snippet (import the glyphs from `@lostgradient/cinder`,
 
 When a top navigation bar collapses behind a `menuToggle`, activating an enabled navigation item closes the mobile menu and returns focus to the toggle. Item or bar-level click handlers can call `event.preventDefault()` to keep the menu open for guarded navigation, local state changes, or custom routing.
 
+The menu needs no script to open: the items region is a native popover and the toggle's attributes carry `popovertarget`, so spread them all onto a native `<button>` (or Cinder's `Button`). Escape and a press outside close it.
+
+A bar with no `menuToggle` keeps its links on one line. Set `overflow="wrap"` to let them take further lines on a narrow screen instead.
+
 ### Hosting a MegaMenu
 
 The `items` snippet can render a [`MegaMenu`](../../../../mega-menu/src/components/mega-menu/README.md) beside `NavigationItem`s, which is how a marketing header gets a Products panel. Three rules apply:
@@ -72,6 +76,7 @@ The `marketing-header` example shows all three.
 | `labelsVisible` | `"always"` \| `"active"` \| `"never"` | no | `"always"` | Label visibility for mobile bottom-tab compositions. Hidden labels remain in the accessibility tree when wrapped in `[data-cinder-navigation-label]`. |
 | `menuTogglePlacement` | `"after-brand"` \| `"before-brand"` | no | `"after-brand"` | Placement for the collapsible mobile menu toggle in top navigation bars. Ignored for `placement="bottom"`. |
 | `mobileMenuOpen` | `boolean` | no | — | Two-way bindable open state of the mobile menu. |
+| `overflow` | `"nowrap"` \| `"wrap"` | no | `"nowrap"` | How a top bar with no `menuToggle` handles links that do not fit on one line: `wrap` moves them onto further lines. A collapsible bar and a bottom bar ignore it. |
 | `placement` | `"top"` \| `"bottom"` | no | `"top"` | Visual placement mode. `bottom` renders a mobile tab-bar composition, but still does not fix or stick itself to the viewport. |
 | `actions` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `brand` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |

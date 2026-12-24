@@ -21,34 +21,6 @@
     border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
-  /* The portaled mobile-menu scope mirrors the `cinder-navigation` class
-     purely as a selector hook for root-scoped consumer overrides (e.g.
-     `.cinder-navigation.compact .cinder-navigation-item`) — it must not
-     also inherit the root's own box model, or the portal target grows an
-     empty second nav bar with its own height, padding, background, and
-     border while the mobile menu is open. */
-  .cinder-navigation__portal-scope.cinder-navigation {
-    /* `display` is driven by an inline style on this element (block while
-       the mobile menu is open, contents otherwise) and always wins over
-       this class rule, so it is intentionally left untouched here. */
-    position: static;
-    height: auto;
-    padding-inline: 0;
-    background: none;
-    border-bottom: none;
-
-    /* No `@container cinder-navigation` rule currently reaches a
-       descendant of this scope without also requiring `[data-collapsible]`
-       on the same named-container element (which this scope never carries),
-       so this is inert today — but the mirrored class alone would otherwise
-       make a `display: block` portal target (at document.body's width) a
-       second, wrongly-sized "cinder-navigation" query container. Turn
-       containment off here so a future selector change can't accidentally
-       resolve against it. */
-    container-type: normal;
-    container-name: none;
-  }
-
   .cinder-navigation[data-cinder-placement='bottom'] {
     justify-content: center;
     min-height: 4rem;
@@ -88,10 +60,30 @@
     min-width: 0;
   }
 
-  .cinder-navigation__items-owner {
-    position: absolute;
-    inline-size: 0;
-    block-size: 0;
+  /* A collapsible bar's items are a native popover. Closed, a wide bar draws them in line, so the
+     browser's own popover box (fixed, centred, bordered, `Canvas`) is taken off them. */
+  .cinder-navigation__items:where([popover]) {
+    position: static;
+    inset: auto;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    overflow: visible;
+    color: inherit;
+    background: transparent;
+  }
+
+  /* `overflow="wrap"`: a top bar with no toggle takes further lines instead of running off. */
+  .cinder-navigation[data-cinder-overflow='wrap'] {
+    flex-wrap: wrap;
+    row-gap: var(--cinder-space-2);
+    padding-block: var(--cinder-space-2);
+  }
+
+  .cinder-navigation[data-cinder-overflow='wrap'] .cinder-navigation__items {
+    flex-wrap: wrap;
   }
 
   .cinder-navigation[data-cinder-placement='bottom'] .cinder-navigation__items {
@@ -277,6 +269,60 @@
       .cinder-navigation__items:not([data-cinder-mobile-panel]) {
       display: none;
     }
+
+    /* The toggle opens the popover before any script runs, or with none. */
+    .cinder-navigation[data-collapsible='true'] .cinder-navigation__items:popover-open {
+      display: flex;
+    }
+  }
+
+  /* A browser with no popovers cannot open the menu, so the links stay in line and wrap. */
+  @supports not selector(:popover-open) {
+    .cinder-navigation[data-collapsible='true'] .cinder-navigation__menu-toggle {
+      display: none;
+    }
+
+    .cinder-navigation[data-collapsible='true']
+      .cinder-navigation__items:not([data-cinder-mobile-panel]) {
+      display: flex;
+      flex-wrap: wrap;
+    }
+  }
+
+  /* The open menu, drawn by the stylesheet alone until the script positions it. It sits in the top
+     layer, against the viewport: under its toggle where the browser has anchor positioning, and
+     across the top of the screen where it does not. */
+  .cinder-navigation__items:popover-open {
+    position: fixed;
+    inset: 0 var(--cinder-space-2) auto;
+    flex-direction: column;
+    align-items: stretch;
+    box-sizing: border-box;
+    max-block-size: min(28rem, calc(100vh - var(--cinder-space-4)));
+    padding: var(--cinder-space-2);
+    border: var(--cinder-border-width) solid var(--cinder-border-strong);
+    border-bottom-color: var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface);
+    color: var(--cinder-text-default);
+    box-shadow: var(--cinder-shadow-lg);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  @supports (top: anchor(bottom)) {
+    .cinder-navigation__items:popover-open {
+      position-anchor: auto;
+      top: anchor(bottom, 0px);
+      position-try-fallbacks: flip-block;
+    }
+  }
+
+  /* Once the script has positioned the panel, its inline coordinates are the only placement. */
+  .cinder-navigation__items[data-cinder-position-ready]:popover-open {
+    right: auto;
+    bottom: auto;
+    position-try-fallbacks: none;
   }
 
   .cinder-navigation__items[data-cinder-mobile-panel] {
@@ -344,7 +390,8 @@
    their mobile treatment and reflow mid-exit, even though the panel itself
    correctly stayed visible via `data-cinder-visible`/`data-cinder-closing`. */
   .cinder-navigation__items[data-cinder-mobile-panel][data-cinder-visible]
-    .cinder-navigation-item[data-variant='mobile'] {
+    .cinder-navigation-item[data-variant='mobile'],
+  .cinder-navigation__items:is(:popover-open) .cinder-navigation-item {
     display: flex;
     inline-size: 100%;
     justify-content: flex-start;
@@ -378,7 +425,8 @@
   }
 
   .cinder-navigation__items[data-cinder-mobile-panel][data-cinder-visible]
-    .cinder-navigation-item[data-variant='mobile'][data-active='true'] {
+    .cinder-navigation-item[data-variant='mobile'][data-active='true'],
+  .cinder-navigation__items:is(:popover-open) .cinder-navigation-item[data-active='true'] {
     background-color: var(--cinder-surface-inset);
   }
 
@@ -408,7 +456,8 @@
 
     /* The active mobile row is a tint, which collapses to Canvas here. */
     .cinder-navigation__items[data-cinder-mobile-panel][data-cinder-visible]
-      .cinder-navigation-item[data-variant='mobile'][data-active='true'] {
+      .cinder-navigation-item[data-variant='mobile'][data-active='true'],
+    .cinder-navigation__items:is(:popover-open) .cinder-navigation-item[data-active='true'] {
       background-color: SelectedItem;
       color: SelectedItemText;
     }

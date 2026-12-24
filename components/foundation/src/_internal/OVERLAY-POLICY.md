@@ -25,11 +25,11 @@ Cinder deliberately declines Radix-style item-aligned Select positioning. Aligni
 - Components may accept a `portalTarget` prop to override (deferred until a real consumer needs it).
 - All overlays render into the portal **after hydration**. SSR markup is empty.
 
-Dialog-owned anchored surfaces use the open native `<dialog>` as their portal boundary. The dialog must keep those surfaces paintable in the top layer; its content panel remains the clipping boundary for ordinary modal content. This preserves modal scrolling and rounded content clipping without allowing a nested Popover, SpeedDial, or Navigation surface to be truncated.
+Dialog-owned anchored surfaces use the open native `<dialog>` as their portal boundary. The dialog must keep those surfaces paintable in the top layer; its content panel remains the clipping boundary for ordinary modal content. This preserves modal scrolling and rounded content clipping without allowing a nested Popover or SpeedDial surface to be truncated. Navigation's mobile panel is not portaled: it is a native popover that stays in the bar.
 
 ## SSR rule (hard constraint)
 
-This rule governs the overlay _surface_ — the floating panel, listbox, or dialog — not the host component around it. Composite components (Combobox, Autocomplete, MultiSelect, Navigation) SSR their normal control or `<nav>` markup; only their popup surface renders nothing on the server, regardless of its initial `open` state. The standard idiom in a [Svelte 5](https://svelte.dev/docs/svelte/overview) component:
+This rule governs the overlay _surface_ — the floating panel, listbox, or dialog — not the host component around it. Composite components (Combobox, Autocomplete, MultiSelect) SSR their normal control markup; only their popup surface renders nothing on the server, regardless of its initial `open` state. Navigation is the exception: its links are page navigation, so the server HTML holds them in a closed native popover that the toggle opens with no script. The standard idiom in a [Svelte 5](https://svelte.dev/docs/svelte/overview) component:
 
 ```svelte
 <script>

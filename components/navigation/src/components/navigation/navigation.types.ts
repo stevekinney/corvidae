@@ -6,8 +6,17 @@ export type NavigationLabelVisibility = 'always' | 'active' | 'never';
 export type NavigationMenuTogglePlacement = 'after-brand' | 'before-brand';
 /** Attributes injected into the consumer's toggle button via the menuToggle snippet parameter. */
 export type NavigationToggleAttributes = {
-  'aria-expanded': 'true' | 'false';
+  /**
+   * Set on the client only. Server HTML leaves it out, because the browser reports a popover's
+   * expanded state itself and a written one would go stale with no script.
+   */
+  'aria-expanded'?: 'true' | 'false';
   'aria-controls': string;
+  /**
+   * The items region's id: the browser opens and closes the menu from a native `<button>` that
+   * carries it, with no script. Spread every attribute onto the button.
+   */
+  popovertarget?: string;
   /** Client-only click handler. Omitted during SSR to avoid forwarding function props in server markup. */
   onclick?: (event: MouseEvent) => void;
   /** Bridges keyboard focus into the portaled menu after positioning is ready. */
@@ -50,6 +59,13 @@ export type NavigationProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    * @default "after-brand"
    */
   menuTogglePlacement?: NavigationMenuTogglePlacement;
+  /**
+   * How a top bar with no `menuToggle` handles links that do not fit on one line: `wrap` moves them
+   * onto further lines. A collapsible bar and a bottom bar ignore it.
+   *
+   * @default "nowrap"
+   */
+  overflow?: 'nowrap' | 'wrap';
   brand?: Snippet;
   /** Receives a context object with the current variant. */
   items: Snippet<[NavigationItemsContext]>;

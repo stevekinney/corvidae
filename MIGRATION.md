@@ -577,6 +577,6 @@ A breaking change with no alias. Rename each name in your code; nothing else abo
 | CSS class | `cinder-navigation-bar__menu-toggle` | `cinder-navigation__menu-toggle` |
 | CSS container name | `cinder-navigation-bar` | `cinder-navigation` |
 
-No data attribute carried the old name.
+No data attribute carried the old name. The open mobile menu is no longer moved to `document.body`, so the `cinder-navigation-bar__portal-scope` and `cinder-navigation-bar__items-owner` elements are gone, with no replacement.
 
 The package root also changes what the name `Navigation` means. Until now `import { Navigation } from '@lostgradient/cinder'` gave you the icon; now it gives you the component. The icon keeps its name at `@lostgradient/cinder/icons`, so import it from there, as `Navigation as NavigationIcon` where a file uses both.

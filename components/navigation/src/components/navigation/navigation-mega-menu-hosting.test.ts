@@ -113,10 +113,14 @@ describe('Navigation with a MegaMenu in the collapsed mobile panel', () => {
     });
   });
 
-  test('Escape in the collapsed panel closes the whole mobile menu', async () => {
+  test('Escape in the collapsed panel closes the MegaMenu, then the mobile menu', async () => {
     await withResizeObserver(async () => {
       const { container } = render(Harness);
       const trigger = await openMobileMegaMenu(container);
+      await fireEvent.keyDown(trigger, { key: 'Escape' });
+      await tick();
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(getItemsRegion(container).getAttribute('data-open')).toBe('true');
       await fireEvent.keyDown(trigger, { key: 'Escape' });
       await tick();
       expect(getItemsRegion(container).getAttribute('data-open')).toBe('false');

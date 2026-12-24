@@ -12,8 +12,9 @@ When a `menuToggle` snippet is provided, the component injects a `NavigationTogg
 
 ```ts
 type NavigationToggleAttributes = {
-  'aria-expanded': 'true' | 'false';
+  'aria-expanded'?: 'true' | 'false'; // client only
   'aria-controls': string; // the id of the collapsible items region
+  popovertarget?: string; // the same id: the browser opens the menu with no script
   onclick?: (event: MouseEvent) => void; // omitted during SSR
   onkeydown?: (event: KeyboardEvent) => void;
 };
@@ -25,6 +26,10 @@ The consumer is responsible for:
 2. Giving the button a meaningful accessible name via `aria-label` (e.g., `"Open menu"` / `"Close menu"`) or visible text.
 
 `aria-expanded` reflects `mobileMenuOpen`. `aria-controls` points at the items region's `id` so assistive technologies can identify the controlled region. The component manages both values internally.
+
+## Before Hydration, or With No Script
+
+The collapsed items region is a native popover (`popover="auto"`), and the server HTML puts `popovertarget` on the toggle. A button therefore opens and closes the menu, Escape and a press outside close it, and focus moves from the toggle into it, all with no script. The server HTML writes no `aria-expanded`, because the browser reports a popover's expanded state itself. A browser with no popover support draws the links in line and hides the toggle. A wide bar shows the same element in line without opening it.
 
 ## Keyboard Interactions
 
@@ -56,7 +61,7 @@ If a consumer wraps the toggle in a custom component without ensuring the native
 `Navigation` implements the ARIA disclosure pattern. The mobile items panel is not a modal:
 
 - There is no focus trap. Tab order continues naturally from the toggle, through the items, to the actions, and off the navbar.
-- Clicking outside the navbar does not close the menu. This is intentional: top-of-page navigation bars are not menus, and outside-click close can swallow scroll-region clicks and surprise users. Consumers who need outside-click close should attach a document-level click listener themselves and set `mobileMenuOpen = false`.
+- A press outside the open menu closes it, which the native popover does itself. Another `popover="auto"` opened outside the menu closes it too.
 
 ## Route-Change Auto-Close
 
@@ -88,7 +93,7 @@ The component has no router dependency. Consumers using a client-side router ([S
 
 ## Hosting a MegaMenu
 
-A MegaMenu in the `items` snippet is a nested labelled `nav` landmark, so give it a distinct `label` such as `Products`, never the default `Main navigation`. Pick its `viewportPlacement` from the `variant` the bar supplies: `overlay` on the desktop bar, `inline` inside the collapsed mobile panel. Its disclosure model is unchanged. In the desktop layout Escape closes an open MegaMenu panel first, because the trigger handler calls `preventDefault()` and the bar's cooperative Escape rule then skips. In the collapsed layout the panel is portaled and keyboard events are bridged to the bar rather than reaching the MegaMenu's own handlers, so Escape closes the whole mobile menu and returns focus to the toggle. MegaMenu links do not carry `data-cinder-navigation-item`, so close the mobile menu from an `onclick` on the MegaMenu when an unmodified link is clicked.
+A MegaMenu in the `items` snippet is a nested labelled `nav` landmark, so give it a distinct `label` such as `Products`, never the default `Main navigation`. Pick its `viewportPlacement` from the `variant` the bar supplies: `overlay` on the desktop bar, `inline` inside the collapsed mobile panel. Its disclosure model is unchanged. In the desktop layout Escape closes an open MegaMenu panel first, because the trigger handler calls `preventDefault()` and the bar's cooperative Escape rule then skips. The collapsed menu behaves the same way: the first Escape closes an open MegaMenu panel, and the next closes the mobile menu and returns focus to the toggle. MegaMenu links do not carry `data-cinder-navigation-item`, so close the mobile menu from an `onclick` on the MegaMenu when an unmodified link is clicked.
 
 ## Visibility and Focus Tree
 

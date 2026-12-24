@@ -25,9 +25,7 @@ describe('Navigation', () => {
     expect(navigationSource).toContain(
       'isMobileLayout && (mobileMenuOpen || exitState.renderPanel)',
     );
-    expect(navigationSource).toContain(
-      "classNames('cinder-navigation__portal-scope', 'cinder-navigation', className)",
-    );
+    expect(navigationSource).toContain("popover={isCollapsible ? 'auto' : undefined}");
     expect(navigationSource).toContain("window.addEventListener('resize'");
   });
   test('omits toggle handlers during SSR and supplies them after hydration', () => {
