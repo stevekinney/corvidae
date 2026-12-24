@@ -54,6 +54,8 @@ export const appFixtureDeclarations = {
   'tag-input': ['assertion'],
   text: ['assertion'],
   'theme-surfaces': ['assertion'],
+  'title-defaults': ['assertion'],
+  'title-settings': ['assertion'],
   'toast-region': ['assertion'],
   'token-computation': ['assertion'],
   toolbar: ['assertion'],
