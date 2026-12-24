@@ -42,8 +42,8 @@ export declare function isSameOriginWrite(request: Request, publicOrigin: string
 // The stored session
 
 /**
- * The longest person id, in bytes of UTF-8. It holds any OpenID Connect `sub` and keeps the cookie,
- * the Durable Object name and every storage key far inside their limits.
+ * The longest person id, in bytes of UTF-8. It is a chosen limit: it holds any OpenID Connect `sub`,
+ * which is at most 255 ASCII characters, and keeps the session cookie under 500 bytes.
  */
 export type MaximumPersonIdBytes = 256;
 
@@ -143,7 +143,8 @@ export interface SessionStore {
 }
 
 /**
- * A store over shared storage, under keys that start with `sessions:<namespace>:`. Throws a
+ * A store over shared storage. Each value is a {@link StoredSession} as UTF-8 JSON under
+ * `sessions:<namespace>:<person>:<session id>`, where `<person>` is base64url. Throws a
  * `TypeError` at once unless `storage` has `conditionalBatch`, reports `conditionalBatch` and
  * `atomicBatch`, and reports `readAfterWrite` as `linearizable`. It also uses `get` and `scan`.
  */
@@ -207,7 +208,11 @@ export interface SessionObjectTransaction {
   list(options: { prefix: string }): Promise<Map<string, unknown>>;
 }
 
-/** The half the application runs inside its object class. Its keys all start with `sessions:`. */
+/**
+ * The half the application runs inside its object class. It keeps one value for each session, the
+ * {@link StoredSession} object itself, under `sessions:<namespace>:<person>:<session id>`, where
+ * `<person>` is the person's id as base64url of its UTF-8. The class leaves `sessions:` keys alone.
+ */
 export interface SessionObject {
   /**
    * Serves one call. After a write it sets the object's alarm to the next expiry, unless an earlier
@@ -364,7 +369,12 @@ export interface Sessions {
   ): Promise<IssuedSession | null>;
   /** The person's live sessions. */
   list(personId: string, currentSessionId?: string): Promise<SessionSummary[]>;
-  /** Ends one session. The caller must already know the person may end it. */
+  /**
+   * Ends one session. The caller must already know the person may end it. Every ending reads the
+   * person's sessions before it removes any, so a failed read rejects it and writes nothing, and
+   * after a lost reply the listener is told the ids that read found. An id the person does not
+   * hold ends nothing and tells nothing.
+   */
   end(personId: string, sessionId: string): Promise<void>;
   /** Ends every session of the person but one. */
   endOthers(personId: string, keepSessionId: string): Promise<void>;

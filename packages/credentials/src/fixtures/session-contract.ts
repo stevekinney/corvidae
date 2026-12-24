@@ -185,18 +185,16 @@ export function describeCookieContract(api: Api): void {
       expect(cookie.clear()).toBe('__Host-app=; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=0');
     });
 
-    test.each(['http://localhost', 'http://127.0.0.1:8787', 'http://[::1]:3000'])(
-      '%s gives a bare cookie without Secure',
-      (loopback) => {
+    for (const loopback of ['http://localhost', 'http://127.0.0.1:8787', 'http://[::1]:3000'])
+      test(`${loopback} gives a bare cookie without Secure`, () => {
         const cookie = api.originCookie(loopback, 'app');
         expect(cookie.name).toBe('app');
         expect(cookie.set('value', 60)).toBe(
           'app=value; Path=/; HttpOnly; SameSite=Lax; Max-Age=60',
         );
-      },
-    );
+      });
 
-    test.each([
+    for (const refused of [
       'http://app.test',
       'http://localhost.app.test',
       'http://127.0.0.2',
@@ -209,13 +207,15 @@ export function describeCookieContract(api: Api): void {
       'https://*.app.test',
       'ftp://app.test',
       'null',
-    ])('%s throws', (refused) => {
-      expect(() => api.originCookie(refused, 'app')).toThrow(TypeError);
-    });
+    ])
+      test(`the origin ${refused} throws`, () => {
+        expect(() => api.originCookie(refused, 'app')).toThrow(TypeError);
+      });
 
-    test.each(['', 'a b', 'a;b', '__Host-app', 'x'.repeat(65)])('the name %p throws', (name) => {
-      expect(() => api.originCookie(origin, name)).toThrow(TypeError);
-    });
+    for (const name of ['', 'a b', 'a;b', '__Host-app', 'x'.repeat(65)])
+      test(`the name "${name}" throws`, () => {
+        expect(() => api.originCookie(origin, name)).toThrow(TypeError);
+      });
 
     test('a value that could add an attribute throws', () => {
       expect(() => api.originCookie(origin, 'app').set('a; Domain=app.test', 60)).toThrow(
@@ -241,10 +241,11 @@ export function describeCookieContract(api: Api): void {
       ['neither header and no cookie', {}, true],
       ['neither header but a cookie', { cookie: 'a=b' }, false],
     ];
-    test.each(cases)('%s', (_name, headers, expected) => {
-      const request = new Request(origin, { method: 'POST', headers });
-      expect(api.isSameOriginWrite(request, origin)).toBe(expected);
-    });
+    for (const [name, headers, expected] of cases)
+      test(name, () => {
+        const request = new Request(origin, { method: 'POST', headers });
+        expect(api.isSameOriginWrite(request, origin)).toBe(expected);
+      });
   });
 }
 
@@ -361,9 +362,9 @@ export function describeSessionContract(
         ]);
       });
 
-      test.each(['one', 'others', 'all'] as const)(
-        'ending %s refuses what it ends on the next lookup',
-        async (scope: SessionSelection['scope']) => {
+      const scopes: SessionSelection['scope'][] = ['one', 'others', 'all'];
+      for (const scope of scopes)
+        test(`ending ${scope} refuses what it ends on the next lookup`, async () => {
           const sessions = service();
           const kept = await sessions.start(person, 'passkey');
           const other = await sessions.start(person, 'passkey');
@@ -378,8 +379,7 @@ export function describeSessionContract(
             (scope === 'all' ? [kept.session.id, other.session.id] : [other.session.id]).toSorted(),
           );
           expect(await under.rows(person)).toHaveLength(scope === 'all' ? 0 : 1);
-        },
-      );
+        });
 
       test('sign-out ends the request session and clears the cookie', async () => {
         const sessions = service();
@@ -450,13 +450,14 @@ export function describeSessionContract(
         expect(await live(shortened, setCookie)).toBeNull();
       });
 
-      test.each([
+      for (const lifetimes of [
         { idleMilliseconds: 31 * day },
         { maximumMilliseconds: 91 * day },
         { idleMilliseconds: 0 },
-      ])('lifetimes %p throw', (lifetimes) => {
-        expect(() => service({ lifetimes })).toThrow(TypeError);
-      });
+      ])
+        test(`the lifetimes ${JSON.stringify(lifetimes)} throw`, () => {
+          expect(() => service({ lifetimes })).toThrow(TypeError);
+        });
 
       test('a purge removes expired rows and keeps live ones', async () => {
         const sessions = service();
@@ -525,57 +526,59 @@ export function describeSessionContract(
       };
       const names = ['end', 'endOthers', 'endAll'] as const;
 
-      test.each(names)('%s during a renewal wins: nothing comes back', async (ending) => {
-        const sessions = service();
-        const { session, setCookie } = await sessions.start(person, 'passkey');
-        contractClock.advance(hour);
-        const renewal = under.faults.holdNextWrite();
-        const lookup = sessions.lookup(requestFor(setCookie));
-        await renewal.reached;
-        await endings[ending](sessions, session.id);
-        renewal.release();
-        expect(await lookup).toBeNull();
-        expect(await under.rows(person)).toEqual([]);
-      });
+      for (const ending of names) {
+        test(`${ending} during a renewal wins: nothing comes back`, async () => {
+          const sessions = service();
+          const { session, setCookie } = await sessions.start(person, 'passkey');
+          contractClock.advance(hour);
+          const renewal = under.faults.holdNextWrite();
+          const lookup = sessions.lookup(requestFor(setCookie));
+          await renewal.reached;
+          await endings[ending](sessions, session.id);
+          renewal.release();
+          expect(await lookup).toBeNull();
+          expect(await under.rows(person)).toEqual([]);
+        });
 
-      test.each(names)('%s held across a renewal still removes it', async (ending) => {
-        const sessions = service();
-        const { session, setCookie } = await sessions.start(person, 'passkey');
-        contractClock.advance(hour);
-        const removal = under.faults.holdNextWrite();
-        const call = endings[ending](sessions, session.id);
-        await removal.reached;
-        expect((await sessions.lookup(requestFor(setCookie)))!.setCookie).not.toBeNull();
-        removal.release();
-        await call;
-        expect(await under.rows(person)).toEqual([]);
-        expect(endedIds()).toEqual([session.id]);
-      });
+        test(`${ending} held across a renewal still removes it`, async () => {
+          const sessions = service();
+          const { session, setCookie } = await sessions.start(person, 'passkey');
+          contractClock.advance(hour);
+          const removal = under.faults.holdNextWrite();
+          const call = endings[ending](sessions, session.id);
+          await removal.reached;
+          expect((await sessions.lookup(requestFor(setCookie)))!.setCookie).not.toBeNull();
+          removal.release();
+          await call;
+          expect(await under.rows(person)).toEqual([]);
+          expect(endedIds()).toEqual([session.id]);
+        });
 
-      test.each(names)('%s during a proof: null, and nothing stored', async (ending) => {
-        const sessions = service();
-        const { session, setCookie } = await sessions.start(person, 'passkey');
-        const proof = under.faults.holdNextWrite();
-        const proving = sessions.proveAgain(requestFor(setCookie), 'passkey');
-        await proof.reached;
-        await endings[ending](sessions, session.id);
-        proof.release();
-        expect(await proving).toBeNull();
-        expect(await under.rows(person)).toEqual([]);
-      });
+        test(`${ending} during a proof: null, and nothing stored`, async () => {
+          const sessions = service();
+          const { session, setCookie } = await sessions.start(person, 'passkey');
+          const proof = under.faults.holdNextWrite();
+          const proving = sessions.proveAgain(requestFor(setCookie), 'passkey');
+          await proof.reached;
+          await endings[ending](sessions, session.id);
+          proof.release();
+          expect(await proving).toBeNull();
+          expect(await under.rows(person)).toEqual([]);
+        });
 
-      test.each(names)('%s held across a proof removes the proven session', async (ending) => {
-        const sessions = service();
-        const { session, setCookie } = await sessions.start(person, 'passkey');
-        const removal = under.faults.holdNextWrite();
-        const call = endings[ending](sessions, session.id);
-        await removal.reached;
-        const proven = (await sessions.proveAgain(requestFor(setCookie), 'passkey'))!;
-        removal.release();
-        await call;
-        expect(await live(sessions, proven.setCookie)).toBeNull();
-        expect(await under.rows(person)).toEqual([]);
-      });
+        test(`${ending} held across a proof removes the proven session`, async () => {
+          const sessions = service();
+          const { session, setCookie } = await sessions.start(person, 'passkey');
+          const removal = under.faults.holdNextWrite();
+          const call = endings[ending](sessions, session.id);
+          await removal.reached;
+          const proven = (await sessions.proveAgain(requestFor(setCookie), 'passkey'))!;
+          removal.release();
+          await call;
+          expect(await live(sessions, proven.setCookie)).toBeNull();
+          expect(await under.rows(person)).toEqual([]);
+        });
+      }
 
       test('a lookup already holding its answer is served; the next is refused', async () => {
         const sessions = service();
@@ -753,6 +756,8 @@ export function describeSessionContract(
           () => sessions.list(person),
           () => sessions.proveAgain(requestFor(setCookie), 'passkey'),
           () => sessions.end(person, session.id),
+          () => sessions.endOthers(person, session.id),
+          () => sessions.endAll(person),
           () => sessions.signOut(requestFor(setCookie)),
           () => sessions.issuerSession(requestFor(setCookie)),
           () => identity.stillSignedIn(),
@@ -772,18 +777,19 @@ export function describeSessionContract(
  */
 export function describeStorageStoreContract(api: Api, memory: () => Storage): void {
   describe('storageSessions', () => {
-    test.each([
+    for (const missing of [
       { conditionalBatch: false },
       { atomicBatch: false },
       { readAfterWrite: 'session' as const },
       { readAfterWrite: 'eventual' as const },
-    ])('refuses %p when it is created', (missing) => {
-      const storage = faultyStorage(memory(), storeFaults());
-      const capabilities = { ...storage.capabilities(), ...missing };
-      expect(() => api.storageSessions({ ...storage, capabilities: () => capabilities })).toThrow(
-        TypeError,
-      );
-    });
+    ])
+      test(`refuses ${JSON.stringify(missing)} when it is created`, () => {
+        const storage = faultyStorage(memory(), storeFaults());
+        const capabilities = { ...storage.capabilities(), ...missing };
+        expect(() => api.storageSessions({ ...storage, capabilities: () => capabilities })).toThrow(
+          TypeError,
+        );
+      });
 
     test('refuses a storage without the method it reports', () => {
       const storage: Storage = faultyStorage(memory(), storeFaults());

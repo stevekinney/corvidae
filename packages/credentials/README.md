@@ -204,7 +204,7 @@ One record for each session, under its person and id, which never change while i
 | `place`        | Optional.                                                                 |
 | `workspaceId`  | Only when the application gives one.                                      |
 
-`storageSessions(storage)` keeps each record as JSON under `sessions:<cookie name>:<person>:<session id>`. It refuses, when it is created, a storage that lacks `conditionalBatch`, atomic batches or linearizable read-after-write. The object half keeps its records under keys that start with `sessions:`, which the rest of the class must leave alone. It works in SQLite-backed and key-value classes.
+Both stores keep each record under `sessions:<cookie name>:<person>:<session id>`, where `<person>` is the person's id as base64url. `storageSessions(storage)` writes it as UTF-8 JSON, and refuses, when it is created, a storage that lacks `conditionalBatch`, atomic batches or linearizable read-after-write. The object half stores the record object itself with `ctx.storage.put`. The rest of the class must leave `sessions:` keys alone. It works in SQLite-backed and key-value classes.
 
 ### The Durable Object calls
 
@@ -214,13 +214,13 @@ A Durable Object has one alarm. The object half sets it to the next expiry unles
 
 ### Lifetimes and renewal
 
-A session ends 30 days after its last renewal and 90 days after it started. An application may shorten both, or set `renew: false`, after which a lookup writes nothing and the idle lifetime counts from the start. A lookup renews once an hour has passed since the last renewal, so a session can end up to an hour under 30 days after its last use. When it renews, it returns the `Set-Cookie` value to send. Proving again does not move the 90-day limit.
+A session ends 30 days after its last renewal and 90 days after it started. An application may shorten both, or set `renew: false`, after which a lookup writes nothing and the idle lifetime counts from the start. A lookup renews once an hour has passed since the last renewal, or half the idle lifetime if that is shorter, so a session can end up to an hour under 30 days after its last use. When it renews, it returns the `Set-Cookie` value to send. Proving again does not move the 90-day limit.
 
 An expired session is refused and not listed. Its row stays until `sessions.purge()`, for a storage store, or the object's alarm.
 
 ### Ending sessions
 
-`end`, `endOthers`, `endAll` and `signOut` remove the records, so the next lookup refuses them. A renewal or proof in progress cannot bring one back. A session whose `start` had not resolved when `endAll` began may survive it. `onSessionsEnded` is told afterwards. Its failure goes to `reportError` and undoes nothing. After a lost reply it can name a session that is still live, so a listener should only close connections, which may reconnect.
+`end`, `endOthers`, `endAll` and `signOut` read the person's sessions and then remove the records, so the next lookup refuses them. A renewal or proof in progress cannot bring one back. A session whose `start` had not resolved when `endAll` began may survive it. `onSessionsEnded` is told afterwards. Its failure goes to `reportError` and undoes nothing. After a lost reply it can name a session that is still live, so a listener should only close connections, which may reconnect.
 
 [What concurrent calls do](./session-concurrency.md) lists every pair.
 

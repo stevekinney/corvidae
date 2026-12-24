@@ -31,24 +31,24 @@ The contract of `@lostgradient/credentials/sessions` when two calls overlap. Bot
 
 | Pair | Stored afterwards | Cookie that works | What the callers get | Proven by |
 | --- | --- | --- | --- | --- |
-| S, S | Two records | Both | Each its own session | lists the shared shape and marks the current one |
-| S, L | New record | New | A list during the start may miss it | follows from S, S |
-| S, R | Both | Both | No interaction: different keys | follows from S, S |
-| S, P | Both | Both | No interaction | follows from S, S |
-| S, E1 | New record; named one gone | New | No interaction: an id is not known until `start` resolves | follows from S, S |
-| S, EO | New record, unless the ending listed it | Kept, maybe new | A start still writing may survive | ending all does not reach a session still being written |
+| S, S | Two records | Both | Each its own session | by rule: each start has its own key |
+| S, L | New record | New | A list during the start may miss it | by rule |
+| S, R | Both | Both | No interaction: different keys | by rule |
+| S, P | Both | Both | No interaction | by rule |
+| S, E1 | New record; named one gone | New | No interaction: an id is not known until `start` resolves | by rule |
+| S, EO | New record, unless the ending listed it | Kept, maybe new | A start still writing may survive | by rule, as S, EA |
 | S, EA | New record, unless the ending listed it | Maybe new | Same | ending all does not reach a session still being written |
-| S, G | New record | New | No interaction: a new session is not expired | a purge removes expired rows and keeps live ones |
+| S, G | New record | New | No interaction: a new session is not expired | by rule |
 | S, AW | Both | Both | No interaction | issuer |
 | S, AS | Both | Both | No interaction | issuer |
 | S, AR | Both | Both | No interaction | issuer |
-| L, L | Unchanged | Current | Both the session | a started session is found by its cookie |
-| L, R | Renewed | Current | Each the session, before or after renewal | a lookup renews after an hour and not before |
-| L, P | New hash | New | The lookup may answer from before; `find` answers both times | holds the last sign-in and looks the session up again |
+| L, L | Unchanged | Current | Both the session | by rule: neither writes |
+| L, R | Renewed | Current | Each the session, before or after renewal | by rule |
+| L, P | New hash | New | The lookup may answer from before; `find` answers both times | by rule |
 | L, E1 | Gone | None for it | A lookup already holding its answer is served; the next gets `null` | a lookup already holding its answer is served |
-| L, EO | Others gone | Kept one | Same | a lookup already holding its answer is served |
-| L, EA | Gone | None | Same | a lookup already holding its answer is served |
-| L, G | Expired rows gone | Live ones | An expired session is `null` whether or not it is purged yet | a purge removes expired rows and keeps live ones |
+| L, EO | Others gone | Kept one | Same | by rule, as L, E1 |
+| L, EA | Gone | None | Same | by rule, as L, E1 |
+| L, G | Expired rows gone | Live ones | An expired session is `null` whether or not it is purged yet | by rule |
 | L, AW | Grant inactive | Current | No interaction | issuer |
 | L, AS | As the second look leaves it | Current | No interaction: neither writes the session | issuer |
 | L, AR | Tokens | Current | No interaction | issuer |
@@ -65,25 +65,25 @@ The contract of `@lostgradient/credentials/sessions` when two calls overlap. Bot
 | P, E1 | Gone | None | Ending first: the proof gets `null`. Proof first: the ending removes it | during a proof; held across a proof |
 | P, EO | Gone unless kept | Kept one | Same. A kept session is proven as usual | during a proof; held across a proof |
 | P, EA | Gone | None | Same | during a proof; held across a proof |
-| P, G | Proof first: stays. Purge first: gone | New, or none | As R, G | a purge keeps a session renewed after it was read |
-| P, AW | New hash, grant inactive | New | The approval goes on: it is tied to the id | holds the last sign-in and looks the session up again |
+| P, G | Proof first: stays. Purge first: gone | New, or none | As R, G | by rule, as R, G |
+| P, AW | New hash, grant inactive | New | The approval goes on: it is tied to the id | issuer |
 | P, AS | New hash, grant active | New | A proven session is still signed in | holds the last sign-in and looks the session up again |
 | P, AR | New hash, tokens | New | No interaction | issuer |
-| E1, E1 | Gone | None | Both succeed; the listener may hear the id twice | two endings of one session both succeed |
-| E1, EO | Gone, others gone | Kept, unless E1's | Both succeed | two endings of one session both succeed |
+| E1, E1 | Gone | None | Both succeed; the listener may hear the id twice | by rule: a delete by key repeats safely |
+| E1, EO | Gone, others gone | Kept, unless E1's | Both succeed | by rule |
 | E1, EA | Gone | None | Both succeed | two endings of one session both succeed |
-| E1, G | Gone | None for it | Both succeed | two endings of one session both succeed |
+| E1, G | Gone | None for it | Both succeed | by rule |
 | E1, AW | Grant inactive, then removed by the second look | None for it | The approval fails | issuer |
 | E1, AS | Ended first: no grant. Looked first: grant active | None for it | Ended first: no approval, no token. Looked first: the approval stands | issuer |
 | E1, AR | Tokens if activated | None for it | An activated code is redeemed; one not activated is not | issuer |
 | EO, EO | Only a session both keep | That one, if any | Two calls keeping different sessions can end both | follows from the key rules |
-| EO, EA | Gone | None | Both succeed | two endings of one session both succeed |
-| EO, G | Kept one, unless expired | Kept one | Both succeed | a purge removes expired rows and keeps live ones |
+| EO, EA | Gone | None | Both succeed | by rule |
+| EO, G | Kept one, unless expired | Kept one | Both succeed | by rule |
 | EO, AW | As E1, AW for an ended session | Kept one | An approval by the kept session goes on | issuer |
 | EO, AS | As E1, AS for an ended session | Kept one | Same | issuer |
 | EO, AR | As E1, AR | Kept one | Same | issuer |
-| EA, EA | Gone | None | Both succeed | two endings of one session both succeed |
-| EA, G | Gone | None | Both succeed | two endings of one session both succeed |
+| EA, EA | Gone | None | Both succeed | by rule |
+| EA, G | Gone | None | Both succeed | by rule |
 | EA, AW | As E1, AW | None | The approval fails | issuer |
 | EA, AS | As E1, AS | None | Same as E1, AS | issuer |
 | EA, AR | As E1, AR | None | Same as E1, AR | issuer |
