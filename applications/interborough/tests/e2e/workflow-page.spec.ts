@@ -487,6 +487,24 @@ test.describe('the History tab', () => {
     await expect(initial.getByTestId('workflow-revision-verdict')).toContainText(copy.noComparison);
     await expect(initial).toContainText(copy.runsOnVersion(1));
 
+    // "Current" stands beside the version, or under it where it would cut the version's number.
+    const badge = current.locator('.cinder-badge');
+    const shownMarks = current.getByText(copy.current, { exact: true }).filter({ visible: true });
+    const title = current.getByTestId('workflow-revision-title').locator('..');
+    for (const [width, beside] of [
+      [1280, true],
+      [375, true],
+      [320, false],
+    ] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await expect(badge).toBeVisible({ visible: beside });
+      await expect(shownMarks).toHaveCount(1);
+      expect(
+        await title.evaluate((element) => element.scrollWidth <= element.clientWidth),
+        `the version is whole at ${width}px`,
+      ).toBe(true);
+    }
+
     await expect
       .poll(async () => {
         await bureau(request, 'bureau.workflows.signal', { name: 'e2e-page-history-wait' });

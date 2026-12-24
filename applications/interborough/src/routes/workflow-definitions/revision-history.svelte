@@ -105,7 +105,9 @@
               >
             {/snippet}
             {#snippet badge()}
-              {#if revision.current}<Badge size="sm" variant="neutral">{copy.current}</Badge>{/if}
+              {#if revision.current}<span class="weft-workflow-revisions__current-badge"
+                  ><Badge size="sm" variant="neutral">{copy.current}</Badge></span
+                >{/if}
             {/snippet}
             {#snippet time()}
               <time datetime={revision.savedAt}
@@ -114,6 +116,9 @@
             {/snippet}
             {#snippet meta()}
               {#snippet verdict()}
+                {#if revision.current}<span class="weft-workflow-revisions__current-fact"
+                    >{copy.current}</span
+                  >{/if}
                 <span data-testid="workflow-revision-verdict">
                   {#if revision.compatibility === 'compatible'}
                     {copy.compatible}
@@ -126,7 +131,7 @@
                   {/if}
                 </span>
               {/snippet}
-              <RowFacts first={verdict} facts={versionFacts(revision)} />
+              <RowFacts first={verdict} facts={versionFacts(revision)} kindFirst={false} />
             {/snippet}
             {#snippet trailing()}
               <CopyButton
@@ -150,6 +155,30 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
+    container: weft-workflow-revisions / inline-size;
+  }
+
+  /* "Current" stands beside the version. On the narrowest phones it would cut the version's number
+     to make room, so there it opens the line under it instead. Only one of the two is ever drawn. */
+  .weft-workflow-revisions__current-fact {
+    display: none;
+    margin-inline-end: var(--cinder-space-2-5);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  /* The wrapper only hides the badge; it draws no box, so the badge keeps its place on the line. */
+  .weft-workflow-revisions__current-badge {
+    display: contents;
+  }
+
+  @container weft-workflow-revisions (max-width: 20rem) {
+    .weft-workflow-revisions__current-badge {
+      display: none;
+    }
+
+    .weft-workflow-revisions__current-fact {
+      display: inline;
+    }
   }
 
   .weft-workflow-revisions__failure {
