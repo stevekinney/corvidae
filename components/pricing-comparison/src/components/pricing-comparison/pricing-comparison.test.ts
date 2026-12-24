@@ -427,6 +427,24 @@ describe('PricingComparison with a formAction', () => {
     }
   });
 
+  test('replaces every default visible string', async () => {
+    const { container } = render(PricingComparison, {
+      ...PROPS,
+      tiers: [{ ...tiers[0]!, featured: true }, tiers[1]!],
+      featuredLabel: 'Conseillé',
+      includedLabel: 'Compris',
+      notIncludedLabel: 'Absent',
+      loadingStatus: 'Envoi…',
+    });
+    await fireEvent.submit(required(container, 'thead form'));
+    for (const value of ['Conseillé', 'Compris', 'Absent', 'Envoi…']) {
+      expect(container.textContent).toContain(value);
+    }
+    for (const value of ['Most popular', 'Included', 'Not included', 'Submitting']) {
+      expect(container.textContent).not.toContain(value);
+    }
+  });
+
   test('stops a second submission of the same plan, until the back button restores the page', async () => {
     const { container } = render(PricingComparison, { ...PROPS, tiers });
     const form = required(container, 'thead form');

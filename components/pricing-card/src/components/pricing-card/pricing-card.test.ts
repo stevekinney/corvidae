@@ -492,13 +492,23 @@ describe('PricingCard with a formAction', () => {
     expect(submit(form)).toBe(false);
   });
 
-  test('replaces the selected flag and the sending announcement', async () => {
+  test('replaces every default string', async () => {
     const { container } = render(PricingCard, {
-      props: { ...props, selected: true, selectedLabel: 'Actuel', loadingStatus: 'Envoi…' },
+      props: {
+        ...props,
+        featured: true,
+        featuredLabel: 'Conseillé',
+        selected: true,
+        selectedLabel: 'Actuel',
+        loadingStatus: 'Envoi…',
+      },
     });
     await fireEvent.click(container.querySelector('button')!);
-    expect(container.textContent).toContain('Actuel');
-    expect(container.textContent).toContain('Envoi…');
-    expect(container.textContent).not.toContain('Selected');
+    for (const value of ['Conseillé', 'Actuel', 'Envoi…']) {
+      expect(container.textContent).toContain(value);
+    }
+    for (const value of ['Most popular', 'Selected', 'Submitting']) {
+      expect(container.textContent).not.toContain(value);
+    }
   });
 });
