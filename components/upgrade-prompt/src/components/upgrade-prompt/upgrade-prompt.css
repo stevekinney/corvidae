@@ -43,12 +43,6 @@
     line-height: var(--cinder-leading-normal);
   }
 
-  .cinder-upgrade-prompt__body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--cinder-space-4);
-  }
-
   .cinder-upgrade-prompt__offer {
     display: grid;
     gap: var(--cinder-space-1);
@@ -75,6 +69,13 @@
     font-weight: var(--cinder-font-bold);
   }
 
+  .cinder-upgrade-prompt__period {
+    margin-inline-start: var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+  }
+
   .cinder-upgrade-prompt__action {
     display: flex;
     justify-content: flex-end;
@@ -83,15 +84,9 @@
     margin-inline-start: auto;
   }
 
-  .cinder-upgrade-prompt__action form {
+  /* A form shrinks to its card or row, so a long label wraps inside the button. */
+  .cinder-upgrade-prompt form {
     min-inline-size: 0;
     max-inline-size: 100%;
-  }
-
-  .cinder-upgrade-prompt__action .cinder-button {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    white-space: normal;
-    text-align: center;
   }
 }

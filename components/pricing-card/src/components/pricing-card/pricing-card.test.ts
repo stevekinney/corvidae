@@ -404,21 +404,26 @@ describe('PricingCard CSS contract', () => {
     const { container } = render(PricingCard, {
       props: { ...BASE_PROPS, featured: true, selected: true },
     });
-    expect(container.querySelector('.cinder-badge')).not.toBeNull();
-    expect(container.querySelector('.cinder-pricing-card__selected-flag')).not.toBeNull();
+    const badges = [...container.querySelectorAll('.cinder-badge')];
+    expect(badges.map((badge) => badge.textContent?.trim())).toEqual(['Most popular', 'Selected']);
   });
 });
 
 describe('PricingCard stylesheet contract', () => {
   const css = Bun.file(new URL('./pricing-card.css', import.meta.url)).text();
 
-  test('the feature marker is centred on the first line by the line height, not the baseline', async () => {
+  test('the check mark is centred on the first line by the line height, at the shared size', async () => {
     const text = await css;
-    expect(text).toContain(
-      'margin-block-start: calc((1lh - var(--_cinder-pricing-card-dot-size)) / 2)',
+    expect(text).toMatch(
+      /__mark :where\(svg\) \{[^}]*inline-size: var\(--cinder-space-5\);[^}]*margin-block-start: calc\(\(1lh - var\(--cinder-space-5\)\) \/ 2\);/,
     );
-    expect(text).toContain('--_cinder-pricing-card-dot-size: 0.5rem;');
     expect(text).not.toContain('align-items: baseline');
+  });
+
+  test('the name is drawn at the size of a Card title', async () => {
+    expect(await css).toMatch(
+      /\.cinder-pricing-card__name \{[^}]*font-size: var\(--cinder-text-base\);/,
+    );
   });
 
   test('cards in a Grid share header, body and footer rows so prices align across the row', async () => {
@@ -435,6 +440,29 @@ describe('PricingCard stylesheet contract', () => {
     expect(cardRule).not.toBe('');
     expect(cardRule).not.toContain('container-type');
     expect(text).toMatch(/\.cinder-pricing-card__header \{[^}]*container-type: inline-size;/);
+  });
+});
+
+describe('PricingCard structure', () => {
+  test('draws a hidden check mark beside each feature', () => {
+    const { container } = render(PricingCard, { props: BASE_PROPS });
+    const features = [...container.querySelectorAll('.cinder-pricing-card__feature')];
+    expect(features.length).toBeGreaterThan(0);
+    for (const feature of features) {
+      expect(feature.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+    }
+  });
+
+  test.each([
+    [undefined, 'H3'],
+    [2, 'H2'],
+    [6, 'H6'],
+    [9, 'H3'],
+  ])('draws the name as a heading for headingLevel %p', (headingLevel, tag) => {
+    const { container } = render(PricingCard, {
+      props: { ...BASE_PROPS, headingLevel: headingLevel as never },
+    });
+    expect(container.querySelector('.cinder-pricing-card__name')?.tagName).toBe(tag);
   });
 });
 

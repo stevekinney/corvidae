@@ -18,6 +18,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { FormAction } from '@lostgradient/foundation/utilities/form-action.ts';
   import { createFormSubmission } from '@lostgradient/foundation/utilities/form-submission.svelte.ts';
+  import { splitPrice } from '@lostgradient/foundation/utilities/split-price.ts';
 
   import type { PlanStatus, PlanSummaryProps } from './plan-summary.types.ts';
   import './plan-summary.css';
@@ -46,12 +47,12 @@
         return date ? `Ends on ${date}.` : 'Your plan will not renew.';
       case 'payment-problem':
         return date
-          ? `Your last payment did not go through. Renews on ${date}.`
-          : 'Your last payment did not go through.';
+          ? `Your last payment did not go through. Update your payment method to keep your plan. Renews on ${date}.`
+          : 'Your last payment did not go through. Update your payment method to keep your plan.';
       case 'processing':
         return 'We are confirming your payment.';
       case 'ended':
-        return 'Your plan has ended.';
+        return date ? `Ended on ${date}.` : 'Your plan has ended.';
     }
   }
 
@@ -64,7 +65,7 @@
     statusDescription = describeStatus,
     featuresLabel = 'Included',
     emptyTitle = 'No plan',
-    emptyDescription = 'You are not on a plan.',
+    emptyDescription = 'Your plan, its price and its renewal date will show here.',
     emptyCallToAction,
     loadingStatus = 'Submitting…',
     class: customClassName,
@@ -74,7 +75,9 @@
   const uid = $props.id();
   const submission = createFormSubmission();
 
-  const features = $derived([...new Set(plan?.features ?? [])]);
+  // An ended plan includes nothing any more.
+  const features = $derived(plan?.status === 'ended' ? [] : [...new Set(plan?.features ?? [])]);
+  const price = $derived(splitPrice(plan?.price ?? ''));
 </script>
 
 {#snippet submitForm(
@@ -93,11 +96,29 @@
 
 <svelte:window onpageshow={submission.onpageshow} />
 
-<div {...rest} class={classNames('cinder-plan-summary', customClassName)}>
+{#snippet manageFooter()}
+  {#if manageAction}
+    {@render submitForm(
+      manageAction,
+      manageLabel,
+      plan?.status === 'payment-problem' ? 'primary' : 'secondary',
+      'manage',
+    )}
+  {/if}
+{/snippet}
+
+<div
+  {...rest}
+  class={classNames('cinder-plan-summary', customClassName)}
+  data-cinder-status={plan?.status}
+>
   {#if plan}
-    <Card title={plan.name} {headingLevel}>
+    <Card title={plan.name} {headingLevel} {...manageAction ? { footer: manageFooter } : {}}>
       <div class="cinder-plan-summary__body">
-        <p class="cinder-plan-summary__price">{plan.price}</p>
+        <p class="cinder-plan-summary__price">
+          {price.amount}{#if price.unit}<span class="cinder-plan-summary__period">{price.unit}</span
+            >{/if}
+        </p>
         <div class="cinder-plan-summary__status" role="status">
           <Badge variant={STATUS_VARIANTS[plan.status]}
             >{statusLabels[plan.status] ?? STATUS_LABELS[plan.status]}</Badge
@@ -117,11 +138,6 @@
                 </li>
               {/each}
             </ul>
-          </div>
-        {/if}
-        {#if manageAction}
-          <div class="cinder-plan-summary__actions">
-            {@render submitForm(manageAction, manageLabel, 'secondary', 'manage')}
           </div>
         {/if}
       </div>

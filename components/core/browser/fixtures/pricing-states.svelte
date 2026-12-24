@@ -4,7 +4,13 @@
   and with a form. Each state is a region named by `data-state`.
 -->
 <script lang="ts">
-  import { PlanSummary, PricingCard, PricingComparison, UpgradePrompt } from '@lostgradient/cinder';
+  import {
+    Grid,
+    PlanSummary,
+    PricingCard,
+    PricingComparison,
+    UpgradePrompt,
+  } from '@lostgradient/cinder';
 
   const statuses = ['active', 'ending', 'payment-problem', 'processing', 'ended'] as const;
   const formAction = { action: '/checkout', fields: { plan: 'pro' } };
@@ -43,6 +49,11 @@
       callToAction: { label, formAction },
     },
   ];
+  const labelled = (label: string) =>
+    tiers('Team', label).map((tier) => ({
+      ...tier,
+      callToAction: { ...tier.callToAction, label },
+    }));
   const offer = {
     title: 'Exports are a Pro feature',
     reason: 'Download every record as a spreadsheet, on a schedule or whenever you like.',
@@ -100,6 +111,83 @@
       ]}
       {groups}
     />
+  </section>
+
+  <section data-state="summary-pending">
+    <h2 class="cinder-sr-only">Plan being managed</h2>
+    <PlanSummary plan={{ ...plan, status: 'active' }} manageAction={{ action: '/billing' }} />
+  </section>
+
+  <section data-state="prompt-pending">
+    <h2 class="cinder-sr-only">Prompt being sent</h2>
+    <UpgradePrompt {...offer} {formAction} />
+  </section>
+
+  <section data-state="card-grid">
+    <h2 class="cinder-sr-only">Three cards in a grid</h2>
+    <Grid minItemWidth="16rem">
+      <PricingCard
+        name="Starter"
+        price="Free"
+        features={['Three projects', '1 GB storage']}
+        callToActionLabel="Start free"
+        href="#starter"
+      />
+      <PricingCard
+        name="Pro"
+        price="$29 / month"
+        features={['Unlimited projects', '50 GB storage', 'Email support']}
+        callToActionLabel="Choose Pro"
+        {formAction}
+        featured
+      />
+      <PricingCard
+        name="Team"
+        price="$99 / month"
+        features={['Everything in Pro', 'Audit log']}
+        callToActionLabel="Current plan"
+        selected
+      />
+    </Grid>
+  </section>
+
+  <section data-state="comparison-uneven">
+    <h2 class="cinder-sr-only">Comparison with a wrapped name and a plan without an action</h2>
+    <PricingComparison
+      caption="Plans of uneven length"
+      tiers={[...tiers(long, 'Choose Team'), { id: 'custom', name: 'Custom', price: 'Contact us' }]}
+      {groups}
+    />
+  </section>
+
+  <section data-state="long-labels">
+    <h2 class="cinder-sr-only">Unbroken button labels</h2>
+    <PricingCard
+      name="Pro"
+      price="$29 / month"
+      features={['Unlimited projects']}
+      callToActionLabel={unbroken}
+      {formAction}
+    />
+    <PricingCard
+      name="Pro"
+      price="$29 / month"
+      features={['Unlimited projects']}
+      callToActionLabel={unbroken}
+      href="#pricing"
+    />
+    <PricingComparison caption="Plans with unbroken labels" tiers={labelled(unbroken)} {groups} />
+    <PlanSummary
+      plan={{ ...plan, status: 'active' }}
+      manageAction={{ action: '/billing' }}
+      manageLabel={unbroken}
+    />
+    <PlanSummary emptyCallToAction={{ label: unbroken, href: '#pricing' }} />
+    <PlanSummary emptyCallToAction={{ label: unbroken, formAction }} />
+    <UpgradePrompt {...offer} callToActionLabel={unbroken} href="#pricing" />
+    <UpgradePrompt {...offer} callToActionLabel={unbroken} {formAction} />
+    <UpgradePrompt {...offer} layout="row" callToActionLabel={unbroken} href="#pricing" />
+    <UpgradePrompt {...offer} layout="row" callToActionLabel={unbroken} {formAction} />
   </section>
 
   {#each statuses as status (status)}

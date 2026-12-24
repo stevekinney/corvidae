@@ -76,7 +76,7 @@ export type PlanSummaryProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'c
   emptyTitle?: string;
   /**
    * The empty state's text.
-   * @default "You are not on a plan."
+   * @default "Your plan, its price and its renewal date will show here."
    */
   emptyDescription?: string;
   /** The empty state's call to action. Without it the empty state has none. */
@@ -118,7 +118,7 @@ export interface PlanSummarySchemaProps {
   emptyTitle?: string;
   /**
    * The empty state's text.
-   * @default "You are not on a plan."
+   * @default "Your plan, its price and its renewal date will show here."
    */
   emptyDescription?: string;
   /** The empty state's call to action. Without it the empty state has none. */

@@ -125,6 +125,7 @@
 
   // Whether any plan is featured, so every table header reserves the badge row.
   const hasFeatured = $derived(renderableTiers.some((tier) => tier.featured));
+  const hasAction = $derived(renderableTiers.some((tier) => tier.callToAction !== undefined));
 </script>
 
 {#snippet featuredBadge(tier: PricingComparisonTier)}
@@ -142,6 +143,19 @@
     <!-- An invisible copy of the badge, so every plan's name, price and button share a baseline. -->
     <span aria-hidden="true" class="cinder-pricing-comparison__badge-spacer"
       ><Badge variant="accent" size="sm">{' '}</Badge></span
+    >
+  {/if}
+{/snippet}
+
+{#snippet headerAction(tier: PricingComparisonTier)}
+  {#if tier.callToAction}
+    {@render tierAction(tier)}
+  {:else if hasAction}
+    <!-- An invisible copy of a button's box, so a plan without an action keeps its price on the
+         others' line. -->
+    <span aria-hidden="true" class="cinder-pricing-comparison__action-spacer"
+      ><span class="cinder-button button-size-medium" data-cinder-hit-target="44">&nbsp;</span
+      ></span
     >
   {/if}
 {/snippet}
@@ -214,7 +228,7 @@
                   <span class="cinder-pricing-comparison__tier-description">{tier.description}</span
                   >
                 {/if}
-                {@render tierAction(tier)}
+                {@render headerAction(tier)}
               </div>
             </th>
           {/each}

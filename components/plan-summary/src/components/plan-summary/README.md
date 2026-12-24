@@ -23,7 +23,9 @@ Shows a person's current plan: its name and price, where it stands, what it incl
 />
 ```
 
-`status` is `active`, `ending`, `payment-problem`, `processing` or `ended`. Each has its own badge word and sentence, in a status region. The `active`, `ending` and `payment-problem` sentences say when the plan renews or ends from `date`, which is text the application formatted, as is `price`.
+`status` is `active`, `ending`, `payment-problem`, `processing` or `ended`. Each has its own badge word and sentence, in a status region. The `active`, `ending`, `payment-problem` and `ended` sentences say when the plan renews, ends or ended from `date`, which is text the application formatted, as is `price`. A period written in `price`, such as "/ month", is set small and muted beside the amount.
+
+An `ended` plan lists nothing as included and draws its price muted, so it does not read as a current plan. A `payment-problem` plan asks the person to update their payment method, and its manage button is primary.
 
 `manageAction` is a `FormAction`: the button sends a `POST` of its `fields` to its `action`, hydrated or not. Once hydrated, a second press while the form is being sent does nothing.
 
@@ -42,7 +44,7 @@ Every visible string can be replaced: `statusLabels` for the badge words, `statu
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-plan-summary`. |
-| `emptyDescription` | `string` | no | `"You are not on a plan."` | The empty state's text. |
+| `emptyDescription` | `string` | no | `"Your plan, its price and its renewal date will show here."` | The empty state's text. |
 | `emptyTitle` | `string` | no | `"No plan"` | The empty state's title. |
 | `featuresLabel` | `string` | no | `"Included"` | The label above the features. |
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The level of the plan name's heading, and of the empty state's title. |

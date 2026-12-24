@@ -25,6 +25,18 @@
     line-height: var(--cinder-leading-snug);
   }
 
+  .cinder-plan-summary__period {
+    margin-inline-start: var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+  }
+
+  /* An ended plan's price is history, so it does not read as what the reader pays. */
+  .cinder-plan-summary[data-cinder-status='ended'] .cinder-plan-summary__price {
+    color: var(--cinder-text-muted);
+  }
+
   .cinder-plan-summary__status {
     display: flex;
     flex-wrap: wrap;
@@ -69,26 +81,14 @@
   }
 
   .cinder-plan-summary__mark :where(svg) {
-    inline-size: var(--cinder-space-4);
-    block-size: var(--cinder-space-4);
+    inline-size: var(--cinder-space-5);
+    block-size: var(--cinder-space-5);
     /* Centred on the first line of the feature. */
-    margin-block-start: calc((1lh - var(--cinder-space-4)) / 2);
-  }
-
-  .cinder-plan-summary__actions {
-    display: flex;
-    justify-content: flex-end;
+    margin-block-start: calc((1lh - var(--cinder-space-5)) / 2);
   }
 
   .cinder-plan-summary form {
     min-inline-size: 0;
     max-inline-size: 100%;
-  }
-
-  .cinder-plan-summary form .cinder-button {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    white-space: normal;
-    text-align: center;
   }
 }

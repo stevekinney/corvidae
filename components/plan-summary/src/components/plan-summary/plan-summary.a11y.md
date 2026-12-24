@@ -32,4 +32,4 @@ It takes no focus and moves none. A button that is sending its form stays focusa
 
 ### Assistive-technology announcements
 
-With a plan, the card is a group named by the plan's name, which is a heading at `headingLevel`. The status badge and its sentence are in a `status` region that stays mounted while there is a plan, so a change of status is announced. The features are a list named by its label, and their check marks are hidden. While a form is sent its button carries `aria-busy` and a status region reads `loadingStatus`. With no plan it is an empty state with a heading, and its action only when one was passed.
+With a plan, the card is a group named by the plan's name, which is a heading at `headingLevel`. The status badge and its sentence are in a `status` region that stays mounted while there is a plan, so a change of status is announced. The features are a list named by its label, and their check marks are hidden; an ended plan has no such list. While a form is sent its button carries `aria-busy` and a status region reads `loadingStatus`. With no plan it is an empty state with a heading, and its action only when one was passed.

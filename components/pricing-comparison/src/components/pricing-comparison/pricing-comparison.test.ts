@@ -379,10 +379,32 @@ describe('PricingComparison layout rules', () => {
     expect(css).not.toMatch(/padding-inline-start:\s*calc\(var\(--cinder-space-5\)/);
   });
 
-  test('a stacked plan action spans its card at a touch-sized height', () => {
+  test('a stacked plan action spans a narrow card and takes its own width on a wide one', () => {
+    expect(css).toMatch(/__tier-header\s*>\s*:is\(a, button\)\s*\{[^}]*justify-self:\s*stretch/);
     expect(css).toMatch(
-      /__tier-header\s*>\s*:is\(a, button\)\s*\{[^}]*justify-self:\s*stretch[^}]*min-block-size:\s*var\(--cinder-touch-target-min\)/s,
+      /__tier\s*\{[^}]*container:\s*cinder-pricing-comparison-tier \/ inline-size/,
     );
+    expect(css).toMatch(/@container cinder-pricing-comparison-tier \(width >= 30rem\)/);
+  });
+
+  test('no rule makes one kind of action taller than the other', () => {
+    expect(css).not.toContain('--cinder-touch-target-min');
+  });
+
+  test('the table header cells align to their end edge, so the actions share a row', () => {
+    expect(css).toMatch(/thead th\s*\{[^}]*vertical-align:\s*bottom/);
+  });
+
+  test('a plan without an action keeps its place in the header row', () => {
+    const tiers = PROPS.tiers.map((tier, index) => {
+      if (index > 0) return tier;
+      const { callToAction: _callToAction, ...rest } = tier;
+      return rest;
+    });
+    const { container } = render(PricingComparison, { ...PROPS, tiers });
+    expect(
+      container.querySelectorAll('thead .cinder-pricing-comparison__action-spacer'),
+    ).toHaveLength(2);
   });
 });
 

@@ -3,9 +3,12 @@
 </script>
 
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { createFormSubmission } from '@lostgradient/foundation/utilities/form-submission.svelte.ts';
+  import { splitPrice } from '@lostgradient/foundation/utilities/split-price.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import type { PricingCardProps } from './pricing-card.types.ts';
@@ -16,6 +19,7 @@
     price,
     period,
     description,
+    headingLevel = 3,
     features,
     callToActionLabel,
     onPlanSelect,
@@ -59,16 +63,12 @@
     return result;
   });
 
-  // A price written with its period ('$9/mo') is split into the amount and the period, so every
-  // card in a row sets its unit in the same small muted type whichever way its price was written.
-  const pricePeriodPattern = /^([^/]+?)\s*(\/\s*[^/]{1,12})$/;
-  const priceParts = $derived.by(() => {
-    if (period) return { amount: price, unit: period };
-    const match = pricePeriodPattern.exec(price.trim());
-    return match
-      ? { amount: match[1] ?? price, unit: match[2]?.replace(/^\/\s+/, '/') ?? '' }
-      : { amount: price, unit: '' };
-  });
+  const priceParts = $derived(splitPrice(price, period));
+
+  // Only 2 to 6 are typed; an untyped caller's other value falls back to 3, never <h0> or <h9>.
+  const level = $derived(
+    Number.isInteger(headingLevel) && headingLevel >= 2 && headingLevel <= 6 ? headingLevel : 3,
+  );
 
   // The recommended tier's action is the strongest on the card, unless this is the visitor's own
   // plan: a "Current plan" action has nothing left to push, and the Selected flag, the accent
@@ -103,7 +103,7 @@
 >
   <div class="cinder-pricing-card__header">
     <div class="cinder-pricing-card__heading-row">
-      <h3 class="cinder-pricing-card__name">{name}</h3>
+      <svelte:element this={`h${level}`} class="cinder-pricing-card__name">{name}</svelte:element>
       <!-- A visible, non-color cue for the selected plan: the accent border and
            CTA tint alone would not be perceivable to a colour-blind sighted
            user (WCAG 1.4.1), so the selected state also carries explicit text. -->
@@ -113,7 +113,12 @@
         >
       {/if}
       {#if selected}
-        <span class="cinder-pricing-card__selected-flag">{selectedLabel}</span>
+        <Badge
+          variant="accent"
+          appearance="outlined"
+          size="sm"
+          class="cinder-pricing-card__selected-flag">{selectedLabel}</Badge
+        >
       {/if}
     </div>
     {#if description}
@@ -129,7 +134,10 @@
   <div class="cinder-pricing-card__body">
     <ul class="cinder-pricing-card__features">
       {#each renderableFeatures as feature (feature)}
-        <li class="cinder-pricing-card__feature">{feature}</li>
+        <li class="cinder-pricing-card__feature">
+          <span class="cinder-pricing-card__mark" aria-hidden="true"><Check /></span>
+          <span>{feature}</span>
+        </li>
       {/each}
     </ul>
 

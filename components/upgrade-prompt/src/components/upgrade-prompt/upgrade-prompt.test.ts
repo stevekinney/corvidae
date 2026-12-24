@@ -30,7 +30,9 @@ describe.each(['block', 'row'] as const)('UpgradePrompt %s layout', (layout) => 
     expect(screen.getByRole('heading', { level: 2, name: BASE.title })).toBeDefined();
     expect(screen.getByText(BASE.reason)).toBeDefined();
     expect(screen.getByText('Pro')).toBeDefined();
-    expect(screen.getByText(BASE.price)).toBeDefined();
+    const price = container.querySelector('.cinder-upgrade-prompt__price')!;
+    expect(price.textContent).toBe('$29/month');
+    expect(price.querySelector('.cinder-upgrade-prompt__period')?.textContent).toBe('/month');
     expect(
       container.querySelector('.cinder-upgrade-prompt')?.getAttribute('data-cinder-layout'),
     ).toBe(layout);
@@ -57,6 +59,14 @@ describe.each(['block', 'row'] as const)('UpgradePrompt %s layout', (layout) => 
     expect(submit()).toBe(false);
     expect(submit()).toBe(true);
   });
+});
+
+test('the block puts its action in the card footer, and the row does not use a card', () => {
+  const block = render(UpgradePrompt, { ...BASE, formAction: FORM });
+  expect(block.container.querySelector('.cinder-card__footer form')).not.toBeNull();
+  cleanup();
+  const row = render(UpgradePrompt, { ...BASE, layout: 'row', formAction: FORM });
+  expect(row.container.querySelector('.cinder-upgrade-prompt__action form')).not.toBeNull();
 });
 
 test('replaces every default string through props', async () => {

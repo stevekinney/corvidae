@@ -27,9 +27,11 @@ const plan = (status: 'active' | 'ending' | 'payment-problem' | 'processing' | '
 
 describe('PlanSummary with a plan', () => {
   test('shows the name as a heading, the price and each feature once', () => {
-    render(PlanSummary, { plan: plan('active'), headingLevel: 2 });
+    const { container } = render(PlanSummary, { plan: plan('active'), headingLevel: 2 });
     expect(screen.getByRole('heading', { level: 2, name: 'Team' })).toBeDefined();
-    expect(screen.getByText('$29 / month')).toBeDefined();
+    const price = container.querySelector('.cinder-plan-summary__price')!;
+    expect(price.textContent).toBe('$29/month');
+    expect(price.querySelector('.cinder-plan-summary__period')?.textContent).toBe('/month');
     expect(screen.getAllByRole('listitem').map((item) => item.textContent?.trim())).toEqual([
       'Ten seats',
       'Audit log',
@@ -42,10 +44,10 @@ describe('PlanSummary with a plan', () => {
     [
       'payment-problem',
       'Payment problem',
-      'Your last payment did not go through. Renews on 3 March 2027.',
+      'Your last payment did not go through. Update your payment method to keep your plan. Renews on 3 March 2027.',
     ],
     ['processing', 'Processing', 'We are confirming your payment.'],
-    ['ended', 'Ended', 'Your plan has ended.'],
+    ['ended', 'Ended', 'Ended on 3 March 2027.'],
   ] as const)('names the %s status in text, in a status region', (status, word, sentence) => {
     render(PlanSummary, { plan: plan(status) });
     const region = screen.getByRole('status');
@@ -58,6 +60,47 @@ describe('PlanSummary with a plan', () => {
     render(PlanSummary, { plan: undated });
     expect(screen.getByRole('status').textContent).not.toContain('Renews');
     expect(screen.getByRole('status').textContent).toContain('Your plan is current.');
+  });
+
+  test.each([
+    [
+      'payment-problem',
+      'Your last payment did not go through. Update your payment method to keep your plan.',
+    ],
+    ['ended', 'Your plan has ended.'],
+  ] as const)('says the undated %s sentence', (status, sentence) => {
+    const { date: _date, ...undated } = plan(status);
+    render(PlanSummary, { plan: undated });
+    expect(screen.getByRole('status').textContent).toContain(sentence);
+    expect(screen.getByRole('status').textContent).not.toContain(' on ');
+  });
+
+  test('lists nothing as included once the plan has ended', () => {
+    const { container } = render(PlanSummary, { plan: plan('ended') });
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(container.textContent).not.toContain('Included');
+    expect(container.querySelector('[data-cinder-status="ended"]')).not.toBeNull();
+  });
+
+  test.each([
+    ['payment-problem', 'primary'],
+    ['active', 'secondary'],
+  ] as const)('draws the manage button of a %s plan as %s', (status, variant) => {
+    render(PlanSummary, { plan: plan(status), manageAction: { action: '/billing' } });
+    expect(screen.getByRole('button', { name: 'Manage plan' }).className).toContain(
+      `button-variant-${variant}`,
+    );
+  });
+
+  test('puts the manage button in the card footer', () => {
+    const { container } = render(PlanSummary, {
+      plan: plan('active'),
+      manageAction: { action: '/billing' },
+    });
+    expect(container.querySelector('.cinder-card__footer form')).not.toBeNull();
+    cleanup();
+    const without = render(PlanSummary, { plan: plan('active') });
+    expect(without.container.querySelector('.cinder-card__footer')).toBeNull();
   });
 
   test('draws the manage button in a form that posts, only when there is a manageAction', () => {
@@ -97,6 +140,9 @@ describe('PlanSummary with no plan', () => {
   test('is an empty state with no call to action unless one is passed', () => {
     const { container } = render(PlanSummary, {});
     expect(screen.getByRole('heading', { name: 'No plan' })).toBeDefined();
+    expect(
+      screen.getByText('Your plan, its price and its renewal date will show here.'),
+    ).toBeDefined();
     expect(container.querySelector('a, button, form')).toBeNull();
   });
 
@@ -139,6 +185,9 @@ describe('PlanSummary copy', () => {
     'Included',
     'No plan',
     'not on a plan',
+    'will show here',
+    'Ended on',
+    'Update your payment',
     'Submitting',
   ];
   const COPY = {

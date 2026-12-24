@@ -1,3 +1,4 @@
+import type { CardHeadingLevel } from '@lostgradient/card/components/card/card.types.ts';
 import type {
   DataAttributes,
   PadUnion,
@@ -84,6 +85,11 @@ export type PricingCardProps = SharedHtmlAttributes &
     /** One line under the plan name that says who the plan is for. */
     description?: string;
     /**
+     * The level of the plan name's heading.
+     * @default 3
+     */
+    headingLevel?: CardHeadingLevel;
+    /**
      * Marks the tier the page recommends: an accent border and ring, a primary call to action,
      * and a badge in the header. It is independent of `selected`, which marks the visitor's
      * current plan.
@@ -139,6 +145,11 @@ export interface PricingCardSchemaProps {
   period?: string;
   /** One line under the plan name that says who the plan is for. */
   description?: string;
+  /**
+   * The level of the plan name's heading.
+   * @default 3
+   */
+  headingLevel?: CardHeadingLevel;
   /**
    * Marks the tier the page recommends: an accent border and ring, a primary call to action, and
    * a badge in the header. Independent of `selected`, which marks the visitor's current plan.

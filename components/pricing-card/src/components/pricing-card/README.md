@@ -52,7 +52,7 @@ Pass `href` (plus optional `target`/`rel`) to render the CTA as a link instead o
 
 Add `description` for one line under the plan name and `period` (such as `"/month"`) for the billing period beside the price in smaller, muted text. `price` stays verbatim, so a price that already carries its period, such as `"$9/mo"`, renders as it always did.
 
-Set `featured` on the tier the page recommends. It draws an accent border and ring, makes the call to action a primary button (a card that is also `selected` keeps a secondary one, since "Current plan" has nothing left to push), and shows a badge in the header whose text comes from `featuredLabel` (default "Most popular"). `featured` and `selected` are different statements: `selected` says "this is your current plan" and sets `aria-current` and a "Selected" flag; `featured` says "we recommend this one" and sets neither, so a card can be both. For a full section, put three cards in a `Grid` under a display `Section`, as the pricing-section example does.
+Set `featured` on the tier the page recommends. It draws an accent border and ring, makes the call to action a primary button (a card that is also `selected` keeps a secondary one, since "Current plan" has nothing left to push), and shows a badge in the header whose text comes from `featuredLabel` (default "Most popular"). `featured` and `selected` are different statements: `selected` says "this is your current plan" and sets `aria-current` and a "Selected" badge; `featured` says "we recommend this one" and sets neither, so a card can be both. For a full section, put three cards in a `Grid` under a display `Section`, as the pricing-section example does.
 
 ## Guidance
 
@@ -79,6 +79,7 @@ Set `featured` on the tier the page recommends. It draws an accent border and ri
 | `featured` | `boolean` | no | `false` | Marks the tier the page recommends: an accent border and ring, a primary call to action, and a badge in the header. Independent of `selected`, which marks the visitor's current plan. |
 | `featuredLabel` | `string` | no | `"Most popular"` | The text of the badge a `featured` card shows in its header. |
 | `features` | `string`[] | yes | — | Feature strings to display in the bulleted list. |
+| `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The level of the plan name's heading. |
 | `href` | `string` | no | — | When set, the CTA renders as an anchor (`<a href>`) instead of a `<button>`. The outer card structure stays a fixed `<div>` — only the inner CTA element swaps. |
 | `loadingStatus` | `string` | no | `"Submitting…"` | Announced while a `formAction` form is being sent. |
 | `name` | `string` | yes | — | Plan name displayed as the card heading. |

@@ -26,7 +26,12 @@ const STATES = [
   'summary-none',
   'summary-none-link',
   'summary-none-form',
+  'summary-pending',
+  'prompt-pending',
+  'card-grid',
+  'comparison-uneven',
   'long-names',
+  'long-labels',
   'prompt-block-link',
   'prompt-block-form',
   'prompt-row-link',
@@ -38,16 +43,81 @@ const STATES = [
  * no content, so the browser stays on the page and no `pageshow` follows. Raw mouse input, which
  * does not wait for a navigation as a locator's click does.
  */
-async function pressAndKeepPending(page: Page, state: string, name: string): Promise<void> {
+async function pressAndKeepPending(
+  page: Page,
+  state: string,
+  name: string,
+  path = '/checkout',
+): Promise<void> {
   const button = page.locator(`[data-state="${state}"]`).getByRole('button', { name });
   await button.scrollIntoViewIfNeeded();
   const box = await button.boundingBox();
   if (box === null) throw new Error(`${name} is not drawn`);
   await Promise.all([
-    page.waitForResponse(new URL('/checkout', FIXTURE_ORIGIN).href),
+    page.waitForResponse(new URL(path, FIXTURE_ORIGIN).href),
     page.mouse.click(box.x + box.width / 2, box.y + box.height / 2),
   ]);
   await expect(button).toHaveAttribute('aria-busy', 'true');
+}
+
+/** Where each visible element of a selector is drawn, in page order. */
+async function boxes(page: Page, selector: string) {
+  const found = await page.locator(selector).all();
+  return Promise.all(
+    found.map(async (element) => {
+      const box = await element.boundingBox();
+      if (box === null) throw new Error(`${selector} is not drawn`);
+      return box;
+    }),
+  );
+}
+
+/** How far apart the values are, in pixels. */
+const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+
+/**
+ * The geometry a stylesheet cannot be read for: a plan's link and its form button are one height,
+ * the table's prices and actions share a row each, and a stacked action spans a narrow card only.
+ */
+async function expectAlignedPlans(page: Page, width: number): Promise<void> {
+  const actions = await boxes(page, '[data-state="comparison-form"] .cinder-button:visible');
+  expect(actions).toHaveLength(2);
+  expect(spread(actions.map((box) => box.height))).toBeLessThanOrEqual(0.5);
+
+  // A long label wraps inside its own column, never under the next one.
+  const escaped = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-state="long-labels"] thead .cinder-button')]
+      .filter((button) => {
+        const box = button.getBoundingClientRect();
+        const cell = button.closest('th')!.getBoundingClientRect();
+        return box.width > 0 && (box.left < cell.left - 0.5 || box.right > cell.right + 0.5);
+      })
+      .map((button) => button.textContent?.trim()),
+  );
+  expect(escaped).toEqual([]);
+
+  const uneven = '[data-state="comparison-uneven"]';
+  if (width === 1280) {
+    const prices = await boxes(page, `${uneven} thead .cinder-pricing-comparison__price`);
+    expect(prices).toHaveLength(3);
+    expect(spread(prices.map((box) => box.y))).toBeLessThanOrEqual(0.5);
+    const rows = await boxes(page, `${uneven} thead .cinder-button`);
+    expect(rows).toHaveLength(3);
+    expect(spread(rows.map((box) => box.y))).toBeLessThanOrEqual(0.5);
+    return;
+  }
+
+  const headers = await boxes(page, `${uneven} .cinder-pricing-comparison__tier-header:visible`);
+  const stacked = await boxes(
+    page,
+    `${uneven} .cinder-pricing-comparison__tier .cinder-button:visible`,
+  );
+  expect(stacked).toHaveLength(2);
+  for (const [index, box] of stacked.entries()) {
+    const card = headers[index]!.width;
+    if (width === 320) expect(Math.abs(box.width - card)).toBeLessThanOrEqual(0.5);
+    else expect(box.width).toBeLessThan(card / 2);
+  }
 }
 
 /** Elements that leave the viewport sideways or hide part of their own text. */
@@ -94,6 +164,11 @@ for (const theme of THEMES) {
       );
       await pressAndKeepPending(page, 'card-pending', 'Choose Pro');
       await pressAndKeepPending(page, 'comparison-pending', 'Choose Team');
+      await page.route(new URL('/billing', FIXTURE_ORIGIN).href, (route) =>
+        route.fulfill({ status: 204 }),
+      );
+      await pressAndKeepPending(page, 'summary-pending', 'Manage plan', '/billing');
+      await pressAndKeepPending(page, 'prompt-pending', 'Upgrade');
       const other = page
         .locator('[data-state="comparison-pending"]')
         .getByRole('button', { name: 'Choose Business' });
@@ -110,6 +185,7 @@ for (const theme of THEMES) {
       }
 
       expect(await clipped(page)).toEqual([]);
+      await expectAlignedPlans(page, width);
 
       const buckets = await runAxe(page, {
         slug: 'pricing-states',
