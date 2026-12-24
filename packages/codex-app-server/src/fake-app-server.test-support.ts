@@ -63,7 +63,8 @@ export class FakeAppServer {
   #nextThread = 1;
   #nextTurn = 1;
   #nextServerRequest = 1000;
-  #active: ActiveTurn | undefined;
+  /** The running turn of each thread: as in Codex, a turn on one thread leaves the others running. */
+  readonly #active = new Map<string, ActiveTurn>();
   #held: Message[] = [];
 
   constructor(input: Readable, output: Writable, options: FakeAppServerOptions = {}) {
@@ -263,6 +264,7 @@ export class FakeAppServer {
   }
 
   #session(threadId: string, forkedFromId: string | null): Message {
+    const running = this.#active.get(threadId);
     return {
       thread: {
         id: threadId,
@@ -270,10 +272,7 @@ export class FakeAppServer {
         preview: '',
         cwd: '/fake',
         cliVersion: 'fake',
-        turns:
-          this.#active?.threadId === threadId
-            ? [this.#turn(this.#active.turnId, 'inProgress')]
-            : [],
+        turns: running === undefined ? [] : [this.#turn(running.turnId, 'inProgress')],
       },
       model: 'fake-model',
       modelProvider: 'fake',
@@ -318,7 +317,7 @@ export class FakeAppServer {
   }
 
   #complete(turn: ActiveTurn, status: string): void {
-    this.#active = undefined;
+    this.#active.delete(turn.threadId);
     this.#notify('turn/completed', {
       threadId: turn.threadId,
       turn: this.#turn(turn.turnId, status),
@@ -342,7 +341,7 @@ export class FakeAppServer {
         item: { type: 'agentMessage', id: 'early-item', text: '' },
       });
     }
-    this.#active = turn;
+    this.#active.set(threadId, turn);
     this.#marker('rollouts', threadId);
     const response = { id, result: { turn: this.#turn(turn.turnId, 'inProgress') } };
     if (text === 'batched') this.#held.push(response);
@@ -355,7 +354,7 @@ export class FakeAppServer {
         threadId,
         turnId: turn.turnId,
       });
-      this.#active = undefined;
+      this.#active.delete(threadId);
       this.#notify('turn/completed', {
         threadId,
         turn: this.#turn(turn.turnId, 'failed', this.#unauthorized()),
@@ -380,7 +379,7 @@ export class FakeAppServer {
       };
       this.#notify('item/started', { threadId, turnId: turn.turnId, item });
       if (!failed) await (this.#options.waitForCommand?.() ?? delay(3_000));
-      if (this.#active !== turn) return;
+      if (this.#active.get(threadId) !== turn) return;
       this.#notify('item/completed', {
         threadId,
         turnId: turn.turnId,
@@ -520,7 +519,7 @@ export class FakeAppServer {
   }
 
   #steer(id: number, params: Message): void {
-    const turn = this.#active;
+    const turn = this.#active.get(String(params['threadId']));
     if (turn === undefined || turn.turnId !== params['expectedTurnId']) {
       this.send({ id, error: { code: -32600, message: 'No matching active turn' } });
       return;
@@ -537,7 +536,7 @@ export class FakeAppServer {
   }
 
   #interrupt(id: number, params: Message): void {
-    const turn = this.#active;
+    const turn = this.#active.get(String(params['threadId']));
     this.#reply(id, {});
     if (turn !== undefined && turn.turnId === params['turnId']) this.#complete(turn, 'interrupted');
   }
