@@ -200,14 +200,16 @@
           <div class="cinder-gantt-chart__ticks" aria-hidden="true">
             {#each model.ticks as tick, index (tick.value)}
               {@const last = model.ticks.length - 1}
-              <!-- A narrow chart keeps the ends, and the middle tick when there is one. -->
+              <!-- A narrow chart keeps the ends, and the middle tick when there is one. The label
+                   is isolated so a right-to-left page does not write "2 min" as "min 2". -->
               <span
                 class="cinder-gantt-chart__tick"
                 data-cinder-edge={index === 0 ? 'start' : index === last ? 'end' : undefined}
                 data-cinder-minor={index !== 0 && index !== last && index * 2 !== last
                   ? ''
                   : undefined}
-                style:--_cinder-gantt-start="{tick.position}%"><span>{tick.label}</span></span
+                style:--_cinder-gantt-start="{tick.position}%"
+                ><span><bdi>{tick.label}</bdi></span></span
               >
             {/each}
           </div>

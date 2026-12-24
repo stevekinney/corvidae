@@ -103,6 +103,13 @@ describe('GanttChart', () => {
     expect(second!.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  test('isolates each tick label from the direction of the page', () => {
+    const { container } = render(GanttChart, base);
+    const labels = all(container, '.cinder-gantt-chart__tick > span');
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(label.firstElementChild?.tagName).toBe('BDI');
+  });
+
   test('labels the time axis in the given zone', () => {
     const { container } = render(GanttChart, {
       label: 'Window',
