@@ -409,13 +409,18 @@ describe('the unchanged envelope, applied, evaluates like the original', () => {
 export type { ThemeEnvelope };
 
 describe('quotes a phone keyboard curled', () => {
-  test('are straightened only when the text does not parse as typed', async () => {
+  test('are straightened to read the theme, and the text supplied is kept', async () => {
     const curled = '{ “brand”: { “$type”: “color”, “$value”: “#ff0080” } }';
     const straight = curled.replace(/[“”]/g, '"');
     const fromCurled = await run(curled);
     const fromStraight = await run(straight);
     expect(fromCurled.outcome).toBe(fromStraight.outcome);
-    expect(fromCurled.source).toMatchObject({ text: straight });
+    expect(fromCurled.candidate).toEqual(fromStraight.candidate);
+    expect(fromCurled.source).toMatchObject({ text: curled });
+    // Refused after the repair, it still downloads as it was supplied.
+    const refused = await run('[ “not a theme” ]');
+    expect(refused.outcome).toBe('invalid');
+    expect(refused.source).toMatchObject({ text: '[ “not a theme” ]' });
     const quoted = '{ "note": "say “hello”" }';
     const fromQuoted = await run(quoted);
     expect(fromQuoted.source).toMatchObject({ text: quoted });

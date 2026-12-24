@@ -322,7 +322,8 @@ export async function preflightImport(
     // the text does not parse as it is, so curly quotes inside a value are never rewritten.
     const straightened = text.replace(/[\u201C-\u201F]/g, '"');
     if (straightened !== text && parses(straightened)) {
-      return preflightImport(straightened, filename, current);
+      // "Download unchanged" gives back what the person supplied, so the result keeps that text.
+      return { ...(await preflightImport(straightened, filename, current)), source };
     }
     const json5 = recognizeJson5(text);
     if (json5 !== null) return unsupported(source, json5);
