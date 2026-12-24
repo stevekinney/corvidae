@@ -1,9 +1,9 @@
 {
   "issue": "COR-3566",
   "branch": "steve/cor-3566-cinder-pricing-forms",
-  "checkedAt": "ab45bb0bbaf3a8d21eb58085ed679f15df43dfef",
+  "checkedAt": "cd1a72fedaa1c4c6b1ba4fa32fb3bded4902cb6d",
   "briefVersion": "2a89dfc62108",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -28,12 +28,12 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "plan-summary.test.ts, 24 pass"
+      "evidence": "plan-summary.test.ts, 26 pass"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "upgrade-prompt.test.ts, 8 pass"
+      "evidence": "upgrade-prompt.test.ts, 10 pass"
     },
     {
       "id": "AC7",
@@ -47,8 +47,8 @@
     },
     {
       "id": "AC9",
-      "status": "not-met",
-      "evidence": "150 captures; overflow, clipping, alignment and pending-label checks pass; both reviewers accepted the previous round and the confirmation of this head is pending"
+      "status": "met-on-branch",
+      "evidence": "captures from pricing-states.playwright.ts at 320, 768 and 1280 in light and dark, overflow and clipping checks pass; design review verdict \"approve with notes\", no open finding, 2026-12-24"
     },
     {
       "id": "AC10",
