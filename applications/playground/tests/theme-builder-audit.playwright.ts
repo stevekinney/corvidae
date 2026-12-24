@@ -363,8 +363,9 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
   await openAdvanced(page);
   const disclosures = ['Colors that follow this one', 'Where this value comes from'];
   for (const name of disclosures) {
-    const toggle = page.getByRole('button', { name, exact: true });
-    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+    const toggle = page.locator('summary').filter({ hasText: name });
+    const open = await toggle.locator('..').evaluate((details) => details.hasAttribute('open'));
+    if (!open) await toggle.click();
   }
   await expect(page.getByTestId('source-revision')).toBeVisible();
   // A long token path may wrap. The action for each path still belongs in one column.
@@ -411,9 +412,9 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
   await expect(page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ })).toBeHidden();
   await resizeAndSettle(page, DESKTOP);
   for (const name of ['Advanced', ...disclosures]) {
-    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true',
+    await expect(page.locator('summary').filter({ hasText: name }).locator('..')).toHaveJSProperty(
+      'open',
+      true,
     );
   }
 });
