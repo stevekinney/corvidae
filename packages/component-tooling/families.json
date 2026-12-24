@@ -4,7 +4,7 @@
     "packages": 216,
     "multiComponentFamilies": 25,
     "singleComponentFamilies": 188,
-    "layerSizes": [2, 80, 28, 16, 49, 20, 9, 7, 4, 1]
+    "layerSizes": [2, 78, 28, 16, 50, 21, 9, 7, 4, 1]
   },
   "layers": [
     ["foundation", "tokens"],
@@ -56,7 +56,6 @@
       "pagination",
       "permission-matrix",
       "pin-input",
-      "plan-summary",
       "portal",
       "progress",
       "qr-code",
@@ -85,7 +84,6 @@
       "toolbar",
       "transfer-list",
       "tree",
-      "upgrade-prompt",
       "virtual-list",
       "visually-hidden",
       "week-schedule"
@@ -187,6 +185,7 @@
       "side-navigation",
       "sortable-list",
       "source-diff-viewer",
+      "upgrade-prompt",
       "zoom-pan-viewer"
     ],
     [
@@ -204,6 +203,7 @@
       "menu-bar",
       "page-header",
       "phone-input",
+      "plan-summary",
       "restart-state",
       "run-step-timeline",
       "schema-view",
@@ -568,6 +568,9 @@
         "src/highlighters/shiki/index.ts",
         "src/highlighters/shiki/shiki.test.ts",
         "src/highlighters/shiki/strip-root-pre-tab-index.ts",
+        "src/test/fixtures/code-block-server-calls-fixture.svelte",
+        "src/test/fixtures/code-block-ssr-fixture.svelte",
+        "src/test/fixtures/code-block-wrap-layouts-fixture.svelte",
         "src/test/fixtures/code-highlighter-context-fixture.svelte"
       ]
     },
@@ -831,6 +834,7 @@
         "person-card",
         "phone-input",
         "pin-input",
+        "plan-summary",
         "policy-lock",
         "popover",
         "portal",
@@ -901,6 +905,7 @@
         "tooltip",
         "transfer-list",
         "tree",
+        "upgrade-prompt",
         "video-thumbnail",
         "virtual-list",
         "visually-hidden",
@@ -1507,6 +1512,7 @@
         "src/utilities/form-action.ts",
         "src/utilities/form-dirty-guard.test.ts",
         "src/utilities/form-dirty-guard.ts",
+        "src/utilities/form-submission.svelte.test.ts",
         "src/utilities/form-submission.svelte.ts",
         "src/utilities/format-bytes.test.ts",
         "src/utilities/format-bytes.ts",
@@ -2020,9 +2026,9 @@
     },
     "plan-summary": {
       "kind": "family",
-      "layer": 1,
+      "layer": 5,
       "components": ["plan-summary"],
-      "dependencies": ["foundation"],
+      "dependencies": ["badge", "button", "card", "empty-state", "foundation"],
       "modules": []
     },
     "policy-lock": {
@@ -2574,6 +2580,7 @@
         "src/index.ts",
         "src/styles/check-token-contrast-border-indicators.test.ts",
         "src/styles/check-token-contrast-borders.test.ts",
+        "src/styles/check-token-contrast-code-block-theme.test.ts",
         "src/styles/check-token-contrast-code-block.test.ts",
         "src/styles/check-token-contrast-colors.test.ts",
         "src/styles/check-token-contrast-disabled-text.test.ts",
@@ -2764,9 +2771,9 @@
     },
     "upgrade-prompt": {
       "kind": "family",
-      "layer": 1,
+      "layer": 4,
       "components": ["upgrade-prompt"],
-      "dependencies": ["foundation"],
+      "dependencies": ["button", "card", "foundation"],
       "modules": []
     },
     "video-thumbnail": {
