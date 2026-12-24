@@ -1,7 +1,7 @@
 {
   "issue": "COR-3475",
   "branch": "steve/cor-3474-new-charts",
-  "checkedAt": "f3971c2da83c012aadc6cb53ee0d723c458e5706",
+  "checkedAt": "027806510ff92dd0bb7000cadd9684da98acca5b",
   "briefVersion": "33a8fd478835",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "gantt-model.test.ts elapsed and time scales, and bars on the axis around clock changes in ten zones, exit 0"
+      "evidence": "gantt-model.test.ts elapsed and time scales, bars on the axis and evenly spaced ticks around clock changes in ten zones, and the repeated hour in three, exit 0"
     },
     {
       "id": "AC3",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "gantt-chart.test.ts icons and legend; browser spec icon from 20 pixels"
+      "evidence": "gantt-chart.test.ts icons and legend; gantt-layout.test.ts icon placement; browser spec icon inside from 20 pixels, or beside a narrower bar when its lane has room"
     },
     {
       "id": "AC7",

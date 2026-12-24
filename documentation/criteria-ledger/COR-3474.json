@@ -1,7 +1,7 @@
 {
   "issue": "COR-3474",
   "branch": "steve/cor-3474-new-charts",
-  "checkedAt": "f3971c2da83c012aadc6cb53ee0d723c458e5706",
+  "checkedAt": "027806510ff92dd0bb7000cadd9684da98acca5b",
   "briefVersion": "7c9b419e5485",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "dot-plot.test.ts interval and axis limit cases, exit 0"
+      "evidence": "dot-plot.test.ts interval, axis limit, cut chevron at both ends and dot-at-limit cases, exit 0"
     },
     {
       "id": "AC5",
