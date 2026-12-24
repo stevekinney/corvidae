@@ -429,7 +429,8 @@ async function takePicture(page: Page, index: number, name: string): Promise<Buf
   await Bun.write(join(images, name), bytes);
   // The last row of pixels is as fully painted as the one above it.
   const [last, above] = await page.evaluate(async (url) => {
-    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const response = await fetch(url);
+    const bitmap = await createImageBitmap(await response.blob());
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext('2d')!;
     context.drawImage(bitmap, 0, 0);

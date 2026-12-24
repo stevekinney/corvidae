@@ -92,7 +92,10 @@ describe('the text of a cell', () => {
 });
 
 describe('spans in Markdown', () => {
-  const grid = async (markup: string): Promise<string[][]> => parsed((await copy(markup)).markdown);
+  const grid = async (markup: string): Promise<string[][]> => {
+    const { markdown } = await copy(markup);
+    return parsed(markdown);
+  };
   const head = '<thead><tr><th>Region</th><th>Sales</th></tr></thead>';
 
   test('leaves the column a rowspan covers empty in the rows below', async () => {
@@ -109,7 +112,8 @@ describe('spans in Markdown', () => {
       cells('b'),
       cells('c', 'd', 'e'),
     );
-    expect((await grid(markup)).slice(1)).toEqual([
+    const rows = await grid(markup);
+    expect(rows.slice(1)).toEqual([
       ['both', '', 'a'],
       ['', '', 'b'],
       ['c', 'd', 'e'],
@@ -148,7 +152,8 @@ describe('spans in Markdown', () => {
 
   test('keeps a row that a span covers whole, and pads uneven rows', async () => {
     const markup = body('<td rowspan="2">only</td>', '', cells('a', 'b', 'c'));
-    expect((await grid(markup)).slice(1)).toEqual([
+    const rows = await grid(markup);
+    expect(rows.slice(1)).toEqual([
       ['only', '', ''],
       ['', '', ''],
       ['a', 'b', 'c'],
