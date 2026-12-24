@@ -35,6 +35,8 @@ export function sandboxAccount() {
   let oldPrice = '';
   let count = 0;
   const methods = new Map<string, string>();
+  /** The methods made with a name and an email address, which Stripe confirms no other with. */
+  const billed = new Set<string>();
   const payments = new Map<string, Payment>();
   const clockOfCustomer = new Map<string, string>();
   const subscribed = new Map<string, Subscribed>();
@@ -114,6 +116,7 @@ export function sandboxAccount() {
     'POST /v1/payment_methods': (_, body) => {
       const id = `pm_${++count}`;
       methods.set(id, body.get('card[token]') ?? body.get('us_bank_account[account_number]')!);
+      if (body.has('billing_details[name]') && body.has('billing_details[email]')) billed.add(id);
       return { id };
     },
     'POST /v1/payment_methods/*/attach': (card) => {
@@ -122,7 +125,12 @@ export function sandboxAccount() {
       return { id };
     },
     'POST /v1/payment_pages/*/confirm': async (session, body) => {
-      await confirm(session, body.get('payment_method')!);
+      const method = body.get('payment_method')!;
+      if (!billed.has(method)) {
+        const error = { type: 'invalid_request_error', message: 'Billing details are required.' };
+        return Response.json({ error }, { status: 400 });
+      }
+      await confirm(session, method);
       return { id: session };
     },
     'GET /v1/payment_intents/*': (id) => {
@@ -194,7 +202,8 @@ export function sandboxAccount() {
     if (found) {
       const [answer, id] = found;
       const body = new URLSearchParams(await request.clone().text());
-      return Response.json(await answer(id, body, searchParams));
+      const answered = await answer(id, body, searchParams);
+      return answered instanceof Response ? answered : Response.json(answered);
     }
     if (request.method === 'POST' && pathname === '/v1/customers') {
       // The stand-in has no clocks, so it is not told of one.

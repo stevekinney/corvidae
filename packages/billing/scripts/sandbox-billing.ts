@@ -135,6 +135,8 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
       success_url: 'https://example.com/paid',
       ...(bank ? { allowed_payment_method_types: ['us_bank_account'] } : {}),
     });
+    // Stripe confirms no payment without a name and an email address, a card's included.
+    const billing_details = { name: 'Sandbox Buyer', email: 'sandbox@example.com' };
     const paying = await stripe.paymentMethods.create(
       bank
         ? {
@@ -144,9 +146,9 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
               routing_number: '110000000',
               account_number: method.slice('bank:'.length),
             },
-            billing_details: { name: 'Sandbox Buyer', email: 'sandbox@example.com' },
+            billing_details,
           }
-        : { type: 'card', card: { token: method } },
+        : { type: 'card', card: { token: method }, billing_details },
     );
     await stripe.rawRequest('POST', `/v1/payment_pages/${session.id}/confirm`, {
       payment_method: paying.id,
@@ -164,6 +166,17 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     return required(data[0], 'subscription');
   }
 
+  /** Refreshes until the package says the payment is processing, which Stripe can take to show. */
+  async function lookOnceProcessing() {
+    const summary = await until(
+      run,
+      'a summary that says processing',
+      () => billing.refresh(name),
+      (read) => (read.plan ?? read.purchases[0])?.status === 'processing',
+    );
+    seen.push(describeSummary(summary));
+  }
+
   async function periodEnd() {
     const { items } = await subscription();
     return required(items.data[0], 'subscription item').current_period_end;
@@ -176,14 +189,25 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     return attached.id;
   }
 
-  return { advanceTo, buy, chargeTo, customer, look, periodEnd, seen, subscription };
+  return {
+    advanceTo,
+    buy,
+    chargeTo,
+    customer,
+    look,
+    lookOnceProcessing,
+    periodEnd,
+    seen,
+    subscription,
+  };
 }
 
 type Case = [name: string, expected: string[], run: (run: BillingRun) => Promise<string[]>];
 
 const ACTIVE = 'plan active, features [export]';
 const OWNED = 'purchase owned, features [export]';
-const NOTHING = 'features []';
+const PURCHASE_PROCESSING = 'purchase processing, features []';
+const PLAN_PROCESSING = 'plan processing, features []';
 
 /** An account subscribed by card, on a clock. */
 async function subscriber(run: BillingRun, name: string) {
@@ -249,9 +273,7 @@ const slowPayment =
     const made = await account(run, name);
     const number = outcome === 'succeeds' ? '000123456789' : '000111111113';
     const session = await made.buy(price, `bank:${number}`);
-    await made.look();
-    // Only whether anything was given matters yet: how the purchase shows can lag.
-    if (made.seen[0]!.endsWith(NOTHING)) made.seen[0] = NOTHING;
+    await made.lookOnceProcessing();
 
     let intent = idOf(session.payment_intent);
     let invoice: string | undefined;
@@ -345,18 +367,22 @@ const CASES: Case[] = [
   ],
   [
     'a slow one-time payment that succeeds',
-    [NOTHING, OWNED],
+    [PURCHASE_PROCESSING, OWNED],
     slowPayment('pack.lifetime', 'succeeds'),
   ],
-  ['a slow one-time payment that fails', [NOTHING, NOTHING], slowPayment('pack.lifetime', 'fails')],
+  [
+    'a slow one-time payment that fails',
+    [PURCHASE_PROCESSING, 'features []'],
+    slowPayment('pack.lifetime', 'fails'),
+  ],
   [
     'a slow subscription payment that succeeds',
-    [NOTHING, ACTIVE],
+    [PLAN_PROCESSING, ACTIVE],
     slowPayment('pro.monthly', 'succeeds'),
   ],
   [
     'a slow subscription payment that fails',
-    [NOTHING, 'plan payment-problem, features []'],
+    [PLAN_PROCESSING, 'plan payment-problem, features []'],
     slowPayment('pro.monthly', 'fails'),
   ],
   ['a won dispute', ['purchase disputed, features []', OWNED], wonDispute],

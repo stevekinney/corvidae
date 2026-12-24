@@ -45,6 +45,14 @@ test('runs every case, and deletes or archives what it made and nothing else', a
   expect(lines.join('\n')).not.toContain(SECRET_KEY);
   expect(calls).toContain('DELETE /v1/subscriptions/sub_1');
   expect(calls.filter((call) => call.startsWith('DELETE /v1/test_helpers/'))).toHaveLength(3);
+  // A slow payment shows as processing before the money arrives.
+  const slow = lines.filter((line) => line.startsWith('ok: a slow '));
+  expect(slow.map((line) => line.split(': ')[2]!.split(', ')[0])).toEqual([
+    'purchase processing',
+    'purchase processing',
+    'plan processing',
+    'plan processing',
+  ]);
   const customers = await stripe.customers.list({ limit: 100 });
   expect(customers.data).toEqual([]);
   const state = await readState(stripe);
