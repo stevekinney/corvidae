@@ -662,7 +662,9 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
         await expect(option).toBeChecked();
         if (label === 'Input' && view === 'JSON') {
           await payload.getByRole('button', { name: /^input: object/ }).click();
-          await payload.getByRole('button', { name: /^trigger: object/ }).click();
+          const trigger = payload.getByRole('button', { name: /^trigger: object/ });
+          if (phone) await tapDisclosureEdge(page, trigger);
+          else await trigger.click();
         }
         await expect(payload).toContainText(
           label === 'Input' ? 'assistant' : 'GitHub didn’t answer',

@@ -1,8 +1,8 @@
 /**
  * COR-1860: a run's steps, logs, related runs and checkpoint replay.
  *
- * - Steps are a list with a waterfall bar each, and the open step beside it with input and output
- *   side by side, and the log lines placed under it. The run's whole log, oldest first, is under
+ * - Steps are a list with a waterfall bar each, and the open step beside it with its output above
+ *   its input, and the log lines placed under it. The run's whole log, oldest first, is under
  *   Details.
  * - Related runs, in the Details rail, list the run that started this one, the runs it started and
  *   the runs started alongside it, with a topology that opens in a drawer.
@@ -87,6 +87,8 @@ test('each step has a waterfall bar placed by its start, and the open step shows
   const output = await detail.getByRole('group', { name: 'Output', exact: true }).boundingBox();
   expect(input).not.toBeNull();
   expect(output).not.toBeNull();
+  // A step that offers nothing to do leaves no empty row for it.
+  await expect(detail.locator('.ib-step-detail__actions')).toBeHidden();
   // One column: the same left edge, the output above the input.
   expect(Math.abs((input?.x ?? 0) - (output?.x ?? 2))).toBeLessThanOrEqual(1);
   expect(input?.y ?? 0).toBeGreaterThanOrEqual((output?.y ?? 0) + (output?.height ?? 0));

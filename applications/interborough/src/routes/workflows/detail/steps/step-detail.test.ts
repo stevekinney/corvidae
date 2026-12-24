@@ -178,7 +178,7 @@ describe('StepDetail', () => {
         entry: entry({
           status: 'failed',
           inputSummary: '{"orderId":"ord_1","token":"[REDACTED]"}',
-          outputSummary: 'card declined',
+          outputSummary: '"card declined"',
         }),
         bar,
         open: true,

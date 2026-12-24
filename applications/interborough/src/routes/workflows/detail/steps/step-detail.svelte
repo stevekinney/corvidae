@@ -77,7 +77,9 @@
   const rawInput = $derived(contents.prompt !== undefined);
   const rawOutcome = $derived(
     entry.outputSummary !== undefined &&
-      (failed ? errorSentence !== entry.outputSummary : contents.answer !== undefined),
+      (failed
+        ? errorSentence !== parseStepSummary(entry.outputSummary)
+        : contents.answer !== undefined),
   );
   const branches = $derived(entry.operationType === 'speculate' ? entry.children : entry.branches);
   // The only race a workflow file runs is a wait for a signal against its time limit.
@@ -132,7 +134,7 @@
         <Markdown
           id={`ib-step-answer-${String(entry.step)}`}
           content={contents.answer.text}
-          class="ib-step-detail__answer"
+          class="weft-artifact-markdown ib-step-detail__answer"
         />
       {/if}
     </section>
@@ -385,7 +387,7 @@
   }
 
   /* A step that offers nothing to do leaves no room for it. */
-  .ib-step-detail__actions:not(:has(*)) {
+  .ib-step-detail__actions:not(:has(:global(*))) {
     display: none;
   }
 </style>
