@@ -14,6 +14,7 @@ import type {
   SessionSelection,
   SessionsOptions,
   SessionStore,
+  StoredSession,
 } from '../sessions.ts';
 
 type Api = typeof import('../sessions.ts');
@@ -60,9 +61,9 @@ function gate() {
 export function storeFaults() {
   const writeGates: ReturnType<typeof gate>[] = [];
   const readReplyGates: ReturnType<typeof gate>[] = [];
-  let lost: { thenReads: boolean } | null = null;
+  let lost: { thenReads: boolean | 'once' } | null = null;
   let refused = false;
-  let readsFail = false;
+  let readsFail: boolean | 'once' = false;
   let writes = 0;
   return {
     /** Every write the store attempted. */
@@ -81,8 +82,8 @@ export function storeFaults() {
       readReplyGates.push(next);
       return next.hold;
     },
-    /** The next write lands and then reports failure, optionally with every later read failing. */
-    loseNextWriteReply(options: { thenFailReads?: boolean } = {}) {
+    /** The next write lands and then reports failure, optionally with one or all later reads failing. */
+    loseNextWriteReply(options: { thenFailReads?: boolean | 'once' } = {}) {
       lost = { thenReads: options.thenFailReads ?? false };
     },
     /** The next write fails without landing. */
@@ -93,7 +94,10 @@ export function storeFaults() {
       readsFail = fail;
     },
     async read<Result>(operation: () => Promise<Result>): Promise<Result> {
-      if (readsFail) throw new Error('store read failed');
+      if (readsFail) {
+        if (readsFail === 'once') readsFail = false;
+        throw new Error('store read failed');
+      }
       const held = readReplyGates.shift();
       const result = await operation();
       await held?.wait();
@@ -156,9 +160,28 @@ export interface StoreUnderTest {
   faults: StoreFaults;
   /** Every key and value the person's sessions occupy, as text. */
   rows(personId: string): Promise<[string, string][]>;
+  /** Puts a record under a key of the person's store, behind the service's back. */
+  plant(personId: string, key: string, record: unknown): Promise<void>;
   /** Removes the person's expired sessions: `sessions.purge()`, or the object's alarm. */
   purgeExpired(sessions: Sessions, personId: string): Promise<void>;
 }
+
+/** The alarm of a person's object, which only the Durable Object store has. */
+export interface AlarmUnderTest extends StoreUnderTest {
+  scheduled(personId: string): Promise<number | null>;
+  schedule(personId: string, time: number): Promise<void>;
+  /** What the object half told its own listener. */
+  endedByAlarm(): { personId: string; sessionIds: string[] }[];
+}
+
+const personSegment = (personId: string) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(personId)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
+
+// The SHA-256 of forty-three `A` characters, written out so the hashed bytes cannot change unseen.
+const hashOfFortyThreeAs = '0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a';
 
 // Helpers
 
@@ -215,6 +238,12 @@ export function describeCookieContract(api: Api): void {
     for (const name of ['', 'a b', 'a;b', '__Host-app', 'x'.repeat(65)])
       test(`the name "${name}" throws`, () => {
         expect(() => api.originCookie(origin, name)).toThrow(TypeError);
+      });
+
+    for (const refused of ['http://app.test', 'https://app.test/path'])
+      test(`createSessions throws for ${refused}`, () => {
+        const options = { publicOrigin: refused, cookieName: 'app', store: {} as SessionStore };
+        expect(() => api.createSessions(options)).toThrow(TypeError);
       });
 
     test('a value that could add an attribute throws', () => {
@@ -314,6 +343,27 @@ export function describeSessionContract(
         const rows = await under.rows(person);
         expect(rows).toHaveLength(1);
         expect(JSON.stringify(rows)).not.toContain(secretOf(setCookie));
+      });
+
+      test('the stored hash is SHA-256 of the secret’s characters', async () => {
+        const sessions = service();
+        const { session } = await sessions.start(person, 'passkey');
+        const [[key, text]] = (await under.rows(person)) as [[string, string]];
+        expect(key).toBe(`sessions:app:${personSegment(person)}:${session.id}`);
+        await under.plant(person, key, { ...JSON.parse(text), secretHash: hashOfFortyThreeAs });
+        const value = `${personSegment(person)}.${session.id}.${'A'.repeat(43)}`;
+        expect(await live(sessions, `__Host-app=${value}`)).toBe(session.id);
+      });
+
+      test('a 30-minute idle lifetime counts a use to within 30 seconds', async () => {
+        const sessions = service({ lifetimes: { idleMilliseconds: 30 * minute } });
+        const { session, setCookie } = await sessions.start(person, 'passkey');
+        contractClock.advance(14 * minute);
+        expect(await live(sessions, setCookie)).toBe(session.id);
+        contractClock.advance(29 * minute);
+        expect(await live(sessions, setCookie)).toBe(session.id);
+        contractClock.advance(30 * minute);
+        expect(await live(sessions, setCookie)).toBeNull();
       });
 
       test('a wrong secret and a cookie without the prefix are refused', async () => {
@@ -481,7 +531,7 @@ export function describeSessionContract(
         });
         contractClock.advance(minute);
         const writes = under.faults.writes;
-        const proven = (await sessions.proveAgain(requestFor(setCookie), 'passkey'))!;
+        const proven = (await sessions.proveAgain(requestFor(setCookie), person, 'passkey'))!;
         expect(under.faults.writes).toBe(writes + 1);
         expect(proven.session.id).toBe(session.id);
         expect(proven.session.createdAt).toBe(session.createdAt);
@@ -489,6 +539,19 @@ export function describeSessionContract(
         expect(await live(sessions, proven.setCookie)).toBe(session.id);
         expect(await live(sessions, setCookie)).toBeNull();
         expect(ended).toEqual([]);
+      });
+
+      test('a proof by someone else changes nothing', async () => {
+        const sessions = service();
+        const { session, setCookie } = await sessions.start(person, 'passkey');
+        const before = await under.rows(person);
+        const writes = under.faults.writes;
+        expect(
+          await sessions.proveAgain(requestFor(setCookie), `${person}-other`, 'passkey'),
+        ).toBeNull();
+        expect(under.faults.writes).toBe(writes);
+        expect(await under.rows(person)).toEqual(before);
+        expect(await live(sessions, setCookie)).toBe(session.id);
       });
 
       test('a proof is recent for ten minutes by default', async () => {
@@ -511,7 +574,7 @@ export function describeSessionContract(
           binding: session.id,
           signedInAt: session.createdAt,
         });
-        await sessions.proveAgain(requestFor(setCookie), 'passkey');
+        await sessions.proveAgain(requestFor(setCookie), person, 'passkey');
         expect(await identity.stillSignedIn()).toBe(true);
         await sessions.end(person, session.id);
         expect(await identity.stillSignedIn()).toBe(false);
@@ -558,7 +621,7 @@ export function describeSessionContract(
           const sessions = service();
           const { session, setCookie } = await sessions.start(person, 'passkey');
           const proof = under.faults.holdNextWrite();
-          const proving = sessions.proveAgain(requestFor(setCookie), 'passkey');
+          const proving = sessions.proveAgain(requestFor(setCookie), person, 'passkey');
           await proof.reached;
           await endings[ending](sessions, session.id);
           proof.release();
@@ -572,7 +635,7 @@ export function describeSessionContract(
           const removal = under.faults.holdNextWrite();
           const call = endings[ending](sessions, session.id);
           await removal.reached;
-          const proven = (await sessions.proveAgain(requestFor(setCookie), 'passkey'))!;
+          const proven = (await sessions.proveAgain(requestFor(setCookie), person, 'passkey'))!;
           removal.release();
           await call;
           expect(await live(sessions, proven.setCookie)).toBeNull();
@@ -580,16 +643,146 @@ export function describeSessionContract(
         });
       }
 
-      test('a lookup already holding its answer is served; the next is refused', async () => {
+      const overtaking = {
+        ...endings,
+        proveAgain: (sessions: Sessions, _id: string, setCookie: string) =>
+          sessions.proveAgain(requestFor(setCookie), person, 'passkey'),
+        purge: async (sessions: Sessions) => {
+          contractClock.advance(30 * day);
+          await under.purgeExpired(sessions, person);
+        },
+      };
+      for (const name of ['end', 'endOthers', 'endAll', 'proveAgain', 'purge'] as const)
+        test(`a lookup holding its answer across ${name} is not refused late by the store`, async () => {
+          const sessions = service();
+          const { session, setCookie } = await sessions.start(person, 'passkey');
+          const reply = under.faults.holdNextReadReply();
+          const lookup = sessions.lookup(requestFor(setCookie));
+          await reply.reached;
+          await overtaking[name](sessions, session.id, setCookie);
+          reply.release();
+          // Expiry is judged when the answer arrives, so only a removal can be overtaken.
+          const held = await lookup;
+          expect(held?.session.id ?? null).toBe(name === 'purge' ? null : session.id);
+          expect(await live(sessions, setCookie)).toBeNull();
+        });
+
+      test('two starts at once both work', async () => {
         const sessions = service();
-        const { session, setCookie } = await sessions.start(person, 'passkey');
-        const reply = under.faults.holdNextReadReply();
-        const lookup = sessions.lookup(requestFor(setCookie));
-        await reply.reached;
-        await sessions.end(person, session.id);
-        reply.release();
-        expect((await lookup)!.session.id).toBe(session.id);
-        expect(await live(sessions, setCookie)).toBeNull();
+        const first = under.faults.holdNextWrite();
+        const one = sessions.start(person, 'passkey');
+        await first.reached;
+        const two = await sessions.start(person, 'passkey');
+        first.release();
+        const held = await one;
+        expect(await live(sessions, held.setCookie)).toBe(held.session.id);
+        expect(await live(sessions, two.setCookie)).toBe(two.session.id);
+      });
+
+      test('a start in progress is untouched by another session’s lookup, renewal, proof and end', async () => {
+        const sessions = service();
+        const other = await sessions.start(person, 'passkey');
+        const starting = under.faults.holdNextWrite();
+        const start = sessions.start(person, 'passkey');
+        await starting.reached;
+        await sessions.list(person);
+        contractClock.advance(hour);
+        expect(await live(sessions, other.setCookie)).toBe(other.session.id);
+        const proven = await sessions.proveAgain(requestFor(other.setCookie), person, 'passkey');
+        expect(proven).not.toBeNull();
+        await sessions.end(person, other.session.id);
+        starting.release();
+        const started = await start;
+        expect(await live(sessions, started.setCookie)).toBe(started.session.id);
+      });
+
+      test('ending the others does not reach a session still being written', async () => {
+        const sessions = service();
+        const starting = under.faults.holdNextWrite();
+        const start = sessions.start(person, 'passkey');
+        await starting.reached;
+        await sessions.endOthers(person, 'none');
+        starting.release();
+        const { session, setCookie } = await start;
+        expect(await live(sessions, setCookie)).toBe(session.id);
+      });
+
+      test('a purge during a start leaves the new session', async () => {
+        const sessions = service();
+        await sessions.start(person, 'passkey');
+        contractClock.advance(30 * day);
+        const starting = under.faults.holdNextWrite();
+        const start = sessions.start(person, 'passkey');
+        await starting.reached;
+        await under.purgeExpired(sessions, person);
+        starting.release();
+        const { session, setCookie } = await start;
+        expect(await live(sessions, setCookie)).toBe(session.id);
+        expect(await under.rows(person)).toHaveLength(1);
+      });
+
+      test('a proof overtaken by a purge of its expired session gets null', async () => {
+        const sessions = service();
+        const { setCookie } = await sessions.start(person, 'passkey');
+        const proof = under.faults.holdNextWrite();
+        const proving = sessions.proveAgain(requestFor(setCookie), person, 'passkey');
+        await proof.reached;
+        contractClock.advance(30 * day);
+        await under.purgeExpired(sessions, person);
+        proof.release();
+        expect(await proving).toBeNull();
+        expect(await under.rows(person)).toEqual([]);
+      });
+
+      test('two calls that keep different sessions end both', async () => {
+        const sessions = service();
+        const first = await sessions.start(person, 'passkey');
+        const second = await sessions.start(person, 'passkey');
+        const removal = under.faults.holdNextWrite();
+        const keepFirst = sessions.endOthers(person, first.session.id);
+        await removal.reached;
+        await sessions.endOthers(person, second.session.id);
+        removal.release();
+        await keepFirst;
+        expect(await under.rows(person)).toEqual([]);
+      });
+
+      const removals = ['end', 'endOthers', 'endAll', 'purge'] as const;
+      for (const held of names)
+        for (const other of removals)
+          test(`${held} held while ${other} runs: both succeed and the target is gone`, async () => {
+            const sessions = service();
+            const stale = await sessions.start(person, 'passkey');
+            contractClock.advance(30 * day);
+            const target = await sessions.start(person, 'passkey');
+            const kept = await sessions.start(person, 'passkey');
+            const run = async (name: (typeof removals)[number]) => {
+              if (name === 'end') await sessions.end(person, target.session.id);
+              else if (name === 'endOthers') await sessions.endOthers(person, kept.session.id);
+              else if (name === 'endAll') await sessions.endAll(person);
+              else await under.purgeExpired(sessions, person);
+            };
+            const removal = under.faults.holdNextWrite();
+            const first = run(held);
+            await removal.reached;
+            await run(other);
+            removal.release();
+            await first;
+            const rows = JSON.stringify(await under.rows(person));
+            expect(rows).not.toContain(target.session.id);
+            expect(rows.includes(kept.session.id)).toBe(held !== 'endAll' && other !== 'endAll');
+            if (other === 'purge') expect(rows).not.toContain(stale.session.id);
+          });
+
+      test('two purges at once both succeed', async () => {
+        const sessions = service();
+        await sessions.start(person, 'passkey');
+        contractClock.advance(30 * day);
+        await Promise.all([
+          under.purgeExpired(sessions, person),
+          under.purgeExpired(sessions, person),
+        ]);
+        expect(await under.rows(person)).toEqual([]);
       });
 
       test('a renewal that loses to another renewal keeps the person signed in', async () => {
@@ -612,7 +805,7 @@ export function describeSessionContract(
         const renewal = under.faults.holdNextWrite();
         const lookup = sessions.lookup(requestFor(setCookie));
         await renewal.reached;
-        const proven = (await sessions.proveAgain(requestFor(setCookie), 'passkey'))!;
+        const proven = (await sessions.proveAgain(requestFor(setCookie), person, 'passkey'))!;
         renewal.release();
         expect(await lookup).toBeNull();
         expect(await live(sessions, setCookie)).toBeNull();
@@ -624,7 +817,7 @@ export function describeSessionContract(
         const { setCookie } = await sessions.start(person, 'passkey');
         contractClock.advance(hour);
         const proof = under.faults.holdNextWrite();
-        const proving = sessions.proveAgain(requestFor(setCookie), 'passkey');
+        const proving = sessions.proveAgain(requestFor(setCookie), person, 'passkey');
         await proof.reached;
         expect((await sessions.lookup(requestFor(setCookie)))!.setCookie).not.toBeNull();
         proof.release();
@@ -637,9 +830,9 @@ export function describeSessionContract(
         const sessions = service();
         const { session, setCookie } = await sessions.start(person, 'passkey');
         const first = under.faults.holdNextWrite();
-        const loser = sessions.proveAgain(requestFor(setCookie), 'passkey');
+        const loser = sessions.proveAgain(requestFor(setCookie), person, 'passkey');
         await first.reached;
-        const winner = (await sessions.proveAgain(requestFor(setCookie), 'passkey'))!;
+        const winner = (await sessions.proveAgain(requestFor(setCookie), person, 'passkey'))!;
         first.release();
         expect(await loser).toBeNull();
         expect(await live(sessions, winner.setCookie)).toBe(session.id);
@@ -700,7 +893,7 @@ export function describeSessionContract(
         const sessions = service();
         const { setCookie } = await sessions.start(person, 'passkey');
         under.faults.loseNextWriteReply();
-        const proven = (await sessions.proveAgain(requestFor(setCookie), 'passkey'))!;
+        const proven = (await sessions.proveAgain(requestFor(setCookie), person, 'passkey'))!;
         expect(await live(sessions, proven.setCookie)).toBe(proven.session.id);
         expect(await live(sessions, setCookie)).toBeNull();
       });
@@ -709,17 +902,25 @@ export function describeSessionContract(
         const sessions = service();
         const { session, setCookie } = await sessions.start(person, 'passkey');
         under.faults.refuseNextWrite();
-        expect(await rejection(sessions.proveAgain(requestFor(setCookie), 'passkey'))).toBe(
+        expect(await rejection(sessions.proveAgain(requestFor(setCookie), person, 'passkey'))).toBe(
           'rejected',
         );
         expect(await live(sessions, setCookie)).toBe(session.id);
+      });
+
+      test('a proof whose first read back fails is read once more', async () => {
+        const sessions = service();
+        const { setCookie } = await sessions.start(person, 'passkey');
+        under.faults.loseNextWriteReply({ thenFailReads: 'once' });
+        const proven = (await sessions.proveAgain(requestFor(setCookie), person, 'passkey'))!;
+        expect(await live(sessions, proven.setCookie)).toBe(proven.session.id);
       });
 
       test('a proof that cannot be read back rejects and may sign the person out', async () => {
         const sessions = service();
         const { setCookie } = await sessions.start(person, 'passkey');
         under.faults.loseNextWriteReply({ thenFailReads: true });
-        expect(await rejection(sessions.proveAgain(requestFor(setCookie), 'passkey'))).toBe(
+        expect(await rejection(sessions.proveAgain(requestFor(setCookie), person, 'passkey'))).toBe(
           'rejected',
         );
         under.faults.failReads(false);
@@ -743,6 +944,72 @@ export function describeSessionContract(
       });
     });
 
+    describe('a row this release cannot read', () => {
+      /** Starts a session, then rewrites its row with `changes`. */
+      const unreadable = async (sessions: Sessions, changes: Record<string, unknown>) => {
+        const started = await sessions.start(person, 'passkey');
+        const rows = await under.rows(person);
+        const [key, text] = rows.find(([candidate]) => candidate.endsWith(started.session.id))!;
+        await under.plant(person, key, { ...JSON.parse(text), ...changes });
+        return started;
+      };
+      const later = { version: 2 };
+
+      for (const [what, changes] of [
+        ['a later version', later],
+        ['two proofs', { proofs: [1, 2].map((at) => ({ method: 'passkey', at })) }],
+      ] as const)
+        test(`with ${what} it is nobody’s session and stays put`, async () => {
+          const sessions = service();
+          const { setCookie } = await unreadable(sessions, changes);
+          const rows = await under.rows(person);
+          expect(await live(sessions, setCookie)).toBeNull();
+          expect(await sessions.proveAgain(requestFor(setCookie), person, 'passkey')).toBeNull();
+          expect(await sessions.issuerSession(requestFor(setCookie))).toBeNull();
+          expect(await sessions.list(person)).toEqual([]);
+          expect(await under.rows(person)).toEqual(rows);
+        });
+
+      for (const ending of ['end', 'endOthers', 'endAll', 'signOut'] as const)
+        test(`${ending} removes it and tells the listener`, async () => {
+          const sessions = service();
+          const { session, setCookie } = await unreadable(sessions, later);
+          if (ending === 'end') await sessions.end(person, session.id);
+          else if (ending === 'endOthers') await sessions.endOthers(person, 'none');
+          else if (ending === 'endAll') await sessions.endAll(person);
+          else await sessions.signOut(requestFor(setCookie));
+          expect(await under.rows(person)).toEqual([]);
+          expect(endedIds()).toEqual([session.id]);
+        });
+
+      test('a purge keeps it, expired or not', async () => {
+        const sessions = service();
+        await unreadable(sessions, { ...later, expiresAt: contractClock.now() - 1 });
+        await under.purgeExpired(sessions, person);
+        expect(await under.rows(person)).toHaveLength(1);
+      });
+
+      test('an ending that never lands does not count it as gone', async () => {
+        const sessions = service();
+        const { session } = await unreadable(sessions, later);
+        under.faults.refuseNextWrite();
+        expect(await rejection(sessions.end(person, session.id))).toBe('rejected');
+        expect(await under.rows(person)).toHaveLength(1);
+        expect(endedIds()).toEqual([]);
+      });
+
+      test('a store refuses to write two proofs', async () => {
+        await service().start(person, 'passkey');
+        const [[, text]] = (await under.rows(person)) as [[string, string]];
+        const record = JSON.parse(text) as StoredSession;
+        const two = { ...record, id: 'B'.repeat(22), proofs: [...record.proofs, ...record.proofs] };
+        expect(await rejection(under.store.create('app', two))).toBe('rejected');
+        expect(await rejection(under.store.replace('app', { ...two, id: record.id }))).toBe(
+          'rejected',
+        );
+      });
+    });
+
     describe('a failed read', () => {
       test('every call rejects and nothing changes', async () => {
         const sessions = service();
@@ -752,9 +1019,8 @@ export function describeSessionContract(
         under.faults.failReads();
         for (const call of [
           () => sessions.lookup(requestFor(setCookie)),
-          () => sessions.find(person, session.id),
           () => sessions.list(person),
-          () => sessions.proveAgain(requestFor(setCookie), 'passkey'),
+          () => sessions.proveAgain(requestFor(setCookie), person, 'passkey'),
           () => sessions.end(person, session.id),
           () => sessions.endOthers(person, session.id),
           () => sessions.endAll(person),
@@ -782,6 +1048,7 @@ export function describeStorageStoreContract(api: Api, memory: () => Storage): v
       { atomicBatch: false },
       { readAfterWrite: 'session' as const },
       { readAfterWrite: 'eventual' as const },
+      { scanConsistency: 'best-effort' as const },
     ])
       test(`refuses ${JSON.stringify(missing)} when it is created`, () => {
         const storage = faultyStorage(memory(), storeFaults());
@@ -819,8 +1086,83 @@ export function describeStorageStoreContract(api: Api, memory: () => Storage): v
       await lookup;
       removal.release();
       await purge;
-      const kept = await sessions.find('person', session.id);
-      expect(kept?.id).toBe(session.id);
+      const listed = await sessions.list('person');
+      expect(listed.map(({ id }) => id)).toEqual([session.id]);
+    });
+
+    test('a purge tells the listener what it removed', async () => {
+      contractClock.reset();
+      const ended: { personId: string; sessionIds: string[] }[] = [];
+      const sessions = api.createSessions({
+        publicOrigin: origin,
+        cookieName: 'app',
+        store: api.storageSessions(memory()),
+        now: contractClock.now,
+        onSessionsEnded: (value) => {
+          ended.push(value);
+        },
+      });
+      const { session } = await sessions.start('person', 'passkey');
+      contractClock.advance(30 * day);
+      await sessions.purge();
+      expect(ended).toEqual([{ personId: 'person', sessionIds: [session.id] }]);
+    });
+  });
+}
+
+/** The alarm, which only the Durable Object store has. */
+export function describeSessionAlarmContract(api: Api, open: () => Promise<AlarmUnderTest>): void {
+  describe('the alarm of a person’s object', () => {
+    let under: AlarmUnderTest;
+    let person: string;
+
+    beforeEach(async () => {
+      contractClock.reset();
+      under = await open();
+      person = `alarm-${crypto.randomUUID()}`;
+    });
+
+    const service = () =>
+      api.createSessions({
+        publicOrigin: origin,
+        cookieName: 'app',
+        store: under.store,
+        now: contractClock.now,
+      });
+
+    test('a start schedules it at the session expiry', async () => {
+      const { session } = await service().start(person, 'passkey');
+      expect(await under.scheduled(person)).toBe(session.expiresAt);
+    });
+
+    test('an earlier alarm is kept', async () => {
+      const earlier = contractClock.now() + hour;
+      await under.schedule(person, earlier);
+      await service().start(person, 'passkey');
+      expect(await under.scheduled(person)).toBe(earlier);
+    });
+
+    test('a later alarm is moved to the session expiry', async () => {
+      await under.schedule(person, contractClock.now() + 365 * day);
+      const { session } = await service().start(person, 'passkey');
+      expect(await under.scheduled(person)).toBe(session.expiresAt);
+    });
+
+    test('running it removes what expired, tells the listener and sets the next', async () => {
+      const sessions = service();
+      const first = await sessions.start(person, 'passkey');
+      contractClock.advance(day);
+      const second = await sessions.start(person, 'passkey');
+      contractClock.advance(29 * day);
+      await under.purgeExpired(sessions, person);
+      const rows = JSON.stringify(await under.rows(person));
+      expect(rows).not.toContain(first.session.id);
+      expect(rows).toContain(second.session.id);
+      expect(await under.scheduled(person)).toBe(second.session.expiresAt);
+      expect(under.endedByAlarm()).toContainEqual({
+        personId: person,
+        sessionIds: [first.session.id],
+      });
     });
   });
 }
@@ -831,6 +1173,15 @@ export function describeSessionObjectContract(stub: () => SessionObjectStub): vo
     test('a version the object does not know is refused', async () => {
       const call = { version: 2, type: 'list', person: { namespace: 'app', personId: 'person' } };
       expect(await rejection(stub().sessions(call as never))).toBe('rejected');
+    });
+
+    test('a reply carries the version of its call', async () => {
+      const reply = await stub().sessions({
+        version: 1,
+        type: 'list',
+        person: { namespace: 'app', personId: 'person' },
+      });
+      expect(reply.version).toBe(1);
     });
   });
 }

@@ -130,7 +130,6 @@ type DeviceExchange = DeviceCodeServer &
   Pick<Exchange, 'client' | 'access' | 'refresh' | 'accessExpiresAt' | 'refreshExpiresAt'> & {
     deviceCode: string;
   };
-type SessionCondition = ConditionalBatchCondition & { deadline?: number | undefined };
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -170,6 +169,9 @@ function credentialWrites(
     operations: entries.map((entry) => ({ type: 'put' as const, ...entry })),
   };
 }
+/** Deletes the inactive grant of an approval this record names but never finished. */
+const abandonedGrant = (record: DeviceCode): BatchOperation[] =>
+  record.grantId ? [{ type: 'delete', key: key('grant', record.grantId) }] : [];
 function hasLiveLifetimes(
   input: Pick<Exchange, 'refresh' | 'accessExpiresAt' | 'refreshExpiresAt'>,
 ): boolean {
@@ -238,26 +240,16 @@ export class OAuthStore {
     return this.matchesConsent(consent, binding) ? consent : null;
   }
 
-  async denyConsent(
-    id: string,
-    binding: ConsentBinding,
-    sessionCondition?: ConditionalBatchCondition & { deadline?: number | undefined },
-  ): Promise<boolean> {
+  async denyConsent(id: string, binding: ConsentBinding): Promise<boolean> {
     binding = { ...binding };
-    sessionCondition = sessionCondition && {
-      key: sessionCondition.key,
-      expectedValue: sessionCondition.expectedValue?.slice() ?? null,
-      deadline: sessionCondition.deadline,
-    };
     const consentKey = key('consent', id);
     const value = await this.storage.get(consentKey);
     if (!value || !this.matchesConsent(JSON.parse(decoder.decode(value)) as Consent, binding))
       return false;
     return storageConditionalBatch(
       this.storage,
-      [{ key: consentKey, expectedValue: value }, ...(sessionCondition ? [sessionCondition] : [])],
+      [{ key: consentKey, expectedValue: value }],
       [{ type: 'delete', key: consentKey }],
-      sessionCondition?.deadline,
     );
   }
 
@@ -272,19 +264,13 @@ export class OAuthStore {
     );
   }
 
-  async approveConsent(
-    id: string,
-    binding: ConsentBinding,
-    approval: Approval,
-    sessionCondition?: ConditionalBatchCondition & { deadline?: number | undefined },
-  ): Promise<boolean> {
+  /**
+   * Consumes a consent and writes its code and an inactive grant. Nothing can be redeemed until
+   * {@link OAuthStore.activateGrant}, which the caller runs after looking the session up again.
+   */
+  async approveConsent(id: string, binding: ConsentBinding, approval: Approval): Promise<boolean> {
     binding = { ...binding };
     approval = { ...approval, scopes: [...approval.scopes] };
-    sessionCondition = sessionCondition && {
-      key: sessionCondition.key,
-      expectedValue: sessionCondition.expectedValue?.slice() ?? null,
-      deadline: sessionCondition.deadline,
-    };
     const consentKey = key('consent', id);
     const value = await this.storage.get(consentKey);
     if (!value) return false;
@@ -305,7 +291,7 @@ export class OAuthStore {
       ...authority,
       issuer: consent.issuer,
       client: binding.client,
-      active: true,
+      active: false,
       approvedAt: Date.now(),
     };
     const code: Code = {
@@ -321,15 +307,47 @@ export class OAuthStore {
         { key: consentKey, expectedValue: value },
         { key: grantKey, expectedValue: null },
         { key: codeKey, expectedValue: null },
-        ...(sessionCondition ? [sessionCondition] : []),
       ],
       [
         { type: 'delete', key: consentKey },
         { type: 'put', key: grantKey, value: encode(grant) },
         { type: 'put', key: codeKey, value: encode(code) },
       ],
-      sessionCondition?.deadline,
     );
+  }
+
+  /** Makes an approved consent's grant active. `false` when the grant is gone. */
+  async activateGrant(grantId: string): Promise<boolean> {
+    const grantKey = key('grant', grantId);
+    for (;;) {
+      const value = await this.storage.get(grantKey);
+      if (!value) return false;
+      const grant = JSON.parse(decoder.decode(value)) as StoredGrant;
+      if (grant.active) return true;
+      try {
+        if (
+          await storageConditionalBatch(
+            this.storage,
+            [{ key: grantKey, expectedValue: value }],
+            [{ type: 'put', key: grantKey, value: encode({ ...grant, active: true }) }],
+          )
+        )
+          return true;
+      } catch (error) {
+        // The write may have landed, so ask what is there.
+        const current = await this.getGrant(grantId);
+        if (current?.active) return true;
+        throw error;
+      }
+    }
+  }
+
+  /** Removes what an abandoned consent approval wrote. */
+  async discardConsentApproval(grantId: string, code: string): Promise<void> {
+    await this.storage.batch([
+      { type: 'delete', key: key('grant', grantId) },
+      { type: 'delete', key: key('code', code) },
+    ]);
   }
 
   async getGrant(id: string): Promise<Grant | null> {
@@ -559,16 +577,19 @@ export class OAuthStore {
     }
   }
 
-  /** Approves a pending code and creates its grant in one batch. */
+  /**
+   * Names a new inactive grant on a pending code, replacing the grant of an earlier approval that
+   * never finished. The code stays pending, so a device asking now is told to keep waiting, until
+   * {@link OAuthStore.activateDeviceApproval}.
+   */
   async approveDeviceCode(
     userCode: string,
     approval: DeviceApproval,
     now: number,
-    sessionCondition?: SessionCondition,
   ): Promise<boolean> {
     approval = { ...approval, scopes: [...approval.scopes] };
     const grantKey = key('grant', approval.grantId);
-    return this.decideDeviceCode(userCode, approval, now, sessionCondition, (record) => {
+    return this.decideDeviceCode(userCode, approval, now, (record) => {
       const asRequested = record.defaulted || approval.scopes.length === record.scopes.length;
       if (
         !asRequested ||
@@ -584,40 +605,96 @@ export class OAuthStore {
         scopes: approval.scopes,
         issuer: record.issuer,
         client: record.client,
-        active: true,
+        active: false,
         approvedAt: now,
       };
       return {
-        record: { ...record, status: 'approved', grantId: approval.grantId },
+        record: { ...record, grantId: approval.grantId },
         conditions: [{ key: grantKey, expectedValue: null }],
-        operations: [{ type: 'put', key: grantKey, value: encode(grant) }],
+        operations: [
+          ...abandonedGrant(record),
+          { type: 'put', key: grantKey, value: encode(grant) },
+        ],
       };
     });
   }
 
-  async denyDeviceCode(
+  /**
+   * Makes the approval `grantId` names redeemable: the code becomes approved and its grant active
+   * in one batch. `false` unless the code is still pending, unexpired and naming that grant, so a
+   * denial or a later approval in between wins.
+   */
+  async activateDeviceApproval(
     userCode: string,
+    grantId: string,
     server: DeviceCodeServer,
     now: number,
-    sessionCondition?: SessionCondition,
   ): Promise<boolean> {
-    return this.decideDeviceCode(userCode, server, now, sessionCondition, (record) => ({
-      record: { ...record, status: 'denied' },
+    const grantKey = key('grant', grantId);
+    const grantBytes = await this.storage.get(grantKey);
+    if (!grantBytes) return false;
+    const grant = JSON.parse(decoder.decode(grantBytes)) as StoredGrant;
+    try {
+      return await this.decideDeviceCode(userCode, server, now, (record) =>
+        record.grantId === grantId
+          ? {
+              record: { ...record, status: 'approved' },
+              conditions: [{ key: grantKey, expectedValue: grantBytes }],
+              operations: [
+                { type: 'put', key: grantKey, value: encode({ ...grant, active: true }) },
+              ],
+            }
+          : null,
+      );
+    } catch (error) {
+      // The write may have landed. An exchange may already have deleted the code, not the grant.
+      const current = await this.getGrant(grantId);
+      if (current?.active) return true;
+      throw error;
+    }
+  }
+
+  /** Removes what an abandoned device approval wrote, leaving its code pending. */
+  async discardDeviceApproval(userCode: string, grantId: string): Promise<void> {
+    const grantKey = key('grant', grantId);
+    const deviceKey = await this.deviceKeyFor(userCode);
+    for (;;) {
+      const found = deviceKey ? await this.readDeviceCode(deviceKey) : null;
+      if (!found || found.record.status !== 'pending' || found.record.grantId !== grantId) {
+        await this.storage.delete(grantKey);
+        return;
+      }
+      if (
+        await storageConditionalBatch(
+          this.storage,
+          [{ key: deviceKey!, expectedValue: found.bytes }],
+          [
+            { type: 'put', key: deviceKey!, value: encode({ ...found.record, grantId: null }) },
+            { type: 'delete', key: grantKey },
+          ],
+        )
+      )
+        return;
+    }
+  }
+
+  async denyDeviceCode(userCode: string, server: DeviceCodeServer, now: number): Promise<boolean> {
+    return this.decideDeviceCode(userCode, server, now, (record) => ({
+      record: { ...record, status: 'denied', grantId: null },
       conditions: [],
-      operations: [],
+      operations: abandonedGrant(record),
     }));
   }
 
   /**
    * Writes one decision on a pending, unexpired code, conditioned on the record it read. A poll
    * that rewrites the record in between is read again rather than overwritten or reported as
-   * unavailable; any other refused condition, such as the session's, answers false.
+   * unavailable; any other refused condition answers false.
    */
   private async decideDeviceCode(
     userCode: string,
     server: DeviceCodeServer,
     now: number,
-    sessionCondition: SessionCondition | undefined,
     decide: (record: DeviceCode) => {
       record: DeviceCode;
       conditions: ConditionalBatchCondition[];
@@ -625,11 +702,6 @@ export class OAuthStore {
     } | null,
   ): Promise<boolean> {
     const { issuer, resource } = server;
-    const condition = sessionCondition && {
-      key: sessionCondition.key,
-      expectedValue: sessionCondition.expectedValue?.slice() ?? null,
-    };
-    const deadline = sessionCondition?.deadline;
     const deviceKey = await this.deviceKeyFor(userCode);
     if (!deviceKey) return false;
     let found = await this.readDeviceCode(deviceKey);
@@ -647,13 +719,8 @@ export class OAuthStore {
       if (
         await storageConditionalBatch(
           this.storage,
-          [
-            { key: deviceKey, expectedValue: found.bytes },
-            ...decision.conditions,
-            ...(condition ? [condition] : []),
-          ],
+          [{ key: deviceKey, expectedValue: found.bytes }, ...decision.conditions],
           [{ type: 'put', key: deviceKey, value: encode(decision.record) }, ...decision.operations],
-          deadline,
         )
       )
         return true;

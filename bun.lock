@@ -5481,6 +5481,7 @@
         "openid-client": "catalog:",
       },
       "devDependencies": {
+        "@cloudflare/workers-types": "^5.20261210.1",
         "@lostgradient/mcp": "workspace:*",
         "@lostgradient/storage-bun-sqlite": "workspace:*",
         "@lostgradient/storage-d1": "workspace:*",
