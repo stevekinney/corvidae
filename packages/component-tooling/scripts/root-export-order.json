@@ -230,5 +230,6 @@
   "terminal-frame",
   "terminal-output",
   "zoom-pan-viewer",
-  "dot-plot"
+  "dot-plot",
+  "gantt-chart"
 ]

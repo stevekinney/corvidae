@@ -3,6 +3,7 @@ export { default as AreaChart } from './components/area-chart/index.ts';
 export { default as BarChart } from './components/bar-chart/index.ts';
 export { default as DonutChart } from './components/donut-chart/index.ts';
 export { default as DotPlot } from './components/dot-plot/index.ts';
+export { default as GanttChart } from './components/gantt-chart/index.ts';
 export { default as LineChart } from './components/line-chart/index.ts';
 export { default as MatrixChart } from './components/matrix-chart/index.ts';
 export { default as RadarChart } from './components/radar-chart/index.ts';

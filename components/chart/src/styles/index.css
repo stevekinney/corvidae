@@ -4,6 +4,7 @@
 @import '../components/bar-chart/bar-chart.css';
 @import '../components/donut-chart/donut-chart.css';
 @import '../components/dot-plot/dot-plot.css';
+@import '../components/gantt-chart/gantt-chart.css';
 @import '../components/line-chart/line-chart.css';
 @import '../components/matrix-chart/matrix-chart.css';
 @import '../components/radar-chart/radar-chart.css';

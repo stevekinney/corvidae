@@ -785,6 +785,7 @@
         "@lostgradient/spinner": "workspace:*",
         "@lostgradient/table": "workspace:*",
         "@lostgradient/tokens": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {

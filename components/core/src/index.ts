@@ -1881,6 +1881,20 @@ export type {
   DotPlotSchemaSeries,
   DotPlotSeries,
 } from '@lostgradient/chart/components/dot-plot/index.ts';
+
+export { default as GanttChart } from '@lostgradient/chart/components/gantt-chart/index.ts';
+export type {
+  GanttAxisConfiguration,
+  GanttAxisSchemaConfiguration,
+  GanttBar,
+  GanttBarSchema,
+  GanttBarStatus,
+  GanttChartProps,
+  GanttChartSchemaProps,
+  GanttRow,
+  GanttRowSchema,
+  GanttValue,
+} from '@lostgradient/chart/components/gantt-chart/index.ts';
 // </generated:component-exports>
 
 // Hand-authored root exports: everything that is not a component barrel.
