@@ -33,6 +33,7 @@ export const appFixtureDeclarations = {
   portal: ['assertion'],
   'pricing-card': ['assertion'],
   'pricing-forms': ['assertion'],
+  'pricing-pending': ['assertion'],
   'pricing-states': ['assertion'],
   'rtl-logical-insets': ['assertion'],
   section: ['assertion'],
