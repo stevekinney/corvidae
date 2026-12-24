@@ -69,6 +69,17 @@ describe('nearestTarget', () => {
     expect(nearestTarget(targets, 150, 10)?.id).toBe('t-3');
   });
 
+  test('takes the nearest on both axes, past the adjacent x buckets', () => {
+    const targets = buildTargets([
+      { x: 100, y: 250 },
+      { x: 103, y: 20 },
+      { x: 106, y: 20 },
+    ]);
+
+    expect(nearestTarget(targets, 107, 250)?.id).toBe('t-2');
+    expect(nearestTarget(targets, 107, 250, 'xy')?.id).toBe('t-0');
+  });
+
   test('supports searching on the y axis for horizontal layouts', () => {
     const targets = buildTargets([
       { x: 50, y: 0 },
