@@ -100,6 +100,8 @@ describe('removing (AC11)', () => {
     expect(confirm.querySelector('summary')?.getAttribute('aria-label')).toBe(
       'Remove passkey Work laptop',
     );
+    // The summary is styled as a Button by its classes; a size class Button lacks draws it square.
+    expect(confirm.querySelector('summary')?.classList).toContain('button-size-medium');
   });
 
   test('refuses the only way in, and says why in visible text', () => {

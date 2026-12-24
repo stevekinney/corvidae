@@ -147,7 +147,7 @@
             <!-- A native disclosure, so the confirmation opens in the page with no script. -->
             <details class="cinder-passkey-list__confirm">
               <summary
-                class="cinder-button button-variant-ghost-danger button-size-md cinder-passkey-list__remove"
+                class="cinder-button button-variant-ghost-danger button-size-medium cinder-passkey-list__remove"
                 data-cinder-icon-only
                 data-cinder-hit-target="44"
                 aria-label={removeLabel(passkey.name)}
