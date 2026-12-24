@@ -75,14 +75,18 @@ export type OpenRouterSignInFailureCode =
   | 'exchange-unavailable'
   | 'malformed-response'
   | 'disconnected'
-  | 'save-failed';
+  | 'save-failed'
+  /** The save failed and the revoke did too: the key may be stored and usable. */
+  | 'cleanup-failed';
 
-/** A failed step: a code and nothing else. */
+/** A failed step: a code, and for `cleanup-failed` the connection to disconnect. */
 export interface OpenRouterSignInFailure {
   /** Tells a failure from a success. */
   readonly ok: false;
   /** Why. */
   readonly code: OpenRouterSignInFailureCode;
+  /** On `cleanup-failed` only: `disconnect` this connection once the store answers again. */
+  readonly connectionId?: string | undefined;
 }
 
 /** A stored key. Register the connection with these fields. */
@@ -237,11 +241,12 @@ export function createOpenRouterSignIn(options: OpenRouterSignInOptions): OpenRo
       // The write may still have landed: revoke below.
     }
     try {
-      await credentials.revoke(scope);
+      if ((await credentials.revoke(scope)).ok) return failure('save-failed');
     } catch {
-      // The attempt still fails, and the host never registers the connection.
+      // Reported below.
     }
-    return failure('save-failed');
+    // The key may still be stored and usable, so the host needs the name to disconnect it.
+    return { ok: false, code: 'cleanup-failed', connectionId: scope.connectionId };
   }
 
   const success = (connectionId: string, userId?: string): OpenRouterSignInSuccess => ({

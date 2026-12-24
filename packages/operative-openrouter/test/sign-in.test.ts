@@ -27,8 +27,15 @@ function harness() {
     writes: 0,
     failWrites: false,
     failPending: false,
-    read: async (key: string) => records.get(key),
+    /** Once set, the next active write lands and then the whole store is down. */
+    downAfterWrite: false,
+    down: false,
+    read: async (key: string) => {
+      if (store.down) throw new Error(KEY);
+      return records.get(key);
+    },
     write: async (key: string, value: unknown, expected: string | undefined) => {
+      if (store.down) throw new Error(KEY);
       if (records.get(key)?.revision !== expected) {
         return { ok: false as const, reason: 'conflict' as const };
       }
@@ -38,6 +45,10 @@ function harness() {
       records.set(key, { value, revision });
       // The worst failed write: it landed, and the answer was lost.
       if (active && store.failWrites) throw new Error(KEY);
+      if (active && store.downAfterWrite) {
+        store.down = true;
+        throw new Error(KEY);
+      }
       return { ok: true as const, revision };
     },
   };
@@ -413,18 +424,50 @@ describe('one request billed to the stored key', () => {
 });
 
 describe('a save and its revoke both failing', () => {
-  it('still answers save-failed, so the connection is never registered', async () => {
+  it.each(['pasted', 'pkce'] as const)(
+    'names the connection of a %s key the store kept, so the host can disconnect it',
+    async (flow) => {
+      const host = harness();
+      const started = flow === 'pkce' ? await host.begin() : undefined;
+      // The key lands, its answer is lost, and the store stays down for the revoke.
+      host.store.downAfterWrite = true;
+      const result =
+        started === undefined
+          ? await host.signIn.connectWithKey({ ...OWNER, key: KEY })
+          : await host.complete(started.callback);
+      host.store.downAfterWrite = false;
+      host.store.down = false;
+
+      expect(result).toEqual({
+        ok: false,
+        code: 'cleanup-failed',
+        connectionId: expect.any(String),
+      });
+      const { connectionId } = result as { connectionId: string };
+      if (started !== undefined) expect(connectionId).toBe(started.connectionId);
+      expect(await host.usable(connectionId)).toBe(KEY);
+      expect(await host.signIn.disconnect({ ...OWNER, connectionId })).toEqual({ ok: true });
+      expect(await host.usable(connectionId)).toBe('revoked');
+    },
+  );
+
+  it.each([
+    ['rejects', () => Promise.reject(new Error(KEY))],
+    ['answers a failure', async () => ({ ok: false as const, code: 'store-unavailable' as const })],
+  ])('reports cleanup-failed when the revoke %s', async (_name, revoke) => {
     const signIn = createOpenRouterSignIn({
       pending: { savePending: async () => {}, takePending: async () => undefined },
       credentials: {
         save: () => Promise.reject(new Error(KEY)),
-        revoke: () => Promise.reject(new Error(KEY)),
+        revoke,
         status: async () => ({ ok: false, code: 'not-found' }),
       },
       fetch: async () => Response.json({ key: KEY }),
     });
+    const result = await signIn.connectWithKey({ ...OWNER, key: KEY });
 
-    expect(await signIn.connectWithKey({ ...OWNER, key: KEY })).toEqual(failed('save-failed'));
+    expect(result).toEqual({ ok: false, code: 'cleanup-failed', connectionId: expect.any(String) });
+    expect(JSON.stringify(result)).not.toContain(KEY);
   });
 });
 

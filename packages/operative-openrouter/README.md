@@ -40,6 +40,10 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 
 `begin({ ownerId, workspaceId, redirectUri })` returns the `authorizationUrl` to open and a new `connectionId`. `complete({ ownerId, workspaceId, callbackUrl })` finishes it. `connectWithKey({ ownerId, workspaceId, key })` saves a pasted key under a new `connectionId`. `disconnect({ ownerId, workspaceId, connectionId })` revokes it, during a sign-in or after. Register the connection only on `ok: true`. No result holds a key, code or verifier, and no method throws for a failed sign-in.
 
+A `cleanup-failed` result, from `complete` or `connectWithKey`, means the save and the revoke that follows it both failed, so the key may still be stored. Keep its `connectionId` and `disconnect` it once the store answers.
+
+`disconnect` removes the key from your store only. It does not revoke the key at OpenRouter, where it can still spend the person's credits. The person deletes it themselves on their [OpenRouter API keys page](https://openrouter.ai/settings/keys), which OpenRouter's [authentication documentation](https://openrouter.ai/docs/api_reference/authentication) names (checked 2026-12-24).
+
 | Case | Result `code` | Exchange requests | Credential writes | Usable credential | Pending entry |
 | --- | --- | --- | --- | --- | --- |
 | begin | (authorization URL) | 0 | 0 | none | saved for ten minutes |
@@ -56,7 +60,7 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 | disconnected before the callback | `disconnected` | 0 | 0 | none | consumed |
 | disconnected during the exchange | `disconnected` | 1 | refused | none | consumed |
 | save fails | `save-failed` | 1 | 1 | none: the connection is revoked | consumed |
-| save fails and so does the revoke | `save-failed` | 1 | 1 | the key may be stored under an identifier that was never registered; `disconnect` the `connectionId` `begin` returned | consumed |
+| save fails and so does the revoke | `cleanup-failed`, with the `connectionId` | 1 | 1 | the key may be stored and usable; `disconnect` that `connectionId` once the store answers | consumed |
 
 OpenRouter sends no `state` when the person denies, so any callback without a `code` is read as a denial; that reading is this package's, not documented behavior. Codes are single-use and expire after ten minutes. Checked 2026-12-24 against the flow above and OpenRouter's [OpenAPI description](https://openrouter.ai/openapi.json) of `POST /api/v1/auth/keys`, with `openai` 7.15.0.
 
