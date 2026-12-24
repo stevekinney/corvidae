@@ -314,9 +314,10 @@ for (const width of WIDTHS) {
     });
     await how.locator('[data-step-row]').first().click();
     await expect(how.locator('article[data-step]')).toBeVisible();
-    const stepInput = how.locator('article[data-step] [aria-label="Input"]');
-    await expect(stepInput).toBeVisible();
-    await expect(stepInput).not.toContainText(world.runs.failed);
+    const openedStep = how.locator('article[data-step]');
+    await expect(openedStep.getByRole('region', { name: 'Result', exact: true })).toBeVisible();
+    await expect(openedStep.getByRole('region', { name: 'Prompt', exact: true })).toBeVisible();
+    await expect(openedStep).not.toContainText(world.runs.failed);
     await captureForDesignReview(page, {
       route: '/runs/:run',
       state: 'COR-2762 selected step',
@@ -561,7 +562,7 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
   const phone = width < 400;
   test.describe(`/runs/:run step inspector at ${width}px`, () => {
     test.use({ hasTouch: phone });
-    test(`failed-run inspector keeps selected-step payloads readable at ${width}px`, async ({
+    test(`a failed step leads with its error, and keeps its raw payloads readable at ${width}px`, async ({
       page,
       request,
     }) => {
@@ -610,7 +611,9 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       const steps = how.getByTestId('run-steps');
       await steps.locator(`[data-step-row="${failed.step}"]`).click();
       const detail = steps.locator(`article[data-step="${failed.step}"]`);
-      const fields = detail.locator('.ib-step-detail__fields');
+      const why = detail.getByRole('region', { name: 'Error', exact: true });
+      const prompt = detail.getByRole('region', { name: 'Prompt', exact: true });
+      const raw = detail.locator('summary').filter({ hasText: /^\s*Raw payloads\s*$/ });
       const input = detail.getByRole('group', { name: 'Input', exact: true });
       const error = detail.getByRole('group', { name: 'Error', exact: true });
       const log = detail.getByRole('list', { name: 'Log lines' });
@@ -620,24 +623,30 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       expect(calls).toContain('weft.workflows.timeline.get');
       expect(calls).toContain('weft.workflows.logs.list');
 
-      const boxes = await readBoxes(page, { fields, input, error });
+      // Why it failed comes first, in words, and what was asked comes under it on the same edge.
+      await expect(why.locator('p')).toHaveText('GitHub didn’t answer (HTTP 503)');
+      const told = await readBoxes(page, { why, prompt });
+      expect(Math.abs(told.why.x - told.prompt.x)).toBeLessThanOrEqual(1);
+      expect(told.prompt.y).toBeGreaterThanOrEqual(told.why.y + told.why.height);
+      await expect(input).toHaveCount(0);
+      await captureForDesignReview(page, {
+        route: '/runs/:run',
+        state: 'selected failed step',
+        source: SOURCE,
+        ready: () => reveal(detail),
+      });
+
+      await raw.click();
+      await expect(input).toBeVisible();
+      const boxes = await readBoxes(page, { prompt, input, error });
       for (const payload of [boxes.input, boxes.error]) {
-        expect(Math.abs(payload.x - boxes.fields.x)).toBeLessThanOrEqual(1);
-        expect(Math.abs(payload.width - boxes.fields.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(payload.x - boxes.prompt.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(payload.width - boxes.prompt.width)).toBeLessThanOrEqual(1);
       }
 
       if (phone) {
         expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
-        const nested = input.getByRole('button', { name: 'Input, 2 fields', exact: true });
-        const expanded = await nested.getAttribute('aria-expanded');
-        await tapDisclosureEdge(page, nested);
-        await expect(nested).toHaveAttribute(
-          'aria-expanded',
-          expanded === 'true' ? 'false' : 'true',
-        );
-        await tapDisclosureEdge(page, nested);
-        await expect(nested).toHaveAttribute('aria-expanded', expanded ?? '');
-
+        await error.getByRole('radio', { name: 'Fields', exact: true }).click();
         const showAll = error.getByRole('button', { name: 'Show all', exact: true });
         await tapDisclosureEdge(page, showAll);
         const showLess = error.getByRole('button', { name: 'Show less', exact: true });
@@ -658,7 +667,9 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
         await expect(payload).toContainText(
           label === 'Input' ? 'assistant' : 'GitHub didn’t answer',
         );
-        if (label === 'Input') await expect(payload).toContainText('[REDACTED]');
+        if (label === 'Input' && view === 'JSON') {
+          await expect(payload).toContainText('[REDACTED]');
+        }
         if (label === 'Error' && view === 'JSON') {
           await expect(payload.locator('.cinder-json-viewer__value')).toHaveText(
             failed.outputSummary ?? '',

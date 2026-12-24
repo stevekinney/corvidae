@@ -39,7 +39,7 @@ async function openStep(page: Page, step: number): Promise<void> {
   await page.locator(`[data-step-row="${String(step)}"]`).click();
 }
 
-test('each step has a waterfall bar placed by its start, and the open step shows input and output side by side', async ({
+test('each step has a waterfall bar placed by its start, and the open step shows its output above its input', async ({
   page,
   request,
   checkA11y,
@@ -83,13 +83,13 @@ test('each step has a waterfall bar placed by its start, and the open step shows
   await expect(detail).toBeVisible();
   await expect(detail.getByRole('heading', { level: 3 })).toBeVisible();
   await expect(detail.locator('.ib-step-detail__status')).toContainText('Succeeded');
-  const input = await detail.getByRole('region', { name: 'Input' }).boundingBox();
-  const output = await detail.getByRole('region', { name: 'Output' }).boundingBox();
+  const input = await detail.getByRole('group', { name: 'Input', exact: true }).boundingBox();
+  const output = await detail.getByRole('group', { name: 'Output', exact: true }).boundingBox();
   expect(input).not.toBeNull();
   expect(output).not.toBeNull();
-  // Side by side: the same top, the output to the right of the input.
-  expect(Math.abs((input?.y ?? 0) - (output?.y ?? 1))).toBeLessThan(2);
-  expect(output?.x ?? 0).toBeGreaterThan((input?.x ?? 0) + (input?.width ?? 0) - 2);
+  // One column: the same left edge, the output above the input.
+  expect(Math.abs((input?.x ?? 0) - (output?.x ?? 2))).toBeLessThanOrEqual(1);
+  expect(input?.y ?? 0).toBeGreaterThanOrEqual((output?.y ?? 0) + (output?.height ?? 0));
   await checkA11y('run steps — a step open');
 });
 

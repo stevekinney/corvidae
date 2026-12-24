@@ -1,24 +1,34 @@
 <script lang="ts">
   /**
-   * One step, read from the top: its name, one line of status (the dot, the word, when it started,
-   * how long it took, and its name in code), then its ordinary side-by-side input and output or a
-   * failed step's full-width inspectable payloads, the branches of a step that ran several things
-   * at once, the lines the run logged under it, whatever the step offers to do (complete an
-   * activity, open a stream, read a worker's record).
+   * One step, read from the top in one column: its name, one line of status (the dot, the word, when
+   * it started, how long it took, and its name in code), then what came of it, which is why it failed
+   * in plain words, what an agent answered, or its output, and then what it was given: the prompt an
+   * agent was sent, or its input. After those come the branches of a step that ran several things at
+   * once, the lines the run logged under it, whatever the step offers to do (complete an activity,
+   * open a stream, read a worker's record), and, folded away, the payloads as the engine kept them
+   * when the words above leave some of them out.
    */
-  import { Collapsible, PayloadInspector, StatusDot } from '@lostgradient/cinder';
+  import {
+    Collapsible,
+    Markdown,
+    PayloadInspector,
+    StatusDot,
+    type PayloadInspectorView,
+  } from '@lostgradient/cinder';
   import type { WorkflowTimelineEntry } from '@lostgradient/weft';
   import type { Snippet } from 'svelte';
 
   import { RUN_STEPS_COPY } from '~/src/application/copy/runs.ts';
-  import { displayDocumentActivityInput } from '~/src/lib/run-diagnostic-display.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
   import { formatDuration } from '~/src/lib/format/index.ts';
   import LogLines from '../../runs/log-lines.svelte';
   import type { InstanceStep } from '../../runs/run-instance.ts';
   import type { RunLogLine } from '../../runs/run-logs-data.ts';
   import { isDegradedCoordinationEntry } from '../timeline/timeline-mapping.ts';
   import { documentBranchTitle } from './document-step-titles.ts';
-  import { parseStepSummary, prettySummary, stepName, stepStatus } from './step-presentation.ts';
+  import { stepContents, stepErrorSentence } from './step-contents.ts';
+  import { parseStepSummary, stepName, stepStatus } from './step-presentation.ts';
   import type { WaterfallBar } from '@lostgradient/interborough-plugin/step-waterfall';
 
   interface StepDetailProps {
@@ -48,14 +58,27 @@
     actions,
   }: StepDetailProps = $props();
 
-  const displayInput = $derived(
-    documentWorkflowId === undefined || entry.operationType !== 'activity'
-      ? entry.inputSummary
-      : displayDocumentActivityInput(entry.inputSummary, documentWorkflowId),
-  );
+  const contents = $derived(stepContents(entry, documentWorkflowId));
   const name = $derived(stepName(entry, title));
   const status = $derived(stepStatus(entry.status, open));
   const failed = $derived(entry.status === 'failed' || entry.status === 'timed-out');
+  const errorSentence = $derived(
+    entry.outputSummary === undefined ? '' : stepErrorSentence(entry.outputSummary),
+  );
+  const outcomeLabel = $derived(
+    failed
+      ? RUN_STEPS_COPY.error
+      : contents.prompt === undefined
+        ? RUN_STEPS_COPY.output
+        : RUN_STEPS_COPY.result,
+  );
+  // An ordinary input or output keeps its own JSON view. What the words above leave out, a prompt's
+  // envelope, an agent's whole result, the rest of an error, is only here.
+  const rawInput = $derived(contents.prompt !== undefined);
+  const rawOutcome = $derived(
+    entry.outputSummary !== undefined &&
+      (failed ? errorSentence !== entry.outputSummary : contents.answer !== undefined),
+  );
   const branches = $derived(entry.operationType === 'speculate' ? entry.children : entry.branches);
   // The only race a workflow file runs is a wait for a signal against its time limit.
   const timedWait = $derived(title !== undefined && entry.operationType === 'race');
@@ -88,44 +111,56 @@
     </p>
   </header>
 
-  <div class={['ib-step-detail__fields', { 'ib-step-detail__fields--failed': failed }]}>
-    {#if failed}
-      <PayloadInspector
-        bare
-        label={RUN_STEPS_COPY.input}
-        value={displayInput}
-        parse={parseStepSummary}
-        redact={[]}
-      />
-      {#if entry.outputSummary === undefined}
-        <section class="ib-step-detail__field" aria-label={RUN_STEPS_COPY.error}>
-          <h4 class="ib-step-detail__label">{RUN_STEPS_COPY.error}</h4>
-          <p class="ib-step-detail__none">{RUN_STEPS_COPY.nothingKept}</p>
-        </section>
+  {#if failed && entry.outputSummary !== undefined}
+    <section class="ib-step-detail__field" aria-label={RUN_STEPS_COPY.error}>
+      <h4 class="ib-step-detail__label ib-step-detail__label--error">{RUN_STEPS_COPY.error}</h4>
+      <p class="ib-step-detail__text">{errorSentence}</p>
+    </section>
+  {:else if entry.outputSummary === undefined}
+    <section class="ib-step-detail__field" aria-label={outcomeLabel}>
+      <h4 class="ib-step-detail__label">{outcomeLabel}</h4>
+      <p class="ib-step-detail__none">
+        {bar?.open === true ? RUN_STEPS_COPY.appearsWhenFinished : RUN_STEPS_COPY.nothingKept}
+      </p>
+    </section>
+  {:else if contents.answer?.kind === 'text'}
+    <section class="ib-step-detail__field" aria-label={RUN_STEPS_COPY.result}>
+      <h4 class="ib-step-detail__label">{RUN_STEPS_COPY.result}</h4>
+      {#if contents.answer.text.trim() === ''}
+        <p class="ib-step-detail__none">{TASK_COPY.noAnswer}</p>
       {:else}
-        <PayloadInspector
-          bare
-          label={RUN_STEPS_COPY.error}
-          value={entry.outputSummary}
-          parse={parseStepSummary}
-          redact={[]}
+        <Markdown
+          id={`ib-step-answer-${String(entry.step)}`}
+          content={contents.answer.text}
+          class="ib-step-detail__answer"
         />
       {/if}
-    {:else}
-      <section class="ib-step-detail__field" aria-label={RUN_STEPS_COPY.input}>
-        <h4 class="ib-step-detail__label">{RUN_STEPS_COPY.input}</h4>
-        <pre class="ib-step-detail__value">{prettySummary(displayInput)}</pre>
-      </section>
-      <section class="ib-step-detail__field" aria-label={RUN_STEPS_COPY.output}>
-        <h4 class="ib-step-detail__label">{RUN_STEPS_COPY.output}</h4>
-        {#if entry.outputSummary === undefined}
-          <p class="ib-step-detail__none">{RUN_STEPS_COPY.nothingKept}</p>
-        {:else}
-          <pre class="ib-step-detail__value">{prettySummary(entry.outputSummary)}</pre>
-        {/if}
-      </section>
-    {/if}
-  </div>
+    </section>
+  {:else if contents.answer?.kind === 'data'}
+    <PayloadInspector bare label={RUN_STEPS_COPY.result} value={contents.answer.data} redact={[]} />
+  {:else}
+    <PayloadInspector
+      bare
+      label={RUN_STEPS_COPY.output}
+      value={entry.outputSummary}
+      parse={parseStepSummary}
+      redact={[]}
+    />
+  {/if}
+
+  {#if contents.prompt !== undefined}
+    <section class="ib-step-detail__field" aria-label={RUN_STEPS_COPY.prompt}>
+      <header class="ib-step-detail__heading">
+        <h4 class="ib-step-detail__label">{RUN_STEPS_COPY.prompt}</h4>
+        <span class="ib-step-detail__none"
+          >{RUN_STEPS_COPY.toAgent(agentLabel(contents.prompt.agent, undefined))}</span
+        >
+      </header>
+      <p class="ib-step-detail__text">{contents.prompt.message}</p>
+    </section>
+  {:else}
+    {@render input()}
+  {/if}
 
   {#if degradedGroup}
     <section class="ib-step-detail__field" aria-label={RUN_STEPS_COPY.branches}>
@@ -183,7 +218,38 @@
   {#if actions !== undefined}
     <div class="ib-step-detail__actions">{@render actions()}</div>
   {/if}
+
+  {#if rawInput || rawOutcome}
+    <Collapsible lazy animated={false} variant="flat" trigger={RUN_STEPS_COPY.rawPayloads}>
+      <div class="ib-step-detail__raw-payloads">
+        {#if rawOutcome}
+          <PayloadInspector
+            bare
+            view="json"
+            label={failed ? RUN_STEPS_COPY.error : RUN_STEPS_COPY.output}
+            value={entry.outputSummary}
+            parse={parseStepSummary}
+            redact={[]}
+          />
+        {/if}
+        {#if rawInput}{@render input('json')}{/if}
+      </div>
+    </Collapsible>
+  {/if}
 </article>
+
+{#snippet input(view: PayloadInspectorView = 'fields')}
+  <PayloadInspector
+    bare
+    {view}
+    label={RUN_STEPS_COPY.input}
+    value={contents.input.stored}
+    {...contents.input.fields === undefined ? {} : { fieldsValue: contents.input.fields }}
+    jsonOnly={contents.input.jsonOnly}
+    parse={parseStepSummary}
+    redact={[]}
+  />
+{/snippet}
 
 <style>
   .ib-step-detail {
@@ -225,16 +291,18 @@
     overflow-wrap: anywhere;
   }
 
-  .ib-step-detail__fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  .ib-step-detail__raw-payloads {
+    display: flex;
+    flex-direction: column;
     gap: var(--cinder-space-4);
     min-width: 0;
   }
 
-  .ib-step-detail__fields--failed {
+  .ib-step-detail__heading {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--cinder-space-2);
   }
 
   .ib-step-detail__field {
@@ -248,16 +316,25 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     font-weight: 600;
-    color: var(--cinder-text-muted);
   }
 
-  .ib-step-detail__value {
+  .ib-step-detail__label--error {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .ib-step-detail__text {
     margin: 0;
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-xs);
+    max-inline-size: 65ch;
+    font-size: var(--cinder-text-sm);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .ib-step-detail :global(.ib-step-detail__answer) {
     min-width: 0;
+    max-inline-size: 65ch;
+    font-size: var(--cinder-text-sm);
+    overflow-wrap: anywhere;
   }
 
   .ib-step-detail__none {
