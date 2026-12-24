@@ -5,7 +5,7 @@ import {
   openOverlayFixture,
   scrollFixtureTo,
 } from '../../../../testing/testing/src/playwright/overlay-fixture-helpers.ts';
-import { interactionCaptures } from '../fixture-support/src/capture-inventory.ts';
+import { interactionCaptures, stateCaptures } from '../fixture-support/src/capture-inventory.ts';
 
 // The screenshots these tests record come from the visual renderer, which gives its screenshots a
 // bold-capable font (COR-3172). A browser launch option applies to a whole file, so the tests that
