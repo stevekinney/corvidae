@@ -379,28 +379,26 @@ test("serves the service worker, revalidated, and replaces it after an edit", as
     { message: "the rebuilt service worker" },
   );
   progress.progressed();
-  let seen = "";
-  await waitUntil(
-    async () => {
-      const last = seen;
-      seen = await page.evaluate(async () => {
-        const registration = await navigator.serviceWorker.ready;
-        await registration.update();
-        return [
-          registration.installing,
-          registration.waiting,
-          registration.active,
-        ]
-          .map((worker) => worker?.state ?? "none")
-          .join();
-      });
-      seen += ` ${await version()}`;
-      if (seen !== last) console.info(`service worker: ${seen}`);
-      return seen.endsWith("second worker");
-    },
-    { message: "the new worker to answer" },
-  );
+  // Nothing messages the old worker meanwhile: a busy worker is not replaced.
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    const activated = new Promise<void>((resolve) => {
+      registration.addEventListener(
+        "updatefound",
+        () => {
+          const next = registration.installing!;
+          next.addEventListener("statechange", () => {
+            if (next.state === "activated") resolve();
+          });
+        },
+        { once: true },
+      );
+    });
+    await registration.update();
+    await activated;
+  });
   progress.progressed();
+  expect(await version()).toBe("second worker");
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     await registration.unregister();
