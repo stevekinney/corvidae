@@ -11,14 +11,27 @@ import type { Snippet } from 'svelte';
 export type ColorSwatch = {
   /** CSS color string rendered as the swatch background. */
   color: string;
-  /** Optional human label. When omitted, the `color` string is the accessible name. */
+  /**
+   * A second color. The swatch is split diagonally, `color` in the top left and this one in the
+   * bottom right, in both writing directions.
+   */
+  secondaryColor?: string;
+  /**
+   * The swatch's identity: what selection, duplicate removal and `onValueChange` go by. Defaults
+   * to `color`. Give two swatches that share a `color` different values.
+   */
+  value?: string;
+  /**
+   * Optional human label. When omitted, the `color` string is the accessible name, or both color
+   * strings for a two-tone swatch.
+   */
   name?: string;
   /** Disables this individual swatch. Skipped during keyboard navigation; not selectable. */
   disabled?: boolean;
 };
 /** Props for ColorSwatchPicker. */
 export type ColorSwatchPickerProps = {
-  /** Bindable selected color. */
+  /** Bindable selection: the selected swatch's `value`, or its `color` when it has none. */
   value?: string;
   /** Palette to render. */
   colors: ColorSwatch[];
@@ -49,8 +62,8 @@ export type ColorSwatchPickerProps = {
   labelVisible?: boolean;
   /** Additional classes merged into the listbox `<ul>`. */
   class?: string;
-  /** Fired when the selected swatch changes. */
-  onValueChange?: (color: string) => void;
+  /** Fired when the selected swatch changes, with its `value`, or its `color` when it has none. */
+  onValueChange?: (value: string) => void;
   /**
    * Snippet that replaces the default check-icon indicator on the selected swatch.
    * Receives the active swatch and the computed contrast color for the icon.
