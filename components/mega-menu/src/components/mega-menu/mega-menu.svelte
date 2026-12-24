@@ -495,7 +495,7 @@
        wrapping row and the open panel under them. -->
   <ul class="cinder-mega-menu__list">
     {#each items as item, index (item.id)}
-      {@const open = openItemId === item.id}
+      {const open = $derived(openItemId === item.id)}
       <li class="cinder-mega-menu__item">
         <details
           class={classNames(

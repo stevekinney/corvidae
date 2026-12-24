@@ -240,7 +240,7 @@
     >
       <ul class="cinder-mega-menu__submenu-list">
         {#each item.submenu as sub, subIndex (sub.id)}
-          {@const active = openSubmenu?.id === sub.id}
+          {const active = $derived(openSubmenu?.id === sub.id)}
           <li>
             <details
               class="cinder-mega-menu__submenu-disclosure"
