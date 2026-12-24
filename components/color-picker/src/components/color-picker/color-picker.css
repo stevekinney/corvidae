@@ -124,9 +124,15 @@
   }
 
   /* A finger needs more than a mouse: under a coarse pointer the rails and thumbs are thicker and
-     stand 16px apart, and each rail's 36px grab area ends halfway to the other's. Grab areas any
-     taller overlap, and then the lower rail takes a finger that is on the upper one. */
+     stand 24px apart, so each rail's grab area is the touch target minimum and ends halfway to
+     the other's. Any closer and they overlap, and the lower rail takes a finger that is on the
+     upper one. */
   @media (pointer: coarse) {
+    .cinder-color-picker__hue::before,
+    .cinder-color-picker__alpha::before {
+      inset-block: calc((100% - var(--cinder-touch-target-min)) / 2);
+    }
+
     .cinder-color-picker {
       --_cinder-color-picker-rail-height: 20px;
       --_cinder-color-picker-thumb-size: 24px;
@@ -134,12 +140,7 @@
 
     .cinder-color-picker__hue,
     .cinder-color-picker__alpha {
-      margin-block: var(--cinder-space-1);
-    }
-
-    .cinder-color-picker__hue::before,
-    .cinder-color-picker__alpha::before {
-      inset-block: calc(var(--cinder-space-2) * -1);
+      margin-block: var(--cinder-space-2);
     }
   }
 
