@@ -56,6 +56,7 @@
   .slider-control-options__row {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-end;
     gap: var(--cinder-space-4);
   }
 </style>

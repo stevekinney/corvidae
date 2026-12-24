@@ -116,10 +116,13 @@
   }
 
   /* The tick sits across the split, where no one color is behind it: it takes its own disc, in
-     the color opposite the tick, so it reads on black, white or anything between. */
+     the color opposite the tick, so it reads on black, white or anything between. The disc is
+     smaller than a plain swatch's tick so both colors still show around it at every size. */
   .cinder-color-swatch-picker__swatch[data-cinder-two-tone] .cinder-color-swatch-picker__indicator {
     box-sizing: border-box;
-    padding: 2px;
+    width: max(10px, calc(var(--swatch-size, 32px) * 0.5));
+    height: max(10px, calc(var(--swatch-size, 32px) * 0.5));
+    padding: 1px;
     border-radius: 50%;
     background: var(--_cinder-swatch-halo);
   }

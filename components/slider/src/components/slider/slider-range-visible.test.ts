@@ -76,9 +76,9 @@ describe.each(modes)('rangeVisible in %s mode', (_name, props) => {
   });
 
   test('pointer, touch and keyboard input, callbacks and ARIA values do not depend on it', async () => {
-    const shown = await exercise(props as SliderProps);
+    const shown = await exercise(props);
     cleanup();
-    const hidden = await exercise({ ...props, rangeVisible: false } as SliderProps);
+    const hidden = await exercise({ ...props, rangeVisible: false });
     expect(shown.changes.length).toBeGreaterThan(2);
     expect(hidden).toEqual(shown);
   });

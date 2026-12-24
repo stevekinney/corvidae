@@ -1,3 +1,4 @@
+import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 /** Rotary numeric input with reversible preview gestures. */
 export type KnobProps = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'class'> & {

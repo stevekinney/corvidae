@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import Slider from './slider.svelte';
-import type { SliderProps } from './slider.types.ts';
 
 afterEach(cleanup);
 
@@ -15,7 +14,7 @@ function mount(props: Record<string, unknown>) {
     value: 10,
     ...props,
     onValueCommit,
-  } as unknown as SliderProps);
+  });
   const track = result.container.querySelector<HTMLElement>('.cinder-slider__track')!;
   track.getBoundingClientRect = () => ({ width: 50, left: 0 }) as DOMRect;
   const thumbs = result.getAllByRole('slider');

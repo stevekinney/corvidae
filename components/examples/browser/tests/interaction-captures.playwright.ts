@@ -155,6 +155,8 @@ for (const { title, width, focus, key } of stateCaptures) {
       fixtureName: 'assertion',
       hasTouch: width === 320,
     });
+    // The pointer starts in the top left corner, where a touch-sized hit area would take its hover.
+    await page.mouse.move(width - 1, 899);
     if (focus !== undefined) {
       await page.keyboard.press('Tab');
       await expect(page.getByRole('slider', { name: focus })).toBeFocused();
