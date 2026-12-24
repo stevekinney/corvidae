@@ -606,12 +606,11 @@ describe('component-page single-scroll layout', () => {
 
   test('withholds only the generated snippet when a required non-snippet prop has no default', async () => {
     const required = baseFixture();
-    // A required `unknown` prop with no default can't be synthesized, so the
+    // A required `unknown` prop with no default has no value to mount with, so the
     // COPYABLE SNIPPET is withheld — it would not compile if pasted. Everything
     // else the playground block offers survives, and the reader is told which
     // prop was the problem. Suppressing the whole block here is what made ~20
-    // components report "no adjustable props" when the real cause was a
-    // synthesis failure.
+    // components report "no adjustable props" when one value was missing.
     required.propsManifest.props = [
       {
         name: 'value',
@@ -637,7 +636,7 @@ describe('component-page single-scroll layout', () => {
     expect(note).not.toBeNull();
     const noteText = note?.textContent ?? '';
     expect(noteText).toContain('value');
-    expect(noteText).toContain('required prop');
+    expect(noteText).toContain('needs data');
     // The old blanket line was a lie in exactly this case.
     expect(noteText).not.toContain('no adjustable props');
 
@@ -704,7 +703,7 @@ describe('component-page single-scroll layout', () => {
     expect(play?.querySelector('pre[data-language="svelte"]')).toBeNull();
     // …and it says so, rather than claiming there is nothing to adjust.
     const noteText = play?.querySelector('.dx-play__note')?.textContent ?? '';
-    expect(noteText).toContain('documented through its examples');
+    expect(noteText).toContain('Shown through an example');
     expect(noteText).not.toContain('no adjustable props');
     // Their controls would only mutate hidden local state: the featured example
     // remains authoritative, so the panel does not present inert inputs.
@@ -734,7 +733,7 @@ describe('component-page single-scroll layout', () => {
     await findHeroHeading('Button group');
 
     const noteText = document.querySelector('.dx-play__note')?.textContent ?? '';
-    expect(noteText).toMatch(/structured\s+child composition/);
+    expect(noteText).toContain('its children are components of their own');
     expect(noteText).not.toContain('data, callbacks');
 
     unmount();

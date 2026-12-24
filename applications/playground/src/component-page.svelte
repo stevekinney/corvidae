@@ -702,13 +702,13 @@
   /**
    * Whether the GENERATED artifacts — the live bare mount and the copyable
    * snippet — can be trusted for this component. False when a required prop has
-   * no synthesizable value (the snippet would not compile) or when the component
+   * no written value (the snippet would not compile) or when the component
    * is documented through its examples instead.
    *
    * This gates ONLY the generated pieces. It deliberately does NOT gate the
    * section: the featured example, the prop controls, and the surrounding chrome
-   * stay. Gating the whole `.dx-play` block on this is what made a synthesis
-   * failure indistinguishable from a component that genuinely has no props —
+   * stay. Gating the whole `.dx-play` block on this is what made a missing
+   * value indistinguishable from a component that genuinely has no props —
    * ~20 components lost their entire Playground section and were told, falsely,
    * that they had nothing to adjust.
    */
@@ -733,7 +733,7 @@
    * collapsed into one (usually untrue) sentence:
    *
    *  - `example-only`  — the component is documented through its examples.
-   *  - `unsatisfied`   — a required prop can't be synthesized, so the generated
+   *  - `unsatisfied`   — a required prop has no written value, so the generated
    *                      snippet is withheld. Names the props, because "we
    *                      couldn't" is only useful if the reader can see what.
    *  - `no-props`      — the honest original: there really is nothing to adjust.
@@ -785,13 +785,15 @@
    * manifest and the preview recipe, so the server and the client agree on it before the bare
    * module loads.
    */
-  const livePreviewPossible = $derived(canGenerateFromProps && canMountBare);
+  const livePreviewPossible = $derived(
+    canGenerateFromProps && canMountBare && previewRecipe?.prefersFeaturedExample !== true,
+  );
   const hasResizableStage = $derived(
     hasGeneratedControls || overviewExample !== undefined || livePreviewPossible,
   );
 
   const bareComponent = $derived(
-    documentation === null || !canMountBare || previewRecipe?.prefersFeaturedExample === true
+    documentation === null || !livePreviewPossible
       ? undefined
       : resolveBareComponent(bareComponentModule, documentation.component.exportName),
   );
@@ -1310,7 +1312,7 @@
                   </div>
                 {/if}
               </div>
-              <!-- The snippet is the one piece a synthesis failure really does invalidate: with an
+              <!-- The snippet is the one piece a missing value really does invalidate: with an
                    unsatisfiable required prop it would not compile if pasted. Withhold IT, and say
                    why in the props panel, rather than withholding the whole section. -->
               {#if componentName !== 'chat' && canGenerateFromProps && !isFocusMode}
@@ -1339,21 +1341,18 @@
                   <p class="dx-play__note">
                     {#if playgroundNote.kind === 'example-only'}
                       {#if playgroundNote.reason === 'structured-children'}
-                        This component is documented through its examples — it requires structured
-                        child composition the playground can't synthesize.
+                        Shown through an example, because its children are components of their own.
                       {:else}
-                        This component is documented through its examples — its behavior depends on
-                        data, callbacks, or an anchored interaction the playground can't synthesize.
+                        Shown through an example, because it needs data, callbacks or something to
+                        open from.
                       {/if}
                     {:else if playgroundNote.kind === 'unsatisfied'}
-                      No generated snippet:
-                      <code>{playgroundNote.props.join(', ')}</code>
-                      {playgroundNote.props.length === 1
-                        ? "is a required prop the playground can't synthesize a value for."
-                        : "are required props the playground can't synthesize values for."}
                       {playgroundNote.hasFallback
-                        ? 'The featured example above is a real, working instance.'
-                        : ''}
+                        ? 'Shown through an example, because'
+                        : 'No preview:'}
+                      <code>{playgroundNote.props.join(', ')}</code>
+                      {playgroundNote.props.length === 1 ? 'needs' : 'need'} data the props panel can’t
+                      edit.
                     {:else}
                       This component has no adjustable props. See the examples for usage.
                     {/if}
@@ -1373,10 +1372,7 @@
                         <code class="dx-seed__value">{seed.source}</code>
                       </div>
                     {/each}
-                    <p class="dx-play__note">
-                      Placeholder data, so the preview renders a real instance. Not adjustable here
-                      — the code copies with these values.
-                    </p>
+                    <p class="dx-play__note">Sample data. The code copies with these values.</p>
                   </div>
                 {/if}
                 {#if hasGeneratedControls}
@@ -1406,10 +1402,15 @@
                             id="pg-{control.name}"
                             label={control.name}
                             labelVisible={false}
-                            options={control.options.map((option) => ({
-                              value: option,
-                              label: option,
-                            }))}
+                            options={[
+                              ...(control.hasDefault || control.required === true
+                                ? []
+                                : [{ value: '', label: 'Not set' }]),
+                              ...control.options.map((option) => ({
+                                value: option,
+                                label: option,
+                              })),
+                            ]}
                             bind:value={
                               () => String(playgroundValues[control.name] ?? control.value),
                               (next) => (playgroundValues[control.name] = next)

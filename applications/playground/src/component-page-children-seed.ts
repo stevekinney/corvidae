@@ -1,12 +1,11 @@
 /**
  * Whether the docs playground may seed a component's `children` with plain text.
  *
- * The playground synthesizes an editable text `children` control seeded with the
- * component's own display name, so a Badge previews as a Badge reading "Badge"
- * rather than an empty shell. That is right for most components and actively
- * wrong for a few: a `CheckboxGroup` whose only content is the literal string
- * "CheckboxGroup" is worse than an empty preview, and a bare `<td>` mounted with
- * no `<tr>` ancestor is not a preview of anything.
+ * The playground offers an editable text `children` control that starts with the
+ * text written in `component-page-preview-content.ts`. That is right for most
+ * components and wrong for a few: a `CheckboxGroup` holds checkboxes rather than a
+ * sentence, and a bare `<td>` mounted with no `<tr>` ancestor is not a preview of
+ * anything.
  *
  * Three rules decide it, two of them derived from data that already exists so
  * they cost nothing to maintain. Only the third is a list, and it is a list
@@ -67,15 +66,16 @@ export const NO_TEXT_CHILDREN: ReadonlySet<string> = new Set([
   'checkbox-group',
   'form-field',
   'form-section',
-  // Hero's `children` is an extra block under the actions, so seeding the name adds a stray line.
+  // Hero's `children` is an extra block under the actions, so text there is a stray line.
   'hero',
+  // Its child is an icon, which `component-page-preview-recipes.ts` supplies.
+  'floating-action',
   'button-group',
   'navigation-bar',
 ]);
 
 /**
- * True when seeding `children` with the component's display name produces a
- * preview worth showing.
+ * True when plain text makes sense as the component's `children`.
  *
  * Rejects, in order:
  *
