@@ -301,3 +301,13 @@ describe('NewsletterSignup native submission (COR-3462)', () => {
     expect(required<HTMLInputElement>(form, 'input').name).toBe('email');
   });
 });
+
+test('the one field is required without a marker saying so', async () => {
+  const { container } = render(NewsletterSignup, { title: 'Monthly letter' });
+  expect(required<HTMLInputElement>(container, 'input').required).toBe(true);
+
+  const css = await Bun.file(new URL('./newsletter-signup.css', import.meta.url)).text();
+  expect(css).toMatch(
+    /\.cinder-newsletter-signup \.cinder-_required-marker\s*\{[^}]*display:\s*none;/,
+  );
+});

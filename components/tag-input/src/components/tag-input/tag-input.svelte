@@ -14,6 +14,7 @@
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+  import { X } from '@lostgradient/foundation/components/icons/index.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     handleRovingKeydown,
@@ -525,7 +526,7 @@
                 handleChipKeydown(index, event);
               }}
             >
-              <span aria-hidden="true">×</span>
+              <X class="cinder-tag-input__remove-icon" aria-hidden="true" />
             </button>
           {/if}
         </li>

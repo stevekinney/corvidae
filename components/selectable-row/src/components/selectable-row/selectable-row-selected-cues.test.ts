@@ -13,6 +13,16 @@ describe('SelectableRow selected and title cues', () => {
     );
   });
 
+  test('the bar runs the full height of the row, and the corners it touches are square', () => {
+    const bar =
+      /\.cinder-selectable-row\[data-cinder-selected\]::before \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(bar).toContain('inset-block: 0;');
+    expect(bar).not.toContain('border-radius');
+    expect(css).toMatch(
+      /\.cinder-selectable-row\[data-cinder-selected\] \{[^}]*border-start-start-radius: 0; border-end-start-radius: 0;/,
+    );
+  });
+
   test('the title is semibold at base so it leads the description in every layout', () => {
     expect(css).toMatch(
       /\.cinder-selectable-row__title \{ font-size: var\(--cinder-text-sm\); font-weight: var\(--cinder-font-semibold\); \}/,

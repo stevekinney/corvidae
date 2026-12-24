@@ -27,17 +27,19 @@
      without relying on colour alone. */
   .cinder-selectable-row[data-cinder-selected] {
     position: relative;
+    /* The bar runs the row's full height, so the corners it touches are square. */
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
     background: var(--cinder-accent-soft-background);
   }
 
   .cinder-selectable-row[data-cinder-selected]::before {
     content: '';
     position: absolute;
-    inset-block: var(--cinder-space-2);
+    inset-block: 0;
     inset-inline: 0;
     inline-size: var(--cinder-space-1);
     margin-inline-end: auto;
-    border-radius: var(--cinder-radius-full);
     background: var(--cinder-accent-solid);
     pointer-events: none;
   }

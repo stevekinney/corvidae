@@ -1,0 +1,121 @@
+/// <reference lib="dom" />
+/**
+ * What a stylesheet cannot show on its own: a selected row's accent bar is as tall as the row, a
+ * TagInput chip sits on its field's centre and fits its empty height, ShortcutField's clear mark is
+ * inside the field, an open SpeedDial paints no box, and ShareCard's button is level with its value.
+ */
+import { openFixture } from '@lostgradient/testing/playwright/overlay-fixture';
+import { expect, test, type Page } from '@playwright/test';
+
+async function barAndRow(page: Page, selector: string) {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((row) => ({
+      row: row.getBoundingClientRect().height,
+      bar: Number.parseFloat(getComputedStyle(row, '::before').blockSize),
+      corner: getComputedStyle(row).borderStartStartRadius,
+    }));
+}
+
+for (const [slug, selector] of [
+  ['selectable-row', '.cinder-selectable-row[data-cinder-selected]'],
+  ['action-row', '.cinder-action-row[data-cinder-selected]'],
+  ['transfer-list', ".cinder-transfer-list__option[aria-selected='true']"],
+] as const) {
+  test(`${slug}: the accent bar is as tall as its row`, async ({ page }) => {
+    await openFixture(page, slug);
+    const { row, bar, corner } = await barAndRow(page, selector);
+    expect(row).toBeGreaterThan(20);
+    expect(bar).toBeCloseTo(row, 0);
+    expect(corner).toBe('0px');
+  });
+}
+
+test('autocomplete: the active option bar is as tall as the option', async ({ page }) => {
+  await openFixture(page, 'autocomplete');
+  const input = page.getByRole('combobox').first();
+  await input.fill('a');
+  await input.press('ArrowDown');
+  const active = '.cinder-autocomplete__option[data-cinder-active]';
+  await expect(page.locator(active).first()).toBeVisible();
+  const { row, bar } = await barAndRow(page, active);
+  expect(bar).toBeCloseTo(row, 0);
+});
+
+test('tag-input: the first chip sits on the field centre and does not make it taller', async ({
+  page,
+}) => {
+  await openFixture(page, 'tag-input');
+  const field = page.locator('.cinder-tag-input__control').first();
+  const empty = await field.evaluate((element) => element.getBoundingClientRect().height);
+  const input = field.locator('input');
+  await input.fill('Maps');
+  await input.press('Enter');
+  await expect(field.locator('.cinder-tag-input__chip')).toHaveCount(1);
+  const measured = await field.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const chip = element.querySelector('.cinder-tag-input__chip')!.getBoundingClientRect();
+    const label = element.querySelector('.cinder-tag-input__chip-label')!.getBoundingClientRect();
+    const mark = element.querySelector('.cinder-tag-input__remove svg')!.getBoundingClientRect();
+    return {
+      height: box.height,
+      above: chip.top - box.top,
+      below: box.bottom - chip.bottom,
+      start: label.left - chip.left,
+      between: mark.left - label.right,
+      end: chip.right - mark.right,
+    };
+  });
+  expect(measured.height).toBe(empty);
+  expect(measured.above).toBeCloseTo(measured.below, 0);
+  // The mark is as far from the label and the end as the label is from the start, within 2px.
+  expect(Math.abs(measured.between - measured.start)).toBeLessThanOrEqual(2);
+  expect(Math.abs(measured.end - measured.start)).toBeLessThanOrEqual(2);
+});
+
+test('shortcut-field: the clear mark is inside the field and clearing moves nothing', async ({
+  page,
+}) => {
+  await openFixture(page, 'shortcut-field');
+  const field = page.getByRole('textbox').first();
+  const before = (await field.boundingBox())!;
+  const clear = page.getByRole('button', { name: 'Clear shortcut' }).first();
+  const mark = (await clear.boundingBox())!;
+  expect(mark.x).toBeGreaterThan(before.x);
+  expect(mark.x + mark.width).toBeLessThan(before.x + before.width);
+  expect(mark.y + mark.height / 2).toBeCloseTo(before.y + before.height / 2, 0);
+  await clear.click();
+  await expect(clear).toHaveCount(0);
+  await expect(field).toBeFocused();
+  expect(await field.boundingBox()).toEqual(before);
+});
+
+test('speed-dial: the open actions have no box, and the space beside them is the page’s', async ({
+  page,
+}) => {
+  await openFixture(page, 'speed-dial');
+  await page.getByRole('button', { name: 'Quick actions' }).first().click();
+  const actions = page.locator('.cinder-speed-dial__actions[data-cinder-open]').first();
+  await expect(actions).toBeVisible();
+  await expect(actions).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(actions).toHaveCSS('border-top-width', '0px');
+  await expect(actions).toHaveCSS('box-shadow', 'none');
+  const box = (await actions.boundingBox())!;
+  const hit = await page.evaluate(
+    ([x, y]) =>
+      document.elementFromPoint(x!, y!)?.closest('.cinder-speed-dial__actions') !== null &&
+      document.elementFromPoint(x!, y!) !== null,
+    [box.x + 3, box.y + box.height / 2],
+  );
+  expect(hit).toBe(false);
+});
+
+test('share-card: the copy button is level with the value and beside it', async ({ page }) => {
+  await openFixture(page, 'share-card');
+  const card = page.locator('.cinder-share-card').first();
+  const value = (await card.locator('.cinder-share-card__value').boundingBox())!;
+  const button = (await card.locator('.cinder-share-card__action').first().boundingBox())!;
+  expect(button.x).toBeGreaterThanOrEqual(value.x + value.width);
+  expect(button.y).toBeCloseTo(value.y, 0);
+});

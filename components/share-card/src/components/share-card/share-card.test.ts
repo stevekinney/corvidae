@@ -155,15 +155,15 @@ describe('ShareCard', () => {
     );
   });
 
-  test('the copy-link button shows its label beside the icon and keeps it as the accessible name', () => {
+  test('the card’s own copy button is an icon with a tooltip and an accessible name', () => {
     const { container, getByRole } = render(ShareCard, {
       value: 'https://example.com',
       copyLinkLabel: 'Copy link',
     });
     const button = getByRole('button', { name: 'Copy link' });
     expect(button.getAttribute('aria-label')).toBe('Copy link');
-    // The visible text is the label; the icon is decorative and aria-hidden.
-    expect(button.textContent?.trim()).toBe('Copy link');
+    expect(button.getAttribute('title')).toBe('Copy link');
+    expect(button.textContent?.trim()).toBe('');
     expect(
       container.querySelector('.cinder-share-card__action-icon[aria-hidden="true"]'),
     ).not.toBeNull();

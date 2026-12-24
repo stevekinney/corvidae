@@ -195,6 +195,9 @@
     },
   ]);
   const resolvedActions = $derived(actions ?? defaultActions);
+  // The card's own two actions, copy and share, are marks everyone knows, so they are icon buttons
+  // with a tooltip. The page's own actions can mean anything, so they keep their words.
+  const iconOnly = $derived(actions === undefined);
 </script>
 
 <div {...rest} class={classNames('cinder-share-card', customClassName)}>
@@ -223,21 +226,26 @@
        copy, and a multi-line `value` stays intact on screen and in a native copy. The attachment
        keeps an ambient form's reset from silently reverting this read-only display field.
 
-       The actions sit in a row of their own below the field, so the value keeps the whole row. -->
-  <Textarea
-    id={valueFieldId}
-    {value}
-    rows={1}
-    readonly
-    variant="code"
-    class="cinder-share-card__value"
-    title={value}
-    aria-label={valueRegionLabel}
-    onfocus={(event: FocusEvent & { currentTarget: HTMLTextAreaElement }) =>
-      event.currentTarget.select()}
-    {...valueFieldProps}
-  />
-  {@render actionsRow()}
+       The actions sit beside the value they act on, and drop below it when the card is too narrow
+       for both. -->
+  <div class="cinder-share-card__row">
+    <div class="cinder-share-card__field">
+      <Textarea
+        id={valueFieldId}
+        {value}
+        rows={1}
+        readonly
+        variant="code"
+        class="cinder-share-card__value"
+        title={value}
+        aria-label={valueRegionLabel}
+        onfocus={(event: FocusEvent & { currentTarget: HTMLTextAreaElement }) =>
+          event.currentTarget.select()}
+        {...valueFieldProps}
+      />
+    </div>
+    {@render actionsRow()}
+  </div>
 </div>
 
 {#snippet actionsRow()}
@@ -288,9 +296,10 @@
       void handleNativeShare();
     }}
     aria-label={action.label}
+    title={iconOnly ? action.label : undefined}
+    data-cinder-icon-only={iconOnly ? '' : undefined}
   >
-    <!-- The visible text is the label, always: an icon alone never says what a button does.
-         `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
+    <!-- `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if shareCopied}
         <Check class="cinder-share-card__icon" />
@@ -300,7 +309,9 @@
         <Share2 class="cinder-share-card__icon" />
       {/if}
     </span>
-    {#if shareCopied}
+    {#if iconOnly}
+      <!-- The mark changes to a check or a cross, and the live region says which. -->
+    {:else if shareCopied}
       {copiedLabel}
     {:else if failedKey === 'share-fallback'}
       Copy failed
@@ -332,9 +343,10 @@
       }
     }}
     aria-label={action.label}
+    title={iconOnly ? action.label : undefined}
+    data-cinder-icon-only={iconOnly ? '' : undefined}
   >
-    <!-- The visible text is the label, always: an icon alone never says what a button does.
-         `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
+    <!-- `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if copiedKey === action.key}
         <Check class="cinder-share-card__icon" />
@@ -346,7 +358,9 @@
         <Copy class="cinder-share-card__icon" />
       {/if}
     </span>
-    {#if copiedKey === action.key}
+    {#if iconOnly}
+      <!-- The mark changes to a check or a cross, and the live region says which. -->
+    {:else if copiedKey === action.key}
       {copiedLabel}
     {:else if failedKey === action.key}
       Copy failed

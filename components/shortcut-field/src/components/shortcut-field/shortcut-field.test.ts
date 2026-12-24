@@ -176,13 +176,10 @@ describe('ShortcutField', () => {
     );
   });
 
-  test('stylesheet marks an invalid field with the danger border and shares one corner with Clear', async () => {
+  test('stylesheet marks an invalid field with the danger border', async () => {
     const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
     expect(css).toMatch(
       /\.cinder-shortcut-field__control\[aria-invalid='true'\]\s*\{[^}]*border-color:\s*var\(--cinder-control-border-invalid\)/s,
-    );
-    expect(css).toMatch(
-      /\.cinder-button\.cinder-shortcut-field__clear\s*\{[^}]*border-radius:\s*var\(--cinder-control-radius\)/s,
     );
   });
 
@@ -206,6 +203,8 @@ describe('ShortcutField', () => {
     expect(container.querySelector('.cinder-sr-only[aria-live="polite"]')?.textContent).toBe(
       'Shortcut cleared',
     );
+    // The button left with the value; focus is in the field, not lost to the page.
+    expect(document.activeElement).toBe(container.querySelector('[role="textbox"]'));
   });
 });
 
@@ -218,10 +217,16 @@ describe('ShortcutField label, Clear button and locked state', () => {
     expect(container.querySelector(`#${labelId}`)?.textContent).toContain('Open palette');
   });
 
-  test('Clear is a Button, so it shares the control height and text size of every Button', () => {
+  test('Clear is a mark drawn over the field end, and never a child of the textbox', async () => {
     const { container } = render(ShortcutField, { value: ['Control', 'B'] });
     const clear = container.querySelector('[aria-label="Clear shortcut"]')!;
-    expect(clear.classList.contains('cinder-button')).toBe(true);
+    expect(clear.querySelector('svg')).not.toBeNull();
+    expect(clear.textContent?.trim()).toBe('');
+    expect(clear.closest('[role="textbox"]')).toBeNull();
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-shortcut-field__control,\s*\.cinder-shortcut-field__clear \{\s*grid-area: 1 \/ 1;/,
+    );
   });
 
   test('a locked field draws a lock glyph', () => {
@@ -229,11 +234,11 @@ describe('ShortcutField label, Clear button and locked state', () => {
     expect(container.querySelector('.cinder-shortcut-field__lock')).not.toBeNull();
   });
 
-  test('the field is an Input tall and fills its row from a 17rem basis so stacked fields align', async () => {
+  test('the field is an Input tall and always keeps room for its clear mark', async () => {
     const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
     const rule = /\.cinder-shortcut-field__control \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toContain('min-block-size: var(--_cinder-painted-height-md)');
-    expect(rule).toContain('flex: 1 1 17rem');
+    expect(rule).toContain('padding-inline-end: calc(1.5rem + var(--cinder-space-2))');
   });
 
   test('an invalid field that has focus keeps its danger border under the focus ring', async () => {
@@ -248,12 +253,11 @@ describe('ShortcutField label, Clear button and locked state', () => {
 });
 
 describe('ShortcutField width while listening', () => {
-  // The "Press a new combination" hint made the field grow about 42px on focus and moved Clear.
-  test('reserves room for the hint, so focus never changes its width', async () => {
+  // The "Press a new combination" hint made the field grow about 42px on focus.
+  test('the field fills its row whatever it holds, so focus never changes its width', async () => {
     const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-shortcut-field__control\s*\{[^}]*min-inline-size:\s*min\(17rem, 100%\);/,
+      /\.cinder-shortcut-field__row\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/,
     );
-    expect(css).toMatch(/\.cinder-shortcut-field__row\s*\{[^}]*flex-wrap:\s*wrap;/);
   });
 });

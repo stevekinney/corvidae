@@ -16,46 +16,34 @@ Pass the `meta` snippet unconditionally. When it renders no text or elements, it
 
 ```svelte
 <script lang="ts">
-  import { Button } from '@lostgradient/cinder';
-  import { SelectableRow } from '@lostgradient/cinder';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import { Button, SelectableRow, StatusDot } from '@lostgradient/cinder';
 
-  let opened = $state(0);
-  let renamed = $state(0);
+  let selected = $state(false);
 </script>
 
-<div style="display: grid; gap: var(--cinder-space-3); max-inline-size: 48rem;">
-  <SelectableRow
-    selected
-    onclick={() => {
-      opened += 1;
-    }}
-  >
-    {#snippet leading()}<span aria-hidden="true">●</span>{/snippet}
-    {#snippet title()}
-      Customer onboarding workflow investigation with a deliberately long session title
-    {/snippet}
-    {#snippet description()}Inspect the active workflow execution and event history.{/snippet}
-    {#snippet meta()}Running, Updated 2 minutes ago{/snippet}
-    {#snippet trailingActions()}
-      <Button
-        size="sm"
-        onclick={() => {
-          renamed += 1;
-        }}>Rename</Button
-      >
-      <Button
-        size="sm"
-        href="https://example.com/temporal/session"
-        target="_blank"
-        rel="noopener noreferrer">Temporal Web</Button
-      >
-    {/snippet}
-  </SelectableRow>
-
-  <output data-testid="selectable-row-activation-counts">
-    Opened {opened} times; renamed {renamed} times.
-  </output>
-</div>
+<SelectableRow
+  {selected}
+  onclick={() => {
+    selected = !selected;
+  }}
+>
+  {#snippet leading()}<StatusDot status="success" label="Running" labelVisible={false} />{/snippet}
+  {#snippet title()}Customer onboarding{/snippet}
+  {#snippet description()}Waiting for a signed contract before the workspace is created.{/snippet}
+  {#snippet meta()}Updated 2 minutes ago{/snippet}
+  {#snippet trailingActions()}
+    <Button
+      iconOnly
+      variant="ghost"
+      size="sm"
+      aria-label="Rename Customer onboarding"
+      title="Rename"
+    >
+      {#snippet leadingIcon()}<Pencil size={16} aria-hidden="true" />{/snippet}
+    </Button>
+  {/snippet}
+</SelectableRow>
 ```
 
 ## Props

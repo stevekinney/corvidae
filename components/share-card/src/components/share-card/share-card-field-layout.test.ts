@@ -14,9 +14,9 @@ afterEach(() => {
 });
 
 describe('ShareCard value field and actions', () => {
-  test('the actions never ride inside the value field, so the value keeps the whole row', () => {
+  test('the actions sit beside the value they act on, never inside its field', () => {
     // An action inside the field's trailing addon took room the value needs, and the link ended
-    // in an ellipsis that hid its distinguishing tail. The actions sit in a row of their own.
+    // in an ellipsis that hid its distinguishing tail. The value wraps, so it shares its line.
     for (const actions of [
       undefined,
       [{ key: 'copy', label: 'Copy', copyValue: 'https://example.com/a' }],
@@ -35,9 +35,9 @@ describe('ShareCard value field and actions', () => {
       });
       expect(container.querySelectorAll('.cinder-share-card__value')).toHaveLength(1);
       expect(container.querySelector('.cinder-input-group')).toBeNull();
-      const row = container.querySelector('.cinder-share-card__actions');
-      expect(row).not.toBeNull();
-      expect(row?.parentElement).toBe(container.querySelector('.cinder-share-card'));
+      const row = container.querySelector('.cinder-share-card__row');
+      expect(row?.querySelector('.cinder-share-card__value')).not.toBeNull();
+      expect(container.querySelector('.cinder-share-card__actions')?.parentElement).toBe(row);
       unmount();
     }
   });
@@ -118,7 +118,7 @@ describe('ShareCard value field cascade', () => {
     // four-line box. The doubled class has to win in any import order.
     const css = await Bun.file(new URL('./share-card.css', import.meta.url)).text();
     const rule = css.match(/\.cinder-textarea\.cinder-share-card__value \{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toContain('min-block-size: 0');
+    expect(rule).toContain('min-block-size: var(--cinder-control-height-md)');
     expect(rule).toContain('resize: none');
     expect(css).not.toMatch(/^\s*\.cinder-share-card__value \{/m);
   });
@@ -130,6 +130,6 @@ describe('ShareCard value field cascade', () => {
         /\.cinder-textarea\.cinder-share-card__value\[readonly\]:not\(:disabled\) \{([^}]*)\}/,
       )?.[1] ?? '';
     expect(rule).toContain('border-style: solid');
-    expect(rule).toContain('background: var(--cinder-surface-inset)');
+    expect(rule).toContain('background: transparent');
   });
 });

@@ -216,16 +216,19 @@ describe('MediaControls', () => {
     expect(infContainer.querySelector('[role="progressbar"]')).toBeNull();
   });
 
-  test('renders with compact layout by default', () => {
-    const { container } = render(MediaControls);
-    const root = container.querySelector('.cinder-media-controls');
-    expect(root?.getAttribute('data-cinder-layout')).toBe('compact');
-  });
-
-  test('renders with expanded layout when layout=expanded', () => {
-    const { container } = render(MediaControls, { layout: 'expanded' });
-    const root = container.querySelector('.cinder-media-controls');
-    expect(root?.getAttribute('data-cinder-layout')).toBe('expanded');
+  // "Play" is shorter than "Loading" and "Replay", so a worded button moved every control after it.
+  test.each([
+    ['paused', {}],
+    ['playing', { playing: true }],
+    ['replay', { replay: true }],
+    ['loading', { loading: true }],
+    ['unavailable', { unavailable: true }],
+  ])('the primary button is one icon and no words while %s', (_state, properties) => {
+    const { container } = render(MediaControls, properties);
+    const button = container.querySelector('.cinder-media-controls__button')!;
+    expect(button.querySelectorAll('svg')).toHaveLength(1);
+    expect(button.textContent?.trim()).toBe('');
+    expect(button.getAttribute('title')).toBe(button.getAttribute('aria-label'));
   });
 
   test('applies custom class', () => {

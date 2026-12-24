@@ -2,29 +2,31 @@
 
 @layer cinder.components {
   /* The outer element is now FormFieldFrame's `.cinder-form-field` root
-   * (column layout: label above control). The textbox + Clear row keeps its
-   * original horizontal layout on `.cinder-shortcut-field__row`, the
-   * `controlClass` FormFieldFrame wraps the control snippet in. */
+   * (column layout: label above control). The textbox and the clear button share one grid cell
+   * on `.cinder-shortcut-field__row`, the `controlClass` FormFieldFrame wraps the control
+   * snippet in, so the button sits inside the field's end. */
   .cinder-shortcut-field__row {
-    display: flex;
-    /* A row too narrow for the field and Clear puts Clear on its own line instead of squeezing the
-       field's hint against its border. */
-    flex-wrap: wrap;
-    gap: var(--cinder-space-2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
   }
-  /* The field is drawn at an Input's height. It fills the row beside Clear from a 17rem basis, so a
-     stack of fields shares one right edge instead of each stopping where its keys end. */
+  .cinder-shortcut-field__control,
+  .cinder-shortcut-field__clear {
+    grid-area: 1 / 1;
+  }
+  /* The field is drawn at an Input's height and fills its row, so a stack of fields shares one
+     right edge instead of each stopping where its keys end. */
   .cinder-shortcut-field__control {
     min-block-size: var(--_cinder-painted-height-md);
-    /* Wide enough for a stored shortcut plus the "Press a new combination" hint it shows while it
-       listens, so focusing the field never changes its width or moves Clear. */
-    min-inline-size: min(17rem, 100%);
+    min-inline-size: 0;
     display: flex;
+    /* A field too narrow for its keys and its hint gives the hint its own line. */
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-1);
-    flex: 1 1 17rem;
     padding: var(--cinder-space-1) var(--cinder-space-2);
+    /* The clear button's place is kept whether or not it shows, so nothing moves when it appears. */
+    padding-inline-end: calc(1.5rem + var(--cinder-space-2));
     border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-control-radius);
     cursor: text;
@@ -35,9 +37,42 @@
   .cinder-shortcut-field__control .cinder-kbd {
     border-radius: calc(var(--cinder-control-radius) - var(--cinder-space-1));
   }
-  /* Clear shares the field's corner, so the pair reads as one control and not a pill beside a box. */
-  .cinder-button.cinder-shortcut-field__clear {
-    border-radius: var(--cinder-control-radius);
+  /* The same mark, size and ring as SearchField's clear button. */
+  .cinder-shortcut-field__clear {
+    position: relative;
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    margin-inline-end: var(--cinder-space-1);
+    padding: 0;
+    border: none;
+    border-radius: var(--cinder-radius-sm);
+    background: transparent;
+    color: var(--cinder-text-muted);
+    cursor: pointer;
+  }
+  /* A 44px target that ends at the button's own edge and reaches back over the field. */
+  .cinder-shortcut-field__clear::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: 0;
+    margin-inline-start: calc(1.5rem - var(--cinder-touch-target-min));
+    block-size: var(--cinder-touch-target-min);
+    transform: translateY(-50%);
+  }
+  @media (hover: hover) {
+    .cinder-shortcut-field__clear:hover {
+      background: var(--cinder-surface-inset);
+      color: var(--cinder-text-default);
+    }
+  }
+  .cinder-shortcut-field__clear:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
   /* A rejected combination leaves the old shortcut in place and marks the field itself, not only
      the line of text under it; the focus ring turns the danger colour too. */
@@ -58,7 +93,7 @@
   /* A locked field says so with a glyph at its end, not only with a grey fill. */
   .cinder-shortcut-field__lock {
     flex: none;
-    margin-inline-start: auto;
+    margin-inline: auto calc(-1.5rem + var(--cinder-space-1));
   }
   .cinder-shortcut-field__control:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
@@ -75,6 +110,10 @@
   @media (forced-colors: active) {
     .cinder-shortcut-field__control:focus-visible {
       outline-color: Highlight;
+    }
+    .cinder-shortcut-field__clear:focus-visible {
+      outline-color: ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
     }
   }
 }

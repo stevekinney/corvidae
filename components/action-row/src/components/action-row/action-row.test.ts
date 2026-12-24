@@ -145,7 +145,11 @@ describe('ActionRow selected cue', () => {
   test('a selected row draws a bar down its inline start, a cue that is not colour alone', async () => {
     const css = await Bun.file(new URL('./action-row.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-action-row\[data-cinder-selected\]::before \{[^}]*content: '';[^}]*inset-inline: 0;[^}]*margin-inline-start: var\(--cinder-space-1\);[^}]*background: var\(--cinder-accent-solid\);/s,
+      /\.cinder-action-row\[data-cinder-selected\]::before \{[^}]*content: '';[^}]*inset-block: 0;[^}]*inset-inline: 0;[^}]*margin-inline-end: auto;[^}]*background: var\(--cinder-accent-solid\);/s,
+    );
+    // The bar runs the row's full height, so the corners it touches are square.
+    expect(css).toMatch(
+      /\.cinder-action-row\[data-cinder-selected\] \{[^}]*border-start-start-radius: 0;\s*border-end-start-radius: 0;/s,
     );
     // The bar positions against the row.
     expect(css).toMatch(/\.cinder-action-row\[data-cinder-selected\] \{[^}]*position: relative;/s);

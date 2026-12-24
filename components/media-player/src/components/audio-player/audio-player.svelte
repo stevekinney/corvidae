@@ -36,7 +36,6 @@
   ></audio>
   <MediaControls
     class="cinder-audio-player__controls"
-    layout="expanded"
     playing={player.playing}
     replay={player.ended}
     loading={player.waiting}
@@ -51,7 +50,7 @@
     duration={player.duration}
   />
   {#if player.unavailable}
-    <!-- The control says only "Unavailable"; this line names the player in words a listener can use,
+    <!-- The control is only a struck-out mark; this line names the player in words a listener can use,
          not advice for the developer who wired the source. -->
     <p class="cinder-audio-player__unavailable" role="status">
       {label} isn’t available right now.
