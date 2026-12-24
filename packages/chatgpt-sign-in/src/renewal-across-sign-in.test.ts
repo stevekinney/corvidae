@@ -341,3 +341,49 @@ describe('a renewal whose write fails of the current sign-in', () => {
     expect(await race.describedExpiry()).toBe(token.expiresAt);
   });
 });
+
+/**
+ * A renewal refused while the store could not be read: another writer may have won, so it is
+ * neither served nor described until a write succeeds or a readable record settles it.
+ */
+describe('a renewal refused and not yet explained', () => {
+  /** The other sign-in lands while the renewal is out, and its refusal cannot be read back. */
+  async function refuseUnexplained() {
+    const race = await createRace();
+    const renewal = await race.startRenewal();
+    await race.signInAgain(race.harness.signIn);
+    race.behavior.failReads = true;
+    await renewal.finish();
+    expect(await rejection(renewal.answer)).toMatchObject({ code: 'store_failed' });
+    return { race, renewal };
+  }
+
+  test('is not served by a later call whose write only throws', async () => {
+    const { race } = await refuseUnexplained();
+    race.behavior.failWrites = true;
+
+    for (let call = 0; call < 2; call += 1)
+      expect(await rejection(race.served())).toMatchObject({ code: 'store_failed' });
+  });
+
+  test('is not described while the store cannot be read', async () => {
+    const { race } = await refuseUnexplained();
+
+    expect(await rejection(race.signIn.getSession(race.clientId))).toMatchObject({
+      code: 'store_failed',
+    });
+  });
+
+  test('is dropped once the store shows the sign-in that replaced it', async () => {
+    const { race, renewal } = await refuseUnexplained();
+    race.behavior.failWrites = true;
+    await rejection(race.served());
+    race.behavior.failWrites = false;
+    race.behavior.failReads = false;
+    // Only the dropped renewal is counted from here.
+    race.behavior.diagnostics = 0;
+
+    await expectOnlyTheSaved(race, await race.saved());
+    await expectSettledOnce(race, renewal.token);
+  });
+});
