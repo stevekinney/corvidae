@@ -16,7 +16,13 @@ export { fetchOpenRouterRows, openRouterSeedRows } from './openrouter-catalog.ts
 export type { FetchOpenRouterRowsOptions } from './openrouter-catalog.ts';
 export { createOpenRouterDefinition, openrouterProvider } from './openrouter-definition.ts';
 export type { OpenRouterDefinition, OpenRouterDefinitionOptions } from './openrouter-definition.ts';
-export { OpenRouterOutputLimitError, isOpenRouterOutputLimitError } from './openrouter-errors.ts';
+export {
+  OpenRouterNoEligibleEndpointError,
+  OpenRouterOutputLimitError,
+  OpenRouterUnsentRequestError,
+  isOpenRouterOutputLimitError,
+} from './openrouter-errors.ts';
+export type { OpenRouterUnsentReason } from './openrouter-errors.ts';
 export { openRouterRowsFromModels } from './openrouter-rows.ts';
 export type { OpenRouterRowsOptions, OpenRouterRowsResult } from './openrouter-rows.ts';
 export { OPENROUTER_BASE_URL } from './openrouter-types.ts';
@@ -31,4 +37,6 @@ export type {
   OpenRouterUsage,
 } from './openrouter-types.ts';
 export { buildOpenRouterUsage } from './openrouter-usage.ts';
+export { OpenRouterCatalogError } from './openrouter-zero-data-retention.ts';
+export type { OpenRouterCatalogFailure } from './openrouter-zero-data-retention.ts';
 export { createOpenRouterProvider, createOpenRouterProviderStream } from './openrouter.ts';

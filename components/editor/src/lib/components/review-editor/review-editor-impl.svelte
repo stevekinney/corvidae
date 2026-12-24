@@ -2641,7 +2641,7 @@
       onCommentSubmit={handleSelectionComment}
       onExpand={handleSelectionPopoverExpand}
       onCancel={handleSelectionPopoverCancel}
-      onClose={handleSelectionPopoverClose}
+      onDismiss={handleSelectionPopoverClose}
       onExitComplete={() => {
         selectionPopoverMounted = false;
       }}

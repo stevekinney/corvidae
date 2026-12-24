@@ -261,7 +261,7 @@
                 labelPosition="start"
                 checked={shared(agent.name, agent.definition)}
                 {disabled}
-                onValueChange={(next) => share(agent.name, next)}
+                onCheckedChange={(next) => share(agent.name, next)}
               />
             </li>
           {/each}

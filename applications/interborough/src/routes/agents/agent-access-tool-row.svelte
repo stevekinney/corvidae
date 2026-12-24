@@ -84,7 +84,7 @@
       disabled={!form.toolsEditable}
       mutating
       data-changes
-      onValueChange={allow}
+      onCheckedChange={allow}
     />
   </Table.Cell>
   <Table.Cell as="th">

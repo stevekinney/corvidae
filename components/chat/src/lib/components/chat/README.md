@@ -463,7 +463,7 @@ Use `bind:this` to read or control the composer:
   id="assistant-chat"
   {conversation}
   onComposerInput={(value) => updateOverlayQuery(value)}
-  oncomposerkeydown={(event) => {
+  onComposerKeyDown={(event) => {
     if (!overlayOpen) return;
 
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter') {
@@ -476,7 +476,7 @@ Use `bind:this` to read or control the composer:
 
 The composer is a rich text editor: Markdown typed into it shows formatted, and it sends Markdown. `getComposerValue()` returns that Markdown, `setComposerValue(markdown)` replaces it with the caret after it, keeping a trailing space for the next word (and tells `onComposerInput`, with no event), `clearInput()` clears it, `focusInput()` focuses it, and `submitComposer()` sends it as Send would, doing nothing while Send is off. Each is a safe no-op before mount or after teardown. The editor engine loads in the browser once the composer mounts; a value, a draft or a focus request made before it is ready applies when it is.
 
-`oncomposerkeydown` runs before Chat's internal Enter-to-send handling for normal composer keydowns. If the callback calls `event.preventDefault()`, Chat skips its internal key handling for that event. Chat does not call the hook during IME composition, so Enter can still confirm the active candidate instead of sending or being consumed by an overlay.
+`onComposerKeyDown` runs before Chat's internal Enter-to-send handling for normal composer keydowns. If the callback calls `event.preventDefault()`, Chat skips its internal key handling for that event. Chat does not call the hook during IME composition, so Enter can still confirm the active candidate instead of sending or being consumed by an overlay.
 
 For ARIA combobox patterns, pass the attributes for the composer's editor through the composer-prefixed props. A combobox supports neither `aria-multiline` nor `aria-placeholder`, so with `composerRole="combobox"` the editor carries neither; the placeholder is still drawn:
 
@@ -806,10 +806,10 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `onAttachmentAdd` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `onAttachmentFailure` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `onAttachmentRemove` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
-| `oncomposerblur` | `(opaque)` | no | — | Called when focus leaves the composer's editor. Overlay primitives can use this to dismiss without preventing native focus movement. Not expressible in JSON Schema; see the component types for the signature. |
+| `onComposerBlur` | `(opaque)` | no | — | Called when focus leaves the composer's editor. Overlay primitives can use this to dismiss without preventing native focus movement. Not expressible in JSON Schema; see the component types for the signature. |
 | `onComposerInput` | `(opaque)` | no | — | Called with the composer's Markdown after an edit in the composer, a restored paste, or `setComposerValue()` changes it. Not expressible in JSON Schema; see the component types for the signature. |
-| `oncomposerkeydown` | `(opaque)` | no | — | Called before Chat's internal composer key handling with each keydown in the composer's editor. Call `event.preventDefault()` to let an overlay consume Arrow keys, Enter, or Escape before Enter-to-send. Chat does not call this hook during IME composition, so Enter can still confirm the active candidate instead of sending. Not expressible in JSON Schema; see the component types for the signature. |
-| `oncomposerselectionchange` | `(opaque)` | no | — | Called after pointer or key activity may have moved the composer caret without changing text. Not expressible in JSON Schema; see the component types for the signature. |
+| `onComposerKeyDown` | `(opaque)` | no | — | Called before Chat's internal composer key handling with each keydown in the composer's editor. Call `event.preventDefault()` to let an overlay consume Arrow keys, Enter, or Escape before Enter-to-send. Chat does not call this hook during IME composition, so Enter can still confirm the active candidate instead of sending. Not expressible in JSON Schema; see the component types for the signature. |
+| `onComposerSelectionChange` | `(opaque)` | no | — | Called after pointer or key activity may have moved the composer caret without changing text. Not expressible in JSON Schema; see the component types for the signature. |
 | `onContinueTurn` | `(opaque)` | no | — | Called with a stopped turn's id when the person chooses Continue. Continue shows only when this is set. Runs as {@link ChatProps.onRetryConnection} does. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDiscardTurn` | `(opaque)` | no | — | Called with a stopped turn's id when the person chooses Discard. Discard shows only when this is set; the host removes the turn from the conversation. Runs as {@link ChatProps.onRetryConnection} does. Not expressible in JSON Schema; see the component types for the signature. |
 | `onEdit` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |

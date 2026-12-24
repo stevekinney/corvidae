@@ -43,7 +43,7 @@ For a hosted terminal that is already wired to a pseudo-terminal, use `@lostgrad
 | `title` | `string` | yes | — | Title shown in the frame chrome. |
 | `children` | `(opaque)` | yes | — | Consumer-owned PTY renderer. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDimensionsChange` | `(opaque)` | no | — | Called with `{ cols, rows }` whenever the character-cell size changes, so the host can resize its PTY. A new measurement is never taken—and this never fires from one—while `columnWidth` or `rowHeight` is non-finite or `<= 0`. That's not an absolute guarantee this never fires while invalid, though: the component replays the last valid measurement whenever the `onDimensionsChange` reference itself changes (e.g. a parent passing a new inline handler each render), and that replay doesn't re-check `columnWidth`/`rowHeight`—so a stale measurement can still reach a newly-passed handler even after the cell size becomes invalid. Not expressible in JSON Schema; see the component types for the signature. |
-| `onReloadRequest` | `(opaque)` | no | — | Called when the user requests a reload from the recovery UI. The recovery UI (and this button) show whenever `error` is a non-empty string, regardless of the current `status`—see that prop. Not expressible in JSON Schema; see the component types for the signature. |
+| `onReload` | `(opaque)` | no | — | Called when the user requests a reload from the recovery UI. The recovery UI (and this button) show whenever `error` is a non-empty string, regardless of the current `status`—see that prop. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

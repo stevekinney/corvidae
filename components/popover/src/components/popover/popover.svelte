@@ -58,8 +58,15 @@
     sheetBelow = PHONE_VIEWPORT_BREAKPOINT,
     portalScopeClass,
     class: className,
+    onOpenChange,
     onExitComplete,
   }: PopoverProps = $props();
+
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
 
   const FOCUSABLE_SELECTOR =
     'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
@@ -428,7 +435,7 @@
   const dismissOnOutsideMousedown = $derived(
     createClickOutside({
       handler: () => {
-        open = false;
+        setOpen(false);
       },
       enabled: () => open,
       eventType: 'mousedown',
@@ -494,7 +501,7 @@
     // options are visible.
     const releaseEscape = closeOnEscape
       ? pushEscapeHandler(() => {
-          open = false;
+          setOpen(false);
         })
       : () => {};
 
@@ -611,7 +618,7 @@
 
 {#if sheetForm === 'drawer'}
   <Drawer
-    bind:open
+    bind:open={() => open, setOpen}
     placement="bottom"
     title={drawerTitle}
     {...ariaLabelledby === undefined ? {} : { ariaLabelledby }}
@@ -672,7 +679,7 @@
         type="button"
         class="cinder-popover__sheet-close"
         aria-label="Close"
-        onclick={() => (open = false)}
+        onclick={() => setOpen(false)}
       >
         <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path

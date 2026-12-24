@@ -19,9 +19,9 @@ function switchOf(container: HTMLElement): HTMLButtonElement {
 
 describe('Toggle pending', () => {
   test('a pending switch is busy, inert and still focusable, and ignores a press', async () => {
-    const onValueChange = mock();
+    const onCheckedChange = mock();
     const { container } = render(Toggle, {
-      props: { id: 'runs', label: 'Enabled', checked: true, pending: true, onValueChange },
+      props: { id: 'runs', label: 'Enabled', checked: true, pending: true, onCheckedChange },
     });
     const button = switchOf(container);
     expect(button.getAttribute('aria-busy')).toBe('true');
@@ -33,11 +33,11 @@ describe('Toggle pending', () => {
     expect(document.activeElement).toBe(button);
     await fireEvent.click(button);
     expect(button.getAttribute('aria-checked')).toBe('true');
-    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onCheckedChange).not.toHaveBeenCalled();
   });
 
   test('a press on the label or the state words of a pending switch changes nothing either', async () => {
-    const onValueChange = mock();
+    const onCheckedChange = mock();
     const { container } = render(Toggle, {
       props: {
         id: 'runs-label',
@@ -45,7 +45,7 @@ describe('Toggle pending', () => {
         checked: false,
         pending: true,
         stateText: { on: 'On', off: 'Off' },
-        onValueChange,
+        onCheckedChange,
       },
     });
     await fireEvent.click(
@@ -55,33 +55,33 @@ describe('Toggle pending', () => {
       requiredInstance(container.querySelector('.cinder-toggle-field__state'), HTMLElement),
     );
     expect(switchOf(container).getAttribute('aria-checked')).toBe('false');
-    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onCheckedChange).not.toHaveBeenCalled();
   });
 
   test('a switch that is not pending is not busy, and a press changes it', async () => {
-    const onValueChange = mock();
+    const onCheckedChange = mock();
     const { container } = render(Toggle, {
-      props: { id: 'plain', label: 'Enabled', checked: false, onValueChange },
+      props: { id: 'plain', label: 'Enabled', checked: false, onCheckedChange },
     });
     const button = switchOf(container);
     expect(button.hasAttribute('aria-busy')).toBe(false);
     expect(button.hasAttribute('aria-disabled')).toBe(false);
     expect(button.hasAttribute('data-cinder-pending')).toBe(false);
     await fireEvent.click(button);
-    expect(onValueChange).toHaveBeenCalledWith(true);
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
   test('a switch takes a press again once it stops waiting', async () => {
-    const onValueChange = mock();
+    const onCheckedChange = mock();
     const { container, rerender } = render(Toggle, {
-      props: { id: 'again', label: 'Enabled', checked: false, pending: true, onValueChange },
+      props: { id: 'again', label: 'Enabled', checked: false, pending: true, onCheckedChange },
     });
     await fireEvent.click(switchOf(container));
-    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onCheckedChange).not.toHaveBeenCalled();
     await rerender({ pending: false });
     expect(switchOf(container).hasAttribute('aria-busy')).toBe(false);
     await fireEvent.click(switchOf(container));
-    expect(onValueChange).toHaveBeenCalledWith(true);
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
   test('draws a spinner in the thumb, takes the grey off, and holds it still under reduced motion', async () => {

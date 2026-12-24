@@ -43,6 +43,7 @@ The trigger shrinks to fit its container. For a long trigger label, wrap the tex
 | `placement` | `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` | no | — | Preferred menu placement relative to the trigger. Default `bottom-start`. The rendered menu may still flip to stay within the viewport. |
 | `sheetBelow` | `string` \| `false` | no | — | Viewport width below which the menu docks to the bottom edge as a sheet, with the bottom Drawer's geometry, instead of anchoring to its trigger. Keyboard, focus, and dismissal behave exactly as when anchored. A simple CSS length such as `'640px'`, or `false` to always anchor. Default `'640px'`. |
 | `children` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
+| `onOpenChange` | `(opaque)` | no | — | Called with the new state when the menu opens or closes itself. Not called when the parent sets `open`. Not expressible in JSON Schema; see the component types for the signature. |
 | `trigger` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 
 <!-- generated:props:end -->

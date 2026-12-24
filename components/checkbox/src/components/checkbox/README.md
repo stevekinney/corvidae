@@ -14,7 +14,7 @@ Single boolean toggle for opt-in selections within forms or settings.
 
 ### Callback order
 
-Three callbacks can observe a toggle, and they fire in this order with different values: `onchange` fires first, carrying the browser's raw, pre-veto `checked` value straight from the native change event; `onValueChangeRequest` runs next and can veto or rewrite the proposed value; `onValueChange` fires last with the committed value, after any veto has applied. A handler that reads `event.target.checked` inside `onchange` sees what the user actually clicked, not the post-veto result — use `onValueChange` when you need the value Cinder actually committed.
+Three callbacks can observe a toggle, and they fire in this order with different values: `onchange` fires first, carrying the browser's raw, pre-veto `checked` value straight from the native change event; `onCheckedChangeRequest` runs next and can veto or rewrite the proposed value; `onCheckedChange` fires last with the committed value, after any veto has applied. A handler that reads `event.target.checked` inside `onchange` sees what the user actually clicked, not the post-veto result — use `onCheckedChange` when you need the value Cinder actually committed.
 
 ### Hit area
 
@@ -55,8 +55,8 @@ The box sits beside the first line of its label, never the middle of a label tha
 | `labelVisible` | `boolean` | no | `true` | Whether the label is visibly rendered. Set `false` for an icon-only checkbox, such as a card's selection box: the label is hidden visually and stays the accessible name. Inside a `FormField` that supplies its own label this changes nothing. |
 | `mutating` | `boolean` | no | `false` | Marks a checkbox that changes something. Inside a stale `<StaleRegion>` it goes inert: `aria-disabled`, still focusable, a press is undone, and the region's reason describes it. It returns by itself when the region stops being stale. |
 | `variant` | `"default"` \| `"task"` | no | `"default"` | Drawing of the control. `default` is the square 18px box; `task` is the round 20px control of a task list, with the same checked fill and check glyph. Either way the hit area is at least 24px, and at least 44px under a coarse pointer, without changing the drawn size. |
-| `onValueChange` | `(opaque)` | no | — | Notify after the bindable value has been committed. Not expressible in JSON Schema; see the component types for the signature. |
-| `onValueChangeRequest` | `(opaque)` | no | — | Intercept a proposed checked state before the bindable value is written. Return a replacement value to transform it. Not expressible in JSON Schema; see the component types for the signature. |
+| `onCheckedChange` | `(opaque)` | no | — | Notify after the bindable value has been committed. Not expressible in JSON Schema; see the component types for the signature. |
+| `onCheckedChangeRequest` | `(opaque)` | no | — | Intercept a proposed checked state before the bindable value is written. Return a replacement value to transform it. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

@@ -8,6 +8,8 @@ export type TextareaProps = Omit<HTMLTextareaAttributes, 'class'> & {
   id: string;
   /** Bound value of the textarea. */
   value?: string;
+  /** Called with the new text when a person edits it, before `oninput`. Not called when the parent sets `value` or a form resets. */
+  onValueChange?: (value: string) => void;
   /** Visible label rendered in a `<label>` element associated via `for`. */
   label?: string;
   /** Helper text displayed below the textarea; wired via `aria-describedby`. */

@@ -7,6 +7,11 @@ export type PaginationProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    * @default 1
    */
   currentPage?: number;
+  /**
+   * Called with the new page when a person moves to it. Not called when the parent sets
+   * `currentPage`, and never in callback mode, where `onPrevious` and `onNext` report instead.
+   */
+  onCurrentPageChange?: (page: number) => void;
   /** Total number of pages. Omit when only previous/next availability is known. */
   totalPages?: number;
   /**
