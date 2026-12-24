@@ -814,7 +814,7 @@ type SharedEnabledThresholdPercent_0fce5636 = {
 export type SharedErrorCodeErrorKindStep_57f4672e = {
   readonly errorCode: string | null;
   readonly errorKind: string | null;
-  readonly step: SharedIndexLabel_b9e5acc3 | null;
+  readonly step: { readonly index: number; readonly label: string } | null;
   readonly toolCall: { readonly callId: string; readonly name: string } | null;
 };
 type SharedFailedAtReasonSuperseded_bfabdc72 = {
@@ -854,7 +854,6 @@ export type SharedIdRevisionStatus_e86a595b = {
   readonly revision: number;
   readonly status: 'active' | 'paused' | 'cancelled';
 };
-export type SharedIndexLabel_b9e5acc3 = { readonly index: number; readonly label: string };
 export type SharedInputLabelOperationType_dfed1127 = {
   readonly input: string;
   readonly label: string;

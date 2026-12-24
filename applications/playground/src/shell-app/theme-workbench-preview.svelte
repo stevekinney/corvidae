@@ -23,7 +23,13 @@
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
   import { onMount, untrack } from 'svelte';
 
-  import { catalogueRowByPath, catalogueRowByProperty } from './theme-builder-catalogue.ts';
+  import {
+    catalogueRowByPath,
+    catalogueRowByProperty,
+    describeValue,
+  } from './theme-builder-catalogue.ts';
+  import { resolveDerivedColors } from './theme-derived-swatches.ts';
+  import { shippedSeed } from './theme-shipped-seed.ts';
   import { MARK_MILLISECONDS } from './theme-preview-change-marks.ts';
   import { ThemePreviewHost } from './theme-preview-host.ts';
   import { useWebFonts } from './theme-web-fonts-store.svelte.ts';
@@ -114,7 +120,8 @@
       showAllPicked = false;
       workbench.picked = { description: message.description, paths: [...new Set(paths)] };
     },
-    onApplied: (message) => workbench.noteApplied(message.revision, message.changedPlaces),
+    onApplied: (message) =>
+      workbench.noteApplied(message.revision, message.changedPlaces, message.contentHeight ?? null),
     onRejected: (message) =>
       workbench.noteRejected({ code: message.code, message: message.detail }),
   });
@@ -130,6 +137,7 @@
       sceneId: workbench.sceneId,
       properties: workbench.properties,
       fonts: webFonts?.ready ?? [],
+      restores: workbench.revision === workbench.restoredRevision,
     });
   }
 
@@ -182,6 +190,29 @@
     });
   });
 
+  /* A picked token is listed as the token list shows it: its swatch and its value here. */
+  const values = $derived(
+    workbench.properties.length > 0
+      ? new Map(workbench.properties.map(({ name, value }) => [name, value]))
+      : shippedSeed(workbench.context),
+  );
+  // Null, not undefined, once the finder's bar is gone: Svelte clears a bound element to null.
+  let resolver = $state<HTMLElement | null>(null);
+  let derivedColors = $state.raw<ReadonlyMap<string, string>>(new Map());
+  $effect(() => {
+    const swatches = resolver;
+    const current = values;
+    const properties = (workbench.picked?.paths ?? []).flatMap((path) => {
+      const row = catalogueRowByPath(path);
+      return row?.type === 'color' ? [row.cssProperty] : [];
+    });
+    if (swatches === null) return;
+    swatches.style.colorScheme = workbench.context.colorMode;
+    const scratch = swatches.ownerDocument.createElement('div');
+    swatches.replaceChildren(scratch);
+    derivedColors = resolveDerivedColors(scratch, current, properties);
+  });
+
   /** Open a picked token in the editor, as the token list would, and stop picking. */
   function choosePicked(path: string): void {
     const row = catalogueRowByPath(path);
@@ -189,7 +220,7 @@
     workbench.groupId = row.group;
     workbench.selectToken(path);
     workbench.picking = false;
-    if (layout === 'mobile') workbench.openEditorSheet({ takeFocus: true });
+    if (layout === 'mobile') workbench.openEditorSheet();
   }
 
   function setColorMode(colorMode: ThemePreviewColorMode): void {
@@ -210,10 +241,13 @@
   data-testid="preview-pane"
   data-layout={layout}
   data-expanded={workbench.previewExpanded ? 'true' : undefined}
+  style:--_preview-content={workbench.previewContentHeight === null
+    ? undefined
+    : `${workbench.previewContentHeight + 2}px`}
   data-preview-revision={workbench.revision}
   data-preview-applied={workbench.previewIsStale ? 'false' : 'true'}
 >
-  <div class="preview__bar">
+  <div class="preview__bar" bind:offsetHeight={workbench.previewBarHeight}>
     <h2 id="preview-heading" class="sr-only">Preview</h2>
     <div class="preview__field">
       <Combobox
@@ -283,42 +317,17 @@
       Find a token
     </Button>
   {/snippet}
-  {#if workbench.picking}
-    <div class="preview__pick" data-testid="pick-bar">
-      <div class="preview__pick-text" role="status">
-        {#if workbench.picked === null}
-          Click part of the preview, or Tab to it and press Enter, to see which tokens it uses.
-        {:else if workbench.picked.paths.length === 0}
-          {workbench.picked.description} uses no token of its own. Try the part around it.
-        {:else}
-          {workbench.picked.description} uses:
-        {/if}
-      </div>
-      {#if workbench.picked !== null && workbench.picked.paths.length > 0}
-        <ul class="preview__picked" aria-label="Tokens it uses">
-          {#each showAllPicked ? workbench.picked.paths : workbench.picked.paths.slice(0, FIRST_PICKED) as path (path)}
-            <li>
-              <Button variant="ghost" size="sm" onclick={() => choosePicked(path)}>{path}</Button>
-            </li>
-          {/each}
-          {#if !showAllPicked && workbench.picked.paths.length > FIRST_PICKED}
-            <li>
-              <Button variant="link" size="sm" onclick={() => (showAllPicked = true)}>
-                Show all {workbench.picked.paths.length}
-              </Button>
-            </li>
-          {/if}
-        </ul>
-      {/if}
-      <Button variant="secondary" size="sm" onclick={() => (workbench.picking = false)}>Done</Button
-      >
-    </div>
-  {/if}
   {#if workbench.preview.error !== null}
     <div class="preview__notes">
-      <Callout variant="danger" title="Preview kept at the last valid revision">
-        {workbench.preview.error.code}: {workbench.preview.error.message}
-      </Callout>
+      {#if workbench.preview.appliedRevision === null}
+        <Callout variant="danger" title="The preview can’t show this theme">
+          Your theme is safe and you can keep editing it. Reload the page to try the preview again.
+        </Callout>
+      {:else}
+        <Callout variant="danger" title="The preview can’t show your last change">
+          It still shows the theme from before that change. Undo it, or try another value.
+        </Callout>
+      {/if}
     </div>
   {/if}
   <div class="preview__stage">
@@ -332,6 +341,8 @@
     <iframe
       bind:this={frame}
       class="preview__frame"
+      class:preview__frame--refused={workbench.preview.error !== null &&
+        workbench.preview.appliedRevision === null}
       title="Theme preview"
       src={frameSource}
       inert={!frameReady}
@@ -341,20 +352,17 @@
       <div class="preview__loading" role="status">Loading the preview</div>
     {/if}
     {#if layout !== 'mobile'}
-      <ThemePreviewNote {workbench} short={false} />
+      <ThemePreviewNote {workbench} place="preview" />
     {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if sizeBar}
     <div class="preview__size">
-      {#if layout === 'mobile' && !workbench.previewNoteInSheet}
-        <ThemePreviewNote {workbench} short />
-      {/if}
       {@render findToggle()}
+      <!-- Its words name what it will do, so it carries no pressed state. -->
       <Button
         variant="secondary"
         size="sm"
-        aria-pressed={workbench.previewExpanded}
         onclick={() => (workbench.previewExpanded = !workbench.previewExpanded)}
         data-testid="toggle-preview-size"
       >
@@ -363,8 +371,76 @@
         {:else}
           <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />
         {/if}
-        Full preview
+        {workbench.previewExpanded ? 'Shrink preview' : 'Full preview'}
       </Button>
+      <!-- After the buttons, so a note that comes and goes never moves them. -->
+      {#if layout === 'mobile' && !workbench.editorSheetOpen}
+        <ThemePreviewNote {workbench} place="strip" />
+      {/if}
+    </div>
+  {/if}
+  <!-- Under the frame and the row under it, so neither the hint nor the list moves what is being
+       pointed at, or the button just tapped. -->
+  {#if workbench.picking}
+    <div class="preview__pick" data-testid="pick-bar">
+      <div class="preview__pick-head">
+        <div class="preview__pick-text" role="status">
+          {#if workbench.picked === null}
+            Choose part of the preview<span class="preview__pick-keys"
+              >, or Tab to it and press Enter,</span
+            > to see which tokens it uses.
+          {:else if workbench.picked.paths.length === 0}
+            {workbench.picked.description} uses no token of its own. Try the part around it.
+          {:else}
+            {workbench.picked.description} uses:
+          {/if}
+        </div>
+        <Button variant="secondary" size="sm" onclick={() => (workbench.picking = false)}>
+          Done
+        </Button>
+      </div>
+      {#if workbench.picked !== null && workbench.picked.paths.length > 0}
+        <ul class="preview__picked" aria-label="Tokens it uses">
+          {#each showAllPicked ? workbench.picked.paths : workbench.picked.paths.slice(0, FIRST_PICKED) as path (path)}
+            {@const row = catalogueRowByPath(path)}
+            {@const value = row === undefined ? undefined : values.get(row.cssProperty)}
+            {@const valueId = `picked-value-${path.replaceAll('.', '-')}`}
+            <li>
+              <button
+                type="button"
+                class="picked"
+                aria-label={path}
+                aria-describedby={valueId}
+                onclick={() => choosePicked(path)}
+              >
+                <span>{path}</span>
+                <span class="picked__value" id={valueId}>
+                  {#if row?.type === 'color'}
+                    {@const swatch = value?.includes('var(')
+                      ? derivedColors.get(row.cssProperty)
+                      : value}
+                    <span
+                      class="picked__swatch"
+                      style:--swatch={swatch}
+                      data-empty={swatch === undefined ? 'true' : undefined}
+                      aria-hidden="true"
+                    ></span>
+                  {/if}
+                  <span>{value === undefined ? '…' : describeValue(value)}</span>
+                </span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+        {#if !showAllPicked && workbench.picked.paths.length > FIRST_PICKED}
+          <div class="preview__pick-more">
+            <Button variant="link" size="sm" onclick={() => (showAllPicked = true)}>
+              Show all {workbench.picked.paths.length}
+            </Button>
+          </div>
+        {/if}
+      {/if}
+      <div class="preview__resolver" bind:this={resolver} aria-hidden="true"></div>
     </div>
   {/if}
 </section>
@@ -384,7 +460,7 @@
     flex-wrap: wrap;
     align-items: end;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 8px var(--theme-edge, 12px);
     border-block-end: 1px solid var(--cinder-border);
     background: var(--cinder-surface-raised);
   }
@@ -406,7 +482,7 @@
     display: flex;
     /* An explicit width lets the picker grow back into segments after a resize. */
     flex: 1 1 auto;
-    inline-size: 14rem;
+    inline-size: 15rem;
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -432,29 +508,97 @@
   .preview__notes {
     display: grid;
     gap: 8px;
-    padding: 8px 12px 0;
+    padding: var(--theme-edge, 12px);
   }
-  /* One flat row under the bar: what to do, then the tokens a pick named, then Done. */
+  /* With no theme to show, the frame would go on saying it is loading under a notice that says it
+     cannot. */
+  .preview__frame--refused {
+    visibility: hidden;
+  }
+  /* Under the frame: what to do beside Done, then the tokens a pick named, as the list shows
+     them. It scrolls by itself, so a long pick never crowds out the preview. */
   .preview__pick {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--cinder-border);
+    position: relative;
+    max-block-size: min(16rem, 30svh);
+    overflow: auto;
+    border-block-start: 1px solid var(--cinder-border);
     font-size: var(--cinder-text-sm);
   }
+  /* A finger has no Tab or Enter. */
+  @media (pointer: coarse) {
+    .preview__pick-keys {
+      display: none;
+    }
+  }
+  .preview__pick-head {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
+    padding: var(--cinder-space-2) var(--theme-edge, 12px);
+  }
   .preview__pick-text {
-    flex: 1 1 16rem;
+    flex: 1 1 auto;
     min-width: 0;
   }
   .preview__picked {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .picked {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    padding: var(--cinder-space-1-5, 6px) var(--theme-edge, 12px);
+    border: 0;
+    background: transparent;
+    color: var(--cinder-text-default);
+    font: inherit;
+    overflow-wrap: anywhere;
+    text-align: start;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .picked:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+  .picked:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+  .picked__value {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--cinder-text-muted);
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-xs);
+  }
+  .picked__swatch {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--cinder-border);
+    background:
+      linear-gradient(var(--swatch), var(--swatch)),
+      repeating-conic-gradient(var(--cinder-checker-tile) 0 25%, var(--cinder-checker-base) 0 50%) 0
+        0 / 6px 6px;
+  }
+  .picked__swatch[data-empty='true'] {
+    border-style: dashed;
+    background: none;
+  }
+  .preview__pick-more {
+    padding: 0 var(--theme-edge, 12px) var(--cinder-space-2);
+  }
+  .preview__resolver {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
   .preview__stage {
     position: relative;
@@ -518,11 +662,15 @@
     }
     .preview__frame {
       flex: none;
-      height: 11rem;
+      /* With the row under it, the pinned strip takes at most 40% of the small viewport. */
+      height: clamp(6rem, calc(40svh - 4.5rem), 11rem);
       min-height: 0;
     }
     .preview[data-expanded='true'] .preview__frame {
-      height: 70dvh;
+      /* The bars above and below it take 16rem. The button that shrinks it again has to stay
+         above Safari's own toolbar, which swallows taps in the strip it covers. A page shorter
+         than that gets no more than it fills. */
+      height: clamp(14rem, var(--_preview-content, 100svh), max(14rem, calc(100svh - 16rem)));
     }
     .preview__stage {
       padding-block: 8px;
@@ -530,7 +678,7 @@
     /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
     .preview :global(.preview__stale) {
       position: static;
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-width: 0;
       padding: 0;
       border: 0;
@@ -545,7 +693,13 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 0 12px 8px;
+      padding: 0 var(--theme-edge, 12px) 8px;
+      border-block-end: 1px solid var(--cinder-border);
+      background: var(--cinder-surface-inset);
+    }
+    /* So does the finder's bar under it: unpainted, the list showed through its words. */
+    .preview__pick {
+      border-block-start: 0;
       border-block-end: 1px solid var(--cinder-border);
       background: var(--cinder-surface-inset);
     }
@@ -553,6 +707,15 @@
       margin-inline-start: 0;
       flex: 1 1 100%;
       justify-content: start;
+    }
+  }
+  /* A phone on its side has width to spare and little height, so the bar keeps to one row. */
+  @media (min-width: 560px) and (max-width: 767.98px) and (orientation: landscape) {
+    .preview__field {
+      flex: 1 1 10rem;
+    }
+    .preview__context {
+      flex: 0 1 auto;
     }
   }
   /* The clipped heading starts at the trailing edge, clear of both rows of controls. */

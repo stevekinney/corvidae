@@ -98,6 +98,7 @@ describe('static server', () => {
 
       expect(response.status).toBe(404);
       expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
     },
   );
 });

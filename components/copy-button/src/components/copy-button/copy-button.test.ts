@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 
 import {
   expectNoLeakedTimers,
@@ -84,6 +84,41 @@ describe('CopyButton', () => {
     const wrapper = button.closest('.cinder-tooltip-wrapper');
     expect(wrapper).not.toBeNull();
     expect(button.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  test('the tooltip says Copied while the Check shows, not that it would copy', async () => {
+    mockClipboard();
+    const { container } = render(CopyButton, { value: 'hello', label: 'Copy token' });
+    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent?.trim();
+    await waitFor(() => expect(tooltip()).toBe('Copy token'));
+    await fireEvent.click(button);
+    await waitFor(() => expect(tooltip()).toBe('Copied'));
+    // The button's own name never changes.
+    expect(button.getAttribute('aria-label')).toBe('Copy token');
+  });
+
+  // On a phone the tooltip stayed open over the page after the tap.
+  test('after a tap has said Copied, the tooltip goes instead of offering to copy again', async () => {
+    mockClipboard();
+    const originalMatchMedia = window.matchMedia.bind(window);
+    const matchMedia = spyOn(window, 'matchMedia').mockImplementation((query) =>
+      originalMatchMedia(query.includes('pointer: fine') ? 'not all' : query),
+    );
+    try {
+      const { container } = render(CopyButton, {
+        value: 'hello',
+        label: 'Copy token',
+        confirmDuration: 10,
+      });
+      const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+      await fireEvent.click(button);
+      await waitFor(() => expect(button.hasAttribute('data-cinder-copied')).toBe(true));
+      await waitFor(() => expect(button.hasAttribute('data-cinder-copied')).toBe(false));
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    } finally {
+      matchMedia.mockRestore();
+    }
   });
 
   test('textVisible puts the words after the icon, both laid out so the width never changes', async () => {
@@ -388,12 +423,17 @@ describe('CopyButton', () => {
   test('a failed clipboard write calls onError and never enters the copied state', async () => {
     mockRejectingClipboard();
     const onError = mock(() => {});
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
     const { container } = render(CopyButton, { value: 'hi', onError });
     const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
 
     await fireEvent.click(button);
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    // The page answers the failure itself, so the console says nothing.
+    const warnings = warn.mock.calls.length;
+    warn.mockRestore();
+    expect(warnings).toBe(0);
     expect(button.hasAttribute('data-cinder-copied')).toBe(false);
     expect(button.querySelector('svg.lucide-copy')).not.toBeNull();
   });

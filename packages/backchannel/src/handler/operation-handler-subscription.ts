@@ -1,3 +1,8 @@
+import {
+  LIVE_FEED_RESERVED_PREFIX,
+  SubscriptionCaughtUp,
+  SubscriptionReload,
+} from '../client/live-feed-wire.ts';
 import { faultToHttpResponse } from '../fault-to-http.ts';
 import {
   executeSubscription,
@@ -78,9 +83,16 @@ function isSseEnvelope(value: unknown): value is SseEnvelope {
  * operation's defect, not the caller's, and ends the stream with a sanitized
  * error frame.
  */
-async function* asEnvelopes(iterable: AsyncIterable<unknown>): AsyncGenerator<SseEnvelope> {
+async function* asEnvelopes(
+  iterable: AsyncIterable<unknown>,
+): AsyncGenerator<SseEnvelope | SubscriptionReload | SubscriptionCaughtUp> {
   for await (const element of iterable) {
-    if (!isSseEnvelope(element)) {
+    if (element instanceof SubscriptionReload || element instanceof SubscriptionCaughtUp) {
+      yield element;
+      continue;
+    }
+    // A kind under the reserved prefix would be read as the feed's own message.
+    if (!isSseEnvelope(element) || element.kind.startsWith(LIVE_FEED_RESERVED_PREFIX)) {
       throw { code: 'EngineFailure', message: 'internal error', data: {} } satisfies OperationFault;
     }
     yield element;

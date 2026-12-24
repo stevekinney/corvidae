@@ -7,6 +7,8 @@
    * - Taller tablets: the token list beside the preview and editor, stacked.
    * - Below 768px: the page scrolls. The preview is a strip pinned to the top (it can expand),
    *   the token list follows, and choosing a token opens its editor in a sheet from the bottom.
+   *   The sheet is modal: the page behind is blurred, and a tap there closes the sheet instead
+   *   of reaching a token hidden behind it.
    *
    * The checks run for the whole page and open in a drawer from the app bar. The preview iframe
    * is mounted once and never moves, so it keeps its state across every layout change. Theme
@@ -14,7 +16,6 @@
    */
   import { Drawer } from '@lostgradient/cinder';
   import { onMount, untrack, type Snippet } from 'svelte';
-  import { innerHeight } from 'svelte/reactivity/window';
 
   import { catalogueRowByPath } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -50,12 +51,18 @@
   let layout = $state<WorkbenchLayout>('desktop');
   let announcement = $state('');
   let previewHeight = $state(0);
-  // An enlarged preview can cover a token even after the browser centers it for focus.
-  // Let the whole strip scroll away when it would cover the middle of the viewport.
+  // On a phone only the frame and the row under it stay pinned; the controls above scroll away.
+  // An enlarged preview can cover a token even after the browser centers it for focus, so
+  // nothing pins when those would take half the small viewport. The small viewport is the
+  // height with Safari's toolbar showing, so the answer does not change as the toolbar moves.
+  let smallViewport = $state(0);
+  const pinnedHeight = $derived(Math.max(0, previewHeight - workbench.previewBarHeight));
   const pinPreview = $derived(
-    innerHeight.current === undefined || previewHeight * 2 < innerHeight.current,
+    !workbench.previewExpanded &&
+      (workbench.picking || smallViewport === 0 || pinnedHeight * 2 < smallViewport),
   );
   const compact = $derived(layout === 'mobile');
+  const sheetHasNote = $derived(workbench.hasSheetNote);
   const selected = $derived(catalogueRowByPath(workbench.selectedTokenPath));
 
   onMount(() => {
@@ -79,23 +86,33 @@
   }
 </script>
 
-<div class="workbench" data-layout={layout} data-testid="theme-workbench">
+<div
+  class="workbench"
+  data-layout={layout}
+  data-checks={workbench.checksOpen ? 'open' : undefined}
+  data-testid="theme-workbench"
+>
   <a class="skip-link" href="#theme-builder-main" onclick={skipToolbar}>Skip to the theme builder</a
   >
   <div class="sr-only" aria-live="polite" data-testid="workbench-announcer">
     {controller?.announcement || announcement}
   </div>
 
+  <div class="small-viewport" aria-hidden="true" bind:clientHeight={smallViewport}></div>
+
   <ThemeWorkbenchToolbar {workbench} {controller} {layout} />
-  <!-- What the page is for and the order to work in, for someone who has never seen it. -->
-  <p class="lede" data-testid="theme-builder-lede">
-    Edit color, type and spacing tokens. Preview your changes, then export your theme as CSS.
-  </p>
   {#if controller !== undefined}
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
 
-  <main class="body" id="theme-builder-main" aria-labelledby="theme-builder-heading" tabindex="-1">
+  <main
+    class="body"
+    id="theme-builder-main"
+    aria-labelledby="theme-builder-heading"
+    tabindex="-1"
+    style:--theme-pinned-preview={compact && pinPreview ? `${pinnedHeight}px` : '0px'}
+    style:--theme-preview-bar={`${workbench.previewBarHeight}px`}
+  >
     <div class="column column--tokens">
       <ThemeWorkbenchCatalogue {workbench} {layout} {controller} />
     </div>
@@ -122,12 +139,14 @@
         () => workbench.editorSheetDetent,
         (next) => (workbench.editorSheetDetent = next ?? 'medium')
       }
-      detents={['peek', 'medium', 'large']}
+      detents={['medium', 'large']}
       title={workbench.paletteOpen ? 'Create palette' : (selected?.name ?? 'Edit token')}
       placement="bottom"
-      modal={false}
-      focusOnOpen={workbench.editorSheetTakesFocus}
-      {...workbench.hasPreviewNote && workbench.previewNoteInSheet ? { footer: sheetNote } : {}}
+      onExitComplete={() => {
+        // However the sheet closed, the palette closes with it, once it has slid out of view.
+        if (!workbench.editorSheetOpen) workbench.paletteOpen = false;
+      }}
+      {...workbench.sheetActions !== null || sheetHasNote ? { footer: sheetFooter } : {}}
     >
       <ThemeWorkbenchEditor {workbench} {editor} {controller} inSheet />
     </Drawer>
@@ -138,12 +157,25 @@
   {/if}
 </div>
 
-{#snippet sheetNote()}
-  <div class="sheet-note"><ThemePreviewNote {workbench} short={false} /></div>
+{#snippet sheetFooter()}
+  <div class="sheet-footer">
+    {@render workbench.sheetActions?.()}
+    {#if sheetHasNote}
+      <div class="sheet-note"><ThemePreviewNote {workbench} place="sheet" /></div>
+    {/if}
+  </div>
 {/snippet}
 
 <style>
+  .sheet-footer {
+    display: grid;
+    gap: 8px;
+    inline-size: 100%;
+  }
   /* Under Apply in the phone's editor sheet: a line of text, not a card inside the sheet. */
+  .sheet-note {
+    inline-size: 100%;
+  }
   .sheet-note :global(.preview__stale) {
     margin: 0;
     color: var(--cinder-text-default);
@@ -151,13 +183,21 @@
   }
   .workbench {
     display: grid;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
     min-height: 100dvh;
     color: var(--cinder-text-default);
     background: var(--cinder-surface-canvas);
+  }
+  /* Safari tints the strip behind the status bar with the body's color. On a phone the toolbar
+     sits right under it, so it takes the toolbar's surface. Here and not in the route's layout,
+     which the preview frame shares. */
+  @media (max-width: 47.9375rem) {
+    :global(html body) {
+      background-color: var(--cinder-surface-raised);
+    }
   }
   .workbench > :global(*) {
     min-width: 0;
@@ -200,16 +240,26 @@
   @media (max-width: 767.98px) {
     .column--preview.pinned {
       position: sticky;
-      inset-block-start: 0;
+      inset-block-start: calc(-1 * var(--theme-preview-bar, 0px));
     }
   }
-  .lede {
-    margin: 0;
-    padding: 8px 16px;
-    border-block-end: 1px solid var(--cinder-border);
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-    line-height: var(--cinder-leading-relaxed);
+  /* The one start edge the app bar, the notices, the preview and the token list share. */
+  .workbench {
+    --theme-edge: 12px;
+  }
+  @media (max-width: 359.98px) {
+    .workbench {
+      --theme-edge: 8px;
+    }
+  }
+  /* As tall as the viewport with the browser's toolbars showing; only ever measured. */
+  .small-viewport {
+    position: fixed;
+    inset-block-start: 0;
+    inline-size: 0;
+    block-size: 100svh;
+    visibility: hidden;
+    pointer-events: none;
   }
   .skip-link {
     position: absolute;
@@ -240,11 +290,11 @@
     .workbench {
       height: 100dvh;
       min-height: 0;
-      grid-template-rows: auto auto auto minmax(min(100dvh, 18rem), 1fr);
+      grid-template-rows: auto auto minmax(min(100dvh, 18rem), 1fr);
       overflow: auto;
     }
     .body {
-      grid-row: 4;
+      grid-row: 3;
       grid-template-columns: 280px minmax(0, 1fr);
     }
     .column--tokens {
@@ -287,6 +337,13 @@
     .column--editor {
       border-block-start: 0;
       border-inline-start: 1px solid var(--cinder-border);
+    }
+  }
+  /* The checks drawer takes the token list's place: the column grows to the drawer's width (its
+     `sm` size), so the drawer covers the list alone and never slices the preview beside it. */
+  @media (min-width: 1200px) {
+    .workbench[data-checks='open'] > .body {
+      grid-template-columns: 22.5rem minmax(0, 1fr) min(34%, 380px);
     }
   }
 </style>

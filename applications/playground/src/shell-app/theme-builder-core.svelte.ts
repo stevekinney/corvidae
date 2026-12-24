@@ -55,10 +55,11 @@ import {
 } from './theme-history.ts';
 import type { ThemeEntry, ThemeLibrary } from './theme-library.ts';
 import { emptyLibrary } from './theme-library.ts';
-import { overriddenPaths } from './theme-override-tree.ts';
+import { jsonEquals, overriddenPaths, removeNode } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
 import { saveIndicator } from './theme-save-status.ts';
 import { shippedSeed } from './theme-shipped-seed.ts';
+import { authoredValueOf, followsFormula } from './theme-token-edit.ts';
 import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 export type Rejection = { message: string; path: string | null };
@@ -72,6 +73,50 @@ export type ControllerDeps = {
   /** `null` runs the builder in memory only. */
   persistence: ThemeBuilderPersistence | null;
 };
+
+/**
+ * Whether a transaction replaces the theme rather than editing tokens: an import, a ready-made
+ * theme, or a reset of the whole theme or one color mode. Read from the label history stores,
+ * so it holds after a reload too.
+ */
+function isWholeTheme(kind: TransactionKind, label: string): boolean {
+  return (
+    kind === 'import' ||
+    label.startsWith('Start from ') ||
+    /^Reset (theme|light mode|dark mode)$/.test(label)
+  );
+}
+
+/**
+ * An override that only restates the value the token has without it is no change: it becomes a
+ * removal, so the token never reads as changed. An override carrying more than a value stays, and
+ * so does one over a formula, whose removal would bring the formula back.
+ */
+function withoutRestatedValue(envelope: ThemeEnvelope, edit: DraftEdit): DraftEdit {
+  if (edit.kind !== 'set-override') return edit;
+  const { scope, path, node } = edit;
+  if (scope !== 'shared' && scope !== 'light' && scope !== 'dark') return edit;
+  if (typeof node !== 'object' || node === null || Array.isArray(node)) return edit;
+  if (Object.keys(node).some((key) => key !== '$type' && key !== '$value')) return edit;
+  const without = {
+    ...envelope,
+    overrides: { ...envelope.overrides, [scope]: removeNode(envelope.overrides[scope], path) },
+  };
+  const modes = scope === 'shared' ? (['light', 'dark'] as const) : [scope];
+  const restated = modes.every((colorMode) => {
+    const context = { colorMode, motion: 'default' } as const;
+    return (
+      !followsFormula(without, context, path) &&
+      jsonEquals(authoredValueOf(without, context, path), node['$value'])
+    );
+  });
+  return restated ? { kind: 'remove-override', scope, path } : edit;
+}
+
+/** A history label as it reads after "Undo": "Undo starting from Paperback". */
+export function historyPhrase(label: string): string {
+  return label.replace(/^Start from /, 'starting from ');
+}
 
 const SAVE_DEBOUNCE_MS = 300;
 /** What an evaluation a newer request replaced reports; the newer request answers instead. */
@@ -198,6 +243,9 @@ export class ThemeBuilderCore {
     if (draft === null) return;
     this.workbench.themeName = draft.envelope.name;
     this.workbench.previewIsLastValid = previewIsStale(draft);
+    this.workbench.typedValueInvalid = Object.values(draft.inputBuffer).some(
+      (entry) => entry.error !== null,
+    );
     this.workbench.setPersistence(
       saveIndicator(draft, this.persistence?.failure ?? null, this.#committing > 0),
     );
@@ -287,6 +335,8 @@ export class ThemeBuilderCore {
     this.evaluationError = null;
     this.draftValues = values.map;
     this.workbench.setProperties(values.list);
+    // A render puts a stored theme on screen (opening, switching, ending a preview): no edit.
+    this.workbench.restoredRevision = this.workbench.revision;
     this.workbench.proposalPreview = false;
     this.workbench.livePreview = false;
     const painted = this.workbench.revision;
@@ -459,10 +509,11 @@ export class ThemeBuilderCore {
       const { draft } = entry;
       let result;
       if (spec.edit !== undefined) {
+        const edit = withoutRestatedValue(draft.envelope, spec.edit);
         result =
           spec.inputKey === undefined
-            ? applyEdit(draft, spec.edit)
-            : commitInput(draft, spec.inputKey, spec.edit);
+            ? applyEdit(draft, edit)
+            : commitInput(draft, spec.inputKey, edit);
       } else if (spec.state !== undefined) result = commitState(draft, spec.state);
       else return { ok: false, message: 'Nothing to commit.', path: null };
       if (!result.ok) {
@@ -481,7 +532,10 @@ export class ThemeBuilderCore {
         spec.label,
         editableState(result.draft.envelope),
       );
-      return this.#install(entry, result.draft, history, spec.label, spec.isCurrent);
+      return this.#install(entry, result.draft, history, spec.label, {
+        ...(spec.isCurrent === undefined ? {} : { isCurrent: spec.isCurrent }),
+        wholeTheme: isWholeTheme(spec.kind, spec.label),
+      });
     });
   }
 
@@ -490,8 +544,9 @@ export class ThemeBuilderCore {
     draft: ThemeDraft,
     history: ThemeHistory,
     label: string,
-    isCurrent?: () => boolean,
+    options: { isCurrent?: () => boolean; wholeTheme: boolean },
   ): Promise<CommitOutcome> {
+    const { isCurrent, wholeTheme } = options;
     // Check the edit in the context the preview is heading to. A context switch made while the
     // check runs supersedes its request; the edit is still valid, so check it again in the
     // context now requested rather than dropping it. A theme switch ends the commit.
@@ -526,6 +581,7 @@ export class ThemeBuilderCore {
     // Landing the context with the map completes a switch whose own request this one superseded.
     const switched = contextId(context) !== contextId(this.workbench.context);
     this.workbench.applyContext(context, values.list);
+    if (wholeTheme) this.workbench.restoredRevision = this.workbench.revision;
     if (switched || this.shippedValues.size === 0) void this.#renderShipped(draft.envelope);
     this.workbench.proposalPreview = false;
     this.workbench.livePreview = false;
@@ -579,12 +635,15 @@ export class ThemeBuilderCore {
       const entry = this.active;
       if (entry === null) return { ok: false, message: 'No theme is open.', path: null };
       const before = direction === 'undo' ? this.undoLabel : this.redoLabel;
+      const traveled = entry.history.entries[entry.history.cursor - (direction === 'undo' ? 1 : 0)];
       const history = direction === 'undo' ? undo(entry.history) : redo(entry.history);
       if (history.cursor === entry.history.cursor) return { ok: true, changed: false };
       const draft = restoreState(entry.draft, currentState(history));
       const verb = direction === 'undo' ? 'Undid' : 'Redid';
-      const text = `${verb} ${before ?? 'edit'}`;
-      const outcome = await this.#install(entry, draft, history, text);
+      const text = `${verb} ${before === null ? 'edit' : historyPhrase(before)}`;
+      const outcome = await this.#install(entry, draft, history, text, {
+        wholeTheme: traveled !== undefined && isWholeTheme(traveled.kind, traveled.label),
+      });
       if (outcome.ok) this.noteAction(text);
       return outcome;
     });
@@ -603,16 +662,22 @@ export class ThemeBuilderCore {
     return this.#travel('redo');
   }
 
-  /** Reset overrides at one scope as a single undoable transaction. */
+  /**
+   * Reset overrides at one scope as a single undoable transaction. A reset of the whole theme
+   * also drops values typed and not applied: otherwise the theme still says "Not applied yet".
+   */
   reset(scope: ResetScope, label: string): Promise<CommitOutcome> {
     const draft = this.draft;
     if (draft === null)
       return Promise.resolve({ ok: false, message: 'No theme is open.', path: null });
+    const typed = scope.kind === 'theme' ? Object.keys(draft.inputBuffer) : [];
     return this.commit({
       kind: 'reset',
       label,
       state: resetState(editableState(draft.envelope), scope),
     }).then((outcome) => {
+      if (outcome.ok && this.active?.draft.envelope.id === draft.envelope.id)
+        for (const key of typed) this.clearInputBuffer(key);
       if (outcome.ok && outcome.changed) this.noteAction(`${label}. Undo brings it back.`);
       return outcome;
     });

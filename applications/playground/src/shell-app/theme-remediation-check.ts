@@ -13,7 +13,7 @@
  */
 
 import { buildAccessibilityReport, reportFindings } from './theme-check-engine.ts';
-import { acrossMotionKey } from './theme-check-grouping.ts';
+import { acrossMotionKey, describeContexts } from './theme-check-grouping.ts';
 import type { AccessibilityReport, ReportRecord, Severity } from './theme-check-types.ts';
 import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
 import {
@@ -118,7 +118,7 @@ export function compareStates(
   if (introduced.length > 0) {
     const named = introduced
       .slice(0, 3)
-      .map(([, record]) => `${record.message} (${record.context})`)
+      .map(([, record]) => `${record.message} (${describeContexts([record.context])})`)
       .join(' ');
     return {
       ok: false,

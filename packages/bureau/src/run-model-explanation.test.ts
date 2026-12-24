@@ -12,7 +12,7 @@ import type { RunFailureExplanation } from './run-failure-explanation.ts';
 const EXPLANATION: RunFailureExplanation = {
   summary: 'The step "charge-card" failed because the code it ran raised an error.',
   cause: { category: 'application', code: 'UNKNOWN', kind: 'tool' },
-  step: { index: 2, label: 'charge-card' },
+  step: { index: 2, label: 'charge-card', name: 'charge-card' },
   tries: 2,
   verdicts: [
     { name: 'pii', kind: 'guardrail', outcome: 'redact', step: 1 },
@@ -95,7 +95,7 @@ describe('the steps a request names', () => {
       entry(index, `step-${String(index)}`, 'completed'),
     );
     const steps = explanationRequestSteps({
-      explanation: { step: { index: 99, label: 'late' }, verdicts: [] },
+      explanation: { step: { index: 99, label: 'late', name: 'late' }, verdicts: [] },
       errorMessage: 'x'.repeat(5000),
       entries,
     });

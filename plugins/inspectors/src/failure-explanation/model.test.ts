@@ -40,6 +40,7 @@ describe('what the explain read answers (COR-2543)', () => {
       { ...explanation, cause: null },
       { ...explanation, cause: { category: 3, code: null, kind: null } },
       { ...explanation, step: { index: 'one', label: 'x' } },
+      { ...explanation, step: { index: 1, label: 'x', name: 7 } },
       { ...explanation, tries: 1.5 },
       { ...explanation, verdicts: [{ name: 'x', kind: 'other', outcome: 'warn', step: null }] },
       { ...explanation, verdicts: [{ name: 'x', kind: 'guardrail', outcome: 'maybe', step: 0 }] },

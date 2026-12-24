@@ -108,8 +108,8 @@ test.describe('the failure explanation MCP App', () => {
     await expect(app.getByRole('heading', { level: 1, name: 'Why this run failed' })).toBeVisible();
     await expect(app.getByText(FAILED_FIXTURE_RUN.summary)).toBeVisible();
     const facts = app.locator('.cinder-description-list');
-    await expect(facts).toContainText('application');
-    // The engine's UNKNOWN is no code, and the kind is in the sentence: neither is drawn.
+    // The sentence says the cause, so no row says it again, and the engine's UNKNOWN is no code.
+    await expect(facts).not.toContainText('Error during the run');
     await expect(facts).not.toContainText('UNKNOWN');
     await expect(facts).toContainText('charge-card');
     await expect(facts).toContainText('3');
@@ -150,7 +150,7 @@ test.describe('the failure explanation MCP App', () => {
     await expect(app.locator('[data-explanation="remediation"]')).toContainText(
       'Explain a run only after it has failed',
     );
-    await expect(app.locator('[data-explanation="cause"]')).toHaveCount(0);
+    await expect(app.locator('.cinder-description-list')).toHaveCount(0);
   });
 
   test('AC3: says the same for a refusal opened from the explain tool', async ({ page }) => {

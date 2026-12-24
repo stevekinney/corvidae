@@ -6,10 +6,11 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
 import { evaluator } from './theme-builder-test-support.ts';
 import type { ReportRecord } from './theme-check-types.ts';
+import { editableState } from './theme-draft-types.ts';
 import ThemeRemediationControl from './theme-remediation-control.svelte';
 import { familyRepair } from './theme-remediation-family.ts';
 import { failure } from './theme-remediation-proposal.ts';
-import type { RemediationSubject } from './theme-remediation-subject.ts';
+import { findingSubject, type RemediationSubject } from './theme-remediation-subject.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 setupHappyDom();
@@ -126,5 +127,78 @@ describe('the family repair for a finding with no automatic fix', () => {
     expect(controller.draft!.envelope.overrides.dark).toEqual({});
     expect(controller.history!.entries).toHaveLength(entries + 1);
     expect(fixed[0]).toContain('Undo brings yours back');
+  });
+});
+
+describe('a theme that arrived with colors of its own', () => {
+  test('offers no family reset until the person changes one of them', async () => {
+    const controller = await started();
+    // What a ready-made theme does: its colors land as the starting transaction.
+    const state = editableState(controller.draft!.envelope);
+    await controller.commit({
+      kind: 'edit',
+      label: 'label',
+      edit: { kind: 'set-override', scope: 'dark', path: 'accent.contrast', node: color(0.2) },
+    });
+    await controller.commit({
+      kind: 'edit',
+      label: 'Start from Paperback',
+      edit: {
+        kind: 'replace',
+        state: { ...state, overrides: { ...state.overrides, dark: {} } },
+      },
+    });
+    expect(familyRepair(controller, record(['accent.solid']))).toBeUndefined();
+    const suggestion = {
+      id: 'suggestion',
+      severity: 'advisory',
+      outcome: 'fail',
+      context: 'light/default',
+      pairingId: null,
+      stack: [],
+      tokenPaths: ['accent.solid'],
+    } as unknown as ReportRecord;
+    const offered = () =>
+      findingSubject(controller, suggestion, 'A suggestion', evaluator, 'srgb').available;
+    expect(offered()).toBe(false);
+    // A copy carries its colors with it, and they are still not ones the person just set.
+    await controller.duplicateTheme(controller.draft!.envelope.id);
+    expect(familyRepair(controller, record(['accent.solid']))).toBeUndefined();
+    await controller.commit({
+      kind: 'edit',
+      label: 'mine',
+      edit: { kind: 'set-override', scope: 'light', path: 'accent.solid.$root', node: color(0.6) },
+    });
+    expect(familyRepair(controller, record(['accent.solid']))?.paths).toEqual(['accent.solid']);
+  });
+});
+
+describe('a finding nothing can fix', () => {
+  test('draws no fix button', async () => {
+    const controller = new ThemeBuilderController({
+      workbench: new ThemeWorkbenchState(),
+      evaluator,
+      persistence: null,
+    });
+    await controller.start();
+    const suggestion = {
+      id: 'suggestion',
+      severity: 'advisory',
+      outcome: 'fail',
+      context: 'light/default',
+      pairingId: null,
+      stack: [],
+      tokenPaths: ['accent.solid'],
+    } as unknown as ReportRecord;
+    const subject = findingSubject(controller, suggestion, 'A suggestion', evaluator, 'srgb');
+    expect(subject.available).toBe(false);
+    const target = document.createElement('div');
+    document.body.append(target);
+    mounted = mount(ThemeRemediationControl, {
+      target,
+      props: { controller, subject, inputsKey: 'srgb', onfixed: () => {} },
+    });
+    flushSync();
+    expect(target.querySelector('button')).toBeNull();
   });
 });

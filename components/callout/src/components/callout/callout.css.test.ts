@@ -352,6 +352,14 @@ describe('callout — one edge, no stripe', () => {
 });
 
 describe('callout content wrapping', () => {
+  // WebKit passes the content's trim to the first line under a title, which drew it 6px too close.
+  test('a titled message is trimmed on its title, never on the content around it', () => {
+    const titled = calloutCss.match(
+      /\.cinder-callout \.cinder-callout__content:has\(> \.cinder-callout__title\) \{([^}]*)\}/,
+    );
+    expect(titled?.[1]).toContain('text-box: normal;');
+  });
+
   test('an unbroken token wraps inside the content and the action may shrink', () => {
     expect(calloutCss).toMatch(/\.cinder-callout__content \{[^}]*overflow-wrap: anywhere;/);
     expect(calloutCss).toMatch(
