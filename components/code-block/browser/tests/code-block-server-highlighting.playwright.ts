@@ -10,6 +10,7 @@ import { renderSvelteOnServer } from '@lostgradient/testing';
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { resolve } from 'node:path';
 
@@ -21,11 +22,6 @@ const source = resolve(
   import.meta.dirname,
   '../../src/components/code-block/code-block-surface.fixture.svelte',
 );
-
-// Not `CINDER_VISUAL_CAPTURE_DIRECTORY`: the visual renderer points that elsewhere and refuses an
-// image its inventory does not list. These are for people to look at and are compared with nothing.
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/code-block';
 
 const nightOwlBackground = 'rgb(1, 22, 39)';
 
@@ -176,8 +172,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string): Promise<vo
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  // `rootDir` is the repository: the config's `testDir`.
-  const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+  const path = reviewPicturePath('code-block', name);
   await page.screenshot({ path, fullPage: true, animations: 'disabled' });
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
