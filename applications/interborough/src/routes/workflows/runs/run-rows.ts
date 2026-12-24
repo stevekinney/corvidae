@@ -28,12 +28,11 @@ import {
   type TaskState,
   type TaskView,
 } from '~/src/lib/bureau-tasks.ts';
-import { chatgptRunFailure, chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
+import { chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
 import { calendarDay, clockTime, dateLine, waitingFor, zoneLabel } from '~/src/lib/format/clock.ts';
 import { attemptsCost, type AttemptsCost } from '~/src/lib/format/cost.ts';
 import { chatSessionPath, goalPath } from '~/src/lib/identifier-paths.ts';
 import { oneLine } from '~/src/lib/one-line.ts';
-import { reasonClause } from '~/src/lib/reason-clause.ts';
 import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import { taskStatusWord, type StatusWord } from '~/src/lib/status.ts';
 import { isBuiltInWorkflow, workflowTypeName } from '~/src/lib/workflow-type-name.ts';
@@ -1077,7 +1076,10 @@ export function runFacts(row: RunRow, context: RunLineContext): readonly string[
   } else if (agent !== null) {
     parts.push(agent);
   }
-  if (cadence !== undefined && cadence !== '') parts.push(cadence);
+  // A fact starts with a capital, and a cadence is worded for the middle of a sentence.
+  if (cadence !== undefined && cadence !== '') {
+    parts.push(`${cadence.charAt(0).toLocaleUpperCase()}${cadence.slice(1)}`);
+  }
   if (row.attempt !== null) parts.push(copy.attempt(row.attempt.number, row.attempt.of));
   if (tick !== null) {
     parts.push(
@@ -1132,8 +1134,7 @@ export function runFacts(row: RunRow, context: RunLineContext): readonly string[
       // What the run said, never the error's own JSON: "GitHub didn’t answer (HTTP 503)".
       if (row.summary !== '') {
         const said = oneLine(row.summary, { keepParenthetical: true });
-        if (said !== '')
-          parts.push(chatgptRunFailure(said) === undefined ? reasonClause(said) : said);
+        if (said !== '') parts.push(said);
       }
       parts.push(took);
       break;

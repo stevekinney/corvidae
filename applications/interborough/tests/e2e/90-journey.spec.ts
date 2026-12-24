@@ -324,7 +324,7 @@ test('opens the workflow from /workflows, waits for the schedule’s fire to be 
   await page.goto('/workflows');
   const row = page.locator(`[data-workflow="${JOURNEY_WORKFLOW_ID}"]`);
   await expect(row).toHaveAttribute('data-kind', 'agent-authored');
-  await row.getByRole('link', { name: JOURNEY_WORKFLOW_ID, exact: true }).click();
+  await row.getByRole('link', { name: 'Journey digest', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/workflows/${JOURNEY_WORKFLOW_ID}$`));
   const detail = page.locator('[data-page="workflow-detail"]');
   // The header's first line says what starts it, and the agent it runs as.

@@ -232,11 +232,11 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
     ]);
     expect(new Set(rows.map((row) => row.word))).toEqual(new Set(['Check not met']));
     expect(rows.map((row) => row.facts)).toEqual([
-      ['Assistant', 'took 6\u00a0s'],
-      ['Assistant', 'took 7\u00a0s'],
-      ['Assistant', 'took 5\u00a0s'],
-      ['Assistant', 'took 6\u00a0s'],
-      ['Assistant', 'took 8\u00a0s'],
+      ['Assistant', 'Took 6\u00a0s'],
+      ['Assistant', 'Took 7\u00a0s'],
+      ['Assistant', 'Took 5\u00a0s'],
+      ['Assistant', 'Took 6\u00a0s'],
+      ['Assistant', 'Took 8\u00a0s'],
     ]);
     // Each row links to its run.
     expect(rows.map((row) => row.runId)).toEqual([
@@ -272,11 +272,11 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
     // said nothing, or whose read carried no feedback at all, is line two as it was.
     // The reason has no prefix: "Assistant, took 6 s, <reason>" (67l).
     expect(rows.map((row) => row.facts)).toEqual([
-      ['Assistant', 'took 6\u00a0s', 'The notes never mention the staging fix.'],
-      ['Assistant', 'took 7\u00a0s'],
-      ['Assistant', 'took 5\u00a0s'],
-      ['Assistant', 'took 6\u00a0s'],
-      ['Assistant', 'took 8\u00a0s'],
+      ['Assistant', 'Took 6\u00a0s', 'The notes never mention the staging fix.'],
+      ['Assistant', 'Took 7\u00a0s'],
+      ['Assistant', 'Took 5\u00a0s'],
+      ['Assistant', 'Took 6\u00a0s'],
+      ['Assistant', 'Took 8\u00a0s'],
     ]);
     // The word stays neutral: the reason is on line two, never red.
     expect(new Set(rows.map((row) => row.word))).toEqual(new Set(['Check not met']));
@@ -298,7 +298,7 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
       now: 0,
       liveWait: undefined,
     });
-    expect(newest?.facts).toEqual(['Assistant', 'took 6\u00a0s', 'Reply said hello']);
+    expect(newest?.facts).toEqual(['Assistant', 'Took 6\u00a0s', 'Reply said hello']);
   });
 
   test('say a met check’s reason, never the feedback a retry before it was turned with (67v)', () => {
@@ -322,7 +322,7 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
       now: 0,
       liveWait: undefined,
     });
-    expect(newest?.facts).toEqual(['Assistant', 'took 6\u00a0s', 'Reply said hello']);
+    expect(newest?.facts).toEqual(['Assistant', 'Took 6\u00a0s', 'Reply said hello']);
   });
 
   test('say how long the attempt’s run took, as Runs does, not until its check answered (67l, 67r)', () => {
@@ -348,8 +348,8 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
         runDurations,
       })[0]?.facts;
     // Without the run's own duration the page can only say start to the check's answer.
-    expect(read()).toEqual(['Assistant', 'took 2\u00a0min 5\u00a0s']);
-    expect(read(new Map([[newestRunId ?? '', 6_000]]))).toEqual(['Assistant', 'took 6\u00a0s']);
+    expect(read()).toEqual(['Assistant', 'Took 2\u00a0min 5\u00a0s']);
+    expect(read(new Map([[newestRunId ?? '', 6_000]]))).toEqual(['Assistant', 'Took 6\u00a0s']);
   });
 
   test('name the agent an attempt ran as when it is not the goal’s current one (COR-2425)', () => {
@@ -439,9 +439,9 @@ describe('a goal that was stopped (rows 67q, 67r and 67s)', () => {
       [
         'Attempt 2',
         'Canceled',
-        ['Tool runner', 'canceled at 10:08\u00a0AM after 1\u00a0min 12\u00a0s'],
+        ['Tool runner', 'Canceled at 10:08\u00a0AM after 1\u00a0min 12\u00a0s'],
       ],
-      ['Attempt 1', 'Check not met', ['Tool runner', 'took 2\u00a0min 5\u00a0s']],
+      ['Attempt 1', 'Check not met', ['Tool runner', 'Took 2\u00a0min 5\u00a0s']],
     ]);
   });
 
@@ -488,7 +488,7 @@ describe('a goal that is done (rows 67t, 67u and 67v)', () => {
       liveWait: undefined,
     });
     expect(rows.map((row) => [row.word, row.facts])).toEqual([
-      ['Done', ['Assistant', 'took 8\u00a0s']],
+      ['Done', ['Assistant', 'Took 8\u00a0s']],
     ]);
     const facts = goalFacts(sayHello(), {
       agent: 'Assistant',
@@ -528,7 +528,7 @@ describe('a goal whose result is being checked (rows 67w, 67x and 67y)', () => {
         'Check not met',
         [
           'Tool runner',
-          'took 2\u00a0min 5\u00a0s',
+          'Took 2\u00a0min 5\u00a0s',
           'Summary listed 3 of 4 refunds waiting for approval',
         ],
       ],

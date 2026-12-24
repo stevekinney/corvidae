@@ -173,7 +173,7 @@ describe('a goal’s attempts', () => {
     });
     expect(runStatusWord(row)).toBe('Check not met');
     expect(runSegmentOf(row.status)).toBe('done');
-    expect(runFacts(row, context)).toEqual(['Goal', 'Assistant', 'attempt 5 of 5', '6\u00a0s']);
+    expect(runFacts(row, context)).toEqual(['Goal', 'Assistant', 'Attempt 5 of 5', '6\u00a0s']);
   });
 
   test('one that was canceled says when, and after how long, and never who canceled it', () => {
@@ -195,8 +195,8 @@ describe('a goal’s attempts', () => {
     expect(runFacts(row, context)).toEqual([
       'Goal',
       'Tool runner',
-      'attempt 2 of 5',
-      'canceled at 10:08\u00a0AM after 1\u00a0min 12\u00a0s',
+      'Attempt 2 of 5',
+      'Canceled at 10:08\u00a0AM after 1\u00a0min 12\u00a0s',
     ]);
   });
 
@@ -229,7 +229,7 @@ describe('line two', () => {
     });
     expect(row.title).toBe('Refund order 4471');
     expect(runStatusWord(row)).toBe('Waiting on you');
-    expect(runFacts(row, context)).toEqual(['Chat', 'Tool runner', 'waiting 4\u00a0min']);
+    expect(runFacts(row, context)).toEqual(['Chat', 'Tool runner', 'Waiting 4\u00a0min']);
   });
 
   test('says how long a finished run took', () => {
@@ -265,11 +265,11 @@ describe('line two', () => {
       chats: [refundChat],
     });
     expect(runStatusWord(row)).toBe('Running');
-    expect(runFacts(row, context)).toEqual(['Chat', 'Assistant', 'running 1\u00a0min 12\u00a0s']);
+    expect(runFacts(row, context)).toEqual(['Chat', 'Assistant', 'Running 1\u00a0min 12\u00a0s']);
     expect(runFacts(row, { ...context, now: NOW + 2_000 })).toEqual([
       'Chat',
       'Assistant',
-      'running 1\u00a0min 14\u00a0s',
+      'Running 1\u00a0min 14\u00a0s',
     ]);
   });
 
@@ -295,7 +295,7 @@ describe('line two', () => {
     const cadences = new Map([['daily-summary', 'every day at 3:00 AM']]);
     expect(
       runFacts(fire, { ...context, scheduleCadence: (id: string) => cadences.get(id) }),
-    ).toEqual(['Schedule', 'Assistant', 'every day at 3:00 AM', '14\u00a0s']);
+    ).toEqual(['Schedule', 'Assistant', 'Every day at 3:00 AM', '14\u00a0s']);
 
     const tick = onlyRow({
       tasks: [
@@ -477,8 +477,8 @@ describe('a retrying run’s line two (COR-2535)', () => {
     expect(runFacts(row, context)).toEqual([
       'Chat',
       'Tool runner',
-      'retrying charge-card, try 3',
-      'running 5\u00a0min',
+      'Retrying charge-card, try 3',
+      'Running 5\u00a0min',
     ]);
   });
 
@@ -488,13 +488,13 @@ describe('a retrying run’s line two (COR-2535)', () => {
       goals: [],
       chats: [refundChat],
     });
-    expect(runFacts(modelRow, context)).toContain('retrying model, try 2');
+    expect(runFacts(modelRow, context)).toContain('Retrying model, try 2');
     const plain = onlyRow({
       tasks: [taskFixture({ ...going, retrying: null })],
       goals: [],
       chats: [refundChat],
     });
-    expect(runFacts(plain, context)).not.toContain('retrying');
+    expect(runFacts(plain, context).join(' ')).not.toMatch(/retrying/i);
   });
 
   test('a workflow instance retries what one of its steps retries, and fails where its step failed', () => {
@@ -566,7 +566,7 @@ describe('a failed instance’s line two', () => {
     expect(line).toEqual([
       'Schedule',
       'Release notes digest',
-      'failed at step 2 of 4',
+      'Failed at step 2 of 4',
       'GitHub didn’t answer (HTTP 503)',
       '3\u00a0s',
     ]);
@@ -658,7 +658,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
     expect(runFacts(row, context)).toEqual([
       'Internal',
       'Interborough started',
-      'logged 4 missed runs',
+      'Logged 4 missed runs',
       '1\u00a0s',
     ]);
   });
@@ -760,7 +760,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
     expect(runFacts(row, context)).toEqual([
       'Schedule',
       'Release notes digest',
-      'failed at step 2 of 4',
+      'Failed at step 2 of 4',
       'GitHub didn’t answer (HTTP 503)',
       '3\u00a0s',
     ]);
@@ -947,7 +947,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
     });
     expect(runStatusWord(row, NOW)).toBe(SIGNAL_WAIT_WORD);
     // What it waits for, and nothing of its step (10h).
-    expect(runFacts(row, context)).toEqual(['API', 'waiting for signal notes-approved']);
+    expect(runFacts(row, context)).toEqual(['API', 'Waiting for signal notes-approved']);
     expect(isRunRowRunning(row, NOW)).toBe(false);
     expect(isRunning({ status: 'working', workflow: row.workflow ?? undefined })).toBe(false);
     expect(isRunning({ status: 'working', workflow: workflowOf('agentRun') })).toBe(true);
@@ -970,7 +970,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
       chats: [],
     });
     expect(runStatusWord(row, NOW)).toBe('Scheduled');
-    expect(runFacts(row, context)).toEqual(['API', 'waiting for a run slot']);
+    expect(runFacts(row, context)).toEqual(['API', 'Waiting for a run slot']);
     expect(runSegmentCounts([row])).toMatchObject({ all: 1, running: 0 });
     expect(filterRunRows([row], { status: 'running' })).toEqual([]);
     expect(isRunRowRunning(row, NOW)).toBe(false);
@@ -998,7 +998,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
     expect(runFacts(row, context)).toEqual([
       'Schedule',
       'Tool runner',
-      'due today at 11:00\u00a0AM',
+      'Due today at 11:00\u00a0AM',
     ]);
     // What holds its schedule comes before its agent, and no cadence: the due time is the point.
     const held = runFacts(row, {
@@ -1014,7 +1014,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
       'Order refund can’t load',
       'no provider is connected',
       'Tool runner',
-      'due today at 11:00\u00a0AM',
+      'Due today at 11:00\u00a0AM',
     ]);
     expect(isRunRowRunning(row, NOW)).toBe(false);
     // Once the time has passed it is running again.
