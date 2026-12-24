@@ -164,6 +164,7 @@
 
   .roles {
     list-style: none;
+    padding-inline-start: 0;
     gap: var(--cinder-space-6);
   }
 
@@ -212,6 +213,7 @@
   }
 
   code {
+    white-space: nowrap;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-reading-code-font-size);
   }

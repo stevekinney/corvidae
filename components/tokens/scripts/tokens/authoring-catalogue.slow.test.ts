@@ -133,13 +133,18 @@ describe('the real catalogue', async () => {
     expect(scaled.map((record) => record.path).toSorted()).toEqual(literalMembers.toSorted());
   });
 
-  test('the four CSS-only tokens carry explicit status and no value', () => {
+  test('the CSS-only tokens carry explicit status and no value', () => {
     const cssOnly = catalogue.records.filter((record) => record.disposition.edit === 'css-only');
     expect(cssOnly.map((record) => record.path).toSorted()).toEqual([
       'carousel.aspect-ratio',
       'carousel.slide-size',
       'code-block.height',
       'spinner.indicator',
+      // Lengths in `em` and `ch`, which DTCG cannot express (COR-3471).
+      'type-role.reading.heading-1.letter-spacing',
+      'type-role.reading.heading-2.letter-spacing',
+      'type-role.reading.heading-3.letter-spacing',
+      'type-role.reading.measure',
     ]);
     for (const record of cssOnly) {
       expect(record.disposition.dtcgExport).toBe('none');
