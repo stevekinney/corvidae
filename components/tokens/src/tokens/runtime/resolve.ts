@@ -197,6 +197,11 @@ const INHERITED_EXTENSION_KEYS = [
 
 const CINDER_EXTENSION_NAMESPACE = 'com.lostgradient.cinder';
 
+/** The unit of a recipe that is one `em` or `ch` length, such as `-0.01em` or `65ch`. */
+function relativeUnitOf(recipe: unknown): string | undefined {
+  return typeof recipe === 'string' ? /^-?\d*\.?\d+(em|ch)$/.exec(recipe)?.[1] : undefined;
+}
+
 /**
  * Merges a token over the one it overrides, keeping identity and documentation
  * from the base while taking value and generation metadata from the override.
@@ -248,6 +253,13 @@ function mergeToken(base: DesignToken, override: DesignToken): DesignToken {
       if (cinder[key] === undefined && baseCinder[key] !== undefined) {
         cinder[key] = baseCinder[key];
       }
+    }
+    // The one thing an omitted recipe cannot mean is "no unit". DTCG has no `em` or `ch`
+    // dimension, so `tracking.tight` is the number -0.01 and only its recipe says `em`; a literal
+    // override of it (or "Replace with literal") would otherwise emit an invalid `-0.01`.
+    const unit = relativeUnitOf(baseCinder['cssRecipe']);
+    if (unit !== undefined && cinder['cssRecipe'] === undefined) {
+      if (typeof merged.$value === 'number') cinder['cssRecipe'] = `${merged.$value}${unit}`;
     }
     extensions[CINDER_EXTENSION_NAMESPACE] = cinder;
   }
