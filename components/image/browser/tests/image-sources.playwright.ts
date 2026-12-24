@@ -6,8 +6,8 @@
  */
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
 import { expect, test, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
 import { PNG } from 'pngjs';
 import {
   openServerRenderedPage,
@@ -18,8 +18,6 @@ import {
 
 const SOURCE = new URL('./server-rendered/image-sources.svelte', import.meta.url).pathname;
 const PATH = '/server-rendered/image-sources';
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/image-sources';
 
 let rendered: ServerRenderedPage;
 
@@ -82,9 +80,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.evaluate(async () => {
         await document.fonts.ready;
       });
-      // `rootDir` is the repository: the config's `testDir`.
       const name = `sources-${theme}-${width}`;
-      const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+      const path = reviewPicturePath('image-sources', name);
       await page.screenshot({ path, fullPage: true, animations: 'disabled' });
       await testInfo.attach(name, { path, contentType: 'image/png' });
     });

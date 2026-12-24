@@ -7,8 +7,8 @@
  */
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
 import { expect, test } from '@playwright/test';
-import { resolve } from 'node:path';
 import {
   openServerRenderedPage,
   renderServerPage,
@@ -18,8 +18,6 @@ import {
 const SOURCE = new URL('./server-rendered/unhydrated-table-of-contents.svelte', import.meta.url)
   .pathname;
 const PATH = '/server-rendered/unhydrated-table-of-contents';
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/unhydrated-table-of-contents';
 
 let rendered: ServerRenderedPage;
 
@@ -91,9 +89,8 @@ for (const theme of ['light', 'dark'] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await openServerRenderedPage(page, rendered, { path: PATH, theme });
       await page.evaluate(() => document.fonts.ready);
-      // `rootDir` is the repository: the config's `testDir`.
       const name = `unhydrated-contents-${theme}-${width}`;
-      const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+      const path = reviewPicturePath('unhydrated-table-of-contents', name);
       await page.screenshot({
         path,
         clip: { x: 0, y: 0, width, height: 450 },

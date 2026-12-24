@@ -7,8 +7,8 @@
  */
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { resolve } from 'node:path';
 import {
   openServerRenderedPage,
   renderServerPage,
@@ -25,8 +25,6 @@ const PLACES = [
   'article-card-horizontal',
   'person-card',
 ] as const;
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/unhydrated-image';
 
 let rendered: ServerRenderedPage;
 
@@ -61,8 +59,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string): Promise<vo
     await document.fonts.ready;
     window.scrollTo(0, 0);
   });
-  // `rootDir` is the repository: the config's `testDir`.
-  const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+  const path = reviewPicturePath('unhydrated-image', name);
   await page.screenshot({ path, fullPage: true, animations: 'disabled' });
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
