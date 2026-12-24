@@ -377,6 +377,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* A step that offers nothing to do leaves no room for it. */
+  .ib-step-detail__actions:not(:has(*)) {
+    display: none;
+  }
+
   .ib-step-detail__actions {
     display: flex;
     flex-direction: column;
