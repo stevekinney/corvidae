@@ -165,7 +165,7 @@ export function goalAttemptFixture(
  */
 export const FAILED_RUN_EXPLANATION: RunFailureExplanation = {
   summary:
-    'The step "charge-card" failed because the code it ran raised an error while running a tool.',
+    'The step “charge-card” failed because the code it ran raised an error while running a tool.',
   cause: { category: 'application', code: 'UNKNOWN', kind: 'tool' },
   step: { index: 1, label: 'charge-card', name: 'charge-card' },
   tries: 3,
