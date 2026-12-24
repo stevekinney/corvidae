@@ -7,6 +7,7 @@
  * full-page image beside the sweep's captures for design review.
  */
 
+import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
@@ -75,8 +76,9 @@ const ROWS: readonly { row: string; root: string; shrunk?: number }[] = [
   { row: 'week-schedule', root: '.cinder-week-schedule' },
 ];
 
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/size-containers';
+// Relative to where Playwright runs: the repository in the full suite, this package in its own,
+// whose Turborepo tasks leave `browser/test-results` out of their inputs.
+const captures = environmentConfiguration().cinderVisualCaptureDirectory;
 
 async function open(page: Page, width: number): Promise<void> {
   await resizeAndSettle(page, { width, height: 900 });
@@ -146,9 +148,10 @@ for (const theme of ['light', 'dark'] as const) {
         document.documentElement.style.colorScheme = name;
         await document.fonts.ready;
       }, theme);
-      // `rootDir` is the repository: the config's `testDir`.
       const name = `size-containers-${theme}-${width}`;
-      const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+      const path = captures
+        ? resolve(captures, 'size-containers', `${name}.png`)
+        : testInfo.outputPath(`${name}.png`);
       await page.screenshot({ path, fullPage: true, animations: 'disabled' });
       await testInfo.attach(name, { path, contentType: 'image/png' });
     });
