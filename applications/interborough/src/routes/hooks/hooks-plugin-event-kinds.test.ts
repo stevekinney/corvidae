@@ -338,7 +338,7 @@ describe('a saved hook whose plugin kind is missing (COR-2226, rows R4, R5, R6)'
     // The row names the plugin by its title, once the host has said it.
     await waitFor(() =>
       expect(row.querySelector('.ib-hooks__line')?.textContent).toBe(
-        'Plugin not loaded, when Weekly reports: digest ready or a review is waiting, notify me',
+        'Plugin not loaded When Weekly reports: digest ready or a review is waiting, notify me',
       ),
     );
     expect(row.textContent).not.toContain('Missing');

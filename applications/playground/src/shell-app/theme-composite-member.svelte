@@ -127,7 +127,7 @@
       label={spec.label}
       checked={member.kind === 'boolean' && member.value}
       {disabled}
-      onValueChange={(checked) =>
+      onCheckedChange={(checked) =>
         onchange(checked ? { kind: 'boolean', value: true } : { kind: 'absent' })}
     />
   {/if}

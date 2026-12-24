@@ -346,7 +346,7 @@ describe('a row of the list', () => {
       ZONE,
     );
     expect(counted.date).toBeNull();
-    expect(textsOf(counted.line)).toEqual(['3 runs today, 1 running, last 2m ago']);
+    expect(textsOf(counted.line)).toEqual(['3 runs today', '1 running', 'last 2m ago']);
   });
 
   test('counts one step and one run in the singular', () => {

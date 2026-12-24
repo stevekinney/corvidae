@@ -218,6 +218,7 @@ Arrow Up, Arrow Down, Home, End, Enter and Escape behave as they do for a text f
 | `items` | `(opaque)` | yes | — | Render command items for the current query. Not expressible in JSON Schema; see the component types for the signature. |
 | `onComplete` | `(opaque)` | no | — | Invoked when the user accepts inline ghost-text completion. Passing this prop is what enables the feature — omit it and no ghost text ever renders. See `command-menu.a11y.md` for the full keyboard model. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDismiss` | `(opaque)` | no | — | Invoked when Escape or outside pointerdown dismisses the menu. Not expressible in JSON Schema; see the component types for the signature. |
+| `onOpenChange` | `(opaque)` | no | — | Called with the new state when the menu closes itself. Not called when the parent sets `open`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onSelect` | `(opaque)` | no | — | Invoked when an enabled command is activated. Not expressible in JSON Schema; see the component types for the signature. |
 | `onStateChange` | `(opaque)` | no | — | One-way state output for host-owned field ARIA. Not expressible in JSON Schema; see the component types for the signature. |
 

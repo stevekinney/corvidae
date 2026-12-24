@@ -321,7 +321,7 @@ test('a deployment with remote workers: the list, the open worker, its notice, f
   await expect(rows(page).nth(0)).toContainText('Reports worker');
   await expect(rows(page).nth(0)).toContainText('reports queue');
   await expect(rows(page).nth(1)).toContainText('Payments worker 1');
-  await expect(rows(page).nth(1)).toContainText('payments, 3 running');
+  await expect(rows(page).nth(1)).toContainText('payments 3 running');
   await expect(rows(page).nth(3)).toContainText('Finishing 2 tasks, then stops');
   await expect(rows(page).nth(0).locator('[aria-current]').first()).toBeVisible();
 
@@ -356,7 +356,7 @@ test('a deployment with remote workers: the list, the open worker, its notice, f
   await expect(first).toContainText('Failed for good');
   await expect(first.locator('code')).toHaveText('collect-merged-changes');
   await expect(first.getByRole('link', { name: 'Release notes run' })).toBeVisible();
-  await expect(first).toContainText('Failed after 5 tries, GitHub didn’t answer (HTTP 503).');
+  await expect(first).toContainText('Failed after 5 tries: GitHub didn’t answer (HTTP 503).');
   await expect(first.getByRole('button', { name: 'View payload' })).toBeVisible();
   // The row's two secondary actions are one responsive menu, even inside the wide page layout.
   await first.getByRole('button', { name: 'More actions' }).click();
@@ -632,7 +632,7 @@ test('a long worker ID can be copied from the detail and the list cuts it from t
   await expect(title.locator('.cinder-text__head')).toHaveText(id.slice(0, -4));
   await expect(title.locator('.cinder-text__tail')).toHaveText('3a68');
   await expect(title.locator('.cinder-text__tail')).toBeVisible();
-  await expect(rows(page).first()).toContainText('payments, 1 running');
+  await expect(rows(page).first()).toContainText('payments 1 running');
   await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('Payments worker EU');
   await expect(detail(page)).not.toContainText(id);
   await expect(detail(page).getByRole('button', { name: 'Copy the worker ID' })).toBeVisible();

@@ -257,7 +257,7 @@
           checked={acknowledged}
           label={`I have read the ${plan.acknowledgeable} ${plan.acknowledgeable === 1 ? 'item that needs' : 'items that need'} review`}
           description="This unlocks the CSS and design token files. It does not turn a finding into a pass."
-          onValueChange={(next) => (acknowledged = next)}
+          onCheckedChange={(next) => (acknowledged = next)}
         />
         {#if onReviewChecks !== undefined}
           <div class="export__review">

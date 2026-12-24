@@ -32,6 +32,8 @@ type ModalBaseProps = {
    */
   headerTrailing?: Snippet;
   triggerRef?: HTMLElement | null;
+  /** Called with the new state when the modal closes itself. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /**
    * Fired on user-initiated dismissal. Includes: Escape key (native dialog 'cancel' event),
    * backdrop click, and the close-X button. EXCLUDES: parent-driven open = false.

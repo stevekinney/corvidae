@@ -68,7 +68,7 @@
             id={`palette-lock-${role.key}`}
             label={`Lock ${role.path} in ${mode} mode`}
             checked={locked.has(role.path)}
-            onValueChange={(on) => onLock(role.path, on)}
+            onCheckedChange={(on) => onLock(role.path, on)}
           />
         {/if}
         {#if role.override !== null && role.skipped === null}
@@ -76,7 +76,7 @@
             id={`palette-include-${role.key}`}
             label={`Replace the existing override of ${role.path} (${role.override.text})`}
             checked={included.has(role.key)}
-            onValueChange={(on) => onInclude(role.key, on)}
+            onCheckedChange={(on) => onInclude(role.key, on)}
           />
         {/if}
       </div>

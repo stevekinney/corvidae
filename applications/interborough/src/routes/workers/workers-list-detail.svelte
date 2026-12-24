@@ -27,6 +27,7 @@
   } from '@lostgradient/cinder';
 
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { router } from '~/src/lib/router.svelte.ts';
   import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import type { WorkerSummary } from './worker-catalog-types.ts';
@@ -34,7 +35,7 @@
   import {
     matchesWorkerFilter,
     orderWorkers,
-    workerRowMeta,
+    workerRowFacts,
     workerRowTime,
     hasLongId,
     workerRowTitle,
@@ -147,7 +148,7 @@
               href={workerHref(worker)}
               selected={openKey === worker.id}
               tooltip={worker.id}
-              metaTooltip={workerRowMeta(worker)}
+              metaTooltip={workerRowFacts(worker).join('\n')}
               data-worker-row={worker.id}
               data-cinder-row-id={worker.id}
               data-status-word={workerStatusOf(worker)}
@@ -158,7 +159,7 @@
                     text={rowTitle}
                   />{:else}{rowTitle}{/if}{/snippet}
               {#snippet time()}<RelativeTime date={workerRowTime(worker)} seconds />{/snippet}
-              {#snippet meta()}{workerRowMeta(worker)}{/snippet}
+              {#snippet meta()}<RowFacts facts={workerRowFacts(worker)} />{/snippet}
             </StackedListItem>
           {/snippet}
         </DataList>

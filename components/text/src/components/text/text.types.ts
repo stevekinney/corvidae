@@ -23,6 +23,8 @@ type TextBaseProps = Omit<HTMLAttributes<HTMLElement>, 'children' | 'class'> & {
   clamp?: number;
   /** Whether a clamped run is open to its full length. Bindable; ignored without `clamp`. @default false */
   expanded?: boolean;
+  /** Called with the new state when a person presses "Show more" or "Show less". Not called when the parent sets `expanded`. */
+  onExpandedChange?: (expanded: boolean) => void;
   /**
    * Holds the run to a readable line length (70 characters), so a paragraph in a wide region does
    * not run to the region's edge. Off by default, so no existing text moves; turn it on for prose

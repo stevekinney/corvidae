@@ -187,7 +187,7 @@
         variant="flat"
         trigger={`Tokens that follow it (${followers.length})`}
         data-testid="remediation-followers"
-        onToggle={(open: boolean) => {
+        onOpenChange={(open: boolean) => {
           // The list opens below the drawer's edge; bring it up so opening it shows something.
           if (open) void tick().then(() => followersBlock?.scrollIntoView({ block: 'start' }));
         }}

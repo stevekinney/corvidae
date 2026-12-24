@@ -25,7 +25,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -82,7 +82,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -148,7 +148,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: false,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -161,7 +161,7 @@ describe('SelectionPopover', () => {
       await rerender({
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       });
@@ -221,7 +221,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closeCount += 1;
           // The consumer intentionally declines the close (e.g. shows a
           // confirmation) — `open` never transitions to false.

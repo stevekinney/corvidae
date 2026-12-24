@@ -31,7 +31,8 @@
     placeholder = 'Search…',
     label = 'Command palette',
     query = $bindable(''),
-    onClose,
+    onOpenChange,
+    onExitComplete,
     triggerRef = null,
     items,
     empty,
@@ -45,6 +46,13 @@
     escapeHint = 'esc',
     class: className,
   }: CommandPaletteProps = $props();
+
+  // The dialog state asks for a close more than once per close, so only a real change is reported.
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
 
   // ── IDs ──────────────────────────────────────────────────────────────────
   const baseId = $props.id();
@@ -92,9 +100,7 @@
   // gap itself).
   const dialogState = createSlidingDialogState({
     getOpen: () => open,
-    setOpen: (nextOpen) => {
-      open = nextOpen;
-    },
+    setOpen,
     getDialogElement: () => dialogElement,
     getPanelElement: () => panelElement,
     getReducedMotion: () => reducedMotion.current,
@@ -113,7 +119,7 @@
         return undefined;
       });
     },
-    onClosed: () => onClose?.(),
+    onClosed: () => onExitComplete?.(),
   });
 
   $effect(() => {

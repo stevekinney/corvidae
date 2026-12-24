@@ -423,7 +423,7 @@
           id={`palette-apply-${mode}`}
           label={`Apply to ${mode} mode`}
           checked={selectedModes.has(mode)}
-          onValueChange={(on) => (selectedModes = toggle(selectedModes, mode, on))}
+          onCheckedChange={(on) => (selectedModes = toggle(selectedModes, mode, on))}
         />
       {/each}
     </div>

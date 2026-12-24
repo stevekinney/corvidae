@@ -114,7 +114,7 @@
   id={popoverId}
   open={isOpen}
   {position}
-  onClose={handleClose}
+  onDismiss={handleClose}
   onCommentSubmit={recordComment}
 />
 

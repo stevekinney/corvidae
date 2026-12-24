@@ -62,9 +62,17 @@
     headerTrailing,
     triggerRef = null,
     describedById,
+    onOpenChange,
     onDismiss,
     onExitComplete,
   }: ModalProps = $props();
+
+  // The dialog state asks for a close more than once per close, so only a real change is reported.
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
 
   const isChromeless = $derived(chrome === 'none');
 
@@ -119,9 +127,7 @@
   // three dialog-based overlays animate symmetrically in and out.
   const dialogState = createSlidingDialogState({
     getOpen: () => open,
-    setOpen: (nextOpen) => {
-      open = nextOpen;
-    },
+    setOpen,
     getDialogElement: () => dialogElement,
     getPanelElement: () => panelElement,
     getReducedMotion: () => reducedMotion.current,
