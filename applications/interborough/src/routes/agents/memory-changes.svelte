@@ -153,6 +153,8 @@
         showToast(MEMORY_COPY.forget.outcome[result.deletion].title, { variant: 'warning' });
       }
     } catch {
+      // The memory is still there, so it goes back in the list and the count.
+      hidden.delete(entry.id);
       if (toasts) showToast(MEMORY_COPY.forget.failed, { variant: 'danger' });
     }
   }
@@ -204,9 +206,15 @@
       if (readOnly || entry === undefined || entry.undone || entry.sent) return;
       entry.sent = true;
       waiting = undefined;
+      // A page restored from the back and forward cache still holds the list: a forget that did
+      // not complete puts its memory back.
       void forgetMemory(entry.agentId, entry.id, {
         fetch: (input, init) => fetch(input, { ...init, keepalive: true }),
-      }).catch(() => undefined);
+      })
+        .then((result) => {
+          if (result.deletion !== 'completed') hidden.delete(entry.id);
+        })
+        .catch(() => hidden.delete(entry.id));
     };
     window.addEventListener('pagehide', pageHidden);
     return () => window.removeEventListener('pagehide', pageHidden);

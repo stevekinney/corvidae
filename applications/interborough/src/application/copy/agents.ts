@@ -694,13 +694,11 @@ export const AGENT_PAGE_COPY = {
     running: 'Running',
     unavailable: 'Unavailable',
     noChats: 'No chats yet',
-    /** The header counts only the chats the person started, as the agent list does, and says so. */
-    chatsStarted: (count: number): string =>
-      count === 0
-        ? 'No chats started by you'
-        : count === 1
-          ? '1 chat started by you'
-          : `${count} chats started by you`,
+    /**
+     * The status line's count reads as the agent list's does ("4 chats", rows 38b and 46g). It
+     * covers only the chats the person started, and says so on the count itself.
+     */
+    chatsStartedNote: 'Counts only the chats you started.',
     /** Before the link that fixes it. */
     needsProvider: 'Needs a model provider.',
     connectProvider: 'Connect a provider',

@@ -208,6 +208,14 @@
   font-size: var(--cinder-text-sm);
 }
 
+/* The status line's chat count reads as the line's own words. Its dotted underline says it has
+ * more to say, which its tooltip does. */
+.ib-agent__status .ib-agent__chat-count {
+  color: inherit;
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
 /* A tab's count follows its name, muted, so the name leads and the numbers line up. */
 .ib-agent-tabs__count {
   color: var(--cinder-text-muted);

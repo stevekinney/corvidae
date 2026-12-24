@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { AGENT_PAGE_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
 import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
 import {
   catalogFixture,
@@ -109,9 +109,15 @@ describe('the header every tab of an agent’s page shares', () => {
     const { findByTestId } = mount();
 
     const status = await findByTestId('agent-status');
-    await waitFor(() =>
-      expect(status.textContent).toMatch(/Waiting on you\s+2 chats started by you/),
-    );
+    await waitFor(() => expect(status.textContent).toMatch(/Waiting on you\s+2 chats/));
+    // The line draws the state and the count alone (rows 38b and 46g). The count says whose chats
+    // it covers on hover, focus or a tap, to a screen reader as to a sighted person.
+    const count = within(status).getByRole('button', { name: '2 chats' });
+    const note = document.getElementById(count.getAttribute('aria-describedby') ?? '');
+    expect(note?.getAttribute('role')).toBe('tooltip');
+    expect(note?.textContent?.trim()).toBe(AGENT_PAGE_COPY.header.chatsStartedNote);
+    await fireEvent.focusIn(count);
+    await waitFor(() => expect(note?.getAttribute('aria-hidden')).toBe('false'));
     expect(status.querySelector('[data-cinder-status="warning"]')).not.toBeNull();
     // A comma separates the parts: never a middle dot.
     expect(status.textContent).not.toContain(String.fromCodePoint(0xb7));
@@ -129,6 +135,22 @@ describe('the header every tab of an agent’s page shares', () => {
     expect(link.getAttribute('href')).toBe('/settings/models');
     await fireEvent.click(link);
     expect(router.pathname).toBe('/settings/models');
+  });
+
+  test('keeps New chat in the header while no provider is connected, held and saying why', async () => {
+    landAt('/agents/researcher');
+    serve({}, [{ name: 'anthropic', hasKey: false, connected: false }]);
+    const { findByTestId, queryByRole } = mount();
+
+    await findByTestId('agent-provider-reason');
+    const header = await findByTestId('agent-header');
+    const newChat = within(header).getByRole('button', { name: 'New chat' });
+    expect(newChat.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(newChat.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent?.trim()).toBe(AGENTS_COPY.row.connectToChat);
+    await fireEvent.click(newChat);
+    expect(router.pathname).toBe('/agents/researcher');
+    expect(queryByRole('link', { name: 'New chat' })).toBeNull();
   });
 
   test('keeps the provider reason on the Settings tab, so the tabs under it do not move', async () => {
@@ -363,7 +385,7 @@ describe('the page of an agent a disabled plugin ships', () => {
     expect(header.querySelector('h1')?.textContent?.trim()).toBe('Release helper');
     expect(header.querySelector('[data-testid="agent-identifier"]')).toBeNull();
     const status = await findByTestId('agent-status');
-    await waitFor(() => expect(status.textContent).toMatch(/Unavailable\s+1 chat started by you/));
+    await waitFor(() => expect(status.textContent).toMatch(/Unavailable\s+1 chat/));
     expect(status.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
 
     const duplicate = within(header).getByRole('button', {
