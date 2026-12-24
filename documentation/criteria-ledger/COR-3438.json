@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3438",
+  "branch": "steve/cor-3438-live-feed",
+  "checkedAt": "427d2f83eb9483691459218664e2c58cfa6cf7d3",
+  "briefVersion": "b0210c5f63b9",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "not-met",
+      "evidence": "attachment types; stage two"
+    },
+    {
+      "id": "AC-2",
+      "status": "not-met",
+      "evidence": "replay table and failing tests; stage two"
+    },
+    {
+      "id": "AC-3",
+      "status": "not-met",
+      "evidence": "reload types and failing tests; stage two"
+    },
+    {
+      "id": "AC-4",
+      "status": "not-met",
+      "evidence": "stage two"
+    },
+    {
+      "id": "AC-5",
+      "status": "not-met",
+      "evidence": "stage two"
+    },
+    {
+      "id": "AC-6",
+      "status": "not-met",
+      "evidence": "stage two"
+    },
+    {
+      "id": "AC-7",
+      "status": "not-met",
+      "evidence": "stage two"
+    },
+    {
+      "id": "AC-8",
+      "status": "not-met",
+      "evidence": "stage two"
+    },
+    {
+      "id": "AC-9",
+      "status": "not-met",
+      "evidence": "publication is the coordinator's"
+    }
+  ]
+}
