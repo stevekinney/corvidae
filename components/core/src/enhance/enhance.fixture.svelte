@@ -14,6 +14,8 @@
     copyable?: boolean;
     /** `false` leaves the language out, so the block has no header and Copy floats. */
     language?: false;
+    /** Floats Copy, and the language label with it, over a block that would have a header. */
+    copyFloating?: true;
   };
 </script>
 
@@ -27,7 +29,16 @@
   import TableRow from '@lostgradient/table/components/table-row/table-row.svelte';
   import Table from '@lostgradient/table/components/table/table.svelte';
 
-  let { blocks = [], tables = false }: { blocks?: FixtureBlock[]; tables?: boolean } = $props();
+  let {
+    blocks = [],
+    tables = false,
+    detailed = false,
+  }: {
+    blocks?: FixtureBlock[];
+    tables?: boolean;
+    /** Gives the first row a cell detail and a line break. */
+    detailed?: boolean;
+  } = $props();
 
   const escape = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
@@ -68,8 +79,16 @@
     </TableHeader>
     <TableBody>
       <TableRow>
-        <TableCell>Ada</TableCell>
-        <TableCell>Author | editor</TableCell>
+        {#if detailed}
+          <TableCell>
+            Ada
+            {#snippet detail()}Engineer{/snippet}
+          </TableCell>
+          <TableCell>one<br />two</TableCell>
+        {:else}
+          <TableCell>Ada</TableCell>
+          <TableCell>Author | editor</TableCell>
+        {/if}
       </TableRow>
       <TableRow>
         <TableCell>Grace &lt;3</TableCell>

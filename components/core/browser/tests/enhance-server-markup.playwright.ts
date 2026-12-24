@@ -47,8 +47,14 @@ const blocks: FixtureBlock[] = [
   // No header, so Copy floats over the code's first line.
   { code: 'bun test', language: false },
   { code: `run ${'--flag value '.repeat(40)}`, wrap: true, language: false },
+  // A language label floats beside Copy.
+  { code: `run ${'--flag value '.repeat(40)}`, copyFloating: true },
+  { code: `run ${'--flag value '.repeat(40)}`, wrap: true, copyFloating: true },
+  { code: 'bun add --dev @lostgradient/cinder @lostgradient/chat', wrap: true, copyFloating: true },
 ];
-const props = { blocks, tables: true };
+const props = { blocks, tables: true, detailed: true };
+/** The widths the code must not move at. */
+const widths = [320, 600, 1280] as const;
 /** Copy and the image copy on each block, and Copy on the visible table. */
 const controls = blocks.length * 2 + 1;
 
@@ -169,13 +175,38 @@ const codePositions = (page: Page) =>
     }),
   );
 
-for (const width of [320, 1280] as const) {
+/** The floating labels and buttons that sit on top of code. */
+const coveredCode = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.cinder-code-block--floating-meta')].flatMap((block) => {
+      const code = block.querySelector('code')!;
+      const frame = block.querySelector('.cinder-code-block__viewport')!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const runs = [...range.getClientRects()];
+      return [...block.querySelectorAll('.cinder-code-block__language, button')]
+        .filter((control) => {
+          const box = control.getBoundingClientRect();
+          return runs.some(
+            (run) =>
+              Math.min(run.right, frame.right) > box.left + 1 &&
+              run.left < box.right - 1 &&
+              run.bottom > box.top + 1 &&
+              run.top < box.bottom - 1,
+          );
+        })
+        .map((control) => `${control.className}: ${code.textContent.slice(0, 20)}`);
+    }),
+  );
+
+for (const width of widths) {
   test(`enhance moves no code at ${width}`, async ({ page }) => {
     await resizeAndSettle(page, { width, height: 900 });
     await open(page);
     const before = await codePositions(page);
     await enhance(page, controls);
     expect(await codePositions(page)).toEqual(before);
+    expect(await coveredCode(page)).toEqual([]);
   });
 }
 
@@ -210,8 +241,8 @@ test('adds its controls without Svelte and under the policy', async ({ context, 
     };
     return { markdown: await read('text/plain'), html: await read('text/html') };
   });
-  expect(item.markdown).toContain('| Name | Role |\n| --- | --- |');
-  expect(item.html).toContain('<table');
+  expect(item.markdown).toContain('| Name | Role |\n| --- | --- |\n| Ada Engineer | one two |');
+  expect(item.html).toContain('<td>Ada<br>Engineer</td><td>one<br>two</td>');
 
   const image = page.locator('button[data-cinder-enhance="image"]').first();
   await image.click();
@@ -248,7 +279,7 @@ test('copies every source exactly from markup a browser parsed', async ({ page }
   );
 });
 
-for (const width of [320, 1280] as const) {
+for (const width of widths) {
   test(`hydration fills each place without a warning or a move at ${width}`, async ({ page }) => {
     const messages: string[] = [];
     page.on('console', (message) => {
@@ -267,12 +298,168 @@ for (const width of [320, 1280] as const) {
 
     await expect(page.locator('.cinder-code-block__copy-slot button')).toHaveCount(blocks.length);
     expect(await codePositions(page)).toEqual(before);
+    expect(await coveredCode(page)).toEqual([]);
     expect(messages).toEqual([]);
   });
 }
 
+/** How a control's icon is drawn: its size and its color. */
+const iconOf = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((button) => {
+      const icon = button.querySelector('svg')!;
+      return [Math.round(icon.getBoundingClientRect().width), getComputedStyle(icon).color];
+    });
+
+/** From the middle of a block's Copy to the middle of its picture button, in CSS pixels. */
+const spacing = async (page: Page): Promise<number> => {
+  const [first, second] = await Promise.all(
+    ['code', 'image'].map((kind) =>
+      page.locator(`button[data-cinder-enhance="${kind}"]`).first().boundingBox(),
+    ),
+  );
+  return Math.round(second!.x + second!.width / 2 - (first!.x + first!.width / 2));
+};
+
+/** Records the states a reviewer looks at: the pair of controls, focus and the table's copy. */
+const captureStates = async (page: Page, theme: string, pointer: 'mouse' | 'touch') => {
+  await mkdir(images, { recursive: true });
+  const header = page.locator('.cinder-code-block__meta').first();
+  await header.screenshot({ path: join(images, `pair-${pointer}-${theme}.png`) });
+  await page.keyboard.press('Tab');
+  await page.locator('button[data-cinder-enhance="image"]').first().focus();
+  await header.screenshot({ path: join(images, `focus-${pointer}-${theme}.png`) });
+  await page.evaluate(() => {
+    navigator.clipboard.write = async () => {};
+  });
+  const table = page.locator('button[data-cinder-enhance="table"]');
+  await table.click();
+  await expect(table.locator('xpath=following-sibling::*[1]')).toHaveText('Copied');
+  await page
+    .locator('.cinder-table-copy')
+    .screenshot({ path: join(images, `table-copied-${pointer}-${theme}.png`) });
+};
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the controls sit close and look alike under a mouse, ${theme}`, async ({ page }) => {
+    await open(page, { theme, strict: false });
+    await enhance(page, controls);
+    // Two 24px buttons and the smallest gap between them.
+    expect(await spacing(page)).toBe(28);
+    expect(await iconOf(page, 'button[data-cinder-enhance="table"]')).toEqual(
+      await iconOf(page, 'button[data-cinder-enhance="code"]'),
+    );
+    await captureStates(page, theme, 'mouse');
+  });
+
+  test.describe(`on a touch screen, ${theme}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    test('the controls are a touch target apart', async ({ page }) => {
+      await open(page, { theme, strict: false });
+      expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
+      await enhance(page, controls);
+      expect(await spacing(page)).toBe(44);
+      await captureStates(page, theme, 'touch');
+    });
+  });
+
+  for (const width of [320, 600] as const) {
+    test(`a floating language block is kept for review, ${theme} at ${width}`, async ({ page }) => {
+      await resizeAndSettle(page, { width, height: 900 });
+      await open(page, { theme, strict: false });
+      await mkdir(images, { recursive: true });
+      const block = page.locator('.cinder-code-block').nth(blocks.length - 2);
+      await block.screenshot({ path: join(images, `floating-server-${theme}-${width}.png`) });
+      await enhance(page, controls);
+      await block.screenshot({ path: join(images, `floating-enhanced-${theme}-${width}.png`) });
+    });
+  }
+}
+
+type Drawn = { text: string; right: number; width: number };
+
+/** Records each run of text the picture draws, and hands the picture to the page. */
+const watchPicture = (page: Page) =>
+  page.evaluate(() => {
+    const drawn: Drawn[] = [];
+    Object.assign(window, { drawn });
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function record(text, x, y) {
+      const width = this.canvas.width / this.getTransform().a;
+      drawn.push({ text, right: x + this.measureText(text).width, width });
+      fillText.call(this, text, x, y);
+    };
+    navigator.clipboard.write = async ([item]) => {
+      const picture = await item!.getType('image/png');
+      const reader = new FileReader();
+      reader.addEventListener('load', () => {
+        Object.assign(window, { picture: reader.result });
+      });
+      reader.readAsDataURL(picture);
+    };
+  });
+
+/** Presses a block's picture button, saves what it wrote and checks its edges. */
+async function takePicture(page: Page, index: number, name: string): Promise<Buffer> {
+  await page.evaluate(() => {
+    Object.assign(window, { picture: undefined });
+    (window as unknown as { drawn: Drawn[] }).drawn.length = 0;
+  });
+  await page.locator('button[data-cinder-enhance="image"]').nth(index).click();
+  await page.waitForFunction(() => Reflect.get(window, 'picture') !== undefined);
+  const data = await page.evaluate(() => String(Reflect.get(window, 'picture')));
+  const bytes = Buffer.from(data.split(',')[1]!, 'base64');
+  await mkdir(images, { recursive: true });
+  await Bun.write(join(images, name), bytes);
+  // The last row of pixels is as fully painted as the one above it.
+  const [last, above] = await page.evaluate(async (url) => {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d')!;
+    context.drawImage(bitmap, 0, 0);
+    const column = Math.floor(bitmap.width / 2);
+    return [1, 2].map((up) =>
+      [...context.getImageData(column, bitmap.height - up, 1, 1).data].join(),
+    );
+  }, data);
+  expect(last).toBe(above);
+  return bytes;
+}
+
+/** With no buttons drawn, a label that sat before them ends at the block's end padding. */
+async function expectLabelAtTheEnd(page: Page): Promise<void> {
+  const label = await page.evaluate(() =>
+    (window as unknown as { drawn: Drawn[] }).drawn.find((run) => run.text === 'TYPESCRIPT'),
+  );
+  const padding = await page
+    .locator('.cinder-code-block__meta')
+    .first()
+    .evaluate((meta) => Number.parseFloat(getComputedStyle(meta).paddingLeft));
+  expect(Math.abs(label!.width - padding - label!.right)).toBeLessThanOrEqual(1);
+}
+
 test.describe('the picture of a block', () => {
   test.use({ deviceScaleFactor: 2 });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`of a scrolled block at 320 holds all of it, ${theme}`, async ({ page }) => {
+      await resizeAndSettle(page, { width: 320, height: 900 });
+      await open(page, { theme, strict: false });
+      await watchPicture(page);
+      await enhance(page, controls);
+      const viewport = page.locator('.cinder-code-block__viewport').first();
+      await viewport.evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+      });
+      const bytes = await takePicture(page, 0, `picture-scrolled-320-${theme}.png`);
+      const full = await viewport.evaluate((element) => element.scrollWidth);
+      expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(full * 2);
+      await expectLabelAtTheEnd(page);
+    });
+  }
 
   for (const theme of ['light', 'dark'] as const) {
     test(`is drawn at two pixels to each CSS pixel, ${theme}`, async ({ page }) => {
