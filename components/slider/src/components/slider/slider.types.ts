@@ -19,8 +19,16 @@ type SliderBaseProps = {
   valueText?: (value: number) => string;
   /** Optional unit displayed with the current value, such as `%` or `ms`. */
   unit?: string;
-  /** Optional tick marks. `true` renders one per `step`; an array snaps to those values. */
+  /**
+   * Optional tick marks. `true` renders one per `step`. An array marks those values and, unless
+   * `snapToTicks` is off, limits pointer and keyboard input to them.
+   */
   ticks?: boolean | number[];
+  /**
+   * Whether a `ticks` array limits input to its values. Default `true`. When `false` the array only
+   * draws marks, and input follows `step`, `pageStep` and `fineStep`. No effect without an array.
+   */
+  snapToTicks?: boolean;
   /** Disables interaction. */
   disabled?: boolean;
   /** Form field name. Renders hidden inputs for form submission. */
