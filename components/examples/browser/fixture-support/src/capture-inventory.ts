@@ -46,8 +46,37 @@ export const interactionCaptures = {
   },
 } as const;
 
+/**
+ * States the design review reads at 320 and 1280 pixels in both themes: the sweep has no 320 pixel
+ * viewport and takes no keyboard focus. `focus` names the slider to Tab to before the screenshot.
+ */
+const stateFixtures = [
+  { slug: 'slider-control-options', state: 'focused', focus: 'Mix' },
+  { slug: 'color-swatch-picker-two-tone', state: 'selected', focus: undefined },
+];
+
+export const stateCaptures = stateFixtures.flatMap(({ slug, state, focus }) =>
+  THEMES.flatMap((theme) =>
+    ([320, 1280] as const).map((width) => ({
+      spec: 'interaction-captures.playwright.ts',
+      title: `${slug} ${state} state at ${width} pixels in ${theme}`,
+      width,
+      focus,
+      key: {
+        slug,
+        theme,
+        viewport: width === 320 ? ('mobile' as const) : ('desktop' as const),
+        fixture: `${state}-${width}`,
+      } satisfies ArtifactKey,
+    })),
+  ),
+);
+
+/** Every screenshot a named test records outside the sweep. */
+const namedCaptures = [...Object.values(interactionCaptures), ...stateCaptures];
+
 export function interactionScreenshotTests(slugs: readonly string[]): string[] {
-  return Object.values(interactionCaptures)
+  return namedCaptures
     .filter(({ key }) => slugs.includes(key.slug))
     .map(({ spec, title }) => `${spec} > ${title}`);
 }
@@ -74,7 +103,7 @@ export function screenshotTestList(
   for (const slug of selected) {
     if (!found.has(slug)) throw new Error(`Screenshot fixture '${slug}' has no sweep owner.`);
   }
-  for (const { spec, title, key } of Object.values(interactionCaptures)) {
+  for (const { spec, title, key } of namedCaptures) {
     if (!selected.has(key.slug)) continue;
     if (!Object.hasOwn(specOwners, spec))
       throw new Error(`No owner for screenshot spec '${spec}'.`);
@@ -114,8 +143,7 @@ export function expectedScreenshotImages(
     }
   }
   const selected = new Set(sweep.map(({ slug }) => slug));
-  for (const { key } of Object.values(interactionCaptures))
-    if (selected.has(key.slug)) keys.push(key);
+  for (const { key } of namedCaptures) if (selected.has(key.slug)) keys.push(key);
   const paths = keys.map((key) => `${key.slug}/${basename(screenshotPath(key))}`);
   if (new Set(paths).size !== paths.length)
     throw new Error('Expected screenshot paths contain duplicates.');
