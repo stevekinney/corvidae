@@ -20,11 +20,8 @@
 }
 
 /* The page scrolls the stacked groups. A card filling the column would
- * divide its height between the groups and clip their last rows. Its rows take the card's own
- * inset, so a name starts on the line its group's heading does. */
+ * divide its height between the groups and clip their last rows. */
 .ib-agents__group {
-  --cinder-data-list-inline-inset: var(--cinder-space-4);
-
   flex: none;
   block-size: auto;
 }
