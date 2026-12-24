@@ -622,8 +622,8 @@ describe('an instance of a workflow file opened from the Runs list', () => {
 
     const view = mount('release-run');
 
-    const trigger = await view.findByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading });
-    if (trigger.getAttribute('aria-expanded') !== 'true') await fireEvent.click(trigger);
+    const trigger = await findDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading);
+    if (!isDisclosureOpen(trigger)) await fireEvent.click(trigger);
     const steps = await view.findByTestId('run-steps');
     await waitFor(() =>
       expect(
