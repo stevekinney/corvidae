@@ -135,7 +135,7 @@ describe('bureau.tasks.explain for a failed agent run', () => {
       verdicts: [],
     });
     const result = response.result as { summary: string; remediation: string };
-    expect(result.summary).toStartWith('The step “model” failed ');
+    expect(result.summary).toStartWith('The run failed ');
     expect(result.summary).toEndWith(' while asking the model for a reply.');
     expect(result.remediation.length).toBeGreaterThan(0);
   });
@@ -198,7 +198,7 @@ describe('bureau.tasks.explain for a failed agent run', () => {
         tries: null,
       });
       expect((response.result as { summary: string }).summary).toBe(
-        'The step “model” failed because the code it ran raised an error while asking the model for a reply.',
+        'The run failed because the code it ran raised an error while asking the model for a reply.',
       );
     }
   });
@@ -315,7 +315,9 @@ describe('bureau.tasks.explain access', () => {
 
 describe('bureau.tasks.explain for a failed workflow run', () => {
   let writerDown = true;
-  const serveFailing = async (extra: { guarded?: boolean } = {}): Promise<Served> => {
+  const serveFailing = async (
+    extra: { guarded?: boolean; title?: string } = {},
+  ): Promise<Served> => {
     writerDown = true;
     const served = await serveWorkflows(cleanups, {
       agents: {
@@ -334,7 +336,7 @@ describe('bureau.tasks.explain for a failed workflow run', () => {
     await served.bureau.workflows!.create('digest', {
       agent: 'writer',
       trigger: FAST_SCHEDULE,
-      steps: [AGENT_STEP],
+      steps: [extra.title === undefined ? AGENT_STEP : { ...AGENT_STEP, title: extra.title }],
     });
     return served;
   };
@@ -366,11 +368,12 @@ describe('bureau.tasks.explain for a failed workflow run', () => {
     );
     const result = response.result as {
       summary: string;
-      step: { index: number; label: string } | null;
+      step: { index: number; label: string; name: string | null } | null;
       nextCommands: string[];
     };
-    expect(result.step).not.toBeNull();
-    expect(result.summary).toContain(`“${result.step!.label}”`);
+    // An untitled step is called by its number, and the engine's label stays out of the sentence.
+    expect(result.step?.name).toBe('1');
+    expect(result.summary).toStartWith('Step 1 failed ');
     // The agent step failed, a step a retry can run again (COR-2533).
     expect(result.nextCommands).toEqual([
       'interborough runs get --kind workflow failed-digest',
@@ -381,6 +384,35 @@ describe('bureau.tasks.explain for a failed workflow run', () => {
     // The same answer again.
     const again = await explainRun(served, 'failed-digest');
     expect(again.result).toEqual(response.result);
+  });
+
+  it('calls the step by its title in the version the run ran, not in a later one', async () => {
+    const served = await serveFailing({ title: 'Write the digest' });
+    await failedRun(served, 'titled-digest');
+    const before = await explainRun(served, 'titled-digest');
+    // The step now does something else, under another title: a later version of the workflow.
+    const current = await served.bureau.workflows!.get('digest');
+    await served.bureau.workflows!.update(
+      'digest',
+      {
+        agent: 'writer',
+        trigger: FAST_SCHEDULE,
+        steps: [
+          {
+            ...AGENT_STEP,
+            title: 'Write the weekly',
+            input: { agent: 'writer', message: 'Write the weekly' },
+          },
+        ],
+      },
+      { expectedHash: current?.hash ?? '' },
+    );
+
+    const response = await explainRun(served, 'titled-digest');
+
+    expect(response.result?.['summary']).toStartWith('The step “Write the digest” failed ');
+    expect(response.result?.['step']).toMatchObject({ name: 'Write the digest' });
+    expect(response.result).toEqual(before.result);
   });
 
   it('AC4: lists the guardrail that fired in one of the instance’s steps', async () => {
@@ -482,6 +514,7 @@ describe('bureau.tasks.explain when the engine holds nothing to read', () => {
       workflows: { getRun: async () => ({ id: 'run-1' }) },
       runState: async () => options.state,
       runTimeline: async () => options.timeline,
+      revisionSteps: async () => undefined,
       runVerdicts: async () => [],
     } as never;
   }

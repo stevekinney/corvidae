@@ -12,6 +12,7 @@ import {
   isUpstreamHttpFailure,
   type FailureCategory,
   type UpstreamHttpFailure,
+  type WorkflowState,
   type WorkflowTimelineEntry,
 } from '@lostgradient/weft';
 
@@ -21,9 +22,14 @@ import {
   type RunFailureExplanation,
   type RunFailureStep,
   type RunVerdict,
+  type WorkflowFailureStep,
 } from './run-failure-explanation.ts';
 import { failedStepTries } from './run-timeline.ts';
+import { truncateFailureText } from './task-failure.ts';
 import type { TaskView } from './task-registry.ts';
+import { workflowFileStepsInCanonicalOrder } from './workflow-file.ts';
+import type { WorkflowRevisionSteps } from './workflow-review-waits.ts';
+import { failedStepIndexOf } from './workflow-run-retry.ts';
 
 /** What the engine holds of a run that the explanation reads. */
 interface RunFailureState {
@@ -32,6 +38,26 @@ interface RunFailureState {
   readonly errorCode?: string | undefined;
   readonly upstreamFailure?: UpstreamHttpFailure | undefined;
   readonly failedStep?: RunFailureStep | undefined;
+  /** The run's engine type and the Weft revision it is pinned to, which name the steps it ran. */
+  readonly type: string;
+  readonly workflowVersion: string;
+}
+
+/** The part of the engine's `state` the explanation reads, or `undefined` for a run it does not hold. */
+export function runFailureStateOf(
+  state: WorkflowState | null | undefined,
+): RunFailureState | undefined {
+  return state === null || state === undefined
+    ? undefined
+    : {
+        status: state.status,
+        failureCategory: state.failureCategory,
+        errorCode: state.errorCode,
+        upstreamFailure: state.upstreamFailure,
+        failedStep: state.failedStep,
+        type: state.type,
+        workflowVersion: state.versionTuple.workflowVersion,
+      };
 }
 
 /** What {@link readRunFailure} reads about a run, for a caller already let in to it. */
@@ -40,6 +66,14 @@ export interface RunFailureReads {
   readonly runState: (runId: string) => Promise<RunFailureState | undefined>;
   /** The engine's timeline of the run, or `undefined` for a Bureau with no durable engine. */
   readonly runTimeline: (runId: string) => Promise<readonly WorkflowTimelineEntry[] | undefined>;
+  /**
+   * The steps as written, titles included, of the workflow revision an instance ran, or `undefined`
+   * when no file or saved version is that revision.
+   */
+  readonly revisionSteps: (
+    type: string,
+    workflowVersion: string,
+  ) => Promise<WorkflowRevisionSteps | undefined>;
   /** The guardrails that fired in the run, read from the audit trail. */
   readonly runVerdicts: (
     runId: string,
@@ -71,6 +105,28 @@ const IDENTIFIER = /^[A-Za-z][A-Za-z0-9_.:-]{0,99}$/;
 
 function identifierOrNull(value: string | null | undefined): string | null {
   return value !== undefined && value !== null && IDENTIFIER.test(value) ? value : null;
+}
+
+/**
+ * The step a workflow instance failed at as its file writes it: its number from the timeline, and its
+ * title from the version the instance ran, never from a later one. `null` for a failure outside a step.
+ */
+async function workflowFailureStep(
+  reads: RunFailureReads,
+  state: RunFailureState,
+  entries: readonly WorkflowTimelineEntry[],
+): Promise<WorkflowFailureStep | null> {
+  const index = failedStepIndexOf(entries);
+  if (index === undefined) return null;
+  const revision = await reads.revisionSteps(state.type, state.workflowVersion);
+  const title =
+    revision === undefined
+      ? undefined
+      : workflowFileStepsInCanonicalOrder(revision.steps)[index]?.step['title'];
+  return {
+    number: index + 1,
+    title: typeof title === 'string' ? truncateFailureText(title) : null,
+  };
 }
 
 /**
@@ -124,6 +180,10 @@ export async function readRunFailure(
     code,
     errorKind,
     step: step === null ? null : { index: step.index, label: step.label },
+    workflowStep:
+      run.kind === 'workflow' && step !== null && state !== undefined && entries !== undefined
+        ? await workflowFailureStep(reads, state, entries)
+        : null,
     tries: entries === undefined ? null : failedStepTries(entries),
     verdicts: await reads.runVerdicts(runId, run.kind),
     retryable: run.kind === 'workflow' && (await retryable()),
@@ -137,6 +197,7 @@ export async function readRunFailure(
     outcome: 'explained',
     explanation: {
       ...explanation,
+      step: explanation.step === null ? null : { ...explanation.step },
       verdicts: explanation.verdicts.map((verdict) => ({ ...verdict })),
       nextCommands: [...explanation.nextCommands],
     },

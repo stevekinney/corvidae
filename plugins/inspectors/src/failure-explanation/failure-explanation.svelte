@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Why a run failed, drawn from Cinder's parts (COR-2533, COR-2543): the Bureau's sentence first,
-   * then the facts in a two-column list (the cause, the step, how often it was tried, each
+   * then the facts in a two-column list (the cause, its code, the step, how often it was tried, each
    * guardrail that fired), then what to do next. The Run page and the failure explanation panel
    * both draw the answer with this one component, so they cannot drift apart. A run the Bureau will
    * not explain is drawn here too, as a refusal, in the same type and the same stack, with a
@@ -35,6 +35,7 @@
   const facts = $derived.by((): DescriptionListItem[] => {
     if (model === undefined) return [];
     const items: DescriptionListItem[] = [{ id: 'cause', term: labels.cause, definition: cause }];
+    if (model.code !== null) items.push({ id: 'code', term: labels.code, definition: code });
     if (showStep && model.step !== null) {
       items.push({ id: 'step', term: labels.step, definition: model.step });
     }
@@ -51,10 +52,11 @@
 {#snippet cause()}
   <span data-explanation="cause">
     {model === undefined ? '' : failureCategoryLabel(model.category)}
-    {#if model !== undefined && model.causeDetail !== ''}{' '}<span data-explanation="cause-detail"
-        >{model.causeDetail}</span
-      >{/if}
   </span>
+{/snippet}
+
+{#snippet code()}
+  <code data-explanation="code">{model?.code}</code>
 {/snippet}
 
 {#snippet guardrails()}

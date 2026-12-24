@@ -33,6 +33,7 @@ function factsOf(overrides: Partial<RunFailureFacts> = {}): RunFailureFacts {
     code: 'UNKNOWN',
     errorKind: 'tool',
     step: { index: 2, label: 'charge-card' },
+    workflowStep: null,
     tries: 3,
     verdicts: [],
     retryable: false,
@@ -101,6 +102,60 @@ describe('summary (AC3)', () => {
   });
 });
 
+describe('what a failed step is called', () => {
+  const engineStep = { index: 3, label: 'agent' };
+  const workflow = { kind: 'workflow', errorKind: null, step: engineStep } as const;
+  const upstreamFailure = { source: 'github', status: 503 } as const;
+  const called = (overrides: Partial<RunFailureFacts>) => {
+    const { summary, step } = explainRunFailure(factsOf(overrides));
+    return { summary, name: step?.name };
+  };
+
+  it('calls a workflow step by its title, on one line, with or without an upstream failure', () => {
+    const workflowStep = { number: 2, title: 'Collect\nmerged changes' };
+    expect(called({ ...workflow, workflowStep })).toEqual({
+      summary: 'The step “Collect merged changes” failed because the code it ran raised an error.',
+      name: 'Collect merged changes',
+    });
+    expect(called({ ...workflow, workflowStep, upstreamFailure }).summary).toBe(
+      'The step “Collect merged changes” failed because GitHub returned HTTP 503.',
+    );
+  });
+
+  it('calls an untitled workflow step by its number', () => {
+    for (const title of [null, '  ']) {
+      const workflowStep = { number: 2, title };
+      expect(called({ ...workflow, workflowStep, upstreamFailure })).toEqual({
+        summary: 'Step 2 failed because GitHub returned HTTP 503.',
+        name: '2',
+      });
+    }
+  });
+
+  it('speaks of the run when only the engine’s label names the workflow step', () => {
+    expect(called({ ...workflow, workflowStep: null })).toEqual({
+      summary: 'The run failed because the code it ran raised an error.',
+      name: null,
+    });
+  });
+
+  it('calls an agent run’s tool by its name, and says a model step was asking the model', () => {
+    expect(called({})).toEqual({
+      summary:
+        'The step “charge-card” failed because the code it ran raised an error while running a tool.',
+      name: 'charge-card',
+    });
+    const step = { index: 0, label: 'model' };
+    for (const errorKind of ['generate', null]) {
+      expect(called({ step, errorKind, category: 'timeout' })).toEqual({
+        summary:
+          'The run failed because it ran past its deadline while asking the model for a reply.',
+        name: 'Model request',
+      });
+    }
+  });
+});
+
 describe('classifyAgentRunFailure', () => {
   it.each([
     ['timed-out', null, 'timeout'],
@@ -132,6 +187,7 @@ describe('explainRunFailure', () => {
           runState: async () =>
             ({ status: 'failed', failureCategory: 'application', upstreamFailure }) as never,
           runTimeline: async () => [],
+          revisionSteps: async () => undefined,
           runVerdicts: async () => [],
         },
         { kind: 'workflow' },
@@ -149,7 +205,6 @@ describe('explainRunFailure', () => {
       factsOf({ kind: 'workflow', upstreamFailure: { source: 'github', status: 503 } }),
     );
     expect(answer.summary).toContain('GitHub returned HTTP 503');
-    expect(answer.summary).toContain('The step “charge-card”');
     expect(answer.remediation).toContain('check GitHub');
     expect(answer.remediation).not.toContain('code');
     expect(answer.summary).not.toContain('/Users/');
@@ -172,7 +227,7 @@ describe('explainRunFailure', () => {
     const explanation = explainRunFailure(factsOf({ verdicts }));
     expect(explanation).toMatchObject({
       cause: { category: 'application', code: 'UNKNOWN', kind: 'tool' },
-      step: { index: 2, label: 'charge-card' },
+      step: { index: 2, label: 'charge-card', name: 'charge-card' },
       tries: 3,
       verdicts,
     });

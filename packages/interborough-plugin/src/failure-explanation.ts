@@ -6,8 +6,8 @@
  * comes last, with the same labels and the same guardrail wording on both surfaces.
  *
  * Nothing here words a cause: the sentence and the remediation are the server's. This module only
- * names the facts and the badge that draws the category. It imports nothing, so a panel's bundle
- * takes none of this package's server code.
+ * names the facts and the kind of failure. It imports nothing, so a panel's bundle takes none of
+ * this package's server code.
  *
  * @module failure-explanation
  */
@@ -38,7 +38,13 @@ export interface Explanation {
     readonly kind: string | null;
   };
   /** The step the run failed at, counted from zero, or `null` when none was recorded. */
-  readonly step: { readonly index: number; readonly label: string } | null;
+  readonly step: {
+    readonly index: number;
+    /** The engine's own label (`agent`, `model`), which is never shown to a person. */
+    readonly label: string;
+    /** What to call the step; absent from an answer a chat kept from before the Bureau gave one. */
+    readonly name?: string | null | undefined;
+  } | null;
   /** How many times the engine tried that step, or `null` when it kept no history. */
   readonly tries: number | null;
   /** The guardrails that fired in the run, in the order read. */
@@ -56,6 +62,7 @@ export type FailureCategoryTone = 'neutral' | 'warning' | 'danger';
 export const FAILURE_EXPLANATION_LABELS = {
   region: 'Why this run failed',
   cause: 'Cause',
+  code: 'Code',
   step: 'Step',
   tries: 'Tries',
   guardrails: 'Guardrails',
@@ -99,10 +106,23 @@ export function refusalSentence(refusal: ExplanationRefusal): string {
     : refusal.message;
 }
 
-/** Sentence-case-safe badge label for a failure category; `uncategorized` for a failure nothing classifies. */
+/** Each category the engine sorts a failure into, as the kind of failure a person reads. */
+const CATEGORY_WORDS: ReadonlyMap<string, string> = new Map([
+  ['application', 'Error during the run'],
+  ['timeout', 'Ran out of time'],
+  ['cancellation', 'Canceled'],
+  ['resource', 'Limit reached'],
+  ['system', 'Server problem'],
+]);
+
+/**
+ * A failure category in plain words, for the Cause on the page, the panel and the command line. A
+ * failure nothing classifies, or a category this version has no words for, is `Unknown`: the raw
+ * value is never shown. Empty for a run that never failed.
+ */
 export function failureCategoryLabel(category: string | null | undefined): string {
   if (category === undefined) return '';
-  return category === null ? 'uncategorized' : category;
+  return (category === null ? undefined : CATEGORY_WORDS.get(category)) ?? 'Unknown';
 }
 
 /**
@@ -138,10 +158,10 @@ export interface ExplanationModel {
   readonly category: string | null;
   /**
    * The error's code, only when it names something a person can act on. `UNKNOWN` is the engine
-   * saying it has no code, and the kind of error is already in the sentence, so neither is shown.
+   * saying it has no code, so that is `null`, and the kind of error is already in the sentence.
    */
-  readonly causeDetail: string;
-  /** The step the run failed at, by its label alone: the index counts the engine's steps, not a page's. */
+  readonly code: string | null;
+  /** The step the run failed at, by the Bureau's name for it, never by the engine's label. */
   readonly step: string | null;
   /** How many times the engine tried that step, or `null` when it kept no history. */
   readonly tries: string | null;
@@ -157,8 +177,8 @@ export function buildExplanationModel(explanation: Explanation): ExplanationMode
   return {
     summary: explanation.summary,
     category: cause.category,
-    causeDetail: cause.code === null || cause.code === 'UNKNOWN' ? '' : `code ${cause.code}`,
-    step: step === null ? null : step.label,
+    code: cause.code === 'UNKNOWN' ? null : cause.code,
+    step: step?.name ?? null,
     tries: explanation.tries === null ? null : String(explanation.tries),
     verdicts: explanation.verdicts.map(
       (verdict) => `${verdict.name} ${OUTCOME_WORDS[verdict.outcome]}`,

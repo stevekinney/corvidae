@@ -108,7 +108,7 @@ test.describe('the failure explanation MCP App', () => {
     await expect(app.getByRole('heading', { level: 1, name: 'Why this run failed' })).toBeVisible();
     await expect(app.getByText(FAILED_FIXTURE_RUN.summary)).toBeVisible();
     const facts = app.locator('.cinder-description-list');
-    await expect(facts).toContainText('application');
+    await expect(facts).toContainText('Error during the run');
     // The engine's UNKNOWN is no code, and the kind is in the sentence: neither is drawn.
     await expect(facts).not.toContainText('UNKNOWN');
     await expect(facts).toContainText('charge-card');

@@ -13,7 +13,7 @@ import { createExplanationView, type ExplanationState } from './view.svelte.ts';
 const answer: Answer = {
   summary: 'The step "charge-<b>card</b>" failed because the code it ran raised an error.',
   cause: { category: 'application', code: 'UNKNOWN', kind: 'tool' },
-  step: { index: 1, label: 'charge-card' },
+  step: { index: 1, label: 'agent', name: 'Charge the card' },
   tries: 3,
   verdicts: [{ name: 'sentinel-card', kind: 'tripwire', outcome: 'tripwire', step: 1 }],
   remediation: 'Read the run’s failure message, then start the run again.',
@@ -39,20 +39,34 @@ describe('the failure explanation page, drawn with Cinder (COR-2543)', () => {
     // The sentence goes in as text, never as markup.
     expect(container.querySelector('b')).toBeNull();
     expect(shared(container, 'summary')?.textContent).toBe(answer.summary);
-    expect(shared(container, 'cause')?.textContent).toContain('application');
+    expect(shared(container, 'cause')?.textContent?.trim()).toBe('Error during the run');
     // Plain text on the label's edge, not a badge whose fill is the alert's own tint.
     expect(shared(container, 'cause')?.querySelector('.cinder-badge')).toBeNull();
     // The engine's UNKNOWN is no code, and the kind of error is in the sentence: neither is shown.
     expect(shared(container, 'cause')?.textContent).not.toContain('UNKNOWN');
     expect(shared(container, 'cause')?.textContent).not.toContain('kind');
     const facts = container.querySelector('dl')?.textContent ?? '';
-    expect(facts).toContain('charge-card');
+    expect(facts).toContain('Charge the card');
+    expect(facts).not.toContain('agent');
+    expect(facts).not.toContain('Code');
     expect(facts).not.toContain('step 2');
     expect(facts).toContain('Tries');
     expect(facts).toContain('3');
     expect(shared(container, 'guardrails')?.textContent).toContain('sentinel-card stopped the run');
     expect(shared(container, 'remediation')?.textContent).toContain(answer.remediation);
     expect(shared(container, 'remediation')?.textContent).toContain('What to do next.');
+  });
+
+  it('gives an error code a row of its own beside the cause', () => {
+    const { container } = open({
+      kind: 'explained',
+      model: buildExplanationModel({
+        ...answer,
+        cause: { ...answer.cause, code: 'CARD_DECLINED' },
+      }),
+    });
+    expect(shared(container, 'cause')?.textContent?.trim()).toBe('Error during the run');
+    expect(shared(container, 'code')?.textContent).toBe('CARD_DECLINED');
   });
 
   it('draws the answer with the one component the Run page draws it with', () => {
@@ -108,7 +122,7 @@ describe('the failure explanation page, drawn with Cinder (COR-2543)', () => {
       }),
     });
     const facts = container.querySelector('dl')?.textContent ?? '';
-    expect(facts).toContain('uncategorized');
+    expect(facts).toContain('Unknown');
     expect(facts).not.toContain('Step');
     expect(facts).not.toContain('Tries');
     expect(shared(container, 'guardrails')).toBeNull();

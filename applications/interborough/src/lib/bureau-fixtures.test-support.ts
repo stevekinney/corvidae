@@ -167,7 +167,7 @@ export const FAILED_RUN_EXPLANATION: RunFailureExplanation = {
   summary:
     'The step "charge-card" failed because the code it ran raised an error while running a tool.',
   cause: { category: 'application', code: 'UNKNOWN', kind: 'tool' },
-  step: { index: 1, label: 'charge-card' },
+  step: { index: 1, label: 'charge-card', name: 'charge-card' },
   tries: 3,
   verdicts: [{ name: 'sentinel-card', kind: 'tripwire', outcome: 'tripwire', step: 1 }],
   remediation:

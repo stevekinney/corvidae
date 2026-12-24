@@ -41,13 +41,13 @@ describe('a failed run’s explanation', () => {
     const cause = part(container, 'cause');
     // The cause is plain text on the label's edge: a badge's fill is the alert's own tint.
     expect(cause?.querySelector('.cinder-badge')).toBeNull();
-    expect(cause?.textContent?.trim()).toStartWith('application');
+    expect(cause?.textContent?.trim()).toBe('Error during the run');
     // The engine's UNKNOWN is no code, and the kind of error is in the sentence: neither is shown.
     expect(cause?.textContent).not.toContain('UNKNOWN');
     expect(cause?.textContent).not.toContain('kind');
 
     const facts = container.querySelector('dl')?.textContent ?? '';
-    // The step by its label alone: the server's index is the engine's, not the page's step number.
+    // The step by the Bureau's name for it: the index is the engine's, not the page's step number.
     expect(facts).toContain('charge-card');
     expect(facts).not.toContain('step 2');
     expect(facts).toContain('Tries');
@@ -60,7 +60,7 @@ describe('a failed run’s explanation', () => {
     expect(part(container, 'remediation')?.textContent).toContain('What to do next.');
   });
 
-  test('shows a code that names something a person can act on, after the badge', async () => {
+  test('shows a code that names something a person can act on, in a row of its own', async () => {
     restore = bureau(
       explainAnswers({
         ...FAILED_RUN_EXPLANATION,
@@ -69,7 +69,8 @@ describe('a failed run’s explanation', () => {
     ).restore;
     const { container, findByText } = show({ runId: 'run-1' });
     await findByText(FAILED_RUN_EXPLANATION.summary);
-    expect(part(container, 'cause')?.textContent).toContain('code ECONNRESET');
+    expect(part(container, 'cause')?.textContent?.trim()).toBe('Server problem');
+    expect(part(container, 'code')?.textContent).toBe('ECONNRESET');
   });
 
   test('lists a guardrail that fired more than once, each time (a repeated verdict is no duplicate key)', async () => {
@@ -159,12 +160,12 @@ describe('a failed run’s explanation', () => {
     ).restore;
     const { container, findByText } = show({ runId: 'run-1', category: 'application' });
     await findByText(FAILED_RUN_EXPLANATION.summary);
-    expect(part(container, 'cause')?.textContent?.trim()).toBe('timeout');
+    expect(part(container, 'cause')?.textContent?.trim()).toBe('Ran out of time');
     // No code, kind, step, tries or guardrail row for a stored fact that is not there.
     expect(container.querySelector('dl')?.textContent).not.toContain('Tries');
     expect(container.querySelector('dl')?.textContent).not.toContain('Step');
     expect(part(container, 'guardrails')).toBeNull();
-    expect(part(container, 'cause')?.textContent).not.toContain('code');
+    expect(part(container, 'code')).toBeNull();
   });
 
   test('shows the engine’s category as a badge and invents nothing when the Bureau cannot explain', async () => {
@@ -173,7 +174,7 @@ describe('a failed run’s explanation', () => {
     const { container } = show({ runId: 'run-1', category: 'system' });
     await waitFor(() =>
       expect(container.querySelector('[data-run-failure-category]')?.textContent?.trim()).toBe(
-        'system',
+        'Server problem',
       ),
     );
     expect(container.querySelector('[data-explanation="summary"]')).toBeNull();
