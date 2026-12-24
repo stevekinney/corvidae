@@ -113,21 +113,38 @@ function paintText(context: Painter, node: Text, parent: Element, offset: Offset
 }
 
 /**
- * How far a language label moves to end where the block's padding does, with the buttons that stood
- * after it left out. `scrolled` is what the picture holds beyond the block's own width.
+ * What the picture holds beyond the block's own width, and how much of that lies to its left: all of
+ * it when the code runs right to left, so overflows that way.
  */
-function labelShift(element: Element, box: DOMRect, scrolled: number): number {
+type Widening = { scrolled: number; origin: number };
+
+/**
+ * How far a part of the header moves in a picture wider than the block: to the side of the picture
+ * it stood against. A language label moves to the block's padding, past the buttons left out.
+ */
+function headerShift(element: Element, box: DOMRect, { scrolled, origin }: Widening): number {
   const meta = element.parentElement;
-  if (!element.matches('.cinder-code-block__language')) return 0;
-  if (!meta?.querySelector(':scope > .cinder-code-block__copy-slot')) return 0;
-  const style = getComputedStyle(meta);
+  if (!meta?.matches('.cinder-code-block__meta')) return 0;
   const bar = meta.getBoundingClientRect();
-  const padding = pixels(style.paddingInlineStart);
-  if (style.direction === 'rtl') return bar.left + padding - box.left;
-  return bar.right - padding + scrolled - box.right;
+  if (
+    element.matches('.cinder-code-block__language') &&
+    meta.querySelector(':scope > .cinder-code-block__copy-slot')
+  ) {
+    const style = getComputedStyle(meta);
+    const padding = pixels(style.paddingInlineStart);
+    if (style.direction === 'rtl') return bar.left + padding - box.left - origin;
+    return bar.right - padding - box.right + scrolled - origin;
+  }
+  const leftHalf = box.left + box.width / 2 < bar.left + bar.width / 2;
+  return leftHalf ? -origin : scrolled - origin;
 }
 
-function paintElement(context: Painter, element: Element, offset: Offset, scrolled: number): void {
+function paintElement(
+  context: Painter,
+  element: Element,
+  offset: Offset,
+  widening: Widening,
+): void {
   if (element.matches(LEFT_OUT)) return;
   const style = getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return;
@@ -151,7 +168,7 @@ function paintElement(context: Painter, element: Element, offset: Offset, scroll
   const inner = viewport
     ? { x: offset.x + element.scrollLeft, y: offset.y + element.scrollTop }
     : offset;
-  const own = { x: inner.x + labelShift(element, box, scrolled), y: inner.y };
+  const own = { x: inner.x + headerShift(element, box, widening), y: inner.y };
   context.save();
   // A header part cut with an ellipsis is cut here too. The code's own boxes clip nothing.
   if (style.overflowX === 'hidden') {
@@ -160,7 +177,7 @@ function paintElement(context: Painter, element: Element, offset: Offset, scroll
     context.clip(clip);
   }
   for (const child of element.childNodes) {
-    if (child instanceof Element) paintElement(context, child, own, scrolled);
+    if (child instanceof Element) paintElement(context, child, own, widening);
     else if (child instanceof Text) paintText(context, child, element, own);
   }
   context.restore();
@@ -210,7 +227,11 @@ export async function drawCodeBlock(block: Element): Promise<Blob> {
   context.clip(outline);
   context.fillStyle = style.backgroundColor;
   context.fillRect(0, 0, whole.width, whole.height);
-  paintElement(context, block, { x: -box.left, y: -box.top }, scrolled.x);
+  // Right-to-left code overflows to the left, so the block stands that much further along.
+  const rtl = viewport !== null && getComputedStyle(viewport).direction === 'rtl';
+  const origin = rtl ? scrolled.x : 0;
+  const widening = { scrolled: scrolled.x, origin };
+  paintElement(context, block, { x: origin - box.left, y: -box.top }, widening);
   // The block's hairline, which it draws as an inset shadow over its content.
   const edge = /^(?:rgb|rgba|color|oklab|oklch|lab|lch|hsl)\([^)]*\)/.exec(
     getComputedStyle(block, '::after').boxShadow,

@@ -199,7 +199,7 @@ const coveredCode = (page: Page) =>
           return runs.some(
             (run) =>
               Math.min(run.right, frame.right) > box.left + 1 &&
-              run.left < box.right - 1 &&
+              Math.max(run.left, frame.left) < box.right - 1 &&
               run.bottom > box.top + 1 &&
               run.top < box.bottom - 1,
           );

@@ -46,7 +46,7 @@ function valueOf(element: Element): string | null {
     element instanceof HTMLSelectElement;
   if (!field) return state;
   // A hidden control is there for its form, as `Toggle`'s is behind its button.
-  if (element.hasAttribute('hidden')) return '';
+  if (element.hasAttribute('hidden') || element.matches(SECRET)) return '';
   if (element instanceof HTMLSelectElement) {
     return Array.from(element.selectedOptions, (option) => option.textContent?.trim()).join(', ');
   }
