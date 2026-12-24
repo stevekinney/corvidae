@@ -112,7 +112,7 @@ describe('the Agent2Agent section', () => {
     });
 
     expect(enabled.textContent).toContain(A2A_COPY.enabled.label);
-    expect(enabled.textContent).toContain('a2a.enabled');
+    expect(enabled.textContent).not.toContain('a2a.enabled');
     expect(enabled.textContent).toContain(A2A_COPY.enabled.description);
     expect(enabled.textContent).toContain('Applies after restart');
     expect(switchOf(enabled, A2A_COPY.enabled.label)).toHaveProperty('checked', true);
@@ -149,7 +149,7 @@ describe('the Agent2Agent section', () => {
       return found!;
     });
     expect(agents.textContent).toContain(A2A_COPY.agents.label);
-    expect(agents.textContent).toContain('a2a.agents');
+    expect(agents.textContent).not.toContain('a2a.agents');
     expect(agents.textContent).toContain(A2A_COPY.agents.description(8));
     expect(A2A_COPY.agents.description(8)).toBe(
       'All eight agents are listed; only the ones you turn on here answer remote calls. You can also set this on each agent’s Settings tab.',

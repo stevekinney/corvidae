@@ -150,7 +150,7 @@ export const SCHEDULE_COPY = {
       runningNow: 'Running now',
       startedAgo: (ago: string): string => `: started ${ago}`,
       /** The summary line's own words for how the last run ended, with the step a failed run stopped at. */
-      failedAtStep: (step: number): string => `, failed at step ${String(step)}`,
+      failedAtStep: (step: number): string => ` and failed at step ${String(step)}`,
     },
     /** The chip under the sentence of a schedule that is the trigger in a workflow's file. */
     definedIn: 'Defined in',

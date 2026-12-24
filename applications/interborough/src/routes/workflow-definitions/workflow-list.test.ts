@@ -192,7 +192,7 @@ describe('the list of workflows', () => {
     expect(router.pathname).toBe('/workflows/new');
   });
 
-  test('titles a row from its file with the identifier beside it once, and shows a file with no title by its identifier alone', async () => {
+  test('titles a row from its file with the identifier beside it once, and names a file with no title by its identifier in words', async () => {
     const { container } = open();
     await waitFor(() => expect(rowCount(container)).toBe(4));
 
@@ -202,10 +202,11 @@ describe('the list of workflows', () => {
     expect(testId(digest, 'workflow-identifier')?.tagName).toBe('CODE');
     expect(digest.querySelectorAll('[data-testid="workflow-identifier"]')).toHaveLength(1);
 
-    // A file with no title is its identifier alone, in monospace, with nothing beside it.
+    // A file with no title reads like every other row: its name in words, in the same face.
     const flaky = row(container, 'flaky');
     expect(testId(flaky, 'workflow-identifier')).toBeNull();
-    expect(flaky.querySelector('code.ib-workflow-row__id')?.textContent).toBe('flaky');
+    expect(flaky.textContent).toContain('Flaky');
+    expect(flaky.querySelector('code')).toBeNull();
   });
 
   test('says when a file last ran at the right edge, what is running first under the title, then its steps and how many runs began lately, and never the date twice', async () => {
@@ -216,6 +217,8 @@ describe('the list of workflows', () => {
     // A run is going, so the edge says when it began.
     expect(testId(digest, 'workflow-last-run')?.textContent).toMatch(/^Started /);
     expect(partsOf(digest)).toEqual(['Running, step 2 of 2', '2 steps', '12 runs']);
+    // No fact here is the row's kind, so none is drawn stronger than the rest.
+    expect(digest.querySelector('.ib-row-facts')?.hasAttribute('data-kind-first')).toBe(false);
     // A run does not give the workflow a status word of its own.
     expect(digest.dataset['status']).toBeUndefined();
     expect(digest.textContent).not.toContain('last ran');
@@ -255,7 +258,7 @@ describe('the list of workflows', () => {
     const code = row(container, 'order-processing');
     await waitFor(() => expect(partsOf(code)).toHaveLength(3));
     expect(partsOf(code).slice(0, 2)).toEqual(['1 run today', '1 running']);
-    expect(partsOf(code)[2]).toMatch(/^last (?:just now|\d+s ago|0m ago)$/);
+    expect(partsOf(code)[2]).toMatch(/^Last ran (?:just now|\d+s ago|0m ago)$/);
     expect(testId(code, 'workflow-last-run')).toBeNull();
     const asked = stub?.callsTo('weft.workflows.list').map((call) => call.params['type']);
     // The engine is asked for the code type, and for the file the Bureau cannot count, and for no

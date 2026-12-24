@@ -1509,7 +1509,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         'Review requested by a workflow',
       );
       await expect(page.getByTestId('review-source')).toContainText(
-        'Asked by the Release notes workflow, step Collect merged changes, waiting 1 day',
+        'Asked by the Release notes workflow step Collect merged changes waiting 1 day',
       );
       // On a phone, Send back and Approve are in view above the tab bar before anything is
       // scrolled (row 25q).

@@ -552,7 +552,7 @@ describe('a hook as a row of the list', () => {
       title: 'Refund audit',
       facts: [
         'When a review is waiting, send a webhook to audit.example.com',
-        'only for Tool runner',
+        'Only for Tool runner',
       ],
     });
   });
@@ -582,12 +582,12 @@ describe('a hook as a row of the list', () => {
     });
     expect(hookRowText(off, 5).facts).toEqual([
       'When a review is waiting, send a webhook to example.com',
-      'only for Tool runner',
-      `last delivery ${activityTime(5, 5)}`,
+      'Only for Tool runner',
+      `Last delivery ${activityTime(5, 5)}`,
     ]);
     // A hook that is on says it at the end of line one instead.
     expect(hookRowText({ ...off, enabled: true }, 5).facts.join(' ')).not.toContain(
-      'last delivery',
+      'Last delivery',
     );
     expect(hookTime({ ...off, enabled: true }, 5)).toBe(activityTime(5, 5));
     expect(hookTime(off, 5)).toBeUndefined();

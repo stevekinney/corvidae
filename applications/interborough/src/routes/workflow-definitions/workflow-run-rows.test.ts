@@ -128,7 +128,7 @@ describe('one instance as a row', () => {
         zone: 'America/Chicago',
         agentLabel: (name) => name,
       }),
-    ).toContain('failed at step 2 of 4');
+    ).toContain('Failed at step 2 of 4');
     expect(failed.summary).toBe('GitHub did not answer');
     const waiting = workflowRunRow(
       summary({ status: 'suspended', awaitingSignal: 'notes-approved' }),
@@ -141,7 +141,7 @@ describe('one instance as a row', () => {
         zone: 'America/Chicago',
         agentLabel: (name) => name,
       }),
-    ).toContain('waiting for signal notes-approved');
+    ).toContain('Waiting for signal notes-approved');
   });
 
   test('names a completed schedule cadence and the viewer’s step while waiting on a signal', () => {
@@ -168,7 +168,7 @@ describe('one instance as a row', () => {
     expect(runFacts(done, context)).toEqual([
       'Schedule',
       'Assistant',
-      'every day at 8:00 AM',
+      'Every day at 8:00 AM',
       '3\u00a0s',
     ]);
     const waiting = workflowRunRow(
@@ -183,8 +183,8 @@ describe('one instance as a row', () => {
     expect(runFacts(waiting, context)).toEqual([
       'Workflow',
       'You',
-      'waiting for the signal notes-approved',
-      'step\u00a04 of\u00a04',
+      'Waiting for the signal notes-approved',
+      'Step\u00a04 of\u00a04',
     ]);
     expect(runFacts(waiting, { ...context, viewer: 'someone-else' })).toContain('Started by hand');
   });

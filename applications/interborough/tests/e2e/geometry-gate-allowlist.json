@@ -21,13 +21,6 @@
     "subject": "button.cinder-_input-frame[size=small] and button.cinder-button[size=medium]"
   },
   {
-    "route": "/agents",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__status and div.cinder-stacked-list-item__line-two"
-  },
-  {
     "route": "/agents/:agent/access",
     "width": 375,
     "pointer": "touch",
@@ -179,7 +172,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div.cinder-segmented-control-container"
+    "subject": "span.cinder-form-field__label and div.cinder-segmented-control-container"
   },
   {
     "route": "/settings",
@@ -200,14 +193,14 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div.ib-retention-field"
+    "subject": "span.cinder-form-field__label and div.ib-retention-field"
   },
   {
     "route": "/settings/data-and-retention",
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div.weft-setting__unset"
+    "subject": "span.cinder-form-field__label and div.weft-setting__unset"
   },
   {
     "route": "/settings/data-and-retention",
@@ -235,7 +228,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div.cinder-form-field"
+    "subject": "label.cinder-form-field__label and div.cinder-form-field"
   },
   {
     "route": "/workflows/:workflow",

@@ -205,7 +205,7 @@ describe('the picker (EM6-01 to EM6-06)', () => {
     expect(row(container).querySelector('.cinder-setting-row__status')?.textContent?.trim()).toBe(
       '',
     );
-    expect(text(row(container))).toContain('memory.embedder');
+    expect(text(row(container))).not.toContain('memory.embedder');
   });
 
   test('follows a plugin’s title with the embedder’s own name when the plugin adds more than one (EM6-02)', async () => {

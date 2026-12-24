@@ -153,7 +153,7 @@ describe('a code-defined type', () => {
   test('leads with what it is for, what starts it, and its runs, and has no row whose value is none', async () => {
     const { container } = open('/workflows/order-processing');
     const root = await ready(container);
-    expect(root.querySelector('h1')?.textContent).toContain('order-processing');
+    expect(root.querySelector('h1')?.textContent).toContain('Order processing');
     // Nothing beside the title says where the workflow is defined, and no status stands in for Active.
     expect(root.textContent).not.toContain(WORKFLOW_COPY.agentAuthoredBadge);
     expect(testId(root, 'workflow-state')).toBeNull();
@@ -165,9 +165,6 @@ describe('a code-defined type', () => {
       expect(testId(root, 'workflow-line-starts')?.textContent).toContain(
         WORKFLOW_COPY.page.header.startsFromMany(2),
       ),
-    );
-    expect(testId(root, 'workflow-line-starts')?.textContent).toContain(
-      WORKFLOW_COPY.page.header.startYourself,
     );
     expect(root.textContent).not.toMatch(/\bNone\b/);
     expect(root.textContent).not.toContain('No description');
@@ -579,14 +576,12 @@ describe('an agent-authored type', () => {
     // The cadence is a clock time in the viewer's zone, so the hour is whatever zone the test runs in.
     expect(starts).toMatch(
       new RegExp(
-        `^Starts every day at \\d{1,2}:\\d{2} [AP]M.* ${WORKFLOW_COPY.page.header.startYourself} ${WORKFLOW_COPY.page.header.runsAs('Writer')}$`,
+        `^Starts every day at \\d{1,2}:\\d{2} [AP]M.* ${WORKFLOW_COPY.page.header.runsAs('Writer')}$`,
       ),
     );
-    // Each fact stands on a line of its own, with no comma run-on between them.
+    // Each fact is its own element, set apart by space and never by a comma.
     expect(starts).not.toContain(',');
-    expect(
-      testId(root, 'workflow-line-starts')?.querySelectorAll('.ib-workflow-line__part'),
-    ).toHaveLength(3);
+    expect(testId(root, 'workflow-line-starts')?.children).toHaveLength(2);
     // The steps are numbered rows with a title, a kind line, and what the step does.
     const steps = [...(testId(root, 'workflow-steps')?.querySelectorAll('li') ?? [])];
     expect(steps.map((step) => step.textContent)).toEqual([
@@ -617,14 +612,16 @@ describe('an agent-authored type', () => {
     expect(starts?.querySelector('code')?.textContent).toBe('deploy');
   });
 
-  test('names its file on the last-run line, and its path and read-only source on the Code tab', async () => {
+  test('says when it last ran in its header, and names its file, its path and read-only source on the Code tab', async () => {
     const { container } = open('/workflows/digest');
     const root = await ready(container);
     expect(tabNames(root)).toEqual([TABS.overview, TABS.code, TABS.runs, TABS.history]);
-    // Nothing has run it, so the line says so, and the file is named as a file.
-    const last = testId(root, 'workflow-line-last-run');
-    await waitFor(() => expect(last?.textContent).toContain(WORKFLOW_COPY.page.header.neverRun));
-    expect(last?.querySelector('code')?.textContent).toBe('digest.json');
+    // Nothing has run it, so the line says that alone: the file is named on the Code tab.
+    await waitFor(() =>
+      expect(testId(root, 'workflow-line-last-run')?.textContent?.trim()).toBe(
+        WORKFLOW_COPY.page.header.neverRun,
+      ),
+    );
     // The path and the trigger as written are not repeated on the Overview.
     expect(testId(root, 'workflow-file-path')).toBeNull();
     expect(testId(root, 'workflow-trigger-source')).toBeNull();
@@ -825,8 +822,8 @@ describe('an invalid file', () => {
     expect(testId(root, 'workflow-issues')?.textContent).toContain('trigger.spec');
     expect(testId(root, 'workflow-definition')).toBeNull();
     expect(testId(root, 'workflow-schemas')).toBeNull();
-    // The title is its identifier, and a red "Can’t load" beside it.
-    expect(root.querySelector('h1')?.textContent).toContain('broken');
+    // The title is its identifier in words, and a red "Can’t load" beside it.
+    expect(root.querySelector('h1')?.textContent).toContain('Broken');
     expect(testId(root, 'workflow-state')?.textContent).toContain('Can’t load');
     // It keeps all four tabs: its runs, its history, and its source are still there to read.
     expect(tabNames(root)).toEqual([TABS.overview, TABS.code, TABS.runs, TABS.history]);
@@ -937,7 +934,7 @@ describe('pause, resume, and delete', () => {
     const view = open('/workflows/digest');
     await ready(view.container);
 
-    const dialog = await openDeleteDialog(view, 'digest');
+    const dialog = await openDeleteDialog(view, 'Digest');
     expect(dialog.textContent).toContain(
       'The file digest.json is removed from the workflows directory relative to the configured Interborough home.',
     );
@@ -958,7 +955,7 @@ describe('pause, resume, and delete', () => {
   test('an invalid file that has a hash can be deleted', async () => {
     const view = open('/workflows/broken');
     await ready(view.container);
-    const dialog = await openDeleteDialog(view, 'broken');
+    const dialog = await openDeleteDialog(view, 'Broken');
     await fireEvent.click(
       within(dialog).getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm }),
     );
@@ -997,7 +994,7 @@ describe('a file that changed on disk after the page loaded', () => {
     await ready(container);
     changeOnDisk();
 
-    const dialog = await openDeleteDialog(view, 'digest');
+    const dialog = await openDeleteDialog(view, 'Digest');
     await fireEvent.click(
       within(dialog).getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm }),
     );
@@ -1365,7 +1362,7 @@ describe('a write the Bureau refuses', () => {
     stub?.on('bureau.workflows.delete', () => {
       throw workflowFaults.unavailable();
     });
-    const dialog = await openDeleteDialog(view, 'digest');
+    const dialog = await openDeleteDialog(view, 'Digest');
     await fireEvent.click(
       within(dialog).getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm }),
     );
@@ -1514,7 +1511,7 @@ describe('a resume or a delete the engine could not apply', () => {
       if (stub !== undefined) stub.world.files = [];
       throw workflowFaults.applyFailed();
     });
-    const dialog = await openDeleteDialog(view, 'digest');
+    const dialog = await openDeleteDialog(view, 'Digest');
     await fireEvent.click(
       within(dialog).getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm }),
     );
@@ -1547,7 +1544,7 @@ describe('the "not applied yet" banner', () => {
         stub?.on('bureau.workflows.delete', () => {
           throw workflowFaults.stale('someone-else');
         });
-        const dialog = await openDeleteDialog(view, 'digest');
+        const dialog = await openDeleteDialog(view, 'Digest');
         await fireEvent.click(
           within(dialog).getByRole('button', { name: WORKFLOW_COPY.deleteDialog.confirm }),
         );
@@ -1597,17 +1594,18 @@ describe('a workflow that does not exist (row 63h)', () => {
 });
 
 describe('a file’s schedule on its header (row 62b)', () => {
-  test('names the schedule that starts it as a link on the schedule line', async () => {
+  test('links the schedule the file defines from the line that says when it starts, and says it once', async () => {
     const { container } = open('/workflows/digest', {
       schedules: [scheduleFixture('every-6', 'digest')],
     });
     const root = await ready(container);
 
     await waitFor(() =>
-      expect(testId(root, 'workflow-line-schedule')?.querySelector('a')?.textContent).toContain(
-        'every-6',
-      ),
+      expect(
+        testId(root, 'workflow-line-starts')?.querySelector('a')?.getAttribute('href'),
+      ).toContain('/schedules/every-6'),
     );
+    expect(testId(root, 'workflow-line-schedule')).toBeNull();
   });
 });
 
@@ -1617,9 +1615,9 @@ describe('the links on a type’s page', () => {
       schedules: [scheduleFixture('every-6', 'digest')],
     });
     const root = await ready(container);
-    // The file's schedule is named on its header's schedule line, as a link.
+    // The file's schedule is the link on its header's first line.
     await waitFor(() =>
-      expect(root.querySelector('[data-testid="workflow-line-schedule"] a')).not.toBeNull(),
+      expect(root.querySelector('[data-testid="workflow-line-starts"] a')).not.toBeNull(),
     );
     const clickEach = (links: readonly (readonly [string, HTMLAnchorElement | null])[]) => {
       for (const [path, link] of links) {
@@ -1636,7 +1634,7 @@ describe('the links on a type’s page', () => {
       ['/workflows/digest/edit', root.querySelector<HTMLAnchorElement>('a[href$="/edit"]')],
       [
         '/schedules/every-6',
-        root.querySelector<HTMLAnchorElement>('[data-testid="workflow-line-schedule"] a'),
+        root.querySelector<HTMLAnchorElement>('[data-testid="workflow-line-starts"] a'),
       ],
     ]);
     await openTab(root, TABS.runs);
@@ -1653,13 +1651,10 @@ describe('the links on a type’s page', () => {
 
 describe.each(['local', 'remote'] as const)('the details of a workflow on a %s host', (mode) => {
   // Owner, 2026-11-19: a host path never shows in a sentence; the file is named relative to home.
-  test('names the file in the header, and relative to the home above its source, never the host’s location', async () => {
+  test('names the file relative to the home above its source, never the host’s location', async () => {
     const { container } = open('/workflows/digest', { hostMode: mode });
     const root = await ready(container);
 
-    expect(testId(root, 'workflow-line-last-run')?.querySelector('code')?.textContent).toBe(
-      'digest.json',
-    );
     await openTab(root, TABS.code);
     await waitFor(() =>
       expect(testId(root, 'workflow-file-path')?.textContent).toBe('workflows/digest.json'),
@@ -1694,7 +1689,7 @@ describe('a workflow’s page while its type loads', () => {
 
     await waitFor(() => expect(page(container)).not.toBeNull());
     const root = page(container) as HTMLElement;
-    expect(root.querySelector('h1')?.textContent).toContain('digest');
+    expect(root.querySelector('h1')?.textContent).toContain('Digest');
     // The tabs are there with no count, because a count waits for data.
     expect(
       [...root.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim()),

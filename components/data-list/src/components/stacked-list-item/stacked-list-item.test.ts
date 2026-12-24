@@ -38,9 +38,17 @@ describe('StackedListItem status on a phone (COR-2018)', () => {
     ];
     // Once for the row's own width and once for a row that follows the window (`phoneWidth`).
     expect(spacing).toHaveLength(2);
-    for (const rule of spacing) {
-      expect(rule[1]).toContain('margin-inline-end: var(--cinder-space-1-5)');
-    }
+    // Every form of the phone line keeps one gap after the status: the two above, the chat list's
+    // line-two status, and the `wrapMeta` row that draws its status inside the line.
+    const gapOf = (pattern: RegExp) => stylesheet.match(pattern)?.[1];
+    const gaps = [
+      ...spacing.map((rule) => rule[1]?.match(/margin-inline-end:\s*([^;]+);/)?.[1]),
+      gapOf(
+        /status-line-two\s+\.cinder-stacked-list-item__status:has\(\*\)\s*\{\s*margin-inline-end:\s*([^;]+);/,
+      ),
+      gapOf(/--status-inline \.cinder-stacked-list-item__line-two \{[^}]*column-gap:\s*([^;]+);/),
+    ];
+    expect(gaps).toEqual(Array.from({ length: 4 }, () => 'var(--cinder-space-3)'));
     const statusDot = readFileSync(
       new URL('../../../../status-dot/src/components/status-dot/status-dot.css', import.meta.url),
       'utf8',

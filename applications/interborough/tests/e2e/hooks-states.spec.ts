@@ -127,7 +127,7 @@ test.describe('/hooks: the hooks list states', () => {
     await expect(refund.locator('[data-status-word]')).toHaveCount(0);
     await expect(refund.locator('.cinder-stacked-list-item__time')).toHaveCount(0);
     await expect(refund.getByRole('switch')).not.toBeChecked();
-    await expect(refund).toContainText('only for Tool runner');
+    await expect(refund).toContainText('Only for Tool runner');
     await expect(refund).not.toContainText(String.fromCodePoint(0xb7));
 
     await captureForDesignReview(page, { route: '/hooks', state: 'ready', source: SOURCE });
@@ -513,7 +513,7 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row.getByRole('switch')).toBeChecked();
         await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
         await expect(row).toContainText(
-          'When a review is approved, send a webhook to audit.example.com only for Tool runner',
+          'When a review is approved, send a webhook to audit.example.com Only for Tool runner',
         );
         // The sentence starts beside the event it explains, never on the line below it.
         const drop = await row.evaluate((element) => {

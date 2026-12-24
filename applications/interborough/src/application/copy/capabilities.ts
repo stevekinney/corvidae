@@ -713,7 +713,7 @@ export const CAPABILITIES_COPY = {
         bearer: 'Bearer token',
         credentials: 'Credential stored',
       },
-      lastTested: (ago: string): string => `last tested ${ago}`,
+      lastTested: (ago: string): string => `Last tested ${ago}`,
     },
     /** The ⋯ menu beside Test connection (row 32m): its button's name, and its entries in order. */
     menu: {
