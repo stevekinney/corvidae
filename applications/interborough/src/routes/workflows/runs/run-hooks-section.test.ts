@@ -141,7 +141,7 @@ describe('a live run (C3-02, C3-05, C3-06, C3-07, C3-08, C3-09, C3-10, C3-22)', 
     );
     expect(first.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-19T08:42:00.000Z');
     expect(first.querySelector('.cinder-stacked-list-item__meta')?.textContent?.trim()).toBe(
-      'acme-audit, acme-audit:redact-secrets, priority 100, has side effects',
+      'acme-audit acme-audit:redact-secrets priority 100 has side effects',
     );
     // The hook id is the identifier, in code.
     // (The plugin catalog does not name `acme-audit` here, so its raw source is in code too.)
@@ -155,7 +155,7 @@ describe('a live run (C3-02, C3-05, C3-06, C3-07, C3-08, C3-09, C3-10, C3-22)', 
     expect(clean.querySelector('.cinder-status-dot')).toBeNull();
     expect(clean.querySelector('time')).toBeNull();
     expect(clean.querySelector('.cinder-stacked-list-item__meta')?.textContent?.trim()).toBe(
-      'Interborough, onRunStart#1, priority 1000, no side effects',
+      'Interborough onRunStart#1 priority 1000 no side effects',
     );
     expect(
       body.querySelector('[data-hook="agent:trim"] .cinder-stacked-list-item__meta')?.textContent,

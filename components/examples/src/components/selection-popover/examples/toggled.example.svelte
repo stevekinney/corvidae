@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Toggled by an external trigger';
   export const description =
-    'A button outside the popover drives open. When the consumer clicks outside the popover, the component invokes onClose and the consumer flips open back to false.';
+    'A button outside the popover drives open. When the consumer clicks outside the popover, the component invokes onDismiss and the consumer flips open back to false.';
 </script>
 
 <script lang="ts">
@@ -39,7 +39,7 @@
 <div style="max-width: 36rem;">
   <p style="margin: 0 0 0.75rem; line-height: 1.5;">
     Click the button to open the popover at a visible marked phrase. Click anywhere outside the
-    popover and it closes — the component fires <code>onClose</code> and the consumer flips
+    popover and it closes — the component fires <code>onDismiss</code> and the consumer flips
     <code>open</code> back to <code>false</code>. The <code>position</code> prop here is derived from
     the marked phrase's viewport rectangle.
   </p>
@@ -69,7 +69,7 @@
   id={popoverId}
   open={isOpen}
   {position}
-  onClose={handleClose}
+  onDismiss={handleClose}
   onCommentSubmit={handleSubmit}
 />
 

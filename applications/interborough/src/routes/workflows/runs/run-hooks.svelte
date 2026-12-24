@@ -35,6 +35,7 @@
   import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { listAgents } from '~/src/lib/bureau-client.ts';
   import { inspectTaskHooks, type TaskView } from '~/src/lib/bureau-tasks.ts';
   import { classifyFault, faultErrorStateAdvice } from '~/src/lib/faults.ts';
@@ -43,7 +44,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import {
     hookLineParts,
-    hookLineString,
+    hookPartText,
     hookPointString,
     hookStatusWord,
     runHooksView,
@@ -119,7 +120,7 @@
   const rows = $derived(view === undefined ? [] : [...view.rows]);
 
   function lineOf(row: RunHookRow): string {
-    return hookLineString(hookLineParts(row, context));
+    return hookLineParts(row, context).map(hookPartText).join('\n');
   }
 </script>
 
@@ -149,9 +150,12 @@
       {/if}
     {/snippet}
     {#snippet meta()}
-      {#each parts as part, index (index)}{#if index > 0}{', '}{/if}{#if 'words' in part}{part.words}{:else}<Text
-            variant="code">{part.code}</Text
-          >{/if}{/each}
+      {#snippet part(text: string, index: number)}
+        {@const entry = parts[index]}
+        {#if entry !== undefined && 'code' in entry}<Text variant="code">{text}</Text
+          >{:else}{text}{/if}
+      {/snippet}
+      <RowFacts facts={parts.map(hookPartText)} fact={part} />
     {/snippet}
   </StackedListItem>
 {/snippet}

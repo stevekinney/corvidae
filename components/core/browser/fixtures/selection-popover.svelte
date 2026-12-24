@@ -142,14 +142,14 @@
   id="basic-selection-popover"
   open={isOpen}
   {position}
-  onClose={closeBasic}
+  onDismiss={closeBasic}
   onCommentSubmit={submitBasic}
 />
 <SelectionPopover
   id="toggled-selection-popover"
   open={toggledOpen}
   position={toggledPosition}
-  onClose={closeToggled}
+  onDismiss={closeToggled}
 />
 <SelectionPopover
   id="viewport-clamp-negative-x"

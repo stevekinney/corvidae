@@ -46,6 +46,7 @@
     id,
     items,
     selectedIds = $bindable([] as NoInfer<T>[]),
+    onSelectedIdsChange,
     name,
     label,
     placeholder = 'Select options',
@@ -289,6 +290,7 @@
 
   function setSelectedIds(next: T[]): void {
     selectedIds = [...next];
+    onSelectedIdsChange?.([...next]);
   }
 
   function toggleItem(item: MultiSelectItem<T>): void {
@@ -378,7 +380,8 @@
     resetSyncTimeout = setTimeout(() => {
       resetSyncTimeout = undefined;
       if (event.defaultPrevented) return;
-      setSelectedIds(initialSelectedIds);
+      // A form reset is the form's doing, so like a native control it reports no change.
+      selectedIds = [...initialSelectedIds];
       open = false;
       query = '';
     }, 0);

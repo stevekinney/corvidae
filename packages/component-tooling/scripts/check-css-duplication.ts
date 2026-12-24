@@ -16,8 +16,8 @@ import selectorParser from 'postcss-selector-parser';
 import { discoverCinderComponentDirectories } from './lib/component-families.ts';
 
 /**
- * CSS near-duplicate admission guard (decision 8 — the behavior-first
- * admission bar, documentation/decisions/component-admission-bar.md).
+ * CSS near-duplicate admission guard ("Admitting a component" in
+ * documentation/component-api-conventions.md).
  *
  * A "new component" whose sidecar CSS closely duplicates an existing
  * component's is the strongest cheap signal that it is a presentation
@@ -390,7 +390,7 @@ export function findDuplicatePairs(
         message:
           `${a} and ${b} share ${(similarity * 100).toFixed(0)}% of their normalized CSS ` +
           `declarations — under the behavior-first admission bar ` +
-          `(documentation/decisions/component-admission-bar.md) one of them is likely a presentation ` +
+          `(documentation/component-api-conventions.md) one of them is likely a presentation ` +
           `variation that should be a prop, variant, or documented example preset. If the ` +
           `similarity is legitimate, add the pair to scripts/css-duplication-baseline.json ` +
           `with a written reason (or run this script with --update-baseline and edit the ` +

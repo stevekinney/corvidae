@@ -47,8 +47,15 @@
     trigger,
     children,
     class: customClassName,
+    onOpenChange,
     ...rest
   }: SpeedDialProps = $props();
+
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
 
   let rootElement = $state<HTMLDivElement | null>(null);
   let triggerWrapperElement = $state<HTMLDivElement | null>(null);
@@ -217,7 +224,7 @@
 
   function close(options: { focusTrigger?: boolean } = {}): void {
     retainCurrentPosition();
-    open = false;
+    setOpen(false);
     if (options.focusTrigger) focusTrigger();
   }
 
@@ -239,7 +246,7 @@
       return;
     }
     queuedTriggerFocusRestoration.invalidate();
-    open = true;
+    setOpen(true);
   }
 
   function handleTriggerKeydown(event: KeyboardEvent): void {
@@ -266,7 +273,7 @@
 
     event.preventDefault();
     queuedTriggerFocusRestoration.invalidate();
-    open = true;
+    setOpen(true);
     queueMicrotask(() => getEnabledActionButtons()[0]?.focus());
   }
 

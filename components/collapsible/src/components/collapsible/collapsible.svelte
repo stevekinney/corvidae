@@ -25,7 +25,7 @@
     leadingIcon,
     children,
     open = $bindable(false),
-    onToggle,
+    onOpenChange,
     disabled = false,
     triggerAriaLabel,
     triggerClass,
@@ -71,7 +71,7 @@
     if (disabled) return;
     const next = !open;
     open = next;
-    onToggle?.(next);
+    onOpenChange?.(next);
   }
 </script>
 

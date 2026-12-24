@@ -282,10 +282,10 @@ describe('the list', () => {
       'memory-aisle',
       'memory-window',
     ]);
-    // Line two says what it is, who wrote it and when, joined by commas and with no status dot.
+    // Line two says what it is, who wrote it and when, each its own part and with no status dot.
     const line = (row: Element | undefined) => textOf(row?.querySelector('[data-memory-line]'));
-    expect(line(rows[0])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact}, From ${AGENT_NAME}, `));
-    expect(line(rows[1])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact}, From you, `));
+    expect(line(rows[0])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact} From ${AGENT_NAME} `));
+    expect(line(rows[1])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact} From you `));
     expect(line(rows[0])).not.toContain(String.fromCodePoint(0xb7));
     // The engine's own terms are nowhere in the list.
     for (const engine of ['Semantic', 'Episodic', 'Procedural', 'Operator']) {
@@ -837,7 +837,7 @@ describe('one memory', () => {
     expect(textOf(detail.querySelector('h2'))).toBe(long.content);
     expect(rowOf(view, long.id).querySelector('.ib-memory__content')).not.toBeNull();
     const line = textOf(rowOf(view, long.id).querySelector('[data-memory-line]'));
-    expect(line).toMatch(new RegExp(`^${MEMORY_COPY.kind['how-to']}, From you, `));
+    expect(line).toMatch(new RegExp(`^${MEMORY_COPY.kind['how-to']} From you `));
   });
 
   test('keeps the open memory in the address, and opens the one the address names', async () => {

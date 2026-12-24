@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Page-wide drop and paste';
   export const description =
-    'Drag image files over the window to see the overlay, drop them anywhere, or paste a copied image. Dragging needs a pointer, so a Browse button beside the zone picks files by keyboard. Only the images the accept filter allows reach onFiles, and onReject names the rest.';
+    'Drag image files over the window to see the overlay, drop them anywhere, or paste a copied image. Dragging needs a pointer, so a Browse button beside the zone picks files by keyboard. Only the images the accept filter allows reach onFilesAccepted, and onReject names the rest.';
 </script>
 
 <script lang="ts">
@@ -28,7 +28,7 @@
   accept="image/*"
   paste
   label="Drop images to attach"
-  onFiles={addFiles}
+  onFilesAccepted={addFiles}
   onReject={(rejected) => (problems = rejected.map((entry) => createEntry(entry.message)))}
 />
 

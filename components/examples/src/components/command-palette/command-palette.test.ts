@@ -13,7 +13,7 @@ setupHappyDom();
 // `close` event itself, the way a real browser's "close the dialog" steps
 // do — SlidingDialogState.handleClose() (wired to `onclose`) is now the sole
 // place that releases the scroll lock/escape registration, restores focus,
-// and reports `onClose`, so tests must let a genuine `close` event reach it
+// and reports `onExitComplete`, so tests must let a genuine `close` event reach it
 // rather than asserting those effects happened synchronously.
 //
 // Unconditionally redefined (not guarded behind `if (!HTMLDialogElement
@@ -138,7 +138,7 @@ describe('CommandPalette — lifecycle', () => {
     expect(dialog?.hasAttribute('open')).toBe(true);
   });
 
-  test('external open=false closes dialog, restores focus, and fires onClose once', async () => {
+  test('external open=false closes dialog, restores focus, and fires onExitComplete once', async () => {
     let closeCount = 0;
     const { container, getByTestId } = render(CommandPaletteFixture, {
       initialOpen: false,
@@ -372,12 +372,12 @@ describe('CommandPalette — keyboard routing (no registered items)', () => {
     expect(input.getAttribute('aria-activedescendant')).toBeNull();
   });
 
-  test('Enter with no registered items does not invoke onClose', async () => {
+  test('Enter with no registered items does not invoke onExitComplete', async () => {
     let closed = false;
     const { container } = render(CommandPalette, {
       props: {
         open: true,
-        onClose: () => {
+        onExitComplete: () => {
           closed = true;
         },
         items: emptySnippet,
@@ -423,7 +423,7 @@ describe('CommandPalette — keyboard routing (no registered items)', () => {
     expect(cancelPrevented).toBe(true);
   });
 
-  test('Escape (native cancel event) closes the palette and fires onClose', async () => {
+  test('Escape (native cancel event) closes the palette and fires onExitComplete', async () => {
     // Per OVERLAY-POLICY.md's "Escape priority" section: "Native <dialog> ESC
     // dispatches via onCancel/onClose, not via the JS stack." SlidingDialogState
     // registers a NO-OP handler on the escape stack purely for LIFO bookkeeping
@@ -439,7 +439,7 @@ describe('CommandPalette — keyboard routing (no registered items)', () => {
         set open(v: boolean) {
           openValue = v;
         },
-        onClose: () => {
+        onExitComplete: () => {
           closeFired = true;
         },
         items: emptySnippet,
@@ -641,7 +641,7 @@ describe('CommandPalette — empty state timing', () => {
 // ── Close idempotency ─────────────────────────────────────────────────────
 
 describe('CommandPalette — close idempotency', () => {
-  test('onClose fires exactly once when close event fires', async () => {
+  test('onExitComplete fires exactly once when close event fires', async () => {
     let closeCount = 0;
     let openValue = true;
     const { container } = render(CommandPalette, {
@@ -652,7 +652,7 @@ describe('CommandPalette — close idempotency', () => {
         set open(v: boolean) {
           openValue = v;
         },
-        onClose: () => {
+        onExitComplete: () => {
           closeCount++;
         },
         items: emptySnippet,
@@ -664,7 +664,7 @@ describe('CommandPalette — close idempotency', () => {
     // real `close` event itself — SlidingDialogState.handleClose() validates
     // an unmatched (external) `close` event against `dialogElement.open` to
     // detect staleness, so a bare synthetic `close` Event with `open` still
-    // `true` is correctly ignored rather than double-firing `onClose`.
+    // `true` is correctly ignored rather than double-firing `onExitComplete`.
     dialog.close();
     await settleCommandPalette();
     expect(closeCount).toBe(1);

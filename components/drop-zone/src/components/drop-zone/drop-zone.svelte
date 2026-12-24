@@ -22,7 +22,7 @@
   import './drop-zone.css';
 
   let {
-    onFiles,
+    onFilesAccepted,
     onReject,
     accept,
     label = 'Drop files to add them',
@@ -54,7 +54,7 @@
         });
       }
     }
-    if (accepted.length > 0) onFiles(accepted);
+    if (accepted.length > 0) onFilesAccepted(accepted);
     if (rejected.length > 0) onReject?.(rejected);
     return accepted.length > 0;
   }

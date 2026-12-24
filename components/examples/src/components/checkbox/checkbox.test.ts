@@ -166,11 +166,11 @@ describe('Checkbox', () => {
     expect(input.checked).toBe(true);
   });
 
-  test('onValueChangeRequest can veto a native toggle and re-sync checked state', async () => {
+  test('onCheckedChangeRequest can veto a native toggle and re-sync checked state', async () => {
     const { container } = render(Checkbox, {
       id: 'c',
       checked: false,
-      onValueChangeRequest: () => false,
+      onCheckedChangeRequest: () => false,
     });
     const input = requiredInstance(container.querySelector('#c'), HTMLInputElement);
 
@@ -179,7 +179,7 @@ describe('Checkbox', () => {
     expect(input.checked).toBe(false);
   });
 
-  test('onchange is forwarded with the raw pre-veto checked value even when onValueChangeRequest vetoes it', async () => {
+  test('onchange is forwarded with the raw pre-veto checked value even when onCheckedChangeRequest vetoes it', async () => {
     let forwardedChecked: boolean | undefined;
     const onchange = mock((event: Event) => {
       forwardedChecked = requiredInstance(event.currentTarget, HTMLInputElement).checked;
@@ -187,7 +187,7 @@ describe('Checkbox', () => {
     const { container } = render(Checkbox, {
       id: 'c',
       checked: false,
-      onValueChangeRequest: () => false,
+      onCheckedChangeRequest: () => false,
       onchange,
     });
     const input = requiredInstance(container.querySelector('#c'), HTMLInputElement);
@@ -199,36 +199,36 @@ describe('Checkbox', () => {
     expect(input.checked).toBe(false);
   });
 
-  test('onValueChange is called once with the committed value on user toggle', async () => {
-    const onValueChange = mock((_next: boolean) => {});
+  test('onCheckedChange is called once with the committed value on user toggle', async () => {
+    const onCheckedChange = mock((_next: boolean) => {});
     const { container } = render(Checkbox, {
       id: 'c',
       checked: false,
-      onValueChange,
+      onCheckedChange,
     });
     const input = requiredInstance(container.querySelector('#c'), HTMLInputElement);
 
     await fireEvent.click(input);
 
-    expect(onValueChange).toHaveBeenCalledTimes(1);
-    expect(onValueChange).toHaveBeenCalledWith(true);
+    expect(onCheckedChange).toHaveBeenCalledTimes(1);
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
-  test('onValueChange receives the vetoed value from onValueChangeRequest, not the raw proposal', async () => {
-    const onValueChange = mock((_next: boolean) => {});
+  test('onCheckedChange receives the vetoed value from onCheckedChangeRequest, not the raw proposal', async () => {
+    const onCheckedChange = mock((_next: boolean) => {});
     const { container } = render(Checkbox, {
       id: 'c',
       checked: false,
-      onValueChangeRequest: () => false,
-      onValueChange,
+      onCheckedChangeRequest: () => false,
+      onCheckedChange,
     });
     const input = requiredInstance(container.querySelector('#c'), HTMLInputElement);
 
     await fireEvent.click(input);
 
     expect(input.checked).toBe(false);
-    expect(onValueChange).toHaveBeenCalledTimes(1);
-    expect(onValueChange).toHaveBeenCalledWith(false);
+    expect(onCheckedChange).toHaveBeenCalledTimes(1);
+    expect(onCheckedChange).toHaveBeenCalledWith(false);
   });
 
   test('consumer onchange runs without replacing the bindable update path', async () => {

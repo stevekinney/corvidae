@@ -80,7 +80,7 @@ export type CarouselProps<TSlide extends CarouselSlide = CarouselSlide> = Omit<
   /** Snap alignment of the active slide(s) within the viewport. Default `'start'`. */
   align?: 'start' | 'center';
   /** Called after the active slide changes as a result of the carousel's own navigation (never for a parent-driven `activeIndex` update). */
-  onSlideChange?: (index: number, slide: TSlide) => void;
+  onActiveIndexChange?: (index: number, slide: TSlide) => void;
   /**
    * Renders inside each slide's `<article>`, replacing the built-in
    * image/title/description/link body. `slides` remains the identity and

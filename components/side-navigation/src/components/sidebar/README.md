@@ -37,6 +37,7 @@ See the [SideNavigation versus Sidebar decision](https://github.com/stevekinney/
 | `railLabels` | `boolean` | no | — | When the sidebar is collapsed above `mobileBreakpoint`, draws it as a 76px rail with a short label under every icon instead of the 56px icon-only column whose labels are clipped. The labels are drawn, so the rail needs no tooltip and a touch screen needs no drawer. A row's count or dot rides the icon's corner, and the brand and the primary action keep to their icon or plus. Has no effect on an expanded sidebar or on the drawer. Default `false`. |
 | `footer` | `(opaque)` | no | — | Optional footer region (e.g. user account, sign-out). Not expressible in JSON Schema; see the component types for the signature. |
 | `navigation` | `(opaque)` | no | — | Navigation content. Typically a `<SideNavigation>` subtree, which owns the navigation landmark and its accessible name. Optional so the sidebar can serve as app chrome without a navigation list. Not expressible in JSON Schema; see the component types for the signature. |
+| `onCollapsedChange` | `(opaque)` | no | — | Called with the new state when the sidebar changes it: closing the mobile drawer, or opening from the icon rail. Not called when the parent sets `collapsed`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

@@ -216,7 +216,7 @@
           checked={enabled}
           disabled={locked || codexSetup?.available === false}
           pending={checking}
-          onValueChangeRequest={request}
+          onCheckedChangeRequest={request}
         />
       {/if}
     </div>

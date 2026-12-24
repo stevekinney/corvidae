@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3252",
+  "branch": "steve/cor-3252-worker-connections",
+  "checkedAt": "6a0f375437f18f7854f546cc5f24ca9990d7b373",
+  "briefVersion": "5fb958c66540",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-connection.test.ts 'a permitted Activity', 'a sent request that fails' (including base64 at every alignment and lowercase URL encoding), 'summaries', exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-connection.test.ts 'a request this machine does not permit', 'the pairing an approval belongs to' (with the real binding), the 'before the call' and 'while ... waits' rows, zero provider calls, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-connection.test.ts 'while credential read', 'while the last read before the send waits', 'after the send', 'a sent request that fails', 'a connection that needs no credential', exit 0"
+    }
+  ]
+}

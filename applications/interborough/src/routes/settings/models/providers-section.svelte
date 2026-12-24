@@ -20,6 +20,7 @@
 
   import { MODELS_COPY } from '~/src/application/copy/models.ts';
   import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import ChatgptProviderRow from './chatgpt-provider-row.svelte';
   import ConnectDialog from './connect-dialog.svelte';
   import ManageDialog from './manage-dialog.svelte';
@@ -84,12 +85,13 @@
         {@const name = providerTitle(provider.name, configurations)}
         {@const tagline = providerTagline(provider.name)}
         {#snippet subtitle()}
-          {#if provider.connected}
+          {#snippet connected()}
             <StatusDot status="success" label={copy.connected} labelVisible />
-            {#if tagline !== undefined},
-            {/if}
-          {/if}
-          {tagline}
+          {/snippet}
+          <RowFacts
+            first={provider.connected ? connected : undefined}
+            facts={tagline === undefined ? [] : [tagline]}
+          />
         {/snippet}
         <!-- The text action goes in `actions`, not the fixed icon column of `action`, which clipped
              "Connect" and "Manage" to their first letter (COR-2917). A keyless provider has no key
