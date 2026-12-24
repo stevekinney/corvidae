@@ -21,6 +21,16 @@ export interface NumberInputSchemaProps {
   /** Optional non-interactive text rendered before the stepper controls. */
   adornment?: string;
   /**
+   * Units the number can be counted in, as a menu inside the field at its end. The menu replaces
+   * the stepper buttons and the adornment, which would crowd it; the arrow keys still step the
+   * number.
+   */
+  units?: Array<{ value: string; label?: string }>;
+  /** The unit in use, by its `value`. */
+  unit?: string;
+  /** Accessible name of the unit menu. Defaults to the label followed by "unit". */
+  unitLabel?: string;
+  /**
    * Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px,
    * `lg` 40px, the same heights as an Input of that size.
    * @default "md"
@@ -97,6 +107,18 @@ export type NumberInputProps = Omit<
   class?: string;
   /** Optional non-interactive adornment rendered before the stepper controls. */
   adornment?: Snippet | string;
+  /**
+   * Units the number can be counted in, as a menu inside the field at its end. The menu replaces
+   * the stepper buttons and the adornment, which would crowd it; the arrow keys still step the
+   * number.
+   */
+  units?: InputProps['units'];
+  /** The unit in use, by its `value`. Bindable. */
+  unit?: string | undefined;
+  /** Accessible name of the unit menu. Defaults to the label followed by "unit". */
+  unitLabel?: InputProps['unitLabel'];
+  /** Called with the unit a person picks. The number is left as it is: converting it is yours. */
+  onUnitChange?: InputProps['onUnitChange'];
   /**
    * Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px,
    * `lg` 40px, the same heights as an Input of that size. Replaces the native character-width

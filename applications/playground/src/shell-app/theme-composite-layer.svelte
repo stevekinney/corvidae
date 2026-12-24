@@ -42,44 +42,60 @@
     onchange({ ...layer, members: { ...layer.members, [key]: member } });
 </script>
 
-{#each specs as spec (spec.key)}
-  {@const member = layer.members[spec.key] ?? { kind: 'absent' as const }}
-  {@const name = `${subject} ${spec.label.toLowerCase()}`}
-  <div class="layer__member" role="group" aria-label={name}>
-    {#if member.kind === 'stroke'}
-      <ThemeCompositeStroke
-        stroke={member.stroke}
-        at={`${at}${spec.key}`}
-        {errors}
-        idBase={`${idBase}-${spec.key}`}
-        subject={name}
-        {disabled}
-        onchange={(stroke) => set(spec.key, { kind: 'stroke', stroke })}
-        literalFor={(entry) => literalFor(entry, spec)}
-        {announce}
-        {onenter}
-      />
-    {:else}
-      <ThemeCompositeMember
-        {spec}
-        {member}
-        at={`${at}${spec.key}`}
-        {errors}
-        idBase={`${idBase}-${spec.key}`}
-        subject={name}
-        {disabled}
-        onchange={(next) => set(spec.key, next)}
-        onreplace={() => set(spec.key, literalFor(member, spec))}
-        {onenter}
-      />
-    {/if}
-  </div>
-{/each}
+<div class="members">
+  {#each specs as spec (spec.key)}
+    {@const member = layer.members[spec.key] ?? { kind: 'absent' as const }}
+    <div
+      class="layer__member"
+      class:layer__member--wide={member.kind !== 'scalar'}
+      role="group"
+      aria-label={`${subject} ${spec.label}`}
+    >
+      {#if member.kind === 'stroke'}
+        <ThemeCompositeStroke
+          stroke={member.stroke}
+          at={`${at}${spec.key}`}
+          {errors}
+          idBase={`${idBase}-${spec.key}`}
+          subject={`${subject} ${spec.label.toLowerCase()}`}
+          {disabled}
+          onchange={(stroke) => set(spec.key, { kind: 'stroke', stroke })}
+          literalFor={(entry) => literalFor(entry, spec)}
+          {announce}
+          {onenter}
+        />
+      {:else}
+        <ThemeCompositeMember
+          {spec}
+          {member}
+          at={`${at}${spec.key}`}
+          {errors}
+          idBase={`${idBase}-${spec.key}`}
+          {subject}
+          {disabled}
+          onchange={(next) => set(spec.key, next)}
+          onreplace={() => set(spec.key, literalFor(member, spec))}
+          {onenter}
+        />
+      {/if}
+    </div>
+  {/each}
+</div>
 
 <style>
+  /* Two numbers to a row where they fit, a 375px phone included; everything else takes the row. */
+  .members {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+    align-items: start;
+    gap: 12px 8px;
+  }
   .layer__member {
     display: grid;
     gap: 8px;
     min-width: 0;
+  }
+  .layer__member--wide {
+    grid-column: 1 / -1;
   }
 </style>

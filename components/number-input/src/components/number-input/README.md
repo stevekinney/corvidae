@@ -53,10 +53,14 @@ By default the number is reported when the field is left, when Enter is pressed,
 | `required` | `boolean` | no | — |  |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | `"md"` | Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px, `lg` 40px, the same heights as an Input of that size. |
 | `step` | `number` | no | — |  |
+| `unit` | `string` | no | — | The unit in use, by its `value`. |
+| `unitLabel` | `string` | no | — | Accessible name of the unit menu. Defaults to the label followed by "unit". |
 | `value` | `number` \| `null` | no | — |  |
 | `format` | `(opaque)` | no | — | Locale-aware formatting options passed to `Intl.NumberFormat`. Not expressible in JSON Schema; see the component types for the signature. |
 | `inputAttachment` | `(opaque)` | no | — | Attachment for native input access and lifecycle-scoped listeners. Not expressible in JSON Schema; see the component types for the signature. |
+| `onUnitChange` | `(opaque)` | no | — | Called with the unit a person picks. The number is left as it is: converting it is yours. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChange` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
+| `units` | `(opaque)` | no | — | Units the number can be counted in, as a menu inside the field at its end. The menu replaces the stepper buttons and the adornment, which would crowd it; the arrow keys still step the number. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

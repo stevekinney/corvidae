@@ -9,6 +9,8 @@
 - When both `description` and `error` are present, `aria-describedby` lists both ids separated by a space (`{id}-description {id}-error`). Screen readers announce them in order.
 - The error `<p>` carries `aria-live="polite"` so dynamically injected error messages are announced without interrupting ongoing speech. This node mounts by default even before any error exists (empty, present in the DOM), rather than being created only once `error` is first set — a freshly-mounted live region is not reliably announced by NVDA or JAWS, so pre-mounting it is what makes the first error announcement actually work.
 
+- The `units` prop renders a native `<select>` with its own accessible name: the label followed by "unit", or `unitLabel`. It is a separate Tab stop after the input.
+
 ## Keyboard Interactions
 
 | Key | Behaviour |

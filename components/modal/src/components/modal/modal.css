@@ -20,6 +20,9 @@
      * The panel below remains the clipping boundary for ordinary content. */
     max-height: calc(100dvh - var(--cinder-space-8));
     overflow: visible;
+    /* Safari on a phone scrolls the locked page behind when a finger drags anything here that does
+     * not scroll. The body is its own scroller, so it still scrolls; pinch zoom stays. */
+    touch-action: pinch-zoom;
   }
 
   /* Chromeless / full-bleed mode (`chrome="none"`): suppresses max-width so the
@@ -67,6 +70,9 @@
    * class-scoped override on the element alone is not reliably visible
    * here. */
   .cinder-modal::backdrop {
+    /* Safari on a phone tints the strip behind its toolbar from what is at the viewport's edge, and
+     * a sheet opened from a menu left it as dark as the backdrop until the backdrop ran on past it. */
+    inset-block-end: -50lvh;
     background-color: var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop));
     backdrop-filter: blur(var(--cinder-overlay-blur));
     transition:
@@ -250,7 +256,8 @@
         2
     );
     inset-inline: 0;
-    margin-inline: auto var(--cinder-space-2);
+    /* The icon ends where the content does (space-5): the button is 36px round a 20px icon. */
+    margin-inline: auto var(--cinder-space-3);
 
     display: inline-flex;
     align-items: center;
@@ -274,7 +281,7 @@
   }
 
   /* The close face stays 36px. On a touch device, its 44px target expands four pixels into the
-     panel's existing eight-pixel corner gutter, so the clipped panel contains it and nearby header
+     panel's existing corner gutter, so the clipped panel contains it and nearby header
      controls keep their own hit areas. */
   @media (any-pointer: coarse) {
     .cinder-modal__close::before {
@@ -349,6 +356,12 @@
     outline: none;
   }
 
+  /* The fade reaches past the body's end padding to the footer. Without this it stops above the
+     padding and the row it fades out shows again below it. */
+  .cinder-modal__body.cinder-_scroll-fade {
+    --_cinder-scroll-fade-end-padding: var(--cinder-space-4);
+  }
+
   /* A body with nothing in it takes no room. A confirmation whose only content is its failure (the
    * callout lives in the footer) would otherwise leave a padded band between the title and the
    * footer. `:empty` ignores the comment nodes a template leaves, so only a body that renders
@@ -378,6 +391,13 @@
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: calc(var(--cinder-ring-width) * -1);
     }
+  }
+
+  /* Safari matches `:focus-visible` when a tap opens the modal, and ringed the whole body. */
+  :root[data-cinder-input-modality='pointer'] .cinder-modal__body:focus {
+    /* cinder-focus-ring-owner: parent */
+    outline: none;
+    box-shadow: none;
   }
 
   /* The shared `.cinder-_scroll-fade` recipe (see `_scroll-fade.css`) fades
@@ -493,7 +513,12 @@
     border-width: var(--cinder-border-width) 0 0;
     border-radius: 1.25rem 1.25rem 0 0;
     background: var(--cinder-surface-raised);
-    box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
+    /* The first shadow carries the surface on under Safari's toolbar, which shows what is painted
+     * past the viewport's bottom edge: without it the dimmed page showed there. It lies over the
+     * drop shadow, so no line falls between the sheet and its continuation. */
+    box-shadow:
+      0 6rem 0 0 var(--cinder-surface-raised),
+      0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
     padding-block-end: max(var(--cinder-space-8), env(safe-area-inset-bottom));
   }
 
