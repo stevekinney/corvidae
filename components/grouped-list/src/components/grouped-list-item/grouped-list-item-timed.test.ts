@@ -159,10 +159,10 @@ describe('GroupedListItem time-led row', () => {
     );
     expect(css).toMatch(/__lead-window \{[^}]*font-variant-numeric: tabular-nums/);
     expect(css).toMatch(
-      /\n {2}\.cinder-grouped-list-item__lead-caption \{[^}]*font-size: var\(--cinder-text-sm\)/,
+      /\n {2}\.cinder-grouped-list-item__lead-caption \{[^}]*font-size: var\(--cinder-grouped-list-item-time-caption-font-size, var\(--cinder-text-sm\)\)/,
     );
     expect(css).toMatch(
-      /--timed\s+\.cinder-grouped-list-item__lead-caption \{\s*font-size: var\(--cinder-text-xs\)/,
+      /--timed\s+\.cinder-grouped-list-item__lead-caption \{\s*font-size: var\(--cinder-grouped-list-item-time-caption-font-size, var\(--cinder-text-xs\)\)/,
     );
     expect(css).toMatch(/__lead-caption \{[^}]*color: var\(--cinder-text-muted\)/);
     expect(css).toMatch(/__photo \{[^}]*inline-size: 3\.5rem/);
