@@ -2063,8 +2063,6 @@
         "@lostgradient/multi-select": "workspace:*",
         "@lostgradient/page-header": "workspace:*",
         "@lostgradient/popover": "workspace:*",
-        "@lostgradient/pricing-card": "workspace:*",
-        "@lostgradient/pricing-comparison": "workspace:*",
         "@lostgradient/progress": "workspace:*",
         "@lostgradient/radio-group": "workspace:*",
         "@lostgradient/run-step-timeline": "workspace:*",
