@@ -47,7 +47,7 @@
 {#if assets.length > 0}
   <ul class="chat-message-assets" data-role={role} aria-label={words.list}>
     {#each assets as asset, index (index)}
-      {@const kind = kinds[index]}
+      {const kind = $derived(kinds[index])}
       <li class="chat-message-asset" data-kind={kind} data-asset-url={asset.url}>
         {#if kind === 'image'}
           <!-- The grid owns the failed image's placeholder, Retry and the lightbox. -->

@@ -41,7 +41,7 @@
     <div class="chat-markdown-claim" data-chat-cited-claim={claim.id}>
       <MessageContent content={claim.markdown} class="chat-markdown-claim-content" {markdownNode} />
       {#if claim.sources.length > 0}
-        {@const markerSource = claim.sources[0]!}
+        {const markerSource = $derived(claim.sources[0]!)}
         <Citation
           sources={claim.sources}
           label={copy.sources}

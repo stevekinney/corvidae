@@ -636,7 +636,7 @@
 <!-- A failed step (R7): what went wrong in one danger line, the rest of the error wrapping under
      it, and Copy error, then Retry last so the action ends at the trailing edge. -->
 {#snippet failure(pair: ToolCallPair)}
-  {@const failed = toolCallFailure(pair, words.stepFailed)}
+  {const failed = $derived(toolCallFailure(pair, words.stepFailed))}
   {#if failed}
     <div class="chat-tool-call-failure">
       <p class="chat-tool-call-failure-summary" dir="auto">
@@ -674,7 +674,9 @@
     <!-- In a restrained timeline a step that waits says its status as the badge on its row. Open,
          the row says it and the header leaves the count out; folded, the header says it in muted
          words, never amber. -->
-    {@const rowBadged = restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!)}
+    {const rowBadged = $derived(
+      restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!),
+    )}
     {#if !(rowBadged && groupOpen)}
       <span
         class="chat-tool-call-summary-segment"
@@ -816,28 +818,28 @@
            the steps' text edge. Its entry is a list item so a screen reader meets it in order. -->
       <MessageContent content={entry.line.content} {markdownNode} />
     {:else}
-      {@const step = entry.step}
+      {const step = $derived(entry.step)}
       {#if step.kind === 'single'}
-        {@const row = step.row}
+        {const row = $derived(step.row)}
         <!-- A failure opens in its row unless the host opens it in a panel; a denial's receipt
                remains inline, while its compact durable outcome stays on the rail. -->
-        {@const startsOpen = row.status === 'failed' || (row.status === 'denied' && !row.hostSaid)}
-        {@const open = isStepOpen(row.key, startsOpen)}
+        {const startsOpen = $derived(
+          row.status === 'failed' || (row.status === 'denied' && !row.hostSaid),
+        )}
+        {const open = $derived(isStepOpen(row.key, startsOpen))}
         {#if row.deniedApproval}
           {#snippet deniedWords()}
             {#if row.presentation}
               <span class="chat-tool-call-label">{row.prose}</span>
               <code
-                class="chat-tool-call-name"
-                class:cinder-sr-only={restrained}
+                class={['chat-tool-call-name', { 'cinder-sr-only': restrained }]}
                 aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
               >
             {:else}
               <!-- No sentence from the host: the page words one, so the glyph shares its line. -->
               {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
               <code
-                class="chat-tool-call-name"
-                class:cinder-sr-only={row.title !== undefined}
+                class={['chat-tool-call-name', { 'cinder-sr-only': row.title !== undefined }]}
                 aria-hidden={row.title !== undefined ? 'true' : undefined}
                 >{row.pair.call.name}</code
               >
@@ -890,8 +892,7 @@
                      own name stays in the row's text for a search, never drawn and never read,
                      so the row's accessible name is the human sentence alone. -->
                 <code
-                  class="chat-tool-call-name"
-                  class:cinder-sr-only={restrained}
+                  class={['chat-tool-call-name', { 'cinder-sr-only': restrained }]}
                   aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
                 >
               {:else}
@@ -901,8 +902,7 @@
                 <!-- A title that names the tool says it once: the id stays in the row's text for a
                      search, never drawn and never read, as a restrained timeline's does. -->
                 <code
-                  class="chat-tool-call-name"
-                  class:cinder-sr-only={row.title !== undefined}
+                  class={['chat-tool-call-name', { 'cinder-sr-only': row.title !== undefined }]}
                   aria-hidden={row.title !== undefined ? 'true' : undefined}
                   >{row.pair.call.name}</code
                 >
@@ -967,10 +967,10 @@
           {/if}
         {/if}
       {:else}
-        {@const first = step.rows[0]}
-        {@const key = stepKey(step)}
-        {@const open = isStepOpen(key, false)}
-        {@const total = totalToolCallDuration(step.rows.map((row) => row.duration))}
+        {const first = $derived(step.rows[0])}
+        {const key = $derived(stepKey(step))}
+        {const open = $derived(isStepOpen(key, false))}
+        {const total = $derived(totalToolCallDuration(step.rows.map((row) => row.duration)))}
         <button
           type="button"
           class="chat-tool-call-row"
