@@ -1,19 +1,19 @@
 {
   "issue": "COR-3527",
   "branch": "steve/cinder-small-fixes",
-  "checkedAt": "3eadfd58713c18ab628f4d7413e5878ba82705d5",
+  "checkedAt": "00aecb62188fa30ca4e60a6aec609d3741c72f86",
   "briefVersion": "a1190e119eb0",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "unhydrated-image.playwright.ts written, not run (CI). One-off probe: overlay radius 0px before, equal to the frame's after."
+      "evidence": "Spec passed on a Sprite. With the old stylesheet the overlay radius was 0px against 12px, 8px and 9999px frames."
     },
     {
       "id": "AC2",
       "status": "not-met",
-      "evidence": "Capture tests written; captures and design review pending."
+      "evidence": "Captures taken, light and dark at 320 and 1280; design review pending."
     },
     {
       "id": "AC3",

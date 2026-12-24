@@ -1,7 +1,7 @@
 {
   "issue": "COR-3478",
   "branch": "steve/cinder-small-fixes",
-  "checkedAt": "3eadfd58713c18ab628f4d7413e5878ba82705d5",
+  "checkedAt": "00aecb62188fa30ca4e60a6aec609d3741c72f86",
   "briefVersion": "c252b6aecfb1",
   "status": "READY",
   "criteria": [
@@ -13,12 +13,12 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "unhydrated-table-of-contents.playwright.ts written, not run (CI). SSR test shows native details markup."
+      "evidence": "unhydrated-table-of-contents.playwright.ts passed on a Sprite, JavaScript off and on."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "unhydrated-table-of-contents.playwright.ts written, not run (CI). SSR test shows nav wrapping details."
+      "evidence": "Same spec passed."
     },
     {
       "id": "AC4",
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Browser spec written, not run (CI), and not run against main."
+      "evidence": "With the list shown by a script, all 4 cases failed in both JavaScript modes: link.click timed out on the closed list, and toBeHidden received visible on the open one."
     }
   ]
 }
