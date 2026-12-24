@@ -704,7 +704,7 @@
         checked={read('value') === true}
         {...optional('error', checkMessage)}
         class="a2ui-leaf"
-        onValueChange={(next: boolean) => setLocal('value', next)}
+        onCheckedChange={(next: boolean) => setLocal('value', next)}
       />
     {:else if type === 'ChoicePicker'}
       {@const selected = resolveStringList(read('value'), evaluation)}
@@ -740,7 +740,7 @@
               id={elementId(context, id, scope, option.value)}
               label={option.label}
               checked={selected.includes(option.value)}
-              onValueChange={(next: boolean) =>
+              onCheckedChange={(next: boolean) =>
                 setLocal(
                   'value',
                   next

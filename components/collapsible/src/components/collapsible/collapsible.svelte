@@ -30,7 +30,7 @@
     leadingIcon,
     children,
     open = $bindable(false),
-    onToggle,
+    onOpenChange,
     disabled = false,
     triggerAriaLabel,
     triggerClass,
@@ -85,7 +85,7 @@
 
   function setOpen(next: boolean): void {
     open = next;
-    onToggle?.(next);
+    onOpenChange?.(next);
   }
 
   function handleClick(event: MouseEvent): void {

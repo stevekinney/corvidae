@@ -117,10 +117,10 @@ A title clamps at two lines (`titleLines`) and an unbroken value, such as a long
 
 ### A row that fails
 
-A row that cannot load its details passes `error`: it keeps its status, title and time on line one, and line two says the message beside a warning glyph, in the danger text colour, with the row's own secondary "Try again" button when you pass `onRetryClick` (rename it with `retryLabel`). The rest of the list stays live; there is no banner and no full-page error. A row with an `error` is not a link, and the message replaces `meta`.
+A row that cannot load its details passes `error`: it keeps its status, title and time on line one, and line two says the message beside a warning glyph, in the danger text colour, with the row's own secondary "Try again" button when you pass `onRetry` (rename it with `retryLabel`). The rest of the list stays live; there is no banner and no full-page error. A row with an `error` is not a link, and the message replaces `meta`.
 
 ```svelte
-<StackedListItem error="Couldn't load this run's details." onRetryClick={retry}>
+<StackedListItem error="Couldn't load this run's details." onRetry={retry}>
   {#snippet status()}<StatusDot word="Waiting on you" />{/snippet}
   {#snippet title()}Refund order 4471{/snippet}
   {#snippet time()}10:42 AM{/snippet}
@@ -174,7 +174,7 @@ Trailing actions sit in a fixed column. The trailing region is the row's last gr
 | `class` | `string` | no | — | Merged with `cinder-stacked-list-item`. |
 | `collapseLabel` | `string` | no | — | Text of the button that closes a group row. Default `Hide`. |
 | `density` | `"comfortable"` \| `"condensed"` | no | — | Density token surfaced as `data-cinder-density`. When omitted, inherits the enclosing DataList's list-level `density` (if any), then falls back to `comfortable`. An explicit value here always overrides the list default. |
-| `error` | `string` | no | — | A row whose own details failed to load: line two says this message beside a warning glyph, in the danger text colour, in place of `meta`, and the rest of the list stays live (there is no banner and no full-page error). Pass `onRetryClick` for the secondary "Try again" button that belongs to the row. A row with an `error` is not a link. |
+| `error` | `string` | no | — | A row whose own details failed to load: line two says this message beside a warning glyph, in the danger text colour, in place of `meta`, and the rest of the list stays live (there is no banner and no full-page error). Pass `onRetry` for the secondary "Try again" button that belongs to the row. A row with an `error` is not a link. |
 | `expanded` | `boolean` | no | — | Whether a group row's `details` are showing. Bindable; default `false`. |
 | `expandLabel` | `string` | no | — | Text of the button that opens a group row. Default `Show`. |
 | `groupLayout` | `"row"` \| `"band"` | no | — | How a group row is drawn. Default `row`. |
@@ -204,7 +204,8 @@ Trailing actions sit in a fixed column. The trailing region is the row's last gr
 | `leading` | `(opaque)` | no | — | Leading visual (avatar, icon, status dot). With a status column it follows the column. Not expressible in JSON Schema; see the component types for the signature. |
 | `meta` | `(opaque)` | no | — | Line two: muted metadata, kind first, then agent, then detail. Pieces are told apart by a space and a step, never by a comma or a dot, and never as a bare run of words in one weight and one colour: each piece is its own element, and a piece that stands apart takes a step in face, weight or colour (the status word is semibold beside the muted line; inside the line, an identifier in a `Text` of `variant="code"`, or a reason in a tone). It starts under the title (not under the status) and ends in an ellipsis rather than wrapping. A line that must carry a control (an error with its own "Try again") may put one in. Not expressible in JSON Schema; see the component types for the signature. |
 | `metaCompact` | `(opaque)` | no | — | Line two on a phone, in place of `meta`: the few words a narrow row has room for (the missed runs' "Schedule since Oct 30" for the wide "Schedule Assistant every day at 3:00 AM missed 4 times since Oct 30"). Only one of the two is drawn, so a screen reader reads line two once; keep `metaTooltip` the whole line. With `wrapMeta` the status leads it, once, on line two, and the time and a group row's disclosure stay on line one. Not expressible in JSON Schema; see the component types for the signature. |
-| `onRetryClick` | `(opaque)` | no | — | Called when the row's "Try again" button is chosen. Without it the error shows no button. Not expressible in JSON Schema; see the component types for the signature. |
+| `onExpandedChange` | `(opaque)` | no | — | Called with the new state when a person opens or closes the `details`. Not called when the parent sets `expanded`. Not expressible in JSON Schema; see the component types for the signature. |
+| `onRetry` | `(opaque)` | no | — | Called when the row's "Try again" button is chosen. Without it the error shows no button. Not expressible in JSON Schema; see the component types for the signature. |
 | `status` | `(opaque)` | no | — | The row's status: a `StatusDot` with its word. It leads the row in a fixed 128px column that every list on every page shares, so titles start at one x position down the list; on a phone it moves to line two, before the meta, followed by a space unless the snippet drew nothing. The dot and word sit on the first line of the title. The column is optional: a row with no `status` (and no `statusColumn`) reserves none. A dot with its word is the documented row status; a tinted Badge or pill is not. Not expressible in JSON Schema; see the component types for the signature. |
 | `target` | `(opaque)` | no | — | Browsing context for the title anchor (`_blank`, `_self`, `_parent`, `_top`, or a named frame). Not expressible in JSON Schema; see the component types for the signature. |
 | `time` | `(opaque)` | no | — | The time, or the next run, at the right edge of line one, aligned to its top. Pass a `RelativeTime` or a plain string. A string keeps its day and its clock each whole: on a phone row with a control at its end, "Yesterday, 6:00 PM" breaks only after the comma. Not expressible in JSON Schema; see the component types for the signature. |

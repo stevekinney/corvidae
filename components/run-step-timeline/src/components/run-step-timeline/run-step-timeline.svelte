@@ -643,7 +643,7 @@
                 trigger={detail.label}
                 variant="flat"
                 open={detail.open ?? false}
-                {...detail.onToggle ? { onToggle: detail.onToggle } : {}}
+                {...detail.onOpenChange ? { onOpenChange: detail.onOpenChange } : {}}
               >
                 {#if detail.type === 'text'}
                   <pre class="cinder-run-step-timeline__detail-content">{detail.content}</pre>

@@ -47,7 +47,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: false,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -64,7 +64,7 @@ describe('SelectionPopover', () => {
     await rerender({
       open: true,
       position: { x: 120, y: 80 },
-      onClose: () => {
+      onDismiss: () => {
         closed = true;
       },
     });

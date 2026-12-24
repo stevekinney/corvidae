@@ -8,6 +8,7 @@ import type {
   SteeringGate,
   SteeringRequestedValue,
 } from '@lostgradient/operative';
+import type { HiddenModel } from './agent-models';
 
 /**
  * AB-199 — the caller-facing admission request for {@link BureauContexts.steer}.
@@ -31,6 +32,12 @@ export interface SteeringCommandRequest {
   readonly id?: string;
   readonly principal: string;
   readonly requestedValue: SteeringRequestedValue;
+  /**
+   * COR-3235 — the catalog rows withheld from whoever asked. A model among them is decided as one
+   * the catalog lacks. It judges a new command only: it is not stored, and no retry is compared by
+   * it.
+   */
+  readonly hiddenModels?: HiddenModel;
   /** Optimistic concurrency against the session's own `configVersion`
    *  (`SteeringDesiredState.configVersion`): present means "reject if
    *  configVersion has moved past this value" (`SteeringCommand.expectedRevision`'s
@@ -569,7 +576,10 @@ export function resolveSteeringRetry(
       },
     };
   }
-  if (sameRequestedValue(existing.requestedValue, command.requestedValue)) {
+  if (
+    sameRequestedValue(existing.requestedValue, command.requestedValue) ||
+    wasRecordedWithSpace(existing.requestedValue, command.requestedValue)
+  ) {
     return { outcome: 'replayed', command: snapshotOf(existing) };
   }
   return {
@@ -685,6 +695,22 @@ function snapshotOf(stored: StoredSteeringCommand): SteeringCommandSnapshot {
     // failures when returning command snapshots").
     ...(stored.failure !== undefined ? { failure: { ...stored.failure } } : {}),
   };
+}
+
+/**
+ * COR-3235 — a switch to a model withheld from its sender was once recorded with a space after the
+ * model's name; the same request, sent again, still matches it.
+ */
+function wasRecordedWithSpace(
+  stored: SteeringRequestedValue,
+  sent: SteeringRequestedValue,
+): boolean {
+  return (
+    stored.target === 'model' &&
+    sent.target === 'model' &&
+    sent.override !== undefined &&
+    sameRequestedValue(stored, { ...sent, override: `${sent.override} ` })
+  );
 }
 
 /** Structural equality for `SteeringRequestedValue`, field by field —

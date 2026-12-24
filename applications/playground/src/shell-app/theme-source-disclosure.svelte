@@ -51,7 +51,7 @@
     {idBase}
     bind:open={workbench.sourceDisclosureOpen}
     animated={false}
-    onToggle={(next: boolean) => {
+    onOpenChange={(next: boolean) => {
       controller.announcement = next
         ? 'Where this value comes from, expanded'
         : 'Where this value comes from, collapsed';

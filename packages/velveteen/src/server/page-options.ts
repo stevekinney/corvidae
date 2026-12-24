@@ -43,6 +43,19 @@ const apply = (target: PageOptions, value: Record<string, unknown>) => {
   }
 };
 
+/** The browser cannot read a server module, so its metadata would go stale on the first navigation. */
+const applyServer = (
+  target: PageOptions,
+  value: Record<string, unknown>,
+  route: ClientRouteEntry,
+) => {
+  if ("metadata" in value)
+    throw new TypeError(
+      `Route ${route.id} exports metadata from a server module; export it from +page.ts or +layout.ts`,
+    );
+  apply(target, value);
+};
+
 /** Resolve inherited route options from universal and server route modules. */
 export async function resolvePageOptions(
   registry: RuntimeRegistry,
@@ -55,7 +68,7 @@ export async function resolvePageOptions(
       readModule(registryNode(registry, index).layoutServer),
       readModule(registryNode(registry, index).layoutUniversal),
     ]);
-    apply(result, server);
+    applyServer(result, server, route);
     apply(result, universal);
   }
   if (route.leaf !== undefined) {
@@ -63,7 +76,7 @@ export async function resolvePageOptions(
       readModule(registryNode(registry, route.leaf).pageServer),
       readModule(registryNode(registry, route.leaf).pageUniversal),
     ]);
-    apply(result, server);
+    applyServer(result, server, route);
     apply(result, universal);
     if ("entries" in universal) entries = universal.entries;
     if ("entries" in server) entries = server.entries;

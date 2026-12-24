@@ -326,7 +326,7 @@
               id={checkboxId(model)}
               checked={!denied && isModelAllowed(current, model.model)}
               disabled={held || denied}
-              onValueChange={(allowed) => edit(withModelAllowed(current, model.model, allowed))}
+              onCheckedChange={(allowed) => edit(withModelAllowed(current, model.model, allowed))}
             />
             <ModelName
               name={modelDisplayName(model.model)}

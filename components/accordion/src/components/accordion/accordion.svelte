@@ -14,27 +14,28 @@
     multiple = false,
     headingLevel = 3,
     expandedIds = $bindable([]),
+    onExpandedIdsChange,
     class: className,
     children,
   }: AccordionProps = $props();
 
   const instanceId = $props.id();
 
+  function setExpandedIds(next: string[]): void {
+    expandedIds = next;
+    onExpandedIdsChange?.(next);
+  }
+
   // Multi-mode delegates to the shared collection helper; single-mode keeps the
   // "open one at a time" invariant local. Both update `expandedIds` in place so
   // the bindable parent prop sees the change.
-  const multi = createMultiSelection<string>(
-    () => expandedIds,
-    (next) => {
-      expandedIds = next;
-    },
-  );
+  const multi = createMultiSelection<string>(() => expandedIds, setExpandedIds);
 
   function toggle(id: string): void {
     if (multiple) {
       multi.toggle(id);
     } else {
-      expandedIds = expandedIds.includes(id) ? [] : [id];
+      setExpandedIds(expandedIds.includes(id) ? [] : [id]);
     }
   }
 

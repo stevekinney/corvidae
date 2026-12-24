@@ -48,7 +48,7 @@
   {expanded}
   onExpandedChange={() => ontoggle?.()}
   closeOnSourceRemoval
-  onCloseComplete={onCitationCloseComplete}
+  onExitComplete={onCitationCloseComplete}
   class="chat-message-sources-citation"
   data-chat-sources-trigger
 >

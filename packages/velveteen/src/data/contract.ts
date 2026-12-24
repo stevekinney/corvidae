@@ -1,6 +1,11 @@
 import type { Component } from "svelte";
 import type { Transport } from "./custom-transport.ts";
 import type {
+  LayoutMetadata,
+  PageMetadata,
+  ResolvedMetadata,
+} from "./metadata.ts";
+import type {
   ClientRouteEntry,
   ClientRouteManifest,
   RouteMatchers,
@@ -54,6 +59,8 @@ export type PagePayload = {
   redirect?: string | undefined;
   form?: Data | null;
   prerendered?: true;
+  /** The host's override of the origin that route metadata declares. */
+  origin?: string;
   options: { ssr: boolean; csr: boolean };
   nodes: LoadNode[];
   branch: Branch[];
@@ -74,14 +81,20 @@ export type UniversalLoadEvent = {
 type UniversalLoad = (
   event: UniversalLoadEvent,
 ) => Data | void | Promise<Data | void>;
-type LoadModule = { load?: UniversalLoad; ssr?: boolean; csr?: boolean };
+/** What a `+page.ts` or `+layout.ts` may export. */
+type RouteModule = {
+  load?: UniversalLoad;
+  ssr?: boolean;
+  csr?: boolean;
+  metadata?: LayoutMetadata | PageMetadata;
+};
 type ComponentModule = { default: Component<Record<string, unknown>> };
 type RuntimeNode = {
   page?: () => Promise<ComponentModule>;
   layout?: () => Promise<ComponentModule>;
   error?: () => Promise<ComponentModule>;
-  pageUniversal?: () => Promise<LoadModule>;
-  layoutUniversal?: () => Promise<LoadModule>;
+  pageUniversal?: () => Promise<RouteModule>;
+  layoutUniversal?: () => Promise<RouteModule>;
   pageServer?: () => Promise<Record<string, unknown>>;
   layoutServer?: () => Promise<Record<string, unknown>>;
   endpoint?: () => Promise<Record<string, unknown>>;
@@ -165,6 +178,8 @@ export type ResolvedPage = {
   payload: PagePayload;
   branch: RenderNode[];
   loads: UniversalResult[];
+  /** The head tags its routes declare; absent when none declares any. */
+  metadata?: ResolvedMetadata | undefined;
 };
 export type ApplicationState = {
   page: ResolvedPage;

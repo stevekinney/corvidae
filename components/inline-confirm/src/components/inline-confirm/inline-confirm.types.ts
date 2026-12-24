@@ -33,6 +33,8 @@ type InlineConfirmSharedProps = {
    * @default false
    */
   open?: boolean;
+  /** Called with the new state when the strip closes itself, before `onConfirm` or `onCancel`. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /** The in-flow strip (default) or a single guarded action button. */
   presentation?: 'strip' | 'two-press';
   /** Bindable armed state for two-press presentation. */

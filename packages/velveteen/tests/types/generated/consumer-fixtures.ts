@@ -13,7 +13,8 @@ export const consumerFixtures: Record<string, string> = {
   "actions/[id]/assert-actions.ts": `import type {ActionData} from './$types';export const failure:ActionData={kind:'failure',missing:'name'};export const success:ActionData={kind:'success',id:'id'};`,
   "+layout.server.ts": `import type { LayoutServerLoad } from './$types';
 export const load = (() => ({ sessionId: 'session' as const, level: 1 as const })) satisfies LayoutServerLoad;`,
-  "+layout.ts": `import type { LayoutLoad } from './$types';
+  "+layout.ts": `import type { LayoutLoad, LayoutMetadata } from './$types';
+export const metadata = { origin: 'https://site.test', title: (page) => page + ' | Site' } satisfies LayoutMetadata;
 export const load = (({ data, params }) => ({ ...data, root: 'root' as const, optionalSlug: params.slug?.toUpperCase() })) satisfies LayoutLoad;`,
   "+layout.svelte": `<script lang="ts">import type { LayoutProps } from './$types'; let { data, children }: LayoutProps = $props();</script><span>{data.root}{data.sessionId}</span>{@render children()}`,
   "+page.ts": `import type { PageLoad } from './$types'; export const load = (() => ({ title: 'title' as const })) satisfies PageLoad;`,
@@ -24,7 +25,8 @@ export const load = (async ({ parent, request, url }) => { const inherited = awa
 export const load = (async ({ parent, data }) => { const inherited = await parent(); const root: 'root' = inherited.root; return { ...data, universalParent: root }; }) satisfies LayoutLoad;`,
   "blog/[slug]/+page.server.ts": `import type { PageServerLoad } from './$types';
 export const load = (async ({ params, parent, cookies, depends, untrack, signal }) => { cookies.set("session", "value", {path:"/"}); depends("app:session"); untrack(()=>params.slug); signal.throwIfAborted(); const inherited = await parent(); const level: 'blog' = inherited.level; return { slug: params.slug, serverValue: 42 as const, serverParent: level }; }) satisfies PageServerLoad;`,
-  "blog/[slug]/+page.ts": `import type { PageLoad } from './$types';
+  "blog/[slug]/+page.ts": `import type { PageLoad, PageMetadata } from './$types';
+export const metadata = (({ data, params }) => { const value: 42 = data.value; return { title: data.root + params.slug.toUpperCase() + value }; }) satisfies PageMetadata;
 export const load = (async ({ params, data, parent, fetch, url, depends, untrack, signal }) => { depends("app:page"); untrack(()=>params.slug); signal.throwIfAborted(); const inherited = await parent(); const level: 'blog' = inherited.level; const value: 42 = data.serverValue; const network: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> = fetch; return { slug: params.slug, value, level, hasFetch: !!network, path: url.pathname }; }) satisfies PageLoad;`,
   "blog/[slug]/+page.svelte": `<script lang="ts">import type { PageProps } from './$types'; let { data, params }: PageProps = $props();</script><p>{data.slug}{params.slug}</p>`,
   "blog/[slug]/assert-data.ts": `import type { PageData } from './$types';
@@ -78,6 +80,12 @@ export const qualified: RouteParams = { section: 42, path: 2 };`,
 };
 
 export const invalidConsumers = [
+  {
+    file: "blog/[slug]/invalid-page-origin.ts",
+    code: `import type { PageMetadata } from './$types'; export const metadata = { origin: 'https://site.test' } satisfies PageMetadata;`,
+    diagnostic: "TS2353",
+    detail: "origin",
+  },
   {
     file: "invalid-locals-missing.ts",
     code: `import { getRequestEvent } from ${JSON.stringify(resolve(import.meta.dir, "../../../src/server/context.ts"))}; export function early() { const { requestId } = getRequestEvent().locals; return requestId.toUpperCase(); }`,

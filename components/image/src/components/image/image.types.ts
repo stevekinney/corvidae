@@ -6,6 +6,18 @@ export type ImageFit = 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
 /** Values accepted by `size`. */
 export type ImageSize = 'icon' | 'avatar' | 'small' | 'medium' | 'large' | 'header';
 
+/** One `<source>` of the `<picture>` around an image. */
+export type ImageSource = {
+  /** Image URL, or a list of URLs with width or density descriptors. */
+  srcset: string;
+  /** MIME type, such as `image/avif`. A browser that cannot decode it skips the source. */
+  type?: string;
+  /** Slot widths for a `srcset` with width descriptors. */
+  sizes?: string;
+  /** Media query the source applies under, for a different crop at another width. */
+  media?: string;
+};
+
 /**
  * Props for the Image component.
  *
@@ -34,6 +46,11 @@ export type ImageProps = Omit<
    * decorative images so the choice is intentional, not silent.
    */
   alt: string;
+  /**
+   * Alternative formats or crops, drawn as `<source>` elements in a `<picture>` before the
+   * `<img>`. The browser takes the first it supports, and falls back to `src`.
+   */
+  sources?: ImageSource[];
   /** Native pixel width. */
   width?: number;
   /** Native pixel height. */
@@ -70,8 +87,8 @@ export type ImageProps = Omit<
   class?: string;
   /** Rendered in place of the `<img>` when it fails to load. */
   fallback?: Snippet;
-  /** Forwarded after internal state updates. */
-  onLoad?: (event: Event) => void;
-  /** Forwarded after internal state updates. */
-  onError?: (event: Event) => void;
+  /** The `<img>` element's own `load` event, passed on after internal state updates. */
+  onload?: (event: Event) => void;
+  /** The `<img>` element's own `error` event, passed on after internal state updates. */
+  onerror?: (event: Event) => void;
 };

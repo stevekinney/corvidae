@@ -141,8 +141,10 @@ export function createGovernedMemoryTools(
         requestContext: toolContext.requestContext,
       });
       if (resolved === undefined) return { stored: false };
+      const runId = toolContext.requestContext?.runId;
       const receipt = await memory.write(resolved.authority, params.content, {
         collection: resolved.collection,
+        ...(runId === undefined ? {} : { runId }),
         source: 'model-tool',
         memoryClass: STORED_MEMORY_CLASS,
         metadata: {
@@ -178,12 +180,14 @@ export function createGovernedMemoryTools(
         collection: resolved.collection,
       });
       if (original === undefined) return { corrected: false, id: params.id };
+      const runId = context.requestContext?.runId;
       const result = await memory.forget(resolved.authority, {
         mode: 'supersession',
         locator: { id: params.id, collection: resolved.collection },
         successor: {
           content: params.content,
           collection: resolved.collection,
+          ...(runId === undefined ? {} : { runId }),
           source: 'model-tool',
           memoryClass: original.memoryClass,
         },

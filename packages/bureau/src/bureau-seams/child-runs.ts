@@ -387,7 +387,11 @@ export function createChildRuns<D extends AgentDefinitions>(
     await core.workflowRuntime?.recordContributors(request.workflowId);
     // COR-2429: the gate is read from the store, so a step never starts on an agent another
     // Bureau on it disabled; `startWorkflowStepRun` below sees what this read.
-    if ((await core.agentCatalog.findToStart(request.agent)) === undefined) {
+    // COR-3235: looked up as whoever started the workflow.
+    if (
+      (core.isAgentWithheld !== undefined && (await core.isAgentWithheld(owner, request.agent))) ||
+      (await core.agentCatalog.findToStart(request.agent)) === undefined
+    ) {
       throw new WorkflowAgentStepError(
         'agent-not-found',
         request.agent,

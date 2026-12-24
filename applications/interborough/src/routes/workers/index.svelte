@@ -750,7 +750,7 @@
       <Collapsible
         lazy
         open={advancedOpen}
-        onToggle={(next) => (advancedOpen = next)}
+        onOpenChange={(next) => (advancedOpen = next)}
         chevron="start"
         variant="flat"
         class="ib-workers-advanced"

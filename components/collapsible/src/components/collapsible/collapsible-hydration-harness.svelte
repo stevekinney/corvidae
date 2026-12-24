@@ -20,6 +20,12 @@
 <output data-testid="open-readout">{open ? 'open' : 'closed'}</output>
 <output data-testid="toggle-readout">{toggles.join(',')}</output>
 
-<Collapsible bind:open {disabled} {lazy} trigger="Harness" onToggle={(next) => toggles.push(next)}>
+<Collapsible
+  bind:open
+  {disabled}
+  {lazy}
+  trigger="Harness"
+  onOpenChange={(next) => toggles.push(next)}
+>
   <p>panel body</p>
 </Collapsible>

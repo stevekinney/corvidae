@@ -470,7 +470,7 @@
                 checked={isRequired}
                 disabled={readonly}
                 aria-label={key}
-                onValueChange={(next) => setRequired(key, next)}
+                onCheckedChange={(next) => setRequired(key, next)}
               />
             </Table.Cell>
             <Table.Cell class="cinder-jse-property-row__actions">

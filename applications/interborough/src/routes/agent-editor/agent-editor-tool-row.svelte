@@ -134,7 +134,7 @@
     inline-size: auto;
     gap: var(--cinder-space-1);
     padding-block: 0;
-    color: var(--cinder-text-secondary);
+    color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);
   }

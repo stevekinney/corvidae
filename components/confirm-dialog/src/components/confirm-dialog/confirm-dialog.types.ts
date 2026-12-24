@@ -39,6 +39,8 @@ export type ConfirmDialogProps = Omit<DialogCancelProps, 'cancelLabel'> & {
   cancelLabel?: string;
   /** Controls visibility. Bindable. */
   open: boolean;
+  /** Called with the new state when the dialog closes itself, before `onConfirm` or `onCancel`. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /** Modal title; passed through to <Modal>. */
   title: string;
   /**

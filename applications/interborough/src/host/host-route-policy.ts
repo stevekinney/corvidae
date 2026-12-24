@@ -213,6 +213,30 @@ export function authorizeHostRoutes(
   return guarded;
 }
 
+/**
+ * The classes of the operations this host contributes to the Bureau's catalog, which the Bureau's
+ * own operation map does not name: the class each one's `authorize` enforces.
+ */
+const contributedOperationClasses: ReadonlyMap<
+  string,
+  BureauResourceInventoryEntry['workspaceClass']
+> = new Map(
+  [
+    'interborough.connections.list',
+    'interborough.connections.get',
+    'interborough.connections.authorize',
+    'interborough.connections.disconnect',
+    'interborough.connections.grants.list',
+    'interborough.connections.grants.create',
+    'interborough.connections.grants.revoke',
+  ].map((name) => [name, 'private-owned']),
+);
+
+const classified = (entry: BureauResourceInventoryEntry): BureauResourceInventoryEntry => {
+  const workspaceClass = contributedOperationClasses.get(entry.key);
+  return workspaceClass === undefined ? entry : Object.freeze({ ...entry, workspaceClass });
+};
+
 /** Capture the exact object passed to Bun; a new route or method must explicitly declare policy. */
 export function inventoryHostRoutes(
   routes: Readonly<Record<string, unknown>>,
@@ -225,7 +249,7 @@ export function inventoryHostRoutes(
       entries.push({
         key: '* /bureau/*',
         resourceClass: null,
-        children: bureauChildren,
+        children: bureauChildren.map(classified),
         delegated: true,
         transports: ['http', 'sse', 'websocket'],
       });

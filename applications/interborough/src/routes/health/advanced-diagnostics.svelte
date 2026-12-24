@@ -108,7 +108,7 @@
 <Collapsible
   lazy
   {open}
-  onToggle={(next) => show(next ? 'open' : null)}
+  onOpenChange={(next) => show(next ? 'open' : null)}
   chevron="start"
   variant="flat"
   class="ib-advanced"

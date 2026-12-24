@@ -27,6 +27,7 @@ An app's main navigation often reads better as sections kept apart by space alon
 | `badge` | `(opaque)` | no | — | Optional trailing badge rendered inside the header button after the label, before the chevron. Not expressible in JSON Schema; see the component types for the signature. |
 | `children` | `(opaque)` | yes | — | Must be <li>-wrapped NavigationItems (or SideNavigationItems) rendered inside the disclosed <ul>. Not expressible in JSON Schema; see the component types for the signature. |
 | `icon` | `(opaque)` | no | — | Optional leading icon rendered inside the header button before the label. Not expressible in JSON Schema; see the component types for the signature. |
+| `onExpandedChange` | `(opaque)` | no | — | Called with the new state when a person opens or closes the group. Not called when the parent sets `expanded`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

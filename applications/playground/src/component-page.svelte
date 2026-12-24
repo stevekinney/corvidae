@@ -1830,7 +1830,7 @@
                 <Collapsible
                   lazy
                   trigger="Raw artifacts"
-                  onToggle={(open) => {
+                  onOpenChange={(open) => {
                     if (open) hasOpenedRawArtifacts = true;
                   }}
                 >

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./chatgpt-account": "./src/chatgpt-account.ts",
     "./testing": "./src/testing.ts",
+    "./sharing": "./src/sharing.ts",
     "./credential-store": "./src/credential-store.ts",
     "./sign-in-store": "./src/sign-in-store.ts",
     "./credential-store/testing": "./src/credential-store-testing.ts"

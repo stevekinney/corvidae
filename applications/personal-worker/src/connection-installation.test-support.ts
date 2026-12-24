@@ -1,6 +1,8 @@
 /** An installation whose commands run in process, and the commands its connection tests share. */
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { openLocalBungalow } from '@lostgradient/bungalow';
 import { expect } from 'bun:test';
 
 import type { CapabilitySummary, ConnectionsReport } from './connection-commands.ts';
@@ -144,6 +146,31 @@ export function put(
     await opened.signInStore.write(key(opened), value, stored?.revision);
   });
 }
+
+/** Empties the sealing key, after which nothing in the connection home can be read. */
+export async function emptySealingKey(home: string): Promise<void> {
+  const bungalow = await openLocalBungalow({
+    name: 'corvidae-worker',
+    root: join(home, 'model-connections'),
+    access: 'write',
+  });
+  await bungalow.deploymentSecrets.write('worker-connection-key', '');
+  bungalow.close();
+}
+
+/** Both providers connected, then the sealing key emptied: only a removal is left to do. */
+export async function unreadableHome() {
+  const worker = await installation();
+  await worker.run(connectChatgpt);
+  await worker.run(connectOpenai);
+  await emptySealingKey(worker.home);
+  return worker;
+}
+
+export const removalLeft = (worker: Installation) =>
+  existsSync(join(worker.home, 'model-connections.removing'));
+export const connectionsLeft = (worker: Installation) =>
+  existsSync(join(worker.home, 'model-connections'));
 
 /**
  * Ports under which the process dies once it has made `last` record writes and token or revocation

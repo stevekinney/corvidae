@@ -422,7 +422,7 @@
               id="weft-settings-single-key-shortcuts"
               label={copy.label}
               checked={keyboard.singleKeyShortcuts}
-              onValueChange={(enabled) => keyboard.setSingleKeyShortcuts(enabled)}
+              onCheckedChange={(enabled) => keyboard.setSingleKeyShortcuts(enabled)}
             />
           {/snippet}
         </SettingRow>

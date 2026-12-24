@@ -140,9 +140,7 @@ describe('the Runs tab', () => {
     const failed = runs.querySelector<HTMLElement>('[data-run="failed-1"]') as HTMLElement;
     expect(failed.dataset['status']).toBe('Failed');
     expect(failed.textContent).toContain('digest');
-    expect(failed.textContent).toContain(
-      `${TASK_COPY.list.kinds.schedule}${TASK_COPY.list.separator}`,
-    );
+    expect(failed.textContent).toContain(`${TASK_COPY.list.kinds.schedule} 3\u00a0s`);
     expect(failed.textContent).toContain('3\u00a0s');
     // It opens the run under this workflow.
     expect(failed.querySelector('a')?.getAttribute('href')).toBe('/workflows/digest/runs/failed-1');

@@ -25,6 +25,7 @@ import type {
 } from '@lostgradient/operative';
 import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import type { AgentDefinitions, createAgentCatalog } from '../agent-catalog';
+import type { IsAgentWithheld } from '../agent-withheld';
 import type { AssetService } from '../assets/types';
 import type { AuditTrail } from '../audit-trail';
 import type {
@@ -536,6 +537,8 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly fileAgents: FileAgentRuntime | undefined;
   /** The agent catalog, once built. */
   readonly agentCatalog: ReturnType<typeof createAgentCatalog<D>>;
+  /** Whether an agent is not found for whoever it is looked up for, where the host hides any. */
+  readonly isAgentWithheld: IsAgentWithheld | undefined;
   /** The workflow runtime, if configured. */
   readonly workflowRuntime: WorkflowRuntime | undefined;
   /** The current steering sweep. */

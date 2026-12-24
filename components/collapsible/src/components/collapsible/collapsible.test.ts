@@ -213,21 +213,21 @@ describe('Collapsible (uncontrolled)', () => {
 });
 
 describe('Collapsible (controlled)', () => {
-  test('onToggle fires with the next state on each click', async () => {
-    const onToggle = mock(() => {});
+  test('onOpenChange fires with the next state on each click', async () => {
+    const onOpenChange = mock(() => {});
     const { container } = render(Collapsible, {
       trigger: 'Toggle',
       open: false,
-      onToggle,
+      onOpenChange,
       children: bodySnippet(),
     });
 
     await fireEvent.click(trigger(container));
-    expect(onToggle).toHaveBeenLastCalledWith(true);
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
     expect(panel(container)).not.toBeNull();
 
     await fireEvent.click(trigger(container));
-    expect(onToggle).toHaveBeenLastCalledWith(false);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
     expect(panel(container)).toBeNull();
   });
 
@@ -266,11 +266,11 @@ describe('Collapsible (controlled)', () => {
 
 describe('Collapsible disabled', () => {
   test('a disabled trigger is aria-disabled, out of the tab order, and does not toggle', async () => {
-    const onToggle = mock(() => {});
+    const onOpenChange = mock(() => {});
     const { container } = render(Collapsible, {
       trigger: 'Toggle',
       disabled: true,
-      onToggle,
+      onOpenChange,
       children: bodySnippet(),
     });
 
@@ -281,7 +281,7 @@ describe('Collapsible disabled', () => {
     await fireEvent.click(button);
 
     expect(panel(container)).toBeNull();
-    expect(onToggle).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
 

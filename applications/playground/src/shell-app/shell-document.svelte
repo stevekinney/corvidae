@@ -9,7 +9,7 @@
     data,
     children,
   }: {
-    data: Pick<LandingDocumentData | ProseDocumentData, 'head' | 'liveReload'>;
+    data: Pick<LandingDocumentData | ProseDocumentData, 'liveReload'>;
     children: Snippet;
   } = $props();
 
@@ -17,8 +17,6 @@
 </script>
 
 <svelte:head>
-  <title>{data.head.title}</title>
-  {@html data.head.tags}
   {#if data.liveReload}
     <meta name="cinder-live-reload" content="/events" />
   {/if}

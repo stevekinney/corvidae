@@ -125,6 +125,9 @@
         <Image
           src={image.src}
           alt={image.alt}
+          {...image.sources === undefined ? {} : { sources: image.sources }}
+          {...image.srcset === undefined ? {} : { srcset: image.srcset }}
+          {...image.sizes === undefined ? {} : { sizes: image.sizes }}
           ratio="16 / 9"
           fit="cover"
           loading="eager"
