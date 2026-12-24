@@ -802,7 +802,6 @@ describe('Advanced', () => {
     const advanced = await view.findByTestId('advanced-diagnostics');
     expect(advanced.textContent).toContain('Advanced');
     expect(advanced.textContent).toContain('Metrics, alerts and checks');
-    const trigger = advanced.querySelector('summary');
     expect((advanced as HTMLDetailsElement).open).toBe(false);
     expect(view.queryByRole('link', { name: /^Open metrics$/ })).toBeNull();
     // It is the last thing on the page.

@@ -182,7 +182,7 @@ describe('a workflow’s input and output', () => {
     // `fireEvent.click` (see `advanced-options.test.ts`'s identical note).
     // This only asserts the trigger itself renders (the `errorStack.length >
     // 0` branch), not the post-expand content.
-    const { getByRole } = render(Harness, {
+    render(Harness, {
       props: {
         workflow: workflow({
           status: 'failed',

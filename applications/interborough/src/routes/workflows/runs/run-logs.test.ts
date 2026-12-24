@@ -82,7 +82,7 @@ describe('RunLogs', () => {
 
   test('shows an error state with a way to try again when the lines cannot be read', async () => {
     let attempts = 0;
-    const { getByRole, findByText, findByRole } = render(RunLogsHarness, {
+    const { findByText, findByRole } = render(RunLogsHarness, {
       props: {
         workflowId: 'run-1',
         client: client(async () => {
