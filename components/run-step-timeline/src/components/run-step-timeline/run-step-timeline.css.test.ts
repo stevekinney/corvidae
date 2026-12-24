@@ -81,7 +81,7 @@ describe('RunStepTimeline round three', () => {
     const css = Bun.file(stylesheet).text();
     return css.then((text) => {
       expect(text).toMatch(
-        /@media \(hover: hover\) \{\s*\.cinder-run-step-timeline__details[^{]*:hover:not\(:disabled\) \{\s*background: var\(--cinder-surface-hover\);/,
+        /@media \(hover: hover\) \{\s*\.cinder-run-step-timeline__details[^{]*:hover:not\(\[aria-disabled='true'\]\) \{\s*background: var\(--cinder-surface-hover\);/,
       );
     });
   });
