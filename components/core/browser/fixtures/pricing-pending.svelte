@@ -71,16 +71,19 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--cinder-space-3);
-    max-inline-size: 22rem;
+    max-inline-size: calc(var(--cinder-space-4) * 22);
   }
 
   .pricing-pending__narrow {
-    max-inline-size: 12rem;
+    max-inline-size: calc(var(--cinder-space-4) * 12);
   }
 
   .pricing-pending__cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, calc(var(--cinder-space-4) * 18)), 1fr)
+    );
     align-items: start;
     gap: var(--cinder-space-3);
   }
