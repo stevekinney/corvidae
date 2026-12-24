@@ -377,15 +377,15 @@
     overflow-wrap: anywhere;
   }
 
-  /* A step that offers nothing to do leaves no room for it. */
-  .ib-step-detail__actions:not(:has(*)) {
-    display: none;
-  }
-
   .ib-step-detail__actions {
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
     min-width: 0;
+  }
+
+  /* A step that offers nothing to do leaves no room for it. */
+  .ib-step-detail__actions:not(:has(*)) {
+    display: none;
   }
 </style>
