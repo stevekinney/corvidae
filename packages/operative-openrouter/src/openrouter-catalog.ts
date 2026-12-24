@@ -2,7 +2,12 @@ import type { BackendDescriptor } from '@lostgradient/operative/provider-kit';
 
 import { isModelList, openRouterRowsFromModels } from './openrouter-rows.ts';
 import { OPENROUTER_SEED_RECORDS } from './openrouter-seed.ts';
-import { OPENROUTER_BASE_URL, type OpenRouterFetch } from './openrouter-types.ts';
+import {
+  OPENROUTER_BASE_URL,
+  requiresZeroDataRetention,
+  type OpenRouterFetch,
+} from './openrouter-types.ts';
+import { fetchZeroDataRetentionRows } from './openrouter-zero-data-retention.ts';
 
 /** The options of {@link fetchOpenRouterRows}. */
 export interface FetchOpenRouterRowsOptions {
@@ -13,6 +18,13 @@ export interface FetchOpenRouterRowsOptions {
    * is the only bound: the function sets no timer of its own.
    */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * Lists only models with a zero-data-retention endpoint, leaving out endpoints that use Safety
+   * Retention, with tool and structured-output support read from those endpoints. A list that
+   * cannot be read then throws {@link OpenRouterCatalogError} instead of returning the seed rows.
+   * Off by default. Any value but `false` or none turns it on.
+   */
+  readonly zdr?: boolean | undefined;
 }
 
 /**
@@ -37,13 +49,17 @@ const ABORTED = Symbol('aborted');
  * function returns {@link openRouterSeedRows} instead of throwing: the request fails, the status
  * is not a success, the signal aborts (an injected `fetch` that ignores the signal is raced
  * against it, so a request that never settles still ends), or the body is not a model list.
+ * With `zdr` it never returns the seed rows: see {@link FetchOpenRouterRowsOptions.zdr}.
  */
 export async function fetchOpenRouterRows(
   options: FetchOpenRouterRowsOptions = {},
 ): Promise<readonly BackendDescriptor[]> {
   const { signal } = options;
-  if (signal?.aborted) return openRouterSeedRows();
   const fetchModels = options.fetch ?? globalThis.fetch;
+  if (requiresZeroDataRetention(options.zdr)) {
+    return fetchZeroDataRetentionRows(fetchModels, signal);
+  }
+  if (signal?.aborted) return openRouterSeedRows();
 
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<typeof ABORTED>((resolve) => {
