@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3463",
+  "branch": "steve/cinder-content-in-server-html",
+  "checkedAt": "3a794894c68db4be24c09699248c3c54614b7b5f",
+  "briefVersion": "7cb336d73584",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "collapsible.hydration and accordion.hydration integration tests exit 0 (0 of 5 passed each before the change)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "native details/summary; unhydrated-disclosures.playwright.ts written and placed, not run here (CI only); fails-on-main not demonstrated by a run"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "shared details name; unhydrated-disclosures.playwright.ts written and placed, not run here (CI only); fails-on-main not demonstrated by a run"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "collapsible.hydration and accordion.hydration integration tests exit 0 (0 of 5 passed each before the change)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "every Collapsible and AccordionItem caller outside test fixtures passes lazy (scanned after the merge)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "accordion 12, collapsible 38, faq 12 pass; edited assertions listed in the pull request"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "collapsible.hydration and accordion.hydration integration tests exit 0 (0 of 5 passed each before the change)"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-disclosures.playwright.ts written and placed, not run here (CI only); fails-on-main not demonstrated by a run"
+    }
+  ]
+}

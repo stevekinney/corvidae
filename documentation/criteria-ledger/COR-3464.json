@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3464",
+  "branch": "steve/cinder-content-in-server-html",
+  "checkedAt": "3a794894c68db4be24c09699248c3c54614b7b5f",
+  "briefVersion": "ba3c3fd3d554",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "tabs.hydration.integration.test.ts (2 of 13 passed before the change: the lazy and disabled guards); tabs 128 pass"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-tabs.playwright.ts written and placed, not run here (CI only); fails-on-main not demonstrated by a run"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "lazy prop; every TabPanel and Tabs.Panel caller outside tabs test fixtures passes it"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "tabs.hydration.integration.test.ts: links list, no tab roles, aria-current, dev warning"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "tabs.hydration.integration.test.ts: plain click prevented and selects, modified click left alone"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "tabs.hydration.integration.test.ts: revealed panel and beforematch select its tab"
+    },
+    {
+      "id": "AC7",
+      "status": "needs-decision",
+      "evidence": "tabs 128 pass; edits include [role=tabpanel]:not([hidden]) selectors (inactive panel absent) and, outside the allowed list, disabled to aria-disabled"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-tabs.playwright.ts written and placed, not run here (CI only); fails-on-main not demonstrated by a run"
+    }
+  ]
+}
