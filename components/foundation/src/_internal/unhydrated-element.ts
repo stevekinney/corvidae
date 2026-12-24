@@ -11,6 +11,13 @@
 /** The attribute a control carries until its component has mounted. */
 export const UNHYDRATED_ATTRIBUTE = 'data-cinder-unhydrated';
 
+function isTag<Tag extends keyof HTMLElementTagNameMap>(
+  element: HTMLElement,
+  tag: Tag,
+): element is HTMLElementTagNameMap[Tag] {
+  return element.localName === tag;
+}
+
 /** The server-rendered `tag` element with `id` that nothing has hydrated yet, or `null`. */
 export function unhydratedElement<Tag extends keyof HTMLElementTagNameMap>(
   id: string,
@@ -18,6 +25,6 @@ export function unhydratedElement<Tag extends keyof HTMLElementTagNameMap>(
 ): HTMLElementTagNameMap[Tag] | null {
   if (typeof document === 'undefined') return null;
   const element = document.getElementById(id);
-  if (!element?.hasAttribute(UNHYDRATED_ATTRIBUTE) || element.localName !== tag) return null;
-  return element as HTMLElementTagNameMap[Tag];
+  if (!element?.hasAttribute(UNHYDRATED_ATTRIBUTE) || !isTag(element, tag)) return null;
+  return element;
 }

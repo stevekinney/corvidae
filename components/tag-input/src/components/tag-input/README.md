@@ -56,7 +56,7 @@ Unhydrated (server HTML that no script has hydrated), a form carries one `name` 
 | `inputmode` | `"email"` \| `"tel"` \| `"url"` \| `"none"` \| `"search"` \| `"text"` \| `"numeric"` \| `"decimal"` \| `null` | no | — | Virtual-keyboard input mode forwarded to the visible text input. |
 | `max` | `number` | no | — | Maximum number of tags allowed. Non-finite values disable the cap. |
 | `maxlength` | `number` \| `null` | no | — | Maximum pending-text length forwarded to the visible text input. |
-| `name` | `string` | no | — | Hidden input name used for native form submission; one hidden field is rendered per tag. |
+| `name` | `string` | no | — | Native form field name. Submits one entry per tag, and the draft too until mounted. |
 | `placeholder` | `string` \| `null` | no | — | Placeholder text shown while the pending tag input is empty. |
 | `readonly` | `boolean` | no | `false` | Render the pending-tag input as read-only and make committed tags non-removable. |
 | `spellcheck` | `false` \| `true` \| `"true"` \| `"false"` \| `null` | no | — | Spellcheck setting forwarded to the visible text input. |

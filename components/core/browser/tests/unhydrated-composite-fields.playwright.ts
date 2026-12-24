@@ -164,14 +164,23 @@ test.describe('mounted', () => {
   });
 });
 
-/** The box of every field, both forms, in document order. */
-async function fieldBoxes(page: Page): Promise<number[][]> {
-  const boxes: number[][] = [];
-  for (const field of FIELDS) {
-    for (const wrapper of await page.locator(`[data-field="${field}"]`).all()) {
-      const box = await wrapper.boundingBox();
-      expect(box, field).not.toBeNull();
-      boxes.push([box!.x, box!.y, box!.width, box!.height].map((edge) => Math.round(edge)));
+/**
+ * For each field of both forms, the box of its wrapper and of every control a person sees in it,
+ * measured from the form's corner so the two hosts' page margins do not count.
+ */
+async function fieldBoxes(page: Page): Promise<string[]> {
+  const boxes: string[] = [];
+  for (const form of await page.locator('form[id^="composite-"]').all()) {
+    const origin = (await form.boundingBox())!;
+    for (const field of FIELDS) {
+      const wrapper = form.locator(`[data-field="${field}"]`);
+      const controls = wrapper.locator('input:visible, button:visible, select:visible');
+      for (const element of [wrapper, ...(await controls.all())]) {
+        const box = await element.boundingBox();
+        expect(box, field).not.toBeNull();
+        const edges = [box!.x - origin.x, box!.y - origin.y, box!.width, box!.height];
+        boxes.push(`${field} ${edges.map((edge) => Math.round(edge)).join(' ')}`);
+      }
     }
   }
   return boxes;
@@ -183,7 +192,7 @@ for (const width of [320, 1280]) {
     await openServerRenderedPage(page, rendered, { path: PATH });
     await page.evaluate(() => document.fonts.ready);
     const served = await fieldBoxes(page);
-    expect(served).toHaveLength(FIELDS.length * 2);
+    expect(served.length).toBeGreaterThan(FIELDS.length * 2);
 
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     try {

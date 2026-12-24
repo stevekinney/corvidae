@@ -194,6 +194,17 @@ describe('PinInput caret', () => {
     );
     expect([input.selectionStart, input.selectionEnd]).toEqual([1, 2]);
   });
+
+  test('leaves a selection of the whole code for the insert to replace', async () => {
+    const { container } = renderPin({ props: { id: 'otp', value: '1234', length: 4 } });
+    const input = codeInput(container);
+    input.setSelectionRange(0, 4);
+    await fireEvent(
+      input,
+      new InputEvent('beforeinput', { inputType: 'insertText', data: '9', bubbles: true }),
+    );
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
+  });
 });
 
 describe('PinInput paste and autofill', () => {

@@ -537,14 +537,12 @@
       if (item.disabled) return;
       commandList.setActiveById(`${id}-option-${index}`);
     }}
+    onclick={(event) => {
+      // Mounted, the row's own press toggles it, so its label must not toggle the box again.
+      if (mounted) event.preventDefault();
+    }}
   >
-    <!-- Mounted, the row's own press toggles it, so the label must not toggle it again. -->
-    <label
-      class="cinder-multi-select__option-content"
-      onclick={(event) => {
-        if (mounted) event.preventDefault();
-      }}
-    >
+    <label class="cinder-multi-select__option-content">
       <CheckboxIndicatorShell class="cinder-multi-select__checkbox-indicator">
         {#snippet control()}
           <input
@@ -675,6 +673,7 @@
             onkeydown={handleFilterKeydown}
           />
         {/if}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex (it has a tabindex only once mounted, when it is a listbox) -->
         <ul
           bind:this={listboxElement}
           id={listboxId}

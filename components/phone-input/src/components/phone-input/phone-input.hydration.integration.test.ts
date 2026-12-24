@@ -22,7 +22,7 @@ const props = {
   label: 'Phone',
   name: 'phone',
   value: '+442079460958',
-  countries: ['US', 'GB'],
+  countries: ['US' as const, 'GB' as const],
 };
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
 const html = await renderSvelteOnServer(
@@ -33,7 +33,11 @@ const html = await renderSvelteOnServer(
 /** Hydrates the server HTML in a form, after `enter` has used it as a person would. */
 async function hydrateEntered(enter: (form: HTMLFormElement) => void = () => {}) {
   const form = document.createElement('form');
-  const entries = () => [...new FormData(form)].map(([key, value]) => [key, String(value)]);
+  const entries = () =>
+    [...new FormData(form)].map(([key, value]) => [
+      key,
+      typeof value === 'string' ? value : value.name,
+    ]);
   let served: string[][] = [];
   const hydrated = hydrateServerHtml(PhoneInput, html, props, (container) => {
     form.append(container);

@@ -39,7 +39,11 @@ async function hydrateTyped(
 ) {
   const form = document.createElement('form');
   let served: [string, string][] = [];
-  const entries = () => [...new FormData(form)].map(([key, value]) => [key, String(value)]);
+  const entries = () =>
+    [...new FormData(form)].map(([key, value]) => [
+      key,
+      typeof value === 'string' ? value : value.name,
+    ]);
   const hydrated = hydrateServerHtml(Combobox, html, props, (container) => {
     form.append(container);
     document.body.append(form);

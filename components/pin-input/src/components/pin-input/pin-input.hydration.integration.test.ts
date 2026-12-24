@@ -26,7 +26,11 @@ const html = await renderSvelteOnServer(
 /** Hydrates the server HTML in a form, after typing `typed` into it. */
 async function hydrateTyped(typed: string | undefined, onValueChange = (_value: string) => {}) {
   const form = document.createElement('form');
-  const entries = () => [...new FormData(form)].map(([key, value]) => [key, String(value)]);
+  const entries = () =>
+    [...new FormData(form)].map(([key, value]) => [
+      key,
+      typeof value === 'string' ? value : value.name,
+    ]);
   let served: string[][] = [];
   const hydrated = hydrateServerHtml(PinInput, html, { ...props, onValueChange }, (container) => {
     form.append(container);

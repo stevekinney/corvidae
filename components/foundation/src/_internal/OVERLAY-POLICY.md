@@ -150,7 +150,7 @@ Overlays claiming this exception are listed here with a stated reason. Current e
 
 - **Command Menu** — has no enter motion today (`command-menu.css` and the shared `_floating-surface.css` apply no transition or animation to its panel), so destroying on close is symmetric. CIN-376 evaluated adding symmetric enter/exit motion here and chose to keep the exception instead — see MIGRATION-NOTES in the CIN-376 pull request for the reasoning.
 - **Dropdown Menu and Context Menu (compound panels)** — the modern `.cinder-dropdown-menu` panel has no enter transition or animation (only the legacy `.cinder-dropdown__menu` plays `cinder-dropdown-enter`), and Context Menu renders that same panel, so destroying on close is symmetric for both. Same CIN-376 disposition as Command Menu.
-- **MultiSelect** — a direct anchored-overlay consumer whose `{#if open}` panel has no enter motion (its transitions are on inner controls, not the panel). Same CIN-376 disposition as Command Menu.
+- **MultiSelect** — a direct anchored-overlay consumer whose panel has no enter motion (its transitions are on inner controls, not the panel). Same CIN-376 disposition as Command Menu. Where popovers are supported the panel now stays in the DOM, hidden, between openings (COR-3460); elsewhere it is destroyed on close.
 
 ### Modal vs. non-modal guarantees
 
@@ -182,7 +182,7 @@ Every overlay-shaped component in the repo today, and where it stands against th
 | Dropdown (legacy) | Non-modal | Conforms (split) — non-popover-API fallback branch via `AnchoredOverlayExitState`; native Popover-API branch via the platform-native `@starting-style`/`allow-discrete` equivalent (see below) |
 | Dropdown Menu | Non-modal | Destroy-on-close exception — modern `.cinder-dropdown-menu` panel has no enter motion; CIN-376 evaluated adding symmetric motion and kept the exception (see exception list) |
 | Context Menu | Non-modal | Destroy-on-close exception — renders the same motionless DropdownMenu panel; same CIN-376 disposition |
-| MultiSelect | Non-modal | Destroy-on-close exception — direct anchored-overlay consumer, panel has no enter motion; same CIN-376 disposition |
+| MultiSelect | Non-modal | No exit motion — direct anchored-overlay consumer, panel has no enter motion; same CIN-376 disposition |
 | Command Menu | Non-modal | Destroy-on-close exception — no enter motion; same CIN-376 disposition |
 | Backdrop | Primitive (scrim) | Conforms — symmetric via Svelte `transition:fade` outro with reduced-motion-collapsed duration |
 

@@ -1064,6 +1064,7 @@
         {/if}
       </button>
     {:else}
+      <!-- svelte-ignore a11y_no_redundant_roles (the role is implicit only until mount removes `list`) -->
       <input
         bind:this={inputElement}
         {id}

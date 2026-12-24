@@ -39,11 +39,16 @@ const toolsProps = {
 const tagProps = { id: 'tags', name: 'tag', value: ['svelte'], 'aria-label': 'Topics' };
 
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
-const [toolsHtml, tagHtml] = await Promise.all([
+const generatedIdProps = { name: 'tag', 'aria-label': 'Topics' };
+const [toolsHtml, tagHtml, generatedIdHtml] = await Promise.all([
   renderSvelteOnServer(source('multi-select/src/components/multi-select/multi-select.svelte'), {
     ...toolsProps,
   }),
   renderSvelteOnServer(source('tag-input/src/components/tag-input/tag-input.svelte'), tagProps),
+  renderSvelteOnServer(
+    source('tag-input/src/components/tag-input/tag-input.svelte'),
+    generatedIdProps,
+  ),
 ]);
 
 let cleanups: (() => Promise<void>)[] = [];
@@ -76,7 +81,10 @@ async function hydrateInForm<Props extends Record<string, unknown>>(
 }
 
 function entries(form: HTMLFormElement): [string, string][] {
-  return [...new FormData(form)].map(([key, value]) => [key, String(value)]);
+  return [...new FormData(form)].map(([key, value]) => [
+    key,
+    typeof value === 'string' ? value : value.name,
+  ]);
 }
 
 function input(form: HTMLFormElement, selector: string): HTMLInputElement {
@@ -132,6 +140,13 @@ describe('TagInput hydration', () => {
     ]);
     expect(entries(form)).toEqual(served);
     expect(input(form, '.cinder-tag-input__input').value).toBe('');
+  });
+
+  test('keeps a typed draft when the field has no id of its own', async () => {
+    const { form } = await hydrateInForm(TagInput, generatedIdHtml, generatedIdProps, (served) => {
+      input(served, '.cinder-tag-input__input').value = 'bun';
+    });
+    expect(entries(form)).toEqual([['tag', 'bun']]);
   });
 
   test('sends an empty entry for an untouched draft only until it mounts', async () => {

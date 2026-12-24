@@ -45,7 +45,7 @@ A disabled field sends nothing. A country and number entered before hydration ar
 | `label` | `string` | no | — | Visible group label rendered above the controls. |
 | `labelVisible` | `boolean` | no | `true` | Whether the `label` is visibly rendered. Set `false` to visually hide it while keeping it programmatically associated. |
 | `locale` | `string` | no | — | BCP-47 locale used to resolve `Intl.DisplayNames`. Defaults to the nearest LocaleProvider locale, then `navigator.language` after mount and `'en-US'` during SSR. |
-| `name` | `string` | no | — | Form-control name applied to the hidden `<input>` that submits with the form. |
+| `name` | `string` | no | — | Form-control name. Submits `name.country` and `name.national`, and the E.164 value as `name` once mounted. |
 | `required` | `boolean` | no | — | Mark the group as required for assistive technology. |
 | `value` | `string` | no | — | Bindable E.164 value. Defaults to an empty string. |
 | `onValueChange` | `(opaque)` | no | — | Fires only for user-initiated committed value changes (editing the national number, switching the country). Never fires for external value or country synchronization. The detail object carries the E.164 string on `detail.value`. Not expressible in JSON Schema; see the component types for the signature. |
