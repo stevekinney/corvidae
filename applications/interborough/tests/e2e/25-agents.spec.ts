@@ -72,11 +72,9 @@ test.describe('the list of agents', () => {
     await expect(row(page, TEXT_ECHO_AGENT_NAME).getByTestId('agent-last-chat')).toHaveText(
       /^\d{1,2}:\d{2}\s[AP]M$/,
     );
-    // An agent nobody has chatted with says so, and has no activity to date.
+    // An agent nobody has chatted with says so once, and has no activity to date.
     await expect(chatCount(page, 'demo:internal')).toHaveText('No chats yet');
-    await expect(row(page, 'demo:internal').getByTestId('agent-last-chat')).toHaveText(
-      'No activity yet',
-    );
+    await expect(row(page, 'demo:internal').getByTestId('agent-last-chat')).toHaveCount(0);
   });
 
   test('opens an agent’s memory from its row', async ({ page }) => {
@@ -116,9 +114,8 @@ test.describe('one agent', () => {
     await expect(frame.getByRole('heading', { level: 1 })).toHaveText('Echo text');
     // The name is the heading and appears nowhere else in the header: no subtitle repeats it.
     await expect(header.getByText('Echo text', { exact: true })).toHaveCount(1);
-    const identifier = header.getByTestId('agent-identifier');
-    await expect(identifier).toBeVisible();
-    await expect(identifier).toHaveText(TEXT_ECHO_AGENT_NAME);
+    // Nor does an identifier that only spells the name out.
+    await expect(header.getByTestId('agent-identifier')).toHaveCount(0);
     await expect(frame).not.toContainText('Scripted');
     await expect(frame).not.toContainText('Model');
     await expect(frame).not.toContainText('Defined in');

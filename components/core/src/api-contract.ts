@@ -607,6 +607,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       onLoadingCancel: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       backLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Back') },
       backVisible: { optional: true, type_kind: 'TSBooleanKeyword', default: B(true) },
+      compactActions: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       detailLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Details') },
       emptyTitle: { optional: true, type_kind: 'TSStringKeyword', default: L('Nothing selected') },
       emptyDescription: {

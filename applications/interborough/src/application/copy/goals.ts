@@ -107,16 +107,16 @@ export const GOALS_COPY = {
     },
     /** Line two of an attempt's row, after the agent's name. */
     line: {
-      took: (duration: string): string => `took ${duration}`,
+      took: (duration: string): string => `Took ${duration}`,
       /** While the result is checked, "took" covers the agent's part of the attempt. */
       agentTook: (duration: string): string => `Agent took ${duration}`,
       agentStopped: (why: string): string => `Agent stopped: ${why}`,
       canceledAt: (clock: string, duration: string): string =>
-        `canceled at ${clock} after ${duration}`,
-      canceled: 'canceled',
+        `Canceled at ${clock} after ${duration}`,
+      canceled: 'Canceled',
       /** Why the check was not met, in the validator's own words (rows 67i, 67l, 67r, 67v, 67x). */
       checkSaid: (why: string): string => `the check said: ${why}`,
-      runningFor: (duration: string): string => `running for ${duration}`,
+      runningFor: (duration: string): string => `Running for ${duration}`,
       waitingApproval: (tool: string): string => `${tool} is waiting for your approval`,
       waitingQuestion: 'A question is waiting for your answer',
       /** What an approval is for before its review has been read. */
@@ -214,16 +214,16 @@ export const GOALS_COPY = {
       >,
       evidenceTerm: 'Evidence',
       detailTerm: 'Detail',
-      /** A verdict written before the Bureau kept what judged it names only the validator. */
-      validatorOnly: (validator: { readonly name: string; readonly version: string }): string =>
-        `${validator.name}, version ${validator.version}`,
+      /** A verdict written before the Bureau kept what judged it says only the check's version. */
+      validatorOnly: (validator: { readonly version: string }): string =>
+        `Version ${validator.version}`,
       /**
-       * "contains-phrase, version 1, built in" or "demo:accepts-any-answer, version 1, from the
-       * Demo plugin": the validator by its exact name and version, and where it comes from. The
-       * release of what ships it is not said (a tooltip may carry it).
+       * "Version 1, built in" or "Version 1, from the Demo plugin": the check's version, and where it
+       * comes from. The check itself is named in words on the line above, never by its identifier.
+       * The release of what ships it is not said (a tooltip may carry it).
        */
       judgedBy: (
-        validator: { readonly name: string; readonly version: string },
+        validator: { readonly version: string },
         source: {
           readonly kind: 'bureau' | 'plugin' | 'bungalow';
           readonly name: string;
@@ -232,10 +232,10 @@ export const GOALS_COPY = {
         pluginTitle: string,
       ): string =>
         source.kind === 'bungalow'
-          ? `${validator.name}, version ${validator.version}, from your own validator file`
+          ? `Version ${validator.version}, from your own validator file`
           : source.kind === 'bureau'
-            ? `${validator.name}, version ${validator.version}, built in`
-            : `${validator.name}, version ${validator.version}, from the ${pluginTitle} plugin`,
+            ? `Version ${validator.version}, built in`
+            : `Version ${validator.version}, from the ${pluginTitle} plugin`,
       /** The verdict of a goal the viewer does not own and holds no content scope for. */
       privateTitle: 'This verdict is private',
       private: 'Only the goal’s owner, or someone allowed to read goal content, can see it.',

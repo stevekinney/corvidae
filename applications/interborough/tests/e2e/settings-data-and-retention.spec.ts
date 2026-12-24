@@ -53,7 +53,8 @@ test.describe('Settings › Data and retention', () => {
     // Audit records are deleted after 90 days; the other three are kept for ever.
     const audit = row(page, 'retention.audit');
     await expect(audit).toContainText('Audit records');
-    await expect(audit).toContainText('retention.audit');
+    // The stored key is the page's own business, never a word on the row.
+    await expect(audit).not.toContainText('retention.audit');
     await expect(audit.getByRole('radio', { name: 'Delete after' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -85,7 +86,7 @@ test.describe('Settings › Data and retention', () => {
     }
 
     // Retention holds its four rows. The windows the board draws no row for follow in a section of
-    // their own, read the same way: one label style, a name with the raw key beside it.
+    // their own, read the same way: one label style, and never the raw key.
     await expect(page.locator('main h2')).toHaveText([
       'Retention',
       'Other retention',
@@ -101,7 +102,7 @@ test.describe('Settings › Data and retention', () => {
       'retention.notifications',
       'retention.hookDeliveries',
     ]) {
-      await expect(row(page, key).locator('.cinder-setting-row__identifier')).toHaveText(key);
+      await expect(row(page, key)).not.toContainText(key);
       // Receipts offers no Keep forever, so it draws its days alone and not a one-segment control.
       await (key === 'retention.receipts'
         ? expect(row(page, key).getByRole('spinbutton')).toBeVisible()
