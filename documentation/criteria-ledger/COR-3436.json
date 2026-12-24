@@ -1,0 +1,69 @@
+{
+  "issue": "COR-3436",
+  "branch": "steve/cor-3436-sessions",
+  "checkedAt": "9779bea75514cc6b7764d90e615d0b91f7acb3cc",
+  "briefVersion": "0a4f2db4e1f9",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "Declared in src/sessions.ts; not implemented"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Contract and cases written; not implemented"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Contract and cases written; not implemented"
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "Contract and cases written; not implemented"
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "Contract and cases written; not implemented"
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Store and object interfaces declared; not implemented"
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "Contract and cases written; not implemented"
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "evidence": "IssuerSession declared; not implemented"
+    },
+    {
+      "id": "AC9",
+      "status": "not-met",
+      "evidence": "Approval states described in session-concurrency.md; issuer unchanged"
+    },
+    {
+      "id": "AC10",
+      "status": "not-met",
+      "evidence": "Declared and cases written; not implemented"
+    },
+    {
+      "id": "AC11",
+      "status": "not-met",
+      "evidence": "Contract and cases written; not implemented"
+    },
+    {
+      "id": "AC12",
+      "status": "not-met",
+      "evidence": "README section written; release:check not added"
+    }
+  ]
+}
