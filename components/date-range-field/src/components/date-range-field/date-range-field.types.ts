@@ -77,6 +77,14 @@ export type DateRangeFieldProps = Omit<
   error?: string;
   /** Disables the entire field including presets and date inputs. */
   disabled?: boolean;
+  /**
+   * Submits the two visible texts as `name.start` and `name.end` in a native form, including server
+   * HTML that never hydrates. Each text is the value, or what the person typed when that is not a
+   * date, so validate it on the server.
+   */
+  name?: string;
+  /** Marks both inputs required, so the browser blocks an empty submission. */
+  required?: boolean;
   /** Return true to disable a specific day in the calendar. */
   disabledDate?: (value: string) => boolean;
   /** Additional CSS classes applied to the root element. */

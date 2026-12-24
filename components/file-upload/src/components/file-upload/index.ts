@@ -8,6 +8,7 @@ export type {
   FileUploadRejectionReason,
   FileUploadStatus,
   FileUploadVariant,
+  FileWithPath,
   RejectedFile,
 } from './file-upload.types.ts';
 export { FileUpload };
