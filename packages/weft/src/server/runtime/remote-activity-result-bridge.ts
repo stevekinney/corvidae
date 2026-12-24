@@ -124,12 +124,11 @@ export async function tellParkedWorkflow(
       await engine.failAsyncActivity(operationId, new Failure(outcome.error));
     }
   } catch (error) {
-    // `AsyncActivityTokenNotFoundError` (or any other rejection) means the
-    // token was consumed between the check above and this call — a
-    // legitimate race with a concurrent delivery of the SAME already-durable
-    // result, not a lost outcome. Log and continue; the ledger's own
-    // idempotent-resubmission handling already proved this result durable,
-    // and the co-committed resolution record (above) already carries it.
+    // `AsyncActivityTokenNotFoundError` means the token was consumed between the
+    // check above and this call: a concurrent delivery of the same result won.
+    // Any other rejection, such as the engine's acknowledgement write throwing,
+    // leaves the live workflow parked (COR-3581). The outcome is still durable
+    // in the co-committed resolution record (above), so recovery delivers it.
     console.error(
       `[weft] Remote activity result bridge could not deliver operation "${operationId}" to its parked workflow:`,
       error,

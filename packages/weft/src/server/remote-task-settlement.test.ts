@@ -77,7 +77,7 @@ async function createHost(
     if (delivery === 'live') await fail(token, error);
   });
 
-  const server = serve({ host: bunServerHost, engine, port: 0, visibilityPollIntervalMs: 20 });
+  const server = serve({ host: answeringHost, engine, port: 0, visibilityPollIntervalMs: 20 });
   cleanups.push(() => server[Symbol.asyncDispose]());
   const base = `http://localhost:${String(server.port)}`;
   const sessions = `${base}/api/v1/worker-sessions`;
@@ -172,6 +172,10 @@ async function createHost(
     },
   };
 }
+
+/** Answers 500 when a handler throws. Without this, Bun's own handler fails the test. */
+const answeringHost: typeof bunServerHost = (options) =>
+  bunServerHost({ ...options, error: () => new Response(null, { status: 500 }) } as typeof options);
 
 type Host = Awaited<ReturnType<typeof createHost>>;
 
@@ -449,6 +453,38 @@ describe.each(['live', 'recovered'] as const)(
     });
   },
 );
+
+describe.each(['loses', 'throws'] as const)('a long-poll claim whose write %s', (failure) => {
+  it.each(['fresh', 'lapsed'] as const)('offers the %s task again, to one worker', async (age) => {
+    const host = await createHost(5, 'live');
+    await host.reaches('queued');
+    if (age === 'lapsed') {
+      await host.claim();
+      host.advance(61_000);
+      await host.reaches('queued');
+    }
+
+    const write = host.storage.conditionalBatch.bind(host.storage);
+    let failed = false;
+    spyOn(host.storage, 'conditionalBatch').mockImplementation(async (conditions, operations) => {
+      if (failed || !writesState(operations, 'leased')) return write(conditions, operations);
+      failed = true;
+      if (failure === 'throws') throw new Error('connection reset');
+      return false;
+    });
+    const unlucky = await host.register();
+    await waitForCondition(async () => (await unlucky.poll()) === null && failed, {
+      label: 'the failed claim',
+    });
+
+    const next = await host.register();
+    await next.take();
+    const another = await host.register();
+    expect(await another.poll()).toBeNull();
+    const record = await host.record();
+    expect(record?.state).toBe('leased');
+  });
+});
 
 describe.each(['live', 'recovered'] as const)('a remote task ending, told %s', (delivery) => {
   it.each(endings)('$name', async ({ end, hears, attempts }) => {
