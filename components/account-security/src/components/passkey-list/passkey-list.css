@@ -1,0 +1,110 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* ========================================
+ * PASSKEY LIST
+ * ======================================== */
+
+  .cinder-passkey-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+  }
+
+  .cinder-passkey-list__status {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  /* The remove control sits at the end of the row's first line, outside the flow, so the
+     confirmation it opens has the row's whole width below the text. */
+  .cinder-passkey-list__row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+    padding-block: var(--cinder-space-3);
+  }
+
+  .cinder-passkey-list__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+    min-inline-size: 0;
+    min-block-size: var(--cinder-touch-target-min);
+    padding-inline-end: calc(var(--cinder-touch-target-min) + var(--cinder-space-2));
+  }
+
+  .cinder-passkey-list__name {
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-passkey-list__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--cinder-space-3);
+    row-gap: var(--cinder-space-1);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-passkey-list__row .cinder-passkey-list__remove {
+    position: absolute;
+    inset-block-start: var(--cinder-space-3);
+    inset-inline: 0;
+    margin-inline-start: auto;
+    inline-size: var(--cinder-touch-target-min);
+    min-inline-size: var(--cinder-touch-target-min);
+    min-block-size: var(--cinder-touch-target-min);
+  }
+
+  .cinder-passkey-list__confirm > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .cinder-passkey-list__confirm > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .cinder-passkey-list__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-passkey-list__remaining-label,
+  .cinder-passkey-list__reason {
+    margin: 0;
+  }
+
+  .cinder-passkey-list__reason {
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-passkey-list__remaining {
+    margin: 0;
+    padding-inline-start: var(--cinder-space-5);
+    list-style: disc;
+  }
+
+  .cinder-passkey-list__actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  @container (max-width: 479.98px) {
+    .cinder-passkey-list__actions .cinder-passkey-list__add {
+      flex: 1;
+    }
+  }
+}

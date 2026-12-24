@@ -1,0 +1,129 @@
+/// <reference lib="dom" />
+/**
+ * COR-3536: every state of SignInForm, PasskeyList and SessionList at 320, 768 and 1280 pixels in
+ * light and dark. Each state is captured, nothing overflows sideways or is clipped, and axe
+ * reports no violation.
+ */
+
+import { runAxe } from '@lostgradient/testing';
+import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
+import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
+import { expect, test, type Page } from '@playwright/test';
+
+const WIDTHS = [320, 768, 1280] as const;
+const VIEWPORTS = { 320: 'mobile', 768: 'tablet', 1280: 'desktop' } as const;
+const THEMES = ['light', 'dark'] as const;
+
+/**
+ * Presses a state's button and leaves its form being sent: the post is answered with no content,
+ * so the browser stays on the page. Raw mouse input, which does not wait for a navigation.
+ */
+async function pressAndKeepPending(
+  page: Page,
+  state: string,
+  name: string,
+  path: string,
+): Promise<void> {
+  const button = page.locator(`[data-state="${state}"]`).getByRole('button', { name });
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (box === null) throw new Error(`${name} is not drawn`);
+  await Promise.all([
+    page.waitForResponse(new URL(path, FIXTURE_ORIGIN).href),
+    page.mouse.click(box.x + box.width / 2, box.y + box.height / 2),
+  ]);
+  await expect(button).toHaveAttribute('aria-busy', 'true');
+}
+
+/**
+ * The page's sideways overflow, and every visible block of text wider than its box. Text for
+ * assistive technology only is clipped on purpose.
+ */
+function overflowing(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) found.push('the page scrolls sideways');
+    for (const element of document.querySelectorAll<HTMLElement>('[data-state] *')) {
+      if (element.closest('.cinder-sr-only, svg') || !element.checkVisibility()) continue;
+      const text = [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== '',
+      );
+      // An inline box has no width of its own to overflow.
+      if (!text || element.clientWidth === 0) continue;
+      const box = element.getBoundingClientRect();
+      const name = `${element.closest('[data-state]')?.getAttribute('data-state')}: ${element.tagName}.${element.className}`;
+      if (element.scrollWidth > element.clientWidth) found.push(`${name} overflows`);
+      if (box.right > root.clientWidth + 0.5) found.push(`${name} leaves the viewport`);
+    }
+    return found;
+  });
+}
+
+for (const theme of THEMES) {
+  for (const width of WIDTHS) {
+    test(`account states at ${width} in ${theme} (AC15, AC16)`, async ({ page }) => {
+      await page.goto(fixtureRoute('account-states'), { waitUntil: 'load' });
+      await page.evaluate((name) => {
+        const root = document.documentElement;
+        root.dataset['theme'] = name;
+        root.dataset['cinderTheme'] = name;
+        root.style.colorScheme = name;
+      }, theme);
+      await resizeAndSettle(page, { width, height: 900 });
+
+      for (const path of ['/auth/email', '/auth/email/verify']) {
+        await page.route(new URL(path, FIXTURE_ORIGIN).href, (route) =>
+          route.fulfill({ status: 204 }),
+        );
+      }
+      const busy = page.locator('[data-state="sign-in-form-busy"]');
+      await busy.getByRole('textbox', { name: /Email address/ }).fill('ada@example.com');
+      await pressAndKeepPending(page, 'sign-in-form-busy', 'Email me a code', '/auth/email');
+      await page
+        .locator('[data-state="sign-in-form-busy-code"]')
+        .locator('input[name="code"]')
+        .fill('12345678');
+      await pressAndKeepPending(
+        page,
+        'sign-in-form-busy-code',
+        'Confirm it’s you',
+        '/auth/email/verify',
+      );
+      await page.locator('[data-state="passkey-list-confirm-open"] summary').first().click();
+      // A code step takes focus as it mounts; no capture is of a focused field.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+      expect(await overflowing(page)).toEqual([]);
+
+      const states = await page
+        .locator('[data-state]')
+        .evaluateAll((regions) => regions.map((region) => region.getAttribute('data-state')!));
+      for (const state of states) {
+        const region = page.locator(`[data-state="${state}"]`);
+        await expect(region).toBeVisible();
+        const box = await region.boundingBox();
+        await resizeAndSettle(page, {
+          width,
+          height: Math.max(900, Math.ceil(box?.height ?? 0) + 100),
+        });
+        // No button is captured in its hover colour.
+        await page.mouse.move(0, 0);
+        await region.screenshot({
+          path: reviewPicturePath('account-states', `${state}-${width}-${theme}`),
+        });
+      }
+
+      await resizeAndSettle(page, { width, height: 900 });
+      const buckets = await runAxe(page, {
+        slug: 'account-states',
+        theme,
+        viewport: VIEWPORTS[width],
+        fixture: 'assertion',
+      });
+      expect(Object.values(buckets).flat()).toEqual([]);
+    });
+  }
+}

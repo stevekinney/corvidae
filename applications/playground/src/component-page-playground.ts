@@ -474,6 +474,60 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
       { id: 'office', title: 'Office', value: '100 Market Street, Springfield' },
     ],
   },
+  // The generic placeholders draw no method, passkey or session at all.
+  'sign-in-form': {
+    methods: [
+      {
+        kind: 'email',
+        startAction: '#email',
+        verifyAction: '#verify',
+        restartAction: '#restart',
+      },
+      { kind: 'passkey', optionsAction: '#options', verifyAction: '#passkey' },
+      { kind: 'oauth', name: 'github', label: 'GitHub', href: '#github' },
+      { kind: 'recovery', action: '#recovery' },
+    ],
+    attempt: { purpose: 'sign-in', step: 'start' },
+  },
+  'passkey-list': {
+    passkeys: [
+      {
+        id: 'laptop',
+        name: 'Work laptop',
+        synced: true,
+        authenticatorId: 'authenticator',
+        createdAt: '2026-01-05T17:00:00Z',
+        lastUsedAt: '2026-03-02T17:00:00Z',
+      },
+    ],
+    waysIn: [
+      { kind: 'passkey', id: 'laptop', label: 'Work laptop' },
+      { kind: 'email', id: 'address', label: 'ada@example.com' },
+    ],
+    removeAction: '#remove',
+  },
+  'session-list': {
+    sessions: [
+      {
+        id: 'here',
+        method: 'passkey',
+        label: 'Firefox on Linux',
+        place: 'Denver',
+        lastActiveAt: '2026-03-02T17:00:00Z',
+        current: true,
+      },
+      {
+        id: 'phone',
+        method: 'oauth',
+        provider: 'https://github.com',
+        providerLabel: 'GitHub',
+        label: 'Safari on iPhone',
+        lastActiveAt: '2026-02-27T09:30:00Z',
+        current: false,
+      },
+    ],
+    endAction: '#end',
+  },
   'pricing-comparison': {
     tiers: [
       { id: 'starter', name: 'Starter', price: '$0', period: '/month' },

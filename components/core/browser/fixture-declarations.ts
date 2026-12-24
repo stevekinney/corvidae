@@ -3,6 +3,8 @@
  * serves and this one owns (COR-2092).
  */
 export const appFixtureDeclarations = {
+  'account-forms': ['assertion'],
+  'account-states': ['assertion'],
   'all-css': ['assertion'],
   'app-bar': ['assertion'],
   'app-bar-title-wrap': ['assertion'],

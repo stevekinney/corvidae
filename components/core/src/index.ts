@@ -1124,6 +1124,14 @@ export type {
   ParameterFieldProps,
 } from '@lostgradient/parameter-field/components/parameter-field/index.ts';
 
+export { default as PasskeyList } from '@lostgradient/account-security/components/passkey-list/index.ts';
+export type {
+  PasskeyListProps,
+  PasskeyListSchemaProps,
+  PasskeySummary,
+  WayIn,
+} from '@lostgradient/account-security/components/passkey-list/index.ts';
+
 export { default as Progress } from '@lostgradient/progress/components/progress/index.ts';
 export type {
   ProgressProps,
@@ -1320,6 +1328,13 @@ export type {
   SelectionPopoverProps,
 } from '@lostgradient/selection-popover/components/selection-popover/index.ts';
 
+export { default as SessionList } from '@lostgradient/account-security/components/session-list/index.ts';
+export type {
+  SessionListProps,
+  SessionListSchemaProps,
+  SessionSummary,
+} from '@lostgradient/account-security/components/session-list/index.ts';
+
 export { default as SettingRow } from '@lostgradient/setting-row/components/setting-row/index.ts';
 export type {
   SettingRowProps,
@@ -1353,6 +1368,21 @@ export {
   default as Sidebar,
 } from '@lostgradient/side-navigation/components/sidebar/index.ts';
 export type { SidebarProps } from '@lostgradient/side-navigation/components/sidebar/index.ts';
+
+export { default as SignInForm } from '@lostgradient/sign-in-form/components/sign-in-form/index.ts';
+export type {
+  EmailSignInMethod,
+  OAuthSignInMethod,
+  PasskeyRequest,
+  PasskeySignInMethod,
+  RecoverySignInMethod,
+  SignInAttempt,
+  SignInError,
+  SignInFormProps,
+  SignInFormSchemaProps,
+  SignInMethod,
+  SignInPurpose,
+} from '@lostgradient/sign-in-form/components/sign-in-form/index.ts';
 
 export {
   default as SortableList,
