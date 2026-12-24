@@ -60,5 +60,9 @@ export function canonicalAssetUrl(
     if (file === "_assets" || file.startsWith("_assets/"))
       throw new Error("Static files collide with the _assets namespace");
   } else throw new Error(`asset has no public file mapping: ${asset.file}`);
-  return publicAssetUrl(normalizeBasePath(basePath), file);
+  // A static host reads its header rules from the root of what it serves, whatever the base path.
+  return publicAssetUrl(
+    file === "_headers" ? "" : normalizeBasePath(basePath),
+    file,
+  );
 }

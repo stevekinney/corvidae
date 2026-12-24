@@ -1,3 +1,8 @@
+import {
+  LIVE_FEED_RELOAD_EVENT,
+  SubscriptionCaughtUp,
+  SubscriptionReload,
+} from '../client/live-feed-wire.ts';
 import { faultWireAdvice } from '../fault-remediation.ts';
 import { extractFaultDataPayload } from '../fault-to-json-rpc.ts';
 import { wireSafeFault } from '../fault-wire-safety.ts';
@@ -29,7 +34,7 @@ type ServerSentEventEnvelope = {
 };
 
 type EventEnvelopeSSEStreamOptions<TEnvelope extends ServerSentEventEnvelope> = {
-  readonly iterable: AsyncIterable<TEnvelope>;
+  readonly iterable: AsyncIterable<TEnvelope | SubscriptionReload | SubscriptionCaughtUp>;
   readonly close: () => Promise<void>;
   readonly ready?: Promise<void>;
   readonly heartbeat?: ServerSentEventHeartbeatOptions;
@@ -259,6 +264,26 @@ export function createEventEnvelopeSSEStream<TEnvelope extends ServerSentEventEn
       void (async () => {
         try {
           for await (const envelope of options.iterable) {
+            if (envelope instanceof SubscriptionReload) {
+              enqueue({
+                id: envelope.cursor,
+                event: LIVE_FEED_RELOAD_EVENT,
+                data: JSON.stringify({ cursor: envelope.cursor }),
+              });
+              continue;
+            }
+            if (envelope instanceof SubscriptionCaughtUp) {
+              enqueue({
+                id: envelope.cursor,
+                event: 'ping',
+                data: JSON.stringify({
+                  emittedAtMs: heartbeat.now(),
+                  replayComplete: true,
+                  cursor: envelope.cursor,
+                }),
+              });
+              continue;
+            }
             enqueue({
               id: envelope.cursor,
               event: envelope.kind,

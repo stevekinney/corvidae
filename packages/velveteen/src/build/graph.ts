@@ -21,10 +21,12 @@ import {
   type Role,
   type Target,
 } from "./entries.ts";
+import { addServiceWorker } from "./service-worker.ts";
 import {
   normalizeBasePath,
   productionFilePath,
   publicAssetUrl,
+  canonicalAssetUrl,
 } from "./paths.ts";
 import type {
   BrowserNode,
@@ -86,12 +88,13 @@ async function copyStatic(
           sha256: createHash("sha256").update(bytes).digest("hex"),
         };
         outputs.push(output);
-        assets.push({
+        const asset = {
           ...output,
-          url: publicAssetUrl(base, file),
+          url: "",
           contentType: Bun.file(destination).type || "application/octet-stream",
           immutable: false,
-        });
+        };
+        assets.push({ ...asset, url: canonicalAssetUrl(base, asset) });
       }
     }
   };
@@ -399,11 +402,22 @@ export async function buildProductionGraph(
   if (!browserRegistryOutput || !serverRegistryOutput)
     throw new Error("Production registries were not emitted");
   const staticFiles = await copyStatic(
-      options.staticDirectory,
-      staging,
+    options.staticDirectory,
+    staging,
+    basePath,
+  );
+  Object.assign(
+    browserBuild.metafile!.inputs,
+    await addServiceWorker(staticFiles, {
+      projectDirectory: options.projectDirectory,
+      stagingDirectory: staging,
       basePath,
-    ),
-    browserOutputs = await buildOutputs(browserBuild, staging, "browser"),
+      mode: options.mode,
+      browserPlugins: options.browserPlugins,
+      browserConditions: options.browserConditions,
+    }),
+  );
+  const browserOutputs = await buildOutputs(browserBuild, staging, "browser"),
     serverOutputs = await buildOutputs(serverBuild, staging, "server");
   for (const extra of [shared?.build, deferred]) {
     if (!extra) continue;

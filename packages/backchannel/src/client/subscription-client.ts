@@ -2,10 +2,13 @@ import type { CatalogCallOptions } from './catalog-client.ts';
 
 /**
  * One thing a subscription yields: an `event`, typed by the operation's `eventSchema`, with the
- * `id` to resume after it, or the single `replay-complete` marker that says every event recorded
- * before the subscription opened has been delivered and what follows is live.
+ * `id` to resume after it; the single `replay-complete` marker that says every event recorded
+ * before the subscription opened has been delivered and what follows is live; or a `reload`,
+ * which says the events after your cursor can no longer all be delivered. On `reload`, read the
+ * current state again. Its `id` is the cursor the subscription continues from, and it replaces
+ * the one you were holding even when it is lower.
  *
- * Narrow on `type`. Keep the `id` of the last event you handled and pass it back as
+ * Narrow on `type`. Keep the `id` of the last event or reload you handled and pass it back as
  * `lastEventId` to resume.
  *
  * @example
@@ -16,6 +19,8 @@ import type { CatalogCallOptions } from './catalog-client.ts';
  *
  * if (message.type === 'event') {
  *   console.log(message.id, message.data.kind);
+ * } else if (message.type === 'reload') {
+ *   console.log('read the state again, then follow from', message.id);
  * } else {
  *   console.log('caught up');
  * }
@@ -23,7 +28,8 @@ import type { CatalogCallOptions } from './catalog-client.ts';
  */
 export type SubscriptionMessage<Event> =
   | { readonly type: 'event'; readonly id: string; readonly data: Event }
-  | { readonly type: 'replay-complete' };
+  | { readonly type: 'replay-complete'; readonly cursor?: string }
+  | { readonly type: 'reload'; readonly id: string };
 
 /**
  * What one subscription call can carry beyond its input: the abort `signal` that ends it, the
