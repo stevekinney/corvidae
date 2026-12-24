@@ -61,6 +61,30 @@ for (const javaScriptEnabled of [false, true]) {
   });
 }
 
+test('the summary draws a chevron that mirrors right to left', async ({ page }) => {
+  await openServerRenderedPage(page, rendered, { path: PATH });
+  const summary = (name: string) =>
+    page.getByRole('navigation', { name }).locator('details > summary');
+  const chevron = (name: string) =>
+    summary(name).evaluate((element) => {
+      const style = getComputedStyle(element, '::before');
+      // The rotation in degrees, read back from the computed matrix.
+      const [cosine = 1, sine = 0] = style.transform.slice('matrix('.length).split(',').map(Number);
+      return {
+        marker: getComputedStyle(element).display === 'list-item',
+        drawn: style.borderRightStyle,
+        degrees: Math.round((Math.atan2(sine, cosine) * 180) / Math.PI),
+      };
+    });
+
+  const drawn = { marker: false, drawn: 'solid' };
+  expect(await chevron('Closed contents')).toEqual({ ...drawn, degrees: -45 });
+  expect(await chevron('Open contents')).toEqual({ ...drawn, degrees: 45 });
+  await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+  expect(await chevron('Closed contents')).toEqual({ ...drawn, degrees: 135 });
+  expect(await chevron('Open contents')).toEqual({ ...drawn, degrees: 45 });
+});
+
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [320, 1280]) {
     test(`unhydrated contents in ${theme} at ${width}px`, async ({ page }, testInfo) => {

@@ -9,10 +9,43 @@
   }
 
   .cinder-table-of-contents__summary {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
     padding: var(--cinder-space-2) var(--cinder-space-3);
+    list-style: none;
     color: var(--cinder-table-of-contents-link-active-color);
     font-weight: var(--cinder-font-medium);
     cursor: pointer;
+  }
+
+  .cinder-table-of-contents__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The chevron of Cinder's disclosures, drawn from two borders so it needs no script and takes the
+     system colour in forced colours. It points to the inline end when closed and down when open. */
+  .cinder-table-of-contents__summary::before {
+    content: '';
+    flex: none;
+    box-sizing: border-box;
+    inline-size: var(--cinder-space-2);
+    block-size: var(--cinder-space-2);
+    margin-inline: var(--cinder-space-1);
+    border-right: 1.5px solid var(--cinder-text-muted);
+    border-bottom: 1.5px solid var(--cinder-text-muted);
+    transform: rotate(-45deg);
+  }
+
+  .cinder-table-of-contents__disclosure:not([open])
+    > .cinder-table-of-contents__summary:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
+    transform: rotate(135deg);
+  }
+
+  .cinder-table-of-contents__disclosure[open] > .cinder-table-of-contents__summary::before {
+    transform: rotate(45deg);
   }
 
   .cinder-table-of-contents__summary:hover {
