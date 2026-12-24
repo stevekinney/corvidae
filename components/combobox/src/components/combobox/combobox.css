@@ -266,8 +266,14 @@
      same height, without the regular Popover's extra space below the text. */
   .cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked'] .cinder-popover__sheet-title {
     min-block-size: var(--_cinder-popover-close-size);
-    padding-inline-start: var(--cinder-space-1);
+    padding-inline-start: var(--cinder-space-2);
     padding-block-end: 0;
+  }
+
+  /* The title, the search box and the rows' words start at one edge. */
+  .cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked']
+    :is(.cinder-combobox__search-label, .cinder-combobox__search) {
+    padding-inline: var(--cinder-space-2);
   }
 
   .cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked'] .cinder-combobox__content {

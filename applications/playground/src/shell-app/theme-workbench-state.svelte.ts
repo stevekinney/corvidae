@@ -13,6 +13,7 @@
  */
 
 import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
+import type { Snippet } from 'svelte';
 import {
   catalogueRowByPath,
   groupStartPath,
@@ -61,6 +62,15 @@ export class ThemeWorkbenchState {
    * edit, so only revisions after it are reported as changes.
    */
   openedRevision = $state<number | null>(null);
+  /**
+   * The last revision that is no edit to a token (a preview put back, another theme, a
+   * whole-theme reset or undo), so the frame outlines nothing for it.
+   */
+  restoredRevision: number | null = null;
+  /** The height of the preview's controls, which scroll away on a phone before the strip pins. */
+  previewBarHeight = $state(0);
+  /** How tall the frame's page is, so an expanded preview is no taller than what it shows. */
+  previewContentHeight = $state<number | null>(null);
   /** The latest revision requested of the preview; it only ever grows. */
   revision = $state(0);
   /** The committed variable map the preview renders. */
@@ -69,16 +79,10 @@ export class ThemeWorkbenchState {
   checksOpen = $state(false);
   /** Whether the editor sheet is open; only the phone layout shows the editor in a sheet. */
   editorSheetOpen = $state(false);
-  /**
-   * The height the phone's editor sheet rests at. It opens at half the screen so the preview
-   * strip above it stays in view, and folds to its title bar when the preview is brought forward.
-   */
-  editorSheetDetent = $state<'peek' | 'medium' | 'large'>('medium');
-  /**
-   * Whether the sheet takes keyboard focus as it opens: yes when a button opened it to edit
-   * (Edit the brand color), no when a token row did, so browsing the list carries on.
-   */
-  editorSheetTakesFocus = $state(false);
+  /** The open editor's Apply row, which the phone's sheet draws as its footer. */
+  sheetActions = $state.raw<Snippet | null>(null);
+  /** The height the phone's editor sheet rests at: half the screen, or nearly all of it. */
+  editorSheetDetent = $state<'medium' | 'large'>('medium');
   /** Whether the phone layout shows the preview at full height instead of as a strip. */
   previewExpanded = $state(false);
   /** Pick mode (UX audit B12): a click in the preview names the tokens under it. */
@@ -103,6 +107,7 @@ export class ThemeWorkbenchState {
   openPalette(start: { family: PaletteFamily; seed: string } | null = null): void {
     this.paletteStart = start;
     this.paletteOpen = true;
+    this.editorSheetDetent = 'large';
   }
   groupId = $state<CatalogueGroupId>(startingSelection().group);
   filter = $state('');
@@ -110,6 +115,8 @@ export class ThemeWorkbenchState {
   filters = $state.raw<CatalogueFilters>(NO_FILTERS);
   /** True while the invalid-input buffer diverges from the last-valid revision (COR-490). */
   previewIsLastValid = $state(false);
+  /** True while a typed value has an error, so Apply cannot take it yet. */
+  typedValueInvalid = $state(false);
   /** True while the preview shows an uncommitted palette proposal (COR-263). */
   proposalPreview = $state(false);
   /** True while the preview shows a typed value that is not applied yet. */
@@ -234,15 +241,6 @@ export class ThemeWorkbenchState {
     this.exportReadiness = summary.readiness;
   }
 
-  /**
-   * Bring the preview forward: on a phone the strip grows to full height and an open editor
-   * sheet folds to its title bar, keeping what it holds (a palette in progress) for later.
-   */
-  showPreview(): void {
-    this.previewExpanded = true;
-    if (this.editorSheetOpen) this.editorSheetDetent = 'peek';
-  }
-
   /** What the latest edit changed in the view, once the frame has drawn that very revision. */
   get shownChangeReport(): { revision: number; places: number } | null {
     const report = this.changeReport;
@@ -255,31 +253,19 @@ export class ThemeWorkbenchState {
       : null;
   }
 
-  /**
-   * Whether the preview has a note: a proposal or a value previewed, a value not applied yet, or
-   * what a change did.
-   */
-  get hasPreviewNote(): boolean {
-    return (
-      this.proposalPreview ||
-      this.livePreview ||
-      this.previewIsLastValid ||
-      this.shownChangeReport !== null
-    );
+  /** The phone's sheet leaves out the notes about a value not applied yet: Apply says that. */
+  get hasSheetNote(): boolean {
+    if (this.paletteOpen) return false;
+    if (this.proposalPreview) return true;
+    return !this.livePreview && !this.previewIsLastValid && this.shownChangeReport !== null;
   }
 
   /**
-   * On a phone the note goes in the open editor sheet, under Apply: from the top of the page the
-   * half-height sheet covers the line under the preview strip.
+   * Open the phone's editor sheet: half height for one token, and nearly full height for the
+   * palette generator, whose fields and buttons do not fit in half a screen.
    */
-  get previewNoteInSheet(): boolean {
-    return this.editorSheetOpen && this.editorSheetDetent !== 'peek';
-  }
-
-  /** Open the phone's editor sheet at half height, under the preview strip. */
-  openEditorSheet({ takeFocus = false }: { takeFocus?: boolean } = {}): void {
-    this.editorSheetTakesFocus = takeFocus;
-    this.editorSheetDetent = 'medium';
+  openEditorSheet(): void {
+    this.editorSheetDetent = this.paletteOpen ? 'large' : 'medium';
     this.editorSheetOpen = true;
   }
 
@@ -306,8 +292,13 @@ export class ThemeWorkbenchState {
     this.preview = { phase: 'loading', appliedRevision: null, error: null };
   }
 
-  noteApplied(revision: number, changedPlaces: number | null = null): void {
+  noteApplied(
+    revision: number,
+    changedPlaces: number | null = null,
+    contentHeight: number | null = null,
+  ): void {
     this.preview = { phase: 'ready', appliedRevision: revision, error: null };
+    this.previewContentHeight = contentHeight;
     // A measured edit replaces the last report; an unmeasured revision (a new view, a light and
     // dark switch) clears it, since the count it gave was for another view.
     this.changeReport = changedPlaces === null ? null : { revision, places: changedPlaces };

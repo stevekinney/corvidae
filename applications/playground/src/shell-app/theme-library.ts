@@ -200,5 +200,5 @@ export function permanentlyDeleteTheme(library: ThemeLibrary, id: string): Libra
 
 /** What the permanent-delete confirmation says is lost. */
 export function permanentDeleteCopy(name: string): string {
-  return `Permanently delete “${name}”? This removes its embedded Cinder base, your draft and its undo history from this browser. It cannot be undone.`;
+  return `“${name}” leaves this browser for good, with your edits and its undo history. This cannot be undone.`;
 }

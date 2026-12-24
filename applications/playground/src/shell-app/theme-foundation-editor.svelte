@@ -2,8 +2,8 @@
   /*
    * The foundation value editor (COR-489): dimension, fontFamily, fontWeight, number, duration
    * and cubicBezier tokens. It keeps the generic editor's contract (Shipped and Draft values, an
-   * "Apply to" scope, alias and recipe notes with an explicit "Replace with literal", Apply and
-   * Reset field) and swaps the raw `$value` text for fields that fit the type.
+   * "Apply to" scope, linked and calculated notes with an explicit "Unlink", Apply and Reset) and
+   * swaps the raw `$value` text for fields that fit the type.
    *
    * The staged fields hold exactly what was typed. Apply builds the `$value` from them, the
    * runtime validates the whole theme, and only then does anything commit; a rejected edit
@@ -11,6 +11,7 @@
    * A slider commits as it moves, and the whole gesture is one history transaction.
    */
   import { Button, Checkbox, Select } from '@lostgradient/cinder';
+  import { applyIcon, discardIcon, resetIcon } from './theme-action-icons.svelte';
   import { onDestroy, untrack } from 'svelte';
 
   import { contextId, inputKey as bufferKey } from './theme-draft-types.ts';
@@ -36,12 +37,15 @@
     literalValueOf,
     overrideScopeFor,
     overrideValue,
+    refusalMessage,
     scopeOptions,
     type EditScope,
   } from './theme-token-edit.ts';
   import ThemeDetachControl from './theme-detach-control.svelte';
+  import ThemeReferencePanel from './theme-reference-panel.svelte';
   import GenericTokenEditor from './theme-token-editor-generic.svelte';
   import type { TokenEditorProps } from './theme-token-editors.ts';
+  import ThemeEditorActions from './theme-editor-actions.svelte';
   import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
   let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
@@ -124,31 +128,22 @@
 
   async function commitFields(next: FoundationFields, transaction: string): Promise<boolean> {
     if (envelope === null || !editable) return false;
+    const refused = (message: string): false => {
+      controller.setInputBuffer(key, { text: serializeFields(next), error: message });
+      controller.announcement = `${row.name}: ${message}`;
+      return false;
+    };
     const value = valueFromFields(row, next);
-    if (!value.ok) {
-      const message = `${row.path}: ${Object.values(value.errors)[0] ?? 'Invalid value.'}`;
-      controller.setInputBuffer(key, { text: serializeFields(next), error: message });
-      controller.announcement = message;
-      return false;
-    }
+    if (!value.ok) return refused(Object.values(value.errors)[0] ?? 'Invalid value.');
     const edit = buildEdit(row, envelope, workbench.context, scope, JSON.stringify(value.value));
-    if (!edit.ok) {
-      const message = `${row.path}: ${edit.message}`;
-      controller.setInputBuffer(key, { text: serializeFields(next), error: message });
-      controller.announcement = message;
-      return false;
-    }
+    if (!edit.ok) return refused(edit.message);
     const outcome = await controller.commit({
       kind: 'edit',
       label: transaction,
       edit: edit.edit,
       inputKey: key,
     });
-    if (outcome.ok) return true;
-    const message = `${outcome.path ?? row.path}: ${outcome.message}`;
-    controller.setInputBuffer(key, { text: serializeFields(next), error: message });
-    controller.announcement = message;
-    return false;
+    return outcome.ok ? true : refused(refusalMessage(outcome, row.path));
   }
 
   // A slider gesture is begin, any number of commits, then end. They share one chain so the
@@ -207,7 +202,8 @@
     fields = committedFields ?? blankFields(kind);
     controller.clearInputBuffer(key);
   }
-  const applyDisabled = $derived(!editable || !drafted);
+  // An invalid value says why in its own field, so Apply waits for it to be put right.
+  const applyDisabled = $derived(!editable || !drafted || (dirty && !built.ok));
 </script>
 
 {#if mode === 'css-only'}
@@ -224,16 +220,14 @@
          what can be changed, then where it applies, then the sample and the values compared. -->
     {#if mode === 'alias'}
       <p class="note" data-testid="alias-note">
-        <!-- One target per mode is listed once; "same as" is the list's word for it. -->
-        This token is the same as {[...new Set(row.aliases)].join(', ') || 'another token'}.
-        Replacing it with a literal shows every change first; it is never severed silently.
+        This token is linked to {row.aliases.join(', ') || 'another token'}. Unlink it to edit it
+        here; you see every change first.
       </p>
       <ThemeDetachControl {controller} {workbench} {row} {scope} disabled={locked} />
     {:else if mode === 'recipe'}
       <p class="note" data-testid="recipe-note">
-        This token's CSS comes from a trusted recipe{row.recipeInputs.length > 0
-          ? ` that reads ${row.recipeInputs.join(', ')}`
-          : ''}. Replacing it with a literal shows every change first and can be undone.
+        A CSS formula calculates this value. Unlink it to edit it here, or change the formula under
+        Advanced.
       </p>
       <ThemeDetachControl {controller} {workbench} {row} {scope} disabled={locked} />
     {:else}
@@ -282,7 +276,10 @@
       onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
     />
 
-    <ThemeFoundationTokenPreview {row} values={controller.draftValues} />
+    <!-- An easing curve is already drawn under its fields, with its value compared below. -->
+    {#if kind !== 'cubicBezier'}
+      <ThemeFoundationTokenPreview {row} values={controller.draftValues} />
+    {/if}
 
     <dl class="values">
       <div>
@@ -303,39 +300,37 @@
       onCheckedChange={(next) => void controller.setLocked(row.path, next)}
     />
 
-    {#if applyDisabled}
-      <p class="note" id={`${idBase}-apply-reason`}>
-        {locked
-          ? 'Turn off Protect this value to edit it.'
-          : !editable
-            ? 'Detach this value to edit it.'
-            : 'Change the value to enable Apply.'}
-      </p>
+    {#if locked}
+      <p class="note" id={`${idBase}-apply-reason`}>Turn off Protect this value to edit it.</p>
     {/if}
-    <div class="actions">
-      <!-- Apply waits for something typed: an unchanged value has nothing to keep (UX audit B10),
-           while invalid text still answers Apply with its error. -->
-      <Button
-        label="Apply"
-        variant="primary"
-        disabled={applyDisabled}
-        aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
-        onclick={() => void apply()}
-      />
-      <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
-           value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
-      {#if drafted}
-        <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
-      {:else}
+    <ThemeEditorActions {workbench} inSheet={compact}>
+      <div class="actions">
+        <!-- Apply waits for something typed: an unchanged value has nothing to keep (UX audit
+           B10). -->
         <Button
-          label="Reset to Cinder’s value"
-          variant="ghost"
-          disabled={!overridden || locked}
-          onclick={() => void resetField()}
+          label="Apply"
+          leadingIcon={applyIcon}
+          variant="primary"
+          disabled={applyDisabled}
+          aria-describedby={locked ? `${idBase}-apply-reason` : undefined}
+          onclick={() => void apply()}
         />
-      {/if}
-    </div>
-    <ThemeEditorAdvanced {controller} {workbench} {row} {compact} />
+        <!-- One reset. Where something is typed over a changed value, dropping the typing and
+           going back to Cinder's value differ, so the button says which it does (UX audit A3). -->
+        <Button
+          label={drafted && overridden ? 'Back to saved value' : 'Reset'}
+          leadingIcon={drafted && overridden ? discardIcon : resetIcon}
+          variant="secondary"
+          disabled={!drafted && (!overridden || locked)}
+          onclick={() => (drafted ? discardDraft() : void resetField())}
+        />
+      </div>
+    </ThemeEditorActions>
+    <ThemeEditorAdvanced {controller} {workbench} {row} {compact}>
+      {#snippet extra()}
+        <ThemeReferencePanel {controller} {workbench} {row} {scopeChoice} />
+      {/snippet}
+    </ThemeEditorAdvanced>
   </div>
 {/if}
 
@@ -376,10 +371,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  @media (max-width: 479.98px) {
-    .actions {
-      flex-direction: column;
-    }
   }
 </style>

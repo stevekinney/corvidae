@@ -53,6 +53,8 @@ export type PreflightResult = {
   outcome: PreflightOutcome;
   headline: string;
   detail: string;
+  /** How many of Cinder's tokens an Apply would set; `null` when it was not counted. */
+  changes: number | null;
   /** Resolver axes or theme contexts the input declares. */
   axes: string[];
   /** Features recognized but not imported. */

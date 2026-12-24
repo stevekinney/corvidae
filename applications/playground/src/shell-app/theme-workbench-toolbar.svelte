@@ -1,17 +1,22 @@
 <script lang="ts">
   /*
-   * The app bar: the one row of chrome above the workbench. On the start side, the way back to
-   * the component docs, the page heading and the theme menu (which names the open theme). On the
-   * end side, undo and redo, the save state, the checks button (with the number of outstanding
-   * findings), and Import and Export. Export is the page's one primary action.
+   * The app bar: the one row of chrome above the workbench, in three groups with a rule between
+   * them. Where you are: the way back to the component docs and the page heading. The theme you are
+   * editing: its menu, undo and redo, and whether it is saved. What you do with it: the checks
+   * (with the number of outstanding findings), then Import and Export, the page's primary action.
    */
   import { Badge, Button, Dropdown } from '@lostgradient/cinder';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import ListChecks from '@lucide/svelte/icons/list-checks';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
+  import Upload from '@lucide/svelte/icons/upload';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import { historyPhrase } from './theme-builder-core.svelte.ts';
   import type { ExportReadiness } from './theme-check-types.ts';
   import ThemeInterchange from './theme-interchange.svelte';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
@@ -61,15 +66,17 @@
     <Button
       variant="ghost"
       size="sm"
+      iconOnly
       href="/"
       data-velveteen-reload
       aria-label="Back to the Cinder components"
+      title="Back to the Cinder components"
       data-testid="back-to-components"
     >
       <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-      <span class="app-bar__back-text">Components</span>
     </Button>
     <h1 id="theme-builder-heading" tabindex="-1">Theme builder</h1>
+    <span class="app-bar__rule" aria-hidden="true"></span>
     {#if controller !== undefined}
       <ThemeWorkbenchLibrary {controller} {workbench} />
     {:else}
@@ -95,7 +102,9 @@
         size="sm"
         iconOnly
         aria-label="Undo"
-        title={controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
+        title={controller?.undoLabel == null
+          ? 'Undo'
+          : `Undo ${historyPhrase(controller.undoLabel)}`}
         disabled={!controller?.canUndo}
         onclick={() => void controller?.undo()}
       >
@@ -106,7 +115,9 @@
         size="sm"
         iconOnly
         aria-label="Redo"
-        title={controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
+        title={controller?.redoLabel == null
+          ? 'Redo'
+          : `Redo ${historyPhrase(controller.redoLabel)}`}
         disabled={!controller?.canRedo}
         onclick={() => void controller?.redo()}
       >
@@ -124,9 +135,14 @@
         data-state={workbench.saveStatus}
         role="status"
       >
-        {workbench.saveStatus === 'saved' ? 'Saved' : 'Not saved'}<span class="app-bar__save-detail"
-          >&nbsp;locally</span
-        >
+        {#if workbench.saveStatus === 'saved'}
+          <CircleCheck size={14} strokeWidth={2} aria-hidden="true" />
+        {:else}
+          <CircleAlert size={14} strokeWidth={2} aria-hidden="true" />
+        {/if}
+        <span class="app-bar__save-word"
+          >{workbench.saveStatus === 'saved' ? 'Saved' : 'Not saved'}</span
+        ><span class="app-bar__save-detail">&nbsp;locally</span>
       </span>
       {#if notice !== null}
         <span class="app-bar__notice" aria-hidden="true" data-testid="history-notice">{notice}</span
@@ -138,12 +154,6 @@
   <div class="app-bar__end">
     <!-- Import, Export and the phone's More menu render before the page starts too, disabled,
          so the bar keeps one shape from the first paint. -->
-    {#if exportBlocked}
-      <!-- Visible beside the count, not only in its tooltip; the readiness below is read aloud. -->
-      <span class="app-bar__blocked" aria-hidden="true" data-testid="export-blocked">
-        Fix before export
-      </span>
-    {/if}
     <Button
       variant="ghost"
       size="sm"
@@ -154,6 +164,7 @@
       title={READINESS_LABELS[workbench.exportReadiness]}
       data-testid="open-checks"
     >
+      <ListChecks class="app-bar__checks-icon" size={16} strokeWidth={1.75} aria-hidden="true" />
       Checks
       {#if issues > 0}
         <Badge
@@ -161,7 +172,10 @@
           size="md"
           class="app-bar__count"
           data-testid="findings-count"
-          >{issues}<span class="sr-only">&nbsp;{issues === 1 ? 'issue' : 'issues'}</span></Badge
+          >{issues}{#if exportBlocked}<span class="app-bar__to-fix" data-testid="export-blocked"
+              >&nbsp;to fix</span
+            >{:else}<span class="sr-only">&nbsp;{issues === 1 ? 'issue' : 'issues'}</span
+            >{/if}</Badge
         >
       {/if}
     </Button>
@@ -173,6 +187,7 @@
     >
       {READINESS_LABELS[workbench.exportReadiness]}
     </span>
+    <span class="app-bar__rule" aria-hidden="true"></span>
     <ThemeInterchange
       {controller}
       bind:importing
@@ -196,19 +211,29 @@
         {#if layout === 'mobile'}
           <Dropdown.Menu>
             <Dropdown.Item disabled={!controller?.canUndo} onclick={() => void controller?.undo()}>
-              {controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
+              <Undo2 size={16} strokeWidth={1.75} aria-hidden="true" />
+              {controller?.undoLabel == null
+                ? 'Undo'
+                : `Undo ${historyPhrase(controller.undoLabel)}`}
             </Dropdown.Item>
             <Dropdown.Item disabled={!controller?.canRedo} onclick={() => void controller?.redo()}>
-              {controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
+              <Redo2 size={16} strokeWidth={1.75} aria-hidden="true" />
+              {controller?.redoLabel == null
+                ? 'Redo'
+                : `Redo ${historyPhrase(controller.redoLabel)}`}
             </Dropdown.Item>
             <Dropdown.Item
               disabled={(controller?.draft ?? null) === null}
               onclick={() => (importing = true)}
             >
-              Import a theme
+              <Upload size={16} strokeWidth={1.75} aria-hidden="true" />
+              Import a theme…
             </Dropdown.Item>
             <Dropdown.Separator />
-            <Dropdown.Item href="/" data-velveteen-reload>Back to the components</Dropdown.Item>
+            <Dropdown.Item href="/" data-velveteen-reload>
+              <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+              Back to the components
+            </Dropdown.Item>
           </Dropdown.Menu>
         {/if}
       </Dropdown>
@@ -231,7 +256,7 @@
     justify-content: space-between;
     gap: 8px 16px;
     min-width: 0;
-    padding: 8px 16px;
+    padding: 8px var(--theme-edge, 12px);
     border-block-end: 1px solid var(--cinder-border);
     background: var(--cinder-surface-raised);
   }
@@ -312,6 +337,8 @@
     grid-area: 1 / 1;
   }
   .app-bar__save {
+    display: flex;
+    align-items: center;
     min-width: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
@@ -340,11 +367,23 @@
     overflow-wrap: anywhere;
     transform: translateY(-0.625em);
   }
-  .app-bar__blocked {
-    color: var(--cinder-status-danger-text, var(--cinder-text-default));
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-semibold);
-    white-space: nowrap;
+  .app-bar__save :global(svg) {
+    flex: none;
+    margin-inline-end: 6px;
+  }
+  .app-bar__save[data-state='saved'] :global(svg) {
+    color: var(--cinder-status-success-text);
+  }
+  .app-bar__save:not([data-state='saved']) :global(svg) {
+    color: var(--cinder-status-warning-text);
+  }
+  /* The line between two groups of the bar. */
+  .app-bar__rule {
+    flex: none;
+    inline-size: 1px;
+    block-size: 1.25rem;
+    margin-inline: 4px;
+    background: var(--cinder-border);
   }
   .sr-only {
     position: absolute;
@@ -370,9 +409,26 @@
   .app-bar__more {
     display: none;
   }
+  /* A menu row that is a link reads as the rows beside it. */
+  :global([role='menuitem'][data-velveteen-reload]) {
+    text-decoration: none;
+  }
+  /* With room to spare the last action shows beside the save state rather than over it. */
+  @media (min-width: 1200px) {
+    .app-bar__status {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 12px;
+      max-width: 28rem;
+    }
+    .app-bar__status > .app-bar__notice {
+      grid-area: 1 / 2;
+    }
+    .app-bar__covered {
+      visibility: visible;
+    }
+  }
   @media (min-width: 768px) and (max-width: 959.98px) {
     .app-bar {
-      padding-inline: 12px;
       gap: 8px;
     }
     /* Reserve the width of the save state before deciding to wrap the toolbar. */
@@ -380,11 +436,15 @@
       flex-basis: 5rem;
       min-width: 5rem;
     }
+    /* No room for both words here, and squeezed together each broke in its middle. */
+    .app-bar__save-detail {
+      display: none;
+    }
   }
   /*
    * A phone keeps the bar to one row: the theme menu on the start side, the save state, Checks,
-   * Export and More on the end. The page's title is read to screen readers and the lede below
-   * says what the page is; Back, Undo, Redo and Import are in More. Enlarged text may wrap.
+   * Export and More on the end, without their icons: the words need the width. The page's title is
+   * read to screen readers; Back, Undo, Redo and Import are in More. Enlarged text may wrap.
    */
   @media (max-width: 767.98px) {
     /* Rows sit far enough apart that the Checks count, which rises above its button, never
@@ -392,7 +452,7 @@
     .app-bar {
       flex-wrap: wrap;
       gap: 0.75em 4px;
-      padding: 8px 12px;
+      padding: 8px var(--theme-edge, 12px);
     }
     /* The theme name keeps room for its words; enlarged text moves the actions to a second row
        rather than breaking the name inside a word. */
@@ -401,7 +461,7 @@
     .app-bar__start {
       flex: 1 1 auto;
       flex-wrap: nowrap;
-      gap: 4px;
+      gap: 8px;
       min-width: auto;
     }
     .app-bar__end {
@@ -436,7 +496,12 @@
       visibility: visible;
     }
     .app-bar__history,
-    .app-bar__blocked,
+    .app-bar__rule,
+    .app-bar__save :global(svg),
+    .app-bar :global(.app-bar__checks-icon),
+    /* With its wrapper: an empty one still took a gap, which pushed the word off center. */
+    .app-bar :global([data-testid='open-export'] > :has(> svg)),
+    .app-bar__to-fix,
     .app-bar :global([data-testid='back-to-components']) {
       display: none;
     }
@@ -447,27 +512,31 @@
     .app-bar :global([data-testid='open-checks']) {
       padding-inline: 8px;
     }
-    /*
-     * The issue count hangs off the Checks button's corner rather than widening it: inline, it
-     * pushed Export and More to a second row at 375px whenever the checks found anything.
-     */
     .app-bar :global([data-testid='open-checks']) {
-      position: relative;
-      overflow: visible;
-    }
-    /* The bar has no width to spare at 375px, so the button keeps its width: the label moves
-       toward the start, and the count sits in the top-end corner, over the button's edge and the
-       bar's padding, clear of the label and of Export. */
-    .app-bar :global([data-testid='open-checks']:has(.app-bar__count)) {
-      padding-inline: 0 1.6em;
+      gap: 4px;
+      /* Without its icon the word alone read as a status, not something to press. */
+      border-color: var(--cinder-border-control);
     }
     .app-bar :global([data-testid='open-checks'] .app-bar__count) {
-      position: absolute;
-      inset-block-start: -0.625em;
-      inset-inline-end: -0.125em;
       min-inline-size: 1.5em;
       padding-inline: 0.25em;
       justify-content: center;
+    }
+    /*
+     * The bar has no width to spare at 375px. When the checks find something, "Saved" gives its
+     * width to the count inside the Checks button and leaves its check mark; the word is still
+     * read out. "Not saved" always keeps its words.
+     */
+    .app-bar:has(:global(.app-bar__count)) .app-bar__save[data-state='saved'] :global(svg) {
+      display: block;
+      margin-inline-end: 0;
+    }
+    .app-bar:has(:global(.app-bar__count)) .app-bar__save[data-state='saved'] .app-bar__save-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
     .app-bar__save-detail {
       display: none;
@@ -485,8 +554,19 @@
   }
   /* At double text size, keep More on the same row as Checks and Export. */
   @media (max-width: 359.98px) {
-    .app-bar {
-      padding-inline: 8px;
+    /* Inside the button the count would push More down a row, so here it hangs off the corner. */
+    .app-bar :global([data-testid='open-checks']) {
+      position: relative;
+      overflow: visible;
+    }
+    /* The label moves toward the start, clear of the count. */
+    .app-bar :global([data-testid='open-checks']:has(.app-bar__count)) {
+      padding-inline: 0 1.6em;
+    }
+    .app-bar :global([data-testid='open-checks'] .app-bar__count) {
+      position: absolute;
+      inset-block-start: -0.625em;
+      inset-inline-end: -0.125em;
     }
   }
 </style>

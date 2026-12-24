@@ -135,7 +135,8 @@ function diagnosticMessage(diagnostics: readonly ThemeDiagnostic[]): {
 } {
   const first = diagnostics[0];
   if (first === undefined) return { message: 'The theme is invalid.', path: null };
-  return { message: `${first.path}: ${first.reason}`, path: first.path };
+  // The reason leads; the path, which may be another token's, follows it.
+  return { message: `${first.reason} (${first.path})`, path: first.path };
 }
 
 /**

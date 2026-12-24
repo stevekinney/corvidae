@@ -112,7 +112,9 @@ test.describe('axe on the builder chrome, one test per context', () => {
         timeout: 60_000,
       });
       expect(await axeViolations(page, 'builder'), `builder chrome ${label}`).toEqual([]);
-      await page.getByTestId('group-advisory').locator('summary').click();
+      await page.getByRole('button', { name: /^Suggestions/ }).click();
+      await page.getByTestId('suggestion-rule').first().getByRole('button').first().click();
+      await expect(page.getByTestId('finding').first()).toBeVisible();
       expect(await axeViolations(page, 'builder'), `advisory findings ${label}`).toEqual([]);
     });
   }
@@ -198,7 +200,7 @@ test.describe('axe on every builder surface and state', () => {
     await expect(page.getByRole('dialog', { name: 'Trash' })).toBeVisible();
     await clean(page, 'trash dialog');
     await page.getByRole('button', { name: 'Delete Ocean permanently' }).click();
-    await expect(page.getByRole('dialog').last()).toContainText('embedded Cinder base');
+    await expect(page.getByRole('dialog').last()).toContainText('undo history');
     await clean(page, 'permanent delete confirmation');
   });
 
@@ -228,7 +230,7 @@ test.describe('axe on every builder surface and state', () => {
     await page.getByTestId('presets-spacing').getByRole('button', { name: 'Cancel' }).click();
 
     await select(page, 'Foundations', 'radius.surface');
-    await page.getByRole('button', { name: 'Replace with literal', exact: true }).click();
+    await page.getByRole('button', { name: 'Unlink', exact: true }).click();
     await expect(page.getByTestId('impact-list')).toBeVisible();
     await clean(page, 'alias impact list');
   });
@@ -237,10 +239,8 @@ test.describe('axe on every builder surface and state', () => {
     await makeFailingDraft(page);
     await clean(page, 'checks panel with errors');
     await page
-      .getByRole('button', { name: /Go to the first finding in Too faint to read/ })
-      .click();
-    await page
-      .locator('[data-testid="finding"][data-severity="accessibility-error"]:focus')
+      .locator('[data-testid="finding"][data-severity="accessibility-error"]')
+      .first()
       .getByRole('button', { name: /Review a fix/ })
       .click();
     await expect(page.getByTestId('remediation-proposal')).toBeVisible({ timeout: 30_000 });
@@ -255,7 +255,7 @@ test.describe('axe on every builder surface and state', () => {
   test('the export dialog, before and after acknowledgement', async ({ page }) => {
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     const exporter = page.getByRole('dialog', { name: 'Export theme' });
-    await expect(exporter.getByTestId('export-base')).toBeVisible({ timeout: 60_000 });
+    await expect(exporter.getByTestId('export-formats')).toBeVisible({ timeout: 60_000 });
     await clean(page, 'export dialog');
     const acknowledge = exporter.getByLabel(/I have read the \d+ items/);
     if ((await acknowledge.count()) > 0) await acknowledge.check();
