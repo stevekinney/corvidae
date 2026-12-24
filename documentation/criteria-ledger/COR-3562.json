@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3562",
+  "branch": "steve/cor-3562-billing-catalog",
+  "checkedAt": "5b67473416ed1c8472b2f5dbc7333bd59511bcb8",
+  "briefVersion": "a5255bb8e2b1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "catalog.ts exports defineCatalog, monthly, yearly and once; catalog.test.ts holds three @ts-expect-error cases checked by typecheck."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The refusal table in catalog.test.ts covers each case and asserts the entry is named."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "command.test.ts: no terminal exits 1 with no write, asks on a terminal, --yes applies, nothing to change exits 0."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The push.test.ts table stops a first push and a changed catalog before and after each write, and on a Stripe error, forgets idempotency keys, reruns and compares the whole account."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "push.test.ts: lookup key moves and the old price is archived with no subscription request, rename and tax code update in place, dropped price shown and archived, once to repeating refused."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "push.test.ts refuses a removed product before any write and leaves other and unlabelled objects alone past the first page. A retired product keeps a Dashboard-set default price, which Stripe cannot clear."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "push.test.ts asserts one configuration, its features and offered prices, and is_default false."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "command.test.ts refuses the wrong mode before any request, accepts a restricted key and searches output and errors for the key."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "testing.test.ts and workerd.integration.test.ts; the installed tarball's stand-in was exercised on Node and Bun by verify-agent-library-release.ts."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "The coordinator ran test:sandbox at e3a803295f: eight checks passed, exit 0. A later commit changed src/bin.ts, added src/environment-configuration.ts and changed scripts/sandbox.ts; no run covers it yet."
+    }
+  ]
+}
