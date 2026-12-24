@@ -134,6 +134,13 @@
     height: 100%;
   }
 
+  /* At `xs` the disc is 10px, and a padded tick would be thin enough to render gray. */
+  .cinder-color-swatch-picker[data-cinder-size='xs']
+    .cinder-color-swatch-picker__swatch[data-cinder-two-tone]
+    .cinder-color-swatch-picker__indicator {
+    padding: 0;
+  }
+
   /* ── Alpha checkerboard — color layer on top, checkerboard beneath ──────── */
 
   .cinder-color-swatch-picker__swatch[data-cinder-alpha] {
