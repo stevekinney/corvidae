@@ -1,7 +1,7 @@
 {
   "issue": "COR-3562",
   "branch": "steve/cor-3562-billing-catalog",
-  "checkedAt": "5b67473416ed1c8472b2f5dbc7333bd59511bcb8",
+  "checkedAt": "ec3dbefcfa18c9d72dd7262e39b0e3cb24c7aeb4",
   "briefVersion": "a5255bb8e2b1",
   "status": "READY",
   "criteria": [
@@ -53,7 +53,7 @@
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "The coordinator ran test:sandbox at e3a803295f: eight checks passed, exit 0. A later commit changed src/bin.ts, added src/environment-configuration.ts and changed scripts/sandbox.ts; no run covers it yet."
+      "evidence": "The coordinator ran test:sandbox at e3a803295f, a local commit since rewritten as 559d8e3175 (the only difference is one line of command.test.ts): eight checks passed, exit 0. A later commit changed src/bin.ts, added src/environment-configuration.ts and changed scripts/sandbox.ts; no run covers it yet."
     }
   ]
 }
