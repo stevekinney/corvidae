@@ -71,6 +71,37 @@
     <PricingComparison caption="Plans with a form" tiers={tiers('Team', 'Choose Team')} {groups} />
   </section>
 
+  <!-- The spec presses these two, and answers the post so that the page stays. -->
+  <section data-state="card-pending">
+    <h2 class="cinder-sr-only">Card being sent</h2>
+    <PricingCard
+      name="Pro"
+      price="$29 / month"
+      features={['Unlimited projects', '50 GB storage']}
+      callToActionLabel="Choose Pro"
+      {formAction}
+      featured
+    />
+  </section>
+
+  <section data-state="comparison-pending">
+    <h2 class="cinder-sr-only">Comparison with one plan being sent</h2>
+    <PricingComparison
+      caption="Plans while one is being sent"
+      tiers={[
+        ...tiers('Team', 'Choose Team'),
+        {
+          id: 'business',
+          name: 'Business',
+          price: '$99',
+          period: '/month',
+          callToAction: { label: 'Choose Business', formAction },
+        },
+      ]}
+      {groups}
+    />
+  </section>
+
   {#each statuses as status (status)}
     <section data-state={`summary-${status}`}>
       <h2 class="cinder-sr-only">Plan {status}</h2>

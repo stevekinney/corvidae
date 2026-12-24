@@ -5,6 +5,7 @@
  */
 
 import { runAxe } from '@lostgradient/testing';
+import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
@@ -15,6 +16,8 @@ const THEMES = ['light', 'dark'] as const;
 const STATES = [
   'card-form',
   'comparison-form',
+  'card-pending',
+  'comparison-pending',
   'summary-active',
   'summary-ending',
   'summary-payment-problem',
@@ -29,6 +32,23 @@ const STATES = [
   'prompt-row-link',
   'prompt-row-form',
 ];
+
+/**
+ * Presses the named button of a state and leaves its form being sent: the post is answered with
+ * no content, so the browser stays on the page and no `pageshow` follows. Raw mouse input, which
+ * does not wait for a navigation as a locator's click does.
+ */
+async function pressAndKeepPending(page: Page, state: string, name: string): Promise<void> {
+  const button = page.locator(`[data-state="${state}"]`).getByRole('button', { name });
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (box === null) throw new Error(`${name} is not drawn`);
+  await Promise.all([
+    page.waitForResponse(new URL('/checkout', FIXTURE_ORIGIN).href),
+    page.mouse.click(box.x + box.width / 2, box.y + box.height / 2),
+  ]);
+  await expect(button).toHaveAttribute('aria-busy', 'true');
+}
 
 /** Elements that leave the viewport sideways or hide part of their own text. */
 function clipped(page: Page): Promise<string[]> {
@@ -68,6 +88,17 @@ for (const theme of THEMES) {
         root.style.colorScheme = name;
       }, theme);
       await resizeAndSettle(page, { width, height: 900 });
+
+      await page.route(new URL('/checkout', FIXTURE_ORIGIN).href, (route) =>
+        route.fulfill({ status: 204 }),
+      );
+      await pressAndKeepPending(page, 'card-pending', 'Choose Pro');
+      await pressAndKeepPending(page, 'comparison-pending', 'Choose Team');
+      const other = page
+        .locator('[data-state="comparison-pending"]')
+        .getByRole('button', { name: 'Choose Business' });
+      await expect(other).toHaveAttribute('aria-disabled', 'true');
+      await expect(other).not.toHaveAttribute('aria-busy', 'true');
 
       for (const state of STATES) {
         const region = page.locator(`[data-state="${state}"]`);
