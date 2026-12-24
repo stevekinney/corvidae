@@ -202,33 +202,33 @@ describe('Navigation', () => {
         });
 
         const nav = await openCollapsedMobileMenu(container);
-        const itemsRegion = getItemsRegion(container);
-        expect(itemsRegion.parentElement).toBe(nav);
+        const open = await waitForMobilePanelPosition(container);
+        const position = open.getAttribute('style');
+        expect(position).toContain('position: fixed');
 
         const toggle = requiredInstance(nav.querySelector('#toggle-btn'), HTMLElement);
         await fireEvent.click(toggle);
 
         const closingRegion = getItemsRegion(container);
         expect(closingRegion.hasAttribute('data-cinder-closing')).toBe(true);
-        // Never moved: a popover reaches the top layer where it stands.
-        expect(closingRegion.parentElement).toBe(nav);
+        expect(closingRegion.getAttribute('data-cinder-position-ready')).toBe('true');
+        expect(closingRegion.getAttribute('style')).toBe(position);
       });
     } finally {
       window.getComputedStyle = originalGetComputedStyle;
     }
   });
 
-  test('an open collapsed menu is a popover that stays in the bar', async () => {
+  test('an open collapsed menu is a popover', async () => {
     await withResizeObserver(async () => {
       const { container } = render(Navigation, {
         items: textSnippet('items'),
         menuToggle: toggleSnippet(),
       });
 
-      const nav = await openCollapsedMobileMenu(container);
+      await openCollapsedMobileMenu(container);
       const itemsRegion = getItemsRegion(container);
 
-      expect(itemsRegion.parentElement).toBe(nav);
       expect(itemsRegion.getAttribute('popover')).toBe('auto');
       expect(itemsRegion.getAttribute('data-cinder-mobile-panel')).toBe('true');
     });

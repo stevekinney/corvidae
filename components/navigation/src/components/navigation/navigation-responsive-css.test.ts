@@ -123,7 +123,7 @@ describe('Navigation responsive CSS', () => {
       /\.cinder-navigation__items\[data-cinder-mobile-panel\]\[data-cinder-visible\][\s\S]*?\.cinder-navigation-item\[data-variant='mobile'\][\s\S]*?border-bottom:\s*none;/,
     );
     expect(navigationCss).toMatch(
-      /\.cinder-navigation__items\[data-cinder-mobile-panel\]\[data-cinder-visible\][\s\S]*?\.cinder-navigation-item\[data-variant='mobile'\]\[data-active='true'\][\s\S]*?background-color:\s*var\(--cinder-surface-inset\);/,
+      /\.cinder-navigation__items\[data-cinder-mobile-panel\]\[data-cinder-visible\][\s\S]*?\.cinder-navigation-item\[data-variant='mobile'\]\[data-active='true'\][\s\S]*?background-color:\s*var\(--cinder-selected-background\);/,
     );
   });
 

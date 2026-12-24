@@ -19,7 +19,7 @@ export type NavigationToggleAttributes = {
   popovertarget?: string;
   /** Client-only click handler. Omitted during SSR to avoid forwarding function props in server markup. */
   onclick?: (event: MouseEvent) => void;
-  /** Bridges keyboard focus into the portaled menu after positioning is ready. */
+  /** Bridges keyboard focus into the open menu after positioning is ready. */
   onkeydown?: (event: KeyboardEvent) => void;
 };
 /** Context passed to the items snippet so items can adapt their layout. */

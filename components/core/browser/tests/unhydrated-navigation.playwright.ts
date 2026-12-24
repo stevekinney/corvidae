@@ -391,7 +391,8 @@ test.describe('hydrating', () => {
 async function withoutSupport(page: Page, prelude: RegExp, replacement: string): Promise<void> {
   await page.route(/\.css(\?.*)?$/u, async (route) => {
     const response = await route.fetch();
-    const body = (await response.text()).replaceAll(prelude, replacement);
+    const source = await response.text();
+    const body = source.replaceAll(prelude, replacement);
     await route.fulfill({ response, body });
   });
 }
@@ -476,7 +477,7 @@ test.describe('the open menu', () => {
     });
     await page.evaluate(() => {
       document.addEventListener('focusout', (event) => {
-        const next = (event as FocusEvent).relatedTarget;
+        const next = event.relatedTarget;
         if (!next) (window as Window & { lost?: string[] }).lost!.push('focusout');
       });
     });

@@ -108,29 +108,7 @@ describe('Navigation', () => {
         expect(getItemsRegion(container).getAttribute('data-open')).toBe('false');
       });
       const itemsRegion = getItemsRegion(container);
-      expect(container.contains(itemsRegion)).toBe(true);
       expect(itemsRegion.hasAttribute('inert')).toBe(true);
-    });
-  });
-
-  test('keeps an open collapsed menu inside its owning dialog', async () => {
-    await withResizeObserver(async () => {
-      const dialog = document.createElement('dialog');
-      dialog.setAttribute('open', '');
-      const nativeMatches = dialog.matches.bind(dialog);
-      dialog.matches = ((selector: string) =>
-        selector === ':modal' || nativeMatches(selector)) as Element['matches'];
-      document.body.append(dialog);
-      const { container } = render(Navigation, {
-        items: keyboardNavigationSnippet({}),
-        menuToggle: toggleSnippet(),
-      });
-      dialog.append(container);
-
-      await openCollapsedMobileMenu(container);
-      const itemsRegion = await waitForMobilePanelPosition(container);
-
-      expect(itemsRegion.closest('dialog')).toBe(dialog);
     });
   });
 

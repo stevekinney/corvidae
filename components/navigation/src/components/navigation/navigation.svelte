@@ -69,8 +69,12 @@
     'data-cinder-overflow': _dataCinderOverflow,
     onclick: consumerOnClick,
     onkeydown: consumerOnKeyDown,
+    style: consumerStyle,
     ...rest
   }: NavigationProps = $props();
+
+  // The stylesheet places the open menu against its own bar before any script runs.
+  const anchorName = `--cinder-navigation-${regionId}`;
 
   function setMobileMenuOpen(nextOpen: boolean): void {
     if (mobileMenuOpen === nextOpen) return;
@@ -146,7 +150,11 @@
     panel: () => itemsRegionElement,
     placement: () => 'bottom-start' as Placement,
     offset: () => 0,
+    // No inset from the screen's edges, so the panel keeps the bar's own edges as the stylesheet does.
+    shiftPadding: () => 0,
     widthMode: () => 'match-anchor',
+    size: () => true,
+    sizeMaxBlockSize: () => 'min(28rem, calc(100vh - var(--cinder-space-4)))',
     // The open panel is a popover in the top layer, placed against the viewport even in a dialog.
     strategy: () => 'fixed',
   });
@@ -797,6 +805,8 @@
         return typeof value === 'function' ? value.bind(target) : value;
       },
       set(target, property, value) {
+        // The older way to cancel an event, which cancels this one as `preventDefault` does.
+        if (property === 'returnValue' && value === false) onCancel?.();
         return Reflect.set(target, property, value, target);
       },
     });
@@ -808,6 +818,9 @@
   bind:this={navigationElement}
   aria-label={label}
   class={classNames('cinder-navigation', className)}
+  style={[consumerStyle?.replace(/;?\s*$/, ';'), isCollapsible && `anchor-name: ${anchorName};`]
+    .filter(Boolean)
+    .join(' ') || undefined}
   data-collapsible={isCollapsible ? 'true' : 'false'}
   data-cinder-placement={placement}
   data-cinder-label-visibility={labelsVisible}
@@ -871,7 +884,9 @@
     data-cinder-position-ready={anchoredItems.positionReady || undefined}
     data-cinder-visible={exitState.renderPanel ? '' : undefined}
     data-cinder-closing={exitState.isClosing ? '' : undefined}
-    style={anchoredItems.positionStyle}
+    style={isCollapsible
+      ? `position-anchor: ${anchorName}; ${anchoredItems.positionStyle ?? ''}`
+      : undefined}
     inert={isCollapsible && isMobileLayout && !mobileMenuOpen ? true : undefined}
   >
     {@render items({ variant, placement, labelsVisible })}

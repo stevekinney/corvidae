@@ -29,7 +29,7 @@ afterEach(() => cleanup());
 describe('Navigation', () => {
   test('writable native Event properties use the original event as their receiver', () => {
     expect(navigationSource).toMatch(
-      /set\(target, property, value\)\s*\{\s*return Reflect\.set\(target, property, value, target\);/,
+      /set\(target, property, value\)\s*\{[^}]*return Reflect\.set\(target, property, value, target\);/,
     );
   });
 

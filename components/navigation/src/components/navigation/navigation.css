@@ -86,6 +86,17 @@
     flex-wrap: wrap;
   }
 
+  /* On touch, a wrapped link is a 44px press area, and the rows stay apart. */
+  @media (any-pointer: coarse) {
+    .cinder-navigation[data-cinder-overflow='wrap'] .cinder-navigation__items {
+      row-gap: var(--cinder-space-2);
+    }
+
+    .cinder-navigation[data-cinder-overflow='wrap'] .cinder-navigation-item {
+      min-block-size: var(--cinder-touch-target-min);
+    }
+  }
+
   .cinder-navigation[data-cinder-placement='bottom'] .cinder-navigation__items {
     align-self: stretch;
     justify-content: space-around;
@@ -290,11 +301,11 @@
   }
 
   /* The open menu, drawn by the stylesheet alone until the script positions it. It sits in the top
-     layer, against the viewport: under its toggle where the browser has anchor positioning, and
-     across the top of the screen where it does not. */
+     layer, against the viewport: against the bar, as the script places it, where the browser has
+     anchor positioning, and along the bottom of the screen, clear of the bar, where it does not. */
   .cinder-navigation__items:popover-open {
     position: fixed;
-    inset: 0 var(--cinder-space-2) auto;
+    inset: auto var(--cinder-space-2) var(--cinder-space-2);
     flex-direction: column;
     align-items: stretch;
     box-sizing: border-box;
@@ -310,19 +321,28 @@
     overscroll-behavior: contain;
   }
 
-  @supports (top: anchor(bottom)) {
+  /* `position-area` makes the room below the bar the panel's containing block, so `100%` is all the
+     height there is and a long menu scrolls instead of running off a short screen. */
+  @supports (top: anchor(bottom)) and (position-area: bottom span-all) {
     .cinder-navigation__items:popover-open {
-      position-anchor: auto;
-      top: anchor(bottom, 0px);
-      position-try-fallbacks: flip-block;
+      position-area: bottom span-all;
+      inset: auto;
+      top: anchor(bottom);
+      left: anchor(left);
+      right: anchor(right);
+      max-block-size: min(28rem, 100%);
+      /* The panel's top border lies on the bar's hairline rather than under it. */
+      margin-block-start: calc(var(--cinder-border-width) * -1);
     }
   }
 
   /* Once the script has positioned the panel, its inline coordinates are the only placement. */
   .cinder-navigation__items[data-cinder-position-ready]:popover-open {
+    position-area: none;
     right: auto;
     bottom: auto;
-    position-try-fallbacks: none;
+    max-block-size: min(28rem, calc(100vh - var(--cinder-space-4)));
+    margin-block-start: calc(var(--cinder-border-width) * -1);
   }
 
   .cinder-navigation__items[data-cinder-mobile-panel] {
@@ -358,19 +378,15 @@
     opacity: 1;
   }
 
-  .cinder-navigation__items[data-cinder-mobile-panel][data-open='true']:not(
-      [data-cinder-position-ready]
-    ) {
-    visibility: hidden;
-  }
-
   /* Removed from focus/AT trees only once the exit transition below has
    genuinely finished (driven by `createAnchoredOverlayExitState` /
    `waitForTransitionCompletion`), not the instant `data-open` flips to
    `false` — see OVERLAY-POLICY.md § "Transition lifecycle". Previously this
    panel used an unconditional `visibility: hidden` on `[data-open='false']`,
    which made the exit transition invisible; CIN-376 fixes that. */
-  .cinder-navigation__items[data-cinder-mobile-panel]:not([data-cinder-visible]) {
+  .cinder-navigation__items[data-cinder-mobile-panel][data-open='false']:not(
+      [data-cinder-visible]
+    ) {
     visibility: hidden;
   }
 
@@ -427,7 +443,7 @@
   .cinder-navigation__items:is(:popover-open) .cinder-navigation-item[data-active='true'],
   .cinder-navigation__items[data-cinder-mobile-panel][data-cinder-visible]
     .cinder-navigation-item[data-variant='mobile'][data-active='true'] {
-    background-color: var(--cinder-surface-inset);
+    background-color: var(--cinder-selected-background);
   }
 
   /* ----------------------------------------
