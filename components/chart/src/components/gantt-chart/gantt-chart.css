@@ -3,7 +3,6 @@
   .cinder-gantt-chart {
     /* The empty and loading states sit on the page like the other charts', not on an inset fill. */
     --_cinder-chart-background: transparent;
-    --_cinder-chart-muted: var(--cinder-text-muted);
 
     container: cinder-gantt-chart / inline-size;
     display: grid;
@@ -131,6 +130,13 @@
     z-index: 1;
   }
 
+  /* A skipped step that took no time is a mark of what did not run, not a line across the run. */
+  .cinder-gantt-chart__bar[data-cinder-status='skipped'][data-cinder-instant] {
+    border-inline-start: var(--_cinder-gantt-minimum) solid var(--cinder-border-control);
+    background: transparent;
+    box-shadow: none;
+  }
+
   .cinder-gantt-chart__bar:focus-visible {
     z-index: 2;
     outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
@@ -207,7 +213,9 @@
     text-align: end;
   }
 
-  .cinder-gantt-chart__tick[data-cinder-minor] {
+  /* A grid line is drawn only where its label is. */
+  .cinder-gantt-chart__tick[data-cinder-minor],
+  .cinder-gantt-chart__grid-line[data-cinder-minor] {
     display: none;
   }
 
@@ -224,6 +232,10 @@
 
     .cinder-gantt-chart__tick[data-cinder-minor] {
       display: flex;
+    }
+
+    .cinder-gantt-chart__grid-line[data-cinder-minor] {
+      display: block;
     }
   }
 
@@ -254,6 +266,15 @@
 
     :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch)[data-cinder-status='skipped'] {
       border-style: dotted;
+    }
+
+    .cinder-gantt-chart__bar[data-cinder-status='skipped'][data-cinder-instant] {
+      border: var(--cinder-border-width) dotted CanvasText;
+    }
+
+    /* Lighter than a bar's edge, so the two are told apart. */
+    .cinder-gantt-chart__grid-line {
+      border-inline-start-color: GrayText;
     }
 
     .cinder-gantt-chart__bar:focus-visible {

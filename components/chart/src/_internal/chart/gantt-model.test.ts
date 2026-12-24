@@ -208,3 +208,62 @@ test('lists the statuses in use in their own order', () => {
   );
   expect(model.statuses).toEqual(['pending', 'failed']);
 });
+
+describe('the time axis around clock changes', () => {
+  const zones = [
+    'UTC',
+    'Asia/Kolkata',
+    'America/New_York',
+    'Europe/Berlin',
+    'America/Havana',
+    // These change at midnight, so a day starts at 1:00.
+    'America/Santiago',
+    'Africa/Cairo',
+    'Asia/Beirut',
+    // A half-hour change, and both southern-hemisphere directions.
+    'Australia/Lord_Howe',
+    'Pacific/Auckland',
+  ];
+  const MINUTES = 60_000;
+  const offsets = [-25 * HOUR, -HOUR, -10 * MINUTES, -1, 0, 10 * MINUTES, HOUR, 3 * HOUR];
+  const durations = [0, 90_000, 10 * MINUTES, HOUR, 6 * HOUR, 25 * HOUR, 72 * HOUR, 960 * HOUR];
+
+  /** The instants of 2026 at which the zone's offset changes, or a plain one if it never does. */
+  function changes(timeZone: string): number[] {
+    const format = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' });
+    const offset = (instant: number): string =>
+      format.formatToParts(instant).find((part) => part.type === 'timeZoneName')!.value;
+    const found: number[] = [];
+    const quarter = 15 * MINUTES;
+    for (let at = Date.UTC(2026, 0, 1); at < Date.UTC(2027, 0, 1); at += 24 * HOUR) {
+      if (offset(at) === offset(at + 24 * HOUR)) continue;
+      let instant = at + quarter;
+      while (offset(instant) === offset(at)) instant += quarter;
+      found.push(instant);
+    }
+    return found.length > 0 ? found : [Date.UTC(2026, 2, 8, 7)];
+  }
+
+  test.each(zones)('keeps every bar on the axis and the ticks in order in %s', (timeZone) => {
+    const broken: string[] = [];
+    for (const change of changes(timeZone)) {
+      for (const offset of offsets) {
+        for (const duration of durations) {
+          const start = change + offset;
+          const model = time(timeZone, bar('a', new Date(start), new Date(start + duration)));
+          const [item] = model.bars;
+          const positions = model.ticks.map((tick) => tick.position);
+          const ordered = positions.every((at, index) => index === 0 || at > positions[index - 1]!);
+          const unique = new Set(model.ticks.map((tick) => tick.label)).size === positions.length;
+          if (item!.start >= 0 && item!.start + item!.size <= 100 + 1e-9 && ordered && unique) {
+            continue;
+          }
+          broken.push(
+            `${new Date(start).toISOString()} +${duration / MINUTES}min: ${item!.start.toFixed(1)}% ${model.ticks.map((tick) => tick.label).join(' | ')}`,
+          );
+        }
+      }
+    }
+    expect(broken.slice(0, 5)).toEqual([]);
+  });
+});

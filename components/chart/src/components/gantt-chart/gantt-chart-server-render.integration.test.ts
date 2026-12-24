@@ -30,9 +30,22 @@ const html = await renderSvelteOnServer(path, {
 
 test('the server HTML holds the rows, bars, axis and legend', () => {
   expect(html.match(/class="cinder-gantt-chart__bar[ "]/g)).toHaveLength(3);
-  for (const text of ['Static checks', 'Production deploy', 'Since the push', '1 min', '2 min']) {
-    expect(html).toContain(text);
-  }
+  // The same words are in the bars' names and the data table, so each is read from the element
+  // that shows it.
+  const shown = (pattern: RegExp): string[] =>
+    [...html.matchAll(pattern)].map((match) => match[1]!);
+  expect(shown(/class="cinder-gantt-chart__row-label[^"]*">(?:<!--[^>]*-->)*([^<]+)/g)).toEqual([
+    'Static checks',
+    'Production deploy',
+  ]);
+  expect(shown(/<bdi>(?:<!--[^>]*-->)*([^<]+)/g)).toEqual([
+    '0',
+    '30 s',
+    '1 min',
+    '1 min 30 s',
+    '2 min',
+  ]);
+  expect(html).toContain('Since the push');
   for (const status of ['Succeeded', 'Failed', 'Skipped']) {
     expect(html).toContain(`</span>${status}`);
   }

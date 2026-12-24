@@ -74,6 +74,9 @@
       xAxis={{ label: 'New York time' }}
     />
   </div>
+  <div data-testid="loading">
+    <GanttChart label="Loading" rows={[]} scale="elapsed" loading />
+  </div>
   <div data-testid="empty">
     <GanttChart label="No data" rows={[]} scale="elapsed" />
   </div>

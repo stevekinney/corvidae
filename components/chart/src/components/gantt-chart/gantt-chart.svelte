@@ -93,7 +93,12 @@
     const plot = plotElement.getBoundingClientRect();
     const bar = element.getBoundingClientRect();
     plotHeight = plot.height;
-    return { ...target, x: bar.left + bar.width / 2 - plot.left, y: bar.top - plot.top };
+    return {
+      ...target,
+      x: bar.left + bar.width / 2 - plot.left,
+      y: bar.top - plot.top,
+      height: bar.height,
+    };
   }
 
   /** Moves an active readout with its bar after new data or a new width, or closes it. */
@@ -112,8 +117,16 @@
     });
   });
 
+  /** The ticks a narrow chart leaves out: all but the ends, and the middle one when there is one. */
+  function minor(index: number): boolean {
+    const last = model.ticks.length - 1;
+    return index !== 0 && index !== last && index * 2 !== last;
+  }
+
   function handleKeydown(event: KeyboardEvent): void {
     interaction.activateByKeyboard(event, rootElement!, targets, true);
+    // Focusing the bar that already has focus fires no event, so it is placed again here.
+    interaction.focusedTarget = replaced(interaction.focusedTarget);
   }
 </script>
 
@@ -181,9 +194,10 @@
         <div class="cinder-gantt-chart__row">
           <div class="cinder-gantt-chart__row-label">{row.label}</div>
           <div class="cinder-gantt-chart__track" style:--_cinder-gantt-lanes={row.laneCount}>
-            {#each model.ticks as tick (tick.value)}
+            {#each model.ticks as tick, index (tick.value)}
               <span
                 class="cinder-gantt-chart__grid-line"
+                data-cinder-minor={minor(index) ? '' : undefined}
                 style:--_cinder-gantt-start="{tick.position}%"
                 aria-hidden="true"
               ></span>
@@ -200,14 +214,12 @@
           <div class="cinder-gantt-chart__ticks" aria-hidden="true">
             {#each model.ticks as tick, index (tick.value)}
               {@const last = model.ticks.length - 1}
-              <!-- A narrow chart keeps the ends, and the middle tick when there is one. The label
-                   is isolated so a right-to-left page does not write "2 min" as "min 2". -->
+              <!-- The label is isolated so a right-to-left page does not write "2 min" as
+                   "min 2". -->
               <span
                 class="cinder-gantt-chart__tick"
                 data-cinder-edge={index === 0 ? 'start' : index === last ? 'end' : undefined}
-                data-cinder-minor={index !== 0 && index !== last && index * 2 !== last
-                  ? ''
-                  : undefined}
+                data-cinder-minor={minor(index) ? '' : undefined}
                 style:--_cinder-gantt-start="{tick.position}%"
                 ><span><bdi>{tick.label}</bdi></span></span
               >
@@ -223,6 +235,7 @@
           {geometry}
           content={tooltip}
           pointerPassesThrough
+          keepClearHeight={interaction.activeTarget?.height}
         />
       {/if}
     </div>

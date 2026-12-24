@@ -98,14 +98,22 @@ export function createZoneClock(timeZone: string) {
     return wall.getTime() + (((instant % SECOND) + SECOND) % SECOND);
   };
   /**
-   * The first instant the zone's clock shows `wall`, or `undefined` for a time a daylight saving
-   * change skips.
+   * The first instant the zone's clock shows `wall`. A time that a daylight saving change skips
+   * gives the instant of the change, the first one past it: a day that starts at 1:00 AM keeps its
+   * tick, and no tick lands after a bar it belongs before.
    */
-  const fromWall = (wall: number): number | undefined => {
-    const instants = [wall - DAY, wall + DAY]
-      .map((near) => wall - (toWall(near) - near))
-      .filter((instant) => toWall(instant) === wall);
-    return instants.length > 0 ? Math.min(...instants) : undefined;
+  const fromWall = (wall: number): number => {
+    const candidates = [wall - DAY, wall + DAY].map((near) => wall - (toWall(near) - near));
+    const shown = candidates.filter((instant) => toWall(instant) === wall);
+    if (shown.length > 0) return Math.min(...shown);
+    let before = Math.min(...candidates);
+    let after = Math.max(...candidates);
+    while (after - before > 1) {
+      const middle = Math.floor((before + after) / 2);
+      if (toWall(middle) < wall) before = middle;
+      else after = middle;
+    }
+    return after;
   };
   return { toWall, fromWall };
 }
@@ -154,10 +162,14 @@ function ticksAt(
   if ((end - start) / approximate > MAXIMUM_TICKS) return undefined;
   const wallAt = wallBoundaries(clock.toWall(start), step);
   const ticks: number[] = [];
-  // A skipped wall time has no instant, so more boundaries than ticks may be asked for.
-  for (let index = 0; index < MAXIMUM_TICKS * 3; index++) {
+  for (let index = 0, asked = 0; asked < MAXIMUM_TICKS * 3; index++, asked++) {
     const instant = clock.fromWall(wallAt(index));
-    if (instant === undefined) continue;
+    if (instant === ticks.at(-1)) {
+      // Every skipped boundary is this same instant, so go on from the first one past the change.
+      const past = (clock.toWall(instant) - wallAt(0)) / (wallAt(1) - wallAt(0));
+      index = Math.max(index, Math.ceil(past) - 1);
+      continue;
+    }
     if (instant <= start) ticks.length = 0;
     ticks.push(instant);
     if (instant >= end && ticks.length > 1) {

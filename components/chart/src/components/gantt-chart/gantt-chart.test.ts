@@ -103,6 +103,55 @@ describe('GanttChart', () => {
     expect(second!.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  test('reads times in UTC when no time zone is given', () => {
+    const { container } = render(GanttChart, {
+      label: 'Window',
+      scale: 'time',
+      rows: [
+        {
+          id: 'a',
+          label: 'A',
+          bars: [
+            {
+              id: 'a',
+              label: 'A',
+              start: '2026-06-01T09:00:00+02:00',
+              end: '2026-06-01T11:00:00+02:00',
+              status: 'pending',
+            },
+          ],
+        },
+      ],
+    });
+    expect(names(container)[0]).toMatch(/7:00\s+AM\s+UTC to .*9:00\s+AM\s+UTC, Pending$/);
+  });
+
+  test.each([
+    ['Home', 0, rows],
+    ['End', 3, rows],
+    ['ArrowRight', 0, [{ ...rows[1]!, bars: rows[1]!.bars.slice(0, 1) }]],
+  ])(
+    'keeps the readout on the focused bar when %s leaves focus there',
+    async (key, index, held) => {
+      const { container } = render(GanttChart, { ...base, rows: held });
+      const element = bars(container)[index] as HTMLElement;
+      const plot = container.querySelector<HTMLElement>('.cinder-gantt-chart__plot')!;
+      plot.getBoundingClientRect = () => new DOMRect(0, 0, 640, 300);
+      element.getBoundingClientRect = () => new DOMRect(400, 120, 100, 24);
+      const anchor = () => {
+        const { left, top } = container.querySelector<HTMLElement>(
+          '.cinder-chart-tooltip-anchor',
+        )!.style;
+        return [left, top];
+      };
+      element.focus();
+      await fireEvent.focus(element);
+      expect(anchor()).toEqual(['450px', '120px']);
+      await fireEvent.keyDown(element, { key });
+      expect(anchor()).toEqual(['450px', '120px']);
+    },
+  );
+
   test('isolates each tick label from the direction of the page', () => {
     const { container } = render(GanttChart, base);
     const labels = all(container, '.cinder-gantt-chart__tick > span');
