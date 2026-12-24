@@ -22,6 +22,14 @@ See the [SideNavigation versus Sidebar decision](https://github.com/stevekinney/
 </Sidebar>
 ```
 
+Below `mobileBreakpoint` the sidebar is a closed `popover`. The page draws the menu button, and `popovertarget` opens the sidebar with or without script:
+
+```svelte
+<button type="button" popovertarget="app-sidebar">Menu</button>
+
+<Sidebar id="app-sidebar" label="App sidebar">...</Sidebar>
+```
+
 ## Props
 
 <!-- generated:props:start -->

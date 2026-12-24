@@ -2,6 +2,9 @@
 
 ## 0.41.0
 
+- Breaking: `Sidebar` is one `<aside popover>` in the server HTML, no longer a `Drawer` on a phone, so a `popovertarget` button opens it with no script. Below `mobileBreakpoint` it now starts closed and sets a bound `collapsed` to `true`. Styles aimed at the old drawer no longer match.
+- Breaking: a collapsible `SideNavigationGroup` is a `<details>` and `<summary>`, so a closed one opens with no script. The trigger is no longer a `button`, and a disabled one carries `aria-disabled`.
+- Breaking: `MegaMenu` keeps every section and link in the server HTML, one `<details>` each, so they open with no script. The triggers are `<summary>` elements, not buttons, and closed panels stay in the page.
 - Breaking: `Collapsible`, `AccordionItem` and `Faq` are a native `<details>` and `<summary>`, so a page that runs no script opens them, and closed content is in the server HTML. The trigger is no longer a `button`: it carries no `aria-expanded`, and a disabled one carries `aria-disabled`. `lazy` on `Collapsible` and `AccordionItem` mounts content only while open.
 - Breaking: every `TabPanel` is in the page, the inactive ones hidden until found, and each `Tab` is a link, so a disabled one carries `aria-disabled` rather than `disabled`. `lazy` on `TabPanel` mounts content only while active. `Tabs` accepts `links`, which draws the bar as a list of the caller's links.
 - `LoadMore` accepts `href` and `Table` accepts `sortLinks`, so a page that runs no script can page and sort.

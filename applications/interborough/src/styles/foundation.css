@@ -308,29 +308,20 @@
   overflow-wrap: anywhere;
 }
 
-/* In the drawer the navigation is the drawer's whole body. Cinder's drawer pads its body and the
- * sidebar paints its own surface, so together they box the navigation in a gutter inside the
- * drawer; the drawer's own surface is the background here, and the body has no padding of its own.
- * Its header holds the product name and the close button and nothing else, so it is one compact
- * row with no rule under it, and the drawer has no rule beside it. */
-.weft-shell-sidebar--drawer {
-  background: transparent;
+/* In the drawer the navigation is the drawer's whole panel. Cinder pads the navigation and the
+ * footer inside it, which would box this navigation in a gutter. The header holds the product name
+ * and the close button and nothing else, so it is one compact row with no rule under it. */
+.weft-shell-sidebar--drawer:popover-open .cinder-sidebar__nav,
+.weft-shell-sidebar--drawer:popover-open .cinder-sidebar__footer {
+  margin: 0;
 }
 
-.cinder-drawer__body:has(> .weft-shell-sidebar--drawer) {
-  padding: 0;
-}
-
-.cinder-drawer:has(.weft-shell-sidebar--drawer) {
-  border-inline-end: none;
-}
-
-.cinder-drawer:has(.weft-shell-sidebar--drawer) .cinder-drawer__header {
+.weft-shell-sidebar--drawer:popover-open .cinder-sidebar__header {
   padding: var(--cinder-space-2) var(--cinder-space-3);
   border-block-end: none;
 }
 
-.cinder-drawer:has(.weft-shell-sidebar--drawer) .cinder-drawer__title {
+.weft-shell-sidebar--drawer:popover-open .cinder-sidebar__title {
   font-size: var(--cinder-text-md);
 }
 
