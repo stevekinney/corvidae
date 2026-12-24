@@ -56,9 +56,41 @@
   </div>
 </section>
 
+<!-- COR-3572: a page exactly as tall as its host, ending in a bottom bar. -->
+<section aria-label="A page that ends in a bottom bar">
+  <div data-testid="navigation-bar-page-end" class="navigation-bar-page-end">
+    <div class="navigation-bar-page-end__page">
+      <p>One screen of content.</p>
+      <NavigationBar placement="bottom" divided={false} label="Page end navigation">
+        {#snippet items({ variant })}
+          {#each phoneTabs as tab (tab.id)}
+            <NavigationItem {variant} href="#page-end">
+              <span aria-hidden="true">{tab.glyph}</span>
+              <span data-cinder-navigation-label>{tab.name}</span>
+            </NavigationItem>
+          {/each}
+        {/snippet}
+      </NavigationBar>
+    </div>
+  </div>
+</section>
+
 <style>
   .navigation-bar-five-tabs-layout {
     inline-size: 20rem;
     border: 1px solid var(--cinder-border-muted);
+  }
+
+  .navigation-bar-page-end {
+    inline-size: 20rem;
+    block-size: 12rem;
+    overflow-y: auto;
+  }
+
+  .navigation-bar-page-end__page {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-block-size: 100%;
   }
 </style>
