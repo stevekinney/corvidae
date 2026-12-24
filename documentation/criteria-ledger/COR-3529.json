@@ -1,14 +1,14 @@
 {
   "issue": "COR-3529",
   "branch": "steve/cor-3529-velveteen-public-origin",
-  "checkedAt": "866565c293aa58658db46fea023397eedcf66c5a",
+  "checkedAt": "b9fb42552754e34caffea1858497ed397968846b",
   "briefVersion": "2755871781f6",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
-      "status": "needs-decision",
-      "evidence": "Callers outside the deferred areas pass publicOrigin and Interborough opens one application per address. With shared sign-in on the loopback address admits no browser session, so the test signs in on HTTPS and asserts loopback answers 401."
+      "status": "not-met",
+      "evidence": "Coordinator accepted 2026-12-24: with shared sign-in on, the test signs in over HTTPS and loopback answers 401; Interborough localhost pages keep redirecting to 127.0.0.1; the playground answers only at localhost, 127.0.0.1 and [::1]. Backchannel MCP callers remain."
     },
     {
       "id": "AC2",
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "not-met",
-      "evidence": "README Worker examples pass env.PUBLIC_ORIGIN; velveteen dev and prerendering are deferred."
+      "evidence": "Coordinator accepted 2026-12-24: prerendering uses an HTTPS or loopback origin and its tests changed to match (tests/prerender). velveteen dev remains."
     }
   ]
 }
