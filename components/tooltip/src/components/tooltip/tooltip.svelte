@@ -14,6 +14,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
+  import { findNearestOpenTopLayer } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
   import './tooltip.css';
 
   let {
@@ -333,7 +334,11 @@
      * because it was never portaled.
      */
     disabled: () => !exitState.renderPanel,
-    target: () => document.body,
+    // A trigger inside an open dialog needs its tooltip in that dialog: everything in the document
+    // body is painted behind it, whatever its z-index.
+    target: () =>
+      (anchorElement && findNearestOpenTopLayer(anchorElement, undefined, 'modal')) ??
+      document.body,
     source: () => anchorElement ?? wrapperElement ?? null,
     inheritAttributes: true,
   });

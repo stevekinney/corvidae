@@ -420,10 +420,10 @@ export function blockerMessage(gamut: OutputGamut, blockers: readonly Blocker[])
     return unreachable
       .map(
         (blocker) =>
-          `${blocker.description} needs ${blocker.required}:1, and no color on the search grid in ${target} reaches more than ${ratio(blocker.bestRatio)}:1 against its fixed background.`,
+          `${blocker.description} needs a contrast of ${blocker.required}:1. The most any ${target} color reaches there is ${ratio(blocker.bestRatio)}:1, so its background has to change.`,
       )
       .join(' ');
   }
   const names = blockers.map((blocker) => blocker.description).join('; ');
-  return `Each of these pairings can pass alone in ${target}, but no single color on the search grid passes all of them together: ${names}.`;
+  return `One color has to work in all of these places, and no ${target} color does: ${names}.`;
 }

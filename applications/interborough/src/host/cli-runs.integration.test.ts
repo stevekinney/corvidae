@@ -103,8 +103,8 @@ describe('interborough runs explain', () => {
     const text = await executeCli(['runs', 'explain', 'failed-digest'], dependencies);
     expect(text.exitCode).toBe(0);
     expect(text.stderr).toBe('');
-    expect(text.stdout).toStartWith('The step ');
-    expect(text.stdout).toContain('Cause: application');
+    expect(text.stdout).toStartWith('Step 1 failed ');
+    expect(text.stdout).toContain('Cause: Error during the run');
     expect(text.stdout).toContain('Tries: ');
     expect(text.stdout).toContain('Next: ');
     expect(text.stdout).toContain('  interborough runs get --kind workflow failed-digest');

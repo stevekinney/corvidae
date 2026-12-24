@@ -82,7 +82,9 @@ describe('docked Dropdown sheet', () => {
     );
     const grabber = ruleFor(`.cinder-dropdown__menu${docked}::before`);
     expect(declaration(grabber, 'content')).toBe("''");
-    expect(declaration(grabber, 'inline-size')).toBe('2.25rem');
+    // The band stays put and covers the rows that scroll under it.
+    expect(declaration(grabber, 'position')).toBe('sticky');
+    expect(declaration(grabber, 'background')).toContain('var(--cinder-surface-raised)');
   });
 
   test('rows are 44px targets and the last row clears the screen edge', () => {

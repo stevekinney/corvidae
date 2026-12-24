@@ -18,6 +18,11 @@
   - `onExpandedChange`: `SideNavigationGroup`, `StackedListItem` and `Text`. `Accordion` and `Tree` have `onExpandedIdsChange`, and `Sidebar` has `onCollapsedChange`.
   - Selection: `ChoiceGrid` has `onValueChange` and `onValuesChange`, `DataTable` has `onSelectedRowIdsChange`, `MultiSelect` and `Tree` have `onSelectedIdsChange`, `RadioGroup` has `onValueChange`, and `ToolPicker` has `onSelectedChange`.
   - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.
+- `Input` and `NumberInput` accept `units`, `unit`, `unitLabel` and `onUnitChange`: a menu of units inside the field, at its end, so a number and its unit read as one control. It takes the place of `trailing`, and converting the value is the page's.
+- `NumberInput` asks for a keyboard with a minus key when `min` is below zero. An iPhone's decimal keypad has none.
+- `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
+- `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. Its swatch, and `ColorField`'s, show a see-through color solid on one half.
+- `ColorPicker`: black, white and gray keep the hue chosen for them when the page hands the same color back.
 - `Slider` accepts `rangeVisible`, to hide the filled part of the track for a position rather than an amount, and `snapToTicks`, so a `ticks` array can mark values without limiting input to them.
 - `Knob` accepts `icon`, drawn above the dial and before the label. Its keyboard focus ring now takes `--cinder-ring-color` instead of the accent.
 - A `ColorSwatch` accepts `secondaryColor`, splitting the swatch diagonally, and `value`, its identity for selection, duplicate removal and `onValueChange` in place of `color`.
@@ -38,6 +43,10 @@
 - `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
 - `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.
 - `NavigationItem` keeps its padding and corners, and draws no line under itself, when a page loads the shared row styles after it. This also holds for every other component built on those rows.
+- `DatePicker` and `DateRangeField` accept `name` and `required`, so a native form submits them, including in server HTML that is never hydrated. `DateRangeField` submits `name.start` and `name.end`.
+- A form reset now empties the value of `DateRangeField` along with its text, and its text follows the value when a clamp keeps it. A reset button now empties the value of `DatePicker` too.
+- `DropZone` and `FileUpload` accept `foldersAllowed` and `onFilesWithPaths`: a dropped folder delivers every file inside it with its path, and `FileUpload` shows a "Choose folder" button.
+- Breaking: `RejectedFile.file`, `FileUploadRejection.file` and `FileUploadEntry.file` are optional, because a folder or an unreadable entry has no `File`. `RejectedFile` and `FileUploadRejection` carry a `path`, and `FileUploadRejectionReason` adds `folder` and `unreadable`. A folder dropped where folders are not allowed is now refused instead of arriving as an empty file.
 
 ## 0.39.0
 

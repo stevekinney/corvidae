@@ -172,10 +172,11 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }
+  /* One family to a line, a long name wrapping within it. */
   .stack__list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
     margin: 0;
     padding-inline-start: 1.25rem;
     font-size: var(--cinder-text-sm);

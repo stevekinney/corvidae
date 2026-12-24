@@ -180,7 +180,7 @@ export const CHECK_RULES: readonly CheckRule[] = [
   },
   {
     id: 'gamut-clamped',
-    title: 'Color is inside the sRGB gamut',
+    title: 'Colors stay inside sRGB',
     outcomeSet: 'advisory',
     criterion: null,
     method: 'static',
@@ -327,4 +327,9 @@ export function ruleById(id: string): CheckRule {
   const rule = CHECK_RULES.find((candidate) => candidate.id === id);
   if (rule === undefined) throw new Error(`Unknown check rule: ${id}`);
   return rule;
+}
+
+/** A pairing's description as the start of a sentence. */
+export function sentenceStart(description: string): string {
+  return description.charAt(0).toUpperCase() + description.slice(1);
 }

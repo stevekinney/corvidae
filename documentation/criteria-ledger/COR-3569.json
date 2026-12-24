@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3569",
+  "branch": "steve/cor-3569-replay-revocation",
+  "checkedAt": "8b9977ab8f64bf9c9d463983a2be55d3ef248464",
+  "briefVersion": "9736166ba095",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/mcp/src/oauth/replay-revocation.test.ts, 'tells the host once, after the revocation is saved': passes (exit 0), fails with the two source files reverted (exit 1)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "replay-revocation.test.ts, 'answers invalid_grant when the listener succeeds/throws/rejects/never returns': passes (exit 0), fails on the reverted source (exit 1)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "replay-revocation.test.ts, 'does not tell the host again about an inactive grant': passes (exit 0), fails on the reverted source (exit 1)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "replay-revocation.test.ts, 'a replay closes a live connection that is waiting for its next message': passes (exit 0); on unchanged main the pending read stayed open (exit 1)"
+    }
+  ]
+}

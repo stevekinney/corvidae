@@ -4,4 +4,5 @@
  */
 export const appFixtureDeclarations = {
   'drop-zone': ['assertion'],
+  'folder-drop': ['assertion'],
 } as const satisfies Record<string, readonly string[]>;

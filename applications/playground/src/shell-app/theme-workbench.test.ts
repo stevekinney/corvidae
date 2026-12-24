@@ -12,6 +12,9 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { setupHappyDom } from '@lostgradient/testing';
 
 import { rowsInGroup } from './theme-builder-catalogue.ts';
+import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+import { evaluator } from './theme-builder-test-support.ts';
+import ThemeChecksDrawer from './theme-checks-drawer.svelte';
 import { layoutForWidth } from './theme-workbench-layout.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 import ThemeWorkbench from './theme-workbench.svelte';
@@ -219,7 +222,6 @@ describe('selection', () => {
     workbench.selectScene('overlay/popover-basic');
     workbench.setContext({ colorMode: 'dark', motion: 'forced-reduced-motion' });
     workbench.checksOpen = true;
-    workbench.showPreview();
     workbench.selectGroup('semantic');
     expect(workbench.selectedTokenPath).toBe(token);
     expect(workbench.revision).toBe(2);
@@ -409,14 +411,48 @@ describe('the phone layout', () => {
     const workbench = await renderMobile();
     const frame = target.querySelector('iframe');
     const toggle = byTestId('toggle-preview-size')!;
+    expect(toggle.textContent?.trim()).toBe('Full preview');
     toggle.click();
     flushSync();
     expect(workbench.previewExpanded).toBe(true);
     expect(byTestId('preview-pane')?.dataset['expanded']).toBe('true');
+    expect(toggle.textContent?.trim()).toBe('Shrink preview');
     toggle.click();
     flushSync();
     expect(workbench.previewExpanded).toBe(false);
     expect(target.querySelector('iframe')).toBe(frame);
+  });
+
+  test('the find hint and the picked tokens sit under the frame, never pushing it', async () => {
+    const workbench = await renderMobile();
+    byTestId('find-token')!.click();
+    flushSync();
+    workbench.picked = { description: 'Button', paths: [START] };
+    flushSync();
+    const picks = byTestId('pick-bar')!;
+    const order = target.querySelector('iframe')!.compareDocumentPosition(picks);
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const row = picks.querySelector<HTMLButtonElement>(`button[aria-label="${START}"]`)!;
+    expect(row.textContent).toContain(START);
+    expect(row.querySelector('.picked__swatch')).not.toBeNull();
+    expect(picks.querySelector('.preview__pick-head')?.textContent).toContain('Done');
+  });
+
+  test('the checks open as a modal sheet, with one way to close them', async () => {
+    const workbench = new ThemeWorkbenchState();
+    const controller = new ThemeBuilderController({ workbench, evaluator, persistence: null });
+    await controller.start();
+    setViewport(390);
+    mounted = mount(ThemeChecksDrawer, {
+      target,
+      props: { workbench, controller, layout: 'mobile' as const },
+    });
+    workbench.checksOpen = true;
+    flushSync();
+    await tick();
+    const dialog = document.querySelector('dialog')!;
+    expect(dialog.querySelector('[data-testid="checks-panel"]')).not.toBeNull();
+    expect(dialog.querySelectorAll('button[aria-label="Close drawer"]').length).toBe(1);
   });
 
   test('the wider layouts show the inspector beside the list and no size toggle', async () => {

@@ -3,9 +3,10 @@
  * `bureau.tasks.explain` serves on every surface.
  *
  * Nothing here calls a model or reads a clock. The same facts give the same explanation, and the
- * text is built only from identifiers and bounded typed upstream HTTP facts: the failure category,
- * the error's code and kind, the step's label, and a recorded source and status. A tool's arguments,
- * an error's message and a stack are never facts here, so they cannot reach a sentence.
+ * text is built only from identifiers, a workflow step's own title and bounded typed upstream HTTP
+ * facts: the failure category, the error's code and kind, the step's name, and a recorded source and
+ * status. A tool's arguments, an error's message and a stack are never facts here, so they cannot
+ * reach a sentence.
  *
  * @module run-failure-explanation
  */
@@ -45,6 +46,24 @@ export interface RunFailureStep {
   readonly label: string;
 }
 
+/** The failed step as its workflow file writes it. */
+export interface WorkflowFailureStep {
+  /** The step's number in the workflow, counted from 1 as the workflow's own pages count it. */
+  readonly number: number;
+  /** The step's title in the version the run ran, or `null` when it has none or none is recorded. */
+  readonly title: string | null;
+}
+
+/** The step a run failed at as an explanation answers it: the engine's own, and its name in words. */
+interface ExplainedFailureStep extends RunFailureStep {
+  /**
+   * What to call the step, under a label that says "Step": a workflow step's title, or its number
+   * when it has no title; an agent run's tool by its name, or `Model request`. `null` when nothing
+   * but the engine's own label names it, which is never shown to a person.
+   */
+  readonly name: string | null;
+}
+
 /** What Bureau stored about a failed run, and nothing else. */
 export interface RunFailureFacts {
   /** `agent` for a task's run, `workflow` for an instance of a workflow file. */
@@ -59,6 +78,8 @@ export interface RunFailureFacts {
   readonly errorKind: string | null;
   /** The step it failed at, or `null` when none was recorded. */
   readonly step: RunFailureStep | null;
+  /** That step in the workflow's own file, or `null` for an agent run or a step no file names. */
+  readonly workflowStep: WorkflowFailureStep | null;
   /** How many times the engine tried the step the run failed at, or `null` when it recorded none. */
   readonly tries: number | null;
   /** The guardrails that fired, in the order they were read. */
@@ -79,7 +100,7 @@ export interface RunFailureExplanation {
     readonly code: string | null;
     readonly kind: string | null;
   };
-  readonly step: RunFailureStep | null;
+  readonly step: ExplainedFailureStep | null;
   readonly tries: number | null;
   readonly verdicts: readonly RunVerdict[];
   readonly remediation: string;
@@ -123,7 +144,7 @@ export function classifyAgentRunFailure(stored: {
 const CATEGORY_CAUSE: Readonly<Record<FailureCategory | 'unclassified', string>> = {
   application: 'because the code it ran raised an error',
   timeout: 'because it ran past its deadline',
-  cancellation: 'because it was cancelled',
+  cancellation: 'because it was canceled',
   resource: 'because a quota or capacity limit was exceeded',
   system: 'because of a fault in the server, its storage or a worker',
   unclassified: 'for a reason that could not be classified',
@@ -147,7 +168,7 @@ const CATEGORY_REMEDIATION: Readonly<Record<FailureCategory | 'unclassified', st
   timeout:
     'Check whether the step is slow or its deadline is too short; fix the cause or lengthen the deadline, then start the run again.',
   cancellation:
-    'Find out who cancelled the run and why; start it again if the cancellation was not intended.',
+    'Find out who canceled the run and why; start it again if the cancellation was not intended.',
   resource:
     'Free or raise the quota, memory or capacity the step ran out of, then start the run again.',
   system:
@@ -169,19 +190,50 @@ function isKnownKind(kind: string | null): kind is AgentRunErrorKind {
   return kind !== null && Object.hasOwn(KIND_CLAUSE, kind);
 }
 
+/** The label an agent run's step carries when it asked the model, in place of a tool's name. */
+const MODEL_STEP_LABEL = 'model';
+
+/** What a sentence calls the failed step, and what a "Step" label is followed by. */
+interface StepWording {
+  readonly subject: string;
+  readonly name: string | null;
+}
+
+/**
+ * The failed step in words. The engine's label for a workflow step is the activity it ran (`agent`),
+ * so it never names one: the step's title does, else its number, else the sentence is about the run.
+ */
+function stepWording(facts: RunFailureFacts): StepWording {
+  const { step, workflowStep } = facts;
+  if (step === null) return { subject: 'The run', name: null };
+  if (facts.kind === 'workflow') {
+    if (workflowStep === null) return { subject: 'The run', name: null };
+    const title = oneLine(workflowStep.title ?? '');
+    const number = String(workflowStep.number);
+    return title === ''
+      ? { subject: `Step ${number}`, name: number }
+      : { subject: `The step “${title}”`, name: title };
+  }
+  // A sentence about a model step says what the run was doing in its last clause.
+  if (step.label === MODEL_STEP_LABEL) return { subject: 'The run', name: 'Model request' };
+  const label = oneLine(step.label);
+  return label === ''
+    ? { subject: 'The run', name: null }
+    : { subject: `The step “${label}”`, name: label };
+}
+
 /**
  * One sentence that names the step and the cause: a template for the category, then a template for
- * the error kind, over the step's label.
+ * the error kind. A failed model step with no kind of its own says it was asking the model.
  */
-function summarizeRunFailure(facts: {
-  readonly category: FailureCategory | null;
-  readonly errorKind: string | null;
-  readonly step: RunFailureStep | null;
-}): string {
-  const label = facts.step === null ? '' : oneLine(facts.step.label);
-  const subject = label === '' ? 'The run' : `The step “${label}”`;
+function summarizeRunFailure(facts: RunFailureFacts, subject: string): string {
   const cause = CATEGORY_CAUSE[facts.category ?? 'unclassified'];
-  const kind = isKnownKind(facts.errorKind) ? KIND_CLAUSE[facts.errorKind] : '';
+  const atModel = facts.kind === 'agent' && facts.step?.label === MODEL_STEP_LABEL;
+  const kind = isKnownKind(facts.errorKind)
+    ? KIND_CLAUSE[facts.errorKind]
+    : atModel
+      ? KIND_CLAUSE.generate
+      : '';
   return `${subject} failed ${cause}${kind}.`;
 }
 
@@ -212,8 +264,7 @@ export function explainRunFailure(facts: RunFailureFacts): RunFailureExplanation
   const halted = facts.verdicts.some((verdict) => verdict.kind === 'tripwire');
   const upstream = facts.upstreamFailure;
   const dependency = upstream?.source === 'github' ? 'GitHub' : 'the upstream service';
-  const label = facts.step === null ? '' : oneLine(facts.step.label);
-  const subject = label === '' ? 'The run' : `The step “${label}”`;
+  const { subject, name } = stepWording(facts);
   const advice =
     upstream === undefined
       ? undefined
@@ -225,10 +276,10 @@ export function explainRunFailure(facts: RunFailureFacts): RunFailureExplanation
   return {
     summary:
       upstream === undefined
-        ? summarizeRunFailure(facts)
+        ? summarizeRunFailure(facts, subject)
         : `${subject} failed because ${dependency} returned HTTP ${String(upstream.status)}.`,
     cause: { category: facts.category, code: facts.code, kind: facts.errorKind },
-    step: facts.step,
+    step: facts.step === null ? null : { index: facts.step.index, label: facts.step.label, name },
     tries: facts.tries,
     verdicts: facts.verdicts,
     remediation: `${advice ?? CATEGORY_REMEDIATION[facts.category ?? 'unclassified']}${halted ? TRIPWIRE_REMEDIATION : ''}`,

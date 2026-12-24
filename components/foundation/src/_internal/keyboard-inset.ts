@@ -34,6 +34,45 @@ function startListening(): () => void {
 }
 
 /**
+ * Covers the page below the sheet `surface` while the on-screen keyboard is up, and returns the
+ * function that stops it. Safari on a phone shows the page between the viewport's bottom edge and
+ * the keyboard, and nothing fixed paints there, a dialog and its backdrop included: rows of the page
+ * read as part of the sheet. Only an element that scrolls with the page reaches that strip, so the
+ * cover is one, in the sheet's own color.
+ */
+export function coverBelowKeyboard(surface: HTMLElement): () => void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return () => {};
+  const { visualViewport } = window;
+  if (!visualViewport) return () => {};
+  const cover = document.createElement('div');
+  cover.setAttribute('aria-hidden', 'true');
+  cover.setAttribute('data-cinder-keyboard-cover', '');
+  const place = () => {
+    // A pinch zoom shrinks the visual viewport too, and that is not a keyboard.
+    if (visualViewport.scale !== 1 || visualViewport.height >= window.innerHeight) {
+      cover.remove();
+      return;
+    }
+    cover.style.cssText =
+      'position: absolute; inset-inline: 0; block-size: 50lvh; pointer-events: none;';
+    cover.style.zIndex = '2147483647';
+    cover.style.top = `${visualViewport.pageTop + visualViewport.height}px`;
+    cover.style.backgroundColor = getComputedStyle(surface).backgroundColor;
+    if (!cover.isConnected) document.documentElement.append(cover);
+  };
+  place();
+  visualViewport.addEventListener('resize', place);
+  visualViewport.addEventListener('scroll', place);
+  window.addEventListener('scroll', place, { passive: true });
+  return () => {
+    visualViewport.removeEventListener('resize', place);
+    visualViewport.removeEventListener('scroll', place);
+    window.removeEventListener('scroll', place);
+    cover.remove();
+  };
+}
+
+/**
  * Starts publishing `--_cinder-keyboard-inset` and returns the function that stops it. Callers share
  * one listener: the property is removed once the last caller has stopped. On the server, and where
  * `visualViewport` is missing, the property is `0px` and nothing is listened to.

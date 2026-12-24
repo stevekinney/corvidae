@@ -4,10 +4,12 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
  * `bureau.tasks.explain`: why one run failed, answered from what Bureau stored about it (COR-2532).
  *
  * The answer is a pure function of the run's stored facts: the task's failure record, the engine's
- * category and failed step, the engine's timeline for how many times the step was tried, and the
- * guardrails the audit trail holds for it. No model is called, so the same settled run answers the
- * same every time, on every surface. The sentence is built from identifiers (the category, the
- * error's code and kind, the step's label) and never from an error's message or a stack.
+ * category and failed step, the engine's timeline for which step of the workflow's file it was and how
+ * many times it was tried, that step's title in the version the run ran, and the guardrails the audit
+ * trail holds for it. No model is called, so the same settled run answers the same every time, on
+ * every surface, but for the new title of a step renamed since. The sentence is built from identifiers (the category, the
+ * error's code and kind, a tool's name) and a workflow step's title, and never from an error's
+ * message or a stack.
  *
  * A run is an agent run (a task) or an instance of a workflow file, read with the access
  * `bureau.runs.timeline` asks. A run that did not fail has nothing to explain and is a fault, not
@@ -56,6 +58,12 @@ const stepSchema = z.object({
   label: z
     .string()
     .describe('The step’s label: a tool’s name, `model` for a model step, or the engine’s label.'),
+  name: z
+    .string()
+    .nullable()
+    .describe(
+      'What to call the step: a workflow step’s title in the version the run ran (its new title when a later version only renamed it), or its number counted from 1 when it has no title; an agent run’s tool by its name, or `Model request`. `null` when only the engine’s label names it.',
+    ),
 });
 
 const verdictSchema = z.object({
@@ -128,7 +136,7 @@ export const tasksExplainOperation = defineOperation<
   mcpExposable: true,
   summary: 'Explain why a run failed',
   description:
-    'Returns why one failed run failed, from what Bureau stored about it and nothing else: no model is called, so the same settled run answers the same every time. `runId` is an agent run’s task id or a workflow instance’s id. `summary` is one sentence naming the step and the cause, built from the failure category (`application`, `timeout`, `cancellation`, `resource`, `system`, or `null` when nothing classifies the failure: a workflow instance’s is the engine’s, an agent run’s is read from its finish reason and its error’s kind) and the error’s kind. `cause` is the category, the error’s `code` and its `kind` (an agent run’s; `null` for a workflow instance). `step` is the step the run failed at (its index and label), `tries` how many times the engine tried that step (`null` when its history records no failed attempt, as for an agent run that ended on a failed result), `verdicts` each guardrail that fired in the run (its `name`, whether it halted the run as a `tripwire` or let it go on as a `guardrail`, and its `outcome`; a workflow instance’s own steps included), `remediation` what to do next, and `nextCommands` `interborough` command lines for the run (`runs get`, and `runs retry` for a failed workflow instance `bureau.workflows.runs.retry` would run again for the caller). It carries no error message, stack, tool argument or flagged text. An agent run the host refused something carries `refusal`, a fixed code, and a `summary` and `remediation` that say it, only for a caller the host lets be told. A run that did not fail, one that is still going included, is `Unprocessable` with `data.reason` `run-not-failed` and a `remediation`; a workflow instance whose run state or timeline the Bureau cannot read, because it has no durable engine, is `UnsupportedCapability` (`durable-engine`), never `run-not-failed`. An agent run is read with the access `bureau.tasks.get` asks and a workflow instance with the access `bureau.workflows.runs.get` asks; any other run, a run the caller may not read, and a run that does not exist are all `NotFound`.',
+    'Returns why one failed run failed, from what Bureau stored about it and nothing else: no model is called, so the same settled run answers the same every time, but for the new title of a step renamed since. `runId` is an agent run’s task id or a workflow instance’s id. `summary` is one sentence naming the step and the cause, built from the failure category (`application`, `timeout`, `cancellation`, `resource`, `system`, or `null` when nothing classifies the failure: a workflow instance’s is the engine’s, an agent run’s is read from its finish reason and its error’s kind) and the error’s kind. `cause` is the category, the error’s `code` and its `kind` (an agent run’s; `null` for a workflow instance). `step` is the step the run failed at (its index, the engine’s label, and the `name` to call it by: a workflow step’s title, or its number when it has none), `tries` how many times the engine tried that step (`null` when its history records no failed attempt, as for an agent run that ended on a failed result), `verdicts` each guardrail that fired in the run (its `name`, whether it halted the run as a `tripwire` or let it go on as a `guardrail`, and its `outcome`; a workflow instance’s own steps included), `remediation` what to do next, and `nextCommands` `interborough` command lines for the run (`runs get`, and `runs retry` for a failed workflow instance `bureau.workflows.runs.retry` would run again for the caller). It carries no error message, stack, tool argument or flagged text. An agent run the host refused something carries `refusal`, a fixed code, and a `summary` and `remediation` that say it, only for a caller the host lets be told. A run that did not fail, one that is still going included, is `Unprocessable` with `data.reason` `run-not-failed` and a `remediation`; a workflow instance whose run state or timeline the Bureau cannot read, because it has no durable engine, is `UnsupportedCapability` (`durable-engine`), never `run-not-failed`. An agent run is read with the access `bureau.tasks.get` asks and a workflow instance with the access `bureau.workflows.runs.get` asks; any other run, a run the caller may not read, and a run that does not exist are all `NotFound`.',
   destructive: false,
   tags: ['Tasks'],
   inputSchema: explainInput,
