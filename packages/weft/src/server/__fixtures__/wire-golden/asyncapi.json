@@ -256,6 +256,9 @@
         "payload": {
           "additionalProperties": false,
           "properties": {
+            "cursor": {
+              "type": "string"
+            },
             "emittedAtMs": {
               "type": "number"
             },
@@ -270,7 +273,7 @@
           "type": "object"
         },
         "summary": "SSE ping keepalive for weft.events.sse.",
-        "x-weft-sse-frame": "event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true]}\\n\\n"
+        "x-weft-sse-frame": "[id: <cursor>\\n]event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true,\"cursor\":\"<cursor>\"]}\\n\\n"
       },
       "weft_events_subscribe_errorFrame": {
         "contentType": "application/json",
@@ -956,6 +959,9 @@
         "payload": {
           "additionalProperties": false,
           "properties": {
+            "cursor": {
+              "type": "string"
+            },
             "emittedAtMs": {
               "type": "number"
             },
@@ -970,7 +976,7 @@
           "type": "object"
         },
         "summary": "SSE ping keepalive for weft.workflows.events.sse.",
-        "x-weft-sse-frame": "event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true]}\\n\\n"
+        "x-weft-sse-frame": "[id: <cursor>\\n]event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true,\"cursor\":\"<cursor>\"]}\\n\\n"
       },
       "weft_workflows_events_subscribeAck": {
         "contentType": "application/json",

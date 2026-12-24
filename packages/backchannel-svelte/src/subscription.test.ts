@@ -1,3 +1,4 @@
+import { throwingRejectionOf } from '@lostgradient/testing';
 import { QueryClient } from '@tanstack/svelte-query';
 import { expect, it } from 'bun:test';
 import { createCatalogHost, createSubscription } from './index.ts';
@@ -201,5 +202,5 @@ it('resumes from where the replay ended', async () => {
 it('fails rather than staying silently stale when nothing handles a reload', async () => {
   const subscription = createSubscription(reloadingHost([]), 'events', {}, () => {});
 
-  await expect(subscription.connect()).rejects.toThrow('reload');
+  expect(await throwingRejectionOf(subscription.connect())).toThrow('reload');
 });

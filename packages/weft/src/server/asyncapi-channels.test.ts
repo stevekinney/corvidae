@@ -83,7 +83,7 @@ describe('AsyncAPI channel builders', () => {
     expect(messages['weft_workflows_events_sse_pingEvent']).toMatchObject({
       bindings: { http: { event: 'ping' } },
       'x-weft-sse-frame':
-        'event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true]}\\n\\n',
+        '[id: <cursor>\\n]event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true,"cursor":"<cursor>"]}\\n\\n',
     });
   });
 

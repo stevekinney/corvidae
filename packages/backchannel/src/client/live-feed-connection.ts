@@ -76,7 +76,7 @@ function createQueue() {
 }
 
 /** One subscription's end of a socket. */
-export type Listener = {
+type Listener = {
   readonly queue: ReturnType<typeof createQueue>;
   subscriptionId?: string;
   left: boolean;

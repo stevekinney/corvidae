@@ -3,6 +3,7 @@
  * network that drops, refuses sockets and loses frames in flight, in an order drawn from a seed.
  */
 
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
 
 import { sseSubscriptionTransport } from './client/sse-subscription-transport.ts';
@@ -26,8 +27,9 @@ function generator(seed: number): () => number {
   };
 }
 
-/** Lets every queued callback run. */
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+/** One turn, for the client to get partway before the next thing happens to it. */
+// load-proof: nothing waits on it; the run's order is the seed's, and every callback here is in process.
+const interleave = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 /** One run: append events while the network misbehaves, then heal it and collect. */
 async function run(seed: number) {
@@ -40,6 +42,7 @@ async function run(seed: number) {
 
   const openSocket = (): LiveFeedSocket => {
     let cut = false;
+    // load-proof: the network double's own delivery, a turn late; nothing is asserted on the turn.
     const later = (deliver: () => void) =>
       setImmediate(() => {
         if (!cut) deliver();
@@ -149,14 +152,15 @@ async function run(seed: number) {
     } else if (roll < 0.55) {
       network.sockets = !network.sockets;
     }
-    for (let turns = Math.floor(random() * 4); turns > 0; turns -= 1) await settle();
+    // load-proof: a number of turns the seed draws, to vary where the client is; no wait ends here.
+    for (let turns = Math.floor(random() * 4); turns > 0; turns -= 1) await interleave();
   }
   network.sockets = true;
   // Publishing again is how a write nobody published goes out.
-  while (delivered.length < total) {
+  await waitUntil(async () => {
     await live.feed.publish();
-    await settle();
-  }
+    return delivered.length >= total;
+  });
   await reading;
   controller.abort();
   return { delivered, reloads, used, total };

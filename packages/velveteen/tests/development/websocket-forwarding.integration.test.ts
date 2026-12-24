@@ -4,7 +4,7 @@
  * own headers. The certificate is generated for the run.
  */
 import { runWithHangGuard } from "@lostgradient/testing/hang-guard";
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -61,88 +61,82 @@ const front = serveFront({
 }).server;
 
 const directory = await mkdtemp(join(tmpdir(), "velveteen-proxy-"));
-let proxy: Bun.Server<WebSocket>;
-
-beforeAll(async () => {
-  const key = join(directory, "key.pem");
-  const certificate = join(directory, "certificate.pem");
-  const generated = await runWithHangGuard([
-    "openssl",
-    "req",
-    "-x509",
-    "-newkey",
-    "rsa:2048",
-    "-nodes",
-    "-keyout",
-    key,
-    "-out",
-    certificate,
-    "-days",
-    "1",
-    "-subj",
-    "/CN=localhost",
-  ]);
-  if (generated.exitCode !== 0) throw new Error(generated.stderr.toString());
-  // Ends TLS and opens a plain socket to the front server, headers as the browser sent them.
-  proxy = Bun.serve<WebSocket>({
-    hostname: "127.0.0.1",
-    port: 0,
-    tls: {
-      key: await Bun.file(key).text(),
-      cert: await Bun.file(certificate).text(),
-    },
-    async fetch(request, server) {
-      const url = new URL(request.url);
-      const headers = Object.fromEntries(request.headers);
-      const protocols = headers["sec-websocket-protocol"]?.split(", ") ?? [];
-      for (const name of Object.keys(headers))
-        if (/^(connection|upgrade|sec-websocket-)/.test(name))
-          delete headers[name];
-      headers["x-forwarded-proto"] = "https";
-      const onward = new WebSocket(
-        new URL(
-          url.pathname + url.search,
-          front.url.href.replace("http", "ws"),
-        ),
-        { headers, protocols } as never,
-      );
-      const early: string[] = [];
-      onward.onmessage = ({ data }) => early.push(String(data));
-      const opened = await new Promise<boolean>((resolve) => {
-        onward.onopen = () => resolve(true);
-        onward.onclose = () => resolve(false);
-      });
-      if (!opened) return new Response("refused", { status: 502 });
-      const chosen = onward.protocol;
-      server.upgrade(request, {
-        data: onward,
-        ...(chosen ? { headers: { "sec-websocket-protocol": chosen } } : {}),
-      });
-      onward.addEventListener("close", ({ code, reason }) =>
-        pairs.get(onward)?.close(code, reason),
-      );
-      earlyFrames.set(onward, early);
-      return undefined;
-    },
-    websocket: {
-      open(socket) {
-        const onward = socket.data;
-        pairs.set(onward, socket);
-        for (const frame of earlyFrames.get(onward) ?? []) socket.send(frame);
-        onward.onmessage = ({ data }) => socket.send(String(data));
-      },
-      message(socket, message) {
-        socket.data.send(message);
-      },
-      close(socket, code, reason) {
-        socket.data.close(code, reason);
-      },
-    },
-  });
-});
-
 const pairs = new Map<WebSocket, Bun.ServerWebSocket<WebSocket>>();
 const earlyFrames = new Map<WebSocket, string[]>();
+
+// Made at module scope, outside any test's clock.
+const key = join(directory, "key.pem");
+const certificate = join(directory, "certificate.pem");
+const generated = await runWithHangGuard([
+  "openssl",
+  "req",
+  "-x509",
+  "-newkey",
+  "rsa:2048",
+  "-nodes",
+  "-keyout",
+  key,
+  "-out",
+  certificate,
+  "-days",
+  "1",
+  "-subj",
+  "/CN=localhost",
+]);
+if (generated.exitCode !== 0) throw new Error(generated.stderr.toString());
+// Ends TLS and opens a plain socket to the front server, headers as the browser sent them.
+const proxy = Bun.serve<WebSocket>({
+  hostname: "127.0.0.1",
+  port: 0,
+  tls: {
+    key: await Bun.file(key).text(),
+    cert: await Bun.file(certificate).text(),
+  },
+  async fetch(request, server) {
+    const url = new URL(request.url);
+    const headers = Object.fromEntries(request.headers);
+    const protocols = headers["sec-websocket-protocol"]?.split(", ") ?? [];
+    for (const name of Object.keys(headers))
+      if (/^(connection|upgrade|sec-websocket-)/.test(name))
+        delete headers[name];
+    headers["x-forwarded-proto"] = "https";
+    const onward = new WebSocket(
+      new URL(url.pathname + url.search, front.url.href.replace("http", "ws")),
+      { headers, protocols } as never,
+    );
+    const early: string[] = [];
+    onward.onmessage = ({ data }) => early.push(String(data));
+    const opened = await new Promise<boolean>((resolve) => {
+      onward.onopen = () => resolve(true);
+      onward.onclose = () => resolve(false);
+    });
+    if (!opened) return new Response("refused", { status: 502 });
+    const chosen = onward.protocol;
+    server.upgrade(request, {
+      data: onward,
+      ...(chosen ? { headers: { "sec-websocket-protocol": chosen } } : {}),
+    });
+    onward.addEventListener("close", ({ code, reason }) =>
+      pairs.get(onward)?.close(code, reason),
+    );
+    earlyFrames.set(onward, early);
+    return undefined;
+  },
+  websocket: {
+    open(socket) {
+      const onward = socket.data;
+      pairs.set(onward, socket);
+      for (const frame of earlyFrames.get(onward) ?? []) socket.send(frame);
+      onward.onmessage = ({ data }) => socket.send(String(data));
+    },
+    message(socket, message) {
+      socket.data.send(message);
+    },
+    close(socket, code, reason) {
+      socket.data.close(code, reason);
+    },
+  },
+});
 
 afterAll(async () => {
   await Promise.all([proxy.stop(true), front.stop(true), worker.stop(true)]);
