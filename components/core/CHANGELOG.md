@@ -2,8 +2,9 @@
 
 ## 0.42.0
 
-- A notification's action, such as Undo or View, is now a filled button: a light tint of the notification's text color, darker or lighter under the pointer and on press, with no underline. It looks the same on every tone, takes the same side padding with a mouse as on a phone, and keeps an edge in forced colors.
-- A turning spinner no longer makes a small box scroll. `Spinner`'s ring is drawn by a pseudo-element inside a still box, so restyle it with `--cinder-spinner-track` and `--cinder-spinner-indicator`; a `border` set on `.cinder-spinner` now draws a second, still ring. `RestartState`, `MediaPlayer`, `ConnectionIndicator` and `Steps` no longer turn a box that reaches past its slot either.
+- A notification's action, such as Undo or View, is now a filled button in Cinder's pill shape: a light tint of the notification's text color, darker or lighter under the pointer and on press, with no underline. It looks the same on every tone, answers over at least 44 by 44 on touch, wraps a long label instead of squeezing the message, and keeps an edge, a hover and a press in forced colors.
+- A turning spinner no longer makes a small box scroll. `Spinner`'s ring is drawn by a pseudo-element inside a still box, so restyle it with `--cinder-spinner-track` and `--cinder-spinner-indicator`; a `border` set on `.cinder-spinner` now draws a second, still ring. `RestartState`, `MediaPlayer`, `ConnectionIndicator` and `Steps` no longer turn a box that reaches past its slot either, and `RestartState` draws a circular mark while restarting.
+- `ChatInput`'s sending spinner turns: it is now a `Spinner`.
 - `--cinder-toast-reserve-padding` is `0px` rather than `0` while no notification stays open, so a `calc()` that adds it to a length is valid.
 
 ## 0.41.0

@@ -222,8 +222,11 @@
     animation: cinder-toast-spinner-spin var(--cinder-duration-spin) linear infinite;
   }
 
+  /* The message takes what the action leaves, and keeps a readable column: past that it is the
+   * action's label that wraps. */
   .cinder-toast__message {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-inline-size: 6rem;
     padding-block: var(--cinder-space-2-5);
     line-height: var(--cinder-leading-normal);
   }
@@ -238,16 +241,20 @@
     color: var(--cinder-text-inverse);
     background: color-mix(in oklch, currentColor 14%, transparent);
     border: none;
-    padding: 0 var(--cinder-space-2);
+    padding: var(--cinder-space-1) var(--cinder-space-3);
     /* Drawn at the painted height, as buttons are: a touch screen raises the control height, and
      * the margins keep that room in the line without filling it. */
     min-block-size: var(--_cinder-painted-height-md);
-    margin-block: calc((var(--cinder-control-height-md) - var(--_cinder-painted-height-md)) / 2);
+    margin-block: max(
+      var(--cinder-space-1),
+      (var(--cinder-control-height-md) - var(--_cinder-painted-height-md)) / 2
+    );
     font: inherit;
     font-weight: var(--cinder-font-semibold);
     cursor: pointer;
-    border-radius: var(--cinder-radius-sm);
-    flex-shrink: 0;
+    border-radius: var(--cinder-button-radius);
+    flex: 0 1 auto;
+    overflow-wrap: anywhere;
   }
 
   @media (hover: hover) {
@@ -270,20 +277,20 @@
     .cinder-toast__action::before {
       content: '';
       position: absolute;
-      inset-inline: 0;
-      inset-block: 50% auto;
-      block-size: var(--cinder-touch-target-min);
-      transform: translateY(-50%);
+      inset: 50% auto auto 50%;
+      inline-size: max(100%, var(--cinder-touch-target-min));
+      block-size: max(100%, var(--cinder-touch-target-min));
+      transform: translate(-50%, -50%);
     }
   }
 
   .cinder-toast-region[data-cinder-phone] .cinder-toast__action::before {
     content: '';
     position: absolute;
-    inset-inline: 0;
-    inset-block: 50% auto;
-    block-size: var(--cinder-touch-target-min);
-    transform: translateY(-50%);
+    inset: 50% auto auto 50%;
+    inline-size: max(100%, var(--cinder-touch-target-min));
+    block-size: max(100%, var(--cinder-touch-target-min));
+    transform: translate(-50%, -50%);
   }
 
   .cinder-toast__action:focus-visible {
@@ -349,6 +356,19 @@
     /* Forced colours drop the tint, so the box is drawn by an edge instead. */
     .cinder-toast__action {
       border: var(--cinder-border-width) solid ButtonText;
+    }
+
+    .cinder-toast__action:hover {
+      border-color: Highlight;
+      color: Highlight;
+    }
+
+    .cinder-toast__action:active {
+      /* The system's own selected colours, kept off the text backplate so the pair stays whole. */
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
     }
 
     .cinder-toast__action:focus-visible,

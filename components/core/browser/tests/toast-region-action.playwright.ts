@@ -43,6 +43,8 @@ function readAction(action: Locator) {
       color: style.color,
       fill: style.backgroundColor,
       border: `${style.borderTopWidth} ${style.borderTopStyle}`,
+      edge: style.borderTopColor,
+      shape: `${style.paddingInlineStart} ${style.paddingInlineEnd} ${style.borderTopLeftRadius}`,
       height: element.getBoundingClientRect().height,
       paintedHeight: Number.parseFloat(style.minHeight),
       chip,
@@ -103,19 +105,33 @@ for (const colorScheme of ['light', 'dark'] as const) {
       chips.add(rest.chip);
     }
     expect([...styles]).toHaveLength(1);
+    // Cinder's own button shape: a pill with a button's side padding.
+    const { shape } = await readAction(action);
+    expect(shape).toBe('12px 12px 9999px');
     // The four tones really were four chips.
     expect(chips.size).toBe(tones.length);
 
     await page.emulateMedia({ colorScheme, forcedColors: 'active' });
     const forced = await readAction(action);
     expect(forced.border).toBe('1px solid');
+    // Forced colours keep a hover and a press that read apart from rest.
+    await action.hover();
+    const forcedHover = await readAction(action);
+    await page.mouse.down();
+    const forcedPress = await readAction(action);
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    expect(forcedHover.edge).not.toBe(forced.edge);
+    expect(forcedPress.fill).not.toBe(forced.fill);
   });
 }
 
 test.describe('on a touch phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('the action is drawn at its painted height and answers over 44px', async ({ page }) => {
+  test('a short action is drawn at its painted height and answers over 44px both ways', async ({
+    page,
+  }) => {
     await page.goto(fixtureRoute('toast-region'), { waitUntil: 'load' });
     await page.getByRole('button', { name: 'Keep open after action' }).click();
     const toast = page.locator('.cinder-toast', { hasText: 'Syncing in the background' });
@@ -123,16 +139,44 @@ test.describe('on a touch phone', () => {
       Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
     );
     const read = await toast.getByRole('button', { name: 'Pause' }).evaluate((element) => {
+      // A two-letter label with no padding, so the drawn button is narrower than the target.
+      element.textContent = 'OK';
+      (element as HTMLElement).style.paddingInline = '0';
       const box = element.getBoundingClientRect();
       const x = box.left + box.width / 2;
-      const middle = box.top + box.height / 2;
+      const y = box.top + box.height / 2;
+      const answers = (left: number, top: number) =>
+        document.elementFromPoint(left, top) === element;
       return {
         drawn: box.height,
-        answersAbove: document.elementFromPoint(x, middle - 21) === element,
-        answersBelow: document.elementFromPoint(x, middle + 21) === element,
+        narrow: box.width < 44,
+        answers: [answers(x, y - 21), answers(x, y + 21), answers(x - 21, y), answers(x + 21, y)],
       };
     });
 
-    expect(read).toEqual({ drawn: 32, answersAbove: true, answersBelow: true });
+    expect(read).toEqual({ drawn: 32, narrow: true, answers: [true, true, true, true] });
   });
+});
+
+test('at 320 a long label wraps and leaves the message a readable column', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(fixtureRoute('toast-region'), { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Keep open after action' }).click();
+  const toast = page.locator('.cinder-toast', { hasText: 'Syncing in the background' });
+  const read = await toast.evaluate((element) => {
+    const message = element.querySelector<HTMLElement>('.cinder-toast__message')!;
+    const action = element.querySelector<HTMLElement>('.cinder-toast__action')!;
+    message.textContent =
+      'The workflow could not save the draft you asked for, so nothing was changed.';
+    action.textContent = 'Restore the previous version';
+    return {
+      message: message.getBoundingClientRect().width,
+      action: action.getBoundingClientRect().height,
+      overflow: element.scrollWidth - element.clientWidth,
+    };
+  });
+
+  expect(read.message).toBeGreaterThanOrEqual(96);
+  expect(read.action).toBeGreaterThan(32);
+  expect(read.overflow).toBe(0);
 });

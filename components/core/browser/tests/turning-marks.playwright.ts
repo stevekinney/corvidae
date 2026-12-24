@@ -6,6 +6,7 @@
  * own scroll size all through a turn.
  */
 
+import { turningReach } from '@lostgradient/testing/playwright/turning-geometry';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -75,5 +76,9 @@ for (const { name, css, markup, slot } of cases) {
 
     expect(read.turning).toBeGreaterThan(0);
     expect(read.overflow).toBe(0);
+    // Nothing is cut off either: what turns stays within the svg's inscribed circle.
+    for (const svg of await page.locator(`${slot} svg`).all()) {
+      expect(await turningReach(svg)).toBeLessThanOrEqual(1);
+    }
   });
 }
