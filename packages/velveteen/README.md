@@ -130,6 +130,16 @@ export const actions = {
 
 A redirect, a newer submission of the same form, or another navigation ends a submission without calling either callback. The native `submit` event marks the start of one.
 
+## Service worker
+
+A `src/service-worker.ts` is built as one script, with what it imports, and served at `/service-worker.js` under the base path, by `velveteen dev` and by the production build. It is a plain module: Velveteen injects no lifecycle hooks or file lists, so register it and handle `install`, `activate` and `fetch` yourself.
+
+```ts
+await navigator.serviceWorker.register("/service-worker.js");
+```
+
+The build also writes a `_headers` rule at the root of the public files so that Cloudflare static assets answer it with `Cache-Control: no-cache`, and the browser checks for a new build each time. Your own `static/_headers` is kept, and may not have a rule for the same address. A Bun host using `createProductionAssetRoutes` sends the same header. A Worker that runs before its assets adds headers itself.
+
 ## Server errors
 
 An unexpected server failure answers 500 with a message that carries no detail. Pass `handleError` in `hooks` to record it and choose the public error. Without that hook, Velveteen writes the failure to `console.error`. Errors raised with `error()` and `redirect()` are deliberate and are not logged.
@@ -201,10 +211,10 @@ Open the address the command prints (`http://127.0.0.1:8787/` unless `--port` sa
 
 Bun's development server bundles the browser code and the production build's server half renders it, so the application is close to what you deploy but is not that artifact. Build and check that before deploying. Differences to expect:
 
-- Files your own packaging step adds, such as a service worker, are not produced.
+- Files your own packaging step adds are not produced.
 - An asset a component imports has one address in the server's markup and another in the browser bundle. The server's address keeps working, but Svelte logs a `hydration_attribute_changed` warning in the browser console for it. A production build does not. Files in `static/` have one address and no warning.
 - Global stylesheets of every route are loaded on every page.
-- WebSocket upgrades are not forwarded to the Worker.
+- A WebSocket upgrade reaches the Worker with the browser's `Host`, `Origin`, cookies and subprotocols, so the Worker's own origin check decides it. A refusal reaches the browser as a failed connection, answered 502.
 - Compiler warnings fail the Worker build, as in production, and are not reported again by the browser bundle.
 - Installing a package while the command runs may need a restart.
 

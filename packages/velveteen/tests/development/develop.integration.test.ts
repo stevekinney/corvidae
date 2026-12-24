@@ -345,6 +345,46 @@ test("forwards a WebSocket to the Worker with the browser's own headers", async 
   });
 });
 
+test("serves the service worker, revalidated, and replaces it after an edit", async () => {
+  const served = () => fetch(new URL("/service-worker.js", url));
+  const first = await served();
+  expect(first.headers.get("cache-control")).toBe("no-cache");
+  expect(await first.text()).toContain("first worker");
+
+  await open("/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/service-worker.js", {
+      updateViaCache: "all",
+    });
+    await navigator.serviceWorker.ready;
+  });
+  const version = () =>
+    page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      return new Promise<string>((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = ({ data }) => resolve(String(data));
+        registration.active!.postMessage("version", [channel.port2]);
+      });
+    });
+  expect(await version()).toBe("first worker");
+
+  const before = rebuilds();
+  await edit("src/service-worker.ts", "first worker", "second worker");
+  await waitUntil(() => rebuilds() > before, { message: output });
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.update();
+  });
+  await waitUntil(async () => (await version()) === "second worker", {
+    message: output,
+  });
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.unregister();
+  });
+});
+
 test("navigates between pages in the client and reports no problems", async () => {
   await open("/");
   await page.click('a[href="/plain"]');

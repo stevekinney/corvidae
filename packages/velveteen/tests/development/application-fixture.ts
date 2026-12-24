@@ -106,6 +106,12 @@ export const actions = {
   },
 };
 `,
+  "src/service-worker.ts": `const scope = self as unknown as EventTarget & { skipWaiting(): void };
+scope.addEventListener("install", () => scope.skipWaiting());
+scope.addEventListener("message", (event) =>
+  (event as MessageEvent).ports[0]!.postMessage("first worker"),
+);
+`,
   "routes/+page.ts": `export const load = ({ data }) => ({ ...data, kind: "first kind" });
 `,
   "routes/plain/+page.ts": `export const csr = false;
