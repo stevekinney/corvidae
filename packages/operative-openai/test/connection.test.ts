@@ -1306,7 +1306,7 @@ describe('AC3: no token leaves the host, and the entry stands alone', () => {
     expect(seen.size).toBeGreaterThan(3);
     for (const name of externals) {
       expect(name, name).toMatch(
-        /^(openai|armorer|conversationalist|@lostgradient\/operative(\/provider-kit)?)$/,
+        /^(openai(\/version)?|armorer|conversationalist|@lostgradient\/operative(\/provider-kit)?)$/,
       );
     }
     const entry: Record<string, unknown> =
