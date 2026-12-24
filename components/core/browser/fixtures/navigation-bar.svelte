@@ -82,8 +82,8 @@
   }
 
   .navigation-bar-page-end {
-    inline-size: 20rem;
-    block-size: 12rem;
+    inline-size: calc(var(--cinder-space-20) * 4);
+    block-size: calc(var(--cinder-space-24) * 2);
     overflow-y: auto;
   }
 
