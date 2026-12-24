@@ -21,9 +21,9 @@ export type DevelopmentOptions = {
   staticDirectory?: string;
   /** Defaults to `wrangler.jsonc`, `wrangler.json` or `wrangler.toml` in the project. */
   configPath?: string;
-  /** Where the browser connects. Defaults to 8787; 0 takes a free port. */
+  /** Where the browser connects, at `http://localhost:<port>`. Defaults to 8787; 0 takes a free port. */
   port?: number;
-  /** Defaults to 127.0.0.1. */
+  /** The address to listen on. Defaults to 127.0.0.1. The session is visited at `localhost`. */
   hostname?: string;
   basePath?: string;
   /** Replacements for both the browser bundle and the Worker, as `Bun.build`'s `define`. */

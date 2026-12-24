@@ -255,7 +255,7 @@ Server code always runs in Wrangler's workerd, so the command builds it with `ru
 }
 ```
 
-Open the address the command prints (`http://127.0.0.1:8787/` unless `--port` says otherwise). What an edit does:
+Open the address the command prints (`http://localhost:8787/` unless `--port` says otherwise). What an edit does:
 
 - **Styles** change in place. The component keeps its state and the Worker is not rebuilt.
 - **A component's script or markup** is replaced in place. The edited component and the components inside it start over; those around it keep their state.
@@ -270,9 +270,11 @@ Bun's development server bundles the browser code and the production build's ser
 - Files your own packaging step adds are not produced.
 - An asset a component imports has one address in the server's markup and another in the browser bundle. The server's address keeps working, but Svelte logs a `hydration_attribute_changed` warning in the browser console for it. A production build does not. Files in `static/` have one address and no warning.
 - Global stylesheets of every route are loaded on every page.
-- A WebSocket upgrade reaches the Worker with the browser's `Host`, `Origin`, cookies and subprotocols, so the Worker's own origin check decides it. A refusal reaches the browser as a failed connection, answered 502.
+- A WebSocket upgrade reaches the Worker with the browser's `Host`, `Origin`, cookies and subprotocols. One the Worker passes to the application is checked by the [write rule](#writes); a Worker that upgrades before that checks `Origin` against `env.PUBLIC_ORIGIN` itself. A refusal reaches the browser as a failed connection, answered 502.
 - Compiler warnings fail the Worker build, as in production, and are not reported again by the browser bundle.
 - Installing a package while the command runs may need a restart.
+
+The session is visited at `http://localhost:<port>`, and the Worker gets that address as its `PUBLIC_ORIGIN` variable, in place of a value in `vars` or `.dev.vars`. A configured route does not change the host the Worker sees. Because the application answers only at its public origin, a phone on your network or a tunnel with another host name is redirected to `localhost`.
 
 ```
 velveteen dev [--port 8787] [--ip 127.0.0.1] [--config wrangler.jsonc]

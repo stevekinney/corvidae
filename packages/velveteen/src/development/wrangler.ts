@@ -70,7 +70,7 @@ async function findNode(): Promise<string> {
   throw new Error("velveteen dev needs Node, which Wrangler runs on");
 }
 
-function freePort(): number {
+export function freePort(): number {
   const listener = Bun.listen({
     hostname: "127.0.0.1",
     port: 0,
@@ -86,6 +86,8 @@ export async function startWrangler(options: {
   configPath: string;
   script: string;
   publicDirectory: string;
+  /** The one address the session is visited at. */
+  publicOrigin: string;
   extraArguments: readonly string[];
 }) {
   const node = await findNode();
@@ -107,6 +109,12 @@ export async function startWrangler(options: {
       String(port),
       "--inspector-port",
       "0",
+      // Replaces a configured value, and one in `.dev.vars`.
+      "--var",
+      `PUBLIC_ORIGIN:${options.publicOrigin}`,
+      // Otherwise a configured route replaces the host the browser sent, and every page
+      // redirects to the public origin it is already at.
+      "--infer-origin-from-routes=false",
       ...options.extraArguments,
     ],
     {
