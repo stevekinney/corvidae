@@ -552,7 +552,7 @@ bun run test:browser 'hydration.e2e|page.svelte.e2e|shiki-grammar-assets.e2e' --
 
 The command exercises the supported Vite development and production-preview toolchains, including actual hydration, streaming, cancellation, approval checks, and grammar assets. Its log and status are `chat-room-browser.log` and `chat-room-browser.status.json` in the evidence directory. The reviewed authored file list is `changed-paths.json`; `documentation-reviewed.json` confirms the document worker stayed within its two-file boundary. No source repository, unrelated user change, index entry, publication, or deployment was modified by this follow-on.
 
-## Cinder 0.41.0: `NavigationBar` is `Navigation`
+## Cinder 0.42.0: `NavigationBar` is `Navigation`
 
 A breaking change with no alias. Rename each name in your code; nothing else about these names changes. `NavigationItem`, `NavigationVariant`, `SideNavigation` and the `data-cinder-navigation-*` data attributes keep their names.
 
