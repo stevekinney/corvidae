@@ -198,7 +198,7 @@
 {/snippet}
 
 {#snippet sourceLineAnnotation({ fileOccurrence, side, line }: SourceDiffLineAnnotationContext)}
-  {@const lineNumber = side === 'old' ? line.oldLineNumber : line.newLineNumber}
+  {const lineNumber = $derived(side === 'old' ? line.oldLineNumber : line.newLineNumber)}
   {#if lineNumber !== null && isLineCommentCurrent(fileOccurrence, side, lineNumber)}
     <span
       class="diff-review-inline-marker"

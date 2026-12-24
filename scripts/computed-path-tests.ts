@@ -243,6 +243,12 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: "each component library's examples documents and the schema files they name",
   },
   {
+    changed: [/^(?:components|packages)\/[^/]+\/src\/.*\.svelte$/],
+    workspace: '',
+    tests: ['scripts/svelte-compile-warnings.test.ts'],
+    reads: 'every component, which it compiles with the oldest and a newer Svelte',
+  },
+  {
     changed: ['package.json'],
     workspace: '',
     tests: ['scripts/chef/text-guards.test.ts', 'scripts/owner-rules.test.ts'],

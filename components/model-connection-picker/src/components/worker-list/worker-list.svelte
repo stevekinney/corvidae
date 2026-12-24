@@ -165,14 +165,14 @@
   {:else}
     <GroupedList aria-label={plainText(label)}>
       {#each workers as worker (worker.id)}
-        {@const status = statusOf(worker)}
-        {@const seenAt = instant(worker.lastSeenAt)}
-        {@const location = worker.location}
-        {@const capabilities = Array.isArray(worker.capabilities)
-          ? present(worker.capabilities)
-          : undefined}
-        {@const labelled = capabilities?.filter((entry) => plainText(entry.label) !== '')}
-        {@const buttons = actionsOf(worker)}
+        {const status = $derived(statusOf(worker))}
+        {const seenAt = $derived(instant(worker.lastSeenAt))}
+        {const location = $derived(worker.location)}
+        {const capabilities = $derived(
+          Array.isArray(worker.capabilities) ? present(worker.capabilities) : undefined,
+        )}
+        {const labelled = $derived(capabilities?.filter((entry) => plainText(entry.label) !== ''))}
+        {const buttons = $derived(actionsOf(worker))}
         <GroupedListItem
           aria-label={accessibleName(worker)}
           data-worker={worker.id}
