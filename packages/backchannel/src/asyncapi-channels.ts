@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 
+import { liveFeedNotificationMessages, liveFeedReloadSseMessage } from './asyncapi-live-feed.ts';
 import { compareStrings } from './json-schema-utilities.ts';
 import type { ErasedOperation } from './operation-catalog.ts';
 import { externalApiPath, JSON_RPC_PATH } from './route-model.ts';
@@ -35,6 +36,8 @@ type WebSocketMessageNames = {
   readonly subscribeRequest: string;
   readonly subscribeAck: string;
   readonly eventDeliver: string;
+  readonly eventReload: string;
+  readonly eventReplayComplete: string;
   readonly unsubscribeRequest: string;
   readonly terminated: string;
   readonly errorFrame: string;
@@ -43,6 +46,7 @@ type WebSocketMessageNames = {
 type EventSseMessageNames = {
   readonly eventEnvelopeEvent: string;
   readonly pingEvent: string;
+  readonly reloadEvent: string;
   readonly errorEvent: string;
 };
 
@@ -150,6 +154,7 @@ export function buildWebSocketMessages(
       payload: eventDeliverPayload(eventSchema),
       summary: `Event delivery notification for ${operation.name}.`,
     },
+    ...liveFeedNotificationMessages(operation.name, names),
     [names.unsubscribeRequest]: {
       name: names.unsubscribeRequest,
       contentType: 'application/json',
@@ -226,6 +231,8 @@ export function buildSseMessages(
             // Present, and always `true`, on the one ping a subscription sends
             // after the replay of already-recorded events has been delivered.
             replayComplete: { const: true, type: 'boolean' },
+            // On that ping, from a feed that names where its replay ended.
+            cursor: { type: 'string' },
           },
           required: ['emittedAtMs'],
           type: 'object',
@@ -237,8 +244,9 @@ export function buildSseMessages(
           },
         },
         'x-weft-sse-frame':
-          'event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true]}\\n\\n',
+          '[id: <cursor>\\n]event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true,"cursor":"<cursor>"]}\\n\\n',
       },
+      [eventNames.reloadEvent]: liveFeedReloadSseMessage(operation.name, eventNames.reloadEvent),
       [eventNames.errorEvent]: {
         name: eventNames.errorEvent,
         contentType: 'text/event-stream',
@@ -340,6 +348,8 @@ function webSocketMessageNames(operation: ErasedOperation): WebSocketMessageName
     subscribeRequest: `${prefix}_subscribeRequest`,
     subscribeAck: `${prefix}_subscribeAck`,
     eventDeliver: `${prefix}_eventDeliver`,
+    eventReload: `${prefix}_eventReload`,
+    eventReplayComplete: `${prefix}_eventReplayComplete`,
     unsubscribeRequest: `${prefix}_unsubscribeRequest`,
     terminated: `${prefix}_terminated`,
     errorFrame: `${prefix}_errorFrame`,
@@ -357,6 +367,7 @@ function eventSseMessageNames(operation: ErasedOperation): EventSseMessageNames 
   return {
     eventEnvelopeEvent: `${prefix}_eventEnvelopeEvent`,
     pingEvent: `${prefix}_pingEvent`,
+    reloadEvent: `${prefix}_reloadEvent`,
     errorEvent: `${prefix}_errorEvent`,
   };
 }

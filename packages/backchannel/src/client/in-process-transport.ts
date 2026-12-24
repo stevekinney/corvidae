@@ -8,6 +8,7 @@ import {
 } from '../operation-catalog.ts';
 import type { Principal } from '../principal.ts';
 import { CatalogClientError, type CatalogTransport } from './catalog-client.ts';
+import { SubscriptionCaughtUp, SubscriptionReload } from './live-feed-wire.ts';
 import type { SubscriptionMessage, SubscriptionTransport } from './subscription-client.ts';
 
 /** The operation catalog, host and caller used to dispatch an embedded client's calls. */
@@ -101,7 +102,7 @@ async function* readSubscription(
       if (isAborted(signal)) return;
       if (item.kind === 'ready') yield { type: 'replay-complete' };
       else if (item.result.done) return;
-      else yield eventMessage(operationName, item.result.value);
+      else yield messageOf(operationName, item.result.value);
     }
   } catch (error) {
     if (!isAborted(signal)) throw error;
@@ -155,7 +156,10 @@ function subscriptionReader(iterator: AsyncIterator<unknown>, replayComplete?: P
   };
 }
 
-function eventMessage(operationName: string, data: unknown): SubscriptionMessage<unknown> {
+/** An event, or a live feed's marker. */
+function messageOf(operationName: string, data: unknown): SubscriptionMessage<unknown> {
+  if (data instanceof SubscriptionReload) return { type: 'reload', id: data.cursor };
+  if (data instanceof SubscriptionCaughtUp) return { type: 'replay-complete', cursor: data.cursor };
   if (isPlainObject(data) && typeof data['cursor'] === 'string') {
     return { type: 'event', id: data['cursor'], data };
   }
