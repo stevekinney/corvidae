@@ -53,6 +53,24 @@ const CASES: readonly (readonly [name: string, source: string, shown: string])[]
   ['a tag split in a quote', '> <div\n> class="a">quoted</div>', 'quoted'],
   ['a list item', '- <div>item</div>\n- two', 'item two'],
   [
+    'an unfinished comment that holds a tag',
+    '<!-- Buy milk <b>eggs</b>',
+    '<!-- Buy milk <b>eggs</b>',
+  ],
+  ['an unfinished tag that holds a >', '<div title="Buy milk> eggs', '<div title="Buy milk> eggs'],
+  ['an unfinished CDATA section', '<![CDATA[ a > b', '<![CDATA[ a > b'],
+  ['an unfinished instruction', '<?php echo ">"', '<?php echo ">"'],
+  ['an unfinished declaration', '<!X a', '<!X a'],
+  ['an unfinished end tag', '<div>Buy</div a="x>"', 'Buy</div a="x>"'],
+  ['comment forms', '<div>a<!-->b<!--->c<!-- -- --!>d</ x>e</>f</div>', 'abcdef'],
+  ['the shortest instruction', '<div>a<?>b</div>', 'ab'],
+  ['a less-than sign', '<div>I <3 you and a < b</div>', 'I <3 you and a < b'],
+  [
+    'references it does not know',
+    '<div>&nope; &amp no &#x1F600;</div>',
+    '&nope; &amp no \u{1F600}',
+  ],
+  [
     'markdown inside a block',
     '<div>**bold** [x](u) http://a.example</div>',
     '**bold** [x](u) http://a.example',
@@ -113,6 +131,28 @@ describe('keepRawHtmlText', () => {
       for (const render of [renderMarkdownWithMath, renderMarkdownAsync]) {
         const { html } = await render(source, keep);
         expect(html).toContain('<p>Buy milk</p>');
+      }
+    }
+  });
+
+  it('shows the same words when the document has math', async () => {
+    const sources = [
+      ...CASES.map(([, source]) => source),
+      ...HOSTILE,
+      '<div>Lunch cost $5</div>',
+      '<div>\\$5 and $6</div>',
+      '> <div>\n> $5 or \\$6\n> or $7</div>',
+      'Costs <b title="$1">$5</b> <!-- $2',
+      '- <div>$5</div>\n\n| a |\n| - |\n| <b>$5</b><br>$6 |',
+    ];
+    for (const source of sources) {
+      const plain = renderMarkdown(source, keep).html;
+      for (const render of [renderMarkdownWithMath, renderMarkdownAsync]) {
+        // The formula comes first: unfinished markup swallows what follows it.
+        const { html } = await render(`$x$\n\n${source}`, keep);
+        // Everything but the added formula.
+        const shown = words(html.slice(html.indexOf('</p>') + 4));
+        expect({ source, shown }).toEqual({ source, shown: words(plain) });
       }
     }
   });

@@ -25,6 +25,7 @@
 
 import type {
   Definition,
+  Html,
   ImageReference,
   LinkReference,
   Nodes as MdastNodes,
@@ -48,7 +49,7 @@ import { analyzeDollarMath } from '../utilities/dollar-math.js';
 import { extractCodeBlocks } from './extract-code-blocks.js';
 import { getHighlighterSync } from './highlighter.js';
 import { wrapNodePlaceholders } from './node-placeholders.js';
-import { removeRawHtml } from './raw-html.js';
+import { htmlAsWritten, removeRawHtml } from './raw-html.js';
 import { rehypeShikiSync } from './rehype-shiki-sync.js';
 import {
   ensureMathPipeline,
@@ -207,9 +208,10 @@ function renderFromMdast(
   options: RenderOptions,
   mdast: MdastRoot,
   rehypeKatex: RehypeKatexPlugin | null,
+  htmlAsAuthored?: (node: Html) => string,
 ): RenderResult {
   // Remove raw HTML nodes, or leave their words as text
-  const hadHtmlNodes = removeRawHtml(mdast, options.keepRawHtmlText ?? false);
+  const hadHtmlNodes = removeRawHtml(mdast, options.keepRawHtmlText ?? false, htmlAsAuthored);
 
   // Replace remote images with their alt text before any URL is emitted
   if (options.suppressRemoteImages) {
@@ -434,7 +436,13 @@ export async function renderMarkdownWithMath(
 
   // Parse the escaped source; `rawMarkdown` stays the unchanged input.
   const mdast = parseMarkdown(processor, analysis.source);
-  const result = renderFromMdast(markdown, options, mdast, rehypeKatex);
+  const result = renderFromMdast(
+    markdown,
+    options,
+    mdast,
+    rehypeKatex,
+    options.keepRawHtmlText ? htmlAsWritten(markdown, analysis.source) : undefined,
+  );
 
   if (cache.size >= CACHE_SIZE) {
     const firstKey = cache.keys().next().value;

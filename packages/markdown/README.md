@@ -77,10 +77,10 @@ console.log(renderMarkdown('<div>Buy milk</div>', { keepRawHtmlText: true }).htm
 | The edge of a block element, or `<br>` | A line break, so words do not run together. |
 | Attributes, including `alt`, `title` and `href` | Dropped. |
 | Comments, doctypes, CDATA sections and processing instructions | Dropped, with their content. |
-| The content of `<script>` and `<style>` in a block of HTML | Dropped. In a sentence, what sits between the two tags is Markdown text, shown escaped as it is by default. |
-| Character references such as `&amp;` and `&lt;` | Decoded once, then escaped again, so decoded markup shows as characters. |
-| An element that is never closed | Its words. |
-| A tag or comment that never reaches its `>` | Shown as written, so nothing after it is lost. |
+| The content of `<script>` and `<style>` in a block of HTML | Dropped, up to the first matching closing tag. In a sentence, what sits between the two tags is Markdown text, shown escaped as it is by default. |
+| Character references such as `&amp;` and `&lt;` | Those that end in `;` are decoded once, as in Markdown, then escaped again, so decoded markup shows as characters. |
+| An element that is never closed | Its words. A `<script>` or `<style>` that is never closed drops everything after it. |
+| Markup that never ends: a tag without its `>`, a comment without `-->`, a CDATA section without `]]>`, a processing instruction without `?>` | Shown as written, along with everything after it in the same piece of HTML, so no words are lost. |
 | A tag or content split across lines | Read as one; line breaks in the content are kept, and runs of space around them are not, inside `<pre>` as well. |
 
 ## Browser workers and highlighting

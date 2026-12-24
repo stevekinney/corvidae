@@ -118,7 +118,6 @@
     "miniflare": "^5.20261210.1",
     "openai": "^7.8.0",
     "openid-client": "6.9.1",
-    "parse5": "8.1.1",
     "oxlint": "^1.83.0",
     "oxlint-tsgolint": "^7.0.2001",
     "pg": "^8.11.0",

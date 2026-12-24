@@ -131,23 +131,37 @@ function isUsable(label: Token): boolean {
   return !label._balanced && !label._inactive;
 }
 
-/** The texts with an image opener that could be `![^`. */
+/** The texts whose latest opener is a `![` not yet tried as a footnote call. */
 const footnoteImages = new WeakSet<TokenizeContext>();
 
 /**
- * GFM's footnote call after a `!`. It searches back through the text for every
- * `]`, which is quadratic over nested brackets, so it is asked only when there
- * is an image opener it could take.
+ * GFM's footnote call after a `!`. It searches back through the text to the
+ * latest `![` for every `]`, which is quadratic over a long run of them.
+ *
+ * Only the first `]` after a `![` can make it a call: a footnote label holds no
+ * unescaped `]`. So each opener is tried once, and no search crosses another.
  */
 function boundedFootnoteCall(construct: Construct): Construct {
   return {
     ...construct,
     name: `bounded:${construct.name}`,
     tokenize(effects, ok, nok) {
-      if (!footnoteImages.has(this)) return nok;
+      if (!footnoteImages.delete(this)) return nok;
       return construct.tokenize.call(this, effects, ok, nok);
     },
   };
+}
+
+/**
+ * Every `[` and `![` of each text that may not have met a `]` yet, in order.
+ * One that has is dropped when it is next at the end.
+ */
+const unmatchedLabels = new WeakMap<TokenizeContext, Token[]>();
+
+function hasUnmatchedLabel(context: TokenizeContext): boolean {
+  const labels = unmatchedLabels.get(context);
+  while (labels?.at(-1)?._balanced) labels.pop();
+  return labels !== undefined && labels.length > 0;
 }
 
 /** The texts that have refused an opener. */
@@ -168,23 +182,18 @@ function boundedLabelStart(construct: Construct): Construct {
           return nok;
         }
       }
-      const opened: State = (code) => {
-        // `![^` can yet be a footnote call with a `!` before it.
-        // Spaces and line endings, which micromark codes at or below 32, can
-        // come before the `^`.
-        if (construct === labelStartImage && code !== null && (code === 94 || code <= 32)) {
-          footnoteImages.add(this);
-        }
-        return ok(code);
-      };
-      return construct.tokenize.call(this, effects, opened, nok);
+      return construct.tokenize.call(this, effects, ok, nok);
     },
     resolve(events, context) {
       const opener = events[0]?.[1];
       if (opener !== undefined) {
-        const waiting = openLabels.get(context);
-        if (waiting === undefined) openLabels.set(context, [opener]);
-        else waiting.push(opener);
+        for (const labels of [openLabels, unmatchedLabels]) {
+          const waiting = labels.get(context);
+          if (waiting === undefined) labels.set(context, [opener]);
+          else waiting.push(opener);
+        }
+        if (construct === labelStartImage) footnoteImages.add(context);
+        else footnoteImages.delete(context);
       }
       return events;
     },
@@ -195,8 +204,10 @@ const boundedLabelEnd: Construct = {
   ...labelEnd,
   name: 'bounded:labelEnd',
   tokenize(effects, ok, nok) {
-    // Past the limit, a `]` with nothing to close is answered at once: core's
-    // search back through the whole text for each one is quadratic.
+    // A `]` with nothing to close is answered at once: core's search back
+    // through the whole text for each one is quadratic. Past the limit, so is
+    // one with only retired openers before it.
+    if (!hasUnmatchedLabel(this)) return nok;
     if (refusedLabels.has(this) && !openLabels.get(this)?.some(isUsable)) return nok;
     return labelEnd.tokenize.call(this, effects, ok, nok);
   },
@@ -249,18 +260,15 @@ const strikethroughRule: DelimiterRule = {
   weight: () => 1,
 };
 
-/** The texts that have refused a run. */
-const refusedDelimiters = new WeakSet<TokenizeContext>();
-
 /**
  * Stop a run from opening once too much is waiting for a closer.
  *
  * This walks the same delimiter stack the resolver does, before the resolver
  * runs. A run it refuses can still close; if nothing uses it, it stays text.
  *
- * Past the limit it also stops a closer that no opener will take from looking
- * for one: the resolver searches back to the start of the text for each, which
- * is quadratic over the closers of deeply nested marks.
+ * It also stops a run that only closes, and that no opener will take, from
+ * looking for one: the resolver searches back to the start of the text for
+ * each, which is quadratic over a long run of them.
  */
 function limitDelimiters(events: Event[], context: TokenizeContext, rule: DelimiterRule): Event[] {
   const openers: Delimiter[] = [];
@@ -271,7 +279,6 @@ function limitDelimiters(events: Event[], context: TokenizeContext, rule: Delimi
     let size = token.end.offset - token.start.offset;
     if (token._open && waiting + rule.weight(size) > MAXIMUM_NESTING_DEPTH) {
       token._open = false;
-      refusedDelimiters.add(context);
     }
     const marker = context.sliceSerialize(token).charCodeAt(0);
 
@@ -291,9 +298,9 @@ function limitDelimiters(events: Event[], context: TokenizeContext, rule: Delimi
         else waiting += rule.weight(opener.size);
         index = openers.length;
       }
-      if (size === token.end.offset - token.start.offset && refusedDelimiters.has(context)) {
-        token._close = false;
-      }
+      // A run that can also open keeps the flag: the "multiple of three" rule
+      // reads it when the run is later an opener.
+      if (size === token.end.offset - token.start.offset && !token._open) token._close = false;
     }
 
     if (token._open && size > 0) {
@@ -328,11 +335,16 @@ function footnoteCallAfterBang(): Construct {
 
 function createNestingLimitExtension(): Extension {
   const boundedList = boundedContainer(list);
-  const boundedAttention = boundedDelimiters(attention, attentionRule);
-  const boundedStrikethrough = boundedDelimiters(
-    only(gfmStrikethrough().text?.[126]),
-    strikethroughRule,
-  );
+  // One object for each, listed last as the originals were: GFM reads an email
+  // address that starts with `_` before emphasis does.
+  const boundedAttention: Construct = {
+    ...boundedDelimiters(attention, attentionRule),
+    add: 'after',
+  };
+  const boundedStrikethrough: Construct = {
+    ...boundedDelimiters(only(gfmStrikethrough().text?.[126]), strikethroughRule),
+    add: 'after',
+  };
   const listStarts = [42, 43, 45, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57];
 
   return {
@@ -345,6 +357,8 @@ function createNestingLimitExtension(): Extension {
         'labelStartLink',
         'labelEnd',
         'gfmPotentialFootnoteCall',
+        'attention',
+        'strikethrough',
       ],
     },
     document: {
