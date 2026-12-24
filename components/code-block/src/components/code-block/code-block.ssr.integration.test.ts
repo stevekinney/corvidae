@@ -62,6 +62,9 @@ const [highlighterHtml, buildTimeHtml, asyncHtml, rejectingHtml, unlinedHtml, of
     }),
     render({ code, highlight: false, highlightedHtml: highlight(code) }),
   ]);
+const serverCallsHtml = await renderSvelteOnServer(
+  join(FIXTURE_SOURCE, '..', 'code-block-server-calls-fixture.svelte'),
+);
 
 // COR-3481: a filename and highlighted lines, over highlighted and plain code.
 const filename = 'src/<img src=x onerror=alert(1)>/totals.ts';
@@ -222,10 +225,8 @@ describe('CodeBlock server HTML without a synchronous highlight', () => {
     }
   });
 
-  test('a highlighter that returned a promise is not called again on the server', async () => {
-    const source = join(FIXTURE_SOURCE, '..', 'code-block-server-calls-fixture.svelte');
-
-    expect(await renderSvelteOnServer(source)).toContain('<output>1</output>');
+  test('a highlighter that returned a promise is not called again on the server', () => {
+    expect(serverCallsHtml).toContain('<output>1</output>');
   });
 
   test('highlighted HTML with no line elements renders the plain numbered code', () => {
