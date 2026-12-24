@@ -1,7 +1,7 @@
 {
   "issue": "COR-3475",
   "branch": "steve/cor-3474-new-charts",
-  "checkedAt": "7b1215ac36d643221927d6dbd56e8e4c3337cb7a",
+  "checkedAt": "29c43f410bd55655afea390a00ad2cab11411fd3",
   "briefVersion": "33a8fd478835",
   "status": "READY",
   "criteria": [
@@ -13,12 +13,12 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "gantt-model.test.ts elapsed and time scales including daylight saving, exit 0"
+      "evidence": "gantt-model.test.ts elapsed and time scales, and bars on the axis around clock changes in ten zones, exit 0"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "gantt-chart.test.ts end-before-start; browser spec minimum 2 pixels, exit 0"
+      "evidence": "gantt-chart.test.ts end-before-start; browser spec minimum 2 pixels"
     },
     {
       "id": "AC4",
@@ -33,22 +33,22 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "gantt-chart.test.ts icons and legend; browser spec icon from 20 pixels, exit 0"
+      "evidence": "gantt-chart.test.ts icons and legend; browser spec icon from 20 pixels"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "gantt-chart.test.ts keyboard readout case, exit 0"
+      "evidence": "gantt-chart.test.ts keyboard readout and Home, End and arrow cases, exit 0"
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "dot-plot-gantt.playwright.ts unhydrated and hydrated at 320, exit 0"
+      "evidence": "dot-plot-gantt.playwright.ts unhydrated and hydrated at 320"
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "gantt-chart-server-render.integration.test.ts, exit 0"
+      "evidence": "gantt-chart-server-render.integration.test.ts reads the visible row and tick labels, exit 0"
     },
     {
       "id": "AC10",

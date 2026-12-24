@@ -1,7 +1,7 @@
 {
   "issue": "COR-3474",
   "branch": "steve/cor-3474-new-charts",
-  "checkedAt": "7b1215ac36d643221927d6dbd56e8e4c3337cb7a",
+  "checkedAt": "29c43f410bd55655afea390a00ad2cab11411fd3",
   "briefVersion": "7c9b419e5485",
   "status": "READY",
   "criteria": [
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "dot-plot.test.ts: joins a pair across neighboring categories with one line, and no other, exit 0"
+      "evidence": "dot-plot.test.ts: joins a pair across neighboring categories, checking both ends, exit 0"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "dot-plot.test.ts interval cases, exit 0"
+      "evidence": "dot-plot.test.ts interval and axis limit cases, exit 0"
     },
     {
       "id": "AC5",
@@ -33,12 +33,12 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "dot-plot.test.ts target name and maximumInteractivePoints cases, exit 0"
+      "evidence": "dot-plot.test.ts target name, limit marker and maximumInteractivePoints cases, exit 0"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "dot-plot-server-render.integration.test.ts and dot-plot-gantt.playwright.ts at 320, exit 0"
+      "evidence": "dot-plot-server-render.integration.test.ts and dot-plot-gantt.playwright.ts at 320"
     },
     {
       "id": "AC8",
