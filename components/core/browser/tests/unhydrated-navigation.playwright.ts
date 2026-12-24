@@ -11,6 +11,7 @@
 import { buildBrowser } from '@lostgradient/testing';
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
@@ -25,9 +26,6 @@ import {
 const SOURCE = new URL('./server-rendered/navigation.svelte', import.meta.url).pathname;
 const PATH = '/server-rendered/navigation';
 const SCRIPT_PATH = '/server-rendered/navigation-hydration.js';
-// Pictures for people to look at, compared with nothing.
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/unhydrated-navigation';
 const LINKS = ['Product', 'Pricing', 'Documentation'];
 const PHONE = { width: 390, height: 800 };
 
@@ -97,8 +95,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string): Promise<vo
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  // `rootDir` is the repository: the config's `testDir`.
-  const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+  const path = reviewPicturePath('unhydrated-navigation', name);
   await page.screenshot({ path, animations: 'disabled' });
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
