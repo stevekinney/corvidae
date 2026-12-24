@@ -40,7 +40,11 @@
 {:else if workbench.previewIsLastValid}
   {#if place !== 'sheet'}
     <p class="preview__stale" data-testid="stale-preview" role="status">
-      {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
+      {short
+        ? 'Not applied yet'
+        : workbench.typedValueInvalid
+          ? 'Not applied yet. Correct the value to see it here.'
+          : 'Not applied yet. Press Enter or Apply to see your value here.'}
     </p>
   {/if}
 {:else if report !== null}

@@ -297,6 +297,45 @@ describe('shadow layers', () => {
     },
   );
 
+  // A half-typed color emptied the picker, so everything under it jumped up and back.
+  test('the picker stays open and usable while its field holds half a color', async () => {
+    await open('fx.shadow', 'shadow');
+    const layer = target.querySelector('[data-testid="composite-layer"]')!;
+    const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+    const swatch = layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!;
+    await typeInto(text, '#3366ff');
+    swatch.click();
+    await settle();
+    const hue = layer.querySelector('[aria-label="Hue"]');
+    expect(hue?.isConnected).toBe(true);
+    await typeInto(text, '#33');
+    expect(hue?.isConnected).toBe(true);
+    expect(swatch.disabled).toBe(false);
+  });
+
+  // The first digit brought the color inside sRGB, and the field being typed in was gone.
+  test('typing a channel keeps the channels until the picker is opened again', async () => {
+    await open('fx.shadow', 'shadow');
+    const layer = target.querySelector('[data-testid="composite-layer"]')!;
+    const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+    const swatch = layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!;
+    await typeInto(text, 'oklch(0.7 0.35 150)');
+    swatch.click();
+    await settle();
+    const chroma = [...layer.querySelectorAll<HTMLInputElement>('input')].find((field) =>
+      field.getAttribute('aria-label')?.startsWith('Chroma'),
+    )!;
+    await typeInto(chroma, '0');
+    expect(chroma.isConnected).toBe(true);
+    await typeInto(chroma, '0.1');
+    expect(text.value).toContain('0.1 150');
+    swatch.click();
+    await settle();
+    swatch.click();
+    await settle();
+    expect(layer.querySelector('[aria-label="Hue"]')).not.toBeNull();
+  });
+
   test('editing one member rewrites only that member and keeps references and flags', async () => {
     const { controller } = await open('fx.shadow', 'shadow');
     await typeInto(input('layer-0-blur-amount'), '6');

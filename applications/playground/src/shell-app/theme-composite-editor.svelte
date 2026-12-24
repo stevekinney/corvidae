@@ -146,7 +146,11 @@
     fields = next;
     const text = serializeComposite(next);
     if (text === committedText) controller.clearInputBuffer(key);
-    else controller.setInputBuffer(key, { text, error: null });
+    else {
+      const value = compositeToValue(next);
+      const error = value.ok ? null : (Object.values(value.errors)[0] ?? null);
+      controller.setInputBuffer(key, { text, error });
+    }
   }
 
   function refused(message: string): false {

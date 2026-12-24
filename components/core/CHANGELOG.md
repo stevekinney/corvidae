@@ -21,7 +21,7 @@
 - `Input` and `NumberInput` accept `units`, `unit`, `unitLabel` and `onUnitChange`: a menu of units inside the field, at its end, so a number and its unit read as one control. It takes the place of `trailing`, and converting the value is the page's.
 - `NumberInput` asks for a keyboard with a minus key when `min` is below zero. An iPhone's decimal keypad has none.
 - `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
-- `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. The swatch beside the color codes shows a see-through color solid on one half.
+- `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. Its swatch, and `ColorField`'s, show a see-through color solid on one half.
 - `ColorPicker`: black, white and gray keep the hue chosen for them when the page hands the same color back.
 - A `FeatureList` item accepts `titleHref`, which links its title, and `links`, a row of `{ label, href }` links under its description (`FeatureListLink`). The title's font, size, weight, letter spacing and line height can be set with custom properties such as `--cinder-feature-list-title-font-family`.
 - `ArticleCard` accepts `layout="plain"`, with no box and the date in a column of its own, and custom properties for the title's font, size, weight, letter spacing and line height, such as `--cinder-article-card-title-font-size`.

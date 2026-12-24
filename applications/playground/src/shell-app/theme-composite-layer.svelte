@@ -83,10 +83,10 @@
 </div>
 
 <style>
-  /* Two numbers to a row where they fit, a 390px phone included; everything else takes the row. */
+  /* Two numbers to a row where they fit, a 375px phone included; everything else takes the row. */
   .members {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
     align-items: start;
     gap: 12px 8px;
   }

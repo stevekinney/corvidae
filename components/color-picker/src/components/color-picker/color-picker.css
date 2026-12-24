@@ -251,10 +251,10 @@
 
   .cinder-color-picker__preview {
     flex-shrink: 0;
-    inline-size: 24px;
-    block-size: 24px;
+    inline-size: var(--cinder-space-6);
+    block-size: var(--cinder-space-6);
     /* Centered on the first row, which is taller under a coarse pointer. */
-    margin-block-start: calc((var(--_cinder-color-picker-row-height) - 24px) / 2);
+    margin-block-start: calc((var(--_cinder-color-picker-row-height) - var(--cinder-space-6)) / 2);
     border-radius: var(--cinder-radius-sm);
     background-color: var(--cinder-color-picker-preview, transparent);
     /* A color close to the page behind it still has an edge. */

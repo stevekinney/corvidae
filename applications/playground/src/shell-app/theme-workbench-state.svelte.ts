@@ -115,6 +115,8 @@ export class ThemeWorkbenchState {
   filters = $state.raw<CatalogueFilters>(NO_FILTERS);
   /** True while the invalid-input buffer diverges from the last-valid revision (COR-490). */
   previewIsLastValid = $state(false);
+  /** True while a typed value has an error, so Apply cannot take it yet. */
+  typedValueInvalid = $state(false);
   /** True while the preview shows an uncommitted palette proposal (COR-263). */
   proposalPreview = $state(false);
   /** True while the preview shows a typed value that is not applied yet. */

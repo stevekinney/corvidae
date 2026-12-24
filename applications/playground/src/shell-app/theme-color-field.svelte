@@ -8,11 +8,11 @@
    */
   import { ColorPicker, Input } from '@lostgradient/cinder';
   import { tick } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
 
   import ThemeColorChip from './theme-color-chip.svelte';
   import ThemeColorChannels from './theme-color-channels.svelte';
   import { colorFromPicker, pickerBinding } from './theme-color-editing.ts';
+  import { useReviewHost } from './theme-editor-actions.svelte';
   import { authoredText, parseColorText, type DtcgColor } from './theme-color-model.ts';
   import { VERBATIM_FIELD } from './theme-token-edit.ts';
 
@@ -32,26 +32,66 @@
   let open = $state(false);
   /* The picker opens under its field, in the form itself, as in the color editor. A floating panel
      covered the shadow it was changing, and on a phone it ran off the top of the screen. */
-  const sheet = new MediaQuery('(max-width: 767.98px), (max-height: 600px)');
+  const host = useReviewHost();
   let region = $state<HTMLElement | null>(null);
 
   async function toggle(): Promise<void> {
     open = !open;
+    byChannel = false;
     if (!open) return;
+    // Half a phone's screen cuts the opacity slider off, and hides the shadow being colored.
+    if (host?.inSheet === true) host.workbench.editorSheetDetent = 'large';
     await tick();
-    // A sheet is no taller than the picker, so the field goes to its top.
-    region?.scrollIntoView({ block: sheet.current ? 'start' : 'nearest' });
+    // Measured while the sheet still grows, the field would scroll further than it needs to.
+    const growing = region?.closest('dialog')?.getAnimations?.({ subtree: true }) ?? [];
+    await Promise.allSettled(growing.map((animation) => animation.finished));
+    region?.scrollIntoView({ block: 'nearest' });
   }
 
   const parsed = $derived(parseColorText(text));
-  const binding = $derived(parsed.ok ? pickerBinding(parsed.color) : null);
+  /* The color the picker shows: the last whole one, while the text is on its way to another. */
+  let lastColor: DtcgColor | null = null;
+  const color = $derived.by(() => {
+    if (parsed.ok) lastColor = parsed.color;
+    return lastColor;
+  });
+  const binding = $derived(color === null ? null : pickerBinding(color));
+  /** Editing a channel can bring the color into the picker's range; the field typed in stays. */
+  let byChannel = $state(false);
   const problem = $derived(error ?? (parsed.ok ? undefined : parsed.message));
+
+  /* What the picker last said, and the text written for it. The text is rounded, so handing it
+     back as the picker's value would move the handles while a finger is on them. */
+  let drawn = $state.raw<{ value: string; text: string } | null>(null);
+  const pickerValue = $derived(drawn?.text === text ? drawn.value : (binding?.value ?? ''));
+  /** Where a drag started: a drag the browser cancels puts back the text exactly as typed. */
+  let start: { value: string; text: string } | null = null;
 
   /** A picked color stays in the space it was authored in. */
   function picked(value: string): void {
     if (binding?.direct !== true) return;
-    const color = colorFromPicker(value, binding.writeSpace);
-    if (color !== null) onchange(authoredText(color));
+    start ??= { value: pickerValue, text };
+    if (value === start.value) {
+      const before = start.text;
+      start = null;
+      drawn = null;
+      onchange(before);
+      return;
+    }
+    const next = colorFromPicker(value, binding.writeSpace);
+    if (next === null) return;
+    drawn = { value, text: authoredText(next) };
+    onchange(drawn.text);
+  }
+
+  function released(value: string): void {
+    picked(value);
+    start = null;
+  }
+
+  function typed(next: string): void {
+    byChannel = false;
+    onchange(next);
   }
 
   function keydown(event: KeyboardEvent): void {
@@ -70,7 +110,7 @@
       : `Choose a color for ${subject}`}
     aria-expanded={open}
     aria-controls={`${id}-picker`}
-    disabled={disabled || !parsed.ok}
+    disabled={disabled || (!parsed.ok && !open)}
     data-testid="color-swatch"
     onclick={() => void toggle()}
   >
@@ -79,24 +119,29 @@
 {/snippet}
 
 {#snippet controls()}
-  {#if binding?.direct === true}
+  {#if binding?.direct === true && !byChannel}
     <ColorPicker
       label={`Color picker for ${subject}`}
       labelVisible={false}
       alpha
       format="oklch"
-      value={binding.value}
+      value={pickerValue}
       {disabled}
-      onValueCommit={picked}
+      onValueChange={picked}
+      onValueCommit={released}
     />
-  {:else if parsed.ok}
+  {:else if color !== null}
     <!-- The picker would convert this color's space, so its own channels edit it. -->
     <div class="channels">
+      <p class="channels__note">The picker can’t hold this color, so edit its channels.</p>
       <ThemeColorChannels
-        color={parsed.color}
+        {color}
         {subject}
         idPrefix={id}
-        onChange={(color: DtcgColor) => onchange(authoredText(color))}
+        onChange={(next: DtcgColor) => {
+          byChannel = true;
+          onchange(authoredText(next));
+        }}
       />
     </div>
   {/if}
@@ -110,7 +155,7 @@
     {disabled}
     value={text}
     {...problem === undefined ? {} : { error: problem }}
-    onValueChange={onchange}
+    onValueChange={typed}
     onkeydown={keydown}
     trailing={swatchButton}
     trailingInteractive
@@ -154,19 +199,27 @@
       inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),
       0 0 0 var(--cinder-border-width) var(--cinder-border-control-hover);
   }
+  /* Set in under their note, so they read as the color's own and not as more of the shadow's. */
   .channels {
     display: grid;
-    gap: 12px;
+    gap: 8px;
+    margin-block-end: 4px;
+    padding: 12px;
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface-inset);
+  }
+  .channels__note {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
   .color-field {
     display: grid;
     gap: 12px;
     min-inline-size: 0;
+    /* The field and its picker share both edges, on a wide tablet editor too. */
+    max-inline-size: 24rem;
     scroll-margin-block: 12px calc(var(--_theme-actions-height, 0px) + 24px);
-  }
-  /* The field, the square and both sliders fit the phone's half-height sheet above Apply. */
-  .inline-picker {
-    max-inline-size: 22rem;
   }
   .inline-picker :global(.cinder-color-picker) {
     inline-size: 100%;

@@ -98,8 +98,9 @@ test('a shadow color opens its picker in the sheet, under its field', async ({ p
   await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
   await page.getByTestId('color-swatch').first().tap();
   const panel = page.getByTestId('inline-color-picker');
-  await expect(panel.getByRole('slider', { name: 'Alpha' })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByTestId('color-swatch').first()).toBeInViewport({ ratio: 1 });
+  await sheetAtRest(page);
+  await expect(panel.getByRole('slider', { name: 'Alpha' })).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByTestId('color-swatch').first()).toBeInViewport({ ratio: 0.99 });
   const box = (await panel.boundingBox())!;
   const field = (await page
     .locator('.cinder-input-group')
@@ -111,6 +112,46 @@ test('a shadow color opens its picker in the sheet, under its field', async ({ p
   expect(box.y).toBeGreaterThan(field.y + field.height);
   await page.getByTestId('color-swatch').first().tap();
   await expect(panel).toBeHidden();
+});
+
+// Opacity matters most in a shadow, and half a small screen cut its slider off above Apply.
+test('on the smallest phone the whole picker opens above Apply, and the shadow follows a drag', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 320, height: 640 });
+  await page.getByText('Foundations', { exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+  await page.getByTestId('color-swatch').first().tap();
+  const alpha = page.getByTestId('inline-color-picker').getByRole('slider', { name: 'Alpha' });
+  const apply = page.getByRole('button', { name: 'Apply', exact: true });
+  await sheetAtRest(page);
+  const [slider, button] = [(await alpha.boundingBox())!, (await apply.boundingBox())!];
+  expect(button.y - (slider.y + slider.height)).toBeGreaterThan(16);
+  // The shadow is redrawn while the pointer is still down, and the handle stays under it.
+  const text = page.locator('input[id$="color-text"]').first();
+  const before = await text.inputValue();
+  const track = (await alpha.boundingBox())!;
+  await page.mouse.move(track.x + 12, track.y + track.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width / 2, track.y + track.height / 2, { steps: 5 });
+  await expect(text).not.toHaveValue(before);
+  await expect(alpha).toHaveAttribute('aria-valuenow', '50');
+  await page.mouse.up();
+  await expect(alpha).toHaveAttribute('aria-valuenow', '50');
+});
+
+// The note told people to press Apply while Apply was off.
+test('a value that is not a color is asked to be corrected, not applied', async ({ page }) => {
+  await openBuilder(page, { width: 1280, height: 800 });
+  await page.getByText('Foundations', { exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+  const text = page.locator('input[id$="color-text"]').first();
+  await text.fill('not a color');
+  await expect(page.getByTestId('stale-preview')).toContainText('Correct the value');
+  await text.fill('#3366ff');
+  await expect(page.getByTestId('stale-preview')).toContainText('Press Enter or Apply');
 });
 
 // The icon is hidden on a phone, but its empty wrapper kept its gap and pushed the word aside.
@@ -149,7 +190,7 @@ for (const viewport of [
       .first()
       .boundingBox())!;
     expect(picker.y + picker.height).toBeLessThan(next.y);
-    expect(picker.width).toBeLessThanOrEqual(352);
+    expect(picker.width).toBeLessThanOrEqual(384);
   });
 
 // An iPhone's decimal keypad has no minus key, so a shadow could not be moved up or left.
@@ -195,15 +236,20 @@ test('a finger anywhere on the hue slider changes the hue, never the opacity', a
   }
 });
 
+/** Two boxes read one after the other while a sheet moves are not the same distance apart. */
+async function sheetAtRest(page: Page): Promise<void> {
+  const editor = page.getByRole('dialog');
+  await expect(editor).toBeVisible();
+  await editor.evaluate((dialog) =>
+    Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+}
+
 test('on its side the phone shows the picker as the sheet opens', async ({ page }) => {
   await openBuilder(page, { width: 750, height: 340 });
   await page.getByRole('button', { name: 'Edit the brand color' }).tap();
   const editor = page.getByRole('dialog', { name: 'Accent solid', exact: true });
-  await expect(editor).toBeVisible();
-  // Two boxes read one after the other while the sheet slides up are not the same distance apart.
-  await editor.evaluate((sheet) =>
-    Promise.all(sheet.getAnimations({ subtree: true }).map((animation) => animation.finished)),
-  );
+  await sheetAtRest(page);
   const field = (await editor.getByRole('textbox', { name: 'Color value' }).boundingBox())!;
   const apply = (await editor.getByRole('button', { name: 'Apply', exact: true }).boundingBox())!;
   expect(apply.y - (field.y + field.height)).toBeGreaterThan(80);

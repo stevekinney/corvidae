@@ -88,9 +88,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 12px;
+    gap: 12px 8px;
   }
-  @container channels (min-width: 19rem) {
+  @container channels (min-width: 17rem) {
     .channels {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

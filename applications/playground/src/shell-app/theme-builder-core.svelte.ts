@@ -243,6 +243,9 @@ export class ThemeBuilderCore {
     if (draft === null) return;
     this.workbench.themeName = draft.envelope.name;
     this.workbench.previewIsLastValid = previewIsStale(draft);
+    this.workbench.typedValueInvalid = Object.values(draft.inputBuffer).some(
+      (entry) => entry.error !== null,
+    );
     this.workbench.setPersistence(
       saveIndicator(draft, this.persistence?.failure ?? null, this.#committing > 0),
     );
