@@ -1,7 +1,7 @@
 {
   "issue": "COR-3563_COR-3573",
   "branch": "steve/cor-3563-billing-facts",
-  "checkedAt": "9e374115021bec73f74d821d650366524d41b857",
+  "checkedAt": "cbf22e2d1cc745039dba1db75cdd2e1a6063b68a",
   "briefVersion": "5b6d1190dee0",
   "status": "BLOCKED",
   "criteria": [
@@ -88,7 +88,7 @@
     {
       "id": "COR-3573 AC3",
       "status": "met-on-branch",
-      "evidence": "stale.test.ts: oldest first and more, a missed-webhook correction, and describe 'a caller that sets `before` ahead of its loop': the loop ends with more accounts than the limit and with an unreadable account with two keys, an account tried after before is left alone, a future before counts as the start of the call, and a before no Date can hold is refused. The criterion changed by the coordinator's message."
+      "evidence": "stale.test.ts: oldest first and more, a missed-webhook correction, and describe 'a caller that sets `before` ahead of its loop': the loop ends with more accounts than the limit and with an unreadable account with two keys, an account tried after before is left alone, a before later than now or that no Date can hold is refused before any read. The criterion changed by the coordinator's message. refreshStale tries the other accounts and then rejects with refresh-failed when the store fails to move a key, so a loop on more ends: describe 'a store that does not move a key'."
     },
     {
       "id": "COR-3573 AC4",
