@@ -1,7 +1,7 @@
 {
   "issue": "COR-3457",
   "branch": "steve/cor-3457-keyed-actions",
-  "checkedAt": "aaed7d3b7d5fa5750ac260bd9ebc8ce234d855a8",
+  "checkedAt": "fa9c784241f8f5e45fe787fc98efd7a4dbcb5e4d",
   "briefVersion": "51e29ec7bd32",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Focus goes to the open menu, the menu button, the component or the list, also when a row moves. worker-queue-tasks-focus.test.ts failed 4 of 5 at 22028b99a5 and passes; data-list-focus-moves.playwright.ts covers a real browser."
+      "evidence": "Covers a focused action that goes away: menu, menu button or component; a list row that moves, loses its button or is removed (DataList, WorkerList own copy); a list emptied to its empty state on the Worker task list (heading), Health needs-attention (all-clear line) and Reviews (empty state), each tested failing first. Not covered: link-row lists emptied from elsewhere, and a dialog whose opener was removed while unfocused."
     }
   ]
 }
