@@ -54,3 +54,27 @@ test('a status row in a narrow pane keeps its words inside it at 200% text', asy
     expect(overflow, `at ${size} text`).toBeLessThanOrEqual(1);
   }
 });
+
+test('a tinted selection draws no bar, and keeps a system-color border under forced colors', async ({
+  page,
+}) => {
+  await page.goto(`${route('selectable-row')}&tint=1`, { waitUntil: 'load' });
+  const row = (indicator: string) =>
+    page.getByTestId(`selected-${indicator}`).locator('.cinder-selectable-row');
+  const paint = (indicator: string, pseudo: '::before' | '::after') =>
+    row(indicator).evaluate((element, name) => {
+      const style = getComputedStyle(element, name);
+      return { content: style.content, border: style.borderTopWidth };
+    }, pseudo);
+  const fill = (indicator: string) =>
+    row(indicator).evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  expect((await paint('bar', '::before')).content).toBe('""');
+  expect((await paint('tint', '::before')).content).toBe('none');
+  expect(await fill('tint')).toBe(await fill('bar'));
+  await expect(row('tint').getByRole('button')).toHaveAttribute('aria-current', 'true');
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(await paint('tint', '::after')).toEqual({ content: '""', border: '2px' });
+  expect((await paint('bar', '::after')).content).toBe('none');
+});

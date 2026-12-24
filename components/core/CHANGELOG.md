@@ -5,6 +5,7 @@
 - `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
+- `SelectableRow` accepts `selectedIndicator`. `tint` draws a selected row with its tint and no accent bar, with a `Highlight` border under forced colors. The default, `bar`, looks as before.
 
 ## 0.41.0
 

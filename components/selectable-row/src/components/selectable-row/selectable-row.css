@@ -42,6 +42,11 @@
     pointer-events: none;
   }
 
+  /* A list whose open row is also shown beside it asks for the tint alone. */
+  .cinder-selectable-row[data-cinder-selected][data-cinder-selected-indicator='tint']::before {
+    content: none;
+  }
+
   .cinder-selectable-row__primary {
     display: grid;
     min-block-size: var(--cinder-list-row-min-height);
@@ -316,6 +321,17 @@
 
     .cinder-selectable-row[data-cinder-selected] {
       outline: 1px solid Highlight;
+    }
+
+    /* The tint is lost here and the focus ring takes the row's outline, so a tinted selection keeps
+       a border of its own: a focused selected row still differs from a focused one. */
+    .cinder-selectable-row[data-cinder-selected][data-cinder-selected-indicator='tint']::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 2px solid Highlight;
+      border-radius: inherit;
+      pointer-events: none;
     }
   }
 }

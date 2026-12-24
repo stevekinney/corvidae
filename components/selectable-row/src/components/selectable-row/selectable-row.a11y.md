@@ -18,4 +18,6 @@ Trailing controls are always visible and focusable. `SelectableRow` applies no `
 
 Button rows expose `aria-pressed` from `selected` by default. Use `selectedState="current"` when a button row represents the current item in a set; selected rows then expose `aria-current` using `currentValue` (default `"true"`) and omit `aria-pressed`. Linked rows always expose `aria-current` from `selected` and `currentValue`; pass `currentValue="page"` when the link represents the current page. Use a linked row only when the primary action really navigates.
 
+A selected row carries a tint and, by default, an accent bar at its inline start. `selectedIndicator="tint"` draws the tint alone, for a list whose open row is also shown beside it. Under forced colors the tint is lost, so a selected row keeps a `Highlight` outline, and a tinted one adds a `Highlight` border that stays while the focus ring is on the row. The selected state is exposed to assistive technology the same way for both.
+
 Choose `ActionRow` when the whole row is one button and its trailing content is non-interactive. Choose `StackedListItem` when the row is mostly static and only its title links. Choose `SelectableRow` when the full main body must activate while sibling trailing controls remain independent.
