@@ -369,6 +369,8 @@ test.describe('the drawer while it moves', () => {
     await button.evaluate((element, dir) => {
       element.setAttribute('data-testid', 'opener');
       document.documentElement.dir = dir;
+      // The fixture host stills every transition for its pictures; this check is about them.
+      document.documentElement.removeAttribute('data-snapshot-mode');
     }, direction);
     return page.locator('.cinder-sidebar').first();
   }
