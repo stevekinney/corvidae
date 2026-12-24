@@ -26,7 +26,6 @@ describe('the words of a run’s explanation (COR-2543)', () => {
   it('names each part, with the Bureau’s sentence first and the step by the Bureau’s name for it', () => {
     expect(buildExplanationModel(explanation)).toEqual({
       summary: explanation.summary,
-      category: 'application',
       code: 'CARD_DECLINED',
       step: 'Charge the card',
       tries: '3',
@@ -61,9 +60,11 @@ describe('the words of a run’s explanation (COR-2543)', () => {
     expect(new Set([...labels, 'Unknown']).size).toBe(6);
     for (const [index, label] of labels.entries()) expect(label).not.toBe(raw[index]!);
     expect(failureCategoryLabel('constructor')).toBe('Unknown');
+    expect(failureCategoryLabel(null)).toBe('Unknown');
+    expect(failureCategoryLabel(undefined)).toBe('');
   });
 
-  it('leaves out what is not stored, and says a failure nothing classifies has an unknown cause', () => {
+  it('leaves out what is not stored', () => {
     const model = buildExplanationModel({
       ...explanation,
       cause: { category: null, code: null, kind: null },
@@ -71,9 +72,7 @@ describe('the words of a run’s explanation (COR-2543)', () => {
       tries: null,
       verdicts: [],
     });
-    expect(model).toMatchObject({ category: null, step: null, tries: null, verdicts: [] });
-    expect(failureCategoryLabel(model.category)).toBe('Unknown');
-    expect(failureCategoryLabel(undefined)).toBe('');
+    expect(model).toMatchObject({ code: null, step: null, tries: null, verdicts: [] });
   });
 
   it('words every guardrail outcome the Bureau answers, with no step number', () => {

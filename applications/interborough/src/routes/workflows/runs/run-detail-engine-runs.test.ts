@@ -570,9 +570,8 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     expect(block.querySelector('[data-explanation="remediation"]')?.textContent).toContain(
       'Read the run’s failure message, then start the run again.',
     );
-    expect(block.querySelector('[data-explanation="cause"]')?.textContent).toContain(
-      'Error during the run',
-    );
+    // The sentence says the cause, so the category is not shown beside it.
+    expect(block.textContent).not.toContain('Error during the run');
     expect(block.querySelector('#failure-explanation')).not.toBeNull();
     // The failure is told once, on the step, and no banner repeats it.
     expect(view.container.querySelectorAll('.weft-overview-tab__failure')).toHaveLength(1);

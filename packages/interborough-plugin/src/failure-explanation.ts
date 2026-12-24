@@ -2,7 +2,7 @@
  * Why a run failed, drawn once (COR-2533, COR-2543): the words of the answer `bureau.tasks.explain`
  * gives, which the Run page and the failure explanation panel both draw, with the one component
  * that draws them (`failure-explanation.svelte`). The Bureau's sentence leads, the facts follow
- * (the cause, the step, how often it was tried, the guardrails that fired), and what to do next
+ * (the error's code, the step, how often it was tried, the guardrails that fired), and what to do next
  * comes last, with the same labels and the same guardrail wording on both surfaces.
  *
  * Nothing here words a cause: the sentence and the remediation are the server's. This module only
@@ -61,7 +61,6 @@ export type FailureCategoryTone = 'neutral' | 'warning' | 'danger';
 /** The labels both surfaces draw the answer under. */
 export const FAILURE_EXPLANATION_LABELS = {
   region: 'Why this run failed',
-  cause: 'Cause',
   code: 'Code',
   step: 'Step',
   tries: 'Tries',
@@ -116,7 +115,8 @@ const CATEGORY_WORDS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * A failure category in plain words, for the Cause on the page, the panel and the command line. A
+ * A failure category in plain words, for the command line's Cause and the badge a run page shows
+ * while it has no explanation. The explanation itself leaves it out: its sentence says the cause. A
  * failure nothing classifies, or a category this version has no words for, is `Unknown`: the raw
  * value is never shown. Empty for a run that never failed.
  */
@@ -154,8 +154,6 @@ const OUTCOME_WORDS = {
 export interface ExplanationModel {
   /** The Bureau's sentence, which leads. */
   readonly summary: string;
-  /** The category, in the badge's words. */
-  readonly category: string | null;
   /**
    * The error's code, only when it names something a person can act on. `UNKNOWN` is the engine
    * saying it has no code, so that is `null`, and the kind of error is already in the sentence.
@@ -176,7 +174,6 @@ export function buildExplanationModel(explanation: Explanation): ExplanationMode
   const { cause, step } = explanation;
   return {
     summary: explanation.summary,
-    category: cause.category,
     code: cause.code === 'UNKNOWN' ? null : cause.code,
     step: step?.name ?? null,
     tries: explanation.tries === null ? null : String(explanation.tries),

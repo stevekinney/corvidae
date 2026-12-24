@@ -187,8 +187,8 @@ test.describe('failure-explanation-states', () => {
     const app = await open(page, { answer: explained(UNCLASSIFIED_FIXTURE_RUN) });
     const ready = async () => {
       await expect(app.getByText(UNCLASSIFIED_FIXTURE_RUN.summary)).toBeVisible();
-      await expect(app.locator('.cinder-description-list')).toContainText('Unknown');
-      await expect(app.locator('[data-explanation="guardrails"]')).toHaveCount(0);
+      // No other fact is stored, so there is no list under the sentence.
+      await expect(app.locator('.cinder-description-list')).toHaveCount(0);
     };
     await ready();
     await captureState(page, app, 'explained-unclassified', ready);

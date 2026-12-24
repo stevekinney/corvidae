@@ -34,18 +34,17 @@ const shared = (container: HTMLElement, name: string) =>
   container.querySelector(`[data-explanation="${name}"]`);
 
 describe('the failure explanation page, drawn with Cinder (COR-2543)', () => {
-  it('AC1: draws the sentence, the cause, the step, the tries, the guardrails and the remediation', () => {
+  it('AC1: draws the sentence, the step, the tries, the guardrails and the remediation', () => {
     const { container } = open({ kind: 'explained', model: buildExplanationModel(answer) });
     // The sentence goes in as text, never as markup.
     expect(container.querySelector('b')).toBeNull();
     expect(shared(container, 'summary')?.textContent).toBe(answer.summary);
-    expect(shared(container, 'cause')?.textContent?.trim()).toBe('Error during the run');
-    // Plain text on the label's edge, not a badge whose fill is the alert's own tint.
-    expect(shared(container, 'cause')?.querySelector('.cinder-badge')).toBeNull();
-    // The engine's UNKNOWN is no code, and the kind of error is in the sentence: neither is shown.
-    expect(shared(container, 'cause')?.textContent).not.toContain('UNKNOWN');
-    expect(shared(container, 'cause')?.textContent).not.toContain('kind');
     const facts = container.querySelector('dl')?.textContent ?? '';
+    // The sentence says the cause, so no row says it again (owner, 2026-12-24).
+    expect(facts).not.toContain('Cause');
+    expect(facts).not.toContain('Error during the run');
+    // The engine's UNKNOWN is no code, so it is not shown.
+    expect(facts).not.toContain('UNKNOWN');
     expect(facts).toContain('Charge the card');
     expect(facts).not.toContain('agent');
     expect(facts).not.toContain('Code');
@@ -57,7 +56,7 @@ describe('the failure explanation page, drawn with Cinder (COR-2543)', () => {
     expect(shared(container, 'remediation')?.textContent).toContain('What to do next.');
   });
 
-  it('gives an error code a row of its own beside the cause', () => {
+  it('gives an error code a row of its own', () => {
     const { container } = open({
       kind: 'explained',
       model: buildExplanationModel({
@@ -65,7 +64,6 @@ describe('the failure explanation page, drawn with Cinder (COR-2543)', () => {
         cause: { ...answer.cause, code: 'CARD_DECLINED' },
       }),
     });
-    expect(shared(container, 'cause')?.textContent?.trim()).toBe('Error during the run');
     expect(shared(container, 'code')?.textContent).toBe('CARD_DECLINED');
   });
 
@@ -110,7 +108,7 @@ describe('the failure explanation page, drawn with Cinder (COR-2543)', () => {
     expect(container.querySelector('button')).toBeNull();
   });
 
-  it('leaves out the step, the tries and the guardrails the Bureau did not store', () => {
+  it('draws no list for a run with no code, step, tries or guardrail stored', () => {
     const { container } = open({
       kind: 'explained',
       model: buildExplanationModel({
@@ -121,11 +119,9 @@ describe('the failure explanation page, drawn with Cinder (COR-2543)', () => {
         verdicts: [],
       }),
     });
-    const facts = container.querySelector('dl')?.textContent ?? '';
-    expect(facts).toContain('Unknown');
-    expect(facts).not.toContain('Step');
-    expect(facts).not.toContain('Tries');
-    expect(shared(container, 'guardrails')).toBeNull();
+    expect(container.querySelector('dl')).toBeNull();
+    expect(shared(container, 'summary')?.textContent).toBe(answer.summary);
+    expect(shared(container, 'remediation')?.textContent).toContain(answer.remediation);
   });
 
   it('AC3: says in its own sentence that the run did not fail, and shows what the Bureau said to do', () => {
