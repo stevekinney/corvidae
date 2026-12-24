@@ -1,14 +1,14 @@
 {
   "issue": "COR-3246",
   "branch": "steve/cor-3246-agent-controls-install",
-  "checkedAt": "cfe07d4fe8498bb1195dcab8b9f535b02e1e19f8",
+  "checkedAt": "69ba6c31c6d1c43233ed2bcf339c5cfd6c9723a7",
   "briefVersion": "cc824dfbd88e",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "scripts/agent-controls-install.integration.test.ts: consumer type-check, Node server render, hydration with 0 of 355 elements replaced, one callback per keyboard selection, read-only cannot change; exit 0. Stale server markup exit 1."
+      "evidence": "components/model-connection-picker/src/agent-controls-install.integration.test.ts: consumer type-check, Node server render, hydration with 0 of 355 elements replaced, one callback per keyboard selection, read-only cannot change; exit 0. Stale server markup exit 1."
     },
     {
       "id": "AC2",
