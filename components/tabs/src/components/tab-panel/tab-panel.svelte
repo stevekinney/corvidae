@@ -79,13 +79,12 @@
   <div
     {...rest}
     {...served}
-    {...tabs.links ? { hidden: !isActive } : {}}
+    {...tabs.links
+      ? { hidden: !isActive }
+      : { role: 'tabpanel', 'aria-labelledby': labelledBy, tabindex: isActive ? 0 : undefined }}
     id={panelId}
-    role={tabs.links ? undefined : 'tabpanel'}
     class={classNames('cinder-tab-panel', className)}
     data-cinder-value={value}
-    aria-labelledby={tabs.links ? undefined : labelledBy}
-    tabindex={!tabs.links && isActive ? 0 : undefined}
     {@attach followsTabs}
   >
     {@render children()}
