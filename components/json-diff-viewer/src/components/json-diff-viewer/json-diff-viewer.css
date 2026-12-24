@@ -18,6 +18,8 @@
     /* The rows answer to the viewer's own width, so a long key stacks its value beneath it in a
      * narrow viewer instead of wrapping into a column a few characters wide. */
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
   }
 
   /* A comparison of hundreds of changes scrolls inside the viewer instead of making the page

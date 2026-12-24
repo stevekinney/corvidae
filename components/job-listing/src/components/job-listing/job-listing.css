@@ -3,6 +3,8 @@
   /* A list of open positions. Its height comes from its content. */
   .cinder-job-listing {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     box-sizing: border-box;
     /* A readable measure: past it the chevron would sit a full screen from its row's title. */
     max-inline-size: 48rem;
