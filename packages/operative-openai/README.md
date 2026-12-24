@@ -235,6 +235,16 @@ const catalog = await discovery.read(selected, {
 - `generate(model)` and `stream(model)` take the Responses provider's options minus `client`, `token`, `apiKey` and `baseURL` (naming one is a `TypeError` and nothing is sent, because the connection owns its credential and endpoint), read once when the function is made, and return what the provider returns: tool calls with their arguments, usage, and `metadata.droppedParameters` for each setting a plan endpoint does not take.
 - `discoveryProvider()` is the provider side of `createModelDiscovery`. It lists a plan's offered models or an API key's models through the same per-request admission, refuses a read for another connection, revision, billing source or scope before any request, and reports no quota, which discovery reads as `unknown`. A list the endpoint answered with a success but that cannot be read (no list, not an array, truncated, the other payer's shape, entries that name no model) is `malformed-response` for both a plan and an API key; a request with no answer, or a failure status, is `unreachable`.
 
+## Local inference with Ollama
+
+`@lostgradient/operative-openai/ollama-connection` binds the Chat Completions provider to one Ollama server and one host-authorized [model connection](../model-connections/README.md). `createOllamaConnection({ admission, connection, request, fetch, endpoint })` returns `generate(model)`, `stream(model)` and `discoveryProvider()`.
+
+- The descriptor must be `runtime: 'local'`, `auth: 'none'`, `billing: 'none'`. No credential is read or sent, and no environment variable is read into a call. There is no price or catalog row, and quota is unknown.
+- `endpoint` is the only destination, and has no default. A model call cannot set `baseURL` or `client`, and a redirect is refused without being followed.
+- Before each call the server's [model list](https://docs.ollama.com/api/tags) is read. A model that is not installed is refused (`model-not-installed`): nothing is pulled and nothing falls back to a paid provider. A model with `remote_model` or `remote_host`, or a [cloud](https://docs.ollama.com/cloud) name (`:cloud`, `-cloud`), is refused (`remote-model-refused`), and `discoveryProvider()` leaves it out. An unreachable server is `runtime-unavailable`.
+
+The check trusts what the configured server says about itself, and a model replaced on the server between the check and the call is not seen; setting [`OLLAMA_NO_CLOUD=1`](https://docs.ollama.com/faq) on the server turns forwarding off at its source. Requests go to Ollama's [OpenAI-compatible API](https://docs.ollama.com/api/openai-compatibility). Checked 2026-12-24 with `openai` 7.15.0.
+
 ## Testing
 
 `@lostgradient/operative-openai/testing` exports the doubles this package's own tests use. A mock client records every request and returns queued responses, so a test drives the factory without the SDK or a network:

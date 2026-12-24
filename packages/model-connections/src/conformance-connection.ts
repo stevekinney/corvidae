@@ -111,16 +111,18 @@ function terminalFor(error: unknown): AdapterEvent {
 }
 
 /**
- * An inference adapter for a provider connection that serves API keys. `discover` is the
- * connection's model listing over the same wire; without it the adapter lists nothing.
+ * An inference adapter for a provider connection that serves API keys, or a local runtime when
+ * `mode` is `local`. `discover` is the connection's model listing over the same wire; without it the
+ * adapter lists nothing.
  */
 export function createConnectionAdapter(
   segment: ConnectionSegment,
   discover?: (wire: ProviderWire, request: DiscoveryProviderRequest) => Promise<unknown>,
+  mode: 'api' | 'local' = 'api',
 ): AdapterFactory {
   return (wire) => ({
     abilities: {
-      modes: ['api'],
+      modes: [mode],
       purposes: ['model-inference'],
       discovery: discover !== undefined,
       liveQuota: false,
