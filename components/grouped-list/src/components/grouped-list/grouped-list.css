@@ -86,11 +86,11 @@
       var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge));
   }
 
-  /* `edged={false}`: no line around the group. The light arm of the raised surface is the page's
-     own white, so the group takes the well's tint there; dark already parts from the page by fill.
-     Forced colors drops the tint and keeps the border below. */
+  /* `edged={false}`: no line around the group. In light the raised surface is the page's own
+     white, so the group takes the well's tint, which parts from the page in dark too. Forced colors
+     drops the tint and keeps the border below. */
   .cinder-grouped-list__group[data-cinder-edged='false'] {
-    background: light-dark(var(--cinder-surface-inset), var(--cinder-surface-raised));
+    background: var(--cinder-surface-inset);
   }
 
   .cinder-grouped-list__group[data-cinder-edged='false']::after {

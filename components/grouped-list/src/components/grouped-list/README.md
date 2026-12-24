@@ -6,7 +6,7 @@
 
 `divided={false}` draws no line between rows, of any kind, and gives each row 12px of block padding instead of 10px so the rows still read as separate. A placeholder matches it with `<Skeleton variant="grouped" divided={false} />`.
 
-`edged={false}` draws the group with no line around it, in either theme. In the light theme, where the group's surface is the same white as the page, it takes the `--cinder-surface-inset` tint so it still stands apart; dark is unchanged, and forced colors still draws a border. A `<Skeleton variant="grouped">` placeholder has no matching prop and keeps its edge.
+`edged={false}` draws the group with no line around it, in either theme. Its surface takes the `--cinder-surface-inset` tint in both, because in the light theme the default surface is the same white as the page; forced colors still draws a border. A `<Skeleton variant="grouped">` placeholder has no matching prop and keeps its edge.
 
 ```svelte
 <GroupedList header="Open now" edged={false}>
@@ -66,7 +66,7 @@ When the group shows only part of a set (the latest events of a run, the first f
 | `addSubmitLabel` | `string` | no | `"Add"` | Label of the button that commits the quick-add text. It is always in the row, so a person on a phone, with no visible Enter key, can see how to add the entry. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-grouped-list`. |
 | `divided` | `boolean` | no | `true` | Draws a line between rows. Set `false` for a list with none, where each row gets a little more room instead. |
-| `edged` | `boolean` | no | `true` | Draws an edge around the group in the light theme, where its surface is the same white as the page. Set `false` for a group with none: in light it takes the `--cinder-surface-inset` tint instead. Dark is the same either way, and forced colors still draws a border. |
+| `edged` | `boolean` | no | `true` | Draws an edge around the group in the light theme, where its surface is the same white as the page. Set `false` for a group with no line in either theme: it takes the `--cinder-surface-inset` tint instead, and forced colors still draws a border. |
 | `footer` | `string` | no | — | A note drawn under the group, outside its surface and on its edge, in small muted text. |
 | `header` | `string` | no | — | A header drawn above the group, outside its surface and on its edge, in small muted text. It also names the list. |
 | `hiddenFields` | `object` | no | — | Extra values the quick-add form submits, by name, each rendered as a hidden input. |

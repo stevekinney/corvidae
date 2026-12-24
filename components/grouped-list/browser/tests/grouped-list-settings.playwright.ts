@@ -100,12 +100,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(edgeless.overlay).toBe('none');
     expect(edgeless.border).toBe('0px');
     expect(edgeless.fill).not.toBe(edgeless.page);
-    // Light tints the group; dark already parts it from the page, so it is the default's fill.
-    if (colorScheme === 'light') {
-      expect(edged.fill).toBe(edged.page);
-    } else {
-      expect(edgeless.fill).toBe(edged.fill);
-    }
+    // The default group in light is the page's own white, which is why it needs its edge.
+    if (colorScheme === 'light') expect(edged.fill).toBe(edged.page);
 
     const group = page.getByTestId('edgeless');
     for (const selector of [

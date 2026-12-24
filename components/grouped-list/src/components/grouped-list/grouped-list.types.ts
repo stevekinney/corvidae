@@ -48,8 +48,8 @@ export type GroupedListProps = SharedHtmlAttributes &
     divided?: boolean;
     /**
      * Draws an edge around the group in the light theme, where its surface is the same white as the
-     * page. Set `false` for a group with none: in light it takes the `--cinder-surface-inset` tint
-     * instead. Dark is the same either way, and forced colors still draws a border.
+     * page. Set `false` for a group with no line in either theme: it takes the
+     * `--cinder-surface-inset` tint instead, and forced colors still draws a border.
      * @default true
      */
     edged?: boolean;
