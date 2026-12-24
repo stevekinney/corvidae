@@ -1,7 +1,7 @@
 {
   "issue": "COR-3457",
   "branch": "steve/cor-3457-keyed-actions",
-  "checkedAt": "0be0d8b5cbe91f31bda588dea593b5a30c70b4a2",
+  "checkedAt": "aaed7d3b7d5fa5750ac260bd9ebc8ce234d855a8",
   "briefVersion": "51e29ec7bd32",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Focus goes to the open menu, the menu button or the component; asserted in the same test files."
+      "evidence": "Focus goes to the open menu, the menu button, the component or the list, also when a row moves. worker-queue-tasks-focus.test.ts failed 4 of 5 at 22028b99a5 and passes; data-list-focus-moves.playwright.ts covers a real browser."
     }
   ]
 }
