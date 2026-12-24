@@ -18,6 +18,9 @@
   - `onExpandedChange`: `SideNavigationGroup`, `StackedListItem` and `Text`. `Accordion` and `Tree` have `onExpandedIdsChange`, and `Sidebar` has `onCollapsedChange`.
   - Selection: `ChoiceGrid` has `onValueChange` and `onValuesChange`, `DataTable` has `onSelectedRowIdsChange`, `MultiSelect` and `Tree` have `onSelectedIdsChange`, `RadioGroup` has `onValueChange`, and `ToolPicker` has `onSelectedChange`.
   - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.
+- `Slider` accepts `rangeVisible`, to hide the filled part of the track for a position rather than an amount, and `snapToTicks`, so a `ticks` array can mark values without limiting input to them.
+- `Knob` accepts `icon`, drawn above the dial and before the label. Its keyboard focus ring now takes `--cinder-ring-color` instead of the accent.
+- A `ColorSwatch` accepts `secondaryColor`, splitting the swatch diagonally, and `value`, its identity for selection, duplicate removal and `onValueChange` in place of `color`.
 - `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
 - `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
 - `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.
