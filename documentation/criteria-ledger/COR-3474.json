@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3474",
+  "branch": "steve/cor-3474-new-charts",
+  "checkedAt": "c94c7a3210bd768a5ba6084a9a9501c6bcd3c940",
+  "briefVersion": "7c9b419e5485",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "dot-plot.types.ts and dot-plot.test.ts, exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "dot-plot.test.ts: spreads ten equal values sideways to ten distinct centers, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "dot-plot.test.ts: joins a pair across neighboring categories with one line, and no other, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "dot-plot.test.ts interval cases, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "dot-plot.test.ts: has one row per visible observation and estimate, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "dot-plot.test.ts target name and maximumInteractivePoints cases, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "dot-plot-server-render.integration.test.ts and dot-plot-gantt.playwright.ts at 320, exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "README, a11y note, meta.json, schema types, three examples; component-tooling tests exit 0"
+    }
+  ]
+}
