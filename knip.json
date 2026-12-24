@@ -367,6 +367,15 @@
         "!src/**/*.bench.ts!"
       ]
     },
+    "packages/web-push": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "src/generate-vapid-keys.ts!",
+        "src/workerd-fixture.ts"
+      ],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!"]
+    },
     "packages/cryptography": {
       "entry": [
         "**/*.test.ts",

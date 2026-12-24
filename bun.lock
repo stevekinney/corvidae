@@ -6063,6 +6063,19 @@
         "typescript": "catalog:",
       },
     },
+    "packages/web-push": {
+      "name": "@lostgradient/web-push",
+      "bin": {
+        "generate-vapid-keys": "./src/generate-vapid-keys.ts",
+      },
+      "devDependencies": {
+        "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/weft": {
       "name": "@lostgradient/weft",
       "bin": {
@@ -7466,6 +7479,8 @@
     "@lostgradient/virtual-list": ["@lostgradient/virtual-list@workspace:components/virtual-list"],
 
     "@lostgradient/visually-hidden": ["@lostgradient/visually-hidden@workspace:components/visually-hidden"],
+
+    "@lostgradient/web-push": ["@lostgradient/web-push@workspace:packages/web-push"],
 
     "@lostgradient/week-schedule": ["@lostgradient/week-schedule@workspace:components/week-schedule"],
 

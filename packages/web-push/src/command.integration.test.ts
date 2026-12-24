@@ -1,0 +1,152 @@
+/**
+ * The published package, packed by the release packer and installed with npm: its
+ * `generate-vapid-keys` command, and the installed sender given what the command printed.
+ *
+ * No assertion here holds a private key as a value a failure would print.
+ */
+
+import { $ } from 'bun';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const repository = resolve(import.meta.dir, '../../..');
+let root: string;
+let consumer: string;
+/** The directories the command runs with as its working, home and temporary directories. */
+let sandbox: string;
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), 'web-push-command-'));
+  consumer = join(root, 'consumer');
+  sandbox = join(root, 'sandbox');
+  for (const directory of ['consumer', 'sandbox/work', 'sandbox/home', 'sandbox/temporary']) {
+    await mkdir(join(root, directory), { recursive: true });
+  }
+  await Bun.write(join(consumer, 'package.json'), '{"private":true,"type":"module"}');
+  await $`bun scripts/pack-agent-library-release.ts --package web-push --version 0.0.0 --outdir ${join(root, 'archive')}`
+    .cwd(repository)
+    .quiet();
+  const archive = join(root, 'archive/lostgradient-web-push-0.0.0.tgz');
+  await $`npm install --ignore-scripts --no-audit --no-fund --offline ${archive}`
+    .cwd(consumer)
+    .quiet();
+});
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+/** Every file under a directory, with what would change if it were written. */
+async function filesUnder(directory: string): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  for (const path of await readdir(directory, { recursive: true })) {
+    const information = await stat(join(directory, path));
+    found.set(path, `${information.size} ${information.mtimeMs}`);
+  }
+  return found;
+}
+
+async function runCommand() {
+  const command = join(consumer, 'node_modules/.bin/generate-vapid-keys');
+  const result = await $`${command}`
+    .cwd(join(sandbox, 'work'))
+    .env({
+      PATH: process.env['PATH'] ?? '',
+      HOME: join(sandbox, 'home'),
+      TMPDIR: join(sandbox, 'temporary'),
+    })
+    .quiet();
+  return { output: result.stdout.toString(), errors: result.stderr.toString() };
+}
+
+test('the command prints one key pair to standard output and writes no file', async () => {
+  const before = await filesUnder(root);
+
+  const { output, errors } = await runCommand();
+
+  expect(await filesUnder(root)).toEqual(before);
+  expect(errors).toBe('');
+  expect(output.endsWith('}\n') && output.indexOf('\n') === output.length - 1).toBe(true);
+  const keys = JSON.parse(output) as { publicKey: string; privateKey: string };
+  expect(Object.keys(keys)).toEqual(['publicKey', 'privateKey']);
+  expect(/^[A-Za-z0-9_-]{87}$/.test(keys.publicKey)).toBe(true);
+  expect(/^[A-Za-z0-9_-]{43}$/.test(keys.privateKey)).toBe(true);
+  const publicKey = Buffer.from(keys.publicKey, 'base64url');
+  expect([publicKey.length, publicKey[0]]).toEqual([65, 4]);
+  expect(Buffer.from(keys.privateKey, 'base64url').length).toBe(32);
+  for (const path of before.keys()) {
+    const information = await stat(join(root, path));
+    if (!information.isFile()) continue;
+    const content = await Bun.file(join(root, path)).text();
+    expect(content.includes(keys.privateKey)).toBe(false);
+  }
+});
+
+test('the installed sender accepts exactly the printed strings', async () => {
+  const { output } = await runCommand();
+  // The keys reach this script on standard input, so no file or argument holds them.
+  await Bun.write(
+    join(consumer, 'send.mjs'),
+    `
+    import { createECDH, randomBytes, webcrypto } from 'node:crypto';
+    import { sendWebPush } from '@lostgradient/web-push';
+
+    let input = '';
+    for await (const chunk of process.stdin) input += chunk;
+    const keys = JSON.parse(input);
+    const userAgent = createECDH('prime256v1');
+    let authorization = '';
+    const result = await sendWebPush(
+      {
+        endpoint: 'https://push.example.net/a',
+        keys: {
+          p256dh: userAgent.generateKeys('base64url'),
+          auth: randomBytes(16).toString('base64url'),
+        },
+      },
+      'installed',
+      {
+        vapid: { ...keys, subject: 'mailto:push@example.com' },
+        fetch: async (url, init) => {
+          authorization = init.headers.Authorization;
+          return new Response(null, { status: 201 });
+        },
+      },
+    );
+    const [, token] = /^vapid t=([^,]+), k=/.exec(authorization);
+    const [header, claims, signature] = token.split('.');
+    const publicKey = await webcrypto.subtle.importKey(
+      'raw',
+      Buffer.from(keys.publicKey, 'base64url'),
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify'],
+    );
+    const verified = await webcrypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      publicKey,
+      Buffer.from(signature, 'base64url'),
+      Buffer.from(header + '.' + claims),
+    );
+    process.stdout.write(JSON.stringify({ result, verified }));
+  `,
+  );
+
+  for (const runtime of ['node', 'bun']) {
+    const answer = await $`${runtime} send.mjs < ${Buffer.from(output)}`.cwd(consumer).json();
+    expect(answer).toEqual({ result: { outcome: 'delivered' }, verified: true });
+  }
+});
+
+test('the installed package exposes only its root entry', async () => {
+  await Bun.write(
+    join(consumer, 'internal.mjs'),
+    `await import('@lostgradient/web-push/dist/encryption.js').then(
+       () => process.stdout.write('imported'),
+       (error) => process.stdout.write(error.code),
+     );`,
+  );
+  expect(await $`node internal.mjs`.cwd(consumer).text()).toBe('ERR_PACKAGE_PATH_NOT_EXPORTED');
+});

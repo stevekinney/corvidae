@@ -1,0 +1,29 @@
+{
+  "name": "@lostgradient/web-push",
+  "private": true,
+  "description": "Send an encrypted Web Push message (RFC 8291 and RFC 8292) from a Worker, Node or Bun, and learn whether to keep, retry or drop the subscription.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "generate-vapid-keys": "./src/generate-vapid-keys.ts"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json && bun ../../scripts/check-inherited-key-reads.ts",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json",
+    "types": "tsc -b tsconfig.source.json",
+    "typecheck": "tsc --noEmit",
+    "release:check": "bun ../../scripts/check-documentation-coverage.ts && bun ../../scripts/check-documentation-code-blocks.ts",
+    "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.integration.test.ts'",
+    "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
+  },
+  "devDependencies": {
+    "@lostgradient/typescript": "workspace:*",
+    "@lostgradient/workerd-testing": "workspace:*",
+    "@types/bun": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  },
+  "sideEffects": false
+}
