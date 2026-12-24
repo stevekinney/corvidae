@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3502",
+  "branch": "steve/cor-3502-refusal-reason",
+  "checkedAt": "2832f719fc456838ee7602e93ba5016bc6b68e8f",
+  "briefVersion": "bac86a905b96",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "connection-shaped-runs.test.ts 'keeps why it was refused' and 'tells someone the plan was shared with' pass, and both fail with the recording call removed. Scheduled and by-hand agent runs only: a workflow instance (signal or hook start) is not a task and tasks.explain stays generic for it."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "tasks-refusal.test.ts 'reads to everyone else' and 'decided when it is read'; connection-shaped-runs.test.ts lost-access and grant-revoked comparisons. Covers the added field and sentence. A refused chat run already stores the refusal sentence in statusMessage and its notification, which this change does not alter."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "connection-shaped-runs.test.ts 'run by hand by another' passes and fails when only the owner is judged. No production change. Over the API, runnow by a non-owner is NotFound; the test also covers a host-made press."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "tasks-refusal.test.ts 'a damaged one as no reason' passes and fails with the closed-list read removed. An older build was checked once by hand on 260024dd86."
+    }
+  ]
+}
