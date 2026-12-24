@@ -561,6 +561,31 @@ describe('LongPollWorker whose session is gone', () => {
   });
 });
 
+describe('LongPollWorker losing its session to a poll while connect() is confirming it', () => {
+  it('resolves once it has registered again', async () => {
+    const server = scripted();
+    const worker = createWorker(server.url, () => 'done', { sessionKeepAliveIntervalMs: 600_000 });
+    await worker.connect();
+    const send = globalThis.fetch;
+    const spy = spyOn(globalThis, 'fetch').mockImplementation((async (
+      input: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ) => {
+      // Hold the confirmation until a poll has reported the session gone, which abandons it.
+      if (init?.body === '{}') {
+        await waitForCondition(() => init.signal?.aborted === true, { label: 'session lost' });
+      }
+      return send(input, init);
+    }) as typeof fetch);
+    cleanups.push(() => spy.mockRestore());
+    server.live.clear();
+
+    await worker.connect();
+
+    expect(worker.ready).toBe(true);
+  });
+});
+
 describe('LongPollWorker stopped while connect() is confirming its session', () => {
   const stopped = 'stopped before registration completed';
 

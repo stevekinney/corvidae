@@ -8,6 +8,8 @@ export type WorkerSession = { id: string; token: string; lost: AbortController }
 /** What the server said about a session: it holds it, it does not, or why that is unknown. */
 export type SessionState = 'held' | 'gone' | { unknown: string };
 
+type RegistrationWaiter = PromiseWithResolvers<void> & { reported: Promise<void> };
+
 const STOPPED = 'LongPollWorker stopped before registration completed';
 
 /**
@@ -20,25 +22,23 @@ export class LongPollRun {
   inFlight = 0;
   /** Whether a registration that fails for the moment is tried again. */
   retries: boolean;
-  #next: PromiseWithResolvers<void> | null = null;
+  #next: RegistrationWaiter | null = null;
 
   constructor(retries: boolean) {
     this.retries = retries;
   }
 
   /**
-   * Settles with the next registration: resolves once accepted, rejects once refused. Everyone
-   * waiting on the same registration gets the same promise.
+   * Settles with the next registration: resolves once accepted, rejects once refused or once
+   * stop() has ended the run by the time the acceptance is reported. Everyone waiting on the same
+   * registration gets the same promise.
    */
   nextRegistration(): Promise<void> {
-    this.#next ??= Promise.withResolvers<void>();
-    return this.#next.promise;
-  }
-
-  /** The next registration, as `connect()` reports it: never a success for a stopped worker. */
-  async accepted(): Promise<void> {
-    await this.nextRegistration();
-    this.assertActive();
+    if (this.#next === null) {
+      const waiter = Promise.withResolvers<void>();
+      this.#next = { ...waiter, reported: waiter.promise.then(() => this.assertActive()) };
+    }
+    return this.#next.reported;
   }
 
   /** Throw if stop() has ended this run, which the caller cannot report as a success. */
@@ -72,7 +72,7 @@ export class LongPollRun {
     this.#take()?.reject(new Error(message));
   }
 
-  #take(): PromiseWithResolvers<void> | null {
+  #take(): RegistrationWaiter | null {
     const waiter = this.#next;
     this.#next = null;
     return waiter;
