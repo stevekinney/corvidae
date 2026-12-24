@@ -50,7 +50,10 @@ export const interactionCaptures = {
  * States the design review reads at 320 and 1280 pixels in both themes: the sweep has no 320 pixel
  * viewport and takes no keyboard focus. `focus` names the slider to Tab to before the screenshot.
  */
-const stateFixtures = [{ slug: 'slider-control-options', state: 'focused', focus: 'Mix' }];
+const stateFixtures = [
+  { slug: 'slider-control-options', state: 'focused', focus: 'Mix' },
+  { slug: 'color-swatch-picker-two-tone', state: 'selected', focus: undefined },
+];
 
 export const stateCaptures = stateFixtures.flatMap(({ slug, state, focus }) =>
   THEMES.flatMap((theme) =>

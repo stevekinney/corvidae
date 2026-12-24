@@ -323,6 +323,7 @@
     "color-field": "color-field",
     "color-picker": "color-picker",
     "color-swatch-picker": "color-swatch-picker",
+    "color-swatch-picker-two-tone": "color-swatch-picker",
     "combobox": "combobox",
     "command-menu": "core",
     "command-menu-caret-source": "examples",

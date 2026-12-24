@@ -103,6 +103,34 @@
     border-radius: var(--cinder-radius-sm);
   }
 
+  /* ── Two tones ──────────────────────────────────────────────────────────── */
+
+  /* The angle is physical, so `color` stays in the top left in a right-to-left page too. */
+  .cinder-color-swatch-picker__swatch[data-cinder-two-tone] {
+    --_cinder-swatch-fill: linear-gradient(
+      135deg,
+      var(--swatch-color) 50%,
+      var(--swatch-secondary-color) 50%
+    );
+    background-image: var(--_cinder-swatch-fill);
+  }
+
+  /* The tick sits across the split, where no one color is behind it: it takes its own disc, in
+     the color opposite the tick, so it reads on black, white or anything between. */
+  .cinder-color-swatch-picker__swatch[data-cinder-two-tone] .cinder-color-swatch-picker__indicator {
+    box-sizing: border-box;
+    padding: 2px;
+    border-radius: 50%;
+    background: var(--_cinder-swatch-halo);
+  }
+
+  .cinder-color-swatch-picker__swatch[data-cinder-two-tone]
+    .cinder-color-swatch-picker__indicator
+    > svg {
+    width: 100%;
+    height: 100%;
+  }
+
   /* ── Alpha checkerboard — color layer on top, checkerboard beneath ──────── */
 
   .cinder-color-swatch-picker__swatch[data-cinder-alpha] {
@@ -110,7 +138,7 @@
      * shared grid signalling "see-through" in both light and dark chrome. */
     background-color: var(--cinder-checker-base);
     background-image:
-      linear-gradient(var(--swatch-color), var(--swatch-color)),
+      var(--_cinder-swatch-fill, linear-gradient(var(--swatch-color), var(--swatch-color))),
       linear-gradient(45deg, var(--cinder-checker-tile) 25%, transparent 25%),
       linear-gradient(-45deg, var(--cinder-checker-tile) 25%, transparent 25%),
       linear-gradient(45deg, transparent 75%, var(--cinder-checker-tile) 75%),
