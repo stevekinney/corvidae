@@ -82,6 +82,16 @@ test('an action with no subtitle under it stays beside the name', async ({ page 
   expect(action.y).toBeLessThan(title.y + title.height);
 });
 
+test('a subtitle beside an action keeps a line of its own under the distance', async ({ page }) => {
+  await open(page);
+  for (const testId of ['action-280', 'action-350']) {
+    const row = page.getByTestId(testId);
+    const distance = (await row.locator('.cinder-grouped-list-item__trailing').boundingBox())!;
+    const subtitle = (await row.locator('.cinder-grouped-list-item__subtitle').boundingBox())!;
+    expect(subtitle.y, testId).toBeGreaterThanOrEqual(distance.y + distance.height - 1);
+  }
+});
+
 /** The bottom line each row of a list draws, and the space between one row's text and the next's. */
 function rowLines(page: Page, testId: string) {
   return page.getByTestId(testId).evaluate((host) => {

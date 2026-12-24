@@ -688,7 +688,8 @@
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__action)
       .cinder-grouped-list-item__subtitle {
-      flex-grow: 1;
+      /* Longer by what the margin takes back, so it still fills a line of its own. */
+      flex-basis: calc(100% + var(--cinder-space-4) * 3.5);
       margin-inline-end: calc(var(--cinder-space-4) * -3.5);
     }
 
