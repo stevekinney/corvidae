@@ -93,7 +93,7 @@ async function expectAlignedPlans(page: Page, width: number): Promise<void> {
     [...document.querySelectorAll('[data-state="long-labels"] thead .cinder-button')]
       .filter((button) => {
         const box = button.getBoundingClientRect();
-        const cell = button.closest('th')!.getBoundingClientRect();
+        const cell = button.closest('td')!.getBoundingClientRect();
         return box.width > 0 && (box.left < cell.left - 0.5 || box.right > cell.right + 0.5);
       })
       .map((button) => button.textContent?.trim()),
