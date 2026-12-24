@@ -18,6 +18,21 @@ export {
   withBackendDescriptors,
 } from './providers/backend-descriptor-attachment.ts';
 export {
+  ModelConnectionError,
+  createModelConnectionBinding,
+  snapshotConnectionModelOptions,
+} from './providers/connection-binding.ts';
+export type {
+  ModelConnectionAdmission,
+  ModelConnectionBinding,
+  ModelConnectionBindingOptions,
+  ModelConnectionDescriptor,
+  ModelConnectionFetch,
+  ModelConnectionGateState,
+  ModelConnectionRequest,
+  ModelConnectionRules,
+} from './providers/connection-binding.ts';
+export {
   ProviderContractError,
   ProviderError,
   ToolCallParseError,

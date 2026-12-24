@@ -46,6 +46,17 @@ const generate = definitions
 
 `stream` returns a streaming generate function, which a host wraps with `withEnhancedStreaming` to get an ordinary one. An injected `client` has to serve both methods, because one configuration feeds both; to inject a client that serves only one, call the factory directly.
 
+## Model connections
+
+`@lostgradient/operative-anthropic/connection` binds this provider to one host-authorized [model connection](../model-connections/README.md). `createAnthropicConnection({ admission, connection, request, fetch })` returns `generate(model)` and `stream(model)`. Every request is admitted again immediately before it is sent, goes only to `https://api.anthropic.com` through your `fetch`, and carries only the credential that admission read.
+
+- Only `auth: 'api-key'` with `billing: 'api-key'` is accepted, in every deployment. A `plan`, `workload-identity` or `none` descriptor is refused before anything is read or sent.
+- The credential must be a Claude Developer API key (it starts `sk-ant-api`). A plan token, a token from a signed-in command line or any other OAuth token is refused with `credential-refused` and nothing is sent.
+- The SDK is built with its key, token, webhook key, endpoint and log level stated, and the request headers are rebuilt, so no environment variable or profile is read into a call.
+- A failure is a `ModelConnectionError` with a fixed message, never retryable, with no key, prompt or answer on it. An output cap, content filter or refusal keeps its `ProviderStopError` class, without the response text. A cancelled call ends once, with reason `cancelled`.
+
+Anthropic [does not permit third-party products to offer Claude.ai login or to route requests through Free, Pro, Max or Ultra plan credentials](https://code.claude.com/docs/en/legal-and-compliance), and documents `x-api-key` for [Developer API keys](https://platform.claude.com/docs/en/api/overview). Checked 2026-12-24 against `@anthropic-ai/sdk` 1.24.0.
+
 ## Prompt caching
 
 The `cacheBoundary` mark Operative's context assembler produces is the same conversation-level primitive `conversationalist`'s Anthropic adapter already lowers to a `cache_control` breakpoint (`toAnthropicMessages`). `createAnthropicProvider` and `createAnthropicProviderStream` consume it directly—pass `assembler` and `contextBudget` and every request runs through stable-prefix assembly instead of sending the conversation verbatim:
