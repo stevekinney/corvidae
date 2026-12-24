@@ -79,8 +79,12 @@ export interface Billing<Feature extends string = string> {
   /**
    * Refreshes the accounts tried longest ago, at most `limit` of them. Call it from a schedule to
    * put right what a missed webhook left wrong.
+   *
+   * Only an account last tried before `before`, a time in milliseconds, is tried, and `more` says
+   * whether one remains. It is the time the call began unless given, and never later than that.
+   * To go through every account, set it once ahead of the loop.
    */
-  refreshStale(options: { limit: number }): Promise<RefreshStaleResult>;
+  refreshStale(options: { limit: number; before?: number }): Promise<RefreshStaleResult>;
 }
 
 const KEY = /^(?:sk|rk)_(test|live)_/;
@@ -271,8 +275,13 @@ async function tellOfPurchases(
       return marked ? { record: marked, result: undefined } : { result: undefined };
     });
   }
-  const saved = await store.load(accountId);
-  return saved.record;
+  try {
+    const saved = await store.load(accountId);
+    return saved.record;
+  } catch {
+    // Everything is saved by now, so this costs the answer only what `onPurchase` changed.
+    return record;
+  }
 }
 
 /**

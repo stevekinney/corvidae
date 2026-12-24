@@ -4,7 +4,13 @@ import type { Purchase } from '@lostgradient/billing';
 import type { Storage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
-import { createShop, shopCatalog, type Shop, type ShopOptions } from './billing.test-support.ts';
+import {
+  createShop,
+  overriding,
+  shopCatalog,
+  type Shop,
+  type ShopOptions,
+} from './billing.test-support.ts';
 import { defineCatalog } from './catalog.ts';
 
 /** A shop whose hook notes each call, and throws while `failing` says so. */
@@ -174,6 +180,28 @@ describe('onPurchase', () => {
       expect(returned).toEqual(await shop.billing.summary('ada'));
     });
   }
+
+  test('does not fail `refresh` when the record cannot be read back afterwards', async () => {
+    const shop = await hooked();
+    await shop.buy('ada', 'themes.lifetime');
+    let marked = false;
+    const storage = overriding(shop.storage, {
+      get: async (key) => {
+        if (marked) throw new Error('The store is down');
+        return shop.storage.get(key);
+      },
+      conditionalBatch: async (conditions, operations) => {
+        const written = await shop.storage.conditionalBatch!(conditions, operations);
+        // The first write after the hook ran is the one that marks its purchase.
+        marked = shop.told.length > 0;
+        return written;
+      },
+    });
+    const returned = await shop.connect({ storage }).billing.refresh('ada');
+    expect(marked).toBe(true);
+    expect(returned.features).toEqual(['themes']);
+    expect(await hooks(shop)).toEqual(['done']);
+  });
 
   test('added later is not told of purchases already saved', async () => {
     const shop = await createShop();

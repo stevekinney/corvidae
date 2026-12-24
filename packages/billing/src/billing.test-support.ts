@@ -93,6 +93,19 @@ export function countedStorage(storage: Storage) {
   return { counted, calls };
 }
 
+/** A store that does some operations its own way, and hands the rest to `storage`. */
+export const overriding = (storage: Storage, changes: Partial<Storage>): Storage => ({
+  capabilities: () => storage.capabilities(),
+  get: (key) => storage.get(key),
+  put: (key, value) => storage.put(key, value),
+  delete: (key) => storage.delete(key),
+  batch: (operations) => storage.batch(operations),
+  conditionalBatch: (conditions, operations) => storage.conditionalBatch!(conditions, operations),
+  scan: (prefix, options) => storage.scan(prefix, options),
+  [Symbol.dispose]: () => {},
+  ...changes,
+});
+
 export async function createShop(options: ShopOptions = {}) {
   const clock = options.clock ?? createClock();
   const standIn = options.standIn ?? createStripeStandIn({ now: clock.now });

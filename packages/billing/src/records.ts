@@ -167,7 +167,9 @@ const string: Check = (value) => typeof value === 'string';
 const boolean: Check = (value) => typeof value === 'boolean';
 const number: Check = (value) => Number.isFinite(value);
 /** Milliseconds a `Date` can hold. */
-const time: Check = (value) => typeof value === 'number' && Math.abs(value) <= 8.64e15;
+export const isTime = (value: unknown): value is number =>
+  typeof value === 'number' && Math.abs(value) <= 8.64e15;
+const time: Check = isTime;
 const nullable =
   (check: Check): Check =>
   (value) =>

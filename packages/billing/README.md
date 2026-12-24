@@ -119,7 +119,26 @@ A subscription gives nothing until its first invoice is paid, because Stripe cal
 
 ### Missed updates
 
-`refreshStale({ limit })` refreshes the accounts tried longest ago, at most `limit` of them, so that a webhook that never arrived is put right. Billing starts no timer: call it from your own schedule. It returns `{ refreshed, failed, more }`, where `more` says an account not tried since the call began remains. An account that fails is reported as `refresh-failed` and moved to the back. Only accounts with a Stripe customer are in the queue.
+`refreshStale({ limit, before? })` refreshes the accounts tried longest ago, at most `limit` of them, so that a webhook that never arrived is put right. Billing starts no timer: call it from your own schedule. It tries only accounts last tried before `before`, a time in milliseconds, which is the time the call began unless you give an earlier one. It returns `{ refreshed, failed, more }`, where `more` says such an account remains. An account that fails is reported as `refresh-failed` and moved to the back. Only accounts with a Stripe customer are in the queue.
+
+A scheduled call can leave alone the accounts read in the last day. To go through every account, set `before` once ahead of the loop, so that no account is tried twice and the loop ends:
+
+```typescript
+import type { Billing } from '@lostgradient/billing';
+
+declare const billing: Billing;
+
+// Up to 100 of the accounts not read in the last day.
+const DAY = 24 * 60 * 60 * 1000;
+await billing.refreshStale({ limit: 100, before: Date.now() - DAY });
+
+// Every account, 100 at a time.
+const before = Date.now();
+let more: boolean;
+do {
+  ({ more } = await billing.refreshStale({ limit: 100, before }));
+} while (more);
+```
 
 ### After a purchase
 

@@ -6,11 +6,13 @@ import {
   countedStorage,
   createShop,
   HOUR,
+  overriding,
   START,
   stripeFailure,
   watched,
   type Shop,
 } from './billing.test-support.ts';
+import type { RefreshStaleResult } from './stale.ts';
 
 const failureOf = (call: Promise<unknown>) =>
   call.then(
@@ -127,6 +129,117 @@ describe('refreshStale', () => {
   }
 });
 
+/** Calls `refreshStale` until it says no more remain, the clock moving on between calls. */
+async function loop(shop: Shop, options: { limit: number; before: number }) {
+  const results: RefreshStaleResult[] = [];
+  do {
+    shop.clock.advance(1000);
+    results.push(await shop.billing.refreshStale(options));
+    // A loop that does not end is stopped here, for the test to say so.
+  } while (results.at(-1)!.more && results.length < 8);
+  return results;
+}
+
+describe('a caller that sets `before` ahead of its loop', () => {
+  test('ends with more accounts than the limit, and has each refreshed once', async () => {
+    const shop = await buyers('ada', 'bob', 'cyd');
+    expect(await loop(shop, { limit: 2, before: shop.clock.now() })).toEqual([
+      { refreshed: 2, failed: 0, more: true },
+      { refreshed: 1, failed: 0, more: false },
+    ]);
+  });
+
+  test('ends, and has an unreadable account with two keys tried once', async () => {
+    const shop = await buyers('ada');
+    await shop.put(shop.keys.account('ada'), 'not a record');
+    await shop.put(attemptKey(shop, START - HOUR, 'ada'), { version: 1, account: 'ada' });
+    expect(await loop(shop, { limit: 1, before: shop.clock.now() })).toEqual([
+      { refreshed: 0, failed: 1, more: true },
+      { refreshed: 0, failed: 0, more: false },
+    ]);
+    expect(shop.errors.map(({ code }) => code)).toEqual(['invalid-record', 'refresh-failed']);
+    expect(await shop.attemptKeys()).toHaveLength(1);
+  });
+
+  /** `ada` and `bob` bought, and `ada` alone was tried after the time returned as `before`. */
+  async function oneTriedSince() {
+    const shop = await buyers('ada', 'bob');
+    const before = shop.clock.now();
+    shop.clock.advance(HOUR);
+    await shop.billing.refresh('ada');
+    const tried = await shop.record('ada');
+    shop.clock.advance(HOUR);
+    return { ...shop, before, tried };
+  }
+
+  test('leaves alone an account tried after `before`', async () => {
+    const shop = await oneTriedSince();
+    const { before, tried } = shop;
+    expect(await shop.billing.refreshStale({ limit: 10, before })).toEqual({
+      refreshed: 1,
+      failed: 0,
+      more: false,
+    });
+    expect(await shop.record('ada')).toEqual(tried);
+  });
+
+  test('leaves it alone when an older key of its is still there, and removes the key', async () => {
+    const shop = await oneTriedSince();
+    const { before, tried } = shop;
+    await shop.put(attemptKey(shop, START - HOUR, 'ada'), { version: 1, account: 'ada' });
+    expect(await shop.billing.refreshStale({ limit: 10, before })).toEqual({
+      refreshed: 1,
+      failed: 0,
+      more: false,
+    });
+    expect(await shop.record('ada')).toEqual(tried);
+    await expectOneAttempt(shop, 'ada');
+  });
+
+  test('has a `before` in the future count as the time the call began', async () => {
+    const shop = await buyers('ada', 'bob');
+    const before = shop.clock.now() + 24 * HOUR;
+    expect(await shop.billing.refreshStale({ limit: 10, before })).toEqual({
+      refreshed: 2,
+      failed: 0,
+      more: false,
+    });
+  });
+
+  test('takes a fraction of a millisecond as it reads', async () => {
+    const shop = await buyers('ada', 'bob');
+    const { attemptedAt } = await shop.record('ada');
+    expect(await shop.billing.refreshStale({ limit: 10, before: attemptedAt! + 0.5 })).toEqual({
+      refreshed: 1,
+      failed: 0,
+      more: false,
+    });
+  });
+
+  for (const before of [-1, -8.64e15]) {
+    test(`tries nothing before ${before}`, async () => {
+      const shop = await buyers('ada');
+      expect(await shop.billing.refreshStale({ limit: 10, before })).toEqual({
+        refreshed: 0,
+        failed: 0,
+        more: false,
+      });
+    });
+  }
+
+  const { NaN: notANumber, POSITIVE_INFINITY: endless } = Number;
+  for (const before of [notANumber, endless, -endless, 8.64e15 + 1, '1', null]) {
+    test(`is refused a \`before\` of ${String(before)} before any read`, async () => {
+      const shop = await createShop();
+      const { counted, calls } = countedStorage(shop.storage);
+      const { billing } = shop.connect({ storage: counted });
+      const refreshing = billing.refreshStale({ limit: 1, before: before as number });
+      expect(await failureOf(refreshing)).toMatchObject({ code: 'invalid-input' });
+      expect(calls).toEqual([]);
+    });
+  }
+});
+
 describe('an attempt key that no account answers to', () => {
   const pointer = (account: string) => ({ version: 1, account });
   const none = { refreshed: 0, failed: 0, more: false };
@@ -180,20 +293,8 @@ describe('an attempt key that no account answers to', () => {
 });
 
 /** A store whose conditional writes go through `write`, and everything else to the real one. */
-function writing(shop: Shop, write: NonNullable<Shop['storage']['conditionalBatch']>) {
-  const { storage } = shop;
-  const wrapped: Shop['storage'] = {
-    capabilities: () => storage.capabilities(),
-    get: (key) => storage.get(key),
-    put: (key, value) => storage.put(key, value),
-    delete: (key) => storage.delete(key),
-    batch: (operations) => storage.batch(operations),
-    scan: (prefix, options) => storage.scan(prefix, options),
-    conditionalBatch: write,
-    [Symbol.dispose]: () => {},
-  };
-  return wrapped;
-}
+const writing = (shop: Shop, write: NonNullable<Shop['storage']['conditionalBatch']>) =>
+  overriding(shop.storage, { conditionalBatch: write });
 
 /** An account whose one attempt key is not for the time in its record. */
 async function mismatched(shop: Shop, account: string) {
@@ -247,6 +348,27 @@ describe('a mismatched attempt key, under strain', () => {
     expect(shop.errors).toEqual([]);
     await expectOneAttempt(shop, 'ada');
     expect(await shop.billing.has('ada', 'export')).toBe(true);
+  });
+
+  test('counts an account once when removing its spare key fails, and reports nothing', async () => {
+    const shop = await buyers('ada');
+    const { attemptedAt } = await shop.record('ada');
+    await shop.put(attemptKey(shop, attemptedAt! + 5, 'ada'), { version: 1, account: 'ada' });
+    const now = shop.clock.now();
+    let writes = 0;
+    const storage = writing(shop, async (conditions, operations) => {
+      writes += 1;
+      // The first saves the refresh, and the second removes the spare key.
+      if (writes === 2) throw new Error('The store is down');
+      return shop.storage.conditionalBatch!(conditions, operations);
+    });
+    expect(await shop.connect({ storage }).billing.refreshStale({ limit: 10 })).toMatchObject({
+      refreshed: 1,
+      failed: 0,
+    });
+    expect(writes).toBe(2);
+    expect(shop.errors).toEqual([]);
+    expect(await shop.record('ada')).toMatchObject({ attemptedAt: now });
   });
 
   test('reports a write that keeps losing after five tries, and goes on', async () => {
