@@ -1,14 +1,14 @@
 {
   "issue": "COR-3482",
   "branch": "steve/cor-3482-enhance",
-  "checkedAt": "d6aca3a056215225c89500a2475fc685d06c78c9",
+  "checkedAt": "4663bcbed2bd748953bbb9ae258b19d21292cd01",
   "briefVersion": "f41b67c08c9a",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "enhance.integration.test.ts and the Sprite clipboard test in enhance-server-markup.playwright.ts"
+      "evidence": "enhance.integration.test.ts, table-copy.test.ts and the Sprite clipboard test in enhance-server-markup.playwright.ts"
     },
     {
       "id": "AC2",
@@ -38,12 +38,12 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Sprite tests 'enhance moves no code' and 'hydration fills each place' at 320 and 1280. A wrapped block with copyFloating and a visible language label is not covered (PR description)."
+      "evidence": "Sprite tests 'enhance moves no code' and 'hydration fills each place' at 320, 600 and 1280, with floating language labels and no control over code"
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "Pull request 2009 description: entry 1845 bytes minified, 1026 gzipped; with every chunk 14158 and 7051."
+      "evidence": "Pull request 2009 description: entry 1845 bytes minified, 1026 gzipped; with every chunk 15539 and 7690."
     },
     {
       "id": "AC9",
