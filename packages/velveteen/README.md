@@ -22,6 +22,8 @@ Bun.serve({ fetch: (request) => application.fetch(request) });
 
 The host of a request comes from its URL and the scheme from `publicOrigin`; no forwarded header is read, so a proxy that ends HTTPS needs no configuration. A page requested at another host is redirected to the public origin with a 307, and every other request for another host, or with no host at all, is answered 421. A proxy that rewrites `Host` to its upstream's name therefore loops: have it forward the `Host` the browser sent.
 
+The generated starter reads `PUBLIC_ORIGIN` from the environment and otherwise uses its own loopback address. Set it wherever the starter is deployed: without it, a request for another host is answered 500, naming the variable.
+
 ### Writes
 
 Every request whose method is not GET, HEAD or OPTIONS, and every WebSocket upgrade, is checked before a hook, route, remote function or mount sees it:
@@ -31,6 +33,8 @@ Every request whose method is not GET, HEAD or OPTIONS, and every WebSocket upgr
 - With neither, the request passes only when it carries no `Cookie` header.
 
 A header that is present counts, whatever it holds. A refused request is answered 403. An API client with a bearer token and no cookie passes; a client that keeps cookies must send `Origin`. A page on another site cannot write, even with a bearer token, so a mounted service's `cors` or `allowedOrigins` setting does not permit cross-site writes through this application. The application's own `event.fetch` calls are not checked again.
+
+The rule runs in `application.fetch`. A Worker or server that upgrades a WebSocket before calling it is not checked, and must compare `Origin` with its public origin itself.
 
 ### Mounts
 
@@ -50,6 +54,19 @@ const application = await createApplication({
 ### Background work
 
 `event.waitUntil(promise)`, and the `waitUntil` a mount is given, keep work running after the response is sent. `retire` waits for it, and a rejection reaches `handleError`. Pass the host's own `waitUntil` as the second argument of `fetch`, as a Worker's `ctx` does, so the host keeps the request alive too.
+
+## Upgrading
+
+An application now answers at one public origin and checks every write. Coming from an earlier release:
+
+- **Public origin**: `createApplication` requires `publicOrigin`, exactly an HTTPS origin or an HTTP loopback origin. Use one application for each address.
+- **Other hosts**: a request for another host, or with no `Host`, is redirected (a page `GET`) or answered 421. A proxy must forward the `Host` the browser sent, and health checks must use the public host name.
+- **Writes**: [the write rule](#writes) replaces the form and remote function rules and covers WebSocket upgrades. Two requests are newly refused: one from a client that sends a cookie but no `Origin`, such as a command-line client that keeps cookies, and one with `Sec-Fetch-Site: none`, which a browser sends for a request no page made, such as some from extensions. Send a matching `Origin` from the first; drop the cookie or make the request from a page for the second. Writes from another site are refused even with a bearer token.
+- **`machineFormPaths`**: removed from `FetchServiceGroup`. Delete it; a client with no cookie and no `Origin` passes.
+- **Mounts**: a group's `start` and a function mount receive `{ publicOrigin, mountPath }` instead of the base path string. `mountPath` is the mount's full path.
+- **`waitUntil`**: `RequestEvent` and `FetchArrival` require it. Code that builds either by hand adds one.
+- **Prerendering**: `prerender`'s `origin` must be HTTPS or loopback, and defaults to `https://velveteen.invalid`.
+- **`velveteen dev`**: visited at `http://localhost:<port>`, and replaces `PUBLIC_ORIGIN` from `vars` and `.dev.vars`.
 
 ## Sharing global stylesheets
 

@@ -690,6 +690,16 @@ try {
     )
   )
     throw new Error("production SSR title missing");
+  // Deployed behind another host with no PUBLIC_ORIGIN, the starter names the setting.
+  const deployed = await fetch(production.value.url, {
+    headers: { host: "app.example.com" },
+    redirect: "manual",
+  });
+  if (
+    deployed.status !== 500 ||
+    !(await deployed.text()).includes("PUBLIC_ORIGIN")
+  )
+    throw new Error(`unconfigured host answered ${deployed.status}`);
   const productionEquipment = await browser.newPage();
   await productionEquipment
     .context()

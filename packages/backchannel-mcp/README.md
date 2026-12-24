@@ -45,6 +45,15 @@ export const handler = createOperationHandler({
 
 The mount serves catalog tools and injected resources, including when its host runs on Cloudflare Workers. [`@lostgradient/bureau`](../bureau/README.md#mcp-adapter-cor-839-cor-910) is the consumer in this repository.
 
+## Upgrading
+
+These changes apply to `@lostgradient/backchannel-mcp/velveteen`, with Velveteen's [upgrading notes](../velveteen/README.md#upgrading):
+
+- **`start`**: the group `mountCatalog` returns takes `{ publicOrigin, mountPath }` instead of the base path string. A wrapper passes its argument through; a direct caller, such as a Durable Object, calls `start({ publicOrigin, mountPath: '/api' })`.
+- **`machineFormPaths`**: removed from the group. Delete it; a client with no cookie and no `Origin` passes.
+- **`waitUntil`**: code that builds a Velveteen `FetchArrival` by hand adds it.
+- **Newly refused requests**: Velveteen refuses a write from a client that sends a cookie but no `Origin`, and one with `Sec-Fetch-Site: none`. A page on another site cannot write, even with a bearer token.
+
 ## Serving over stdio
 
 A local agent such as Claude Code can launch an application as a child process and speak MCP over its stdin and stdout. `serveOperationMcpStdio(options)` from `@lostgradient/backchannel-mcp/stdio` serves the same `mcpExposable` operations as tools there, on the same protocol lanes as the HTTP mount, as newline-delimited JSON-RPC. It takes the `operations` and `host` that `createOperationHandler` takes, plus `serverInfo`. Each `tools/call` runs through the same catalog pipeline as on HTTP, with transport `mcp`, as `principal`; a refused or invalid call is a tool error result. A local child process has no request to authenticate, so `principal` defaults to `principalFromStdioLocal()`, which holds no scopes: an operation that requires a scope is refused unless you pass `principalFromStdioLocal(vocabulary)` with a vocabulary that grants it, or a principal of your own.

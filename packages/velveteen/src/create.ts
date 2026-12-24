@@ -124,8 +124,18 @@ const port = Number(process.env.PORT ?? "3000");
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("PORT must be an integer from 0 to 65535");
 // The application answers at one address, which with PORT=0 is known only once the server listens.
 const ready = Promise.withResolvers<Awaited<ReturnType<typeof createApplication>>>();
-const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: async (request) => (await ready.promise).fetch(request) });
-const publicOrigin = process.env.PUBLIC_ORIGIN ?? server.url.origin;
+const configured = process.env.PUBLIC_ORIGIN;
+const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: async (request) => {
+  // Without PUBLIC_ORIGIN the application answers at this machine only, and would redirect every visitor to it.
+  const { hostname } = new URL(request.url);
+  if (configured === undefined && !["localhost", "127.0.0.1", "[::1]"].includes(hostname)) {
+    const message = "Set PUBLIC_ORIGIN to the address this application is visited at, such as https://example.com. This request was for " + hostname + ".";
+    console.error(message);
+    return new Response(message, { status: 500 });
+  }
+  return (await ready.promise).fetch(request);
+} });
+const publicOrigin = configured ?? server.url.origin;
 const application = await createApplication({ publicOrigin, generation });
 ready.resolve(application);
 console.log(JSON.stringify({ url: server.url.href, mode }));
