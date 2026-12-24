@@ -10,6 +10,7 @@ import chatManifest from '../components/chat/package.json';
 import cinderManifest from '../components/core/package.json';
 import { ensureCinderGenerated } from '../components/core/scripts/ensure-cinder-generated.ts';
 import editorManifest from '../components/editor/package.json';
+import executionControlsManifest from '../components/execution-controls/package.json';
 import foundationManifest from '../components/foundation/package.json';
 import tokensManifest from '../components/tokens/package.json';
 import repositoryManifest from '../package.json';
