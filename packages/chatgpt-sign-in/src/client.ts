@@ -18,6 +18,7 @@ import {
   terminalRefreshCodes,
 } from './issuer.ts';
 import { parseCredentialRecord, parseHostRecord } from './records.ts';
+import { createRenewalClaims } from './renewal-claims.ts';
 import type {
   AccessToken,
   BeginSignInResult,
@@ -119,6 +120,11 @@ interface Snapshot {
    * and report that it did not, so a record holding one is this client's own.
    */
   unconfirmed?: ReadonlySet<string>;
+  /**
+   * Digests of the refresh tokens this client has used up since a save of its own was last known to
+   * land. The store may still hold any of them.
+   */
+  spent?: readonly string[];
 }
 
 /** A renewal whose save failed. */
@@ -274,6 +280,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       guarded(() => hostStore.savePending(state, value, expiresAt)),
     takePending: (state) => guarded(() => hostStore.takePending(state)),
   };
+
+  const claims = createRenewalClaims(store, hostRecordKey, now);
 
   function report(diagnostic: Diagnostic): void {
     try {
@@ -775,6 +783,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     } catch {
       threw = true;
     }
+    // Said again, in case the store would not take it when the renewal was first held.
+    await claims.settle(clientId, held.spent ?? []);
     const standing = await standingOf(clientId, held, threw);
     // Let go while the read ran, by a sign-in that saved.
     if (unsaved.get(clientId) !== held) return undefined;
@@ -810,6 +820,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     let snapshot: Snapshot | undefined;
     let seen = 0;
     for (let round = 0; round < adoptionRounds; round += 1) {
+      // Before the record, so that a claim made after it was read stops this one.
+      const seenClaims = await claims.view();
       if (held !== undefined) {
         seen = held.seen;
         snapshot = await settleUnsaved(clientId, held);
@@ -837,17 +849,53 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         continue;
       }
       const sent = record.tokens.refreshToken;
-      const answer = await postTokenRequest(send, {
-        grant_type: 'refresh_token',
-        client_id: clientId,
-        refresh_token: sent,
-        resource: resourceIdentifier,
-      });
+      const prior = snapshot.spent ?? [];
+      const spending = [...new Set([...prior, await sha256Base64Url(sent)])];
+      // Unread claims may hold one on this token, and a token not sent is not lost.
+      if (seenClaims === 'unreadable') {
+        if (record.tokens.expiresAt > now()) return tokenOf(record);
+        throw new ChatgptSignInError('store_failed', 'The credential store failed.', true);
+      }
+      if (seenClaims !== undefined) {
+        const theirs = claims.inTheWay(seenClaims, clientId, spending);
+        if (theirs !== undefined) {
+          // Another client is renewing, or has and could not save. The token in hand may be good.
+          if (record.tokens.expiresAt > now()) return tokenOf(record);
+          // Spent and unsaved for a whole claim: the holder is not coming back with it.
+          if (now() >= theirs.until) throw signInAgain();
+          throw new ChatgptSignInError(
+            'retryable',
+            'Another client is renewing this sign-in.',
+            true,
+          );
+        }
+        const taken = await claims.take(seenClaims, clientId, spending, prior.length > 0);
+        // A claim that lapsed while it was written no longer holds anyone off.
+        if (taken.is === 'moved' || (taken.is === 'claimed' && now() >= taken.until)) {
+          snapshot = undefined;
+          continue;
+        }
+      }
+      let answer;
+      try {
+        answer = await postTokenRequest(send, {
+          grant_type: 'refresh_token',
+          client_id: clientId,
+          refresh_token: sent,
+          resource: resourceIdentifier,
+        });
+      } catch (error) {
+        await claims.settle(clientId, prior);
+        throw error;
+      }
       if (!answer.ok) {
         const { failure } = answer;
         const code = failure.kind === 'issuer' && failure.status < 500 ? failure.code : undefined;
-        if (code === undefined || !terminalRefreshCodes.has(code))
+        if (code === undefined || !terminalRefreshCodes.has(code)) {
+          // No answer to keep, so nothing is gained by holding others off.
+          await claims.settle(clientId, prior);
           throw failureError(failure, 'renewal');
+        }
         const stored = await readSnapshot(clientId);
         const based = snapshot;
         snapshot = undefined;
@@ -881,11 +929,14 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         renewed.earliestRefreshAt = response.earliestRefreshAt;
       const baseRevision = snapshot.revision;
       const unconfirmed = new Set(snapshot.unconfirmed).add(pairOf(tokens));
+      // An issuer may hand the same refresh token back, and then it is not used up.
+      const rotated = tokens.refreshToken !== sent;
       const failed: HeldRenewal = {
         record: renewed,
         revision: baseRevision,
         seen,
         unconfirmed,
+        spent: rotated ? spending : prior,
         refused: false,
       };
       snapshot = undefined;
@@ -894,12 +945,16 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         const written = await store.write(clientId, renewed, baseRevision);
         if (written.ok) {
           unsaved.delete(clientId);
+          // A new token moves the claim out of the way by itself; the same one does not.
+          if (!rotated) await claims.settle(clientId, []);
           return tokenOf(renewed);
         }
         failed.refused = true;
       } catch {
         threw = true;
       }
+      // Before the read back: from the last await there to `unsaved.set`, no sign-in may save.
+      await claims.settle(clientId, failed.spent ?? []);
       const standing = await standingOf(clientId, failed, threw);
       if (standing.is === 'saved') {
         unsaved.delete(clientId);
