@@ -43,6 +43,7 @@ type ComponentPage = {
     viewport: Viewport;
     fixtureName: string;
     hasTouch?: boolean;
+    onPage?: (page: Page) => Promise<void>;
   }): Promise<Page>;
 };
 
@@ -578,6 +579,124 @@ test('an empty required field blocks submission, then submits once it has conten
   );
   await expect(page.getByTestId('submissions')).toHaveText('1');
   await expect(page.getByTestId('submitted')).toContainText('done');
+});
+
+/** A one-pixel PNG, so a request the field does make loads quietly. */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** Opens the options fixture, collecting every request for a remote image from before it loads. */
+async function openOptions(componentPage: ComponentPage, viewport = VIEWPORT) {
+  const requested: string[] = [];
+  const page = await componentPage.open({
+    entry,
+    theme: 'light',
+    viewport,
+    fixtureName: 'suppressed',
+    onPage: async (opened) => {
+      await opened.route('https://images.example/**', async (route) => {
+        requested.push(new URL(route.request().url()).pathname);
+        await route.fulfill({ contentType: 'image/png', body: PIXEL });
+      });
+    },
+  });
+  await expect(page.locator('.markdown-editor-wrapper[data-ready="true"]')).toHaveCount(2);
+  return { page, requested };
+}
+
+/** Puts `flavors` on the clipboard or in a drag, and delivers it to the second field's surface. */
+const deliver = (page: Page, how: 'paste' | 'drop', flavors: Record<string, string>) =>
+  page.locator('#received .ProseMirror').evaluate(
+    (surface, { kind, data }) => {
+      const transfer = new DataTransfer();
+      for (const [type, value] of Object.entries(data)) transfer.setData(type, value);
+      const box = surface.getBoundingClientRect();
+      (surface as HTMLElement).focus();
+      surface.dispatchEvent(
+        kind === 'paste'
+          ? new ClipboardEvent('paste', {
+              clipboardData: transfer,
+              bubbles: true,
+              cancelable: true,
+            })
+          : new DragEvent('drop', {
+              dataTransfer: transfer,
+              clientX: box.left + 4,
+              clientY: box.top + 4,
+              bubbles: true,
+              cancelable: true,
+            }),
+      );
+    },
+    { kind: how, data: flavors },
+  );
+
+/** Every way an image reaches the field, each with its own address. */
+async function sendImages(page: Page): Promise<void> {
+  const image = (name: string) => `https://images.example/${name}.png`;
+  await deliver(page, 'paste', {
+    'text/html':
+      `<p><strong>a</strong><img src="${image('html')}" srcset="${image('srcset')} 2x"></p>` +
+      `<picture><source srcset="${image('source')}"><img src="${image('picture')}"></picture>` +
+      `<p style="background-image:url(${image('background')})"><em>b</em></p>` +
+      `<div style="background:url(${image('shorthand')})">c</div>`,
+  });
+  await deliver(page, 'paste', { 'text/plain': `![Plain](${image('plain')})` });
+  await deliver(page, 'paste', { 'text/markdown': `![Flavor](${image('flavor')})` });
+  await deliver(page, 'drop', { 'text/html': `<p><img src="${image('dropped')}"></p>` });
+  await page.locator('#received .ProseMirror').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(`![Typed](${image('typed')})`);
+  await page.getByRole('button', { name: 'Set later' }).click();
+}
+
+/** The ways that draw an image. Typed Markdown stays text in this surface, so it draws none. */
+const ARRIVING = ['html', 'picture', 'plain', 'flavor', 'dropped'];
+
+test('loads remote images when nothing holds them back', async ({ componentPage }) => {
+  const { page, requested } = await openOptions(componentPage);
+  await page.getByRole('button', { name: 'Load remote images' }).click();
+  await sendImages(page);
+  // The control for the test below: each route draws an image, so a count of none means held back.
+  await expect
+    .poll(() => [...new Set(requested)].toSorted())
+    .toEqual(expect.arrayContaining(['value', 'later', ...ARRIVING].map((name) => `/${name}.png`)));
+});
+
+test('requests no remote image, however it arrives, and keeps it in the value', async ({
+  componentPage,
+}) => {
+  const { page, requested } = await openOptions(componentPage);
+  await sendImages(page);
+  await expect(page.locator('#held .markdown-editor-held-image')).toHaveText(
+    'Remote image blocked: Later',
+  );
+  for (const name of [...ARRIVING, 'typed']) {
+    await expect(page.getByTestId('received-value')).toContainText(
+      `https://images.example/${name}.png`,
+    );
+  }
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  expect(requested).toEqual([]);
+  await expect(page.locator('img[src*="images.example"]')).toHaveCount(0);
+});
+
+test('shows the four chosen buttons at 390 pixels, under the chosen name', async ({
+  componentPage,
+}) => {
+  const { page } = await openOptions(componentPage, { ...VIEWPORT, width: 390 });
+  const toolbar = page.locator('#held-toolbar');
+  await expect(toolbar).toHaveAccessibleName('Formatting');
+  const buttons = toolbar.getByRole('button');
+  await expect(buttons).toHaveCount(4);
+  for (const [index, name] of ['Bold', 'Italic', 'Insert Link', 'Bullet List'].entries()) {
+    await expect(buttons.nth(index)).toHaveAccessibleName(new RegExp(`^${name}`));
+    await expect(buttons.nth(index)).toBeInViewport({ ratio: 1 });
+  }
+  await expect(toolbar.getByRole('button', { name: 'More formatting' })).toHaveCount(0);
 });
 
 test('novalidate and formnovalidate skip the check', async ({ componentPage }) => {

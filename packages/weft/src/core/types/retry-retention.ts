@@ -81,7 +81,8 @@ export interface NormalizedRetentionPolicy {
  * Pass on `ActivityDefinition.retry` (set per-activity) or via the engine
  * default policy. Backoff between attempts grows by `backoffMultiplier` and
  * caps at `maxBackoff`. Errors whose `name` (or message) matches an entry in
- * `nonRetryableErrors` skip the retry loop and fail fast.
+ * `nonRetryableErrors` skip the retry loop and fail fast. So does a remote
+ * task the server cancelled because someone asked it to, whatever the policy.
  *
  * @example Configure a retry policy on an activity
  * ```ts

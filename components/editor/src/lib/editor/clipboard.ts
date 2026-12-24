@@ -123,7 +123,11 @@ function insertMarkdownPaste(
     view.dispatch(view.state.tr.insertText(markdown.replace(/\r\n?/g, '\n')));
     return true;
   }
-  const dom = DOMSerializer.fromSchema(schema).serializeFragment(parsed.content);
+  // Built in a document with no browsing context: an `img` of the page's own document requests its
+  // source as soon as it has one, even while it is detached.
+  const dom = DOMSerializer.fromSchema(schema).serializeFragment(parsed.content, {
+    document: document.implementation.createHTMLDocument(),
+  });
   const slice = DOMParser.fromSchema(schema).parseSlice(dom);
   const textOnlyNode = isTextOnlySlice(slice);
   if (textOnlyNode) {

@@ -31,6 +31,7 @@
         "shiki": "catalog:",
         "svelte": "catalog:",
         "svelte-check": "catalog:",
+        "svelte-newest": "npm:svelte@5.63.0",
         "turbo": "catalog:",
         "typescript": "catalog:",
         "zod": "catalog:",
@@ -5677,11 +5678,19 @@
         "@types/mdast": "catalog:",
         "@types/unist": "catalog:",
         "comlink": "catalog:",
+        "decode-named-character-reference": "catalog:",
         "diff-match-patch": "catalog:",
         "hast-util-from-html-isomorphic": "catalog:",
         "hast-util-sanitize": "catalog:",
         "js-yaml": "catalog:",
         "katex": "catalog:",
+        "micromark-core-commonmark": "catalog:",
+        "micromark-extension-gfm-autolink-literal": "catalog:",
+        "micromark-extension-gfm-footnote": "catalog:",
+        "micromark-extension-gfm-strikethrough": "catalog:",
+        "micromark-util-decode-numeric-character-reference": "catalog:",
+        "micromark-util-html-tag-name": "catalog:",
+        "micromark-util-types": "catalog:",
         "rehype-katex": "catalog:",
         "rehype-sanitize": "catalog:",
         "rehype-stringify": "catalog:",
@@ -5777,6 +5786,7 @@
     "packages/node-host": {
       "name": "@lostgradient/node-host",
       "dependencies": {
+        "@types/ws": "catalog:",
         "ws": "catalog:",
       },
       "devDependencies": {
@@ -5784,7 +5794,6 @@
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
-        "@types/ws": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },
@@ -6701,7 +6710,13 @@
     "katex": "0.19.1",
     "libphonenumber-js": "^1.13.3",
     "lmdb": "^3.5.9",
+    "micromark-core-commonmark": "^2.0.3",
+    "micromark-extension-gfm-autolink-literal": "^2.1.0",
+    "micromark-extension-gfm-footnote": "^2.1.0",
+    "micromark-extension-gfm-strikethrough": "^2.1.0",
     "micromark-util-decode-numeric-character-reference": "^2.0.0",
+    "micromark-util-html-tag-name": "^2.0.1",
+    "micromark-util-types": "^2.0.2",
     "miniflare": "^5.20261210.1",
     "openai": "^7.8.0",
     "openid-client": "6.9.1",
@@ -8930,6 +8945,8 @@
 
     "svelte-check": ["svelte-check@4.7.6", "", { "dependencies": { "@jridgewell/trace-mapping": "^0.3.25", "@sveltejs/load-config": "^0.2.3", "chokidar": "^4.0.1", "fdir": "^6.2.0", "picocolors": "^1.0.0", "sade": "^1.7.4" }, "peerDependencies": { "svelte": "^4.0.0 || ^5.0.0-next.0", "typescript": "^5.0.0 || ^6.0.0" }, "bin": { "svelte-check": "bin/svelte-check" } }, "sha512-t2scM//ZuVbSY/T2w6FSBw1v9s2NEmh/g+sy1lqtosW5ylBV5AF4wFb1Ts9Kf3MbfPDUDJDZ9L436YT0SPTdvw=="],
 
+    "svelte-newest": ["svelte@5.63.0", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "@jridgewell/sourcemap-codec": "^1.6.0", "@sveltejs/acorn-typescript": "^1.0.13", "@types/estree": "^1.0.9", "acorn": "^8.18.0", "aria-query": "5.3.1", "axobject-query": "^4.1.0", "devalue": "^6.0.4", "esm-env": "^1.2.1", "esrap": "^2.4.2", "is-reference": "^3.0.3", "locate-character": "^3.0.0", "magic-string": "^0.30.11", "zimmerframe": "^1.1.2" } }, "sha512-tCXMsu5zRW6DY8VEoHUhC+FQrrq9zNWW0/TijEaP4RJVYildSl2M5MwWtYyE+NPBS45/sI571jeT6OGDH5Ts5Q=="],
+
     "svelte2tsx": ["svelte2tsx@0.7.61", "", { "dependencies": { "dedent-js": "^1.0.1", "scule": "^1.3.0" }, "peerDependencies": { "svelte": "^3.55 || ^4.0.0-next.0 || ^4.0 || ^5.0.0-next.0", "typescript": "^4.9.4 || ^5.0.0 || ^6.0.0" } }, "sha512-EpQ/+UHITBULeUojx/LLD3uTYasZXcX1BrqlrzfLUnT9vdUhaOWK59a3ryWcFU8L0sY1SP+gRhJ2Beiis98+qw=="],
 
     "swc-loader": ["swc-loader@0.2.7", "", { "dependencies": { "@swc/counter": "^0.1.3" }, "peerDependencies": { "@swc/core": "^1.2.147", "webpack": ">=2" } }, "sha512-nwYWw3Fh9ame3Rtm7StS9SBLpHRRnYcK7bnpF3UKZmesAK0gw2/ADvlURFAINmPvKtDLzp+GBiP9yLoEjg6S9w=="],
@@ -9215,6 +9232,8 @@
     "supports-hyperlinks/supports-color": ["supports-color@7.2.0", "", { "dependencies": { "has-flag": "^4.0.0" } }, "sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw=="],
 
     "svelte/devalue": ["devalue@6.0.4", "", {}, "sha512-8L3d5HaKt6/wnWKRtwmJu7qrLM6YiGb6mxktIFfgjQzQzIAR5vAZdHioZv/252Pp4SN/xu47oxe7RlwoZzWTTA=="],
+
+    "svelte-newest/devalue": ["devalue@6.0.4", "", {}, "sha512-8L3d5HaKt6/wnWKRtwmJu7qrLM6YiGb6mxktIFfgjQzQzIAR5vAZdHioZv/252Pp4SN/xu47oxe7RlwoZzWTTA=="],
 
     "terser/commander": ["commander@2.20.3", "", {}, "sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ=="],
 

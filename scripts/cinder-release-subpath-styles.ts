@@ -11,6 +11,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { firstClass } from './cinder-release-stylesheet-class.ts';
 
 /** What this reads of Vite's build output. Vite is installed beside the release, not in Corvidae. */
 type OutputAsset = { type: 'asset'; fileName: string; source: string | Uint8Array };
@@ -35,12 +36,6 @@ const { exports }: { exports: Record<string, string | { svelte?: string }> } = J
   readFileSync(join(packageRoot, 'package.json'), 'utf8'),
 );
 
-/** The class a component stylesheet's first rule names, which its built CSS must still hold. */
-function firstClass(stylesheet: string): string | undefined {
-  const rules = readFileSync(stylesheet, 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '');
-  return /\.(cinder-[\w-]+)/.exec(rules.slice(rules.indexOf('@layer cinder.components {')))?.[1];
-}
-
 /** Each component subpath: the name to import, and a class its own stylesheet declares. */
 const components = new Map<string, { exportName: string; className: string }>();
 for (const [entry, target] of Object.entries(exports)) {
@@ -54,7 +49,7 @@ for (const [entry, target] of Object.entries(exports)) {
   const local = /export default (\w+)|export \{ default \}/.exec(source)?.[1];
   const { exports: names } = new Bun.Transpiler({ loader: 'js' }).scan(source);
   const exportName = names.find((name) => name === local);
-  const className = firstClass(stylesheet);
+  const className = firstClass(readFileSync(stylesheet, 'utf8'));
   if (exportName !== undefined && className !== undefined) {
     components.set(entry.slice(2), { exportName, className });
   }

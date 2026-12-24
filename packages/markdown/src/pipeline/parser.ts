@@ -15,6 +15,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { MarkdownParseError } from './errors.js';
+import { remarkNestingLimit } from './nesting-limit.js';
 import { stripPositions } from './strip-positions.js';
 import type { ParseOptions, ParseResult } from './types.js';
 
@@ -25,8 +26,9 @@ import type { ParseOptions, ParseResult } from './types.js';
  * It includes:
  * - remarkParse: CommonMark parser
  * - remarkGfm: GFM extensions (tables, task lists, strikethrough)
+ * - remarkNestingLimit: markers past the nesting limit are text
  */
-const parseProcessor = unified().use(remarkParse).use(remarkGfm);
+const parseProcessor = unified().use(remarkParse).use(remarkGfm).use(remarkNestingLimit);
 
 /**
  * Parse a Markdown string to an mdast AST.

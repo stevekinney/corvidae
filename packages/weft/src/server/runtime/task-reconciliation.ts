@@ -27,7 +27,10 @@ import { taskResultDeliveryKey } from '../../core/task-ledger/task-result-delive
 import type { ServeOptions, TaskDispatch } from '../index.ts';
 import { restoreExtendedDeadlineIfStillActive } from '../runtime-helpers.ts';
 import type { ServerContext } from './context.ts';
-import { buildTerminalResolutionWrites } from './remote-activity-result-bridge.ts';
+import {
+  buildTerminalResolutionWrites,
+  tellParkedWorkflow,
+} from './remote-activity-result-bridge.ts';
 import { scheduleDelayedDispatch } from './task-dispatch.ts';
 import {
   isTaskHeartbeatStaleForMetrics,
@@ -140,23 +143,17 @@ export async function reassignOrExpireTask(
       // resume with the real exhaustion error even across a crash — same
       // reasoning as the ordinary completion path
       // (`task-ledger-completion.ts`'s `commitTerminalFromCompleting`).
-      ...(nextRecord.state === 'terminal'
-        ? buildTerminalResolutionWrites(
-            nextRecord.workflowId,
-            nextRecord.operationId,
-            {
-              status: 'failed',
-              error: nextRecord.error,
-            },
-            nextRecord.workflowExecutionToken,
-          )
-        : []),
+      ...buildTerminalResolutionWrites(nextRecord),
     ],
   );
   if (!result.ok) {
     console.error(`[weft] Failed to requeue/expire task "${operationId}": ${result.reason}`);
     return;
   }
+  // A long-poll claim stays tracked until its attempt ends, and a tracked id is refused a second
+  // dispatch. Released only once the ledger has retired the attempt: a write that fails leaves
+  // it claimed, and a crash after the write rebuilds the queue from the ledger on restart.
+  context.taskQueue.release(operationId);
   recordWorkerCapacitySaturationMetric(context.metricsCollector, context.registry);
 
   if (result.record.state === 'terminal') {
@@ -172,6 +169,7 @@ export async function reassignOrExpireTask(
         record.workflowExecutionToken,
       ),
     );
+    await tellParkedWorkflow(options.engine, result.record);
     return;
   }
 
@@ -362,16 +360,7 @@ export async function scanExpiredTasks(
               })),
               // Acceptance criterion 6: same reasoning as the cooperative
               // cancellation path in `task-ledger-completion.ts`.
-              ...buildTerminalResolutionWrites(
-                nextRecord.workflowId,
-                nextRecord.operationId,
-                {
-                  status: 'failed',
-                  error: nextRecord.cancellationReason,
-                  failureCategory: 'cancellation',
-                },
-                nextRecord.workflowExecutionToken,
-              ),
+              ...buildTerminalResolutionWrites(nextRecord),
             ],
           );
           if (!settled.ok) {
@@ -382,6 +371,8 @@ export async function scanExpiredTasks(
           }
           context.registry.completeTask(operationId);
           cleanupWorkflowIndex(operationId);
+          context.taskQueue.release(operationId);
+          await tellParkedWorkflow(options.engine, settled.record);
           continue;
         }
 
@@ -501,21 +492,14 @@ export async function reconcileOrphanedRecords(
                   dispositionAt: settleNow,
                   dispositionReason: 'cancellation deadline elapsed with no cooperative result',
                 })),
-                ...buildTerminalResolutionWrites(
-                  nextRecord.workflowId,
-                  nextRecord.operationId,
-                  {
-                    status: 'failed',
-                    error: nextRecord.cancellationReason,
-                    failureCategory: 'cancellation',
-                  },
-                  nextRecord.workflowExecutionToken,
-                ),
+                ...buildTerminalResolutionWrites(nextRecord),
               ],
             );
             if (settled.ok) {
               context.registry.completeTask(decoded.operationId);
               cleanupWorkflowIndex(decoded.operationId);
+              context.taskQueue.release(decoded.operationId);
+              await tellParkedWorkflow(options.engine, settled.record);
             }
           } finally {
             context.processingOperations.delete(decoded.operationId);

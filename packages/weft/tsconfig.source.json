@@ -15,6 +15,7 @@
     "**/*.bench.ts",
     "src/cli/__fixtures__/**",
     "src/client/__fixtures__/**",
+    "src/worker/__fixtures__/installed-consumer/**",
     "**/*.test-d.ts"
   ],
   "references": [

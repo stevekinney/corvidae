@@ -7,13 +7,12 @@ import type { HTMLInputAttributes } from 'svelte/elements';
 export type PinInputMode = 'numeric' | 'alphanumeric';
 
 /**
- * Props for `<PinInput>`. Renders a segmented one-time-code input with
- * auto-advance, paste distribution, and optional masking. `value` is a
- * bindable string capped at `length` characters and filtered to the
- * configured `mode`.
+ * Props for `<PinInput>`. Renders one one-time-code input with its character
+ * cells drawn behind it, and optional masking. `value` is a bindable string
+ * capped at `length` characters and filtered to the configured `mode`.
  */
 export type PinInputProps = {
-  /** Stable id used as the segment id prefix and as the hidden input id. */
+  /** Stable id of the input. */
   id: string;
   /**
    * Bindable code value. Defaults to an empty string.
@@ -27,15 +26,15 @@ export type PinInputProps = {
    */
   value?: string;
   /**
-   * Number of segments to render. Normalized to an integer in `[1, 12]`;
+   * Number of characters, and of cells. Normalized to an integer in `[1, 12]`;
    * non-finite or out-of-range values fall back to `6`.
    */
   length?: number;
-  /** Character set accepted in each segment. Defaults to `'numeric'`. */
+  /** Character set the code accepts. Defaults to `'numeric'`. */
   mode?: PinInputMode;
-  /** Render segments as password-style fields without changing the emitted value. */
+  /** Make the input a password field without changing the emitted value. */
   masked?: boolean;
-  /** Visible group label rendered above the segments. */
+  /** Visible label rendered above the cells. */
   label?: string;
   /**
    * Whether the `label` is visibly rendered. Set `false` to visually hide it
@@ -47,18 +46,18 @@ export type PinInputProps = {
   'aria-label'?: string;
   /** Space-separated list of ids that label the group when no `label` is supplied. */
   'aria-labelledby'?: string;
-  /** Optional description text rendered below the segments. */
+  /** Optional description text rendered below the cells. */
   description?: string;
-  /** Optional error message; sets `aria-invalid="true"` on every segment. */
+  /** Optional error message; sets `aria-invalid="true"` on the group and the input. */
   error?: string;
-  /** Disable every segment and the hidden input. */
+  /** Disable the input, so it submits nothing. */
   disabled?: boolean;
-  /** Mark the group as required for assistive technology. */
+  /** Mark the input as required. */
   required?: boolean;
-  /** Form-control name applied to the hidden `<input>` that submits with the form. */
+  /** Form-control name of the input, which submits the code. */
   name?: string;
   /**
-   * `autocomplete` value applied to the first segment. Defaults to
+   * `autocomplete` value of the input. Defaults to
    * `'one-time-code'` so iOS and Android can autofill SMS codes.
    */
   autocomplete?: HTMLInputAttributes['autocomplete'];

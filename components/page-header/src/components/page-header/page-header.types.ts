@@ -41,6 +41,15 @@ export type PageHeaderTone = 'plain' | 'tint' | 'accent' | 'night';
 export type PageHeaderOverflowAction = {
   /** The visible text of the menu item, and of the button when it is a decision. */
   label: string;
+  /**
+   * Identifies the action within its header, so a change to the list cannot turn a focused button
+   * into another action. It is a string unique within `overflow`. A keyed action that stays keeps
+   * focus, even when it moves; when its key goes away focus moves to the header, or stays on the
+   * open menu that held it. Without a key the action is tied to its position, so it keeps focus
+   * only while nothing before it comes or goes: leave the key out only for a button that changes
+   * its label in place, such as Pause then Resume. Actions that share a key are treated as unkeyed.
+   */
+  key?: string;
   /** Render the action as a link to this address instead of a button. */
   href?: string;
   /** Called when the action is pressed. */

@@ -2965,67 +2965,76 @@
       approvalLayout: 'decision' | 'row' = 'decision',
       rowPart: 'whole' | 'outcome' = 'whole',
     )}
-      {@const message = messageRow.message}
-      {@const pairs = message.toolCall?.id
-        ? (toolCallPairsByCallId.get(message.toolCall.id) ?? [])
-        : []}
-      {@const toolCallPair = pairs.find((pair) => pair.call === message.toolCall) ?? pairs[0]}
-      {@const toolCallPresentation = message.toolCall
-        ? describeToolCallSafely(message.toolCall, toolCallPair?.result)
-        : undefined}
-      {@const pairedResultMessage = toolCallPair?.result
-        ? toolResultMessagesByResult.get(toolCallPair.result)
-        : undefined}
-      {@const artifact = resolveArtifactForMessage(message, pairedResultMessage)}
-      {@const rowContext = {
+      {const message = $derived(messageRow.message)}
+      {const pairs = $derived(
+        message.toolCall?.id ? (toolCallPairsByCallId.get(message.toolCall.id) ?? []) : [],
+      )}
+      {const toolCallPair = $derived(
+        pairs.find((pair) => pair.call === message.toolCall) ?? pairs[0],
+      )}
+      {const toolCallPresentation = $derived(
+        message.toolCall
+          ? describeToolCallSafely(message.toolCall, toolCallPair?.result)
+          : undefined,
+      )}
+      {const pairedResultMessage = $derived(
+        toolCallPair?.result ? toolResultMessagesByResult.get(toolCallPair.result) : undefined,
+      )}
+      {const artifact = $derived(resolveArtifactForMessage(message, pairedResultMessage))}
+      {const rowContext = $derived({
         message,
         toolCallPair,
         artifact,
-      }}
-      {@const isImperativeStreamingMessage = streamingState.messageId === message.id}
-      {@const isContentDrivenStreamingMessage =
+      })}
+      {const isImperativeStreamingMessage = $derived(streamingState.messageId === message.id)}
+      {const isContentDrivenStreamingMessage = $derived(
         streaming &&
-        streamingState.messageId === null &&
-        message.id === lastMessageId &&
-        message.role === 'assistant' &&
-        // A message marked as streaming, or one the host says is streaming: a turn picked up
-        // again (Continue, Retry now) keeps its text and is written on without a streaming marker.
-        (isStreamingMessage(message) ||
-          resolveMessageTurnState(message, messageTurnState)?.kind === 'streaming') &&
-        getMessageText(message).trim().length > 0}
-      {@const isPresentingStreamingMessage =
+          streamingState.messageId === null &&
+          message.id === lastMessageId &&
+          message.role === 'assistant' &&
+          // A message marked as streaming, or one the host says is streaming: a turn picked up
+          // again (Continue, Retry now) keeps its text and is written on without a streaming marker.
+          (isStreamingMessage(message) ||
+            resolveMessageTurnState(message, messageTurnState)?.kind === 'streaming') &&
+          getMessageText(message).trim().length > 0,
+      )}
+      {const isPresentingStreamingMessage = $derived(
         (isImperativeStreamingMessage && streamingState.content.trim().length > 0) ||
-        isContentDrivenStreamingMessage}
-      {@const streamingOverrideContent = isImperativeStreamingMessage
-        ? streamingState.content
-        : undefined}
-      {@const isCurrentSearchMatch =
+          isContentDrivenStreamingMessage,
+      )}
+      {const streamingOverrideContent = $derived(
+        isImperativeStreamingMessage ? streamingState.content : undefined,
+      )}
+      {const isCurrentSearchMatch = $derived(
         searchState.isOpen &&
-        searchState.currentMatch !== null &&
-        searchState.currentMatch.message.id === message.id}
+          searchState.currentMatch !== null &&
+          searchState.currentMatch.message.id === message.id,
+      )}
       <!-- C4/C5: resolve reasoning/steps/suggestions overlays. Each prefers an
          explicit per-message prop over `cinder:`-namespaced metadata, validates
          both paths identically, and guards consumer-callback throws — so a
          malformed callback can never break the chat render (see resolve* in
          chat/utilities). A plain transcript yields `undefined` for all three. -->
-      {@const derivedReasoning = resolveMessageReasoning(message, messageReasoning)}
+      {const derivedReasoning = $derived(resolveMessageReasoning(message, messageReasoning))}
       <!-- A tool call on its own row reads its time the way a group's calls do. -->
-      {@const ownToolCallPairs = message.toolCall ? toolCallGroupPairs([message]) : []}
-      {@const derivedEntries = resolveMessageTranscriptEntries(message)}
-      {@const derivedNotes = resolveMessageNotes(message)}
-      {@const derivedSteps = resolveMessageSteps(message, messageSteps)}
-      {@const derivedSuggestions =
+      {const ownToolCallPairs = $derived(message.toolCall ? toolCallGroupPairs([message]) : [])}
+      {const derivedEntries = $derived(resolveMessageTranscriptEntries(message))}
+      {const derivedNotes = $derived(resolveMessageNotes(message))}
+      {const derivedSteps = $derived(resolveMessageSteps(message, messageSteps))}
+      {const derivedSuggestions = $derived(
         message.id === lastMessageId
           ? resolveMessageSuggestions(message, messageSuggestions)
-          : undefined}
+          : undefined,
+      )}
 
       <!-- The built-in row. Wrapped in a snippet so the optional `row`
          override can render it (inversion of control) or replace it. The
          per-part `messagePart` override flows through into the message's
          parts renderer. -->
       {#snippet renderDefaultRow()}
-        {@const receipt =
-          message.role === 'user' ? readReceiptsState.getReceipt(message.id) : undefined}
+        {const receipt = $derived(
+          message.role === 'user' ? readReceiptsState.getReceipt(message.id) : undefined,
+        )}
         {#snippet readReceiptMetadata()}
           {#if receipt}
             <ChatReadReceipt {receipt} />
@@ -3164,18 +3173,28 @@
       {:else if renderRow.type === 'typing'}
         {@render renderTypingIndicator()}
       {:else if renderRow.type === 'tool-call-group'}
-        {@const artifacts = artifactsForToolCallMessages(renderRow.messages)}
-        {@const groupPairs = toolCallGroupPairs(renderRow.messages)}
-        {@const approvalMessages = actionRequiredApprovalMessages(renderRow.messages)}
-        {@const inputMessages = actionRequiredInputMessages(renderRow.messages)}
-        {@const compactApprovalMessages = approvalMessages.length > 1 ? approvalMessages : []}
-        {@const approvalIds = new Set(compactApprovalMessages.map((message) => message.id))}
-        {@const cardOwnedCallIds = new Set([
-          ...approvalMessages.flatMap((message) => (message.toolCall ? [message.toolCall.id] : [])),
-          ...inputMessages.flatMap((message) => (message.toolCall ? [message.toolCall.id] : [])),
-          ...questions.dockedQuestions.map((question) => question.toolCallId),
-        ])}
-        {@const ordinaryPairs = groupPairs.filter(({ message }) => !approvalIds.has(message.id))}
+        {const artifacts = $derived(artifactsForToolCallMessages(renderRow.messages))}
+        {const groupPairs = $derived(toolCallGroupPairs(renderRow.messages))}
+        {const approvalMessages = $derived(actionRequiredApprovalMessages(renderRow.messages))}
+        {const inputMessages = $derived(actionRequiredInputMessages(renderRow.messages))}
+        {const compactApprovalMessages = $derived(
+          approvalMessages.length > 1 ? approvalMessages : [],
+        )}
+        {const approvalIds = $derived(
+          new Set(compactApprovalMessages.map((message) => message.id)),
+        )}
+        {const cardOwnedCallIds = $derived(
+          new Set([
+            ...approvalMessages.flatMap((message) =>
+              message.toolCall ? [message.toolCall.id] : [],
+            ),
+            ...inputMessages.flatMap((message) => (message.toolCall ? [message.toolCall.id] : [])),
+            ...questions.dockedQuestions.map((question) => question.toolCallId),
+          ]),
+        )}
+        {const ordinaryPairs = $derived(
+          groupPairs.filter(({ message }) => !approvalIds.has(message.id)),
+        )}
         <div class="chat-tool-call-group">
           {#if ordinaryPairs.length > 0}
             <ToolCallTimeline
@@ -3231,8 +3250,10 @@
                at, a child run, why an earlier attempt stopped) are shown with it. A turn that draws
                its own stop, the pill or the alert, leaves a stop line out, as a message does. -->
           {#each renderRow.messages as groupedMessage (groupedMessage.id)}
-            {@const turnDrawsItsStop = ['stopped', 'failed'].includes(
-              resolveMessageTurnState(groupedMessage, messageTurnState)?.kind ?? '',
+            {const turnDrawsItsStop = $derived(
+              ['stopped', 'failed'].includes(
+                resolveMessageTurnState(groupedMessage, messageTurnState)?.kind ?? '',
+              ),
             )}
             {#each resolveMessageNotes(groupedMessage) ?? [] as groupedNote (groupedNote.id)}
               {#if !(turnDrawsItsStop && groupedNote.kind === 'stopped')}
@@ -3262,7 +3283,7 @@
 
     {#snippet connectionNotice()}
       {#if reconnectingTurn !== undefined}
-        {@const reconnecting = reconnectingTurn}
+        {const reconnecting = $derived(reconnectingTurn)}
         <ChatConnectionNotice
           turn={reconnecting.state}
           {turnLabels}
