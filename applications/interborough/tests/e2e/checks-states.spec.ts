@@ -510,7 +510,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await checkA11y('checks at full width');
   });
 
-  test('filtered to Scorers lists each score as "score 0.82" in plain muted text, and no message (C2-09, C2-13)', async ({
+  test('filtered to Scorers lists each score as "Score 0.82" in plain muted text, and no message (C2-09, C2-13)', async ({
     page,
     checkA11y,
   }) => {
@@ -519,11 +519,11 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     // Each scored row is named by its check; the one that could not check has no score to list (C2-09).
     const scored = (title: string) => rows(page).filter({ hasText: title });
     // The agent's name sits between kind and score, and the version is in the row's tooltip.
-    await expect(scored('Politeness')).toContainText(/Scorer .*score 0\.82/);
-    await expect(scored('Accuracy')).toContainText(/Scorer .*score 0\.31/);
+    await expect(scored('Politeness')).toContainText(/Scorer .*Score 0\.82/);
+    await expect(scored('Accuracy')).toContainText(/Scorer .*Score 0\.31/);
     const unchecked = scored('Groundedness');
     await expect(unchecked).toContainText('Couldn’t check');
-    await expect(unchecked).toContainText('Scorer Tool runner');
+    await expect(unchecked).toContainText('Scorer Draft release notes Tool runner');
     await expect(unchecked).not.toContainText(/score \d/);
     await expect(
       filterBar(page).getByRole('radio', { name: 'Scorers', exact: true }),

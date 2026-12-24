@@ -30,7 +30,7 @@ Not applicable; nothing in the schedule is focusable.
 
 ### Assistive-technology announcements
 
-The list reads its optional name, then each day, its range and its description. Today's row is announced as the current date. The pill reads as text, so liveness is not colour alone.
+The list reads its optional name, then each day, its range and its description; a day with several windows is one list item that reads each window's range and description in turn. Today's row is announced as the current date. The pill reads as text, so liveness is not colour alone.
 
 ## Forced colors
 

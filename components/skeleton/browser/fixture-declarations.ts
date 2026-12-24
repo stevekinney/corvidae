@@ -5,4 +5,5 @@
 export const appFixtureDeclarations = {
   skeleton: ['assertion'],
   'skeleton-table': ['assertion'],
+  'skeleton-time-led': ['assertion'],
 } as const satisfies Record<string, readonly string[]>;

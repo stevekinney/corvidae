@@ -619,24 +619,18 @@ async function releaseHelperChatHeldByPlugin({ host, runtime }: SessionContext):
   const chat = SAMPLE_WORLD_CHATS.releaseHelper;
   const store = host.bureau.internals.sessionStore;
   if (store === undefined) throw new Error('The host has no session store.');
-  const previousTime = runtime.clock.now();
-  runtime.setTime(SAMPLE_WORLD_TIMES.releaseAsked);
-  try {
-    const conversation = new Conversation(undefined, { now: () => runtime.clock.nowISO() });
-    conversation.appendUserMessage(chat.message);
-    await store.save(
-      createAgentSession({
-        id: chat.threadId,
-        agentName: chat.agent,
-        conversationHistory: conversation.current,
-        metadata: { [SESSION_OWNER_METADATA_KEY]: ANONYMOUS_LOCAL_OWNER },
-        runs: [],
-        runtime,
-      }),
-    );
-  } finally {
-    runtime.setTime(previousTime);
-  }
+  const conversation = new Conversation(undefined, { now: () => runtime.clock.nowISO() });
+  conversation.appendUserMessage(chat.message);
+  await store.save(
+    createAgentSession({
+      id: chat.threadId,
+      agentName: chat.agent,
+      conversationHistory: conversation.current,
+      metadata: { [SESSION_OWNER_METADATA_KEY]: ANONYMOUS_LOCAL_OWNER },
+      runs: [],
+      runtime,
+    }),
+  );
 }
 
 /**
@@ -717,9 +711,10 @@ async function monday(
   storageAlertFires(context);
   const { release, refund, refund4472: refundEarlier } = SAMPLE_WORLD_CHATS;
   // Both chats read 9:46 AM and the lists put the release question first, so it is saved second: on
-  // a clock that stands still the later save is the later chat (COR-3319).
-  await releaseHelperChatHeldByPlugin(context);
+  // a clock that stands still the later save is the later chat (COR-3319). The time is set once for
+  // both: setting it again between them would let a slow first save carry the later time.
   runtime.setTime(SAMPLE_WORLD_TIMES.releaseAsked);
+  await releaseHelperChatHeldByPlugin(context);
   await sendChatMessage(host, release.agent, release.threadId, release.message);
   const releaseReview = await pendingReviewOf(host, release.threadId);
 

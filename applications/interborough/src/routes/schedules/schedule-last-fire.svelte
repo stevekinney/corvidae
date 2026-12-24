@@ -131,11 +131,11 @@
     outcome === 'failed'
       ? summary && failedStep !== undefined
         ? SCHEDULE_COPY.detail.summary.failedAtStep(failedStep)
-        : ', failed'
+        : ' and failed'
       : outcome === 'canceled'
-        ? ', canceled'
+        ? ' and was canceled'
         : summary && outcome === 'succeeded'
-          ? ', done'
+          ? ' and finished'
           : '',
   );
   const lastRunText = $derived(
@@ -143,7 +143,7 @@
       ? phone
         ? ''
         : 'Never run'
-      : `${phone || summary ? 'Last ran' : 'Last run'} ${formatDate(lastFireAt, 'en-US', { month: 'short', day: 'numeric' })}${ending}`,
+      : `Last ran ${formatDate(lastFireAt, 'en-US', { month: 'short', day: 'numeric' })}${ending}`,
   );
   const displayText = $derived(
     liveStatus === undefined

@@ -86,7 +86,7 @@ for (const width of WIDTHS) {
     } else {
       await expect(releaseMetadata).toHaveCSS('white-space', 'nowrap');
       await expect(releaseMetadata).toHaveCSS('text-overflow', 'ellipsis');
-      await expect(releaseMetadata).toContainText('Last run Oct 30, failed');
+      await expect(releaseMetadata).toContainText('Last ran Oct 30 and failed');
       // The cadence, what runs and the last run each start or end at one edge down the list.
       const columns = await main.locator('.ib-schedule-columns').evaluateAll((rows) =>
         rows.map((row) => {

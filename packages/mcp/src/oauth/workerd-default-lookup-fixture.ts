@@ -21,6 +21,7 @@ const issuer = hostedOAuth({
       subject: 'workerd-user',
       tenant: 'workerd-tenant',
       binding: 'session',
+      stillSignedIn: async () => true,
     }),
     signIn: async () => new Response(null, { status: 401 }),
     principalForGrant: async () => ({ delegableScopes: ['read'] }),

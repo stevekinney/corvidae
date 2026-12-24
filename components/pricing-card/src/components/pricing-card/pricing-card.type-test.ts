@@ -11,7 +11,8 @@
  * always present: with no `href`, `onPlanSelect` is required (the button is
  * the only way to activate the CTA); with `href` set, `onPlanSelect` becomes
  * optional (and may coexist with it, e.g. for analytics). `target`/`rel` only
- * make sense in the `href` branch.
+ * make sense in the `href` branch. `formAction` is the third way to activate it, and never with
+ * `href`.
  */
 import type { PricingCardProps } from './pricing-card.types.ts';
 
@@ -51,6 +52,25 @@ const targetWithoutHrefRejected: PricingCardProps = {
   target: '_blank',
 };
 
+const formAction = { action: '/checkout', fields: { plan: 'pro' } };
+
+const formAccepted: PricingCardProps = { ...baseProps, formAction };
+const formWithOnPlanSelectAccepted: PricingCardProps = {
+  ...baseProps,
+  formAction,
+  onPlanSelect: () => {},
+};
+
+// @ts-expect-error - the CTA has one destination: formAction and href are exclusive
+const formWithHrefRejected: PricingCardProps = { ...baseProps, formAction, href: '/checkout' };
+
+// @ts-expect-error - target/rel only make sense on the href (anchor) branch
+const formWithTargetRejected: PricingCardProps = { ...baseProps, formAction, target: '_blank' };
+
+void formAccepted;
+void formWithOnPlanSelectAccepted;
+void formWithHrefRejected;
+void formWithTargetRejected;
 void nativeSelectRejected;
 void customSelectAccepted;
 void neitherHrefNorSelectRejected;

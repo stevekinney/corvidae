@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3472",
+  "branch": "steve/cinder-chart-annotations",
+  "checkedAt": "e68fbc827465f9248b86c3faf0e6cf1ca0f7c7d0",
+  "briefVersion": "1ab09266edd5",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts and bar-chart-annotations.test.ts, exit 0; failed on main source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts, marker drawing and unknown series or x warnings, exit 0; failed on main source"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts label layout and end labels of cut-off lines; chart-annotations.playwright.ts overlap checks, y ticks included, passed on a Sprite"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts and bar-chart-annotations.test.ts, limits, clipping, table rows and thrown errors, exit 0; failed on main source"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "line-chart-annotations.test.ts, series lineStyle wins, exit 0; failed on main source"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "both annotation test files assert the data table rows, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "line-chart-server-render.integration.test.ts, exit 0; failed on main source"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "11 existing examples compared with main differ only in hydration anchor comments; 78 existing chart captures byte-identical to the merge base on a Sprite"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "examples reference-lines, point-markers, end-labels, axis-range, line-styles under components/examples/src/components/line-chart/examples; core lint:checks exit 0"
+    }
+  ]
+}

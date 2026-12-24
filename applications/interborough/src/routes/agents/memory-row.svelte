@@ -1,8 +1,7 @@
 <script lang="ts">
   /**
    * One memory in the list, in two lines: its text, clamped to two lines, and a muted line that
-   * says what kind of memory it is, who wrote it and when ("Fact, From Tool runner, 10:42 AM"),
-   * with no status dot or pill, because a dot means status. The whole row opens the memory's
+   * says what kind of memory it is, who wrote it when that is not this agent, and when, with no status dot or pill, because a dot means status. The whole row opens the memory's
    * details, and Correct and Forget live there. A memory that is open but not on the pages read so
    * far (one a correction replaced, or one an address names) has no `memory` yet, so the row reads
    * it the way the details do and shares the answer.
@@ -18,8 +17,6 @@
 
   type Props = {
     agentId: string;
-    /** What the agent is called, for the memories it wrote ("From Tool runner" on line two). */
-    agentName: string;
     id: string;
     /** The memory, when the pages read so far hold it; otherwise the row reads it. */
     memory: Memory | undefined;
@@ -39,7 +36,6 @@
 
   let {
     agentId,
-    agentName,
     id,
     memory,
     query,
@@ -85,7 +81,7 @@
   {#snippet meta()}
     {#if shown !== undefined}
       <span class="ib-memory__facts">
-        <span data-memory-line><RowFacts facts={rowFacts(shown, agentName, Date.now())} /></span>
+        <span data-memory-line><RowFacts facts={rowFacts(shown, Date.now())} /></span>
         {#if pinned}
           <span data-pinned>{MEMORY_COPY.pinnedNote}</span>
         {/if}

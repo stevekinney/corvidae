@@ -1,14 +1,27 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
+import type { FormAction } from '@lostgradient/foundation/utilities/form-action.ts';
 import type { SectionLevel } from '@lostgradient/section/components/section/section.types.ts';
 
-/** A tier's call to action: a link, such as "Start a trial". */
+/**
+ * A tier's call to action, such as "Start a trial": a link with `href`, or with `formAction` a
+ * submit button in a form that posts. It takes exactly one of the two.
+ */
 export type PricingComparisonCallToAction = {
-  /** The visible text of the link. */
+  /** The visible text of the link or button. */
   label: string;
-  /** Where the link goes. */
-  href: string;
-};
+} & (
+  | {
+      /** Where the link goes. */
+      href: string;
+      formAction?: never;
+    }
+  | {
+      /** What the form posts, and where. */
+      formAction: FormAction;
+      href?: never;
+    }
+);
 
 /** One plan, drawn as a column of the table and as a section of the stacked layout. */
 export type PricingComparisonTier = {
@@ -22,7 +35,7 @@ export type PricingComparisonTier = {
   period?: string;
   /** One line about who the plan is for. */
   description?: string;
-  /** The link that chooses this plan. Without it the tier has no link. */
+  /** What chooses this plan: a link or a form. Without it the tier has neither. */
   callToAction?: PricingComparisonCallToAction;
   /** Marks the plan the page recommends. Only the first featured tier is kept. */
   featured?: boolean;
@@ -92,4 +105,14 @@ export type PricingComparisonProps = Omit<HTMLAttributes<HTMLElement>, 'class' |
    * @default "Not included"
    */
   notIncludedLabel?: string;
+  /**
+   * Announced while a tier's `formAction` form is being sent.
+   * @default "Submitting…"
+   */
+  loadingStatus?: string;
+  /**
+   * The heading, hidden visually, of the table's column of feature names.
+   * @default "Features"
+   */
+  featuresLabel?: string;
 };

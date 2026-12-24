@@ -92,19 +92,13 @@ describe('what a memory is, and who wrote it', () => {
     expect(writerName({ writer: 'system' }, 'Tool runner', 'detail')).toBe('The system');
   });
 
-  test('puts a row’s kind, writer and time on one line, each a fact of its own', () => {
-    const facts = rowFacts(
-      { ...MEMORY, createdAt: '2026-11-02T08:15:00.000Z' },
-      'Tool runner',
-      NOW,
-      ZONE,
-    );
+  test('puts a row’s kind and time on one line, with the writer only when it is not this agent', () => {
+    const facts = rowFacts({ ...MEMORY, createdAt: '2026-11-02T08:15:00.000Z' }, NOW, ZONE);
 
-    expect(facts).toEqual(['Fact', 'From Tool runner', '8:15\u00a0AM']);
+    expect(facts).toEqual(['Fact', '8:15\u00a0AM']);
     expect(
       rowFacts(
         { ...MEMORY, kind: 'how-to', writer: 'person', createdAt: '2026-10-21T09:00:00.000Z' },
-        'Tool runner',
         NOW,
         ZONE,
       ),

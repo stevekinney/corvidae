@@ -211,7 +211,7 @@ test.describe('/runs: the Retrying and Failed at step filters (COR-2535)', () =>
     await expect(listedRuns(page)).toHaveCount(1);
     const row = page.locator('main li[data-run="failure-filters-retrying"]');
     await expect(row.locator('.cinder-stacked-list-item__line-two')).toContainText(
-      'retrying charge-card, try 3 running 6 min',
+      'Retrying charge-card, try 3 Running 6 min',
     );
     await expect(
       filterBar(page).getByRole('button', { name: 'Remove filter: Retrying: Yes' }),
