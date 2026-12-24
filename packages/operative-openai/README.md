@@ -241,6 +241,7 @@ const catalog = await discovery.read(selected, {
 
 - The descriptor must be `runtime: 'local'`, `auth: 'none'`, `billing: 'none'`. No credential is read or sent, and no environment variable is read into a call. There is no price or catalog row, and quota is unknown.
 - `endpoint` is the only destination, and has no default. A model call cannot set `baseURL` or `client`, and a redirect is refused without being followed.
+- The host chooses the address, and the connection neither resolves nor restricts it. `runtime: 'local'` is what the descriptor declares, so "local only" is not enforced for host names: one that points at another machine is accepted, and the prompt goes there.
 - Before each call the server's [model list](https://docs.ollama.com/api/tags) is read. A model that is not installed is refused (`model-not-installed`): nothing is pulled and nothing falls back to a paid provider. A model with `remote_model` or `remote_host`, or a [cloud](https://docs.ollama.com/cloud) name (`:cloud`, `-cloud`), is refused (`remote-model-refused`), and `discoveryProvider()` leaves it out. An unreachable server is `runtime-unavailable`.
 
 The check trusts what the configured server says about itself, and a model replaced on the server between the check and the call is not seen; setting [`OLLAMA_NO_CLOUD=1`](https://docs.ollama.com/faq) on the server turns forwarding off at its source. Requests go to Ollama's [OpenAI-compatible API](https://docs.ollama.com/api/openai-compatibility). Checked 2026-12-24 with `openai` 7.15.0.
