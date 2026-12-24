@@ -614,6 +614,46 @@ describe('Input rendering', () => {
     expect(container.querySelector('.cinder-input-group__trailing')?.textContent).toContain('UTC');
   });
 
+  test('units are a named menu inside the field, and picking one leaves the value alone', async () => {
+    const picked: string[] = [];
+    const { container, rerender } = render(Input, {
+      props: {
+        id: 'blur',
+        value: '4',
+        label: 'Blur',
+        units: [{ value: 'px' }, { value: 'rem', label: 'rem (16px)' }],
+        unit: 'rem',
+        onUnitChange: (next: string) => picked.push(next),
+      },
+    });
+    const menu = container.querySelector<HTMLSelectElement>('.cinder-input-group select')!;
+    expect(menu.getAttribute('aria-label')).toBe('Blur unit');
+    expect(menu.value).toBe('rem');
+    expect([...menu.options].map((option) => option.textContent)).toEqual(['px', 'rem (16px)']);
+    await fireEvent.change(menu, { target: { value: 'px' } });
+    expect(picked).toEqual(['px']);
+    expect(container.querySelector<HTMLInputElement>('#blur')!.value).toBe('4');
+    await rerender({ disabled: true });
+    expect(menu.disabled).toBe(true);
+    await rerender({ disabled: false, readonly: true });
+    expect(menu.disabled).toBe(true);
+  });
+
+  test('a form reset returns the unit with the value', async () => {
+    const form = document.createElement('form');
+    document.body.append(form);
+    const { container } = render(Input, {
+      target: form,
+      props: { id: 'blur', value: '4', units: [{ value: 'px' }, { value: 'rem' }], unit: 'rem' },
+    });
+    const menu = container.querySelector<HTMLSelectElement>('.cinder-input-group select')!;
+    await fireEvent.change(menu, { target: { value: 'px' } });
+    expect(menu.value).toBe('px');
+    form.reset();
+    await waitFor(() => expect(menu.value).toBe('rem'));
+    form.remove();
+  });
+
   test('rest props are spread onto the input element', () => {
     const { container } = render(Input, {
       props: { id: 'rest', value: '', 'data-testid': 'my-input' },

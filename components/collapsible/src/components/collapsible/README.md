@@ -52,9 +52,9 @@ The `trigger` prop is either a string or a snippet receiving `{ open, disabled }
 
 ## Accessibility
 
-- The trigger is a native `<button type="button">`, so Enter and Space activation and tab order come from the browser. `disabled` uses the real attribute, removing it from the tab order.
-- The trigger carries `aria-expanded`; the panel is a `role="region"` labeled by the trigger via `aria-labelledby`.
-- The panel is removed from the DOM when closed (standard disclosure behavior). `aria-controls` is emitted only while the panel exists, so it never references a missing element. Each open panel registers as a named `region` landmark — on a page with many open Collapsibles, weigh that against landmark-navigation noise.
+- The trigger is a native `<summary>` inside a `<details>`, so Enter and Space activation and tab order come from the browser, with or without script. A disabled trigger carries `aria-disabled="true"` and `tabindex="-1"` and takes no pointer events.
+- The browser announces the open state of the `<summary>` itself, so it carries no `aria-expanded`. The panel is a `role="region"` labeled by the trigger via `aria-labelledby`.
+- Closed content stays in the DOM and in the server HTML, hidden by the closed `<details>`. With `lazy`, the panel mounts only while open and unmounts after the exit animation, and `aria-controls` is emitted only while the panel exists. Each open panel registers as a named `region` landmark — on a page with many open Collapsibles, weigh that against landmark-navigation noise.
 - Height animation collapses to zero duration under `prefers-reduced-motion: reduce`, and the chevron rotation transition is disabled in CSS.
 
 For multiple coordinated sections where opening one may close others, use [`Accordion`](../../../../accordion/src/components/accordion/README.md) instead. See [`collapsible.a11y.md`](./collapsible.a11y.md) for a detailed comparison of when to use each pattern.
@@ -72,12 +72,13 @@ For multiple coordinated sections where opening one may close others, use [`Acco
 | `framed` | `boolean` | no | `false` | Keeps the frame of a Collapsible that sits inside another Collapsible's panel. Nested, a disclosure is flat by default (a box inside a box reads as clutter); set this to keep the bordered card. It changes nothing for a Collapsible that is not nested. |
 | `idBase` | `string` | no | — | Base used to derive the trigger, label, and panel ARIA ids. Auto-generated when omitted. |
 | `labelClass` | `string` | no | — | Additional class names applied to the trigger label wrapper. |
+| `lazy` | `boolean` | no | `false` | Mounts the panel content only while open and unmounts it after the exit animation. |
 | `open` | `boolean` | no | `false` | Bindable open state. Without `bind:open`, this seeds local state and can be updated by parent prop changes. Use `bind:open` for full parent/trigger synchronization. |
 | `trigger` | `string` | yes | — | Trigger label text. (The snippet form is template-only; see the type above.) |
 | `triggerAriaLabel` | `string` | no | — | Accessible name override for the trigger button. The runtime prop also accepts a state-aware function (`{ open, disabled } => string`), but JSON Schema can only model the string variant. |
 | `triggerClass` | `string` | no | — | Additional class names applied to the disclosure trigger button. |
 | `variant` | `"default"` \| `"flat"` \| `"disclosure"` | no | `"default"` | Visual treatment. `'default'` is a bordered card with a raised trigger. `'flat'` drops the border, the raised trigger background, and the horizontal padding, so the disclosure reads as a row on the surrounding surface. Its trigger label is semibold. |
-| `children` | `(opaque)` | yes | — | Panel content shown when open. Not expressible in JSON Schema; see the component types for the signature. |
+| `children` | `(opaque)` | yes | — | Panel content, hidden while closed. Not expressible in JSON Schema; see the component types for the signature. |
 | `leadingIcon` | `(opaque)` | no | — | Optional decorative icon rendered inside the disclosure trigger. Not expressible in JSON Schema; see the component types for the signature. |
 | `onOpenChange` | `(opaque)` | no | — | Fired on every successful toggle with the next open state. Not called while disabled. Not expressible in JSON Schema; see the component types for the signature. |
 

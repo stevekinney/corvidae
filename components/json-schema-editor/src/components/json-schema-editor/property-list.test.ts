@@ -227,8 +227,8 @@ describe('PropertyList', () => {
 
     // With nothing required yet the section is collapsed, so the first name opens it.
     expect(container.querySelector('#properties-required-only-add')).toBeNull();
-    const opener = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Required fields not yet defined (0)'),
+    const opener = Array.from(container.querySelectorAll('summary')).find((summary) =>
+      summary.textContent?.includes('Required fields not yet defined (0)'),
     );
     await fireEvent.click(opener!);
 

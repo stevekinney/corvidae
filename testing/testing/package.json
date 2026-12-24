@@ -18,6 +18,7 @@
     "./browser/server": "./src/browser/server.ts",
     "./browser-smoke-gate": "./src/browser-smoke-gate.ts",
     "./content-editable": "./src/content-editable.ts",
+    "./dropped-entries": "./src/dropped-entries.ts",
     "./design-review-geometry": "./src/design-review-geometry.ts",
     "./design-review-geometry-probe": "./src/design-review-geometry-probe.ts",
     "./environment-configuration": "./src/environment-configuration.ts",

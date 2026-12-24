@@ -4,7 +4,7 @@ import type { Snippet } from 'svelte';
 import { createRawSnippet, mount, unmount } from 'svelte';
 
 import { readComponentVariables } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom } from '@lostgradient/testing';
 
 import type { AccordionItemProps } from '@lostgradient/accordion/components/accordion-item/accordion-item.types.ts';
 
@@ -87,6 +87,18 @@ function renderItem(options: {
   });
 }
 
+function triggerOf(heading: HTMLElement): HTMLElement {
+  const summary = heading.closest('summary');
+  if (summary === null) throw new Error('Expected the heading inside a summary.');
+  return summary;
+}
+
+function summaryOf(container: HTMLElement): HTMLElement {
+  const summary = container.querySelector<HTMLElement>('summary.cinder-accordion-item__trigger');
+  if (summary === null) throw new Error('Expected an accordion item summary.');
+  return summary;
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -108,8 +120,8 @@ test('throws if rendered outside an Accordion', () => {
 });
 
 describe('AccordionItem', () => {
-  test('the default level 3 heading contains a named button that toggles its panel', async () => {
-    const { getByRole, queryByText } = render(Accordion, {
+  test('the default level 3 heading names the summary that toggles its panel', async () => {
+    const { container, getByRole } = render(Accordion, {
       props: {
         expandedIds: [],
         children: itemsSnippet({
@@ -122,17 +134,16 @@ describe('AccordionItem', () => {
 
     const heading = getByRole('heading', { level: 3, name: 'Overview' });
     expect(heading.localName).toBe('h3');
-    const button = within(heading).getByRole('button', { name: 'Overview' });
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(queryByText('Details')).toBeNull();
+    const button = triggerOf(heading);
+    const details = container.querySelector('details');
+    expect(details?.open).toBe(false);
 
     await fireEvent.click(button);
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(queryByText('Details')).not.toBeNull();
+    expect(details?.open).toBe(true);
+    expect(within(container).queryByText('Details')).not.toBeNull();
 
     await fireEvent.click(button);
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(queryByText('Details')).toBeNull();
+    expect(details?.open).toBe(false);
   });
 
   test('an item can override the group heading level independently of its sibling', () => {
@@ -158,8 +169,8 @@ describe('AccordionItem', () => {
     expect(inheritedHeading.localName).toBe('h4');
     expect(overriddenHeading.localName).toBe('h5');
 
-    const inheritedButton = within(inheritedHeading).getByRole('button', { name: 'Inherited' });
-    const overriddenButton = within(overriddenHeading).getByRole('button', { name: 'Overridden' });
+    const inheritedButton = triggerOf(inheritedHeading);
+    const overriddenButton = triggerOf(overriddenHeading);
     const inheritedPanel = getByText('Inherited panel').closest('.cinder-accordion-item__panel');
     const overriddenPanel = getByText('Override panel').closest('.cinder-accordion-item__panel');
     if (!inheritedPanel?.id || !overriddenPanel?.id) {
@@ -169,7 +180,7 @@ describe('AccordionItem', () => {
     expect(overriddenButton.getAttribute('aria-controls')).toBe(overriddenPanel.id);
   });
 
-  test('header button has aria-expanded="false" and a stable panel reference when id is not in expandedIds', () => {
+  test('the item is closed with a stable panel reference when id is not in expandedIds', () => {
     const { container } = renderItem({
       id: 'item-a',
       title: 'Item A',
@@ -178,19 +189,18 @@ describe('AccordionItem', () => {
 
     const button = container.querySelector('.cinder-accordion-item__trigger');
     expect(button).not.toBeNull();
-    expect(button?.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('details')?.open).toBe(false);
     expect(button?.getAttribute('aria-controls')).toBeTruthy();
   });
 
-  test('header button has aria-expanded="true" when id is in expandedIds', () => {
+  test('the item is open when id is in expandedIds', () => {
     const { container } = renderItem({
       id: 'item-b',
       title: 'Item B',
       expandedIds: ['item-b'],
     });
 
-    const button = container.querySelector('.cinder-accordion-item__trigger');
-    expect(button?.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('details')?.open).toBe(true);
   });
 
   test('panel content renders when item is expanded', () => {
@@ -206,7 +216,7 @@ describe('AccordionItem', () => {
     expect(panel?.textContent).toContain('Hello from panel');
   });
 
-  test('panel shell is hidden and content is absent when item is not expanded', () => {
+  test('the item is closed, with its content in the panel, when not expanded', () => {
     const { container } = renderItem({
       id: 'item-d',
       title: 'Item D',
@@ -214,10 +224,8 @@ describe('AccordionItem', () => {
       expandedIds: [],
     });
 
-    expect(container.querySelector('.cinder-accordion-item__panel')?.hasAttribute('hidden')).toBe(
-      true,
-    );
-    expect(container.textContent).not.toContain('Should not appear');
+    expect(container.querySelector('details')?.open).toBe(false);
+    expect(container.textContent).toContain('Should not appear');
   });
 
   test('clicking the header button toggles expanded state', async () => {
@@ -230,32 +238,25 @@ describe('AccordionItem', () => {
       onExpandedChange: (ids) => changes.push([...ids]),
     });
 
-    const button = requiredInstance(
-      container.querySelector('.cinder-accordion-item__trigger'),
-      HTMLButtonElement,
-    );
-    expect(button).not.toBeNull();
+    const button = summaryOf(container);
 
     // Initially collapsed — click to open
     await fireEvent.click(button);
     expect(changes.at(-1)).toContain('item-e');
   });
 
-  test('disabled item button has the disabled attribute', () => {
+  test('a disabled item summary is aria-disabled and out of the tab order', () => {
     const { container } = renderItem({
       id: 'item-f',
       title: 'Item F',
       disabled: true,
     });
 
-    const button = requiredInstance(
-      container.querySelector('.cinder-accordion-item__trigger'),
-      HTMLButtonElement,
-    );
-    expect(button?.disabled).toBe(true);
+    const button = summaryOf(container);
+    expect(button.getAttribute('tabindex')).toBe('-1');
   });
 
-  test('disabled item button does not have aria-disabled (native disabled is sufficient)', () => {
+  test('a disabled item summary carries aria-disabled, since details has no disabled', () => {
     const { container } = renderItem({
       id: 'item-g',
       title: 'Item G',
@@ -263,9 +264,7 @@ describe('AccordionItem', () => {
     });
 
     const button = container.querySelector('.cinder-accordion-item__trigger');
-    // The native `disabled` attribute is authoritative for <button>. Adding aria-disabled
-    // alongside it causes double-announcement in some screen readers.
-    expect(button?.hasAttribute('aria-disabled')).toBe(false);
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
   });
 
   test('header button aria-controls points to the panel id', () => {
@@ -328,7 +327,7 @@ describe('AccordionItem', () => {
     expect(secondButton?.getAttribute('aria-controls')).toBe(secondPanel?.id);
   });
 
-  test('duplicate collapsed item ids still reference unique hidden panel shells', () => {
+  test('duplicate collapsed item ids still reference unique closed panel shells', () => {
     const first = renderItem({
       id: 'shared-item',
       title: 'Shared item',
@@ -345,27 +344,28 @@ describe('AccordionItem', () => {
     const firstPanel = first.container.querySelector('.cinder-accordion-item__panel');
     const secondPanel = second.container.querySelector('.cinder-accordion-item__panel');
 
-    expect(firstPanel?.hasAttribute('hidden')).toBe(true);
-    expect(secondPanel?.hasAttribute('hidden')).toBe(true);
+    expect(firstPanel?.closest('details')?.open).toBe(false);
+    expect(secondPanel?.closest('details')?.open).toBe(false);
     expect(firstPanel?.id).not.toBe(secondPanel?.id);
     expect(firstButton?.getAttribute('aria-controls')).toBe(firstPanel?.id);
     expect(secondButton?.getAttribute('aria-controls')).toBe(secondPanel?.id);
   });
 
-  test('title text is rendered inside the trigger button', () => {
-    const { getByRole } = renderItem({
+  test('title text is rendered inside the trigger', () => {
+    const { container } = renderItem({
       id: 'titled-item',
       title: 'Visible Title Text',
     });
 
-    const button = getByRole('button', { name: /^Visible Title Text$/ });
+    const button = summaryOf(container);
+    expect(button.textContent?.trim()).toBe('Visible Title Text');
     expect(button.querySelector('.cinder-accordion-item__meta')).toBeNull();
   });
 
   test('badges contribute to the trigger name in order without a warning', () => {
     const warn = spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const { getByRole } = renderItem({
+      const { container } = renderItem({
         id: 'notebook',
         title: 'Notebook',
         meta: createRawSnippet(() => ({
@@ -381,7 +381,9 @@ describe('AccordionItem', () => {
         })),
       });
 
-      expect(getByRole('button', { name: /^Notebook testing 7 firsthand$/ })).toBeTruthy();
+      expect(summaryOf(container).textContent?.replace(/\s+/gu, ' ').trim()).toMatch(
+        /^Notebook ?testing ?7 firsthand$/,
+      );
       expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
@@ -420,45 +422,37 @@ describe('AccordionItem', () => {
   });
 
   // §Interactive a11y matrix — Enter/Space key events
-  // NOTE: happy-dom does not synthesize a click event from keydown on <button>, so we
+  // NOTE: happy-dom does not synthesize a click event from keydown on <summary>, so we
   // cannot assert that the expanded state changes here. Instead we verify that:
   //   1. The keydown event fires without throwing.
-  //   2. The element has the correct role and ARIA attributes before the keydown —
-  //      confirming the button is semantically correct so real browsers will handle it.
+  //   2. The element is a native summary before the keydown, so real browsers will
+  //      handle it.
 
-  test('Enter key on trigger button fires without error; button has correct role and aria', async () => {
+  test('Enter key on the trigger fires without error; the trigger is a native summary', async () => {
     const { container } = renderItem({
       id: 'enter-item',
       title: 'Enter Item',
       expandedIds: [],
     });
 
-    const button = requiredInstance(
-      container.querySelector('.cinder-accordion-item__trigger'),
-      HTMLButtonElement,
-    );
-    expect(button).not.toBeNull();
-    expect(button.getAttribute('role') ?? button.tagName.toLowerCase()).toMatch(/button/i);
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    const button = summaryOf(container);
+    expect(button.localName).toBe('summary');
+    expect(container.querySelector('details')?.open).toBe(false);
 
     // Should not throw.
     await fireEvent.keyDown(button, { key: 'Enter', code: 'Enter' });
   });
 
-  test('Space key on trigger button fires without error; button has correct role and aria', async () => {
+  test('Space key on the trigger fires without error; the trigger is a native summary', async () => {
     const { container } = renderItem({
       id: 'space-item',
       title: 'Space Item',
       expandedIds: [],
     });
 
-    const button = requiredInstance(
-      container.querySelector('.cinder-accordion-item__trigger'),
-      HTMLButtonElement,
-    );
-    expect(button).not.toBeNull();
-    expect(button.getAttribute('role') ?? button.tagName.toLowerCase()).toMatch(/button/i);
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    const button = summaryOf(container);
+    expect(button.localName).toBe('summary');
+    expect(container.querySelector('details')?.open).toBe(false);
 
     // Should not throw.
     await fireEvent.keyDown(button, { key: ' ', code: 'Space' });

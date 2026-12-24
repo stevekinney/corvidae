@@ -90,9 +90,7 @@ async function type(id: string, value: string): Promise<void> {
 /** Wait for the contrast fit, which previews and applies nothing until it is done. */
 async function fitted(): Promise<void> {
   await waitUntil(
-    () =>
-      target.querySelector('[data-testid="palette-fit"]')?.textContent?.includes('Fitted to') ===
-      true,
+    () => target.querySelector('[data-testid="palette-fit"][data-state="fitted"]') !== null,
     { message: 'the palette to be fitted to the contrast checks' },
   );
   await settle();
@@ -115,8 +113,11 @@ async function toggle(id: string): Promise<void> {
   await settle();
 }
 
+/** A button, or the `summary` of a disclosure, by its words. */
 const button = (label: string) =>
-  [...target.querySelectorAll('button')].find((node) => node.textContent?.trim() === label);
+  [...target.querySelectorAll<HTMLButtonElement>('button, summary')].find(
+    (node) => node.textContent?.trim() === label,
+  );
 async function press(label: string): Promise<void> {
   button(label)!.click();
   await settle();
@@ -201,7 +202,9 @@ describe('the Create palette panel', () => {
   test('Apply comes before the per-color list, which is folded away', async () => {
     await open();
     await fitted();
-    const order = [...target.querySelectorAll('button')].map((node) => node.textContent?.trim());
+    const order = [...target.querySelectorAll('button, summary')].map((node) =>
+      node.textContent?.trim(),
+    );
     expect(order.indexOf('Apply palette')).toBeLessThan(order.indexOf('Review each color'));
     expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
     expect(button('Preview Application')).toBeUndefined();
@@ -220,11 +223,14 @@ describe('the Create palette panel', () => {
     expect(proposed('dark')).toHaveLength(2);
     expect(target.textContent).toContain('Original (oklch)');
     expect(target.textContent).toContain('Proposed (OKLCH)');
-    // Apply waits for the fit to the contrast checks; then the roles it moved say so.
-    expect(button('Apply palette')!.disabled).toBe(true);
+    // Apply can be pressed at once: a press during the fit to the contrast checks waits for it.
+    // Then the roles it moved say so.
+    expect(button('Apply palette')!.disabled).toBe(false);
     await fitted();
     expect(button('Apply palette')!.disabled).toBe(false);
-    expect(target.textContent).toContain('Fitted to the contrast checks');
+    expect(target.querySelector('[data-testid="palette-fit"]')!.textContent).toMatch(
+      /stays readable|Checked for readable text/,
+    );
   });
 
   test('an invalid seed is reported on the field and proposes nothing', async () => {
@@ -247,7 +253,7 @@ describe('the Create palette panel', () => {
     expect(controller.history!.entries[0]!.label).toBe('Apply Accent palette (light)');
     expect(controller.draft!.envelope.overrides.dark).toEqual({});
     expect(Object.keys(controller.draft!.envelope.overrides.light)).toEqual(['accent']);
-    expect(controller.announcement).toContain('fitted to the contrast checks');
+    expect(controller.announcement).toContain('The contrast checks run again now.');
     // Counted before the commit: afterwards every applied role already holds its value.
     expect(controller.announcement).toContain('to 2 roles in light mode');
     expect(closed()).toBe(1);
@@ -293,7 +299,7 @@ describe('the Create palette panel', () => {
       },
     });
     await seedWith('#0ea5e9');
-    expect(target.textContent).toContain('Existing overrides');
+    expect(target.textContent).toContain('1 color you set by hand is left alone');
     await review();
     expect(target.textContent).toContain('Replace the existing override of accent.text');
     await press('Apply palette');
@@ -303,7 +309,31 @@ describe('the Create palette panel', () => {
     expect(light.accent.text.$root.$value).toEqual({ colorSpace: 'srgb', components: [1, 0, 0] });
   });
 
-  test('Replace all includes every existing override, so a second palette can replace the first', async () => {
+  // Every role was set by the first palette, so a new color changed nothing and Apply stayed off.
+  test('a new color replaces what was set by hand when nothing else would change', async () => {
+    const { controller, workbench } = await open();
+    await seedWith('#0ea5e9');
+    await press('Apply palette');
+    const applied = controller.draft!.envelope.overrides.light;
+    // Applying closes the panel; open it again over the same theme.
+    void unmount(mounted!);
+    mounted = mount(ThemePalettePanel, {
+      target,
+      props: { controller, workbench, onClose: () => undefined },
+    });
+    await settle();
+    await fitted();
+    // Nothing is picked yet, so there is nothing to warn about and nothing to apply.
+    expect(button('Apply palette')!.disabled).toBe(true);
+    expect(target.textContent).toContain('Pick a new color.');
+    expect(target.textContent).not.toContain('left alone');
+    await seedWith('#e11d48');
+    expect(button('Apply palette')!.disabled).toBe(false);
+    await press('Apply palette');
+    expect(controller.draft!.envelope.overrides.light).not.toEqual(applied);
+  });
+
+  test('Replace them includes every existing override, so a second palette can replace the first', async () => {
     const { controller } = await open();
     await controller.commit({
       kind: 'edit',
@@ -316,7 +346,7 @@ describe('the Create palette panel', () => {
       },
     });
     await seedWith('#0ea5e9');
-    await press('Replace all 1');
+    await press('Replace them');
     // Including a role fits the palette again before it can be applied.
     await fitted();
     expect(target.textContent.replace(/\s+/g, ' ')).toContain(

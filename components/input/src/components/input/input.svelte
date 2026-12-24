@@ -1,9 +1,11 @@
 <script lang="ts" module>
-  export type { InputProps, InputType, InputVariant } from './input.types.ts';
+  export type { InputProps, InputType, InputUnit, InputVariant } from './input.types.ts';
 </script>
 
 <script lang="ts">
   import type { InputProps } from './input.types.ts';
+
+  import { untrack } from 'svelte';
 
   import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
@@ -11,6 +13,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
+  import '@lostgradient/foundation/components/_field-chevron.css';
   import '@lostgradient/foundation/components/_input-frame.css';
   import '@lostgradient/form-field/components/form-field/form-field.css';
   import './input.css';
@@ -34,6 +37,10 @@
     quietBorder = false,
     size = 'md',
     inputAttachment,
+    units,
+    unit = $bindable(),
+    unitLabel,
+    onUnitChange,
     groupClassName,
     class: className,
     leading,
@@ -96,8 +103,9 @@
   const resolvedDisabled = $derived(field.disabled);
 
   const isNativeDateInput = $derived(type === 'date');
-  const rendersNativeDateIcon = $derived(isNativeDateInput && !trailing);
-  const hasTrailing = $derived(!!trailing || isNativeDateInput);
+  const hasUnits = $derived(units !== undefined && units.length > 0);
+  const rendersNativeDateIcon = $derived(isNativeDateInput && !trailing && !hasUnits);
+  const hasTrailing = $derived(!!trailing || hasUnits || isNativeDateInput);
   const hasGroupWrapper = $derived(!!leading || hasTrailing);
   const isInvalid = $derived(resolvedAriaInvalid === 'true');
   const groupModifiers = $derived(
@@ -123,6 +131,9 @@
       : 'cinder-input-host',
   );
   let inputNode: HTMLInputElement | undefined = $state();
+  let unitNode: HTMLSelectElement | undefined = $state();
+  /** What a form reset returns the unit to: the one the field was first drawn with. */
+  const initialUnit = untrack(() => unit);
   let resetSyncTimeout: ReturnType<typeof setTimeout> | undefined;
 
   function syncValueAfterFormReset(): void {
@@ -130,6 +141,11 @@
     resetSyncTimeout = setTimeout(() => {
       resetSyncTimeout = undefined;
       if (inputNode) value = inputNode.value;
+      if (unitNode) {
+        unit = initialUnit;
+        // The browser moved the menu to its first option, which `unit` may not have changed from.
+        unitNode.value = initialUnit ?? '';
+      }
     }, 0);
   }
 
@@ -223,7 +239,28 @@
   {/if}
 {/snippet}
 {#snippet trailingAdornment()}
-  {#if trailing}
+  {#if hasUnits}
+    <span class="cinder-input-group__trailing cinder-input-group__units">
+      <select
+        bind:this={unitNode}
+        id={`${id}-unit`}
+        class="cinder-input-group__unit"
+        aria-label={unitLabel ?? (label === undefined ? 'Unit' : `${label} unit`)}
+        disabled={resolvedDisabled || rest.readonly === true}
+        value={unit}
+        onchange={(event) => {
+          unit = event.currentTarget.value;
+          onUnitChange?.(unit);
+        }}
+      >
+        {#each units ?? [] as option (option.value)}
+          <option value={option.value}>{option.label ?? option.value}</option>
+        {/each}
+      </select>
+      <span class="cinder-_field-chevron cinder-input-group__unit-chevron" aria-hidden="true"
+      ></span>
+    </span>
+  {:else if trailing}
     <span
       class={classNames('cinder-input-group__trailing', !trailingInteractive && 'cinder-_truncate')}
       aria-hidden={trailingInteractive ? undefined : 'true'}>{@render trailing()}</span

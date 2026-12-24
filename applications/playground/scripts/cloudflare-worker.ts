@@ -19,7 +19,7 @@ export default {
     const answer =
       (await handleMcpRequest(request, env.ASSETS)) ?? (await env.ASSETS.fetch(request));
     const response = new Response(answer.body, answer);
-    for (const [name, value] of headersFor(configuration, url.pathname)) {
+    for (const [name, value] of headersFor(configuration, url.pathname, answer.status)) {
       response.headers.set(name, value);
     }
     return response;

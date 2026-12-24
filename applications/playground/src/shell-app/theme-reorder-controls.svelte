@@ -8,6 +8,8 @@
   import { Button } from '@lostgradient/cinder';
   import { tick } from 'svelte';
 
+  import { deleteIcon, moveDownIcon, moveUpIcon } from './theme-action-icons.svelte';
+
   type Props = {
     /** Names the row in every label, for example `Shadow layer 2`. */
     subject: string;
@@ -46,40 +48,49 @@
 <div class="reorder" role="group" aria-label={`${subject}, position ${index + 1} of ${count}`}>
   <Button
     id={`${idBase}-up-${index}`}
-    label="Move up"
     aria-label={`Move ${subject} up`}
+    title="Move up"
     variant="secondary"
     size="sm"
+    iconOnly
     disabled={disabled || index === 0}
     onclick={() => void move(-1)}
-  />
+  >
+    {@render moveUpIcon()}
+  </Button>
   <Button
     id={`${idBase}-down-${index}`}
-    label="Move down"
     aria-label={`Move ${subject} down`}
+    title="Move down"
     variant="secondary"
     size="sm"
+    iconOnly
     disabled={disabled || index === count - 1}
     onclick={() => void move(1)}
-  />
+  >
+    {@render moveDownIcon()}
+  </Button>
   <Button
     id={`${idBase}-remove-${index}`}
-    label="Remove"
     aria-label={`Remove ${subject}`}
+    title="Remove"
     variant="ghost-danger"
     size="sm"
+    iconOnly
     disabled={disabled || !canRemove}
     onclick={() => {
       onremove();
       announce(`Removed ${subject}`);
     }}
-  />
+  >
+    {@render deleteIcon()}
+  </Button>
 </div>
 
 <style>
   .reorder {
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
     gap: 8px;
   }
 </style>

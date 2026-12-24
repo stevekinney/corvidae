@@ -1,11 +1,22 @@
 import type { Snippet } from 'svelte';
 import type { HTMLInputAttributes } from 'svelte/elements';
 
-export type FileUploadRejectionReason = 'too-large' | 'wrong-type' | 'too-many';
+import type { FileWithPath } from '@lostgradient/foundation/_internal/dropped-entries.ts';
+
+export type { FileWithPath };
+
+/**
+ * Why something was not taken. `folder` is a folder dropped where folders are not allowed, and
+ * `unreadable` is a file or folder the browser could not read.
+ */
+export type FileUploadRejectionReason =
+  'too-large' | 'wrong-type' | 'too-many' | 'folder' | 'unreadable';
 
 export type RejectedFile = {
-  /** File rejected during local validation. */
-  file: File;
+  /** File rejected during local validation. A folder or an unreadable entry has none. */
+  file?: File;
+  /** Where it sat, such as `skill/docs/a.md` inside a dropped folder, or the file's name alone. */
+  path: string;
   /** Stable rejection classification for consumers. */
   reason: FileUploadRejectionReason;
   /** Human-readable explanation suitable for inline UI. */
@@ -17,8 +28,10 @@ export type FileUploadVariant = 'dropzone' | 'compact' | 'button';
 
 /** What a local validation failure knows, handed to `rejectionMessage` so the page can word it. */
 export type FileUploadRejection = {
-  /** The file that failed validation. */
-  file: File;
+  /** The file that failed validation. A folder or an unreadable entry has none. */
+  file?: File;
+  /** Where it sat, such as `skill/docs/a.md` inside a dropped folder, or the file's name alone. */
+  path: string;
   /** Why it failed. */
   reason: FileUploadRejectionReason;
   /** The size limit in bytes, when one was set. */
@@ -32,8 +45,13 @@ export type FileUploadStatus = 'pending' | 'uploading' | 'ready' | 'error';
 export type FileUploadEntry = {
   /** Stable key used for rendering. */
   id: string;
-  /** File represented by this row. */
-  file: File;
+  /**
+   * File represented by this row. A row for a rejected folder or an unreadable entry has none,
+   * and has a `path`.
+   */
+  file?: File;
+  /** Names the row when it is more than the file's name, such as `skill/run.ts`. */
+  path?: string;
   /** Visual state rendered for the file. */
   status: FileUploadStatus;
   /** Optional 0-100 progress percentage used while uploading. */
@@ -58,6 +76,13 @@ export type FileUploadProps = Omit<
   maxSize?: number;
   /** Maximum number of files allowed. Files beyond this limit are rejected. */
   maxFiles?: number;
+  /**
+   * Takes folders: a dropped folder gives every file inside it, and a "Choose folder" button opens
+   * a folder picker. Implies `multiple`. The first file past `maxFiles` stops the reading with one
+   * `too-many` rejection. A dropped folder is rejected as `folder` when this is off.
+   * @default false
+   */
+  foldersAllowed?: boolean;
   /** Disables the file picker and drag-and-drop surface. */
   disabled?: boolean;
   /** Native input name used for form submission. */
@@ -128,6 +153,11 @@ export type FileUploadProps = Omit<
   fileList?: Snippet<[FileUploadEntry[], ((entry: FileUploadEntry) => void) | undefined]>;
   /** Fires with accepted files after local validation passes. */
   onFilesAccepted?: (files: File[]) => void;
+  /**
+   * Fires with the same accepted files as `onFilesAccepted`, each with its `path`: the path from a
+   * dropped or chosen folder, such as `skill/run.ts`, or the file's name.
+   */
+  onFilesWithPaths?: (files: FileWithPath[]) => void;
   /** Fires with the full resolved entry list after local validation changes it. */
   onFilesChange?: (entries: FileUploadEntry[]) => void;
   /** Fires with rejected files and reasons after local validation runs. */

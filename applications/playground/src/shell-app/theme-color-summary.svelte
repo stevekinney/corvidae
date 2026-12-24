@@ -32,6 +32,10 @@
     context: ThemePreviewContext;
     /** The color the controls currently show. */
     color: DtcgColor;
+    /** The draft's CSS in the shown color mode. */
+    values: ReadonlyMap<string, string>;
+    /** The color follows others, so only the shown mode's result is known. */
+    linked: boolean;
     dependentsOpen?: boolean;
     /** Select a dependent in the catalogue. */
     onFollow: (path: string) => void;
@@ -41,13 +45,15 @@
     envelope,
     context,
     color,
+    values,
+    linked,
     dependentsOpen = $bindable(false),
     onFollow,
   }: Props = $props();
 
   const spaceLabel = $derived(spaceDefinition(color.colorSpace)?.label ?? color.colorSpace);
   const gamut = $derived(gamutInfo(color));
-  const background = $derived(effectiveBackground(row, envelope, context));
+  const background = $derived(effectiveBackground(row, envelope, context, values));
   const modes = $derived(colorsByMode(envelope, row.path));
   const alpha = $derived(colorAlpha(color));
   // Tokens composed as alpha steps over this one (for `border.ink`, the five border tiers),
@@ -58,7 +64,9 @@
       // `accent.background`), which need not be the edited color's own backdrop.
       const stepRow = catalogueRowByPath(step.path);
       const backdrop =
-        stepRow === undefined ? background : effectiveBackground(stepRow, envelope, context);
+        stepRow === undefined
+          ? background
+          : effectiveBackground(stepRow, envelope, context, values);
       const painted = withAlpha(color, step.alpha * colorAlpha(color));
       const composited = backdrop === null ? null : compositeOver(painted, backdrop.color);
       return {
@@ -140,20 +148,23 @@
     </p>
   {/if}
 
-  <section class="compare" aria-label="Light and dark compared">
-    <h3>Light and dark</h3>
-    <div class="compare__grid">
-      {#each [['Light', modes.light], ['Dark', modes.dark]] as const as [label, value] (label)}
-        <div class="compare__mode" data-testid={`compare-${label.toLowerCase()}`}>
-          {@render swatch(value, `${label} value of ${row.path}`)}
-          <span>
-            <strong>{label}</strong>
-            <code>{value === null ? 'not a literal color' : authoredText(value)}</code>
-          </span>
-        </div>
-      {/each}
-    </div>
-  </section>
+  <!-- A linked color's stored values are the ones Cinder shipped, not what it comes to now. -->
+  {#if !linked}
+    <section class="compare" aria-label="Light and dark compared">
+      <h3>Light and dark</h3>
+      <div class="compare__grid">
+        {#each [['Light', modes.light], ['Dark', modes.dark]] as const as [label, value] (label)}
+          <div class="compare__mode" data-testid={`compare-${label.toLowerCase()}`}>
+            {@render swatch(value, `${label} value of ${row.path}`)}
+            <span>
+              <strong>{label}</strong>
+              <code>{value === null ? 'not a literal color' : authoredText(value)}</code>
+            </span>
+          </div>
+        {/each}
+      </div>
+    </section>
+  {/if}
 
   {#if steps.length > 0}
     <section class="steps" aria-label="Shades made from this color" data-testid="color-alpha-steps">
@@ -188,7 +199,7 @@
     </section>
   {/if}
 
-  <Collapsible variant="flat" trigger="Colors that follow this one" bind:open={dependentsOpen}>
+  <Collapsible lazy variant="flat" trigger="Colors that follow this one" bind:open={dependentsOpen}>
     <div data-testid="color-dependents">
       {#if dependents === null}
         <p class="muted">Tracing dependents…</p>
@@ -330,6 +341,8 @@
     background: none;
     color: var(--cinder-accent-text);
     font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
     cursor: pointer;
   }
   .link:focus-visible {

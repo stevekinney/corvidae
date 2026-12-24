@@ -104,7 +104,8 @@ describe('drawer.css footer bar (COR-2322 AC2)', () => {
   test('draws a 24px fade above the bar that never takes a click', () => {
     const fade = `${bottomFooter}::before`;
     expect(declared(fade, 'position')).toBe('absolute');
-    expect(declared(fade, 'inset-block-end')).toBe('100%');
+    // It overlaps the bar by a pixel, so no text shows between them at a fractional height.
+    expect(declared(fade, 'inset-block-end')).toBe('calc(100% - 1px)');
     expect(declared(fade, 'block-size')).toBe('var(--cinder-space-6)');
     expect(declared(fade, 'pointer-events')).toBe('none');
     const background = declared(fade, 'background') ?? '';
@@ -135,7 +136,10 @@ describe('drawer.css detents (COR-2322 AC1)', () => {
     expect(declared(".cinder-drawer__panel[data-cinder-detent='peek']", 'height')).toBe(
       'var(--_cinder-drawer-peek-height)',
     );
-    expect(declared(".cinder-drawer__panel[data-cinder-detent='medium']", 'height')).toBe('50dvh');
+    // Half a phone on its side is a title and a footer, so half has a floor.
+    expect(declared(".cinder-drawer__panel[data-cinder-detent='medium']", 'height')).toBe(
+      'max(50dvh, 22rem)',
+    );
     expect(declared(".cinder-drawer__panel[data-cinder-detent='large']", 'height')).toBe(
       'calc(90dvh - var(--_cinder-keyboard-inset, 0px))',
     );

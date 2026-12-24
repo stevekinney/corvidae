@@ -52,7 +52,7 @@
     </div>
   </Alert>
   {#if parts.length > 0}
-    <Collapsible variant="flat" trigger={copy.errorDetails}>
+    <Collapsible lazy variant="flat" trigger={copy.errorDetails}>
       <div
         class="ib-run-error"
         role="group"

@@ -33,7 +33,7 @@ type PortableDocument = {
 
 export type PortablePlan = {
   documents: PortableDocument[];
-  /** Tokens left out of every document, with the reason. A complete export has none. */
+  /** Tokens left out of every document, with the reason: Cinder's own CSS-only tokens. */
   omitted: OmittedToken[];
   /** Tokens exported with their DTCG value whose trusted CSS recipe is not part of DTCG. */
   recipesNotExported: RecipeNote[];

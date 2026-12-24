@@ -620,6 +620,7 @@ export type {
   FileUploadRejectionReason,
   FileUploadStatus,
   FileUploadVariant,
+  FileWithPath,
   RejectedFile,
 } from '@lostgradient/file-upload/components/file-upload/index.ts';
 
@@ -712,6 +713,7 @@ export { default as Input } from '@lostgradient/input/components/input/index.ts'
 export type {
   InputProps,
   InputType,
+  InputUnit,
   InputVariant,
 } from '@lostgradient/input/components/input/index.ts';
 
@@ -1548,6 +1550,7 @@ export type {
   TableProps,
   TableSectionContext,
   TableSort,
+  TableSortLink,
   TableVerticalAlign,
 } from '@lostgradient/table/components/table/index.ts';
 

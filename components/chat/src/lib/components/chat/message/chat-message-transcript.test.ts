@@ -416,11 +416,12 @@ describe('transcript presentation', () => {
   });
 
   test('the agent’s instructions are muted text folded to one line until shown', async () => {
-    const { container, getByRole } = mount({
+    const { container } = mount({
       message: message({ role: 'system', content: 'You are a refund helper. Be brief.' }),
     });
-    const toggle = getByRole('button', { name: 'Instructions' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    const toggle = container.querySelector('summary')!;
+    expect(toggle.textContent?.trim()).toBe('Instructions');
+    expect(toggle.closest('details')?.open).toBe(false);
     // COR-2438: Cinder's disclosure, a chevron and the one word, never "Instructions" and "Show"
     // joined by a middle dot.
     expect(toggle.closest('.cinder-collapsible')).not.toBeNull();
@@ -431,8 +432,8 @@ describe('transcript presentation', () => {
     // No time, Copy or other line: the instructions are not a message anyone sent.
     expect(container.querySelector('.chat-message-line')).toBeNull();
     await fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    // The toggle names what it opens; its state is aria-expanded and the chevron, not a word.
+    expect(toggle.closest('details')?.open).toBe(true);
+    // The toggle names what it opens; its state is the element's own open and the chevron, not a word.
     expect(toggle.textContent?.trim()).toBe('Instructions');
     const body = container.querySelector('.chat-message-body');
     expect(body?.textContent).toContain('You are a refund helper');

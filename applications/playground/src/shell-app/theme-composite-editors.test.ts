@@ -260,11 +260,98 @@ describe('shadow layers', () => {
       expect(input(`layer-1-${member}-amount`)).not.toBeNull();
     }
     const blur = input('layer-0-blur-amount');
-    const label = target.querySelector(`label[for="${blur.id}"]`)!.textContent;
-    expect(label).toContain('Fx shadow');
-    expect(label).not.toContain('fx.shadow');
-    expect(label).toContain('layer 1');
-    expect(label).toContain('blur');
+    // The label is the part alone; the layer's group says which layer.
+    expect(target.querySelector(`label[for="${blur.id}"]`)!.textContent?.trim()).toBe('Blur');
+    expect(blur.closest('[data-testid="composite-layer"]')!.getAttribute('aria-label')).toBe(
+      'Shadow layer 1',
+    );
+  });
+
+  test('a layer shows its color in the field and says a range only when it refuses one', async () => {
+    await open('fx.shadow', 'shadow');
+    const layer = target.querySelector('[data-testid="composite-layer"]')!;
+    const swatch = layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!;
+    const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+    expect(swatch.closest('.cinder-input-group')!.contains(text)).toBe(true);
+    expect(swatch.firstElementChild!.getAttribute('style')).toContain('--chip:');
+    expect(layer.textContent).not.toContain('A number');
+  });
+
+  // The picker works in sRGB: showing it must not rewrite a color it cannot hold.
+  test.each(['color(display-p3 1 0.2 0)', 'oklch(0.7 0.35 150)', '#36F'])(
+    'opening and closing the picker leaves %s as it was typed',
+    async (typed) => {
+      await open('fx.shadow', 'shadow');
+      const layer = target.querySelector('[data-testid="composite-layer"]')!;
+      const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+      const swatch = layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!;
+      await typeInto(text, typed);
+      swatch.click();
+      await settle();
+      expect(layer.querySelector('[data-testid="inline-color-picker"]')).not.toBeNull();
+      expect(swatch.getAttribute('aria-expanded')).toBe('true');
+      swatch.click();
+      await settle();
+      expect(layer.querySelector('[data-testid="inline-color-picker"]')).toBeNull();
+      expect(text.value).toBe(typed);
+    },
+  );
+
+  // A half-typed color emptied the picker, so everything under it jumped up and back.
+  test('the picker stays open and usable while its field holds half a color', async () => {
+    await open('fx.shadow', 'shadow');
+    const layer = target.querySelector('[data-testid="composite-layer"]')!;
+    const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+    const swatch = layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!;
+    await typeInto(text, '#3366ff');
+    swatch.click();
+    await settle();
+    const hue = layer.querySelector('[aria-label="Hue"]');
+    expect(hue?.isConnected).toBe(true);
+    await typeInto(text, '#33');
+    expect(hue?.isConnected).toBe(true);
+    expect(swatch.disabled).toBe(false);
+  });
+
+  // The first digit brought the color inside sRGB, and the field being typed in was gone.
+  test('typing a channel keeps the channels until the picker is opened again', async () => {
+    await open('fx.shadow', 'shadow');
+    const layer = target.querySelector('[data-testid="composite-layer"]')!;
+    const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+    const swatch = layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!;
+    await typeInto(text, 'oklch(0.7 0.35 150)');
+    swatch.click();
+    await settle();
+    const chroma = [...layer.querySelectorAll<HTMLInputElement>('input')].find((field) =>
+      field.getAttribute('aria-label')?.startsWith('Chroma'),
+    )!;
+    await typeInto(chroma, '0');
+    expect(chroma.isConnected).toBe(true);
+    await typeInto(chroma, '0.1');
+    expect(text.value).toContain('0.1 150');
+    expect(layer.querySelector('[aria-label="Hue"]')).toBeNull();
+    [...layer.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Use the picker')!
+      .click();
+    await settle();
+    expect(layer.querySelector('[aria-label="Hue"]')).not.toBeNull();
+    expect(document.activeElement).toBe(swatch);
+  });
+
+  test('Reset after a channel edit brings the picker back', async () => {
+    await open('fx.shadow', 'shadow');
+    const layer = target.querySelector('[data-testid="composite-layer"]')!;
+    const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+    await typeInto(text, 'oklch(0.7 0.35 150)');
+    layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!.click();
+    await settle();
+    const chroma = [...layer.querySelectorAll<HTMLInputElement>('input')].find((field) =>
+      field.getAttribute('aria-label')?.startsWith('Chroma'),
+    )!;
+    await typeInto(chroma, '0.1');
+    expect(target.querySelector('[aria-label="Hue"]')).toBeNull();
+    await click('Back to saved value');
+    expect(target.querySelector('[aria-label="Hue"]')).not.toBeNull();
   });
 
   test('editing one member rewrites only that member and keeps references and flags', async () => {
@@ -305,7 +392,7 @@ describe('shadow layers', () => {
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toBe(
       '{fx.a}',
     );
-    await click('Replace Fx shadow shadow layer 2 offset x reference with a literal');
+    await click('Unlink Fx shadow, shadow layer 2 X');
     expect(input('layer-1-offsetX-amount').value).toBe('4');
     await click('Apply');
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toEqual({
@@ -319,7 +406,7 @@ describe('shadow layers', () => {
     const revision = controller.draft!.revision;
     await typeInto(input('layer-0-blur-amount'), 'abc');
     expect(input('layer-0-blur-amount').getAttribute('aria-invalid')).toBe('true');
-    await click('Apply');
+    expect(button('Apply').disabled).toBe(true);
     expect(input('layer-0-blur-amount').value).toBe('abc');
     expect(controller.draft!.revision).toBe(revision);
     expect(entries(controller)).toBe(1);
@@ -348,7 +435,7 @@ describe('shadow layers', () => {
     await typeInto(input('layer-0-blur-amount'), '9');
     await click('Apply');
     expect(controller.draftValues.get(row.cssProperty)).not.toBe(shipped);
-    await click('Reset to Cinder’s value');
+    await click('Reset');
     expect(controller.draftValues.get(row.cssProperty)).toBe(shipped);
     expect(controller.draft!.envelope.overrides.light).toEqual({});
     await controller.undo();
@@ -360,7 +447,7 @@ describe('the other composites', () => {
   test('border: width, color and style are all editable and style survives', async () => {
     const { controller } = await open('fx.border', 'border');
     await typeInto(input('width-amount'), '3');
-    await click('Replace Fx border color reference with a literal');
+    await click('Unlink Fx border Color');
     await typeInto(input('color-text'), 'oklch(0.5 0.2 270)');
     await choose(target.querySelector<HTMLSelectElement>('select[id$="style-named"]')!, 'dashed');
     await click('Apply');

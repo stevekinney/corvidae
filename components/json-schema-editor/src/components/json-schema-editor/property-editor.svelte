@@ -599,6 +599,7 @@
     {#each ['allOf', 'anyOf', 'oneOf'] as const as keyword (keyword)}
       {#if Array.isArray(objectValue[keyword]) && !(keyword === 'oneOf' && enumSource === 'oneOf')}
         <Collapsible
+          lazy
           class="cinder-jse-section cinder-jse-section--collapsible"
           variant="flat"
           trigger={keyword}

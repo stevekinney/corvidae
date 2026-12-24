@@ -466,10 +466,12 @@
           onFilesChange={(entries) => {
             referenceUploadEntries = entries.filter((entry) => entry.rejectionReason !== undefined);
           }}
-          rejectionMessage={({ file, reason }) =>
+          rejectionMessage={({ path, reason }) =>
             reason === 'too-large'
-              ? `${file.name} is too large; documents can be up to 64 KB. Nothing was added.`
-              : `${file.name} must be text or Markdown. Nothing was added.`}
+              ? `${path} is too large; documents can be up to 64 KB. Nothing was added.`
+              : reason === 'folder'
+                ? `${path} is a folder. Nothing was added.`
+                : `${path} must be text or Markdown. Nothing was added.`}
         />
       </FormSection>
     </div>

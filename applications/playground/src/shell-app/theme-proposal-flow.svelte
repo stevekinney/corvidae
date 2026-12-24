@@ -9,6 +9,9 @@
    */
   import { Button } from '@lostgradient/cinder';
 
+  import { reviewIcon } from './theme-action-icons.svelte';
+  import { describeContexts } from './theme-check-grouping.ts';
+
   import ThemeImpactList from './theme-impact-list.svelte';
   import { checksEvaluator, computeChecksDelta, type ChecksDelta } from './theme-impact-checks.ts';
   import { impactIsCurrent } from './theme-impact.ts';
@@ -61,7 +64,7 @@
       onapplied();
       return;
     }
-    failure = `${outcome.path ?? impact.target}: ${outcome.message}`;
+    failure = outcome.message;
     controller.announcement = failure;
   }
 
@@ -87,6 +90,7 @@
     <div class="checks" data-testid="impact-checks">
       <Button
         label="Check this change"
+        leadingIcon={reviewIcon}
         variant="secondary"
         size="sm"
         disabled={checks === 'running' || stale}
@@ -111,14 +115,14 @@
                 {#if entry.introduced.length > 0}
                   <ul aria-label={`Introduced ${entry.severity} findings`}>
                     {#each entry.introduced.slice(0, 10) as finding (finding.id)}
-                      <li>{finding.message} ({finding.context})</li>
+                      <li>{finding.message} ({describeContexts([finding.context])})</li>
                     {/each}
                   </ul>
                 {/if}
                 {#if entry.resolved.length > 0}
                   <ul aria-label={`Resolved ${entry.severity} findings`}>
                     {#each entry.resolved.slice(0, 10) as finding (finding.id)}
-                      <li>{finding.message} ({finding.context})</li>
+                      <li>{finding.message} ({describeContexts([finding.context])})</li>
                     {/each}
                   </ul>
                 {/if}
