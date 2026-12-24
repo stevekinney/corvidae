@@ -101,8 +101,10 @@ export async function openChecks(page: Page) {
 export async function closeChecks(page: Page): Promise<void> {
   const trigger = page.getByTestId('open-checks');
   if ((await trigger.getAttribute('aria-expanded')) === 'true') {
+    // A side panel beside the page on a wide screen, a modal sheet on a phone.
     await page
       .getByRole('complementary', { name: 'Checks' })
+      .or(page.getByRole('dialog', { name: 'Checks' }))
       .getByRole('button', { name: 'Close drawer' })
       .click();
   }

@@ -186,6 +186,21 @@
     gap: var(--cinder-space-4);
     min-width: 0;
   }
+  /*
+   * The phone's strip is a few lines tall and cuts through whatever comes next, so its last
+   * lines fade into the page. The query is on the frame's own height: the strip is at most 11rem.
+   */
+  @media (max-height: 11.5rem) {
+    .stage::after {
+      content: '';
+      position: fixed;
+      inset-inline: 0;
+      inset-block-end: 0;
+      block-size: var(--cinder-space-8);
+      background: linear-gradient(transparent, var(--cinder-surface-canvas));
+      pointer-events: none;
+    }
+  }
   .stage__loading {
     margin: 0;
     font-size: var(--cinder-text-sm);

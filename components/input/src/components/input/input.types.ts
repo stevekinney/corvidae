@@ -8,6 +8,14 @@ export type InputType =
 /** Visual style of the input. `"code"` applies the shared monospace metric set (font-family, font-size, line-height, tab-size) used for source-like values such as regular expressions, URIs, and identifiers. `"bare"` is an editable title: text that looks like a 600-weight title and is edited in place. */
 export type InputVariant = 'default' | 'code' | 'bare';
 
+/** One unit a value can be written in. */
+export type InputUnit = {
+  /** The unit itself, as `onUnitChange` reports it, such as `px`. */
+  value: string;
+  /** What the menu shows. Defaults to the value. */
+  label?: string;
+};
+
 type InputAddonProps = (
   | { leading?: never; leadingInteractive?: never; trailing?: never; trailingInteractive?: never }
   | {
@@ -23,6 +31,7 @@ type InputAddonProps = (
       trailing: Snippet;
       /** When true, the trailing adornment is interactive and included in the accessibility tree. Default `false`. */
       trailingInteractive?: boolean;
+      units?: never;
     }
   | {
       leading: Snippet;
@@ -31,6 +40,7 @@ type InputAddonProps = (
       trailing: Snippet;
       /** When true, the trailing adornment is interactive and included in the accessibility tree. Default `false`. */
       trailingInteractive?: boolean;
+      units?: never;
     }
 ) & {
   /** Additional class names applied to the grouped control frame when leading or trailing content is present. */
@@ -104,6 +114,19 @@ export type InputProps = Omit<HTMLInputAttributes, 'class' | 'size'> &
      * @default "md"
      */
     size?: 'sm' | 'md' | 'lg';
+    /**
+     * Units the value can be written in. They become a menu inside the field, at its end, so a
+     * number and its unit read as one control. The menu takes the trailing slot, so it cannot
+     * be combined with `trailing`. A form submits the value alone, so send the unit yourself. Include the unit in use even when it is not one of the usual ones, or the menu
+     * has nothing to select.
+     */
+    units?: readonly InputUnit[];
+    /** The unit in use, by its `value`. Bindable. */
+    unit?: string | undefined;
+    /** Accessible name of the unit menu. Defaults to the label followed by "unit". */
+    unitLabel?: string;
+    /** Called with the unit a person picks. The value is left as it is: converting it is yours. */
+    onUnitChange?: (next: string) => void;
     /** Attachment for native input access and lifecycle-scoped listeners. */
     inputAttachment?: Attachment<HTMLInputElement>;
     /** Custom class merged with `.cinder-input`. */

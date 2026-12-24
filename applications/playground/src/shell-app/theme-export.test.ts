@@ -80,10 +80,10 @@ describe('the source envelope', () => {
     const invalid = await takeExportSnapshot(broken, evaluator);
     const plan = planExports(invalid, true);
     expect(artifact(plan, 'source').available).toBe(true);
-    expect(artifact(plan, 'source').caveat).toBe('Unvalidated');
+    expect(artifact(plan, 'source').caveat).toBe('Has errors');
     expect(artifact(plan, 'css').available).toBe(false);
     expect(artifact(plan, 'tailwind').available).toBe(false);
-    expect(artifact(plan, 'portable-subset').available).toBe(false);
+    expect(artifact(plan, 'portable').available).toBe(false);
     expect(artifact(plan, 'report').available).toBe(true);
   });
 
@@ -120,7 +120,7 @@ describe('gating', () => {
     expect(snapshot.counts.advisory).toBeGreaterThan(0);
     const unacknowledged = planExports(snapshot, false);
     expect(unacknowledged.acknowledgeable).toBe(0);
-    for (const kind of ['css', 'tailwind', 'portable-subset'] as const) {
+    for (const kind of ['css', 'tailwind', 'portable'] as const) {
       expect(artifact(unacknowledged, kind).available).toBe(true);
     }
   });
@@ -147,7 +147,7 @@ describe('gating', () => {
     const distinct = distinctOfSeverity(reportFindings(snap.report), 'accessibility-error');
     expect(distinct).toBeLessThan(snap.counts['accessibility-error']);
     expect(artifact(plan, 'css').blockedReason).toStartWith(`${distinct} accessibility`);
-    for (const kind of ['css', 'tailwind', 'portable', 'portable-subset'] as const) {
+    for (const kind of ['css', 'tailwind', 'portable'] as const) {
       expect(artifact(plan, kind).available).toBe(false);
       expect(artifact(plan, kind).blockedReason).toContain('accessibility');
       expect(artifact(plan, kind).files).toEqual([]);
@@ -164,7 +164,7 @@ describe('gating', () => {
     const snap = await takeExportSnapshot(createDraft(other), evaluator);
     const plan = planExports(snap, true);
     expect(snap.baseIsCurrent).toBe(false);
-    expect(artifact(plan, 'source').caveat).toBe('Unvalidated');
+    expect(artifact(plan, 'source').caveat).toBe('Has errors');
     expect(artifact(plan, 'css').blockedReason).toContain('different Cinder base');
     expect(artifact(plan, 'tailwind').blockedReason).toBe(artifact(plan, 'css').blockedReason);
     expect(artifact(plan, 'report').files[0]!.text).toContain('"matchesThisBuild": false');
@@ -209,7 +209,7 @@ describe('Tailwind v4 CSS', () => {
     const tailwind = artifact(released, 'tailwind');
     expect(tailwind.available).toBe(true);
     const file = tailwind.files[0]!;
-    expect(file.filename).toBe('edited-theme-theme-aa.tailwind-theme.css');
+    expect(file.filename).toBe('edited-theme.tailwind-theme.css');
     expect(file.mime).toBe('text/css');
     const [theme, aliases] = file.text.split('@theme inline {\n');
     const deployment = artifact(released, 'css').files[0]!.text;
@@ -243,23 +243,29 @@ describe('Tailwind v4 CSS', () => {
 });
 
 describe('portable DTCG documents', () => {
-  const complete = artifact(released, 'portable');
-  const subset = artifact(released, 'portable-subset');
+  const exported = artifact(released, 'portable');
 
-  test('complete export is blocked because CSS-only tokens have no faithful DTCG form', () => {
-    expect(complete.available).toBe(false);
-    expect(complete.blockedReason).toContain('4 tokens have no faithful DTCG representation');
-    expect(complete.files).toEqual([]);
-  });
-
-  test('the explicit subset lists the four CSS-only tokens and writes no placeholder', () => {
+  test('names the four CSS-only tokens it leaves out and writes no placeholder', () => {
+    for (const { path } of released.portable.omitted) {
+      expect(exported.detail).toContain(`\`${path}\``);
+    }
+    // The rows are told apart by what differs, not by a long name that mostly repeats.
+    expect(exported.files.map((file) => file.label)).toEqual([
+      'Light mode, default motion',
+      'Light mode, reduced motion',
+      'Light mode, forced reduced motion',
+      'Dark mode, default motion',
+      'Dark mode, reduced motion',
+      'Dark mode, forced reduced motion',
+      'Report on what was left out',
+    ]);
     expect(released.portable.omitted.map((o) => o.path)).toEqual([
       'carousel.aspect-ratio',
       'carousel.slide-size',
       'code-block.height',
       'spinner.indicator',
     ]);
-    const files = subset.files;
+    const files = exported.files;
     expect(files.length).toBe(7);
     expect(files.at(-1)?.filename).toEndWith('.portability-report.json');
     for (const file of files.slice(0, 6)) {
@@ -298,14 +304,14 @@ describe('portable DTCG documents', () => {
   });
 
   test('the portability report says what was omitted and that nothing replaced it', () => {
-    const report = JSON.parse(subset.files.at(-1)!.text);
+    const report = JSON.parse(exported.files.at(-1)!.text);
     expect(report.complete).toBe(false);
     expect(report.omittedTokens.length).toBe(4);
     expect(report.summary).toContain('No placeholder');
     expect(report.cinderBase.sourceDigest).toBe(CINDER_BASE.sourceDigest);
   });
 
-  test('the subset re-imports as a supported DTCG document without CSS bindings', async () => {
+  test('a document re-imports as a supported DTCG document without CSS bindings', async () => {
     const dark = released.portable.documents[3]!;
     const result = await preflightImport(dark.text, dark.filename, pristine.envelope);
     expect(result.outcome).toBe('dtcg-document');

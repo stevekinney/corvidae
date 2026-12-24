@@ -51,7 +51,8 @@ describe('Modal close control touch target (COR-2403)', () => {
     expect(closeTop).toContain('var(--cinder-text-lg) * var(--cinder-leading-snug)');
     expect(closeTop).toContain('var(--_cinder-modal-grabber-height, 0px)');
     expect(css).toContain('--_cinder-modal-grabber-height: calc(');
-    expect(declared('.cinder-modal__close', 'margin-inline')).toBe('auto var(--cinder-space-2)');
+    // At least the 4px the hit area grows past the face, so the clipped panel contains it.
+    expect(declared('.cinder-modal__close', 'margin-inline')).toBe('auto var(--cinder-space-3)');
     expect(declared('.cinder-modal__panel', 'overflow')).toBe('hidden');
 
     const coarse = css.slice(css.indexOf('@media (any-pointer: coarse)'));

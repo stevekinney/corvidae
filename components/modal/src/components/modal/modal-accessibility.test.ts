@@ -226,6 +226,7 @@ describe('Modal', () => {
       getOpen: () => true,
       getDialogElement: () => dialog,
       getBodyElement: () => undefined,
+      focusWasVisible: false,
     });
     await waitFor(() => expect(document.activeElement === button).toBe(true));
     dialog.remove();
