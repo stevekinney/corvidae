@@ -153,6 +153,10 @@ describe('markCodeLines over Shiki output', () => {
       const notes = [{}, { highlightedHtml: highlight(code) }].map((props) => {
         const { container } = render(CodeBlock, { code, annotations, ...props });
         const text = container.querySelector('.cinder-code-block__annotation')?.textContent?.trim();
+        // Each side of the comparison is the path it names.
+        expect(container.querySelector('pre span[style]') !== null).toBe(
+          'highlightedHtml' in props,
+        );
         cleanup();
         return text;
       });
