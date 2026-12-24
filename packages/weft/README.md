@@ -63,7 +63,7 @@ The smallest useful Weft program has four moving pieces: a storage backend, a na
 
 ```typescript file=hello-world.ts
 import { Engine, workflow } from '@lostgradient/weft';
-import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
+import { BunSQLiteStorage } from '@lostgradient/weft/storage/bun-sqlite';
 
 type WelcomeInput = {
   name: string;
@@ -230,7 +230,7 @@ Sleeps survive process restarts. Signals pause workflows for seconds, days, or w
 
 ```typescript file=approval.ts
 import { Engine, signal, workflow } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 
 declare const ship: (input: { orderId: string }) => Promise<void>;
 
@@ -333,7 +333,7 @@ Signals are workflow control. When the thing receiving a command is an applicati
 
 ```typescript
 import { Mailbox } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 
 await using storage = new MemoryStorage();
 using mailbox = new Mailbox({ storage, namespace: 'bureau', resourceId: 'agent-7' });
@@ -366,7 +366,7 @@ The mailbox is for commands coming _in_ to a resource. For work going _out_ — 
 
 ```typescript
 import { Outbox } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 
 await using storage = new MemoryStorage();
 using outbox = new Outbox({
@@ -403,7 +403,7 @@ Attach indexed metadata to a workflow at runtime, then list and filter on it.
 
 ```typescript
 import { Engine, workflow } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 
 const order = workflow({ name: 'order' })
   .searchAttributes({
@@ -439,7 +439,7 @@ As of June 12, 2026, [Temporal's public human-approval example](https://docs.tem
 
 ```typescript
 import { Engine, workflow } from '@lostgradient/weft';
-import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
+import { BunSQLiteStorage } from '@lostgradient/weft/storage/bun-sqlite';
 
 type PaymentRequest = {
   orderId: string;
@@ -481,15 +481,15 @@ If the process crashes after the approval decision is checkpointed, the reviewer
 A small `Storage` interface over string keys and `Uint8Array` values: five required methods (`get`, `put`, `delete`, `scan`, `batch`) plus optional capabilities (`conditionalBatch`, `has`, `deletePrefix`) that adapters can implement when their backend supports them. Built-in adapters:
 
 - **`MemoryStorage`** for development and tests
-- **`BunSQLiteStorage`** (package `@lostgradient/storage-bun-sqlite`) for SQLite persistence under Bun
+- **`BunSQLiteStorage`** (subpath `@lostgradient/weft/storage/bun-sqlite`) for SQLite persistence under Bun
 - **`NodeSQLiteStorage`** (package `@lostgradient/storage-node-sqlite`) for SQLite persistence under Node.js via `better-sqlite3`
 - **`LMDBStorage`** (package `@lostgradient/storage-lmdb`) for embedded high-throughput workloads; accepts a `durability: 'relaxed'` option that skips `fsync` on every commit, trading crash durability for write latency—use it for test fixtures, not production storage. `capabilities().persistence` reports `'ephemeral'` for a relaxed-durability instance (instead of `'local'`), so `assertDurableStorageForRecovery()` correctly rejects it
 - **`TursoStorage`** (package `@lostgradient/storage-turso`) for distributed libSQL deployments
 - **`NeonStorage`** (package `@lostgradient/storage-neon`) for durable remote Neon/Postgres deployments
-- **`IndexedDBStorage`** (package `@lostgradient/storage-indexeddb`) for browser environments
+- **`IndexedDBStorage`** (subpath `@lostgradient/weft/storage/indexeddb`) for browser environments
 - **`CloudflareDurableObjectSQLiteStorage`** (package `@lostgradient/storage-cloudflare`) for Cloudflare Durable Objects, over `ctx.storage.sql`
 - **`WebExtensionStorage`** (package `@lostgradient/storage-web-extension`) for extension contexts using `browser.storage` or `chrome.storage`
-- **`HTTPStorage`** (subpath `@lostgradient/weft/storage/http`) for remote storage over Weft's HTTP storage routes
+- **`HTTPStorage`** (package `@lostgradient/weft`) for remote storage over Weft's HTTP storage routes
 - **`CompressedStorage`** wrapper for transparent `gzip` or `brotli` compression
 
 Bring your own backend by implementing the interface—five methods is enough.
@@ -505,10 +505,9 @@ For long-running workflows, `history.retentionWindow` can compact old event-log 
 `serve({ host: bunServerHost, ... })` uses `Bun.serve()` to expose the engine over HTTP and WebSocket with a versioned REST API. The source workspace also has an injected Node host. See the [runtime matrix](https://github.com/stevekinney/corvidae/blob/main/packages/weft/documentation/reference/operating-contract.md#runtime-and-storage) for package availability and fixture coverage.
 
 ```typescript
-import { Engine } from '@lostgradient/weft';
-import { serve } from '@lostgradient/weft/server';
+import { Engine, serve } from '@lostgradient/weft';
 import { bunServerHost } from '@lostgradient/weft/bun';
-import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
+import { BunSQLiteStorage } from '@lostgradient/weft/storage/bun-sqlite';
 import { checkout } from './checkout.ts';
 
 const engine = new Engine({ storage: new BunSQLiteStorage('./weft.db') });
@@ -540,9 +539,8 @@ decodeCursor('garbage'); // null
 `serve({ auth })` accepts API keys, JWTs, and mutual TLS. Every operation except `weft.system.principal` requires an authorization scope, and the scope a caller holds comes from its credential: a JWT's `scope`, `scp`, and `permissions` claims, the `defaultApiKeyScopes` you give static API keys, or the principal your `resolveApiKeyPrincipal` returns.
 
 ```typescript
-import { Engine } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
-import { serve } from '@lostgradient/weft/server';
+import { Engine, serve } from '@lostgradient/weft';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 import { bunServerHost } from '@lostgradient/weft/bun';
 
 await using engine = new Engine({ storage: new MemoryStorage() });
@@ -605,7 +603,7 @@ Catalog hosts can serve their own operations and resources over HTTP with the [B
 
 ```typescript
 import { Engine, serve } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 import { bunServerHost } from '@lostgradient/weft/bun';
 
 await using engine = new Engine({ storage: new MemoryStorage() });
@@ -724,7 +722,7 @@ Schedules also emit `schedule:fired` on the live engine each time a schedule act
 
 ```typescript
 import { Engine, createObservabilityInterceptors } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 
 await using engine = new Engine({ storage: new MemoryStorage() });
 
@@ -743,7 +741,7 @@ Inside workflow code, `ctx.log` emits structured console records with `workflowI
 To keep a run's lines with the run, create a log store over the engine's storage, pass its `sink` as `onLog`, and pass the store as `workflowLogs`:
 
 ```typescript
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 import { Engine, createWorkflowLogStore } from '@lostgradient/weft';
 
 const storage = new MemoryStorage();
@@ -806,7 +804,7 @@ Every error Weft throws extends `WeftError`, so a single `instanceof` check catc
 
 ```typescript
 import { Engine, isWeftError } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 
 await using engine = new Engine({ storage: new MemoryStorage() });
 
@@ -855,12 +853,12 @@ The exported `WeftErrorCode` union lists every code that belongs to a public, ex
 bun add @lostgradient/weft
 ```
 
-Storage backends and adapters are exported under subpaths so they only load when imported (the Bun SQLite, Node SQLite, LMDB, Turso, Neon, IndexedDB, and web-extension adapters are their own packages, `@lostgradient/storage-bun-sqlite`, `@lostgradient/storage-node-sqlite`, `@lostgradient/storage-lmdb`, `@lostgradient/storage-turso`, `@lostgradient/storage-neon`, `@lostgradient/storage-indexeddb`, and `@lostgradient/storage-web-extension`):
+Weft 0.32.0 bundles the Bun SQLite and IndexedDB adapters under separate subpaths. Import the HTTP adapter from the package root. The source workspace also contains separate packages for Node SQLite, LMDB, Turso, Neon, and web extensions.
 
 ```typescript
-import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
-import { IndexedDBStorage } from '@lostgradient/storage-indexeddb';
-import { HTTPStorage } from '@lostgradient/weft/storage/http';
+import { BunSQLiteStorage } from '@lostgradient/weft/storage/bun-sqlite';
+import { IndexedDBStorage } from '@lostgradient/weft/storage/indexeddb';
+import { HTTPStorage } from '@lostgradient/weft';
 ```
 
 The `bun` runtime version `1.3.13` or later is required.
@@ -880,7 +878,7 @@ import {
   workflow,
   type StepWorkflowContext,
 } from '@lostgradient/weft';
-import { MemoryStorage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/weft/storage';
 
 declare const greet: (name: string) => Promise<string>;
 declare const notify: (greeting: string) => Promise<void>;
