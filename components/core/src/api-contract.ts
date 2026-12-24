@@ -705,6 +705,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     html_attrs: 'HTMLAttributes',
     props: {
       placement: { optional: true, type_kind: 'TSTypeReference', default: L('top') },
+      overflow: { optional: true, type_kind: 'TSUnionType', default: L('nowrap') },
       divided: { optional: true, type_kind: 'TSBooleanKeyword', default: B(true) },
       labelsVisible: { optional: true, type_kind: 'TSTypeReference', default: L('always') },
       menuTogglePlacement: {
