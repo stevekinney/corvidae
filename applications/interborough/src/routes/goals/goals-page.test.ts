@@ -935,7 +935,7 @@ describe('a goal’s page', () => {
         '2026-11-02T16:41:00.000Z',
       );
       expect(attempts[1]?.textContent).toContain(
-        'Tool runner took 2\u00a0min 5\u00a0s Summary listed 3 of 4 refunds waiting for approval',
+        'Tool runner Took 2\u00a0min 5\u00a0s Summary listed 3 of 4 refunds waiting for approval',
       );
     });
     const list = view.container.querySelector<HTMLElement>('.cinder-data-list');
@@ -1120,9 +1120,10 @@ describe('an attempt’s verdict (COR-2124)', () => {
       'The answer doesn’t mention “staging fix”.',
     );
     expect(text).toContain('EVIDENCE-SENTINEL-6d2f');
-    // The check in words with its settings, and its exact name and version beneath, with no release.
+    // The check in words with its settings, and its version beneath, with no release.
     expect(text).toContain('Contains phrase “staging fix”');
-    expect(text).toContain('contains-phrase, version 1, built in');
+    expect(text).toContain('Version 1, built in');
+    expect(text).not.toContain('contains-phrase, version');
     expect(text).not.toContain('1.2.3');
     // The settings are not a section of their own.
     expect(within(body).queryByText('Configuration')).toBeNull();

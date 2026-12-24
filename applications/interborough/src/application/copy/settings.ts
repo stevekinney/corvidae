@@ -32,7 +32,7 @@ export const DATA_RETENTION_COPY = {
   intro: 'How long Interborough keeps what it records. Settings save as you leave a field.',
   /** The status at the right of the heading once any row has saved. */
   saved: 'Saved just now',
-  /** The names of the four retention rows; the raw key sits small beside each. */
+  /** The names of the four retention rows. */
   labels: {
     'retention.audit': 'Audit records',
     'retention.runs': 'Run history',

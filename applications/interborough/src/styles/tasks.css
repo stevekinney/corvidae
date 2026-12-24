@@ -70,6 +70,7 @@
 /* Which version each of the header's buttons runs on: a line of its own under the status. */
 .ib-run__beside {
   display: block;
+  margin-block-start: var(--cinder-space-1);
 }
 
 /* Run again, and the link to Settings beneath it while no provider is connected to run it. */
@@ -374,6 +375,22 @@
 
 .ib-run-origin__kind {
   color: var(--cinder-text-muted);
+}
+
+/* What follows the name of the thing that started a run: its own piece, set apart by space and never
+ * a comma, with a capital like every other fact. The space ends the piece before, so a fact that
+ * wraps starts on the line's own edge. */
+.ib-run-origin__fact {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+:has(+ .ib-run-origin__fact) {
+  margin-inline-end: var(--cinder-space-1-5);
+}
+
+.ib-run-origin__fact::first-letter {
+  text-transform: uppercase;
 }
 
 /* A row one level in hangs from the row above it by an elbow, so the indent reads as "started
