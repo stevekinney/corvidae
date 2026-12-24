@@ -1,19 +1,19 @@
 {
   "issue": "COR-3229",
   "branch": "steve/cor-3229-remote-worker-client",
-  "checkedAt": "c7f03ba2b3",
+  "checkedAt": "79836763c0",
   "briefVersion": "702971c3efa8",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/weft/src/worker/installed-consumer.integration.test.ts (Sprite, 01db65c32e)"
+      "evidence": "packages/weft/src/worker/installed-consumer.integration.test.ts (Sprite, 01db65c32e; rerun on the pushed head)"
     },
     {
       "id": "AC2",
-      "status": "needs-decision",
-      "evidence": "Worker side: registration-refusal.test.ts and long-poll-session-loss.test.ts exit 0. Open: the server never offers again a long-poll task whose attempt lease lapsed without a restart"
+      "status": "met-on-branch",
+      "evidence": "registration-refusal.test.ts, long-poll-session-loss.test.ts and server/long-poll-lease-lapse.test.ts: a lapsed long-poll attempt is offered again with the server up, and connect() never confirms a stopped worker"
     },
     {
       "id": "AC3",
