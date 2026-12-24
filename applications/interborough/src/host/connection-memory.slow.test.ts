@@ -1,6 +1,8 @@
 /**
  * COR-3235: recalled memory carries the words of whoever shaped the run that stored it, so in a
  * shared workspace a run recalls only what was stored by people already on its own record.
+ *
+ * A schedule fires on Weft's one-second poll of the real clock, which is why this file is a slow lane.
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { Database } from 'bun:sqlite';

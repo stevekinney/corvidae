@@ -13,12 +13,12 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "earlier-words-bureau.test.ts, connection-dispatch.test.ts, connection-chat-history.test.ts, connection-shaped-runs.test.ts, connection-started-runs.test.ts, connection-host.test.ts, chat-contributors.test.ts, host-eligibility.test.ts, connection-access.test.ts, connection-model-calls.test.ts, connection-memory.test.ts, connection-one-person-memory.test.ts"
+      "evidence": "earlier-words-bureau.test.ts, connection-dispatch.test.ts, connection-chat-history.slow.test.ts, connection-shaped-runs.slow.test.ts, connection-started-runs.test.ts, connection-host.test.ts, chat-contributors.test.ts, host-eligibility.test.ts, connection-access.test.ts, connection-model-calls.test.ts, connection-memory.slow.test.ts, connection-one-person-memory.test.ts"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "connection-access.test.ts (denied cells count no provider fetch, refresh or write), connection-secrets.test.ts, connection-shaped-runs.test.ts, workspace-lifetime.test.ts and scopes.svelte.test.ts for session changes"
+      "evidence": "connection-access.test.ts (denied cells count no provider fetch, refresh or write), connection-secrets.test.ts, connection-shaped-runs.slow.test.ts, workspace-lifetime.test.ts and scopes.svelte.test.ts for session changes"
     }
   ]
 }
