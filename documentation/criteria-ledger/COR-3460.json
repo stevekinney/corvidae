@@ -1,14 +1,14 @@
 {
   "issue": "COR-3460",
   "branch": "steve/cor-3460-composite-fields",
-  "checkedAt": "8f3757067668bc8b736f81246c7fba9c5250f5da",
+  "checkedAt": "9db598ef26b793e10d3774b429381f6a3576cea4",
   "briefVersion": "8ea47fb5e956",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "unhydrated-composite-fields.playwright.ts, both JavaScript settings, 10 passed at 8f37570676"
+      "evidence": "unhydrated-composite-fields.playwright.ts, both JavaScript settings, 16 passed at 08e0e8d485"
     },
     {
       "id": "AC2",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "combobox 126, multi-select 10 and phone-input 75 existing tests passed unedited; PinInput tests rewritten"
+      "evidence": "combobox, multi-select and phone-input existing tests passed unedited at 8f37570676; PinInput tests rewritten"
     },
     {
       "id": "AC5",
@@ -33,17 +33,17 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "spec box comparison at 320 and 1280 passed"
+      "evidence": "spec box comparison at 320 and 1280 passed at 08e0e8d485"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Native forms sections in the five READMEs; README generator check passed"
+      "evidence": "Native forms sections in the five READMEs, updated for required length and the hidden clear button"
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "8 of 10 failed on base source at 6de8bd6e99; 10 of 10 passed at 8f37570676"
+      "evidence": "8 of 10 original tests failed on base source at 6de8bd6e99; 16 of 16 passed at 08e0e8d485"
     }
   ]
 }
