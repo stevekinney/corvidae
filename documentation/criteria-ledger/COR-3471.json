@@ -1,9 +1,9 @@
 {
   "issue": "COR-3471",
   "branch": "steve/cor-3471-reading-type",
-  "checkedAt": "8679f821cb64e0d291f9a9b57df6c1fe6bd2f958",
+  "checkedAt": "09696978e2570de5dc0c36741dfe1c6c173f99cb",
   "briefVersion": "5c04bbeac9c8",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "theme-builder-reading-roles.test.ts applies an edit to each of the 29 tokens and reads the resulting CSS, exit 0"
+      "evidence": "theme-builder-reading-roles.test.ts applies an edit to each of the 29 tokens and reads the resulting CSS, and checks the exported stylesheet, exit 0"
     },
     {
       "id": "AC4",
@@ -27,8 +27,8 @@
     },
     {
       "id": "AC5",
-      "status": "needs-decision",
-      "evidence": "/typography page exists; six captures (light and dark at 390, 834, 1280) retaken on a Sprite at this head with Roboto and inspected; not attached to the pull request"
+      "status": "met-on-branch",
+      "evidence": "/typography page; captures in light and dark at 390, 834 and 1280 are in a comment on COR-3471, linked from pull request 1997, attached and checked by the coordinator"
     },
     {
       "id": "AC6",
