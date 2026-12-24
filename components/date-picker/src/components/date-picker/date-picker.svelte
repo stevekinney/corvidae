@@ -25,6 +25,8 @@
     description,
     error,
     disabled = false,
+    name,
+    required,
     class: className,
     'aria-describedby': ariaDescribedBy,
     'aria-invalid': ariaInvalid,
@@ -98,10 +100,13 @@
     const form = element.form;
     if (!form) return;
 
-    function handleFormReset(): void {
-      queueMicrotask(() => {
-        if (inputElement !== element) return;
+    let resetSyncTimeout: ReturnType<typeof setTimeout> | undefined;
+    function handleFormReset(event: Event): void {
+      // A reset button runs microtasks before the fields empty, so the text is read a task later.
+      resetSyncTimeout = setTimeout(() => {
+        if (event.defaultPrevented || inputElement !== element) return;
         value = normalizeValue(element.value || undefined, granularity);
+        element.value = normalizedValue ?? '';
         updateInputValidity(element);
       });
     }
@@ -109,6 +114,7 @@
     form.addEventListener('reset', handleFormReset);
     return () => {
       form.removeEventListener('reset', handleFormReset);
+      clearTimeout(resetSyncTimeout);
     };
   });
 
@@ -214,6 +220,8 @@
       class="cinder-date-picker__input"
       {id}
       type="text"
+      {name}
+      {required}
       value={normalizedValue ?? ''}
       min={normalizedMin}
       max={normalizedMax}
@@ -285,6 +293,7 @@
   description={resolvedDescription}
   {error}
   {disabled}
+  {required}
   class={classNames('cinder-date-picker', className)}
   labelClass="cinder-date-picker__label"
   descriptionClass="cinder-date-picker__description"

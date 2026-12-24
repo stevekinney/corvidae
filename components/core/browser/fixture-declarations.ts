@@ -12,6 +12,7 @@ export const appFixtureDeclarations = {
   'click-away-listener': ['assertion'],
   'command-menu': ['assertion'],
   'composite-fields': ['assertion'],
+  'date-fields': ['assertion'],
   'edge-to-edge-list': ['assertion'],
   'file-upload': ['assertion'],
   'focus-trap': ['assertion'],
