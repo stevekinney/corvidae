@@ -149,6 +149,10 @@ try {
     );
     const subpathStyles = join(scratch, 'subpath-styles.ts');
     await copyFile(join(import.meta.dir, 'cinder-release-subpath-styles.ts'), subpathStyles);
+    await copyFile(
+      join(import.meta.dir, 'cinder-release-stylesheet-class.ts'),
+      join(scratch, 'cinder-release-stylesheet-class.ts'),
+    );
     await $`bun ${subpathStyles} ${name}`.cwd(scratch);
   }
   if (name === 'cinder') await $`npm audit --omit=dev --audit-level=high`.cwd(scratch);
