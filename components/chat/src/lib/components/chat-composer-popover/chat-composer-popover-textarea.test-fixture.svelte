@@ -19,7 +19,7 @@
 
   function handleKeyDown(event: KeyboardEvent): void {
     if (event.isComposing) return;
-    composerProps.oncomposerkeydown(event);
+    composerProps.onComposerKeyDown(event);
     if (event.defaultPrevented) return;
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -58,7 +58,7 @@
     aria-autocomplete={composerProps.composerAriaAutocomplete}
     oninput={(event) => composerProps.onComposerInput(value, event)}
     onkeydown={handleKeyDown}
-    onpointerup={composerProps.oncomposerselectionchange}
-    onselect={composerProps.oncomposerselectionchange}
-    onblur={composerProps.oncomposerblur}></textarea>
+    onpointerup={composerProps.onComposerSelectionChange}
+    onselect={composerProps.onComposerSelectionChange}
+    onblur={composerProps.onComposerBlur}></textarea>
 </form>

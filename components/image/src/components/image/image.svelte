@@ -22,8 +22,8 @@
     placeholder,
     class: className,
     fallback,
-    onLoad,
-    onError,
+    onload,
+    onerror,
     ...rest
   }: ImageProps = $props();
 
@@ -44,12 +44,12 @@
 
   function handleLoad(event: Event) {
     loadedRequest = request;
-    onLoad?.(event);
+    onload?.(event);
   }
 
   function handleError(event: Event) {
     erroredRequest = request;
-    onError?.(event);
+    onerror?.(event);
   }
 
   // Cached/SSR-hydrated images may already be complete before the load

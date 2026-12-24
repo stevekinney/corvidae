@@ -44,6 +44,8 @@
     clearSearchLabel = 'Clear search',
     doneLabel = 'Done',
     cancelLabel = 'Cancel',
+    onOpenChange,
+    onSelectedChange,
     onDone,
     onCancel,
     triggerRef = null,
@@ -137,15 +139,24 @@
     return parts.join(', ');
   }
 
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
+
   function handleDone(): void {
     const next = orderChosen(items, chosen, selected);
+    const changed =
+      next.length !== selected.length || next.some((value, index) => value !== selected[index]);
     selected = next;
-    open = false;
+    if (changed) onSelectedChange?.(next);
+    setOpen(false);
     onDone?.(next);
   }
 
   function handleCancel(): void {
-    open = false;
+    setOpen(false);
     onCancel?.();
   }
 
@@ -156,7 +167,7 @@
 </script>
 
 <Modal
-  bind:open
+  bind:open={() => open, setOpen}
   {title}
   {triggerRef}
   closeButtonVisible={false}
@@ -258,7 +269,7 @@
                         aria-label={item.label}
                         aria-describedby={item.description ? `${rowId}-description` : undefined}
                         checked={chosen.has(item.value)}
-                        onValueChange={(next) => setChosen(item, next)}
+                        onCheckedChange={(next) => setChosen(item, next)}
                       />
                     {/if}
                   </span>

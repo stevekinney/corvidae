@@ -182,7 +182,7 @@
           checked={allOn}
           indeterminate={selected > 0 && !allOn}
           {disabled}
-          onValueChangeRequest={(next) => {
+          onCheckedChangeRequest={(next) => {
             onChooseAll(
               tools.map((row) => row.tool),
               next,
@@ -232,7 +232,7 @@
                     aria-label={copy.onLabel(headingOf(row))}
                     checked={choice?.on ?? false}
                     {disabled}
-                    onValueChangeRequest={(next) => {
+                    onCheckedChangeRequest={(next) => {
                       onChoose(row.tool, { on: next });
                       return next;
                     }}

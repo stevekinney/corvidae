@@ -74,6 +74,7 @@ A run of text in one of the typography variants `display`, `h1` to `h5`, `captio
 | `variant` | `"display"` \| `"h1"` \| `"h2"` \| `"h3"` \| `"h4"` \| `"h5"` \| `"caption"` \| `"body"` \| `"code"` | no | `"body"` | Typography variant. Headings render `h1` to `h5`, and `display` renders an `h1`; `caption` and `body` render paragraphs, and `code` renders an inline `code` element in the monospace face that takes the size of the text around it, for an identifier. |
 | `actions` | `(opaque)` | no | — | Content that sits beside the "Show more" button on the line under a clamped run, separated from it by a space and a colour step, such as a "Show raw payloads" link. Ignored without `clamp`. Not expressible in JSON Schema; see the component types for the signature. |
 | `children` | `(opaque)` | no | — | Required text content. Not expressible in JSON Schema; see the component types for the signature. |
+| `onExpandedChange` | `(opaque)` | no | — | Called with the new state when a person presses "Show more" or "Show less". Not called when the parent sets `expanded`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

@@ -13,7 +13,7 @@ type SnapshotCollapsibleProps = {
   trigger: string | Snippet<[CollapsibleTriggerState]>;
   children: Snippet;
   open?: boolean;
-  onToggle?: (open: boolean) => void;
+  onOpenChange?: (open: boolean) => void;
   disabled?: boolean;
   triggerAriaLabel?: string | ((state: CollapsibleTriggerState) => string);
   variant?: 'default' | 'flat';

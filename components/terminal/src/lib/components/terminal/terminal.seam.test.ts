@@ -187,7 +187,7 @@ describe('an engine that fails during a session', () => {
       title: 'Shell',
       state: 'writable',
       controller: failedController,
-      onRecoveryRequest: () => {
+      onRecover: () => {
         requests += 1;
       },
     });

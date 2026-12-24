@@ -700,7 +700,7 @@ describe('ChatInput', () => {
     });
   });
 
-  describe('oncomposerkeydown', () => {
+  describe('onComposerKeyDown', () => {
     test('supports modifier-enter submission', async () => {
       let submitCount = 0;
       const target = document.createElement('div');
@@ -768,7 +768,7 @@ describe('ChatInput', () => {
         target,
         props: {
           id: 'composer-keydown-order',
-          oncomposerkeydown: () => calls.push('keydown'),
+          onComposerKeyDown: () => calls.push('keydown'),
           onsubmit: () => calls.push('submit'),
         },
       });
@@ -792,7 +792,7 @@ describe('ChatInput', () => {
         target,
         props: {
           id: 'composer-keydown-prevent-default',
-          oncomposerkeydown: (event: KeyboardEvent) => event.preventDefault(),
+          onComposerKeyDown: (event: KeyboardEvent) => event.preventDefault(),
           onsubmit: () => {
             submitCount += 1;
           },
@@ -871,7 +871,7 @@ describe('ChatInput', () => {
         target,
         props: {
           id: 'composer-keydown-ime-hook',
-          oncomposerkeydown: (event: KeyboardEvent) => {
+          onComposerKeyDown: (event: KeyboardEvent) => {
             keydownCount += 1;
             event.preventDefault();
           },
@@ -898,7 +898,7 @@ describe('ChatInput', () => {
   });
 
   describe('composer overlay caret hooks', () => {
-    test('fires oncomposerselectionchange for pointer and caret-key activity', async () => {
+    test('fires onComposerSelectionChange for pointer and caret-key activity', async () => {
       const events: string[] = [];
       const target = document.createElement('div');
       document.body.append(target);
@@ -906,7 +906,7 @@ describe('ChatInput', () => {
         target,
         props: {
           id: 'composer-selection-change',
-          oncomposerselectionchange: (event: Event) => events.push(event.type),
+          onComposerSelectionChange: (event: Event) => events.push(event.type),
         },
       });
 
@@ -920,7 +920,7 @@ describe('ChatInput', () => {
       target.remove();
     });
 
-    test('fires oncomposerblur when focus leaves the composer', async () => {
+    test('fires onComposerBlur when focus leaves the composer', async () => {
       const events: string[] = [];
       const target = document.createElement('div');
       document.body.append(target);
@@ -928,7 +928,7 @@ describe('ChatInput', () => {
         target,
         props: {
           id: 'composer-blur',
-          oncomposerblur: (event: FocusEvent) => events.push(event.type),
+          onComposerBlur: (event: FocusEvent) => events.push(event.type),
         },
       });
 

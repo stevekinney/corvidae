@@ -45,7 +45,7 @@ describe('KeyValueEditor', () => {
     const updates: KeyValueEntry[][] = [];
     const { container, rerender } = render(KeyValueEditor, {
       entries: [{ id: 'host', key: 'Host', value: 'localhost' }],
-      onValueChange: (next: KeyValueEntry[]) => updates.push(next),
+      onEntriesChange: (next: KeyValueEntry[]) => updates.push(next),
     });
     await rerender({ entries: [{ id: 'port', key: 'Port', value: '443' }] });
     expect(container.querySelectorAll('input')[0]?.value).toBe('Port');
@@ -66,7 +66,7 @@ describe('KeyValueEditor', () => {
     const updates: KeyValueEntry[][] = [];
     const { container } = render(KeyValueEditor, {
       entries: [{ id: 'host', key: 'Host', value: 'localhost' }],
-      onValueChange: (next: KeyValueEntry[]) => updates.push(next),
+      onEntriesChange: (next: KeyValueEntry[]) => updates.push(next),
     });
     const pendingKey = requiredInstance(
       container.querySelector('.cinder-key-value-editor__row[data-cinder-pending] input'),
@@ -108,7 +108,7 @@ describe('KeyValueEditor', () => {
   test('typing a value first into the empty row adds a pair with an empty key', async () => {
     const updates: KeyValueEntry[][] = [];
     const { container } = render(KeyValueEditor, {
-      onValueChange: (next: KeyValueEntry[]) => updates.push(next),
+      onEntriesChange: (next: KeyValueEntry[]) => updates.push(next),
     });
     const inputs = container.querySelectorAll<HTMLInputElement>('input');
     expect(inputs).toHaveLength(2);
@@ -120,7 +120,7 @@ describe('KeyValueEditor', () => {
     const updates: KeyValueEntry[][] = [];
     const { container } = render(KeyValueEditor, {
       entries: [],
-      onValueChange: (next: KeyValueEntry[]) => updates.push(next),
+      onEntriesChange: (next: KeyValueEntry[]) => updates.push(next),
     });
     const pending = requiredInstance(
       container.querySelector('.cinder-key-value-editor__row[data-cinder-pending]'),
@@ -311,7 +311,7 @@ describe('KeyValueEditor', () => {
           { id: 'first', key: 'DUPLICATE', value: 'same' },
           { id: 'second', key: 'DUPLICATE', value: 'same' },
         ],
-        onValueChange: (next: KeyValueEntry[]) => updates.push(next),
+        onEntriesChange: (next: KeyValueEntry[]) => updates.push(next),
       });
       const keyInputs = container.querySelectorAll<HTMLInputElement>('input');
       const secondKeyInput = keyInputs[2]!;

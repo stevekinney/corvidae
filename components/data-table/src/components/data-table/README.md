@@ -46,7 +46,7 @@ Pass a `cell` snippet to draw the content of every body cell, and mark the colum
 
 ### Groups, footer and loading more
 
-`groupBy` opens each run of rows with a header row that names the group and, after a dot, its detail (`Today, Nov 2, Central time`). `footer` draws a row below the last, such as "Showing 12 of 1,240 events, newest first. Scroll to load more." `onReachEnd` fires when the end scrolls into view, so a long table loads more rows by scrolling and needs no Load more button.
+`groupBy` opens each run of rows with a header row that names the group and, after a dot, its detail (`Today, Nov 2, Central time`). `footer` draws a row below the last, such as "Showing 12 of 1,240 events, newest first. Scroll to load more." `onEndReached` fires when the end scrolls into view, so a long table loads more rows by scrolling and needs no Load more button.
 
 ### Rows that open
 
@@ -87,8 +87,9 @@ Set `labelStackedTitle` on a `fit` DataTable to show the column's label above ea
 | `hasRowMessage` | `(opaque)` | no | — | Whether a row has a message under it. Without it, every row has one while `rowMessage` is set. Not expressible in JSON Schema; see the component types for the signature. |
 | `isRowSelectionDisabled` | `(opaque)` | no | — | Returns true when a row should render a disabled selection checkbox. Not expressible in JSON Schema; see the component types for the signature. |
 | `onColumnResize` | `(opaque)` | no | — | Called after a column width changes through a pointer or keyboard resize handle. Not expressible in JSON Schema; see the component types for the signature. |
-| `onReachEnd` | `(opaque)` | no | — | Called when the end of the table scrolls into view, and again after `rows` grows while the end is still in view, so a table loads more rows by scrolling and needs no button. Pass it only while there are more rows to load, and guard against a load already in flight. Not expressible in JSON Schema; see the component types for the signature. |
+| `onEndReached` | `(opaque)` | no | — | Called when the end of the table scrolls into view, and again after `rows` grows while the end is still in view, so a table loads more rows by scrolling and needs no button. Pass it only while there are more rows to load, and guard against a load already in flight. Not expressible in JSON Schema; see the component types for the signature. |
 | `onRowOpen` | `(opaque)` | no | — | Makes each row open on a click, Enter or Space, and gives the rows one tab stop with Arrow keys, Home and End moving between them. A click on a control inside the row (a button, a link, a field) does not open it. Not expressible in JSON Schema; see the component types for the signature. |
+| `onSelectedRowIdsChange` | `(opaque)` | no | — | Called with the new row ids, an array or a Set as `selectedRowIds` is, when a person changes the selection. Not called when the parent sets `selectedRowIds` or a form resets. Not expressible in JSON Schema; see the component types for the signature. |
 | `rowMessage` | `(opaque)` | no | — | Draws a message across the full width of the table directly under a row, such as the line that says a save failed. It is a row of its own, not squeezed into a cell, and it belongs to the row above it. Which rows have one is `hasRowMessage`. Give the message `role="alert"` when it reports a failure, so it is announced. Not expressible in JSON Schema; see the component types for the signature. |
 | `rows` | `(opaque)` | yes | — | Row data. Each entry is read via `column.key` for each column. Not expressible in JSON Schema; see the component types for the signature. |
 | `rowSelectionLabel` | `(opaque)` | no | — | Accessible label for an individual row selection checkbox. Not expressible in JSON Schema; see the component types for the signature. |

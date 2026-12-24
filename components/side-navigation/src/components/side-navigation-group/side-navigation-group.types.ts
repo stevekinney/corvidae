@@ -21,6 +21,8 @@ export type SideNavigationGroupProps = Omit<HTMLLiAttributes, 'id' | 'class'> & 
   labelVisibility?: 'visible' | 'hidden';
   /** Whether the group is expanded. Bindable. Default: true. */
   expanded?: boolean;
+  /** Called with the new state when a person opens or closes the group. Not called when the parent sets `expanded`. */
+  onExpandedChange?: (expanded: boolean) => void;
   /** When true, the disclosure button is disabled. Default: false. */
   disabled?: boolean;
   /**

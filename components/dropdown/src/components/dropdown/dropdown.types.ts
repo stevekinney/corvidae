@@ -45,6 +45,8 @@ type DropdownDiscriminant =
       id?: string;
       /** Controls the open state of the dropdown menu; bindable for controlled usage. */
       open?: boolean;
+      /** Called with the new state when the menu opens or closes itself. Not called when the parent sets `open`. */
+      onOpenChange?: (open: boolean) => void;
       /**
        * Preferred menu placement relative to the trigger. Default `bottom-start`.
        * The rendered menu may still flip to stay within the viewport.
@@ -58,6 +60,7 @@ type DropdownDiscriminant =
       children?: Snippet;
       trigger?: never;
       open?: never;
+      onOpenChange?: never;
       /**
        * Preferred menu placement relative to the trigger. Default `bottom-start`.
        * The rendered menu may still flip to stay within the viewport.
