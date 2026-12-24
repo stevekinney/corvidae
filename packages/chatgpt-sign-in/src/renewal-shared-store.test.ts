@@ -292,6 +292,35 @@ describe('a renewing process that stops partway', () => {
   });
 });
 
+describe('a renewing process that outlives its claim', () => {
+  test('before the issuer has its token, adopts what another renewed', async () => {
+    const world = await createWorld();
+    const barrier = world.first.stopAt('request');
+    const renewal = world.first.access();
+    await barrier.reached.promise;
+    world.clock.time += 2 * minute;
+    const accessToken = await world.second.access();
+
+    barrier.released.resolve();
+    expect(await renewal).toBe(accessToken);
+    expect(await world.savedAccess()).toBe(accessToken);
+  });
+
+  // The limit a claim's time sets: both are signed out, as they were before there were claims.
+  test('after the issuer has spent its token, leaves both to sign in again', async () => {
+    const world = await createWorld();
+    const barrier = world.first.stopAt('answer');
+    const renewal = rejection(world.first.token());
+    await barrier.reached.promise;
+    world.clock.time += 2 * minute;
+    expect(await rejection(world.second.token())).toMatchObject({ code: 'sign_in_again' });
+
+    barrier.released.resolve();
+    expect(await renewal).toMatchObject({ code: 'sign_in_again' });
+    expect(await world.savedTokens()).toBeNull();
+  });
+});
+
 describe('a claim', () => {
   test.each(['lost', 'refused by a server error'] as const)(
     'ends with a request that is %s, so another process need not wait',

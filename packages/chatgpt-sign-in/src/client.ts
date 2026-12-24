@@ -71,7 +71,10 @@ export interface ChatgptSignIn {
   complete(query: string | URLSearchParams): Promise<Session>;
   /** The saved account, or `undefined` when none is saved under that client identifier. */
   getSession(clientId: string): Promise<Session | undefined>;
-  /** The stored access token while valid, a renewed one once it is within the renewal window. */
+  /**
+   * The stored access token while valid, a renewed one once it is within the renewal window. While
+   * another client's claim holds the renewal, the stored token is returned until it expires.
+   */
   getAccessToken(clientId: string): Promise<AccessToken>;
   signOut(clientId: string): Promise<SignOutResult>;
   /**

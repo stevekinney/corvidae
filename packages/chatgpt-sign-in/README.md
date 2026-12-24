@@ -53,7 +53,7 @@ For processes that share a store, the host must provide:
 What a claim cannot cover, in each case with the result that both clients may have to sign in again:
 
 - A token request still unanswered after two minutes, including a machine that slept partway, can be followed by another client's request for the same token.
-- A store that will not keep a claim does not stop the renewal: the token is sent as it would be without one.
+- A store that will not keep a claim does not stop the renewal: the token is sent as it would be without one. So it is where the host record is missing or cannot be parsed. A host record that cannot be read at all stops it instead: nothing is sent, and the saved token is returned while valid.
 - A process that exits holding a renewal it could not save has lost it.
 
 A started sign-in lives in the store too, so `begin` and `complete` may run in different processes or Worker isolates: `savePending(state, value, expiresAt)` keeps the attempt, and `takePending(state)` returns it and deletes it in one atomic step, which makes a state single-use. The pending value holds the PKCE verifier; protect it like a credential.
