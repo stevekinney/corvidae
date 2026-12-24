@@ -106,7 +106,10 @@ async function connected(listener?: Listener) {
     expect(rotated.status).toBe(200);
     return rotated.body.access_token!;
   };
-  const active = async () => (await store.getGrant('grant'))?.active;
+  const active = async () => {
+    const grant = await store.getGrant('grant');
+    return grant?.active;
+  };
   return { storage, store, issuer, post, refresh, rotate, active, told, reported };
 }
 
@@ -194,7 +197,9 @@ describe('a reused refresh token', () => {
   test('tells the host once when two requests spend one unspent token at once', async () => {
     const connection = await connected();
     const answers = await Promise.all([connection.refresh(), connection.refresh()]);
-    expect(answers.map((answer) => answer.status).toSorted()).toEqual([200, 400]);
+    expect(answers.map((answer) => answer.status).toSorted((left, right) => left - right)).toEqual([
+      200, 400,
+    ]);
     expect(connection.told).toEqual(['grant']);
     expect(await connection.active()).toBe(false);
   });
@@ -229,7 +234,8 @@ describe('a reused refresh token', () => {
     const connection = await connected();
     await connection.rotate();
     expect(await connection.refresh()).toEqual(refused);
-    expect((await connection.post('/oauth/revoke', { token: 'refresh' })).status).toBe(200);
+    const revocation = await connection.post('/oauth/revoke', { token: 'refresh' });
+    expect(revocation.status).toBe(200);
     expect(connection.told).toEqual(['grant', 'grant']);
   });
 });
@@ -318,14 +324,15 @@ test('a replay closes a live connection that is waiting for its next message', a
     new Request(resource, { headers: { authorization: `Bearer ${access}` } }),
   );
   const reader = response.body!.getReader();
-  expect(new TextDecoder().decode((await reader.read()).value)).toBe('first');
-  let done: boolean | null = null;
-  const next = reader.read().then((result) => (done = result.done));
+  const first = await reader.read();
+  expect(new TextDecoder().decode(first.value)).toBe('first');
+  const answered: boolean[] = [];
+  const next = reader.read().then((result) => answered.push(result.done));
   await quietFor(20);
-  expect(done).toBeNull();
+  expect(answered).toEqual([]);
 
   expect(await connection.refresh()).toEqual(refused);
   await quietFor(20);
-  expect({ done, cancelled }).toEqual({ done: true, cancelled: true });
+  expect({ answered, cancelled }).toEqual({ answered: [true], cancelled: true });
   await next;
 });
