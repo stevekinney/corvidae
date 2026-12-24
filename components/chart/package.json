@@ -33,6 +33,7 @@
   "dependencies": {
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/popover": "workspace:*",
+    "@lucide/svelte": "catalog:",
     "@lostgradient/spinner": "workspace:*",
     "@lostgradient/table": "workspace:*",
     "@lostgradient/tokens": "workspace:*",

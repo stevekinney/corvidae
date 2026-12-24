@@ -17,9 +17,10 @@ export type ChartInteractionOptions = {
    * Pixel axis used by nearestTarget when the pointer moves. Defaults to 'x'.
    * Bar charts switch this to 'y' when orientation is 'horizontal'. Pass a
    * reactive getter (e.g. `() => orientation === 'vertical' ? 'x' : 'y'`) to
-   * follow orientation changes without re-instantiating the class.
+   * follow orientation changes without re-instantiating the class. `'xy'` takes
+   * the nearest target on both axes, for marks that form no columns.
    */
-  pointerAxis?: 'x' | 'y' | (() => 'x' | 'y');
+  pointerAxis?: 'x' | 'y' | 'xy' | (() => 'x' | 'y');
 };
 
 export class ChartInteraction {
@@ -39,7 +40,7 @@ export class ChartInteraction {
    */
   activeTarget = $derived(this.focusedTarget ?? this.pointerTarget);
 
-  readonly #pointerAxisSource: () => 'x' | 'y';
+  readonly #pointerAxisSource: () => 'x' | 'y' | 'xy';
 
   constructor(options: ChartInteractionOptions = {}) {
     const axis = options.pointerAxis ?? 'x';

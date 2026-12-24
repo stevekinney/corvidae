@@ -6,6 +6,8 @@
 - `Navigation`'s collapsed menu opens with no script: it is a native popover, the toggle's attributes carry `popovertarget`, and the server HTML writes no `aria-expanded`. The open menu is no longer moved to `document.body`, so the `__portal-scope` and `__items-owner` elements are gone. A press outside the menu now closes it, and in the collapsed menu the first Escape closes an open `MegaMenu` panel before the second closes the menu.
 - `Navigation` accepts `overflow="wrap"`, so a bar with no `menuToggle` wraps its links instead of running off a narrow screen.
 - `Dropdown` returns focus to its trigger on Escape when it is opened inside another open popover, where focus used to land on `body`.
+- `DotPlot` draws every observation as a dot by category, spreading equal values apart, joins values paired across neighboring categories, and draws estimates as a point with an interval.
+- `GanttChart` draws rows of bars on an elapsed or a time-zone-aware time axis, each bar with a status of pending, running, succeeded, failed or skipped.
 - `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.

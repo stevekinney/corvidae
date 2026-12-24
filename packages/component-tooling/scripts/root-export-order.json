@@ -230,5 +230,7 @@
   "relative-time",
   "terminal-frame",
   "terminal-output",
-  "zoom-pan-viewer"
+  "zoom-pan-viewer",
+  "dot-plot",
+  "gantt-chart"
 ]
