@@ -1,7 +1,7 @@
 /** `Retry-After` as RFC 9110 section 10.2.3 defines it: delay seconds or an HTTP-date. */
 
 /** The longest delay reported. A push service asking for more is reported as asking for this. */
-export const MAXIMUM_RETRY_AFTER_SECONDS = 86_400;
+const MAXIMUM_RETRY_AFTER_SECONDS = 86_400;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

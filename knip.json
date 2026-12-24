@@ -372,6 +372,9 @@
         "**/*.test.ts",
         "**/*.integration.test.ts",
         "src/generate-vapid-keys.ts!",
+        "src/endpoint.test-support.ts",
+        "src/rfc8291.test-support.ts",
+        "src/subscriber.test-support.ts",
         "src/workerd-fixture.ts"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!"]

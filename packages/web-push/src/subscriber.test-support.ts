@@ -7,7 +7,7 @@ import { createDecipheriv, createECDH, hkdfSync, randomBytes } from 'node:crypto
 import { generateVapidKeys } from './generate-keys.ts';
 import type { PushSubscription, SendWebPushOptions } from './send.ts';
 
-export type SentRequest = { url: string; init: RequestInit; headers: Headers; body: Buffer };
+type SentRequest = { url: string; init: RequestInit; headers: Headers; body: Buffer };
 
 export function createSubscriber(endpoint = 'https://push.example.net/push/secret-capability') {
   const userAgent = createECDH('prime256v1');
