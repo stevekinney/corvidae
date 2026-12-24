@@ -6,6 +6,7 @@
     FileUploadRejectionReason,
     FileUploadStatus,
     FileUploadVariant,
+    FileWithPath,
     RejectedFile,
   } from './file-upload.types.ts';
 </script>
@@ -18,6 +19,11 @@
   import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
   import UploadIcon from '@lucide/svelte/icons/upload';
 
+  import {
+    captureDroppedSources,
+    walkDroppedSources,
+    type DroppedSource,
+  } from '@lostgradient/foundation/_internal/dropped-entries.ts';
   import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -31,6 +37,7 @@
     acceptsFile,
     constrainFileUploadEntries,
     dataTransferHasFiles,
+    fileUploadEntryName,
     fileUploadLimit,
     formatAcceptDescription,
     keepSizesTogether,
@@ -38,7 +45,13 @@
     installFileUploadSurfaceActivation,
     synchronizeNativeFileInput,
   } from './file-upload-utilities.ts';
-  import type { FileUploadEntry, FileUploadProps, RejectedFile } from './file-upload.types.ts';
+  import type {
+    FileUploadEntry,
+    FileUploadProps,
+    FileUploadRejectionReason,
+    FileWithPath,
+    RejectedFile,
+  } from './file-upload.types.ts';
   import './file-upload.css';
 
   let {
@@ -47,6 +60,7 @@
     multiple = false,
     maxSize,
     maxFiles,
+    foldersAllowed = false,
     disabled,
     required,
     name,
@@ -65,6 +79,7 @@
     dragActive,
     fileList,
     onFilesAccepted,
+    onFilesWithPaths,
     onFilesChange,
     onReject,
     onFileRetry,
@@ -105,7 +120,14 @@
     inputLabelledBy === undefined ? (consumerLabel ?? browseLabel) : undefined,
   );
 
+  const allowsMultiple = $derived(multiple || foldersAllowed);
+
   let inputElement = $state<HTMLInputElement | null>(null);
+  let folderInputElement = $state<HTMLInputElement | null>(null);
+  // Raised by each drop, folder choice, reset and unmount: a folder read that started under an
+  // earlier number stops, and calls nothing.
+  let readGeneration = 0;
+  let reading = $state(false);
   let dropzoneElement = $state<HTMLDivElement | null>(null);
   let dragDepth = $state(0);
   let internalEntries = $state<FileUploadEntry[]>([]);
@@ -113,7 +135,10 @@
   let cancelPickerReturnFallback = () => {};
   let pendingRemovalAnnouncement = $state<{ id: string; name: string }>();
 
-  onDestroy(() => cancelPickerReturnFallback());
+  onDestroy(() => {
+    cancelPickerReturnFallback();
+    cancelReading();
+  });
   const isDragActive = $derived(dragDepth > 0);
   const renderedEntries = $derived(files ?? internalEntries);
   const resolvedDescription = $derived(
@@ -147,7 +172,7 @@
   });
 
   function synchronizeNativeInputFiles(entries: FileUploadEntry[] = renderedEntries) {
-    synchronizeNativeFileInput(inputElement, entries, multiple, maxFiles);
+    synchronizeNativeFileInput(inputElement, entries, allowsMultiple, maxFiles);
   }
 
   $effect(() => {
@@ -158,7 +183,7 @@
     if (files !== undefined) return;
     const nextEntries = constrainFileUploadEntries(
       internalEntries,
-      fileUploadLimit(multiple, maxFiles),
+      fileUploadLimit(allowsMultiple, maxFiles),
     );
     if (nextEntries.length === internalEntries.length) return;
     if (files === undefined) internalEntries = nextEntries;
@@ -174,6 +199,7 @@
     function handleFormReset(event: Event) {
       queueMicrotask(async () => {
         if (event.defaultPrevented) return;
+        cancelReading();
         await tick();
         const currentFiles = files;
         if (currentFiles !== undefined) {
@@ -219,78 +245,93 @@
     return `${resolvedId}-entry-${internalEntryCounter}-${status}`;
   }
 
-  function validateFiles(sourceFiles: File[]): { accepted: File[]; rejected: RejectedFile[] } {
-    const accepted: File[] = [];
-    const rejected: RejectedFile[] = [];
-
-    for (const file of sourceFiles) {
-      if (maxSize !== undefined && file.size > maxSize) {
-        rejected.push({
-          file,
-          reason: 'too-large',
-          message:
-            rejectionMessage?.({ file, reason: 'too-large', maxSize }) ??
-            `${file.name} is ${formatBytes(file.size)}; maximum is ${formatBytes(maxSize)}`,
-        });
-        continue;
-      }
-
-      if (!acceptsFile(file, accept)) {
-        rejected.push({
-          file,
-          reason: 'wrong-type',
-          message:
-            rejectionMessage?.({ file, reason: 'wrong-type' }) ??
-            `${file.name} is not an accepted file type`,
-        });
-        continue;
-      }
-
-      accepted.push(file);
+  function defaultRejectionMessage(
+    reason: FileUploadRejectionReason,
+    path: string,
+    file: File | undefined,
+    limit: number | undefined,
+  ): string {
+    if (reason === 'folder') return `${path} is a folder; folders are not accepted`;
+    if (reason === 'unreadable') return `${path} could not be read`;
+    if (reason === 'wrong-type') return `${path} is not an accepted file type`;
+    if (reason === 'too-large') {
+      return `${path} is ${formatBytes(file?.size ?? 0)}; maximum is ${formatBytes(maxSize ?? 0)}`;
     }
-
-    const acceptedFileLimit = fileUploadLimit(multiple, maxFiles);
-    const existingAcceptedCount =
-      multiple && acceptedFileLimit !== undefined
-        ? renderedEntries.filter((entry) => entry.rejectionReason === undefined).length
-        : 0;
-    const remainingFileLimit =
-      acceptedFileLimit === undefined
-        ? undefined
-        : Math.max(0, acceptedFileLimit - existingAcceptedCount);
-    if (remainingFileLimit !== undefined && accepted.length > remainingFileLimit) {
-      const extras = accepted.splice(remainingFileLimit);
-      for (const file of extras) {
-        rejected.push({
-          file,
-          reason: 'too-many',
-          message:
-            rejectionMessage?.({
-              file,
-              reason: 'too-many',
-              ...(acceptedFileLimit === undefined ? {} : { maxFiles: acceptedFileLimit }),
-            }) ??
-            `${acceptedFileLimit === 1 ? 'Only one file is' : `Only ${acceptedFileLimit} files are`} allowed; ${file.name} was ignored`,
-        });
-      }
-    }
-
-    return { accepted, rejected };
+    return `${limit === 1 ? 'Only one file is' : `Only ${limit} files are`} allowed; ${path} was ignored`;
   }
 
-  function createEntries(accepted: File[], rejected: RejectedFile[]): FileUploadEntry[] {
+  function rejection(
+    reason: FileUploadRejectionReason,
+    path: string,
+    file?: File,
+    limit?: number,
+  ): RejectedFile {
+    const subject = { path, reason, ...(file === undefined ? {} : { file }) };
+    return {
+      ...subject,
+      message:
+        rejectionMessage?.({
+          ...subject,
+          ...(reason === 'too-large' && maxSize !== undefined ? { maxSize } : {}),
+          ...(limit === undefined ? {} : { maxFiles: limit }),
+        }) ?? defaultRejectionMessage(reason, path, file, limit),
+    };
+  }
+
+  /** Sorts what one drop or choice brought, a file at a time, into what is taken and refused. */
+  function createSelection() {
+    const accepted: FileWithPath[] = [];
+    const rejected: RejectedFile[] = [];
+    const extras: RejectedFile[] = [];
+    const limit = fileUploadLimit(allowsMultiple, maxFiles);
+    const existing =
+      allowsMultiple && limit !== undefined
+        ? renderedEntries.filter((entry) => entry.rejectionReason === undefined).length
+        : 0;
+    const remaining = limit === undefined ? undefined : Math.max(0, limit - existing);
+
+    return {
+      refuse(reason: 'folder' | 'unreadable', path: string) {
+        rejected.push(rejection(reason, path));
+      },
+      /**
+       * Returns `false` once nothing more should be read: at the first file past `maxFiles` when
+       * folders are allowed, so a large folder is not read to the end.
+       */
+      add(file: File, path: string): boolean {
+        if (maxSize !== undefined && file.size > maxSize) {
+          rejected.push(rejection('too-large', path, file));
+        } else if (!acceptsFile(file, accept)) {
+          rejected.push(rejection('wrong-type', path, file));
+        } else if (remaining === undefined || accepted.length < remaining) {
+          accepted.push({ file, path });
+        } else {
+          extras.push(rejection('too-many', path, file, limit));
+          return !foldersAllowed;
+        }
+        return true;
+      },
+      result: () => ({ accepted, rejected: [...rejected, ...extras] }),
+    };
+  }
+
+  /** The row's `path`, kept only when it says more than the file's own name. */
+  const rowPath = (path: string, file: File) => (path === file.name ? {} : { path });
+
+  function createEntries(accepted: FileWithPath[], rejected: RejectedFile[]): FileUploadEntry[] {
     return [
-      ...accepted.map((file) => ({
+      ...accepted.map(({ file, path }) => ({
         id: nextEntryId('pending'),
         file,
+        ...rowPath(path, file),
         status: 'pending' as const,
       })),
-      ...rejected.map((entry) => ({
+      ...rejected.map(({ file, path, message, reason }) => ({
         id: nextEntryId('error'),
-        file: entry.file,
+        ...(file === undefined ? { path } : { file, ...rowPath(path, file) }),
         status: 'error' as const,
-        error: entry.message,
-        rejectionReason: entry.reason,
+        error: message,
+        rejectionReason: reason,
       })),
     ];
   }
@@ -312,25 +353,66 @@
     );
   }
 
-  function processFiles(sourceFiles: File[]) {
-    const { accepted, rejected } = validateFiles(sourceFiles);
+  function deliver({ accepted, rejected }: { accepted: FileWithPath[]; rejected: RejectedFile[] }) {
+    const acceptedFiles = accepted.map((item) => item.file);
     const entries = createEntries(accepted, rejected);
     // An alert says what the last attempt did not add, so the next attempt clears it.
     const kept = renderedEntries.filter((entry) => !alertsForRejections || !isRejection(entry));
-    const nextEntries = multiple ? [...kept, ...entries] : entries;
+    const nextEntries = allowsMultiple ? [...kept, ...entries] : entries;
     if (files === undefined) internalEntries = nextEntries;
     synchronizeNativeInputFiles(files !== undefined && accepted.length === 0 ? files : nextEntries);
-    if (accepted.length > 0) onFilesAccepted?.(accepted);
+    if (accepted.length > 0) {
+      onFilesAccepted?.(acceptedFiles);
+      onFilesWithPaths?.(accepted);
+    }
     onFilesChange?.(nextEntries);
     if (rejected.length > 0) onReject?.(rejected);
-    announceResult(accepted, rejected);
+    announceResult(acceptedFiles, rejected);
     if (files !== undefined) queueMicrotask(() => synchronizeNativeInputFiles());
+  }
+
+  function processFiles(sourceFiles: FileWithPath[]) {
+    const selection = createSelection();
+    for (const { file, path } of sourceFiles) {
+      if (!selection.add(file, path)) break;
+    }
+    deliver(selection.result());
+  }
+
+  function cancelReading() {
+    readGeneration += 1;
+    reading = false;
+  }
+
+  /** Reads dropped folders, then delivers once, unless something replaced this drop meanwhile. */
+  async function readFolders(sources: DroppedSource[]) {
+    const generation = readGeneration;
+    const selection = createSelection();
+    reading = true;
+    await walkDroppedSources(sources, ({ file, path }) => {
+      if (generation !== readGeneration || field.disabled) return false;
+      if (file) return selection.add(file, path);
+      selection.refuse('unreadable', path);
+      return true;
+    });
+    if (generation !== readGeneration) return;
+    reading = false;
+    if (field.disabled) return;
+    deliver(selection.result());
   }
 
   function handleInputChange() {
     cancelPickerReturnFallback();
     if (field.disabled || !inputElement?.files) return;
-    processFiles(Array.from(inputElement.files));
+    cancelReading();
+    processFiles(Array.from(inputElement.files, (file) => ({ file, path: file.name })));
+  }
+
+  function handleFolderChange() {
+    const chosen = Array.from(folderInputElement?.files ?? []);
+    if (field.disabled || chosen.length === 0) return;
+    cancelReading();
+    processFiles(chosen.map((file) => ({ file, path: file.webkitRelativePath || file.name })));
   }
 
   function handleDragEnter(event: DragEvent) {
@@ -365,9 +447,25 @@
     event.preventDefault();
     dragDepth = 0;
     if (field.disabled) return;
-    const droppedFiles = Array.from(event.dataTransfer?.files ?? []);
-    if (droppedFiles.length === 0) return;
-    processFiles(droppedFiles);
+    const sources = captureDroppedSources(event.dataTransfer);
+    if (sources.length === 0) return;
+    cancelReading();
+    if (foldersAllowed && sources.some((source) => source.directory)) {
+      void readFolders(sources);
+      return;
+    }
+    const selection = createSelection();
+    for (const source of sources) {
+      if (source.directory) selection.refuse('folder', source.path);
+      else if (!selection.add(source.file, source.path)) break;
+    }
+    deliver(selection.result());
+  }
+
+  function openFolderPicker() {
+    if (field.disabled || !folderInputElement) return;
+    folderInputElement.value = '';
+    folderInputElement.click();
   }
 
   function openPicker() {
@@ -406,11 +504,12 @@
     if (files === undefined) internalEntries = nextEntries;
     synchronizeNativeInputFiles(nextEntries);
     onFilesChange?.(nextEntries);
+    const entryName = fileUploadEntryName(entry);
     if (files === undefined) {
-      announcer.announce(`${entry.file.name} removed`);
+      announcer.announce(`${entryName} removed`);
       return;
     }
-    pendingRemovalAnnouncement = { id: entry.id, name: entry.file.name };
+    pendingRemovalAnnouncement = { id: entry.id, name: entryName };
     queueMicrotask(async () => {
       await tick();
       synchronizeNativeInputFiles();
@@ -450,6 +549,32 @@
       Release now to validate and queue the selected files.
     </p>
   </div>
+{/snippet}
+
+{#snippet browseButton()}
+  <button
+    type="button"
+    class="cinder-file-upload__button"
+    disabled={field.disabled}
+    aria-describedby={field.describedBy}
+    onclick={openPicker}
+  >
+    {browseLabel}
+  </button>
+{/snippet}
+
+{#snippet folderButton(size: 'sm' | 'md')}
+  <Button
+    type="button"
+    variant="secondary"
+    {size}
+    class="cinder-file-upload__folder"
+    disabled={field.disabled}
+    aria-describedby={field.describedBy}
+    onclick={openFolderPicker}
+  >
+    Choose folder
+  </Button>
 {/snippet}
 
 {#snippet fileRows()}
@@ -502,6 +627,7 @@
     data-variant={variant}
     data-drag-active={isDragActive || undefined}
     data-disabled={field.disabled || undefined}
+    aria-busy={reading || undefined}
     ondragenter={handleDragEnter}
     ondragleave={handleDragLeave}
     ondragover={handleDragOver}
@@ -514,7 +640,7 @@
       class="cinder-file-upload__input"
       type="file"
       {accept}
-      {multiple}
+      multiple={allowsMultiple}
       {name}
       disabled={field.disabled}
       required={field.required}
@@ -529,6 +655,20 @@
       onchange={handleInputChange}
     />
 
+    {#if foldersAllowed}
+      <!-- Unnamed: the files it reads are handed to the input above, which the form submits. -->
+      <input
+        bind:this={folderInputElement}
+        class="cinder-file-upload__input"
+        type="file"
+        webkitdirectory
+        disabled={field.disabled}
+        tabindex="-1"
+        aria-hidden="true"
+        onchange={handleFolderChange}
+      />
+    {/if}
+
     {#if variant === 'dropzone'}
       {#if isDragActive}
         {#if dragActive}
@@ -542,15 +682,14 @@
         {@render defaultIdle()}
       {/if}
 
-      <button
-        type="button"
-        class="cinder-file-upload__button"
-        disabled={field.disabled}
-        aria-describedby={field.describedBy}
-        onclick={openPicker}
-      >
-        {browseLabel}
-      </button>
+      {#if foldersAllowed}
+        <div class="cinder-file-upload__actions">
+          {@render browseButton()}
+          {@render folderButton('md')}
+        </div>
+      {:else}
+        {@render browseButton()}
+      {/if}
     {:else}
       {#if variant === 'button'}
         <Button
@@ -577,6 +716,9 @@
         >
           {browseLabel}
         </Button>
+      {/if}
+      {#if foldersAllowed}
+        {@render folderButton('sm')}
       {/if}
       <span id={field.ownDescriptionId} class="cinder-file-upload__line">
         {#if isDragActive}

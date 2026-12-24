@@ -123,6 +123,18 @@
     text-wrap: pretty;
   }
 
+  /* Browse and Choose folder, side by side while they fit and one height. */
+  .cinder-file-upload__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-file-upload__actions > .cinder-file-upload__folder {
+    min-block-size: 2.75rem;
+  }
+
   .cinder-file-upload__button {
     display: inline-flex;
     align-items: center;

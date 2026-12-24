@@ -12,18 +12,29 @@
 <script lang="ts">
   import { on } from 'svelte/events';
 
+  import {
+    captureDroppedSources,
+    walkDroppedSources,
+    type DroppedSource,
+  } from '@lostgradient/foundation/_internal/dropped-entries.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import {
     acceptsFile,
     dataTransferHasFiles,
   } from '@lostgradient/file-upload/components/file-upload/file-upload-utilities.ts';
-  import type { RejectedFile } from '@lostgradient/file-upload/components/file-upload/file-upload.types.ts';
+  import type {
+    FileWithPath,
+    RejectedFile,
+  } from '@lostgradient/file-upload/components/file-upload/file-upload.types.ts';
   import type { DropZoneProps } from './drop-zone.types.ts';
   import './drop-zone.css';
 
   let {
     onFilesAccepted,
+    onFilesWithPaths,
     onReject,
+    foldersAllowed = false,
     accept,
     label = 'Drop files to add them',
     paste = false,
@@ -37,26 +48,66 @@
   let dragDepth = $state(0);
   const active = $derived(dragDepth > 0);
 
-  /**
-   * Hands over the files `accept` allows and reports the ones it refuses, then says whether any
-   * were allowed. Neither callback is called with an empty list.
-   */
-  function deliver(files: FileList | null | undefined): boolean {
-    const accepted: File[] = [];
+  // Raised by each drop and by the listeners coming off: a folder read that started under an
+  // earlier number stops, and calls nothing.
+  let readGeneration = 0;
+  let reading = $state(false);
+
+  /** Sorts what one drop or paste brought into what `accept` allows and what is refused. */
+  function createSelection() {
+    const accepted: FileWithPath[] = [];
     const rejected: RejectedFile[] = [];
-    for (const file of Array.from(files ?? [])) {
-      if (acceptsFile(file, accept)) accepted.push(file);
-      else {
-        rejected.push({
-          file,
-          reason: 'wrong-type',
-          message: `${file.name} is not an accepted file type`,
-        });
-      }
-    }
-    if (accepted.length > 0) onFilesAccepted(accepted);
-    if (rejected.length > 0) onReject?.(rejected);
-    return accepted.length > 0;
+    return {
+      add(file: File, path: string) {
+        if (acceptsFile(file, accept)) accepted.push({ file, path });
+        else {
+          rejected.push({
+            file,
+            path,
+            reason: 'wrong-type',
+            message: `${path} is not an accepted file type`,
+          });
+        }
+      },
+      refuse(reason: 'folder' | 'unreadable', path: string) {
+        const why =
+          reason === 'folder' ? 'is a folder; folders are not accepted' : 'could not be read';
+        rejected.push({ path, reason, message: `${path} ${why}` });
+      },
+      /**
+       * Hands over what was allowed and reports what was refused, then says whether any file was
+       * allowed. No callback is called with an empty list.
+       */
+      deliver(): boolean {
+        if (accepted.length > 0) {
+          onFilesAccepted(accepted.map((item) => item.file));
+          onFilesWithPaths?.(accepted);
+        }
+        if (rejected.length > 0) onReject?.(rejected);
+        return accepted.length > 0;
+      },
+    };
+  }
+
+  function cancelReading() {
+    readGeneration += 1;
+    reading = false;
+  }
+
+  /** Reads dropped folders, then delivers once, unless something replaced this drop meanwhile. */
+  async function readFolders(sources: DroppedSource[]) {
+    const generation = readGeneration;
+    const selection = createSelection();
+    reading = true;
+    await walkDroppedSources(sources, ({ file, path }) => {
+      if (generation !== readGeneration) return false;
+      if (file) selection.add(file, path);
+      else selection.refuse('unreadable', path);
+      return true;
+    });
+    if (generation !== readGeneration) return;
+    reading = false;
+    selection.deliver();
   }
 
   function handleDragEnter(event: DragEvent) {
@@ -85,7 +136,25 @@
     if (event.defaultPrevented) return;
     // Without this the browser opens the file in place of the page.
     event.preventDefault();
-    deliver(event.dataTransfer?.files);
+    const sources = captureDroppedSources(event.dataTransfer);
+    if (sources.length === 0) return;
+    cancelReading();
+    const carriesFolder = sources.some((source) => source.directory);
+    if (foldersAllowed && carriesFolder) {
+      void readFolders(sources);
+      return;
+    }
+    if (carriesFolder && !onReject) {
+      devWarn(
+        '[cinder/DropZone] A folder was dropped and ignored. Set `foldersAllowed` to read it, or `onReject` to tell the person.',
+      );
+    }
+    const selection = createSelection();
+    for (const source of sources) {
+      if (source.directory) selection.refuse('folder', source.path);
+      else selection.add(source.file, source.path);
+    }
+    selection.deliver();
   }
 
   function handleDragEnd() {
@@ -94,7 +163,9 @@
 
   function handlePaste(event: ClipboardEvent) {
     if (isEditable(event.target) || isEditable(document.activeElement)) return;
-    if (deliver(event.clipboardData?.files)) event.preventDefault();
+    const selection = createSelection();
+    for (const file of Array.from(event.clipboardData?.files ?? [])) selection.add(file, file.name);
+    if (selection.deliver()) event.preventDefault();
   }
 
   // A disabled zone attaches nothing. Turning it off mid-drag runs this cleanup, which also closes
@@ -111,6 +182,7 @@
     return () => {
       for (const remove of removers) remove();
       dragDepth = 0;
+      cancelReading();
     };
   });
 
@@ -124,6 +196,7 @@
   {...rest}
   class={classNames('cinder-drop-zone', customClassName)}
   data-cinder-active={active ? '' : undefined}
+  aria-busy={reading || undefined}
   aria-hidden="true"
 >
   <p class="cinder-drop-zone__label">{label}</p>
