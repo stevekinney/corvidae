@@ -16,5 +16,6 @@
     "**/*.test-support.ts",
     "src/workerd-fixture.ts",
     "src/**/*.workerd-suite.ts"
-  ]
+  ],
+  "references": [{ "path": "../storage/tsconfig.source.json" }]
 }

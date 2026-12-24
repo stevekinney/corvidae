@@ -100,6 +100,8 @@ describe('grant', () => {
   });
 
   const refused: [string, unknown][] = [
+    ['no request at all', undefined],
+    ['a request that is null', null],
     ['a feature the catalog does not have', { ...tester, feature: 'sharing' }],
     ['a feature that is a name every object has', { ...tester, feature: 'toString' }],
     ['no reason', { feature: 'export' }],

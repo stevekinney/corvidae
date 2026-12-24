@@ -41,9 +41,10 @@ export function createGrants<Feature extends string>(context: BillingContext<Fea
   const { catalog, now, store } = context;
 
   async function grant(accountId: string, request: GrantRequest<Feature>): Promise<GrantState> {
-    const { feature, reason, expiresAt } = request;
+    const given = (request ?? {}) as Partial<GrantRequest<Feature>>;
+    const { feature, reason, expiresAt } = given;
     assertAccountId(accountId);
-    if (!catalog.features.includes(feature)) {
+    if (feature === undefined || !catalog.features.includes(feature)) {
       throw new BillingError('invalid-input', 'The catalog has no feature of that name.');
     }
     if (typeof reason !== 'string') {

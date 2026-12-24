@@ -108,6 +108,12 @@ describe('refreshStale', () => {
     expect(told).toEqual(['themes.lifetime']);
   });
 
+  test('refuses no options at all', async () => {
+    const shop = await createShop();
+    const refreshing = shop.billing.refreshStale(undefined as never);
+    expect(await failureOf(refreshing)).toMatchObject({ code: 'invalid-input' });
+  });
+
   for (const limit of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1', undefined]) {
     test(`refuses a limit of ${String(limit)} before any read`, async () => {
       const shop = await createShop();

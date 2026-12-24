@@ -56,8 +56,8 @@ export async function refreshStale(
   refresh: (accountId: string) => Promise<unknown>,
   options: { limit: number },
 ): Promise<RefreshStaleResult> {
-  const { limit } = options;
-  if (!Number.isSafeInteger(limit) || limit < 1) {
+  const { limit } = (options ?? {}) as Partial<typeof options>;
+  if (limit === undefined || !Number.isSafeInteger(limit) || limit < 1) {
     throw new BillingError('invalid-input', 'limit is a whole number of at least 1.');
   }
   const { now, report, store } = context;
