@@ -1,7 +1,7 @@
 {
   "issue": "COR-3588",
   "branch": "steve/cor-3588-every-browser-spec",
-  "checkedAt": "24d9f7b1cbdce6f8ae732a0bc5888167fe641466",
+  "checkedAt": "d0aef170abe9ee6775b0b551e5b4c64d341e5cb8",
   "briefVersion": "6668808403c3",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Fixtures testMatch is a location glob; --list: 509 of 509 tracked specs selected, none unselected."
+      "evidence": "Fixtures testMatch is a location glob; --list: 510 of 510 tracked specs selected at this head, including the one #1998 added."
     },
     {
       "id": "AC3",
