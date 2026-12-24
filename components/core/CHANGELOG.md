@@ -1,5 +1,10 @@
 # Cinder changelog
 
+## 0.41.0
+
+- `CodeEditor` edits JavaScript, TypeScript, Markdown, YAML, JSON and plain text, loading only the chosen language. It is a `textarea` that posts with its form until CodeMirror loads, takes `diagnostics`, and keeps Tab for moving focus unless `tabIndents` is set.
+- `JsonEditor` is built on `CodeEditor`. It now lays out its label and description as `Textarea` does, shows a read-only field and a focused invalid one as `Textarea` does, turns its frame red for a line marked through `diagnostics`, and draws a caret and selection that can be seen in the dark theme.
+
 ## 0.40.0
 
 - Breaking: `Collapsible`, `AccordionItem` and `Faq` are a native `<details>` and `<summary>`, so a page that runs no script opens them, and closed content is in the server HTML. The trigger is no longer a `button`: it carries no `aria-expanded`, and a disabled one carries `aria-disabled`. `lazy` on `Collapsible` and `AccordionItem` mounts content only while open.
