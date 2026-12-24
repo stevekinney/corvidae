@@ -198,6 +198,20 @@
       translate: 0 0;
     }
 
+    /* Sliding out, still open: the script closes the popover when the panel has arrived. */
+    .cinder-sidebar.cinder-sidebar[data-cinder-closing] {
+      pointer-events: none;
+    }
+
+    .cinder-sidebar.cinder-sidebar[data-cinder-closing] > .cinder-sidebar__panel {
+      translate: var(--_cinder-sidebar-slide);
+    }
+
+    .cinder-sidebar.cinder-sidebar[data-cinder-closing]::backdrop {
+      background-color: transparent;
+      backdrop-filter: blur(0);
+    }
+
     .cinder-sidebar:is(.cinder-sidebar--mobile, :popover-open) > .cinder-sidebar__scrim {
       display: block;
       flex: 1;

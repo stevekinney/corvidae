@@ -168,14 +168,47 @@
     };
   }
 
+  /**
+   * Slides the panel back to its edge, then closes the popover, and returns what calls that off.
+   * The stylesheet alone slides it only where a browser can animate `display`.
+   */
+  function slideOut(node: HTMLElement): () => void {
+    node.setAttribute('data-cinder-closing', '');
+    // Asking for the animations applies the new style, so the slide is already among them.
+    const moving = node.getAnimations?.({ subtree: true }) ?? [];
+    let calledOff = false;
+    const close = () => {
+      if (calledOff || !isPopoverOpen(node)) return;
+      node.hidePopover();
+      node.removeAttribute('data-cinder-closing');
+    };
+    if (moving.length === 0) close();
+    else void Promise.allSettled(moving.map((animation) => animation.finished)).then(close);
+    return () => {
+      calledOff = true;
+    };
+  }
+
   // The state drives the popover.
   $effect(() => {
     const node = element;
-    if (!node || !syncedMobileMediaQuery || typeof node.showPopover !== 'function') return;
+    if (!node || !syncedMobileMediaQuery || typeof node.showPopover !== 'function')
+      return undefined;
     const open = isPopoverOpen(node);
-    if (openOnMobile && !open) node.showPopover();
-    else if (!openOnMobile && open) node.hidePopover();
+    const shown = openOnMobile;
+    node.removeAttribute('data-cinder-closing');
+    if (shown && !open) node.showPopover();
+    else if (!shown && open) return slideOut(node);
+    return undefined;
   });
+
+  // Both close controls name the popover, which closes it with no script. Hydrated, the state
+  // closes it instead, so that the panel slides out first.
+  function handleClose(event: MouseEvent): void {
+    if (!mobile) return;
+    event.preventDefault();
+    setCollapsed(true);
+  }
 
   // The browser opens and closes it too: `popovertarget`, Escape and a press outside.
   function handleToggle(event: Event): void {
@@ -291,9 +324,7 @@
           popovertarget={sidebarId}
           popovertargetaction="hide"
           aria-label={closeLabel}
-          onclick={() => {
-            if (mobile) setCollapsed(true);
-          }}
+          onclick={handleClose}
         >
           <svg
             class="cinder-sidebar__close-icon"
@@ -335,9 +366,7 @@
       popovertargetaction="hide"
       tabindex="-1"
       aria-hidden="true"
-      onclick={() => {
-        if (mobile) setCollapsed(true);
-      }}
+      onclick={handleClose}
     ></button>
   {/if}
 </aside>

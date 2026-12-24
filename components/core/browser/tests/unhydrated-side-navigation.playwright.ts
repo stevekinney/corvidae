@@ -71,9 +71,7 @@ test.beforeAll(async () => {
 
 /** A full-page image for design review, in the folder the browser workflow uploads. */
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-  });
+  // `screenshot` waits for the fonts itself; asking the page to would hang Firefox with script off.
   // `rootDir` is the repository: the config's `testDir`.
   const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
   await page.screenshot({ path, animations: 'disabled' });
