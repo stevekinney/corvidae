@@ -1,7 +1,7 @@
 {
   "issue": "COR-3468",
   "branch": "steve/cor-3468-navigation",
-  "checkedAt": "86f3e157709d0ab1fe02ea0f259d05fc1730871e",
+  "checkedAt": "4055805daa420dc5c7a7d4c41ce7a46a892dfb2b",
   "briefVersion": "b36a840aa1cd",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "unhydrated-navigation.playwright.ts in Chromium, Firefox and WebKit, 252 passed on a Sprite at 86f3e15770, JavaScript off and on"
+      "evidence": "unhydrated-navigation.playwright.ts in Chromium, Firefox and WebKit, 258 passed on a Sprite at 4055805daa, JavaScript off and on"
     },
     {
       "id": "AC4",
