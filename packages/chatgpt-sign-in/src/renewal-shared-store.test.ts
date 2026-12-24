@@ -15,7 +15,7 @@ import { createMemoryCredentialStore } from './testing.ts';
 const minute = 60_000;
 
 /** Where a renewing process is stopped. `request`: the issuer has not taken it yet. */
-type Stop = 'claim' | 'request' | 'answer' | 'save';
+type Stop = 'claiming' | 'claim' | 'request' | 'answer' | 'save';
 type WriteFault = 'fails' | 'lands';
 
 interface Barrier {
@@ -58,6 +58,7 @@ async function createWorld() {
         const account = key === state.clientId;
         const claim = key === hostRecordKey;
         if (account) await pass('save');
+        if (claim) await pass('claiming');
         const fault = account ? faults.saves.shift() : claim ? faults.claims.shift() : undefined;
         if (fault === 'fails') throw new Error('the store is unavailable');
         const written = await inner.write(key, value, expectedRevision);
@@ -206,15 +207,13 @@ describe('a second process while the first is renewing', () => {
 
   test('that read the record before the first one saved does not send what it read', async () => {
     const world = await createWorld();
-    const claim = world.second.stopAt('claim');
-    const barrier = world.first.stopAt('answer');
-    const renewal = world.first.token();
-    await barrier.reached.promise;
-    const late = world.second.token();
-    barrier.released.resolve();
-    await renewal;
-    claim.released.resolve();
-    await late;
+    // Read, found due, and not yet claimed.
+    const claiming = world.second.stopAt('claiming');
+    const late = world.second.access();
+    await claiming.reached.promise;
+    const accessToken = await world.first.access();
+    claiming.released.resolve();
+    expect(await late).toBe(accessToken);
     await world.expectBothSignedIn();
     expect(world.refreshesSent()).toHaveLength(1);
   });
