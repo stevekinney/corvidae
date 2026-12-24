@@ -46,6 +46,17 @@ test('preserves the preview framing exception and the asset binding’s 404 stat
   expect(missing.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
 });
 
+test('never lets a missing asset be stored, so a deploy still rolling out cannot stick', async () => {
+  const answer = (status: number) =>
+    worker.fetch(new Request(`${origin}/assets/digest/chunk.js`), {
+      ASSETS: { fetch: async () => new Response('asset', { status }) },
+    });
+  const missing = await answer(404);
+  expect(missing.headers.get('cache-control')).toBe('no-store');
+  const found = await answer(200);
+  expect(found.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+});
+
 test('answers /mcp and its server card itself, and sends every other path to the assets', async () => {
   const paths: string[] = [];
   const env = {
