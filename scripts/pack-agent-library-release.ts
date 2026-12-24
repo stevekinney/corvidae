@@ -46,6 +46,7 @@ const library = z
     'backchannel',
     'backchannel-mcp',
     'backchannel-svelte',
+    'billing',
     'bungalow',
     'bureau-sdk',
     'chatgpt-sign-in',
