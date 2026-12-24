@@ -28,6 +28,12 @@
   ];
 </script>
 
+<form id="required-pin">
+  <PinInput id="required-code" name="required-code" label="Required code" required />
+</form>
+
+<PinInput id="long-code" label="Twelve characters" length={12} value="123456789012" />
+
 {#each forms as form (form.kind)}
   <form
     id="composite-{form.kind}"

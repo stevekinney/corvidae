@@ -89,18 +89,32 @@
     --_cinder-pin-input-length: 12;
   }
 
+  /* A code longer than its container closes the gaps first, down to 2px, and only then narrows
+     the cells below 1.5rem. Computed on the children, where `cqi` measures the row. */
+  .cinder-pin-input__cells,
+  .cinder-pin-input__input {
+    --_cinder-pin-input-step-gap: clamp(
+      0.125rem,
+      calc(
+        (100cqi - var(--_cinder-pin-input-length) * 1.5rem) /
+          max(1, var(--_cinder-pin-input-length) - 1)
+      ),
+      var(--_cinder-pin-input-gap)
+    );
+  }
+
   .cinder-pin-input__cells {
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
-    gap: var(--_cinder-pin-input-gap);
+    gap: var(--_cinder-pin-input-step-gap);
   }
 
   .cinder-pin-input__segment {
-    /* A full 44px touch target when there is room, down to a 1.5rem (24px) one when a long code on
-       a narrow container leaves none. */
+    /* A full 44px touch target when there is room, narrowing as far as a long code on a narrow
+       container needs: a cell the row cannot show is a character nobody can read. */
     flex: 0 1 var(--cinder-touch-target-min);
-    min-inline-size: 1.5rem;
+    min-inline-size: 0;
     inline-size: var(--cinder-touch-target-min);
     /* A cell is always a square: a long code that shrinks its cells shrinks their height with them,
        so one form never shows 44 by 48 cells beside 37 by 48 ones. */
@@ -128,15 +142,12 @@
   }
 
   .cinder-pin-input__input {
-    --_cinder-pin-input-cell: max(
-      1.5rem,
-      calc(
-        (100cqi - (var(--_cinder-pin-input-length) - 1) * var(--_cinder-pin-input-gap)) /
-          var(--_cinder-pin-input-length)
-      )
+    --_cinder-pin-input-cell: calc(
+      (100cqi - (var(--_cinder-pin-input-length) - 1) * var(--_cinder-pin-input-step-gap)) /
+        var(--_cinder-pin-input-length)
     );
     box-sizing: border-box;
-    inline-size: calc(100% + var(--_cinder-pin-input-cell) + var(--_cinder-pin-input-gap));
+    inline-size: calc(100% + var(--_cinder-pin-input-cell) + var(--_cinder-pin-input-step-gap));
     block-size: 100%;
     padding: 0;
     padding-inline-start: calc((var(--_cinder-pin-input-cell) - 1ch) / 2);
@@ -149,7 +160,7 @@
     font-weight: var(--cinder-font-medium);
     line-height: 1;
     /* One character per cell: a character is 1ch wide, and the spacing is the rest of the step. */
-    letter-spacing: calc(var(--_cinder-pin-input-cell) + var(--_cinder-pin-input-gap) - 1ch);
+    letter-spacing: calc(var(--_cinder-pin-input-cell) + var(--_cinder-pin-input-step-gap) - 1ch);
     color: var(--cinder-text-default);
   }
 

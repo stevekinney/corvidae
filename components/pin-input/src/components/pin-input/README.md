@@ -15,7 +15,7 @@ Segmented one-time-code input: one native input with its character cells drawn b
 
 ## Native forms
 
-With `name`, a submitted form carries one `name` entry holding the whole code, mounted or not. A disabled field sends nothing. A code typed before hydration is kept. Unhydrated (server HTML that no script has hydrated) the input sends what was typed as it is: filtering to the `mode`'s character set, filtering a paste and marking the caret's cell need the script, so the server validates the code.
+With `name`, a submitted form carries one `name` entry holding the whole code, mounted or not. A disabled field sends nothing. A code typed before hydration is kept. Unhydrated (server HTML that no script has hydrated) the input sends what was typed as it is: filtering to the `mode`'s character set, filtering a paste and marking the caret's cell need the script, so the server validates the code. With `required`, the browser refuses to submit a code shorter than `length`, with or without the script.
 
 ## Props
 

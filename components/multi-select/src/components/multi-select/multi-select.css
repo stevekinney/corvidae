@@ -203,6 +203,17 @@
     transform: translateY(-50%) rotate(180deg);
   }
 
+  /* Before mount no script records the open state, so the popover itself turns the chevron. */
+  .cinder-multi-select__control:has(> .cinder-multi-select__panel:popover-open)
+    .cinder-multi-select__chevron {
+    transform: translateY(-50%) rotate(180deg);
+  }
+
+  /* The clear button needs the script. Hidden rather than absent, so nothing moves at mount. */
+  .cinder-multi-select__trigger[data-cinder-unhydrated] ~ .cinder-multi-select__clear {
+    visibility: hidden;
+  }
+
   .cinder-multi-select__trigger:disabled .cinder-multi-select__chevron {
     color: var(--cinder-text-disabled);
   }

@@ -80,6 +80,15 @@ async function enterValues(page: Page, kind: 'empty' | 'prefilled'): Promise<voi
   await form.locator(`#${kind}-phone`).fill('02079460000');
 }
 
+/** Types `code` into the required PinInput and asks the browser whether its form may submit. */
+async function requiredCodeValidity(page: Page, code: string): Promise<boolean> {
+  await page.locator('#required-code').fill(code);
+  return page.locator('#required-pin').evaluate((form) => {
+    if (!(form instanceof HTMLFormElement)) throw new Error('not a form');
+    return form.checkValidity();
+  });
+}
+
 for (const javaScriptEnabled of [false, true]) {
   test.describe(`unhydrated, with JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
     test.use({ javaScriptEnabled });
@@ -95,6 +104,12 @@ for (const javaScriptEnabled of [false, true]) {
         ['phone.country', 'GB'],
         ['phone.national', '02079460000'],
       ]);
+    });
+
+    test('refuses a required code until every character is in', async ({ page }) => {
+      await openServerRenderedPage(page, rendered, { path: PATH });
+      expect(await requiredCodeValidity(page, '1')).toBe(false);
+      expect(await requiredCodeValidity(page, '123456')).toBe(true);
     });
 
     test('shows each prefilled value and submits it unedited', async ({ page }) => {
@@ -131,6 +146,16 @@ for (const javaScriptEnabled of [false, true]) {
 }
 
 test.describe('mounted', () => {
+  test('refuses a short required code, and a letter leaves a full one alone', async ({ page }) => {
+    await page.goto(fixtureRoute('composite-fields'), { waitUntil: 'load' });
+    await expect(page.locator('#prefilled-fruit')).toHaveValue('Banana');
+    expect(await requiredCodeValidity(page, '1')).toBe(false);
+    expect(await requiredCodeValidity(page, '123456')).toBe(true);
+    await page.locator('#required-code').press('Home');
+    await page.keyboard.type('x');
+    await expect(page.locator('#required-code')).toHaveValue('123456');
+  });
+
   test('submits the same name entries, and the new ones beside them', async ({ page }) => {
     await page.goto(fixtureRoute('composite-fields'), { waitUntil: 'load' });
     await expect(page.locator('#prefilled-fruit')).toHaveValue('Banana');
@@ -175,8 +200,9 @@ async function fieldBoxes(page: Page): Promise<string[]> {
     for (const field of FIELDS) {
       const wrapper = form.locator(`[data-field="${field}"]`);
       // A mounted required field adds a one-pixel `aria-hidden` validity proxy, which nobody sees.
+      // MultiSelect's clear button lies over its trigger and is hidden until it works.
       const controls = wrapper.locator(
-        ':is(input, button, select):visible:not([aria-hidden="true"])',
+        ':is(input, button, select):visible:not([aria-hidden="true"], .cinder-multi-select__clear)',
       );
       for (const element of [wrapper, ...(await controls.all())]) {
         const box = await element.boundingBox();
@@ -188,6 +214,56 @@ async function fieldBoxes(page: Page): Promise<string[]> {
   }
   return boxes;
 }
+
+/** At 320px all twelve cells are on screen, inside the field, and a press on the last one focuses it. */
+async function expectWholeCodeAt320(page: Page): Promise<void> {
+  const input = page.locator('#long-code');
+  await expect(input).toHaveValue('123456789012');
+  const field = page.locator('.cinder-pin-input', { has: input });
+  const row = (await field.boundingBox())!;
+  expect(row.x + row.width).toBeLessThanOrEqual(320);
+  const cells = field.locator('.cinder-pin-input__segment');
+  await expect(cells).toHaveCount(12);
+  const digit = await input.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = getComputedStyle(element).font;
+    return context.measureText('0').width;
+  });
+  for (const cell of await cells.all()) {
+    const box = (await cell.boundingBox())!;
+    expect(box.width).toBeGreaterThan(digit);
+    expect(box.x + box.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+  }
+  const last = (await cells.last().boundingBox())!;
+  await page.mouse.click(last.x + last.width / 2, last.y + last.height / 2);
+  await expect(input).toBeFocused();
+  expect(await input.evaluate((element) => element.scrollLeft)).toBe(0);
+}
+
+for (const host of ['unhydrated', 'mounted']) {
+  test(`at 320px a twelve-character code fits, ${host}`, async ({ page }) => {
+    await resizeAndSettle(page, { width: 320, height: 900 });
+    if (host === 'unhydrated') await openServerRenderedPage(page, rendered, { path: PATH });
+    else {
+      await page.goto(fixtureRoute('composite-fields'), { waitUntil: 'load' });
+      await expect(page.locator('#prefilled-fruit')).toHaveValue('Banana');
+    }
+    await expectWholeCodeAt320(page);
+  });
+}
+
+test('before mount the clear button is hidden and the chevron follows the popover', async ({
+  page,
+}) => {
+  await openServerRenderedPage(page, rendered, { path: PATH });
+  const control = page.locator('#composite-prefilled [data-field="multi-select"]');
+  await expect(control.locator('.cinder-multi-select__clear')).toBeHidden();
+  const chevron = control.locator('.cinder-multi-select__chevron');
+  const turned = () => chevron.evaluate((element) => getComputedStyle(element).transform);
+  const closed = await turned();
+  await control.locator('#prefilled-tools').click();
+  await expect.poll(turned).not.toBe(closed);
+});
 
 for (const width of [320, 1280]) {
   test(`at ${width}px hydration changes no field's box`, async ({ page, browser }) => {
