@@ -139,9 +139,8 @@ test.describe('on a touch phone', () => {
       Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
     );
     const read = await toast.getByRole('button', { name: 'Pause' }).evaluate((element) => {
-      // A two-letter label with no padding, so the drawn button is narrower than the target.
+      // A two-letter label, so the drawn button is narrower than the target.
       element.textContent = 'OK';
-      (element as HTMLElement).style.paddingInline = '0';
       const box = element.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
