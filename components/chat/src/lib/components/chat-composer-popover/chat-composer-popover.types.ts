@@ -40,9 +40,9 @@ export type ChatComposerPopoverComposerProps = {
   composerAriaActiveDescendant: string | undefined;
   composerAriaAutocomplete: 'list';
   onComposerInput: (value: string, event?: Event) => void;
-  oncomposerkeydown: (event: KeyboardEvent) => void;
-  oncomposerselectionchange: (event: Event) => void;
-  oncomposerblur: (event: FocusEvent) => void;
+  onComposerKeyDown: (event: KeyboardEvent) => void;
+  onComposerSelectionChange: (event: Event) => void;
+  onComposerBlur: (event: FocusEvent) => void;
 };
 
 export type ChatComposerPopoverItemSnippetContext<TItem extends ChatComposerPopoverItem> = {

@@ -492,7 +492,7 @@
           getRowId={(row) => row.id}
           openRowId={body.selectedKey}
           onRowOpen={(row) => body.open(row.key)}
-          onReachEnd={listing.hasNextPage ? loadMore : undefined}
+          onEndReached={listing.hasNextPage ? loadMore : undefined}
           {...loadMoreFailed ? { footer: retryFooter } : {}}
         >
           {#snippet cell({ row, column, value })}

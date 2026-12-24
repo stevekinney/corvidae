@@ -106,12 +106,18 @@ export type ChoiceGridProps = Omit<
    */
   value?: string | null;
 
+  /** Called with the new value when a person changes a single-select grid. Not called when the parent sets `value`. */
+  onValueChange?: (value: string | null) => void;
+
   /**
    * Currently selected values (multi-select mode). Bindable. Only used when
    * `multiple` is `true` — set `multiple` explicitly to switch modes; binding
    * `values` alone does NOT enable multi-select.
    */
   values?: string[];
+
+  /** Called with the new values when a person changes a `multiple` grid. Not called when the parent sets `values`. */
+  onValuesChange?: (values: string[]) => void;
 
   /**
    * When true the grid allows multiple simultaneous selections and reads/writes

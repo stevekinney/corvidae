@@ -27,9 +27,9 @@ DropZone never takes focus and has no tab stop. Dragging a file is a pointer ges
 | Key or gesture | Context | Expected behavior |
 | --- | --- | --- |
 | Drag a file over the window | Anywhere on the page | The overlay appears with its label. |
-| Drop | Anywhere on the page | The overlay goes away and `onFiles` receives the files `accept` allows. |
+| Drop | Anywhere on the page | The overlay goes away and `onFilesAccepted` receives the files `accept` allows. |
 | Escape while dragging | Anywhere on the page | The browser cancels the drag and the overlay goes away. |
-| Ctrl or Cmd with V | Focus not in a text field, `paste` set | `onFiles` receives the pasted files `accept` allows. |
+| Ctrl or Cmd with V | Focus not in a text field, `paste` set | `onFilesAccepted` receives the pasted files `accept` allows. |
 
 ### Assistive-technology announcements
 

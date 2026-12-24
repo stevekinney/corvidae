@@ -436,7 +436,7 @@
                     aria-label={copy.tools.onLabel(tool.tool)}
                     checked={isToolOn(tool)}
                     disabled={busy}
-                    onValueChangeRequest={(next) => {
+                    onCheckedChangeRequest={(next) => {
                       saveTool.mutate({ tool: tool.tool, settings: { enabled: next } });
                       // The checkbox follows the host once it has been read again, not the click.
                       return isToolOn(tool);
@@ -460,7 +460,7 @@
                         labelVisible={false}
                         checked={tool.savedAcceptsSecrets}
                         disabled={busy}
-                        onValueChangeRequest={(next) => {
+                        onCheckedChangeRequest={(next) => {
                           saveTool.mutate({
                             tool: tool.tool,
                             settings: { acceptsSecrets: next },

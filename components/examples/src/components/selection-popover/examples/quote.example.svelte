@@ -93,7 +93,7 @@
   open={isOpen}
   {position}
   label="Quote selection"
-  onClose={handleClose}
+  onDismiss={handleClose}
 >
   {#snippet actions({ close })}
     <Button

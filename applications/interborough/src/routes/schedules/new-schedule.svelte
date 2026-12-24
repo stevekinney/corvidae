@@ -862,7 +862,7 @@
             description={newChatOnSave ? copy.continueNewChatDescription : copy.continueDescription}
             descriptionPlacement="below"
             checked={draft.continueChat}
-            onValueChange={continueChanged}
+            onCheckedChange={continueChanged}
           />
         {/if}
       </div>

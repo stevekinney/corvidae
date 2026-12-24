@@ -45,7 +45,7 @@ describe('TerminalFrame', () => {
         title: 'Build shell',
         status: 'error',
         error: 'Connection lost',
-        onReloadRequest: () => reloads++,
+        onReload: () => reloads++,
         children,
       },
     });

@@ -67,6 +67,7 @@ The `marketing-header` example shows all three.
 | `brand` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `items` | `(opaque)` | yes | — | Receives a context object with the current variant. Not expressible in JSON Schema; see the component types for the signature. |
 | `menuToggle` | `(opaque)` | no | — | Snippet receiving toggle button attributes. Consumer renders the actual <button> and should mark decorative glyphs or icons inside it as aria-hidden so the button name comes from text or aria-label, not the ornament. Not expressible in JSON Schema; see the component types for the signature. |
+| `onMobileMenuOpenChange` | `(opaque)` | no | — | Called with the new state when the bar opens or closes its mobile menu. Not called when the parent sets `mobileMenuOpen`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 
