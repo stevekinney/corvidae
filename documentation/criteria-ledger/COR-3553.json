@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3553",
+  "branch": "steve/cor-3553-shared-store-renewal",
+  "checkedAt": "ac12edcada8aa66993a463a21569320a3f72cbb0",
+  "briefVersion": "134f94ccf794",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "renewal-shared-store.test.ts: request, answer and save in transit; the six in-transit cases fail against the sources of main and pass here"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "renewal-shared-store.test.ts: a renewing process that stops partway"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "renewal-shared-store.test.ts: leaves the credential record as it was, and a host record without one opens; the host record gains an optional renewals field"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "renewal-shared-store.test.ts: costs one process with one client no extra token request"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/chatgpt-sign-in/README.md, section Sharing a store"
+    }
+  ]
+}
