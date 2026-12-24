@@ -13,6 +13,8 @@ import {
   getScheduleProvenance,
   type WorkflowScheduleProvenanceClient,
 } from '~/src/routes/workflows/detail/workflow-observability.ts';
+import { fetchWorkflowTimeline } from '~/src/routes/workflows/detail/workflow-timeline-data.ts';
+import { currentStepName } from '~/src/routes/workflows/runs/current-step-name.ts';
 
 /** What the rows of the Runs list read of one run. */
 export type RunDetail = {
@@ -38,27 +40,36 @@ export function runDetailQueryKey(runId: string): QueryKey {
   return ['schedules', 'run-detail', runId] as const;
 }
 
-function stepOf(entry: Pick<WorkflowTimelineEntry, 'step' | 'stepIndex'>): number {
-  return (entry.stepIndex ?? entry.step) + 1;
+/** A workflow file's own count of its steps, which a pause between tries is not one of, leads. */
+function stepOf(entry: Pick<WorkflowTimelineEntry, 'step' | 'stepIndex' | 'documentStep'>): number {
+  return (entry.documentStep ?? entry.stepIndex ?? entry.step) + 1;
 }
 
-/** Reads what the rows of the Runs list say of one run. */
-export async function fetchRunDetail(client: RunDetailClient, runId: string): Promise<RunDetail> {
+/** Reads what the rows of the Runs list say of one run. `nameStep` names the step it is on. */
+export async function fetchRunDetail(
+  client: RunDetailClient,
+  runId: string,
+  nameStep: typeof currentStepName = currentStepName,
+): Promise<RunDetail> {
   const [provenance, state, timeline] = await Promise.allSettled([
     getScheduleProvenance(client, runId),
     client.operations['weft.workflows.get']({ workflowId: runId }),
-    client.operations['weft.workflows.timeline.get']({ workflowId: runId }),
+    fetchWorkflowTimeline(client, runId),
   ]);
   const manual = provenance.status === 'fulfilled' && provenance.value?.manual === true;
   const entries = timeline.status === 'fulfilled' ? timeline.value : [];
   const error = state.status === 'fulfilled' ? (state.value?.error ?? undefined) : undefined;
   const failed = entries.findLast((entry) => entry.status === 'failed');
-  const going = entries.findLast((entry) => entry.status === 'running');
+  const read = state.status === 'fulfilled' ? state.value : undefined;
+  const currentStep = await nameStep(
+    { id: runId, type: read?.type, version: read?.versionTuple?.workflowVersion },
+    entries,
+  );
   return {
     manual,
     ...(failed === undefined ? {} : { failedStep: stepOf(failed) }),
     ...(error === undefined || error === '' ? {} : { message: oneLine(error) }),
-    ...(going === undefined ? {} : { currentStep: going.operationLabel }),
+    ...(currentStep === undefined ? {} : { currentStep }),
   };
 }
 
