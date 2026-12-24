@@ -90,6 +90,8 @@ Responsive grid of large selectable choices with roving keyboard focus, selectio
 | `values` | `string`[] | no | — | Currently selected values (multi-select mode). Bindable. Only used when `multiple` is `true` — set `multiple` explicitly to switch modes; binding `values` alone does NOT enable multi-select. |
 | `variant` | `"tile"` \| `"card"` \| `"row"` | no | `"tile"` | How items are drawn. `'tile'` (the default) keeps the centered quiz tile; `'card'` draws a left-aligned card with a radio (or checkbox when `multiple`) indicator, so each choice can carry an icon and a one-sentence description. `'row'` draws the card's content as flat rows with no border or fill of their own and a hairline between them, for choices inside a panel that already has an edge. Selection, roving focus and ARIA roles are identical in all three. `size` applies to tiles only. |
 | `children` | `(opaque)` | yes | — | `ChoiceGridItem` children. Not expressible in JSON Schema; see the component types for the signature. |
+| `onValueChange` | `(opaque)` | no | — | Called with the new value when a person changes a single-select grid. Not called when the parent sets `value`. Not expressible in JSON Schema; see the component types for the signature. |
+| `onValuesChange` | `(opaque)` | no | — | Called with the new values when a person changes a `multiple` grid. Not called when the parent sets `values`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

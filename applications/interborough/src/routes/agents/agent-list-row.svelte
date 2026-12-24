@@ -98,10 +98,12 @@
       >
       {#if count !== undefined}
         <span class="ib-agent-row__count">
-          <span data-testid="agent-chat-count">{count}</span>{#if row.codex}, <span>Codex</span
-            >{:else if row.builtIn}, <span data-testid="agent-built-in"
-              >{AGENTS_COPY.row.builtIn}</span
-            >{/if}
+          <span data-testid="agent-chat-count">{count}</span>
+          {#if row.codex}
+            <span>Codex</span>
+          {:else if row.builtIn}
+            <span data-testid="agent-built-in">{AGENTS_COPY.row.builtIn}</span>
+          {/if}
         </span>
       {:else if row.codex}
         <span>Codex</span>

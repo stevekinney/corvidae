@@ -141,6 +141,8 @@ export type ToolCallRailProps = Omit<
    * were denied or need a person still under it. Bindable. @default true
    */
   open?: boolean | undefined;
+  /** Called with the new state when the summary line opens or closes the rail. Not called when the parent sets `open`. */
+  onOpenChange?: ((open: boolean) => void) | undefined;
   /** The call whose panel is open: its row is tinted and keeps the quiet focus ring. */
   selectedId?: string | undefined;
   /** Fired with a call's id when its row is chosen. Rows are buttons only when this is set. */

@@ -609,12 +609,12 @@ describe('every kind of result, in order', () => {
     const run = view.getByRole('option', {
       name: 'Refund order 4471, Tool runner, waiting for approval',
     });
-    expect(rowText(run)).toEqual(['Refund order 4471', 'Tool runner, waiting for approval']);
+    expect(rowText(run)).toEqual(['Refund order 4471', 'Tool runner waiting for approval']);
     // A tool reads as its name for a person, the identifier small and monospaced, and who uses it.
     const tool = view.getByRole('option', {
       name: 'Issue refund, issue-refund, tool, Tool runner',
     });
-    expect(rowText(tool)).toEqual(['Issue refund', 'issue-refund, tool, Tool runner']);
+    expect(rowText(tool)).toEqual(['Issue refund', 'issue-refund tool Tool runner']);
     expect(tool.querySelector('code.ib-identifier')?.textContent).toBe('issue-refund');
     expect(view.getByRole('option', { name: 'New chat about refund' })).not.toBeNull();
     await fireEvent.click(tool);

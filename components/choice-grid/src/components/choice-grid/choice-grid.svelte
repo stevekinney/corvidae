@@ -37,6 +37,8 @@
     ariaLabel,
     ariaLabelledby,
     disabled = false,
+    onValueChange,
+    onValuesChange,
     class: className,
     children,
     ...rest
@@ -53,7 +55,9 @@
     createSingleSelection(
       () => value ?? null,
       (next) => {
+        if (value === next) return;
         value = next;
+        onValueChange?.(next);
       },
     ),
   );
@@ -63,6 +67,7 @@
       () => values,
       (next) => {
         values = next;
+        onValuesChange?.(next);
       },
     ),
   );

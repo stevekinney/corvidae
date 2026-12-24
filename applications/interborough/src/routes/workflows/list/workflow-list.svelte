@@ -461,6 +461,6 @@
     {labelVisible}
     {...labelVisible ? { controlHeight: 'sm' as const } : {}}
     checked={liveController.enabled}
-    onValueChange={(next) => (next ? liveController.enable() : liveController.disable())}
+    onCheckedChange={(next) => (next ? liveController.enable() : liveController.disable())}
   />
 {/snippet}

@@ -520,6 +520,28 @@ describe('Textarea — required marker', () => {
   });
 });
 
+describe('Textarea value changes', () => {
+  test('typing writes a bound value once, then reports it', async () => {
+    const calls: string[] = [];
+    const { getByRole } = render(Textarea, {
+      props: {
+        id: 'bound-textarea',
+        label: 'Notes',
+        get value() {
+          return 'a';
+        },
+        set value(next: string) {
+          calls.push(`write ${next}`);
+        },
+        onValueChange: (next: string) => calls.push(`report ${next}`),
+        oninput: () => calls.push('input'),
+      },
+    });
+    await fireEvent.input(getByRole('textbox'), { target: { value: 'b' } });
+    expect(calls).toEqual(['write b', 'report b', 'input']);
+  });
+});
+
 describe('Textarea counter placement', () => {
   test('the counter shares the helper-text row at the inline end', async () => {
     const css = await Bun.file(

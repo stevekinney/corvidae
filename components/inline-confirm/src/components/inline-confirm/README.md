@@ -62,6 +62,7 @@ Use `presentation="two-press"` for an irreversible action. It renders one named 
 | `children` | `(opaque)` | no | — | Additional content rendered below the prompt, above the confirm/cancel actions, while the confirmation is open. Not expressible in JSON Schema; see the component types for the signature. |
 | `onCancel` | `(opaque)` | no | — | Called when the user cancels the action (via the dismissing X or Escape), after `open` is already set to `false`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onConfirm` | `(opaque)` | no | — | Called when the user confirms the action, after `open` is already set to `false`. Not expressible in JSON Schema; see the component types for the signature. |
+| `onOpenChange` | `(opaque)` | no | — | Called with the new state when the strip closes itself, before `onConfirm` or `onCancel`. Not called when the parent sets `open`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

@@ -574,7 +574,7 @@
                   (!on && choice.description === copy.guardrailMissing)}
                 mutating
                 data-changes
-                onValueChange={(next) => turn(state, choice.id, next)}
+                onCheckedChange={(next) => turn(state, choice.id, next)}
               />
               {@render saving(`guardrail:${choice.id}`)}
             </div>

@@ -554,7 +554,7 @@
   box-shadow: 0 0 0 2px var(--cinder-surface);
 }
 
-/* Cinder's popover pads its panel and caps it at 28rem; the rows run edge to edge, in a panel 420px wide on every screen. */
+/* Cinder's popover pads its panel and caps it at 28rem; the rows run edge to edge, in a panel 420px wide wherever it is anchored. */
 .weft-notification-popover {
   padding: 0;
   inline-size: 420px;
@@ -589,7 +589,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--cinder-space-2);
-  padding: 0 var(--cinder-space-2) 0 var(--cinder-space-3-5);
+  /* The ghost button's own padding is inside its end, so its words, not its box, end on
+     the edge the times and the footer end on. */
+  padding: 0 calc(var(--cinder-space-3-5) - var(--cinder-space-3)) 0 var(--cinder-space-3-5);
   border-bottom: 1px solid var(--cinder-border-muted);
 }
 
@@ -610,8 +612,9 @@
 }
 
 .weft-notification-panel__unread {
+  margin-inline-start: var(--cinder-space-1-5);
   font-weight: 400;
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-muted);
 }
 
 /* A row is an unread mark, an icon tile, a sentence with its second line, and the time. Unread rows are tinted. */
@@ -669,7 +672,7 @@
   justify-content: center;
   border-radius: 8px;
   background: var(--cinder-surface-inset);
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-muted);
 }
 
 .weft-notification-panel__item-tile[data-tone='warning'] {
@@ -710,15 +713,24 @@
   display: block;
   font-size: var(--cinder-text-xs);
   line-height: max(18px, 1.4em);
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-muted);
   overflow-wrap: anywhere;
+}
+
+/* Who asks, or whose schedule it is: a name, so it is told from the words around it. */
+.weft-notification-panel__item-agent {
+  /* A name of two words moves to the next line whole, and only one wider than the line breaks. */
+  display: inline-block;
+  max-inline-size: 100%;
+  color: var(--cinder-text-default);
+  font-weight: var(--cinder-font-medium);
 }
 
 .weft-notification-panel__item-time {
   flex: none;
   font-size: var(--cinder-text-xs);
   line-height: max(20px, 1.4em);
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-muted);
   white-space: nowrap;
 }
 
@@ -731,10 +743,10 @@
   font-weight: 600;
 }
 
-/* Under 640px the popover is a bottom sheet whose own header already carries the title, with the
- * unread count, so the panel's repeats it for a screen reader only. */
+/* Under 640px the popover is a bottom sheet whose own header already carries the title, so the
+ * panel's repeats it for a screen reader only, and its bar shows the count beside Mark all read. */
 @media (max-width: 639.98px) {
-  .weft-notification-panel__title,
+  .weft-notification-panel__name,
   .weft-quick-settings__title {
     position: absolute;
     inline-size: 1px;
@@ -747,8 +759,34 @@
     border: 0;
   }
 
-  .weft-notification-panel__bar {
-    justify-content: flex-end;
+  .weft-notification-panel__unread {
+    margin-inline-start: 0;
+  }
+
+  /* The sheet insets its content, so the panel fills it: the anchored width would leave the two
+     sides uneven. */
+  .weft-notification-popover[data-cinder-sheet='drawer'] {
+    inline-size: auto;
+    max-inline-size: none;
+    /* The rows and the footer run to the sheet's own edges, so their tint is no box inside it and
+       their words start under the sheet's title. This element scrolls, so the margin is its own:
+       it would cut one its content had. */
+    margin-inline: calc(-1 * var(--cinder-space-5));
+  }
+
+  .weft-notification-popover[data-cinder-sheet='drawer']
+    :is(.weft-notification-panel__item, .weft-notification-panel__links) {
+    padding-inline: var(--cinder-space-5);
+  }
+
+  /* The sheet keeps clear space under its content, where a tinted footer would end short of the
+     screen's edge: on the sheet the line above it is enough. */
+  .weft-notification-popover[data-cinder-sheet='drawer'] .weft-notification-panel__links {
+    background: none;
+  }
+
+  .weft-notification-popover[data-cinder-sheet='drawer'] .weft-notification-panel__bar {
+    padding-inline: var(--cinder-space-5) calc(var(--cinder-space-5) - var(--cinder-space-3));
   }
 }
 
@@ -990,7 +1028,7 @@ body:has(.weft-shell[data-connection='unreachable'])
 .weft-quick-settings__label {
   font-size: var(--cinder-text-sm);
   font-weight: 600;
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-muted);
 }
 
 /* "All settings" runs the width of the panel, its gear before the words and its chevron at the end. */

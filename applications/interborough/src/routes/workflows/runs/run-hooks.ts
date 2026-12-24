@@ -105,9 +105,9 @@ export function hookLineParts(
   ];
 }
 
-/** Line two as one string, for the tooltip and the phone's form. */
-export function hookLineString(parts: readonly HookLinePart[]): string {
-  return parts.map((part) => ('words' in part ? part.words : part.code)).join(', ');
+/** A part of line two as its text, words or identifier. */
+export function hookPartText(part: HookLinePart): string {
+  return 'words' in part ? part.words : part.code;
 }
 
 /** The status word of a hook that threw: "Failed", or "Failed, 3 times" when it threw more than once. */

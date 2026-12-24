@@ -63,8 +63,16 @@ type TreeSharedProps = WithoutDataAttributes<
   selectionBehavior?: TreeSelectionBehavior;
   /** Currently selected node ids. Bindable. */
   selectedIds?: string[];
+  /** Called with the new ids when the tree changes its selection. Not called when the parent sets `selectedIds`. */
+  onSelectedIdsChange?: (selectedIds: string[]) => void;
   /** Currently expanded branch ids. Bindable. */
   expandedIds?: string[];
+  /**
+   * Called with the new ids when the tree expands or collapses a branch, including through its
+   * `ref`. Expanding everything can call it once per level. Not called when the parent sets
+   * `expandedIds`.
+   */
+  onExpandedIdsChange?: (expandedIds: string[]) => void;
   /** Typed programmatic handle. Use `bind:ref` to receive it. */
   ref?: TreeRef | undefined;
   /**

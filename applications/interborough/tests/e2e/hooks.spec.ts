@@ -369,7 +369,7 @@ test('lists a failing hook first, reads each hook as a sentence, and turns one o
   await expect(brokenRow.getByRole('link', { name: `${PREFIX} broken` })).toBeVisible();
   // Line one's status word says Gave up; line two adds how many tries it made, then the sentence.
   await expect(brokenRow).toContainText(
-    'After 1 try, when a goal fails or a goal is canceled, send a webhook to http://127.0.0.1:9/receive',
+    'After 1 try When a goal fails or a goal is canceled, send a webhook to 127.0.0.1:9',
   );
 
   const toggle = goodRow.getByRole('switch');

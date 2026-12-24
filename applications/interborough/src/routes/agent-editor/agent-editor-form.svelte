@@ -704,7 +704,7 @@
   .weft-agent-form__identifier-value {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
-    color: var(--cinder-text-secondary);
+    color: var(--cinder-text-muted);
   }
 
   .weft-agent-form__a2a {

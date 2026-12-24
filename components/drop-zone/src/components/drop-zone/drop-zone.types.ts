@@ -14,7 +14,7 @@ type DropZoneBaseProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'childre
    * control a keyboard can reach. Pair it with a control that picks files by keyboard, such as
    * `FileUpload`, or set `paste` so a keyboard user can paste a file.
    */
-  onFiles: (files: File[]) => void;
+  onFilesAccepted: (files: File[]) => void;
   /** Words the overlay shows while a file is dragged over the window. @default 'Drop files to add them' */
   label?: string;
   /**

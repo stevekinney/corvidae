@@ -9,7 +9,7 @@ import type { BureauSchedule, MissedFire } from '~/src/lib/bureau-schedules.ts';
 import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   missedDay,
-  missedLineTwo,
+  missedFacts,
   missedRunsOf,
   occurrenceWords,
   readRunSchedules,
@@ -105,18 +105,13 @@ describe('the words of the missed row', () => {
     ]);
     expect(missedDay(missed.since, ZONE)).toBe('Oct 30');
     const label = (name: string) => (name === 'assistant' ? 'Assistant' : name);
-    // Each width's line two, as its row draws it: the whole line ends on how many runs were missed
-    // (09q), a tablet's leaves the cadence out (05x), and a phone's says only since when (05w).
-    const line = missedLineTwo(missed, ZONE, label);
-    expect(line).toMatch(/^Schedule, Assistant, every day at .+, missed 4 times since Oct 30$/);
-    expect(missedLineTwo(missed, ZONE, label, 'wide')).toBe(line);
-    expect(missedLineTwo(missed, ZONE, label, 'tablet')).toBe(
-      'Schedule, Assistant, missed 4 times since Oct 30',
-    );
-    expect(missedLineTwo(missed, ZONE, label, 'compact')).toBe('Schedule, since Oct 30');
-    for (const form of ['wide', 'tablet', 'compact'] as const) {
-      expect(missedLineTwo(missed, ZONE, label, form)).not.toContain(String.fromCodePoint(0xb7));
-    }
+    // The count is in the status and the first day is the time, so the line repeats neither.
+    expect(missedFacts(missed, label, false)).toEqual(['Schedule', 'Assistant']);
+    expect(missedFacts(missed, label, true)).toEqual([
+      'Schedule',
+      'Assistant',
+      expect.stringMatching(/^every day at /),
+    ]);
   });
 });
 

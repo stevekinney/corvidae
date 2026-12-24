@@ -85,7 +85,7 @@
             checked={values.includes(option.value)}
             disabled={disabled || facet.disabled === true || option.disabled === true}
             aria-describedby={option.count === undefined ? undefined : countId(option)}
-            onValueChange={(checked) => toggle(option, checked)}
+            onCheckedChange={(checked) => toggle(option, checked)}
           />
           {#if option.count !== undefined}
             <span id={countId(option)} class="cinder-filter-bar__option-count">{option.count}</span>

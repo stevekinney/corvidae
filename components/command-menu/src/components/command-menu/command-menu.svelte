@@ -20,6 +20,7 @@
     createInlineCompletionState,
   } from './command-menu-inline-completion.svelte.ts';
   import type { VirtualElement } from '@floating-ui/dom';
+  import { untrack } from 'svelte';
   import { on } from 'svelte/events';
 
   import { createAnchoredOverlay } from '@lostgradient/foundation/_internal/anchored-overlay.svelte.ts';
@@ -49,10 +50,17 @@
     label = 'Commands',
     onSelect,
     onComplete,
+    onOpenChange,
     onDismiss,
     onStateChange,
     class: className,
   }: CommandMenuProps = $props();
+
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
 
   // The anchor is a text field or a caret source (a `contenteditable` host that supplies its own
   // caret rectangle). Everything that attaches to the DOM (key listeners, the combobox
@@ -263,7 +271,8 @@
       dismissedTrigger.caretIndex === caretIndex &&
       dismissedTrigger.rectKey === currentRectKey
     ) {
-      open = false;
+      // Untracked, so what a caller reads in `onOpenChange` never re-runs this effect.
+      untrack(() => setOpen(false));
     }
   });
 
@@ -422,7 +431,7 @@
         rectKey: readCaretRectKey(),
       };
     }
-    open = false;
+    setOpen(false);
     onDismiss?.();
   }
 

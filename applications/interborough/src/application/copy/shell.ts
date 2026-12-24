@@ -35,7 +35,7 @@ export const PALETTE_COPY = {
   },
   /** What a waiting row says after its sentence: the kind of wait. */
   waitingMeta: {
-    approval: 'Approval, waiting',
+    approval: 'Approval',
     question: 'Question',
   },
   /** What a run row says about how it stands, after its agent. */
@@ -98,6 +98,8 @@ export const NOTIFICATION_COPY = {
   missedSince: (count: number, since: string): string => `${String(count)} missed since ${since}`,
   /** The one fire a schedule missed because its time did not exist on the clock. */
   missedClockGap: 'Its time was skipped by a clock change',
+  /** What was missed, then whose schedule it is: "4 missed since Oct 30 for Assistant". */
+  missedFor: (summary: string, agent: string): string => `${summary} for ${agent}`,
   /** The host's storage rule is firing; the second line says how much is used. */
   storageOverWarning: 'Storage passed its warning level',
   storageUsed: (size: string): string => `${size} used`,

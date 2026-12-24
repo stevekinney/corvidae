@@ -53,6 +53,7 @@
     onApprove,
     onDeny,
     resolving,
+    onOpenChange,
     onClose,
     placement = 'auto',
     dockedFrom = '1280px',
@@ -62,6 +63,12 @@
     children,
     ...rest
   }: ToolCallPanelProps = $props();
+
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
 
   const baseId = $props.id();
   const dialogAttributes = $derived(rest as Record<string, unknown>);
@@ -155,7 +162,7 @@
   function handleDockedKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
-    open = false;
+    setOpen(false);
   }
 </script>
 
@@ -374,7 +381,7 @@
           size="sm"
           iconOnly
           aria-label={words.closeIcon}
-          onclick={() => (open = false)}
+          onclick={() => setOpen(false)}
         >
           {#snippet leadingIcon()}<X class="cinder-icon-sm" aria-hidden="true" />{/snippet}
         </Button>
@@ -387,7 +394,7 @@
 {:else}
   <Drawer
     {...dialogAttributes}
-    bind:open
+    bind:open={() => open, setOpen}
     title={name}
     ariaLabelledby={titleId}
     placement={mode === 'sheet' ? 'bottom' : 'right'}

@@ -430,7 +430,8 @@ export function hookMatches(
   if (terms.length === 0) return true;
   const haystack = [
     hookSentence(hook, titleOf),
-    hookRowSentence(hook, 'path', titleOf),
+    // The whole address, so a hook is still found by a path its row does not draw.
+    hookRowSentence(hook, 'full', titleOf),
     hook.name ?? '',
     ...hook.events,
   ]
@@ -559,23 +560,6 @@ export function webhookHost(url: string): string {
   }
 }
 
-/**
- * The address a webhook row can show safely: its destination and query keys identify where it goes,
- * while query values stay in the editor and the row tooltip. A malformed address stays visible so
- * the person can correct it.
- */
-function webhookRowAddress(url: string): string {
-  try {
-    const parsed = new URL(url);
-    if (parsed.host === '') return url;
-    const query = [...parsed.searchParams.keys()];
-    const suffix = query.length === 0 ? '' : `?${query.map((key) => `${key}=…`).join('&')}`;
-    return `${parsed.protocol}//${parsed.host}${parsed.pathname}${suffix}`;
-  } catch {
-    return url;
-  }
-}
-
 /** The part of a hook a list row's sentence reads. */
 type RowHook = {
   readonly events: readonly string[];
@@ -589,23 +573,17 @@ function subjectName(id: string): string {
 }
 
 /**
- * How much of a webhook's address a row says: all of it (the tooltip), its path with the query
- * values redacted (a wide row), or its host alone (a phone, where a path breaks over two lines).
+ * How much of a webhook's address a row says: all of it (the tooltip), or its host alone (the row
+ * itself). A service can put its secret in the path, as Slack does, so a list never draws the path.
  */
-export type RowAddress = 'full' | 'path' | 'host';
+export type RowAddress = 'full' | 'host';
 
 /** What a row's action says. */
 function rowActionPhrase(action: Hook['action'], address: RowAddress): string {
   const row = HOOKS_COPY.row;
   switch (action.type) {
     case 'webhook':
-      return row.webhook(
-        address === 'full'
-          ? action.url
-          : address === 'host'
-            ? webhookHost(action.url)
-            : webhookRowAddress(action.url),
-      );
+      return row.webhook(address === 'full' ? action.url : webhookHost(action.url));
     case 'start-workflow':
       return row.startWorkflow(subjectName(action.workflowId));
     case 'notify':
@@ -617,12 +595,12 @@ function rowActionPhrase(action: Hook['action'], address: RowAddress): string {
 
 /**
  * A hook as the sentence on line two of its list row: `When a run fails, send a webhook to
- * https://events.pagerduty.com/v2/enqueue?token=…`. A hook limited to a workflow reads it inside the sentence (`When a run
+ * events.pagerduty.com`. A hook limited to a workflow reads it inside the sentence (`When a run
  * finishes in Triage inbox, notify me`). `address` says how much of a webhook's address it names.
  */
 export function hookRowSentence(
   hook: RowHook,
-  address: RowAddress = 'path',
+  address: RowAddress = 'host',
   titleOf: PluginTitleOf = pluginWords,
 ): string {
   const workflow =
@@ -635,8 +613,8 @@ export function hookRowSentence(
 /** The two texts of a hook's list row: the bold title on line one and the muted line two. */
 export type HookRowText = {
   readonly title: string;
-  /** Line two; empty when a hook with no name has said all of it in its title. */
-  readonly line: string;
+  /** The facts on line two; none when a hook with no name has said all of it in its title. */
+  readonly facts: readonly string[];
 };
 
 /**
@@ -663,15 +641,14 @@ function deliveryStanding(
 /**
  * What a hook's list row says. The title is the hook's name, or its sentence when it has none. Line
  * two is the sentence (unless the title is it), then what else the hook is limited to, then, for a
- * hook that is off, when it last delivered, which line one does not say. The parts are joined by
- * commas. `address` says how much of a webhook's address the row names.
+ * hook that is off, when it last delivered, which line one does not say. `address` says how much of a webhook's address the row names.
  */
 export function hookRowText(
   hook: Pick<ListedHook, 'name' | 'events' | 'action' | 'scope' | 'enabled' | 'lastDelivery'> & {
     readonly problems?: ListedHook['problems'];
   },
   now: number,
-  address: RowAddress = 'path',
+  address: RowAddress = 'host',
   titleOf: PluginTitleOf = pluginWords,
 ): HookRowText {
   const sentence = hookRowSentence(hook, address, titleOf);
@@ -680,20 +657,21 @@ export function hookRowText(
   const causes = [...new Set(missingEventsOf(hook.problems).map(missingEventCause))];
   // Then how the newest delivery stands, when a person has something to wait for or act on.
   const delivery = deliveryStanding(hook, now);
-  const leading = causes.length + delivery.length > 0;
-  const lead = leading ? `${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}` : sentence;
-  const parts = [...causes, ...delivery, ...(hook.name === null ? [] : [lead])];
+  const facts = [...causes, ...delivery, ...(hook.name === null ? [] : [sentence])];
   if (hook.scope !== null && hook.scope.kind !== 'workflow') {
-    parts.push(HOOKS_COPY.row.onlyFor(subjectName(hook.scope.id)));
+    facts.push(HOOKS_COPY.row.onlyFor(subjectName(hook.scope.id)));
   }
   if (!hook.enabled && hook.lastDelivery !== null) {
-    parts.push(HOOKS_COPY.row.lastDelivery(activityTime(hook.lastDelivery.updatedAt, now)));
+    facts.push(HOOKS_COPY.row.lastDelivery(activityTime(hook.lastDelivery.updatedAt, now)));
   }
-  const line = parts.join(', ');
   // With no sentence to lead it, the line starts with its own first word.
+  const [first, ...rest] = facts;
   return {
     title: hook.name ?? sentence,
-    line: hook.name === null ? `${line.charAt(0).toUpperCase()}${line.slice(1)}` : line,
+    facts:
+      first === undefined || hook.name !== null
+        ? facts
+        : [`${first.charAt(0).toUpperCase()}${first.slice(1)}`, ...rest],
   };
 }
 
