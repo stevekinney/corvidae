@@ -478,25 +478,10 @@ test.describe('the picture of a block', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`is drawn at two pixels to each CSS pixel, ${theme}`, async ({ page }) => {
       await open(page, { theme, strict: false });
-      await page.evaluate(() => {
-        navigator.clipboard.write = async ([item]) => {
-          const picture = await item!.getType('image/png');
-          const reader = new FileReader();
-          reader.addEventListener('load', () => {
-            Object.assign(window, { picture: reader.result });
-          });
-          reader.readAsDataURL(picture);
-        };
-      });
+      await watchPicture(page);
       await enhance(page, controls);
-      await mkdir(images, { recursive: true });
       for (const [index] of blocks.entries()) {
-        await page.evaluate(() => Object.assign(window, { picture: undefined }));
-        await page.locator('button[data-cinder-enhance="image"]').nth(index).click();
-        await page.waitForFunction(() => Reflect.get(window, 'picture') !== undefined);
-        const data = await page.evaluate(() => String(Reflect.get(window, 'picture')));
-        const bytes = Buffer.from(data.split(',')[1]!, 'base64');
-        await Bun.write(join(images, `picture-${index}-${theme}.png`), bytes);
+        const bytes = await takePicture(page, index, `picture-${index}-${theme}.png`);
         const box = await page.locator('.cinder-code-block').nth(index).boundingBox();
         // The width and height are the first two fields of a PNG's header.
         expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(Math.floor(box!.width * 2));

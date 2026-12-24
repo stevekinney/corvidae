@@ -1032,8 +1032,17 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
+  /* A scrolling block moves no code when its rail grows, so it holds one button's room until
+   * there is a second. */
   .cinder-code-block--floating-meta[data-cinder-float-label]::before {
     grid-area: 1 / 2;
+    padding-inline-end: calc(var(--_cinder-code-block-float-target-size) + var(--cinder-space-2));
+  }
+
+  .cinder-code-block--floating-meta[data-cinder-float-label]:has(
+      [data-cinder-enhance='image']
+    )::before {
+    padding-inline-end: calc(var(--_cinder-code-block-float-pair-size) + var(--cinder-space-2));
   }
 
   .cinder-code-block--floating-meta[data-cinder-float-label]:not(.cinder-code-block--wrap):has(
