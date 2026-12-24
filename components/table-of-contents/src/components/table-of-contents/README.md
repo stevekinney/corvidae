@@ -40,6 +40,7 @@ Pass `items` on a prerendered or server-rendered page. Its links are in the serv
 | `open` | `boolean` | no | `true` | Whether the collapsible list is shown. Ignored unless `collapsible`. |
 | `target` | `string` | no | — | Schema surface accepts the CSS-selector form only; the component prop additionally accepts a live HTMLElement — see TableOfContentsProps.target. |
 | `items` | `(opaque)` | no | — | Explicit nested TOC items for controlled mode. Not expressible in JSON Schema; see the component types for the signature. |
+| `onOpenChange` | `(opaque)` | no | — | Called when the person opens or closes the collapsible list, with the new value. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 
