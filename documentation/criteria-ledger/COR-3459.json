@@ -1,7 +1,7 @@
 {
   "issue": "COR-3459",
   "branch": "steve/cor-3459-simple-fields",
-  "checkedAt": "b04ae97b47c30b078955e5da0754b9b3ad130498",
+  "checkedAt": "faa9da0039caf4658ae277308be622041518b4e4",
   "briefVersion": "2ef39238e8b6",
   "status": "READY",
   "criteria": [
@@ -48,7 +48,7 @@
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "direct package tests exit 0; replaced assertions listed in the pull request; Interborough end-to-end specs await CI"
+      "evidence": "direct package tests exit 0; ten edited Interborough end-to-end specs and the geometry gate on a Sprite at faa9da0039, 284 passed, 1 skipped; replaced lines listed on the pull request"
     },
     {
       "id": "AC10",
