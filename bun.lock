@@ -5824,6 +5824,7 @@
       "devDependencies": {
         "@anthropic-ai/sdk": "catalog:operative-anthropic",
         "@lostgradient/lifecycle": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -5862,7 +5863,7 @@
     "packages/operative-gemini": {
       "name": "@lostgradient/operative-gemini",
       "dependencies": {
-        "@google/genai": "catalog:",
+        "@google/genai": "catalog:operative-gemini",
         "@lostgradient/cryptography": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/lifecycle": "workspace:*",
@@ -5872,6 +5873,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -5910,6 +5912,8 @@
         "openai": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/credentials": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -6749,6 +6753,9 @@
   "catalogs": {
     "operative-anthropic": {
       "@anthropic-ai/sdk": "^1.24.0",
+    },
+    "operative-gemini": {
+      "@google/genai": "2.22.0",
     },
     "velveteen": {
       "@types/node": "26.6.6",
