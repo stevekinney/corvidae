@@ -8,6 +8,49 @@ Production builds write `velveteen-manifest.js` and `velveteen-registry.js` alon
 
 A production build can run on Node through any Fetch host, including `@lostgradient/node-host`. The build, compiler, and development server remain Bun tools.
 
+## Public origin
+
+An application answers at one address, and `createApplication` requires it: `publicOrigin` is exactly an HTTPS origin, such as `https://example.com`, or an HTTP loopback origin, such as `http://localhost:8787`. Anything else throws. An application reached at two addresses is two applications.
+
+```ts
+const application = await createApplication({
+  generation,
+  publicOrigin: "https://example.com",
+});
+Bun.serve({ fetch: (request) => application.fetch(request) });
+```
+
+The host of a request comes from its URL and the scheme from `publicOrigin`; no forwarded header is read, so a proxy that ends HTTPS needs no configuration. A page requested at another host is redirected to the public origin with a 307, and every other request for another host, or with no host at all, is answered 421. A proxy that rewrites `Host` to its upstream's name therefore loops: have it forward the `Host` the browser sent.
+
+### Writes
+
+Every request whose method is not GET, HEAD or OPTIONS, and every WebSocket upgrade, is checked before a hook, route, remote function or mount sees it:
+
+- With a `Sec-Fetch-Site` header, only `same-origin` passes.
+- Without one but with an `Origin` header, it must equal the public origin.
+- With neither, the request passes only when it carries no `Cookie` header.
+
+A header that is present counts, whatever it holds. A refused request is answered 403. An API client with a bearer token and no cookie passes; a client that keeps cookies must send `Origin`. A page on another site cannot write, even with a bearer token, so a mounted service's `cors` or `allowedOrigins` setting does not permit cross-site writes through this application. The application's own `event.fetch` calls are not checked again.
+
+### Mounts
+
+A mount's `start`, or the function form of a mount, receives the public origin and the path the mount answers under, including the base path:
+
+```ts
+const application = await createApplication({
+  generation,
+  publicOrigin: "https://example.com",
+  mounts: {
+    "/api": ({ publicOrigin, mountPath }) =>
+      createApi(publicOrigin + mountPath),
+  },
+});
+```
+
+### Background work
+
+`event.waitUntil(promise)`, and the `waitUntil` a mount is given, keep work running after the response is sent. `retire` waits for it, and a rejection reaches `handleError`. Pass the host's own `waitUntil` as the second argument of `fetch`, as a Worker's `ctx` does, so the host keeps the request alive too.
+
 ## Sharing global stylesheets
 
 A layout and its pages can import the same component styles through different modules. Pass `sharedStylesheets` to `buildProduction` to serve those global files once. For example, `sharedStylesheets: ["./src/theme.css", "./src/controls.css"]` bundles both files in that order. A route that uses either file links the whole group before its layout and page CSS. Other routes skip the group. The browser can reuse its hashed URL on navigation.
@@ -157,17 +200,20 @@ import { registry } from "./velveteen-registry.js";
 let application;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, context) {
     application ??= createApplication({
+      publicOrigin: env.PUBLIC_ORIGIN,
       generation: { directory: "", manifest },
       registry,
       assets: fetchAssetSource(env.ASSETS),
       platform: env,
     });
-    return (await application).fetch(request);
+    return (await application).fetch(request, context);
   },
 };
 ```
+
+Set `PUBLIC_ORIGIN` in the Worker's `vars` to the address it is deployed at.
 
 The Worker needs Cloudflare's `nodejs_compat` compatibility flag because request context uses `AsyncLocalStorage`. Route compilation and the production build remain build-time work; the Worker only imports their generated modules and serves requests. Wrangler bundles that entry and generated output, while its assets binding owns response cache headers.
 
@@ -304,14 +350,19 @@ export class Counter {
 let application: ReturnType<typeof createApplication> | undefined;
 
 export default {
-  async fetch(request: Request, env: Record<string, any>): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Record<string, any>,
+    context: ExecutionContext,
+  ): Promise<Response> {
     application ??= createApplication({
+      publicOrigin: env.PUBLIC_ORIGIN,
       generation: { directory: "", manifest },
       registry,
       assets: fetchAssetSource(env.ASSETS),
       platform: env,
     });
-    return (await application).fetch(request);
+    return (await application).fetch(request, context);
   },
 };
 ```
@@ -365,6 +416,8 @@ await writeFile(
       main: "worker/worker.js",
       compatibility_date: "2026-01-01",
       compatibility_flags: ["nodejs_compat"],
+      // The address this launch answers at; a deployment names its own.
+      vars: { PUBLIC_ORIGIN: "http://127.0.0.1:8787" },
       assets: { directory: "public", binding: "ASSETS" },
       durable_objects: {
         bindings: [{ name: "COUNTER", class_name: "Counter" }],
@@ -382,7 +435,7 @@ await writeFile(
 ```sh
 STATE_DIRECTORY="$HOME/.velveteen-state"
 cd artifact
-CLOUDFLARE_CF_FETCH_ENABLED=false wrangler dev --local --no-bundle --config ./wrangler.json --ip 127.0.0.1 --persist-to "$STATE_DIRECTORY"
+CLOUDFLARE_CF_FETCH_ENABLED=false wrangler dev --local --no-bundle --config ./wrangler.json --ip 127.0.0.1 --port 8787 --persist-to "$STATE_DIRECTORY"
 ```
 
 `CLOUDFLARE_CF_FETCH_ENABLED=false` keeps Wrangler from fetching Cloudflare request metadata, so the launch needs neither credentials nor outbound network access. The page and each `/_assets/` file match the manifest's `bytes` and `sha256`. Stop Wrangler and start it again with the same `--persist-to` directory: the Durable Object count continues from where it stopped, because the SQLite record lives in that directory. A different or omitted `--persist-to` starts with an empty record. Do not put the log or state directory inside `artifact/`: Wrangler reloads when files beside the Worker change.
