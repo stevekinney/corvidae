@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3471",
+  "branch": "steve/cor-3471-reading-type",
+  "checkedAt": "7fef4bc156865d9254b87cf738dc159407dd234b",
+  "briefVersion": "5c04bbeac9c8",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "seven reading roles with four tokens each and --cinder-reading-measure; theme-builder-reading-roles.test.ts lists all 29, exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "tokens.css is a 7 line aggregator that did not change; diff of the generated tokens-base.css from base 0a4c3b9587 adds 58 lines and removes 0; main changed no token source since"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "theme-builder-reading-roles.test.ts applies an edit to each of the 29 tokens and reads the resulting CSS, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "components/tokens/src/tokens/reading-roles.test.ts, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "needs-decision",
+      "evidence": "/typography page exists and six captures (light and dark at 390, 834, 1280) were taken on a Sprite at this head and inspected; they are not attached to the pull request because the gh command line cannot upload images"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "components/core/documentation/tokens.md lists every application and reading role with its use; tokens:check exit 0"
+    }
+  ]
+}
