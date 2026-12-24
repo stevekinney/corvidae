@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3469",
+  "branch": "steve/cor-3469-side-navigation",
+  "checkedAt": "dade104ea29d9cd95e67bc3696fb0743aecfd6c1",
+  "briefVersion": "f08411e90af5",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-side-navigation.playwright.ts passed on a Sprite"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same spec"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "same spec"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "same spec; before is the server-rendered page and after is the client-mounted fixture"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "same spec; combination also prototyped in Chromium, Firefox and WebKit"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "sidebar.integration.test.ts"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "sidebar.integration.test.ts and the new spec"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "captures byte-identical to main; also edits Interborough sidebar.test.ts, e2e selectors and interface-lint-allowlist.json"
+    },
+    {
+      "id": "AC9",
+      "status": "needs-decision",
+      "evidence": "captures and boxes identical to main except when submenu content is the widest thing in a section: main widens to fit it, the branch stays 320px stacked"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "mega-menu, side-navigation and browser suites pass with selector edits; side-navigation-fixtures.ts also changes how its collapsed fixture is set up"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "both modes pass on the branch; two JavaScript-off cases fail on main"
+    }
+  ]
+}
