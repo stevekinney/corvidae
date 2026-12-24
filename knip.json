@@ -286,7 +286,8 @@
         "**/*.playwright.ts",
         "**/*.spec.ts",
         "src/workerd-fixture.ts",
-        "src/workerd-d1-consent-fixture.ts"
+        "src/workerd-d1-consent-fixture.ts",
+        "src/sessions.workerd-suite.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -295,6 +296,8 @@
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/sessions.workerd-suite.ts!",
         "!src/workerd-fixture.ts!",
         "!src/workerd-d1-consent-fixture.ts!"
       ]

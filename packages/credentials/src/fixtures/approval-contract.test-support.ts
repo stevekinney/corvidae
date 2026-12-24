@@ -8,7 +8,7 @@ import { hostedOAuth, OAuthStore } from '@lostgradient/mcp/oauth';
 import { MemoryStorage } from '@lostgradient/storage';
 
 import type { IssuedSession, Sessions } from '../sessions.ts';
-import { contractClock, type StoreUnderTest } from './session-contract.ts';
+import { contractClock, type StoreUnderTest } from './session-contract.test-support.ts';
 
 type Api = typeof import('../sessions.ts');
 

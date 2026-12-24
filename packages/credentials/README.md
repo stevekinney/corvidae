@@ -206,7 +206,7 @@ Both stores keep each record under `sessions:<cookie name>:<person>:<session id>
 
 A row this release cannot read, such as one a later version wrote, is nobody's session and is not listed. `end`, `endOthers`, `endAll` and `signOut` still remove it, so that no later release honors a session the person ended; `signOut` cannot check its secret, so the person and id in the cookie are enough. A purge and the alarm leave it, because its expiry cannot be read.
 
-A Durable Object has one alarm. The object half sets it to the next expiry unless an earlier one is set, and its `alarm()` returns the next expiry or `null`. A class that uses the alarm for its own work calls both and sets the earlier time.
+A Durable Object has one alarm. The object half sets it to the next expiry unless an earlier one is set, and its `alarm()` returns the next expiry or `null`. A class that uses the alarm for its own work calls both, then moves the alarm only when its own time is earlier than the one set. It never clears or overwrites the alarm from the returned value, because `null` can come back although a session started meanwhile has set one.
 
 ### Lifetimes and renewal
 
@@ -217,6 +217,11 @@ An expired session is refused and not listed. Its row stays until `sessions.purg
 ### Ending sessions
 
 `end`, `endOthers`, `endAll` and `signOut` read the person's sessions and then remove the records, so the next lookup refuses them. A renewal or proof in progress cannot bring one back. A session whose `start` had not resolved when `endAll` began may survive it. `onSessionsEnded` is told afterwards, and also after a purge removes expired sessions; give `sessionObject` the same listener for the alarm. Its failure goes to `reportError` and undoes nothing. An ending or a purge that fails part way rejects after telling the listener what it removed, and running it again finishes the rest. After a lost reply it can name a session that is still live, so a listener should only close connections, which may reconnect.
+
+The listener hears of each removed session exactly once when a single storage call fails. Two cases fall outside that:
+
+- When a removal fails and reading the store back fails too, what was removed cannot be known. The listener is told every session the removal selected, or the one a purge was deleting, so it can name a live session and name it again on the retry. It does not miss one.
+- A session created after an ending reads the person's sessions and before it removes them is removed with the rest. If that removal then rejects, the listener is never told of this one session.
 
 [What concurrent calls do](./session-concurrency.md) lists every pair.
 

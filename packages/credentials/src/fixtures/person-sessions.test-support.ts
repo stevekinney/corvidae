@@ -2,7 +2,11 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import { sessionObject, type SessionObjectCall } from '../sessions.ts';
-import { contractClock, faultyObjectStorage, storeFaults } from './session-contract.ts';
+import {
+  contractClock,
+  faultyObjectStorage,
+  storeFaults,
+} from './session-contract.test-support.ts';
 
 /** What the alarms of every object told their listener. */
 export const endedByAlarm: { personId: string; sessionIds: string[] }[] = [];

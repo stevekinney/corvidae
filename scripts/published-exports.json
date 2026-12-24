@@ -236,10 +236,6 @@
         "./browser-sign-in": {
           "types": "./dist/browser-sign-in.d.ts",
           "default": "./dist/browser-sign-in.js"
-        },
-        "./sessions": {
-          "types": "./dist/sessions.d.ts",
-          "default": "./dist/sessions.js"
         }
       }
     },

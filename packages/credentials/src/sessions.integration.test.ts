@@ -1,6 +1,6 @@
 import { runSuiteInWorkerd } from '@lostgradient/workerd-testing';
 
-const fixture = new URL('./fixtures/person-sessions.ts', import.meta.url).pathname;
+const fixture = new URL('./fixtures/person-sessions.test-support.ts', import.meta.url).pathname;
 
 // The Durable Object store only exists inside workerd, so the shared suites run there.
 await runSuiteInWorkerd({

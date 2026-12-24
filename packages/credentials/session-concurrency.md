@@ -2,7 +2,7 @@
 
 The contract of `@lostgradient/credentials/sessions` when two calls overlap. Both stores give the same answers except where a cell names one.
 
-The last column names the case that proves a pair, or says why there is nothing to prove. Cases are in `src/fixtures/session-contract.ts` unless marked "approval" (`src/fixtures/approval-contract.ts`), "issuer" (`packages/mcp/src/oauth/issuer.test.ts`) or "store" (`packages/mcp/src/oauth-store.test.ts`). "Reason" means the two calls share no record that either writes.
+The last column names the case that proves a pair, or says why there is nothing to prove. Cases are in `src/fixtures/session-contract.test-support.ts` unless marked "approval" (`src/fixtures/approval-contract.test-support.ts`), "issuer" (`packages/mcp/src/oauth/issuer.test.ts`) or "store" (`packages/mcp/src/oauth-store.test.ts`). "Reason" means the two calls share no record that either writes.
 
 ## The rules that decide every cell
 

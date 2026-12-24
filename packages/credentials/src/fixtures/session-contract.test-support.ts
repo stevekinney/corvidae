@@ -498,6 +498,45 @@ export function describeSessionContract(
         expect(await sessions.signOut(new Request(origin))).toBe(sessions.cookie.clear());
       });
 
+      test('sign-out with a wrong secret ends nothing, though it clears the cookie', async () => {
+        const sessions = service();
+        const { session, setCookie } = await sessions.start(person, 'passkey');
+        const [pair] = setCookie.split(';', 1);
+        const forged = `${pair!.slice(0, -43)}${'A'.repeat(43)}`;
+        expect(await sessions.signOut(requestFor(forged))).toBe(sessions.cookie.clear());
+        expect(await live(sessions, setCookie)).toBe(session.id);
+        expect(endedIds()).toEqual([]);
+      });
+
+      test('a store takes a write only over the revision it follows', async () => {
+        const sessions = service();
+        await sessions.start(person, 'passkey');
+        const [entry] = await under.store.list({ namespace: 'app', personId: person });
+        const stored = entry as StoredSession;
+        const write = (revision: number) => under.store.replace('app', { ...stored, revision });
+        expect(await write(stored.revision)).toBe(false);
+        expect(await write(stored.revision + 2)).toBe(false);
+        expect(await write(stored.revision + 1)).toBe(true);
+      });
+
+      test('details passed as null are left out of a session that can be read', async () => {
+        const sessions = service();
+        const nothing = null as unknown as string;
+        const { session, setCookie } = await sessions.start(person, 'passkey', {
+          provider: nothing,
+          label: nothing,
+          place: nothing,
+          workspaceId: nothing,
+        });
+        expect(await live(sessions, setCookie)).toBe(session.id);
+        expect(session.label).toBe('');
+        expect(session).not.toHaveProperty('place');
+        const proven = await sessions.proveAgain(requestFor(setCookie), person, 'totp', {
+          provider: nothing,
+        });
+        expect(await live(sessions, proven!.setCookie)).toBe(session.id);
+      });
+
       test('a failing listener is reported and the sign-out stands', async () => {
         const sessions = service({
           onSessionsEnded: () => Promise.reject(new Error('socket close failed')),
@@ -1299,6 +1338,27 @@ export function describeStorageStoreContract(api: Api, memory: () => Storage): v
       expect(heard).toHaveLength(MAX_BATCH_OPERATIONS);
       await sessions.endAll('person');
       expect(heard.toSorted()).toEqual(ids.toSorted());
+    });
+
+    test('a record of corrupt bytes is nobody’s session, and ending removes it', async () => {
+      contractClock.reset();
+      const storage = memory();
+      const sessions = api.createSessions({
+        publicOrigin: origin,
+        cookieName: 'app',
+        store: api.storageSessions(storage),
+        now: contractClock.now,
+      });
+      const { session, setCookie } = await sessions.start('person', 'passkey');
+      const key = `sessions:app:${personSegment('person')}:${session.id}`;
+      // Bytes that are not UTF-8, and text that is not JSON.
+      for (const bytes of [new Uint8Array([0xff, 0xfe]), new TextEncoder().encode('{')]) {
+        await storage.put(key, bytes);
+        expect(await sessions.lookup(requestFor(setCookie))).toBeNull();
+        expect(await sessions.list('person')).toEqual([]);
+      }
+      await sessions.endAll('person');
+      expect(await storage.get(key)).toBeNull();
     });
 
     test('a purge tells the listener what it removed', async () => {

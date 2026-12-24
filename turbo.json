@@ -636,6 +636,23 @@
       ],
       "outputs": []
     },
+    "@lostgradient/credentials#test:browser": {
+      "dependsOn": ["transit", "^metadata"],
+      "passThroughEnv": [
+        "CI",
+        "HOME",
+        "PLAYWRIGHT_BROWSERS_PATH",
+        "PLAYWRIGHT_HTML_OUTPUT_DIR",
+        "PLAYWRIGHT_JSON_OUTPUT_FILE",
+        "TMPDIR"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts"
+      ],
+      "outputs": []
+    },
     "@lostgradient/editor#test:browser": {
       "dependsOn": ["transit", "^metadata", "@lostgradient/examples#fixtures:compile"],
       "env": [

@@ -1,7 +1,11 @@
 /** A `storageSessions` store under test, over any storage, in Bun or in workerd. */
 import type { Storage } from '@lostgradient/storage';
 
-import { faultyStorage, storeFaults, type StoreUnderTest } from './session-contract.ts';
+import {
+  faultyStorage,
+  storeFaults,
+  type StoreUnderTest,
+} from './session-contract.test-support.ts';
 
 type Api = typeof import('../sessions.ts');
 

@@ -536,7 +536,9 @@ export interface SessionObject {
    * Removes expired sessions, then sets the alarm for the next expiry unless an earlier one is set.
    * Returns that expiry, or `null` when no readable session remains, so a class with its own use
    * for the alarm can set the earlier of the two. It rejects when the next alarm cannot be set,
-   * after telling the listener what it removed, so that the platform runs it again.
+   * after telling the listener what it removed, so that the platform runs it again. `null` says
+   * only what this run read: a session started meanwhile has set the alarm, so a class only moves
+   * the alarm earlier from this value, and never clears or overwrites it.
    */
   alarm(): Promise<number | null>;
 }
@@ -893,8 +895,9 @@ function requireMethod(method: string): void {
   if (typeof method !== 'string' || method === '') throw new TypeError('A method is required');
 }
 
-const optional = <Key extends string>(key: Key, value: string | undefined) =>
-  (value === undefined ? {} : { [key]: value }) as Partial<Record<Key, string>>;
+/** `{ [key]: value }`, or nothing for a value left out or passed as `null` by an untyped caller. */
+const optional = <Key extends string>(key: Key, value: string | null | undefined) =>
+  (value === undefined || value === null ? {} : { [key]: value }) as Partial<Record<Key, string>>;
 
 function credentialOf(service: Service, request: Request): Credential | null {
   const parts = service.cookie.read(request)?.split('.');
@@ -951,7 +954,7 @@ async function start(
   method: string,
   details: SessionDetails,
 ): Promise<IssuedSession> {
-  const { provider, label = '', place, workspaceId } = details;
+  const { provider, label, place, workspaceId } = details;
   requirePersonId(personId);
   requireMethod(method);
   const time = service.now();
@@ -966,7 +969,7 @@ async function start(
     createdAt: time,
     lastActiveAt: time,
     expiresAt: expiry(service, time, time),
-    label,
+    label: label ?? '',
     ...optional('place', place),
     ...optional('workspaceId', workspaceId),
   };

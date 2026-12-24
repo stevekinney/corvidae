@@ -5,8 +5,12 @@ import { D1Storage, migrate, type D1Database } from '@lostgradient/storage-d1';
 import { runDurableObjectAlarm, runInDurableObject } from '@lostgradient/workerd-testing/runtime';
 import { env } from 'cloudflare:workers';
 
-import { describeApprovalContract } from './fixtures/approval-contract.ts';
-import { endedByAlarm, objectFaults, type PersonSessions } from './fixtures/person-sessions.ts';
+import { describeApprovalContract } from './fixtures/approval-contract.test-support.ts';
+import {
+  endedByAlarm,
+  objectFaults,
+  type PersonSessions,
+} from './fixtures/person-sessions.test-support.ts';
 import {
   describeCookieContract,
   describeSessionAlarmContract,
@@ -16,8 +20,8 @@ import {
   faultyFind,
   storeFaults,
   type AlarmUnderTest,
-} from './fixtures/session-contract.ts';
-import { storageUnderTest } from './fixtures/storage-harness.ts';
+} from './fixtures/session-contract.test-support.ts';
+import { storageUnderTest } from './fixtures/storage-harness.test-support.ts';
 import * as api from './sessions.ts';
 
 /** The parts of `ctx.storage` the suite reads and writes behind the service's back. */

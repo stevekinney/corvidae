@@ -2,13 +2,13 @@
 import { MemoryStorage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 
-import { describeApprovalContract } from './fixtures/approval-contract.ts';
+import { describeApprovalContract } from './fixtures/approval-contract.test-support.ts';
 import {
   describeCookieContract,
   describeSessionContract,
   describeStorageStoreContract,
-} from './fixtures/session-contract.ts';
-import { storageUnderTest } from './fixtures/storage-harness.ts';
+} from './fixtures/session-contract.test-support.ts';
+import { storageUnderTest } from './fixtures/storage-harness.test-support.ts';
 import * as api from './sessions.ts';
 
 describeCookieContract(api);

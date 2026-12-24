@@ -292,6 +292,23 @@ describe('OAuthStore consent', () => {
     );
   });
 
+  test('a browser approval writes an inactive grant, which only activation turns on', async () => {
+    using storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    await store.createConsent('consent', consent);
+    await store.approveConsent('consent', binding, {
+      grantId: 'grant',
+      code: 'code',
+      tenant: 'tenant',
+      subject: 'subject',
+      resource: 'https://resource.test',
+      scopes: ['read'],
+    });
+    expect(await store.getGrant('grant')).toEqual(expect.objectContaining({ active: false }));
+    expect(await store.activateGrant('grant')).toBe(true);
+    expect(await store.getGrant('grant')).toEqual(expect.objectContaining({ active: true }));
+  });
+
   test('a wrong binding does not consume the consent', async () => {
     using storage = new MemoryStorage();
     const store = new OAuthStore(storage);
