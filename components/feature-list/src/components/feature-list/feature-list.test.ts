@@ -143,6 +143,81 @@ describe('FeatureList', () => {
   });
 });
 
+describe('FeatureList linked titles and links', () => {
+  const LINKS = [
+    { label: 'GitHub', href: '/github' },
+    { label: 'npm', href: '/npm' },
+  ];
+
+  test('titleHref makes the heading text one link named by the title, the icon outside it', () => {
+    const items = [{ ...ITEMS[0]!, icon, titleHref: '/deploy' }];
+    const { container } = render(FeatureList, { items, iconStyle: 'inline', headingLevel: 2 });
+    const heading = required(container, 'h2');
+    const links = heading.querySelectorAll('a');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute('href')).toBe('/deploy');
+    expect(links[0]?.textContent?.trim()).toBe('Push to deploy');
+    expect(links[0]?.getAttribute('data-color')).toBe('inherit');
+    expect(links[0]?.getAttribute('data-underline')).toBe('hover');
+    expect(links[0]?.querySelector('.cinder-feature-list__icon')).toBeNull();
+    expect(heading.querySelector('.cinder-feature-list__icon')).not.toBeNull();
+  });
+
+  test('draws one list item and link per entry, in order, named by label and title', () => {
+    const { container } = render(FeatureList, { items: [{ ...ITEMS[0]!, links: LINKS }] });
+    const rows = container.querySelectorAll('.cinder-feature-list__links > li');
+    expect(rows).toHaveLength(2);
+    expect([...rows].map((row) => row.querySelector('a')?.getAttribute('href'))).toEqual([
+      '/github',
+      '/npm',
+    ]);
+    expect(rows[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe('GitHub about Push to deploy');
+    const list = required(container, '.cinder-feature-list__links');
+    expect(list.previousElementSibling?.className).toBe('cinder-feature-list__description');
+  });
+
+  test('an empty links array draws nothing', () => {
+    const { container } = render(FeatureList, { items: [{ ...ITEMS[0]!, links: [] }] });
+    expect(container.querySelector('.cinder-feature-list__links')).toBeNull();
+    expect(container.querySelector('a')).toBeNull();
+  });
+
+  test('a non-empty links list wins over href and linkLabel; an empty one does not', () => {
+    const both = render(FeatureList, {
+      items: [{ ...ITEMS[0]!, titleHref: '/t', href: '/more', linkLabel: 'See how', links: LINKS }],
+    });
+    expect([...both.container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/t',
+      '/github',
+      '/npm',
+    ]);
+    cleanup();
+    const empty = render(FeatureList, {
+      items: [{ ...ITEMS[0]!, titleHref: '/t', href: '/more', links: [] }],
+    });
+    expect([...empty.container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/t',
+      '/more',
+    ]);
+  });
+
+  test('two entries with the same label and URL both render', () => {
+    const { container } = render(FeatureList, {
+      items: [{ ...ITEMS[0]!, links: [LINKS[0]!, LINKS[0]!] }],
+    });
+    expect(container.querySelectorAll('.cinder-feature-list__links a')).toHaveLength(2);
+  });
+
+  test('works in the list presentation', () => {
+    const { container } = render(FeatureList, {
+      items: [{ ...ITEMS[0]!, titleHref: '/t', links: LINKS }],
+      presentation: 'list',
+    });
+    expect(required(container, 'h3 a').textContent?.trim()).toBe('Push to deploy');
+    expect(container.querySelectorAll('.cinder-feature-list__links a')).toHaveLength(2);
+  });
+});
+
 describe('FeatureList run-in list alignment', () => {
   test('the text of a tiled row drops by half the tile-versus-line difference', async () => {
     const css = await Bun.file(new URL('./feature-list.css', import.meta.url)).text();

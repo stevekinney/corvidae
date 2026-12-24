@@ -1,8 +1,11 @@
 {
   "$comment": "Placements place-browser-specs.ts cannot derive (COR-2092), by package name. components.playwright.ts and remaining-public-mounts.playwright.ts open Cinder, chat and editor fixtures alike; no package depends on both chat and editor, and every package's suite serves the same fixture page, so they stay with Cinder's core. `engines` lists the Firefox and WebKit projects a spec runs in outside every gate (the root suite's firefox-keyboard and webkit-keyboard).",
   "specs": {
+    "unhydrated-own-forms.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-pagination.playwright.ts": "@lostgradient/cinder",
     "a11y-regressions.playwright.ts": "@lostgradient/cinder",
     "alternate-theme.playwright.ts": "@lostgradient/cinder",
+    "article-card-plain.playwright.ts": "@lostgradient/cinder",
     "border-tier-computed-audit.playwright.ts": "@lostgradient/cinder",
     "breadcrumbs-first-paint.playwright.ts": "@lostgradient/breadcrumbs",
     "chart-focus-rings.playwright.ts": "@lostgradient/chart",
@@ -11,9 +14,11 @@
     "color-token-completeness.playwright.ts": "@lostgradient/cinder",
     "components-sweep.playwright.ts": "@lostgradient/chat",
     "components.playwright.ts": "@lostgradient/cinder",
+    "display-titles.playwright.ts": "@lostgradient/cinder",
     "ease-spring-token.playwright.ts": "@lostgradient/cinder",
     "editors-json-schema-form.playwright.ts": "@lostgradient/json-schema-editor",
     "editors-json-schema-state.playwright.ts": "@lostgradient/json-schema-editor",
+    "feature-list-links.playwright.ts": "@lostgradient/cinder",
     "feed-log-follow.playwright.ts": "@lostgradient/cinder",
     "filter-bar-first-paint.playwright.ts": "@lostgradient/filter-bar",
     "markdown-rhythm.playwright.ts": "@lostgradient/cinder",

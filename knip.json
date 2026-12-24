@@ -67,7 +67,8 @@
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
-        "!src/lib/components/chat/host-question-dock-harness.test.svelte!"
+        "!src/lib/components/chat/host-question-dock-harness.test.svelte!",
+        "!src/**/*.test-support.ts!"
       ],
       "ignoreDependencies": ["@lostgradient/component-tooling"]
     },

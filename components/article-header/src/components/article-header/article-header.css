@@ -1,4 +1,13 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+
+/* A length measured where the title block sets it, so the description inherits that width and not
+   the same number of `ch` at its own text size. */
+@property --_cinder-article-header-reading-width {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
+
 @layer cinder.components {
   /* The top of a long-form page: a title with an optional eyebrow and standfirst, a byline, tags
      and a cover picture. The header is the size container and its padding lives on the inner
@@ -46,11 +55,26 @@
   .cinder-article-header__tags,
   .cinder-article-header__inner > .cinder-article-header__title {
     box-sizing: border-box;
-    max-inline-size: min(100%, var(--cinder-content-width-prose));
     min-inline-size: 0;
   }
 
+  .cinder-article-header__meta,
+  .cinder-article-header__tags {
+    max-inline-size: min(100%, var(--cinder-content-width-prose));
+  }
+
+  /* A display title needs more than the reading width, so the page can widen these two. */
+  .cinder-article-header__hgroup,
+  .cinder-article-header__inner > .cinder-article-header__title {
+    max-inline-size: min(
+      100%,
+      var(--cinder-article-header-title-max-inline-size, var(--cinder-content-width-prose))
+    );
+  }
+
   .cinder-article-header__hgroup {
+    --_cinder-article-header-reading-width: var(--cinder-content-width-prose);
+
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
@@ -69,11 +93,17 @@
   .cinder-article-header__title {
     margin: 0;
     color: var(--cinder-text-default);
-    font-family: var(--cinder-font-heading);
-    font-size: clamp(var(--cinder-text-3xl), 6cqi, var(--cinder-text-5xl));
-    font-weight: var(--cinder-font-bold);
-    letter-spacing: var(--cinder-tracking-display);
-    line-height: var(--cinder-leading-tight);
+    font-family: var(--cinder-article-header-title-font-family, inherit);
+    font-size: var(
+      --cinder-article-header-title-font-size,
+      clamp(var(--cinder-text-3xl), 6cqi, var(--cinder-text-5xl))
+    );
+    font-weight: var(--cinder-article-header-title-font-weight, var(--cinder-font-bold));
+    letter-spacing: var(
+      --cinder-article-header-title-letter-spacing,
+      var(--cinder-tracking-display)
+    );
+    line-height: var(--cinder-article-header-title-line-height, var(--cinder-leading-tight));
     /* Balanced, a start-aligned title wrapped at about half its column and left the rest empty.
        Only the centred title, which has nothing beside it to be ragged against, balances. */
     text-wrap: pretty;
@@ -86,10 +116,18 @@
 
   .cinder-article-header__description {
     margin: 0;
+    max-inline-size: min(100%, var(--_cinder-article-header-reading-width));
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-lg);
     line-height: var(--cinder-leading-relaxed);
     text-wrap: pretty;
+  }
+
+  /* It keeps the reading width when the title widens the group, and stays centred in it. */
+  .cinder-article-header:not([data-cinder-align='start']) .cinder-article-header__description {
+    /* Auto margins stop it stretching, so a short description would shrink to its words. */
+    inline-size: 100%;
+    margin-inline: auto;
   }
 
   .cinder-article-header__meta {
@@ -207,6 +245,10 @@
     .cinder-article-header__meta,
     .cinder-article-header__tags {
       justify-content: flex-start;
+    }
+
+    .cinder-article-header:not([data-cinder-align='start']) .cinder-article-header__description {
+      margin-inline: 0;
     }
   }
 }

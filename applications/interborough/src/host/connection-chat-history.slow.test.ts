@@ -1,6 +1,8 @@
 /**
  * COR-3235: the plan and a chat's earlier messages, through the real host. A request of the plan's
  * carries the chat's history, so everyone who shaped any of it must be allowed to use the plan.
+ *
+ * A schedule fires on Weft's one-second poll of the real clock, which is why this file is a slow lane.
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, test } from 'bun:test';

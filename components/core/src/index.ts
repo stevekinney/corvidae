@@ -564,6 +564,7 @@ export type {
   FeatureListHeadingLevel,
   FeatureListIconStyle,
   FeatureListItem,
+  FeatureListLink,
   FeatureListPresentation,
   FeatureListProps,
 } from '@lostgradient/feature-list/components/feature-list/index.ts';
