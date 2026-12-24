@@ -87,13 +87,7 @@
     {#each Object.entries(formAction.fields ?? {}) as [name, value] (name)}
       <input type="hidden" {name} {value} />
     {/each}
-    <Button
-      type="submit"
-      {label}
-      {variant}
-      loading={submission.isPending(key)}
-      {loadingStatus}
-    />
+    <Button type="submit" {label} {variant} loading={submission.isPending(key)} {loadingStatus} />
   </form>
 {/snippet}
 
@@ -151,10 +145,10 @@
       description={emptyDescription}
       {headingLevel}
       icon={emptyIcon}
-      actions={emptyCallToAction?.href === undefined
-        ? undefined
-        : [{ label: emptyCallToAction.label, href: emptyCallToAction.href }]}
-      action={emptyCallToAction?.formAction ? emptyForm : undefined}
+      {...emptyCallToAction?.href === undefined
+        ? {}
+        : { actions: [{ label: emptyCallToAction.label, href: emptyCallToAction.href }] }}
+      {...emptyCallToAction?.formAction ? { action: emptyForm } : {}}
     />
   {/if}
 </div>

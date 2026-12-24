@@ -60,7 +60,7 @@
           {loadingStatus}
         />
       </form>
-    {:else}
+    {:else if href !== undefined}
       <Button variant="primary" label={callToActionLabel} {href} />
     {/if}
   </div>
@@ -84,17 +84,16 @@
     {@render action()}
   </div>
 {:else}
-  <Card
+  <div
     {...rest}
     class={classNames('cinder-upgrade-prompt', customClassName)}
     data-cinder-layout="block"
-    {title}
-    headingLevel={level}
-    description={reason}
   >
-    <div class="cinder-upgrade-prompt__body">
-      {@render offer()}
-      {@render action()}
-    </div>
-  </Card>
+    <Card {title} headingLevel={level} description={reason}>
+      <div class="cinder-upgrade-prompt__body">
+        {@render offer()}
+        {@render action()}
+      </div>
+    </Card>
+  </div>
 {/if}

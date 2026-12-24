@@ -24,11 +24,11 @@ It takes no focus and moves none. A button that is sending its form stays focusa
 
 ### Keyboard matrix
 
-| Key or gesture | Context               | Expected behavior                                             |
-| -------------- | --------------------- | ------------------------------------------------------------- |
-| Tab            | Inside the summary    | Moves to the manage button, or to the empty state's action.    |
-| Enter or Space | A form button         | Sends the form once. A further press while sending does nothing. |
-| Enter          | The empty state link  | Follows the link.                                             |
+| Key or gesture | Context | Expected behavior |
+| --- | --- | --- |
+| Tab | Inside the summary | Moves to the manage button, or to the empty state's action. |
+| Enter or Space | A form button | Sends the form once. A further press while sending does nothing. |
+| Enter | The empty state link | Follows the link. |
 
 ### Assistive-technology announcements
 

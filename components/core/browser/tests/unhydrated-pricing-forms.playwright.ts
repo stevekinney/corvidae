@@ -48,7 +48,12 @@ const SUBJECTS = [
     button: 'Start Pro',
     width: 320,
   },
-  { name: 'PlanSummary', route: 'summary', scope: '[data-testid="summary"]', button: 'Manage plan' },
+  {
+    name: 'PlanSummary',
+    route: 'summary',
+    scope: '[data-testid="summary"]',
+    button: 'Manage plan',
+  },
   { name: 'UpgradePrompt', route: 'prompt', scope: '[data-testid="prompt"]', button: 'Upgrade' },
 ] as const;
 

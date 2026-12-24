@@ -14,8 +14,8 @@ import { emitDts } from 'svelte2tsx';
 import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
-const CORE = resolve(import.meta.dir, '..');
-const COMPONENTS = resolve(CORE, '..');
+const EXAMPLES = resolve(import.meta.dir, '..');
+const COMPONENTS = resolve(EXAMPLES, '..');
 const PACKAGES = ['pricing-card', 'pricing-comparison'];
 
 const CONSUMER = `import type { ComponentProps } from 'svelte';
@@ -52,25 +52,36 @@ export const comparison: ComponentProps<typeof PricingComparison> = {
 `;
 
 let directory: string;
+const temporaryDirectories: string[] = [];
+
+/** A scratch directory in a package's own cache, so imports resolve from that package. */
+async function temporaryDirectory(packageRoot: string): Promise<string> {
+  const cache = join(packageRoot, 'node_modules', '.cache');
+  await mkdir(cache, { recursive: true });
+  const created = await mkdtemp(join(cache, 'pricing-published-types-'));
+  temporaryDirectories.push(created);
+  return created;
+}
 
 beforeAll(async () => {
-  const cache = join(CORE, 'node_modules', '.cache');
-  await mkdir(cache, { recursive: true });
-  directory = await mkdtemp(join(cache, 'pricing-published-types-'));
+  directory = await temporaryDirectory(EXAMPLES);
+  let consumer = CONSUMER;
   for (const name of PACKAGES) {
+    const declarations = await temporaryDirectory(join(COMPONENTS, name));
     await emitDts({
       libRoot: join(COMPONENTS, name, 'src'),
-      declarationDir: join(directory, name),
+      declarationDir: declarations,
       svelteShimsPath: require.resolve('svelte2tsx/svelte-shims-v4.d.ts'),
       tsconfig: join(COMPONENTS, name, 'tsconfig.browser.json'),
     });
+    consumer = consumer.replaceAll(`'./${name}/`, `'${declarations}/`);
   }
-  await writeFile(join(directory, 'consumer.ts'), CONSUMER);
+  await writeFile(join(directory, 'consumer.ts'), consumer);
   await writeFile(join(directory, 'ambient.d.ts'), "declare module '*.css' {}\n");
 });
 
 afterAll(async () => {
-  await rm(directory, { force: true, recursive: true });
+  await Promise.all(temporaryDirectories.map((path) => rm(path, { force: true, recursive: true })));
 });
 
 describe('the published pricing types', () => {
@@ -90,13 +101,11 @@ describe('the published pricing types', () => {
         types: [],
       },
     );
-    const diagnostics = ts
-      .getPreEmitDiagnostics(program)
-      .map((diagnostic) => ({
-        code: diagnostic.code,
-        file: diagnostic.file?.fileName,
-        message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-      }));
+    const diagnostics = ts.getPreEmitDiagnostics(program).map((diagnostic) => ({
+      code: diagnostic.code,
+      file: diagnostic.file?.fileName,
+      message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+    }));
     expect(diagnostics).toEqual([]);
   });
 });

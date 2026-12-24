@@ -24,10 +24,10 @@ PricingComparison takes no focus and moves none. The only tab stops are the call
 
 ### Keyboard matrix
 
-| Key or gesture | Context               | Expected behavior                                     |
-| -------------- | --------------------- | ----------------------------------------------------- |
-| Tab            | Inside the comparison | Moves between the call-to-action links and buttons.   |
-| Enter or Space | A form button         | Sends the form once.                                  |
+| Key or gesture | Context               | Expected behavior                                   |
+| -------------- | --------------------- | --------------------------------------------------- |
+| Tab            | Inside the comparison | Moves between the call-to-action links and buttons. |
+| Enter or Space | A form button         | Sends the form once.                                |
 
 ### Assistive-technology announcements
 

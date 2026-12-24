@@ -68,11 +68,7 @@
 
   <section data-state="comparison-form">
     <h2 class="cinder-sr-only">Comparison with a form</h2>
-    <PricingComparison
-      caption="Plans with a form"
-      tiers={tiers('Team', 'Choose Team')}
-      {groups}
-    />
+    <PricingComparison caption="Plans with a form" tiers={tiers('Team', 'Choose Team')} {groups} />
   </section>
 
   {#each statuses as status (status)}
