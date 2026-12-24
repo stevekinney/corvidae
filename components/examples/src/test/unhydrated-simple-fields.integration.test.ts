@@ -74,6 +74,11 @@ const CASES = {
   slider: ['slider', { label: 'S', name: 's', value: 30 }],
   sliderRange: ['slider', { label: 'S', name: 's', mode: 'range', value: [20, 80] }],
   sliderDisabled: ['slider', { label: 'S', name: 's', value: 30, disabled: true }],
+  sliderFreeTicks: [
+    'slider',
+    { label: 'S', name: 's', value: 37, ticks: [0, 50, 100], snapToTicks: false },
+  ],
+  sliderHiddenRange: ['slider', { label: 'S', name: 's', value: 37, rangeVisible: false }],
   rating: ['rating', { id: 'f', label: 'R', name: 'r', value: 3 }],
   ratingUnrated: ['rating', { id: 'f', label: 'R', name: 'r', value: 0 }],
   ratingDisabled: ['rating', { id: 'f', label: 'R', name: 'r', value: 3, disabled: true }],
@@ -142,6 +147,8 @@ const TABLE: [Case, Entries, Entries][] = [
     ],
   ],
   ['sliderDisabled', [], []],
+  ['sliderFreeTicks', [['s', '37']], [['s', '37']]],
+  ['sliderHiddenRange', [['s', '37']], [['s', '37']]],
   ['rating', [['r', '3']], [['r', '3']]],
   ['ratingUnrated', [], []],
   ['ratingDisabled', [], []],
@@ -199,11 +206,15 @@ afterEach(async () => {
 /** The server's HTML in a form, before any script has run. */
 function serve(name: Case): HTMLFormElement {
   const form = document.createElement('form');
-  form.innerHTML = serverHtml.get(name)!;
+  // The component hydrates into a `div`: happy-dom wraps a `form` in a proxy, which defeats
+  // Svelte's event delegation and runs a handler once for each root that hears the event.
+  const root = document.createElement('div');
+  root.innerHTML = serverHtml.get(name)!;
   // happy-dom ignores a parsed `selected` attribute; a browser selects that option.
-  for (const option of form.querySelectorAll('option[selected]')) {
+  for (const option of root.querySelectorAll('option[selected]')) {
     (option as HTMLOptionElement).selected = true;
   }
+  form.append(root);
   document.body.append(form);
   cleanups.push(() => form.remove());
   return form;
@@ -220,7 +231,8 @@ async function start(
     { ...props },
     Object.getOwnPropertyDescriptors(extra),
   );
-  const instance = hydrate(clientComponents[kind], { target: form, props: clientProps });
+  const target = form.firstElementChild as HTMLDivElement;
+  const instance = hydrate(clientComponents[kind], { target, props: clientProps });
   cleanups.unshift(() => unmount(instance, { outro: false }));
   await tick();
 }
@@ -327,6 +339,21 @@ describe('a value entered before hydration survives it', () => {
       ['s.min', '35'],
       ['s.max', '65'],
     ]);
+  });
+
+  test('a Slider with free ticks keeps a value between ticks and steps on from it', async () => {
+    const form = serve('sliderFreeTicks');
+    const thumb = control(form, 'input[type="range"]');
+    thumb.value = '63';
+
+    await start('sliderFreeTicks', form);
+    expect(submitted(form)).toEqual([['s', '63']]);
+
+    thumb.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+    );
+    await tick();
+    expect(submitted(form)).toEqual([['s', '64']]);
   });
 
   test('Rating keeps the chosen star', async () => {

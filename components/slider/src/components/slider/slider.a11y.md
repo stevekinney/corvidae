@@ -54,7 +54,7 @@ When `ticks` is supplied as an array, arrow keys move thumbs to the **adjacent t
 
 ## Reduced Motion
 
-Position transitions on the thumb and the filled range are disabled when `@media (prefers-reduced-motion: reduce)` matches.
+The thumb and the filled range move without a position transition. The ring around the thumb fades, and `@media (prefers-reduced-motion: reduce)` disables that fade.
 
 ## Color Contrast
 

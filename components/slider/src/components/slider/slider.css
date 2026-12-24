@@ -8,7 +8,8 @@
  * percentage — mapped onto `--_cinder-slider-travel`, an interval inset by
  * half the thumb size on each side so thumb centers never place a border box
  * outside the root's layout bounds (COR-291).
- * Reduced-motion: position transitions are suppressed.
+ * The thumb and the fill move at once: a native thumb cannot be transitioned, and a fill that
+ * eased behind it would trail it.
  * ======================================== */
 
   .cinder-slider {
@@ -117,9 +118,6 @@
     inset-block: 0;
     background: var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-full);
-    transition:
-      margin-inline-start var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease),
-      margin-inline-end var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease);
     margin-inline: calc(
         var(--_cinder-slider-thumb-size) / 2 + var(--_cinder-slider-low) *
           var(--_cinder-slider-travel)
@@ -352,11 +350,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
-      .cinder-slider__range {
-      transition: none;
-    }
-
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-slider__thumb::-webkit-slider-thumb {
       transition: none;
