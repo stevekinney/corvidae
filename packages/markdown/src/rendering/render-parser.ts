@@ -3,10 +3,15 @@ import type { Root as MdastRoot } from 'mdast';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified, type Plugin } from 'unified';
+import { remarkNestingLimit } from '../pipeline/nesting-limit.js';
 import { remarkGithubCallouts } from './remark-github-callouts.js';
 
 function createBaseProcessor() {
-  return unified().use(remarkParse).use(remarkGfm).use(remarkGithubCallouts);
+  return unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkNestingLimit)
+    .use(remarkGithubCallouts);
 }
 
 type MarkdownProcessor = ReturnType<typeof createBaseProcessor>;
@@ -67,6 +72,7 @@ export async function ensureMathPipeline(): Promise<{
     mathProcessor = unified()
       .use(remarkParse)
       .use(remarkGfm)
+      .use(remarkNestingLimit)
       .use(remarkGithubCallouts)
       .use(remarkMath);
   }
