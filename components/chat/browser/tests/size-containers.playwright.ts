@@ -76,8 +76,8 @@ const ROWS: readonly { row: string; root: string; shrunk?: number }[] = [
   { row: 'week-schedule', root: '.cinder-week-schedule' },
 ];
 
-// Relative to where Playwright runs: the repository in the full suite, this package in its own,
-// whose Turborepo tasks leave `browser/test-results` out of their inputs.
+// The full suite's capture directory. Unset in this package's own Turborepo task, where the images
+// stay with the test's output under `browser/test-results`, outside every task's inputs.
 const captures = environmentConfiguration().cinderVisualCaptureDirectory;
 
 async function open(page: Page, width: number): Promise<void> {
