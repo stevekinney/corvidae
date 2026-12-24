@@ -2,7 +2,7 @@
 /**
  * COR-3536: every state of SignInForm, PasskeyList and SessionList at 320, 768 and 1280 pixels in
  * light and dark. Each state is captured, nothing overflows sideways or is clipped, and axe
- * reports no violation.
+ * reports no violation for each component.
  */
 
 import { runAxe } from '@lostgradient/testing';
@@ -15,26 +15,42 @@ import { expect, test, type Page } from '@playwright/test';
 const WIDTHS = [320, 768, 1280] as const;
 const VIEWPORTS = { 320: 'mobile', 768: 'tablet', 1280: 'desktop' } as const;
 const THEMES = ['light', 'dark'] as const;
+const COMPONENTS = ['sign-in-form', 'passkey-list', 'session-list'] as const;
 
 /**
- * Presses a state's button and leaves its form being sent: the post is answered with no content,
- * so the browser stays on the page. Raw mouse input, which does not wait for a navigation.
+ * Presses a state's submit button and leaves its form being sent: the post is answered with no
+ * content, so the browser stays on the page. Raw mouse input, which does not wait for a
+ * navigation. The button is found by its form's address, since in a confirm step several button
+ * names contain another.
  */
-async function pressAndKeepPending(
-  page: Page,
-  state: string,
-  name: string,
-  path: string,
-): Promise<void> {
-  const button = page.locator(`[data-state="${state}"]`).getByRole('button', { name });
+async function pressAndKeepPending(page: Page, state: string, path: string): Promise<void> {
+  const button = page.locator(`[data-state="${state}"] form[action="${path}"] [type="submit"]`);
   await button.scrollIntoViewIfNeeded();
   const box = await button.boundingBox();
-  if (box === null) throw new Error(`${name} is not drawn`);
+  if (box === null) throw new Error(`The submit button of ${path} is not drawn`);
   await Promise.all([
     page.waitForResponse(new URL(path, FIXTURE_ORIGIN).href),
     page.mouse.click(box.x + box.width / 2, box.y + box.height / 2),
   ]);
   await expect(button).toHaveAttribute('aria-busy', 'true');
+}
+
+/** Puts a component's states into the condition each is named for. */
+async function arrange(page: Page, component: (typeof COMPONENTS)[number]): Promise<void> {
+  if (component === 'passkey-list') {
+    await page.locator('[data-state="passkey-list-confirm-open"] summary').first().click();
+  }
+  if (component !== 'sign-in-form') return;
+  for (const path of ['/auth/email', '/auth/email/verify']) {
+    await page.route(new URL(path, FIXTURE_ORIGIN).href, (route) => route.fulfill({ status: 204 }));
+  }
+  await page
+    .locator('[data-state="sign-in-form-busy"]')
+    .getByRole('textbox', { name: /Email address/ })
+    .fill('ada@example.com');
+  await pressAndKeepPending(page, 'sign-in-form-busy', '/auth/email');
+  await page.locator('[data-state="sign-in-form-busy-code"] input[name="code"]').fill('12345678');
+  await pressAndKeepPending(page, 'sign-in-form-busy-code', '/auth/email/verify');
 }
 
 /**
@@ -54,7 +70,8 @@ function overflowing(page: Page): Promise<string[]> {
       // An inline box has no width of its own to overflow.
       if (!text || element.clientWidth === 0) continue;
       const box = element.getBoundingClientRect();
-      const name = `${element.closest('[data-state]')?.getAttribute('data-state')}: ${element.tagName}.${element.className}`;
+      const state = element.closest('[data-state]')?.getAttribute('data-state');
+      const name = `${state}: ${element.tagName}.${element.className}`;
       if (element.scrollWidth > element.clientWidth) found.push(`${name} overflows`);
       if (box.right > root.clientWidth + 0.5) found.push(`${name} leaves the viewport`);
     }
@@ -62,68 +79,59 @@ function overflowing(page: Page): Promise<string[]> {
   });
 }
 
-for (const theme of THEMES) {
-  for (const width of WIDTHS) {
-    test(`account states at ${width} in ${theme} (AC15, AC16)`, async ({ page }) => {
-      await page.goto(fixtureRoute('account-states'), { waitUntil: 'load' });
-      await page.evaluate((name) => {
-        const root = document.documentElement;
-        root.dataset['theme'] = name;
-        root.dataset['cinderTheme'] = name;
-        root.style.colorScheme = name;
-      }, theme);
-      await resizeAndSettle(page, { width, height: 900 });
-
-      for (const path of ['/auth/email', '/auth/email/verify']) {
-        await page.route(new URL(path, FIXTURE_ORIGIN).href, (route) =>
-          route.fulfill({ status: 204 }),
+for (const component of COMPONENTS) {
+  for (const theme of THEMES) {
+    for (const width of WIDTHS) {
+      test(`${component} states at ${width} in ${theme} (AC15, AC16)`, async ({ page }) => {
+        await page.goto(fixtureRoute('account-states'), { waitUntil: 'load' });
+        await page.evaluate(
+          ({ name, prefix }) => {
+            const root = document.documentElement;
+            root.dataset['theme'] = name;
+            root.dataset['cinderTheme'] = name;
+            root.style.colorScheme = name;
+            // Only this component's states, so each result below is its own.
+            for (const region of document.querySelectorAll<HTMLElement>('[data-state]')) {
+              if (!region.dataset['state']?.startsWith(prefix)) region.remove();
+            }
+          },
+          { name: theme, prefix: component },
         );
-      }
-      const busy = page.locator('[data-state="sign-in-form-busy"]');
-      await busy.getByRole('textbox', { name: /Email address/ }).fill('ada@example.com');
-      await pressAndKeepPending(page, 'sign-in-form-busy', 'Email me a code', '/auth/email');
-      await page
-        .locator('[data-state="sign-in-form-busy-code"]')
-        .locator('input[name="code"]')
-        .fill('12345678');
-      await pressAndKeepPending(
-        page,
-        'sign-in-form-busy-code',
-        'Confirm it’s you',
-        '/auth/email/verify',
-      );
-      await page.locator('[data-state="passkey-list-confirm-open"] summary').first().click();
-      // A code step takes focus as it mounts; no capture is of a focused field.
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await resizeAndSettle(page, { width, height: 900 });
+        await arrange(page, component);
+        // A code step takes focus as it mounts; no capture is of a focused field.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
-      expect(await overflowing(page)).toEqual([]);
+        expect(await overflowing(page)).toEqual([]);
 
-      const states = await page
-        .locator('[data-state]')
-        .evaluateAll((regions) => regions.map((region) => region.getAttribute('data-state')!));
-      for (const state of states) {
-        const region = page.locator(`[data-state="${state}"]`);
-        await expect(region).toBeVisible();
-        const box = await region.boundingBox();
-        await resizeAndSettle(page, {
-          width,
-          height: Math.max(900, Math.ceil(box?.height ?? 0) + 100),
+        const states = await page
+          .locator('[data-state]')
+          .evaluateAll((regions) => regions.map((region) => region.getAttribute('data-state')));
+        expect(states.length).toBeGreaterThan(0);
+        for (const state of states) {
+          const region = page.locator(`[data-state="${state}"]`);
+          await expect(region).toBeVisible();
+          const box = await region.boundingBox();
+          await resizeAndSettle(page, {
+            width,
+            height: Math.max(900, Math.ceil(box?.height ?? 0) + 100),
+          });
+          // No button is captured in its hover colour.
+          await page.mouse.move(0, 0);
+          await region.screenshot({
+            path: reviewPicturePath('account-states', `${state}-${width}-${theme}`),
+          });
+        }
+
+        await resizeAndSettle(page, { width, height: 900 });
+        const buckets = await runAxe(page, {
+          slug: 'account-states',
+          theme,
+          viewport: VIEWPORTS[width],
+          fixture: 'assertion',
         });
-        // No button is captured in its hover colour.
-        await page.mouse.move(0, 0);
-        await region.screenshot({
-          path: reviewPicturePath('account-states', `${state}-${width}-${theme}`),
-        });
-      }
-
-      await resizeAndSettle(page, { width, height: 900 });
-      const buckets = await runAxe(page, {
-        slug: 'account-states',
-        theme,
-        viewport: VIEWPORTS[width],
-        fixture: 'assertion',
+        expect(Object.values(buckets).flat()).toEqual([]);
       });
-      expect(Object.values(buckets).flat()).toEqual([]);
-    });
+    }
   }
 }

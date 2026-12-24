@@ -116,8 +116,7 @@ test.describe('unhydrated, with JavaScript off', () => {
 
   test('a passkey is removed from a confirmation in the page (AC11)', async ({ page }) => {
     const list = page.getByTestId('passkeys');
-    const remaining = list.getByRole('listitem').filter({ hasText: /^ada@example\.com$/ });
-    await expect(remaining.first()).toBeHidden();
+    await expect(list.locator('details[open]')).toHaveCount(0);
     await list.locator('summary[aria-label="Remove passkey Work laptop"]').click();
     const confirmation = list.locator('details[open]');
     await expect(confirmation).toHaveCount(1);
@@ -125,7 +124,7 @@ test.describe('unhydrated, with JavaScript off', () => {
       'Security key',
       'ada@example.com',
     ]);
-    const button = confirmation.getByRole('button', { name: 'Remove passkey' });
+    const button = confirmation.getByRole('button', { name: 'Remove passkey', exact: true });
     expect(await sent(page, button, 'passkeys/remove')).toEqual({
       method: 'POST',
       entries: [['id', 'laptop'], RETURN_TO],
