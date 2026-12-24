@@ -25,6 +25,7 @@ import {
 import ColorTokenEditor from './theme-color-editor.svelte';
 import {
   authoredOklch,
+  authoredText,
   convertTo,
   gamutInfo,
   parseColorText,
@@ -763,6 +764,31 @@ describe('the color model keeps the source', () => {
     const picked = colorFromPicker('oklch(60% 0.1 250)', 'oklch');
     expect(picked).toEqual(viaChannel);
   });
+
+  // Rounding pushed vivid colors just outside sRGB, and the picker gave way to channel fields.
+  test.each(['oklch', 'srgb'] as const)(
+    'every color the picker can show is one it can hold, written as %s',
+    (space) => {
+      const lost: string[] = [];
+      for (let hue = 0; hue < 360; hue += 1) {
+        for (const [saturation, lightness] of [
+          [100, 50],
+          [100, 25],
+          [100, 75],
+          [50, 50],
+          [0, 100],
+          [0, 0],
+        ]) {
+          const shown = parseColorText(`hsl(${hue} ${saturation}% ${lightness}%)`);
+          if (!shown.ok) throw new Error(shown.message);
+          const written = colorFromPicker(pickerBinding(shown.color).value, space)!;
+          const read = parseColorText(authoredText(written));
+          if (!read.ok || !pickerBinding(read.color).direct) lost.push(authoredText(written));
+        }
+      }
+      expect(lost).toEqual([]);
+    },
+  );
 
   test('an sRGB source stays sRGB through the picker and alpha is kept', () => {
     const picked = colorFromPicker('oklch(0.6 0.15 250 / 0.4)', 'srgb')!;

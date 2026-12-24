@@ -329,10 +329,27 @@ describe('shadow layers', () => {
     expect(chroma.isConnected).toBe(true);
     await typeInto(chroma, '0.1');
     expect(text.value).toContain('0.1 150');
-    swatch.click();
+    expect(layer.querySelector('[aria-label="Hue"]')).toBeNull();
+    [...layer.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Use the picker')!
+      .click();
     await settle();
-    swatch.click();
+    expect(layer.querySelector('[aria-label="Hue"]')).not.toBeNull();
+    expect(document.activeElement).toBe(swatch);
+  });
+
+  test('Reset after a channel edit brings the picker back', async () => {
+    await open('fx.shadow', 'shadow');
+    const layer = target.querySelector('[data-testid="composite-layer"]')!;
+    const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+    await typeInto(text, 'oklch(0.7 0.35 150)');
+    layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!.click();
     await settle();
+    const chroma = [...layer.querySelectorAll<HTMLInputElement>('input')].find((field) =>
+      field.getAttribute('aria-label')?.startsWith('Chroma'),
+    )!;
+    await typeInto(chroma, '0.1');
+    await typeInto(text, '#336699');
     expect(layer.querySelector('[aria-label="Hue"]')).not.toBeNull();
   });
 

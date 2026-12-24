@@ -6,8 +6,9 @@
    * OKLCH color just by leaving the field, so this composes the same parts without that step.
    * A color the picker cannot hold opens its own channels instead of being converted.
    */
-  import { ColorPicker, Input } from '@lostgradient/cinder';
+  import { Button, ColorPicker, Input } from '@lostgradient/cinder';
   import { tick } from 'svelte';
+  import { on } from 'svelte/events';
 
   import ThemeColorChip from './theme-color-chip.svelte';
   import ThemeColorChannels from './theme-color-channels.svelte';
@@ -37,7 +38,7 @@
 
   async function toggle(): Promise<void> {
     open = !open;
-    byChannel = false;
+    channelText = null;
     if (!open) return;
     // Half a phone's screen cuts the opacity slider off, and hides the shadow being colored.
     if (host?.inSheet === true) host.workbench.editorSheetDetent = 'large';
@@ -56,28 +57,30 @@
     return lastColor;
   });
   const binding = $derived(color === null ? null : pickerBinding(color));
-  /** Editing a channel can bring the color into the picker's range; the field typed in stays. */
-  let byChannel = $state(false);
+  /* Editing a channel can bring the color into the picker's range, and the field typed in has to
+     stay. It holds for the text that edit wrote, so Reset or another color ends it. */
+  let channelText = $state<string | null>(null);
+  const byChannel = $derived(channelText !== null && channelText === text);
+  let swatch = $state<HTMLButtonElement | null>(null);
+
+  async function usePicker(): Promise<void> {
+    channelText = null;
+    await tick();
+    swatch?.focus();
+  }
   const problem = $derived(error ?? (parsed.ok ? undefined : parsed.message));
 
   /* What the picker last said, and the text written for it. The text is rounded, so handing it
      back as the picker's value would move the handles while a finger is on them. */
   let drawn = $state.raw<{ value: string; text: string } | null>(null);
   const pickerValue = $derived(drawn?.text === text ? drawn.value : (binding?.value ?? ''));
-  /** Where a drag started: a drag the browser cancels puts back the text exactly as typed. */
-  let start: { value: string; text: string } | null = null;
+  /** The text a drag started from. */
+  let before: string | null = null;
 
   /** A picked color stays in the space it was authored in. */
   function picked(value: string): void {
     if (binding?.direct !== true) return;
-    start ??= { value: pickerValue, text };
-    if (value === start.value) {
-      const before = start.text;
-      start = null;
-      drawn = null;
-      onchange(before);
-      return;
-    }
+    before ??= text;
     const next = colorFromPicker(value, binding.writeSpace);
     if (next === null) return;
     drawn = { value, text: authoredText(next) };
@@ -86,11 +89,20 @@
 
   function released(value: string): void {
     picked(value);
-    start = null;
+    before = null;
+  }
+
+  /** The browser took the drag for a scroll, so the text goes back exactly as it was typed. */
+  function canceled(): void {
+    if (before === null) return;
+    const typedText = before;
+    before = null;
+    drawn = null;
+    onchange(typedText);
   }
 
   function typed(next: string): void {
-    byChannel = false;
+    channelText = null;
     onchange(next);
   }
 
@@ -111,6 +123,7 @@
     aria-expanded={open}
     aria-controls={`${id}-picker`}
     disabled={disabled || (!parsed.ok && !open)}
+    bind:this={swatch}
     data-testid="color-swatch"
     onclick={() => void toggle()}
   >
@@ -133,14 +146,22 @@
   {:else if color !== null}
     <!-- The picker would convert this color's space, so its own channels edit it. -->
     <div class="channels">
-      <p class="channels__note">The picker can’t hold this color, so edit its channels.</p>
+      <div class="channels__note">
+        {#if binding?.direct === true}
+          <Button variant="secondary" size="sm" {disabled} onclick={() => void usePicker()}>
+            Use the picker
+          </Button>
+        {:else}
+          <p>The picker can’t hold this color, so edit its channels.</p>
+        {/if}
+      </div>
       <ThemeColorChannels
         {color}
         {subject}
         idPrefix={id}
         onChange={(next: DtcgColor) => {
-          byChannel = true;
-          onchange(authoredText(next));
+          channelText = authoredText(next);
+          onchange(channelText);
         }}
       />
     </div>
@@ -161,7 +182,12 @@
     trailingInteractive
   />
   {#if open}
-    <div class="inline-picker" id={`${id}-picker`} data-testid="inline-color-picker">
+    <div
+      class="inline-picker"
+      id={`${id}-picker`}
+      data-testid="inline-color-picker"
+      {@attach (panel) => on(panel, 'pointercancel', canceled)}
+    >
       {@render controls()}
     </div>
   {/if}
@@ -208,10 +234,16 @@
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-inset);
   }
+  /* As tall for the button as for the sentence, so the fields hold still when they swap. */
   .channels__note {
-    margin: 0;
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+  }
+  .channels__note p {
+    margin: 0;
   }
   .color-field {
     display: grid;

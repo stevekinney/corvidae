@@ -141,6 +141,51 @@ test('on the smallest phone the whole picker opens above Apply, and the shadow f
   await expect(alpha).toHaveAttribute('aria-valuenow', '50');
 });
 
+// The most vivid colors sit in the corner, and reaching it closed the picker under the pointer.
+test('the picker survives a drag into its most vivid corner', async ({ page }) => {
+  await openBuilder(page, { width: 1280, height: 800 });
+  await page.getByText('Foundations', { exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+  await page.getByTestId('color-swatch').first().tap();
+  const picker = page.getByTestId('inline-color-picker');
+  const text = page.locator('input[id$="color-text"]').first();
+  const square = (await picker.locator('.cinder-color-picker__gradient').boundingBox())!;
+  await page.mouse.move(square.x + square.width / 2, square.y + square.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(square.x + square.width - 1, square.y + 1, { steps: 8 });
+  await expect(text).toHaveValue(/oklch\(0\.628 0\.25\d 29/);
+  await expect(picker.getByRole('slider', { name: 'Hue' })).toBeVisible();
+  await page.mouse.up();
+  await expect(picker.getByRole('slider', { name: 'Hue' })).toBeVisible();
+});
+
+test('a drag the browser takes for a scroll puts back the text as it was typed', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 390, height: 844 });
+  await page.getByText('Foundations', { exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+  const text = page.locator('input[id$="color-text"]').first();
+  await text.fill('#3366FF');
+  await page.getByTestId('color-swatch').first().tap();
+  await sheetAtRest(page);
+  const hue = page.getByTestId('inline-color-picker').getByRole('slider', { name: 'Hue' });
+  const box = (await hue.boundingBox())!;
+  const touch = { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true };
+  const at = (x: number) => ({ ...touch, clientX: box.x + x, clientY: box.y + box.height / 2 });
+  await hue.evaluate((slider) => {
+    slider.setPointerCapture = () => {};
+    slider.releasePointerCapture = () => {};
+  });
+  await hue.dispatchEvent('pointerdown', at(40));
+  await hue.dispatchEvent('pointermove', at(90));
+  await expect(text).not.toHaveValue('#3366FF');
+  await hue.dispatchEvent('pointercancel', at(90));
+  await expect(text).toHaveValue('#3366FF');
+});
+
 // The note told people to press Apply while Apply was off.
 test('a value that is not a color is asked to be corrected, not applied', async ({ page }) => {
   await openBuilder(page, { width: 1280, height: 800 });

@@ -22,6 +22,7 @@ import {
   readDtcgColor,
   roundTo,
   stepRounded,
+  withChannel,
   type DtcgColor,
 } from './theme-color-model.ts';
 import type { JsonObject, JsonValue, OverrideScope, ThemeEnvelope } from './theme-draft-types.ts';
@@ -125,9 +126,26 @@ export function colorFromPicker(picked: string, writeSpace: 'srgb' | 'oklch'): D
   const parsed = parseColorText(picked);
   if (!parsed.ok) return null;
   // Rounded to each channel's step: a drag never writes more precision than a field edits.
-  if (writeSpace === 'oklch') return stepRounded(oklchColor(authoredOklch(parsed.color)));
+  if (writeSpace === 'oklch') return insideSrgb(oklchColor(authoredOklch(parsed.color)));
   const srgb = convertTo(parsed.color, 'srgb');
-  return srgb === null ? null : stepRounded(srgb);
+  if (srgb === null) return null;
+  const rounded = stepRounded(srgb);
+  const components = rounded.components.map((part) =>
+    part === 'none' ? part : Math.min(1, Math.max(0, part)),
+  ) as DtcgColor['components'];
+  return { ...rounded, components };
+}
+
+/**
+ * Rounding can carry a vivid sRGB color just past the edge of sRGB, where the picker that wrote
+ * it could no longer edit it. The chroma gives way, one of its field's steps at a time.
+ */
+function insideSrgb(color: DtcgColor): DtcgColor {
+  let next = stepRounded(color);
+  while (!gamutInfo(next).srgb && Number(next.components[1]) > 0) {
+    next = withChannel(next, 1, roundTo(Number(next.components[1]) - 0.001, 3));
+  }
+  return next;
 }
 
 /** The path→document location of a token's source node in the embedded base, if any. */
