@@ -18,6 +18,7 @@ Individual tab trigger within a tab list for switching between labelled content 
 | `countLabel` | `string` | no | — | The words that follow the count in the pill's accessible name: "needs attention" gives "1 needs attention", so the tab reads "Workers 1 needs attention". Without it the pill reads as the bare number. |
 | `countTone` | `"neutral"` \| `"success"` \| `"warning"` \| `"danger"` \| `"info"` \| `"accent"` | no | — | Tone of the count pill. Defaults to `'warning'`, the amber of a count that needs attention. |
 | `disabled` | `boolean` | no | `false` | Disables this single tab and removes it from keyboard activation. |
+| `href` | `string` | no | — | Where this tab goes, for a `Tabs` with `links`. Without `links` the tab links to its own panel and takes no `href`. |
 | `id` | `string` | no | — | Optional explicit id override; auto-generated otherwise for ARIA wiring. |
 | `label` | `string` | no | — | The plain-text name this tab has in the narrow form's select. By default it is read from the tab's own text once it is on the page, without the count and trailing content; pass it when the label changes after the first render. |
 | `value` | `string` | yes | — | Stable identifier used for tab selection; matches TabPanel in the default pattern. |

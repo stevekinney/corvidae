@@ -81,7 +81,10 @@ describe('the run comparison, drawn with Cinder (COR-2544)', () => {
     expect(container.textContent).not.toContain('fork-1');
     expect(container.textContent).not.toContain('source-1');
     expect(queryByText('Step 1, reserveStock')).toBeNull();
-    await fireEvent.click(getByRole('button', { name: '1 step the same as the source' }));
+    const shared = Array.from(container.querySelectorAll('summary')).find(
+      (summary) => summary.textContent?.trim() === '1 step the same as the source',
+    )!;
+    await fireEvent.click(shared);
     expect(getByText('Step 1, reserveStock')).not.toBeNull();
 
     expect(container.querySelector('[data-compared-step="1"]')?.getAttribute('data-kind')).toBe(
@@ -94,12 +97,15 @@ describe('the run comparison, drawn with Cinder (COR-2544)', () => {
   });
 
   it('uses one word, Same, for a step that kept the source’s result and one that ran again the same', async () => {
-    const { view, container, getByRole } = open();
+    const { view, container } = open();
     view.model = buildComparisonModel(data);
     view.phase = 'ready';
     await tick();
 
-    await fireEvent.click(getByRole('button', { name: '1 step the same as the source' }));
+    const shared = Array.from(container.querySelectorAll('summary')).find(
+      (summary) => summary.textContent?.trim() === '1 step the same as the source',
+    )!;
+    await fireEvent.click(shared);
     const keptBadge = container.querySelector('[data-shared-step="0"] .cinder-badge');
     const reranBadge = container.querySelector('[data-compared-step="2"] .cinder-badge');
     expect(keptBadge?.textContent?.trim()).toBe('Same');

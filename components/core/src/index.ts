@@ -620,6 +620,7 @@ export type {
   FileUploadRejectionReason,
   FileUploadStatus,
   FileUploadVariant,
+  FileWithPath,
   RejectedFile,
 } from '@lostgradient/file-upload/components/file-upload/index.ts';
 
@@ -1549,6 +1550,7 @@ export type {
   TableProps,
   TableSectionContext,
   TableSort,
+  TableSortLink,
   TableVerticalAlign,
 } from '@lostgradient/table/components/table/index.ts';
 

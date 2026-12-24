@@ -26,6 +26,7 @@ import {
 import {
   createConnectionRegistry,
   createSignInCredentialStore,
+  withoutRenewalClaims,
   type ConnectionRegistry,
   type ConnectionSource,
 } from '@lostgradient/model-connections/sign-in-store';
@@ -293,7 +294,10 @@ async function composeHome(
   };
   const keys = { current: key };
   const sealed = createSealedCredentialStore({ records, keys, workspaceId });
-  const signInStore = createSignInCredentialStore({ records, keys, workspaceId, ownerId: owner });
+  // A writer holds this home's lock across every write and token request, so no claim is kept.
+  const signInStore = withoutRenewalClaims(
+    createSignInCredentialStore({ records, keys, workspaceId, ownerId: owner }),
+  );
   const registry = createConnectionRegistry({
     store: sealed,
     workspaceId,

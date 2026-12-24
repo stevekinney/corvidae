@@ -113,8 +113,11 @@ async function toggle(id: string): Promise<void> {
   await settle();
 }
 
+/** A button, or the `summary` of a disclosure, by its words. */
 const button = (label: string) =>
-  [...target.querySelectorAll('button')].find((node) => node.textContent?.trim() === label);
+  [...target.querySelectorAll<HTMLButtonElement>('button, summary')].find(
+    (node) => node.textContent?.trim() === label,
+  );
 async function press(label: string): Promise<void> {
   button(label)!.click();
   await settle();
@@ -199,7 +202,9 @@ describe('the Create palette panel', () => {
   test('Apply comes before the per-color list, which is folded away', async () => {
     await open();
     await fitted();
-    const order = [...target.querySelectorAll('button')].map((node) => node.textContent?.trim());
+    const order = [...target.querySelectorAll('button, summary')].map((node) =>
+      node.textContent?.trim(),
+    );
     expect(order.indexOf('Apply palette')).toBeLessThan(order.indexOf('Review each color'));
     expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
     expect(button('Preview Application')).toBeUndefined();

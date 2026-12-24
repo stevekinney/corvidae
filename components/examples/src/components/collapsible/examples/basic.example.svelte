@@ -7,6 +7,6 @@
   import { Collapsible } from '@lostgradient/cinder';
 </script>
 
-<Collapsible trigger="Shipping details">
+<Collapsible lazy trigger="Shipping details">
   <p>Orders ship within two business days. Tracking is emailed on dispatch.</p>
 </Collapsible>

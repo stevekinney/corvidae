@@ -102,6 +102,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       title: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
       headingLevel: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      lazy: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       style: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
@@ -391,6 +392,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       multiple: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       maxSize: { optional: true, type_kind: 'TSNumberKeyword', default: NO_DEFAULT },
       maxFiles: { optional: true, type_kind: 'TSNumberKeyword', default: NO_DEFAULT },
+      foldersAllowed: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
       name: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
@@ -409,6 +411,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       borderBeamVisible: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       files: { optional: true, type_kind: 'TSArrayType', default: NO_DEFAULT },
       onFilesAccepted: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
+      onFilesWithPaths: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       onFilesChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       onReject: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       onFileCancel: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
@@ -702,6 +705,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     html_attrs: 'HTMLAttributes',
     props: {
       placement: { optional: true, type_kind: 'TSTypeReference', default: L('top') },
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: B(true) },
       labelsVisible: { optional: true, type_kind: 'TSTypeReference', default: L('always') },
       menuTogglePlacement: {
         optional: true,

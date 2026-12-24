@@ -29,31 +29,29 @@ function required(container: ParentNode, selector: string): HTMLElement {
 describe('Faq as an accordion', () => {
   test('is the default presentation: one collapsed trigger per question', () => {
     const { container } = render(Faq, { items: ITEMS });
-    const triggers = [...container.querySelectorAll('button[aria-expanded]')];
+    const triggers = [...container.querySelectorAll('summary')];
     expect(triggers.map((trigger) => trigger.textContent?.trim())).toEqual(
       ITEMS.map((item) => item.question),
     );
-    expect(triggers.every((trigger) => trigger.getAttribute('aria-expanded') === 'false')).toBe(
-      true,
-    );
+    expect([...container.querySelectorAll('details')].every((item) => !item.open)).toBe(true);
   });
 
   test('opens an answer on click and closes the other one unless multiple is set', async () => {
     const { container } = render(Faq, { items: ITEMS });
-    const [first, second] = [...container.querySelectorAll<HTMLElement>('button[aria-expanded]')];
+    const [first, second] = [...container.querySelectorAll('summary')];
     await fireEvent.click(first!);
     await fireEvent.click(second!);
-    expect(first?.getAttribute('aria-expanded')).toBe('false');
-    expect(second?.getAttribute('aria-expanded')).toBe('true');
+    expect(first?.closest('details')?.open).toBe(false);
+    expect(second?.closest('details')?.open).toBe(true);
   });
 
   test('multiple keeps several answers open', async () => {
     const { container } = render(Faq, { items: ITEMS, multiple: true });
-    const [first, second] = [...container.querySelectorAll<HTMLElement>('button[aria-expanded]')];
+    const [first, second] = [...container.querySelectorAll('summary')];
     await fireEvent.click(first!);
     await fireEvent.click(second!);
-    expect(first?.getAttribute('aria-expanded')).toBe('true');
-    expect(second?.getAttribute('aria-expanded')).toBe('true');
+    expect(first?.closest('details')?.open).toBe(true);
+    expect(second?.closest('details')?.open).toBe(true);
   });
 
   test('wraps each trigger in a level-three heading, and honours headingLevel', () => {

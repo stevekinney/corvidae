@@ -43,6 +43,8 @@ Only a drag that carries files shows the overlay. Dragging text or a link over t
 
 `onReject` receives the files `accept` refuses, from a drop or a paste, as the same `RejectedFile` records `FileUpload` reports, each with the `wrong-type` reason and a message that names the file. Say what happened in the page's own words. It is not called when every file is allowed, and `onFilesAccepted` is not called when every file is refused.
 
+Set `foldersAllowed` to take dropped folders. Every file inside is delivered, at any depth, and `onFilesWithPaths` receives each with its `path`, such as `skill/docs/a.md`. The zone carries `aria-busy="true"` while it reads; a new drop, `disabled` or removing the zone abandons the read. A file or folder the browser cannot read is refused as `unreadable`. Without `foldersAllowed`, a dropped folder is refused as `folder`; without `onReject` too, only a development warning says so.
+
 The label defaults to "Drop files to add them", which suits any intake: set `label` to name what the page does with them.
 
 Set `disabled` to turn the zone off, for instance while a modal dialog is open. A disabled zone attaches no listeners: no overlay appears, nothing is delivered or rejected, and the browser keeps its own behavior for a file dropped on the page. Turning it off mid-drag closes the overlay.
@@ -60,10 +62,12 @@ The window listeners attach when the component mounts and detach when it is dest
 | `accept` | `string` | no | — | Native `accept` filter, as on `FileUpload`: extensions, media types and `type/*` patterns. Any file is taken when omitted. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-drop-zone`. |
 | `disabled` | `boolean` | no | `false` | Turns the zone off: it attaches no listeners, so no overlay appears and nothing is delivered or rejected. Set it while a modal dialog is open. |
+| `foldersAllowed` | `boolean` | no | `false` | Takes dropped folders: every file inside one is delivered, and the zone carries `aria-busy="true"` while it reads. A folder dropped when this is off is refused with the `folder` reason. |
 | `label` | `string` | no | `"Drop files to add them"` | Words the overlay shows while a file is dragged over the window. |
 | `paste` | `boolean` | no | `false` | Also takes files pasted from the clipboard, unless focus is in an `input`, a `textarea` or an editable element. |
 | `onFilesAccepted` | `(opaque)` | yes | — | Called with the files a drop, or a paste when `paste` is set, delivered and `accept` allows. It is not called when none of them are allowed. A drop zone is a pointer shortcut: dragging a file needs a pointer, and the window has no control a keyboard can reach. Pair it with a control that picks files by keyboard, such as `FileUpload`, or set `paste` so a keyboard user can paste a file. Not expressible in JSON Schema; see the component types for the signature. |
-| `onReject` | `(opaque)` | no | — | Called with the files `accept` refuses. Without `accept` nothing is refused, so it is never called. Not expressible in JSON Schema; see the component types for the signature. |
+| `onFilesWithPaths` | `(opaque)` | no | — | Called with the same files as `onFilesAccepted`, each with its `path`: the path from a dropped folder, such as `skill/run.ts`, or the file's name. Not expressible in JSON Schema; see the component types for the signature. |
+| `onReject` | `(opaque)` | no | — | Called with what is refused. Without `accept` that is only a dropped folder when `foldersAllowed` is off, or a file the browser could not read. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

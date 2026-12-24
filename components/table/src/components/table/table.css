@@ -498,6 +498,8 @@
     overflow-wrap: break-word;
     /* position: relative is required so z-index applies when :focus-visible fires */
     position: relative;
+    /* A sort that is a link draws as the button does. */
+    text-decoration: none;
   }
 
   .cinder-table__header-cell[data-cinder-align='center'] .cinder-table__sort-button {
@@ -850,6 +852,45 @@
     /* The control sits flush against the scroll box that holds it, which clips whatever its focus
      * ring draws outside the box: this inset keeps the whole ring inside. */
     padding-inline: var(--cinder-space-1);
+  }
+
+  /* With `sortLinks` the stacked form lists them, wrapping, where the select would stand. */
+  .cinder-table__stack-sort-label {
+    align-self: center;
+    padding-inline-end: var(--cinder-space-2);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    white-space: nowrap;
+  }
+
+  .cinder-table__stack-sort-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: var(--cinder-space-3);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--cinder-text-sm);
+  }
+
+  /* The foundation's list item margin would set the links apart from their label (COR-2438). */
+  .cinder-table__stack-sort-links li {
+    margin: 0;
+  }
+
+  .cinder-table__stack-sort-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--cinder-touch-target-min);
+    color: var(--cinder-accent-text);
+    text-decoration: underline;
+  }
+
+  .cinder-table__stack-sort-link[aria-current='true'] {
+    color: var(--cinder-text-default);
+    font-weight: var(--cinder-font-semibold);
   }
 
   /* The select is compact, as wide as its longest option and the chevron, and 36px tall even on
