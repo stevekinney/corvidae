@@ -114,7 +114,7 @@ The last column names the case that proves a pair, or says why there is nothing 
 | AW | The request fails. The grant is inactive and no code was sent. A device keeps waiting and can be approved again. | issuer: replaces the grant of an approval that never finished |
 | Activation (in AS) | Read back. Activated: succeeds. Otherwise the request fails and nothing is redeemable. | issuer: succeeds when the activating write lands and reports failure |
 
-A write reported as failed that lands after the read back has the same result as "read fails" above: at worst the person signs in again.
+A write reported as failed that lands after the read back has, except for a removal, the same result as "read fails" above: at worst the person signs in again. A removal (E1, EO, EA) that lands after the read back found the session still there is different: the ending rejected, the session ends anyway, and the listener is never told of it, because running the ending again no longer finds it.
 
 ## A store read that fails
 
