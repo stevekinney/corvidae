@@ -17,6 +17,7 @@
     showIcon,
   } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
+  import { on } from 'svelte/events';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
   import { keepFocusAfterApply } from './theme-editor-focus.ts';
@@ -145,6 +146,11 @@
       : aliasTargets(row, overrideValue(envelope, scope, row.path)),
   );
   const binding = $derived(shown === null ? null : pickerBinding(shown));
+  /* What the picker last said, and the color written for it. The written color is rounded, so
+     reading it back as the picker's value turned the hue a little with every move of a drag. */
+  let drawn = $state.raw<{ value: string; color: DtcgColor } | null>(null);
+  const drawnHere = $derived(drawn !== null && sameColor(drawn.color, shown));
+  const pickerValue = $derived(drawnHere ? drawn!.value : (binding?.value ?? ''));
   const pickerUsable = $derived(binding !== null && (binding.direct || pickerEngaged));
   const shippedCss = $derived(controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet');
   const draftCss = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
@@ -155,7 +161,11 @@
   );
   /** Typed or dragged and not applied yet: Discard draft drops it, leaving the saved value. */
   const drafted = $derived(buffered !== undefined || dirty);
-  const text = $derived(buffered?.text ?? (shown === null ? '' : displayText(shown)));
+  const text = $derived(
+    shown !== null && (drawnHere || buffered === undefined)
+      ? displayText(shown)
+      : (buffered?.text ?? ''),
+  );
   const error = $derived(buffered?.error ?? textError ?? undefined);
 
   // The controls follow the committed value when the token, scope, context or revision
@@ -239,13 +249,26 @@
   function dragging(value: string): void {
     const next = fromPicker(value);
     if (next === null) return;
+    before ??= { color: working };
+    drawn = { value, color: next };
     working = next;
     textError = null;
+  }
+
+  /** The color a drag started from, which a drag the browser takes for a scroll puts back. */
+  let before: { color: DtcgColor | null } | null = null;
+  function canceled(): void {
+    if (before === null) return;
+    working = before.color;
+    before = null;
+    drawn = null;
   }
 
   function picked(value: string): void {
     const next = fromPicker(value);
     if (next === null || binding === null) return;
+    before = null;
+    drawn = { value, color: next };
     if (!binding.direct) notice = 'Edited through the picker: the value is now written as OKLCH.';
     setWorking(next);
   }
@@ -506,13 +529,17 @@
 
     {#snippet picker()}
       {#if binding !== null}
-        <div class="picker" data-testid="color-picker-region">
+        <div
+          class="picker"
+          data-testid="color-picker-region"
+          {@attach (region) => on(region, 'pointercancel', canceled)}
+        >
           <ColorPicker
             label={`Color picker for ${subject}`}
             labelVisible={false}
             alpha
             format="oklch"
-            value={binding.value}
+            value={pickerValue}
             disabled={!pickerUsable}
             onValueChange={dragging}
             onValueCommit={picked}

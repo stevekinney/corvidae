@@ -132,7 +132,7 @@ export function colorFromPicker(picked: string, writeSpace: 'srgb' | 'oklch'): D
   const rounded = stepRounded(srgb);
   const components = rounded.components.map((part) =>
     part === 'none' ? part : Math.min(1, Math.max(0, part)),
-  ) as DtcgColor['components'];
+  );
   return { ...rounded, components };
 }
 

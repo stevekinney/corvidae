@@ -349,8 +349,9 @@ describe('shadow layers', () => {
       field.getAttribute('aria-label')?.startsWith('Chroma'),
     )!;
     await typeInto(chroma, '0.1');
-    await typeInto(text, '#336699');
-    expect(layer.querySelector('[aria-label="Hue"]')).not.toBeNull();
+    expect(target.querySelector('[aria-label="Hue"]')).toBeNull();
+    await click('Back to saved value');
+    expect(target.querySelector('[aria-label="Hue"]')).not.toBeNull();
   });
 
   test('editing one member rewrites only that member and keeps references and flags', async () => {

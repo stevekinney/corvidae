@@ -57,6 +57,29 @@ const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: t
 async function oneMode(page: Page): Promise<void> {
   await page.getByLabel('Apply to').selectOption('color-mode');
 }
+// The rounded color was read back as the picker's value, so each small move turned the hue.
+test('the hue holds still while the picker is dragged along its vivid edge', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  // In OKLCH, the space the tokens are written in: rounding there moves the hue most.
+  await field(page, 'text').fill('oklch(0.887 0.182 166.5)');
+  const picker = page.getByTestId('color-picker-region');
+  const hue = picker.getByRole('slider', { name: 'Hue' });
+  const chosen = (await hue.getAttribute('aria-valuenow'))!;
+  const square = (await picker.locator('.cinder-color-picker__gradient').boundingBox())!;
+  // Pressed inside the square, whose rounded corner takes no pointer, then held past its edge.
+  await page.mouse.move(square.x + square.width - 12, square.y + 12);
+  await page.mouse.down();
+  for (let move = 0; move < 40; move += 1) {
+    await page.mouse.move(square.x + square.width + 5, square.y + 12 + (move % 20) * 4);
+  }
+  // The text follows the drag, and is not left at what was typed before it.
+  await expect(field(page, 'text')).not.toHaveValue('oklch(0.887 0.182 166.5)');
+  await expect(hue).toHaveAttribute('aria-valuenow', chosen);
+  await page.mouse.up();
+  await expect(hue).toHaveAttribute('aria-valuenow', chosen);
+});
+
 // The app bar's Undo.
 const undo = (page: Page) =>
   page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });

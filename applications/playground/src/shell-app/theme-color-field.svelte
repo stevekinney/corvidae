@@ -230,7 +230,7 @@
     display: grid;
     gap: 8px;
     margin-block-end: 4px;
-    padding: 12px;
+    padding: 4px 12px 12px;
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-inset);
   }
