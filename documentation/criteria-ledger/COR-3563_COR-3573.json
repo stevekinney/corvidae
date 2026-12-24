@@ -1,7 +1,7 @@
 {
   "issue": "COR-3563_COR-3573",
   "branch": "steve/cor-3563-billing-facts",
-  "checkedAt": "f793b0cfb898528ba21be0edb52a7c0c9efec8e4",
+  "checkedAt": "9e374115021bec73f74d821d650366524d41b857",
   "briefVersion": "5b6d1190dee0",
   "status": "BLOCKED",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "COR-3563 AC2",
       "status": "met-on-branch",
-      "evidence": "billing.test.ts describe 'refresh': makes no request with no customer, reads every page, keeps only completed sessions, reads each dispute and unpaid first invoice, saves in one write; keeps fields it does not own in a charge, a first invoice and a dispute."
+      "evidence": "billing.test.ts describe 'refresh': makes no request with no customer, reads every page, keeps only completed sessions, reads each dispute and unpaid first invoice, saves in one write; keeps fields it does not own in a charge, a first invoice and a dispute. A field changed while a deleted customer's purchases are read by id keeps its new value, on subscriptions, sessions, first invoices, charges and disputes."
     },
     {
       "id": "COR-3563 AC3",
@@ -43,7 +43,7 @@
     {
       "id": "COR-3563 AC8",
       "status": "met-on-branch",
-      "evidence": "customers.test.ts, one test per row, including the new row for a 500 or above: a match is recorded, none saves a new key and time and rejects, a failed list keeps the key, no answer keeps the key. testing.test.ts failNextPost replays a saved 500."
+      "evidence": "customers.test.ts, one test per row. Only a 500 lists and takes a new key and time when none matches; 502, 503 and 504 keep the saved request, and a create that finishes late is found by the same key. A failed list and no answer keep the key. testing.test.ts failNextPost replays a saved 500."
     },
     {
       "id": "COR-3563 AC9",
@@ -88,12 +88,12 @@
     {
       "id": "COR-3573 AC3",
       "status": "met-on-branch",
-      "evidence": "stale.test.ts 'refreshes the accounts tried longest ago, and says whether more remain', 'alone corrects access when every webhook was missed'."
+      "evidence": "stale.test.ts: oldest first and more, a missed-webhook correction, and describe 'a caller that sets `before` ahead of its loop': the loop ends with more accounts than the limit and with an unreadable account with two keys, an account tried after before is left alone, a future before counts as the start of the call, and a before no Date can hold is refused. The criterion changed by the coordinator's message."
     },
     {
       "id": "COR-3573 AC4",
       "status": "met-on-branch",
-      "evidence": "stale.test.ts describes 'an account that fails in refreshStale', 'an attempt key that no account answers to' and 'a mismatched attempt key, under strain'. Only the move of an unreadable account needs the visited key, and a key another call took is neither retried nor reported."
+      "evidence": "stale.test.ts describes 'an account that fails in refreshStale', 'an attempt key that no account answers to' and 'a mismatched attempt key, under strain'. Only the move of an unreadable account needs the visited key, and a key another call took is neither retried nor reported. An account already counted is not counted or reported again when removing its spare key fails."
     },
     {
       "id": "COR-3573 AC5",
@@ -103,7 +103,7 @@
     {
       "id": "COR-3573 AC6",
       "status": "met-on-branch",
-      "evidence": "purchase-hook.test.ts 'has to run is saved with the payment', 'that throws is tried once by each later refresh', 'added later is not told of purchases already saved'."
+      "evidence": "purchase-hook.test.ts 'has to run is saved with the payment', 'that throws is tried once by each later refresh', 'added later is not told of purchases already saved'. refresh resolves when the record cannot be read back after the hooks."
     },
     {
       "id": "COR-3573 AC7",
