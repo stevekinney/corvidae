@@ -42,7 +42,7 @@ const serverHtml = await renderSvelteOnServer(FIXTURE_SOURCE);
 const name = ({ path, theme, code }: (typeof layouts)[number]) => `${path} ${theme} ${code}`;
 
 test('every layout stays highlighted, with its text, through hydration', async () => {
-  const result = hydrateServerHtml(Fixture, serverHtml);
+  const result = hydrateServerHtml(Fixture, serverHtml, {});
   await tick();
   try {
     const blocks = [...result.container.querySelectorAll('.cinder-code-block')];
