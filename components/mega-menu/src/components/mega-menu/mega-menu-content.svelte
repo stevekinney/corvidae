@@ -47,18 +47,33 @@
     return item.submenu.find((entry) => entry.id === openSubmenuId) ?? item.submenu[0] ?? null;
   });
 
-  // A section opens on its first submenu entry every time.
+  // A section opens on its first submenu entry every time it is opened again. Only closing it
+  // resets: a section that hydrates closed for a moment keeps what the person chose on the page.
+  let wasOpen = false;
   $effect(() => {
-    if (!open) openSubmenuId = null;
+    if (!open && wasOpen) openSubmenuId = null;
+    wasOpen = open;
   });
 
   function submenuDisclosure(submenuId: () => string) {
-    return nativeDisclosure({
+    const disclosure = nativeDisclosure({
       open: () => openSubmenu?.id === submenuId(),
       onBrowserToggle: (next) => {
         if (next) openSubmenuId = submenuId();
       },
     });
+    return (element: HTMLDetailsElement) => {
+      // A person may have opened another entry before the script arrived. It is read while every
+      // entry is still as they left it: the first one to attach would otherwise open itself, and
+      // the shared `name` would close theirs.
+      const chosen = element
+        .closest('.cinder-mega-menu__submenu-list')
+        ?.querySelector<HTMLElement>(':scope > li > details[open]')?.dataset['submenu'];
+      if (chosen !== undefined && element.hasAttribute('data-cinder-server-open')) {
+        openSubmenuId = chosen;
+      }
+      return disclosure(element);
+    };
   }
 
   function sections(menuItem: MegaMenuItem | null) {
@@ -229,6 +244,7 @@
           <li>
             <details
               class="cinder-mega-menu__submenu-disclosure"
+              data-submenu={sub.id}
               name={submenuGroupName}
               {...servedDisclosureAttributes(active)}
               {@attach submenuDisclosure(() => sub.id)}
