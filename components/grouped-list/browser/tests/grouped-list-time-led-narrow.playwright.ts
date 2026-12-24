@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
 
 // COR-3557: in a narrow time-led row the name is never broken inside a word, a list can drop its
-// row lines, and the stale marker's text can be hovered on a linked row.
+// row lines, and the whole of a linked row, its stale marker included, is the link.
 
 async function open(page: Page): Promise<void> {
   await resizeAndSettle(page, { width: 900, height: 900 });
@@ -52,6 +52,11 @@ test('in a 280px container a name is never broken inside a word, and the stale a
     expect(row.brokenWords, `${testId} broken words`).toEqual([]);
     expect(row.outside, `${testId} parts outside the row`).toEqual([]);
   }
+  const overflow = await page
+    .getByTestId('timed-280')
+    .locator('.cinder-grouped-list__group')
+    .evaluate((list) => list.scrollWidth - list.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
   // The name would not fit beside them, so the two move under it together.
   const stale = await measure(page, 'stale-280');
   expect(stale.staleTop).toBeGreaterThanOrEqual(stale.titleBottom - 1);
@@ -130,16 +135,57 @@ for (const forcedColors of ['none', 'active'] as const) {
   });
 }
 
-test('the stale marker of a linked row can be hovered, and carries the full text', async ({
+test('a click on the stale marker of a linked row reaches the row’s link', async ({ page }) => {
+  await open(page);
+  await expect(
+    page.getByTestId('labelled').locator('.cinder-grouped-list-item__stale'),
+  ).toHaveAttribute('title', 'Last checked 11 weeks ago. Hours may have changed.');
+  for (const testId of ['labelled', 'labelled-untimed']) {
+    const marker = page.getByTestId(testId).locator('.cinder-grouped-list-item__stale');
+    const atCenter = await marker.evaluate((element) => {
+      element.scrollIntoView({ block: 'center' });
+      const box = element.getBoundingClientRect();
+      const found = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return found?.getAttribute('class');
+    });
+    expect(atCenter, testId).toBe('cinder-grouped-list-item__link');
+  }
+});
+
+test('a narrow photo row’s subtitle takes the width under the photo, clear of the chevron', async ({
   page,
 }) => {
   await open(page);
-  const row = page.getByTestId('labelled');
-  const marker = row.locator('.cinder-grouped-list-item__stale');
-  await expect(marker).toHaveAttribute(
-    'title',
-    'Last checked 11 weeks ago. Hours may have changed.',
+  const row = page.getByTestId('photo-280');
+  const subtitle = row.locator('.cinder-grouped-list-item__subtitle');
+  const box = (await subtitle.boundingBox())!;
+  const photo = (await row.locator('.cinder-grouped-list-item__photo').boundingBox())!;
+  const chevron = (await row.locator('.cinder-grouped-list-item__chevron svg').boundingBox())!;
+  const lineHeight = await subtitle.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).lineHeight),
   );
-  // `hover` fails when another element, such as the row link's cover, would take the pointer.
-  await marker.hover({ trial: true });
+  expect(Math.round(box.height / lineHeight)).toBeLessThanOrEqual(3);
+  expect(box.x + box.width).toBeGreaterThanOrEqual(photo.x + photo.width - 1);
+  expect(box.x + box.width).toBeLessThanOrEqual(chevron.x);
+  expect(box.y).toBeGreaterThanOrEqual(photo.y + photo.height - 1);
 });
+
+for (const testId of ['suggested-280', 'suggested-350', 'suggested-720']) {
+  test(`in ${testId} “Suggested” has a line of its own, and the window and distance align with the name`, async ({
+    page,
+  }) => {
+    await open(page);
+    const row = page.getByTestId(testId);
+    const box = async (name: string) =>
+      (await row.locator(`.cinder-grouped-list-item__${name}`).boundingBox())!;
+    const suggested = await box('suggested');
+    const title = await box('title');
+    const window = await box('lead-window');
+    const distance = await box('trailing');
+    expect(suggested.y + suggested.height).toBeLessThanOrEqual(title.y + 0.5);
+    expect(suggested.y).toBeGreaterThanOrEqual((await row.boundingBox())!.y);
+    expect(Math.abs(window.y - title.y)).toBeLessThanOrEqual(2);
+    // At 280px the distance moves under the name when the two would not fit on one line.
+    if (testId !== 'suggested-280') expect(Math.abs(distance.y - title.y)).toBeLessThanOrEqual(2);
+  });
+}

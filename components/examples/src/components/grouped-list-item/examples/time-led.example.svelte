@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Time-led rows';
   export const description =
-    'The lead is the time window, with free text under it. Urgent colours only that line in the warning text colour, soon mutes the window, a row with no caption draws no empty line, and a stale row draws a gray clock and a short age, with its full text as the tooltip. On a phone the trailing value sits on the name’s line, or under a name it would squeeze, and the subtitle takes the width under both. This list sets divided={false}, so no line parts its rows.';
+    'The lead is the time window, with free text under it. Urgent colours only that line in the warning text colour, soon mutes the window, a row with no caption draws no empty line, and a stale row draws a gray clock and a short age, with its full text for a screen reader. On a phone the trailing value sits on the name’s line, or under a name it would squeeze, and the subtitle takes the width under both. This list sets divided={false}, so no line parts its rows.';
 </script>
 
 <script lang="ts">

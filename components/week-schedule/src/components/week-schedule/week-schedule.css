@@ -9,6 +9,13 @@
 
   .cinder-week-schedule {
     display: grid;
+    /* The columns are the list's, so every day's times and description start at one x. The day's
+       column holds 56px and the row's own start padding, which a subgrid takes out of it. */
+    grid-template-columns:
+      calc(3.5rem + var(--cinder-space-3))
+      max-content
+      minmax(0, 1fr);
+    column-gap: var(--cinder-space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -19,7 +26,8 @@
 
   .cinder-week-schedule__row {
     display: grid;
-    grid-template-columns: 3.5rem max-content minmax(0, 1fr);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: baseline;
     gap: var(--cinder-space-1) var(--cinder-space-3);
     padding: var(--cinder-space-2) var(--cinder-space-3);
@@ -88,12 +96,9 @@
 
   /* In a narrow container the description drops under the day and range instead of squeezing them. */
   @container (max-inline-size: 26rem) {
-    .cinder-week-schedule__row {
-      grid-template-columns: 3.5rem minmax(0, 1fr);
-    }
-
-    .cinder-week-schedule__description {
-      grid-column: 2;
+    .cinder-week-schedule__row .cinder-week-schedule__times,
+    .cinder-week-schedule__row .cinder-week-schedule__description {
+      grid-column: 2 / -1;
     }
 
     /* Under its own range, a later window's description keeps no space of its own. */

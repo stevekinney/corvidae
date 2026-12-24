@@ -21,6 +21,9 @@
 
 <!-- COR-3558: a day with two windows, in a phone-width container and a wide one. -->
 <div class="example-frame">
+  <div data-testid="phone" class="phone">
+    <WeekSchedule label="Every happy hour, phone" rangeLabel="to" {days} />
+  </div>
   <div data-testid="narrow" class="narrow">
     <WeekSchedule label="Every happy hour" rangeLabel="to" {days} />
   </div>
@@ -33,6 +36,10 @@
   .example-frame {
     display: grid;
     gap: var(--cinder-space-6);
+  }
+
+  .phone {
+    inline-size: calc(var(--cinder-space-4) * 20);
   }
 
   .narrow {

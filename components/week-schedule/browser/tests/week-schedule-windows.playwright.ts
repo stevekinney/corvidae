@@ -5,7 +5,7 @@ import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-
 // COR-3558 AC1: a day's windows stack under one day label and one today fill, each with its own
 // description beside or under its range.
 
-for (const testId of ['narrow', 'wide'] as const) {
+for (const testId of ['phone', 'narrow', 'wide'] as const) {
   test(`in the ${testId} schedule a day's windows share one label and one fill`, async ({
     page,
   }) => {
@@ -38,7 +38,7 @@ for (const testId of ['narrow', 'wide'] as const) {
       [first!, firstDescription!],
       [second!, secondDescription!],
     ] as const) {
-      if (testId === 'narrow') {
+      if (testId !== 'wide') {
         expect(description.left).toBeCloseTo(range.left, 0);
         expect(description.top).toBeGreaterThanOrEqual(range.bottom - 1);
       } else {
@@ -48,3 +48,14 @@ for (const testId of ['narrow', 'wide'] as const) {
     }
   });
 }
+
+test('in the wide schedule every day’s description starts at the same x', async ({ page }) => {
+  await resizeAndSettle(page, { width: 900, height: 900 });
+  await page.goto(fixtureRoute('week-schedule-windows'), { waitUntil: 'load' });
+  const lefts = await page
+    .getByTestId('wide')
+    .locator('.cinder-week-schedule__description')
+    .evaluateAll((all) => all.map((element) => element.getBoundingClientRect().left));
+  expect(lefts).toHaveLength(3);
+  for (const left of lefts) expect(left).toBeCloseTo(lefts[0]!, 0);
+});

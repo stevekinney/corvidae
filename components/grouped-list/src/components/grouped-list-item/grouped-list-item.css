@@ -312,6 +312,31 @@
     margin-inline-start: auto;
   }
 
+  /* Suggested has a line of its own over a time-led row at every width: the content makes room for
+     it, and the word is pulled up into that room, so the window, the name and the distance start on
+     one line. The pull is the word's line and the gap under it. */
+  .cinder-grouped-list-item--timed[data-cinder-suggested] > .cinder-grouped-list-item__content {
+    padding-block-start: calc(
+      var(--cinder-space-2-5) + var(--cinder-text-sm) * var(--cinder-leading-snug) +
+        var(--cinder-space-0-5)
+    );
+  }
+
+  [data-cinder-divided='false']
+    > .cinder-grouped-list-item--timed[data-cinder-suggested]
+    > .cinder-grouped-list-item__content {
+    padding-block-start: calc(
+      var(--cinder-space-3) + var(--cinder-text-sm) * var(--cinder-leading-snug) +
+        var(--cinder-space-0-5)
+    );
+  }
+
+  .cinder-grouped-list-item--timed .cinder-grouped-list-item__suggested {
+    margin-block-start: calc(
+      (var(--cinder-text-sm) * var(--cinder-leading-snug) + var(--cinder-space-0-5)) * -1
+    );
+  }
+
   /* The window is the row's entry point: bold and over the name's size (two steps on a wide row,
      one on a narrow one), on one line a title line tall, so it sits on the title's first line as
      a trailing value does. */
@@ -351,15 +376,6 @@
     font-size: var(--cinder-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--cinder-text-muted);
-  }
-
-  /* The row's link covers every line, so where a pointer can hover, the marker sits above it, as the
-     trailing value does, and its tooltip can be read. A touch goes through to the link. */
-  @media (hover: hover) {
-    .cinder-grouped-list-item--linked .cinder-grouped-list-item__stale {
-      position: relative;
-      z-index: 1;
-    }
   }
 
   /* A trailing value is one line ("Yesterday, 4:12 PM" never breaks), and it sits on the title's
@@ -668,6 +684,112 @@
       inline-size: auto;
       block-size: auto;
       aspect-ratio: 1;
+    }
+
+    /* In a row under 20rem, a subtitle beside a photo runs a word or two to a line. There
+       the row places the name, the stale age and distance, and the subtitle itself: the subtitle
+       takes the photo's width too, under it, and the chevron's column stays clear. */
+    @container cinder-grouped-list-item (width < 20rem) {
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        ) {
+        grid-auto-flow: row;
+        grid-template-rows: auto auto 1fr auto;
+        row-gap: 0;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__heading {
+        display: contents;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        :is(
+          .cinder-grouped-list-item__suggested,
+          .cinder-grouped-list-item__title,
+          .cinder-grouped-list-item__meta,
+          .cinder-grouped-list-item__subtitle
+        ) {
+        grid-column: 2;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__suggested {
+        grid-row: 1;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__title {
+        grid-row: 2;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__meta {
+        grid-row: 3;
+        justify-content: flex-start;
+        margin-block-start: var(--cinder-space-0-5);
+        margin-inline-start: 0;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__subtitle {
+        grid-row: 4;
+        grid-column: 2 / -1;
+        margin-block-start: var(--cinder-space-0-5);
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > :is(.cinder-grouped-list-item__lead, .cinder-grouped-list-item__photo) {
+        grid-row: 1 / 4;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__lead {
+        grid-row: 1 / -1;
+        grid-column: 1;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__photo {
+        grid-column: 3;
+      }
+
+      .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__actions {
+        grid-row: 5;
+        margin-block-start: var(--cinder-space-0-5);
+      }
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__trailing {

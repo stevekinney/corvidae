@@ -363,6 +363,9 @@
         {#snippet title()}Sunken Ship{/snippet}
         {#snippet trailing()}1.3 mi{/snippet}
       </GroupedListItem>
+      <GroupedListItem href="/runs/4" staleAge="3 d" data-testid="labelled-untimed">
+        {#snippet title()}Index rebuild{/snippet}
+      </GroupedListItem>
     </GroupedList>
   </div>
 

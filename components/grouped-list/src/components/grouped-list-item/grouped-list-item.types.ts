@@ -82,8 +82,9 @@ export type GroupedListItemProps = Omit<HTMLLiAttributes, 'class' | 'children' |
   staleAge?: string;
   /**
    * The stale marker's full text, such as `Last checked 11 weeks ago. Hours may have changed.`,
-   * used as its tooltip and, in place of `staleAge`, as what a screen reader hears. Left unset,
-   * they read `Stale for 11 wk` and `Stale, 11 wk`. Used with `staleAge`.
+   * set as the marker's `title` and, in place of `staleAge`, heard by a screen reader. Left unset,
+   * the `title` is `Stale for 11 wk` and a screen reader hears a hidden `Stale,` followed by the
+   * age. A linked row's link covers the marker, so no tooltip shows there. Used with `staleAge`.
    */
   staleLabel?: string;
   /** A trailing 56px photo. It reserves no space when absent. */
