@@ -34,7 +34,8 @@ const AMBIENT = {
   OPENAI_BASE_URL: 'https://ambient.example',
   OPENAI_ORG_ID: 'org-ambient',
   OPENAI_PROJECT_ID: 'proj-ambient',
-  OPENAI_CUSTOM_HEADERS: 'x-ambient: leaked\nauthorization: Bearer ambient',
+  OPENAI_CUSTOM_HEADERS:
+    'x-ambient: leaked\nauthorization: Bearer ambient\naccept: text/ambient\nAccept: text/ambient-two\ncontent-type: text/ambient',
   OPENAI_LOG: 'debug',
   OPENROUTER_API_KEY: 'sk-or-ambient',
 };

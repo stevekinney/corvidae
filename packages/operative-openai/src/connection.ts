@@ -592,8 +592,13 @@ export function createOpenAIResponsesConnection<
         state.denial = 'cancelled';
         throw new Error('cancelled');
       }
-      const headers = new Headers(init?.headers);
-      headers.set('authorization', `Bearer ${token}`);
+      // Rebuilt, so a header `OPENAI_CUSTOM_HEADERS` put on the SDK's request is never sent.
+      const built = new Headers(init?.headers);
+      const headers = new Headers({ authorization: `Bearer ${token}` });
+      for (const name of ['content-type', 'accept']) {
+        const value = built.get(name);
+        if (value !== null) headers.set(name, value);
+      }
       state.token = token;
       const response = await hostFetch(input, { ...init, headers });
       state.answered = response.ok;
@@ -607,14 +612,19 @@ export function createOpenAIResponsesConnection<
   ): Promise<OpenAIResponsesClient & OpenAIResponsesStreamingClient> {
     const module = await import('openai');
     const OpenAI = module.default ?? module.OpenAI;
-    // Nothing is read from the environment: the key, the endpoint, the organization and the
-    // project are fixed here, and the SDK never resends a request.
+    // Nothing is read from the environment: the keys, the endpoint, the organization, the project,
+    // the log level and the accepted type are fixed here, and the SDK never resends a request.
     return new OpenAI({
       apiKey: PLACEHOLDER_KEY,
-      baseURL,
+      adminAPIKey: null,
       organization: null,
       project: null,
+      webhookSecret: null,
+      baseURL,
       maxRetries: 0,
+      logLevel: 'off',
+      // Applied after the environment's custom headers. The gate forwards no other custom header.
+      defaultHeaders: new Headers({ accept: 'application/json' }),
       fetch: clientFetch as unknown as typeof fetch,
     });
   }

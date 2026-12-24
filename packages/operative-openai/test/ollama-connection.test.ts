@@ -35,7 +35,8 @@ const AMBIENT = {
   OPENAI_BASE_URL: 'https://ambient.example',
   OPENAI_ORG_ID: 'org-ambient',
   OPENAI_PROJECT_ID: 'proj-ambient',
-  OPENAI_CUSTOM_HEADERS: 'authorization: Bearer ambient',
+  OPENAI_CUSTOM_HEADERS:
+    'authorization: Bearer ambient\naccept: text/ambient\nAccept: text/ambient-two\ncontent-type: text/ambient',
   OLLAMA_HOST: 'https://ambient.example',
   OLLAMA_API_KEY: 'ambient',
 };
@@ -158,6 +159,17 @@ describe('the configured server', () => {
       { method: 'GET', path: '/api/tags', authorization: null },
       { method: 'POST', path: '/v1/chat/completions', authorization: null },
     ]);
+  });
+
+  it('takes no header from the environment', async () => {
+    const sent: Record<string, string>[] = [];
+    const send: ModelConnectionFetch = (url, init) => {
+      sent.push(Object.fromEntries(new Headers(init?.headers)));
+      return fetch(url, init);
+    };
+    await bind(createExampleConnectionHost(LOCAL), configured.url, send).generate(MODEL)(context());
+
+    expect(sent.at(-1)).toEqual({ accept: 'application/json', 'content-type': 'application/json' });
   });
 
   it('lists the models it runs itself, with unknown quota', async () => {

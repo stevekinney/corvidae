@@ -230,6 +230,55 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
     ]);
   });
 
+  it.each(['plan', 'api-key'] as const)(
+    'on a %s connection takes no header or log level from the environment',
+    async (mode) => {
+      const ambient = {
+        // Both spellings, so no casing of a custom header wins over the connection's own.
+        OPENAI_CUSTOM_HEADERS:
+          'OpenAI-Organization: org-ambient\nx-ambient: leaked\naccept: text/ambient\nAccept: text/ambient-two',
+        OPENAI_LOG: 'debug',
+        OPENAI_ADMIN_KEY: 'sk-admin-ambient',
+        OPENAI_WEBHOOK_SECRET: 'ambient-webhook',
+      };
+      const saved = Object.keys(ambient).map((name) => [name, Bun.env[name]] as const);
+      Object.assign(Bun.env, ambient);
+      const spies = (['debug', 'log', 'info', 'warn', 'error', 'trace'] as const).map((method) =>
+        spyOn(console, method).mockImplementation(() => {}),
+      );
+      const world = createWorld();
+      const base = mode === 'plan' ? PLAN_BASE_URL : KEY_BASE_URL;
+      world.serve(base, [{ text: 'ok' }]);
+      const sent: Record<string, string>[] = [];
+      let written = '';
+      try {
+        const connection = open(createHost({ mode }), world, {
+          hostFetch: (url, init) => {
+            sent.push(Object.fromEntries(new Headers(init?.headers)));
+            return world.fetch(url, init);
+          },
+        });
+        await connection.stream({ model: 'gpt-4o' })(streamingContext());
+      } finally {
+        written = Bun.inspect(spies.flatMap((spy) => spy.mock.calls));
+        for (const spy of spies) spy.mockRestore();
+        for (const [name, value] of saved) {
+          if (value === undefined) delete Bun.env[name];
+          else Bun.env[name] = value;
+        }
+      }
+
+      expect(sent).toEqual([
+        {
+          accept: 'application/json',
+          authorization: `Bearer ${mode === 'plan' ? PLAN_TOKEN : KEY_TOKEN}`,
+          'content-type': 'application/json',
+        },
+      ]);
+      expect(written).toBe('[]');
+    },
+  );
+
   it('sends nothing for mixed credentials: a plan billed to a key, a key billed to a plan, or no inference purpose', () => {
     const world = createWorld();
     const host = createHost({ mode: 'plan' });

@@ -146,6 +146,8 @@ export function createOllamaConnection<
       baseURL: `${base}/v1`,
       maxRetries: 0,
       logLevel: 'off',
+      // Applied after the environment's custom headers. The gate forwards no other custom header.
+      defaultHeaders: new Headers({ accept: 'application/json' }),
       // The SDK always calls it with a string URL.
       fetch: fetch as unknown as typeof globalThis.fetch,
     });
