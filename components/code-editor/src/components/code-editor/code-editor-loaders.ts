@@ -12,11 +12,16 @@ export const codeEditorLoaders = {
   runtime: () => import('./code-editor-runtime.ts'),
 };
 
+async function extensionOf(chunk: Promise<{ language: () => Extension }>): Promise<Extension> {
+  const loaded = await chunk;
+  return loaded.language();
+}
+
 export const languageLoaders: Record<CodeEditorLanguage, () => Promise<Extension>> = {
-  javascript: async () => (await import('./languages/javascript.ts')).language(),
-  typescript: async () => (await import('./languages/typescript.ts')).language(),
-  markdown: async () => (await import('./languages/markdown.ts')).language(),
-  yaml: async () => (await import('./languages/yaml.ts')).language(),
-  json: async () => (await import('./languages/json.ts')).language(),
+  javascript: () => extensionOf(import('./languages/javascript.ts')),
+  typescript: () => extensionOf(import('./languages/typescript.ts')),
+  markdown: () => extensionOf(import('./languages/markdown.ts')),
+  yaml: () => extensionOf(import('./languages/yaml.ts')),
+  json: () => extensionOf(import('./languages/json.ts')),
   text: async () => [],
 };

@@ -35,6 +35,15 @@
     ),
   );
   let editor: CodeEditor | undefined = $state();
+
+  // An outside change that takes no focus, so it can arrive while an input method is composing.
+  $effect(() => {
+    const append = (): void => {
+      source = `${source}\n// appended`;
+    };
+    window.addEventListener('fixture-append', append);
+    return () => window.removeEventListener('fixture-append', append);
+  });
 </script>
 
 <Container maxWidth="narrow" centered={false} padded={false}>

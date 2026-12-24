@@ -19,7 +19,6 @@ import {
   Compartment,
   EditorState,
   type Extension,
-  Prec,
   RangeSet,
   StateEffect,
   StateField,
@@ -98,9 +97,7 @@ const programmaticChange = Annotation.define<boolean>();
 
 const problemBarWidth = '3px';
 const editorLineHeight = '1.5';
-// Escape frees Tab until another key is pressed, not for CodeMirror's two seconds, so a person who
-// reads the announcement first still gets out.
-const tabReleaseMilliseconds = 24 * 60 * 60 * 1000;
+const keysThatKeepTabFree = new Set(['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock']);
 
 const highlightStyle = HighlightStyle.define([
   {
@@ -451,19 +448,15 @@ function dynamicExtensions(options: CodeEditorDynamicOptions): Extension[] {
 
 const tabIndentExtensions: Extension = [
   keymap.of([indentWithTab]),
-  // Ahead of every other Escape binding, and never claiming the key, so clearing a selection or
-  // closing completions still happens and still frees Tab.
-  Prec.highest(
-    keymap.of([
-      {
-        key: 'Escape',
-        run: (view) => {
-          view.setTabFocusMode(tabReleaseMilliseconds);
-          return false;
-        },
-      },
-    ]),
-  ),
+  // An observer sees every key, whichever binding claims it. Escape frees Tab with no time limit,
+  // not for CodeMirror's two seconds, so a person who reads the announcement first still gets out;
+  // the next key that is neither Tab nor a modifier gives Tab back to indentation.
+  EditorView.domEventObservers({
+    keydown: (event, view) => {
+      if (event.key === 'Escape') view.setTabFocusMode(true);
+      else if (!keysThatKeepTabFree.has(event.key)) view.setTabFocusMode(false);
+    },
+  }),
   EditorView.domEventHandlers({
     blur: (_event, view) => {
       view.setTabFocusMode(false);

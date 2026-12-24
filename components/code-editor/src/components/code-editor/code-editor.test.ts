@@ -210,6 +210,10 @@ describe('CodeEditor — props', () => {
 
     expect(label.textContent?.trim()).toBe('Source');
     expect(editor.contentDOM.getAttribute('aria-labelledby')).toBe('source-label');
+    const focus = mock();
+    editor.contentDOM.focus = focus;
+    await fireEvent.click(label);
+    expect(focus).toHaveBeenCalled();
   });
 
   test('name: names the textarea', () => {
@@ -302,6 +306,17 @@ describe('CodeEditor — props', () => {
   });
 });
 
+/** The names of the nodes the editor's parser found. */
+function nodeNames(editor: EditorView): string[] {
+  const names: string[] = [];
+  syntaxTree(editor.state).iterate({
+    enter: (node) => {
+      names.push(node.name);
+    },
+  });
+  return names;
+}
+
 describe('CodeEditor — languages', () => {
   const samples: [CodeEditorLanguage, string, string][] = [
     ['javascript', 'const a = 1;', 'VariableDeclaration'],
@@ -315,7 +330,7 @@ describe('CodeEditor — languages', () => {
     const view = render(CodeEditor, { ...base, language, value });
     const editor = await mountedView(view);
 
-    await waitFor(() => expect(syntaxTree(editor.state).toString()).toContain(node));
+    await waitFor(() => expect(nodeNames(editor)).toContain(node));
   });
 
   test('text parses nothing', async () => {
@@ -332,7 +347,7 @@ describe('CodeEditor — languages', () => {
 
     await view.rerender({ ...base, language: 'markdown', value: '# Title!' });
 
-    await waitFor(() => expect(syntaxTree(editor.state).toString()).toContain('ATXHeading1'));
+    await waitFor(() => expect(nodeNames(editor)).toContain('ATXHeading1'));
     expect(undo(editor)).toBe(true);
     expect(editor.state.doc.toString()).toBe('# Title');
   });
@@ -476,6 +491,22 @@ describe('CodeEditor — Tab (AC7)', () => {
 
     expect(event.defaultPrevented).toBe(false);
     expect(editor.state.doc.toString()).toBe('abc');
+  });
+
+  test('with tabIndents, Escape frees Tab however long the person then waits', async () => {
+    const view = render(CodeEditor, { ...base, value: 'abc', tabIndents: true });
+    const editor = await mountedView(view);
+    const clock = spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(1_000_000);
+      keydown(editor.contentDOM, escape, { key: 'Escape' });
+      clock.mockReturnValue(1_060_000);
+
+      expect(keydown(editor.contentDOM, tab, { key: 'Tab' }).defaultPrevented).toBe(false);
+      expect(editor.state.doc.toString()).toBe('abc');
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   test('typing after Escape gives Tab back to indentation', async () => {

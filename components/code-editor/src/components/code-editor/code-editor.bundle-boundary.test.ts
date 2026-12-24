@@ -44,7 +44,9 @@ function downloaded(chunks: readonly string[]): string[] {
     if (!output) throw new Error(`The metafile has no output ${path}`);
     inputs.push(...Object.keys(output.inputs));
     for (const imported of output.imports) {
-      if (imported.kind !== 'dynamic-import' && !imported.external) pending.push(imported.path);
+      // The metafile marks an import it left out of the bundle, which its types do not declare.
+      const external = 'external' in imported && imported.external === true;
+      if (imported.kind !== 'dynamic-import' && !external) pending.push(imported.path);
     }
   }
   return inputs;

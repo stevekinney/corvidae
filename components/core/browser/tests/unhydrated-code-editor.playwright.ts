@@ -93,6 +93,19 @@ for (const theme of ['light', 'dark'] as const) {
     test(`unhydrated editors in ${theme} at ${width}px`, async ({ page }, testInfo) => {
       await open(page, width, theme);
 
+      // The theme has to have reached the paint, or a dark capture is a light one.
+      const lightness = await page
+        .locator('.cinder-code-editor__input')
+        .first()
+        .evaluate((element) => {
+          const canvas = document.createElement('canvas').getContext('2d')!;
+          canvas.fillStyle = getComputedStyle(element).backgroundColor;
+          canvas.fillRect(0, 0, 1, 1);
+          const [red = 0, green = 0, blue = 0] = canvas.getImageData(0, 0, 1, 1).data;
+          return (red + green + blue) / 3;
+        });
+      expect(lightness < 128).toBe(theme === 'dark');
+
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

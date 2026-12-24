@@ -40,7 +40,6 @@
     "@lezer/highlight": "catalog:",
     "@lezer/markdown": "catalog:",
     "@lostgradient/foundation": "workspace:*",
-    "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },
   "devDependencies": {

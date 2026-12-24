@@ -43,7 +43,7 @@
   // Server HTML can be edited before Cinder hydrates it. This runs before hydration touches the
   // textarea, so it reads what the person typed there; only a server-rendered textarea carries
   // the marker.
-  const found = typeof document === 'undefined' ? null : document.getElementById(id);
+  const found = typeof document === 'undefined' ? null : document.getElementById(untrack(() => id));
   const served =
     found?.tagName === 'TEXTAREA' && found.hasAttribute('data-cinder-server')
       ? (found as HTMLTextAreaElement)
@@ -53,7 +53,11 @@
     served && served.value !== served.defaultValue ? served.value : undefined;
   // The HTML parser drops a newline that opens a textarea, so server HTML doubles it.
   const isServer = typeof window === 'undefined';
-  const markupValue = $derived(isServer && value.startsWith('\n') ? `\n${value}` : value);
+  // The textarea holds every line break as one newline, so it is given them that way.
+  const textareaValue = $derived(normalizeLineBreaks(value));
+  const markupValue = $derived(
+    isServer && textareaValue.startsWith('\n') ? `\n${textareaValue}` : textareaValue,
+  );
 
   let textareaNode: HTMLTextAreaElement | undefined = $state();
   let editorHostNode: HTMLElement | undefined = $state();
@@ -78,7 +82,7 @@
   // An outside change replaces only what differs, so the textarea keeps its cursor as the editor
   // does. It runs before Svelte writes `value`, which then finds nothing to change.
   $effect.pre(() => {
-    const next = normalizeLineBreaks(value);
+    const next = textareaValue;
     const textarea = untrack(() => textareaNode);
     if (!textarea) return;
     const change = minimalChange(textarea.value, next);
@@ -129,7 +133,7 @@
       readonly,
       wrap: wrapsLines,
       tabIndents,
-      placeholder,
+      placeholder: placeholder ?? undefined,
       attributes: editorAttributes,
       extensions: host?.extensions ?? [],
     };
@@ -208,12 +212,12 @@
     const name = language;
     if (!handle || host) return;
     let superseded = false;
-    void languageLoaders[name]()
+    const change = async (): Promise<void> => {
       // A language that fails to load leaves the text unhighlighted.
-      .catch(() => [])
-      .then((extension) => {
-        if (!superseded) handle.setLanguage(extension);
-      });
+      const extension = await languageLoaders[name]().catch(() => []);
+      if (!superseded) handle.setLanguage(extension);
+    };
+    void change();
     return () => {
       superseded = true;
     };

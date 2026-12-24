@@ -2,6 +2,8 @@
 
 Controlled free-form JSON editing on a lazily loaded CodeMirror 6 editor, drawn as one frame. The validity status and a Format button sit in a slim toolbar row at the top of the frame, above the code and never over it; the frame holds line numbers, code folding, bracket matching, schema completion, marked problem lines, and a height that fits the content. A native textarea stays behind the editor for form posting and as a fallback.
 
+JsonEditor is built on [`CodeEditor`](../../../../code-editor/src/components/code-editor/README.md), which owns the textarea and the CodeMirror view.
+
 The editor runtime is a separate chunk. It loads through a dynamic `import()` when the first `JsonEditor` mounts, so a page without one never downloads it. Until it arrives, on the server, and if it fails to load, the textarea is the editor. The `value`, `onValueChange`, `id`, `label`, and form posting contract is the same in both modes, and the textarea carries any `name` or `form` attribute you pass, so the field posts whichever editor is showing.
 
 ## Usage

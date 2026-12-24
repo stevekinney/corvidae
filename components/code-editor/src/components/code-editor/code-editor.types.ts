@@ -14,6 +14,10 @@ export interface CodeEditorDiagnostic {
   severity: 'error' | 'warning';
 }
 
+/**
+ * The props of CodeEditor. Anything a `textarea` takes and not listed here, such as `name`, `form`
+ * or `placeholder`, goes to the textarea that is the field's form control.
+ */
 export type CodeEditorProps = Omit<
   HTMLTextareaAttributes,
   'id' | 'value' | 'class' | 'onchange' | 'oninput' | 'wrap'

@@ -77,6 +77,7 @@ describe('a disabled text-entry field draws a dashed edge', () => {
   // single-class disabled selector and comes later in the layer. The doubled class beats it.
   test('the input group and the JSON editor frame win over their own border shorthand', () => {
     expect(dashed.has('.cinder-input-group.cinder-input-group--disabled')).toBe(true);
+    expect(dashed.has('.cinder-code-editor__input.cinder-code-editor__input--disabled')).toBe(true);
     expect(dashed.has('.cinder-json-editor__input.cinder-json-editor__input--disabled')).toBe(true);
   });
 

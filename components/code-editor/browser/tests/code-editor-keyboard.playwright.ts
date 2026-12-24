@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 const images =
   'components/examples/browser/fixture-support/test-results/fixture-screenshots/code-editor';
 
-async function openFixture(
+async function visitEditor(
   browser: Browser,
   fixtureName: string,
   options: { theme?: 'light' | 'dark'; width?: number } = {},
@@ -34,7 +34,7 @@ async function openFixture(
 }
 
 test('Tab and Shift+Tab move focus out by default', async ({ browser }) => {
-  const page = await openFixture(browser, 'markdown');
+  const page = await visitEditor(browser, 'markdown');
   try {
     const content = page.locator('.cm-content');
     await page.getByTestId('before').focus();
@@ -54,7 +54,7 @@ test('Tab and Shift+Tab move focus out by default', async ({ browser }) => {
 test('with tabIndents, Tab and Shift+Tab indent, and Escape then Tab leaves both ways', async ({
   browser,
 }) => {
-  const page = await openFixture(browser, 'tab-indents');
+  const page = await visitEditor(browser, 'tab-indents');
   try {
     const content = page.locator('.cm-content');
     const textarea = page.locator('textarea');
@@ -87,8 +87,38 @@ test('with tabIndents, Tab and Shift+Tab indent, and Escape then Tab leaves both
   }
 });
 
+test('an outside change during composition leaves the composition and cursor in place', async ({
+  browser,
+}) => {
+  const page = await visitEditor(browser, 'tab-indents');
+  try {
+    const textarea = page.locator('textarea');
+    await page.locator('.cm-line').first().click();
+    await page.keyboard.press('End');
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.imeSetComposition', {
+      text: 'に',
+      selectionStart: 1,
+      selectionEnd: 1,
+    });
+
+    await page.evaluate(() => window.dispatchEvent(new Event('fixture-append')));
+    await expect(textarea).toHaveValue(/\n\/\/ appended$/u);
+    await session.send('Input.imeSetComposition', {
+      text: 'にほ',
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    await session.send('Input.insertText', { text: '日本' });
+
+    await expect(textarea).toHaveValue('const a = 1;日本\n// appended');
+  } finally {
+    await page.context().close();
+  }
+});
+
 test('focusLine scrolls the line into view and focuses the editor', async ({ browser }) => {
-  const page = await openFixture(browser, 'long-document');
+  const page = await visitEditor(browser, 'long-document');
   try {
     const scroller = page.locator('.cm-scroller');
     expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
@@ -107,20 +137,25 @@ for (const theme of ['light', 'dark'] as const) {
   for (const width of [320, 1280]) {
     test(`hydrated editor in ${theme} at ${width}px`, async ({ browser }, testInfo) => {
       for (const fixtureName of ['diagnostics', 'markdown', 'disabled', 'long-document']) {
-        const page = await openFixture(browser, fixtureName, { theme, width });
+        const page = await visitEditor(browser, fixtureName, { theme, width });
         try {
           if (fixtureName === 'markdown') await page.locator('.cm-content').focus();
-          // The stored theme has to have reached the page, or a dark capture is a light one.
-          expect(
-            await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
-          ).toContain(theme);
+          // The stored theme has to have reached the paint, or a dark capture is a light one.
+          const lightness = await page.locator('.cinder-code-editor__input').evaluate((element) => {
+            const canvas = document.createElement('canvas').getContext('2d')!;
+            canvas.fillStyle = getComputedStyle(element).backgroundColor;
+            canvas.fillRect(0, 0, 1, 1);
+            const [red = 0, green = 0, blue = 0] = canvas.getImageData(0, 0, 1, 1).data;
+            return (red + green + blue) / 3;
+          });
+          expect(lightness < 128).toBe(theme === 'dark');
           expect(
             await page.locator('.cinder-code-editor__input').evaluate((element) => {
               return getComputedStyle(element).backgroundColor;
             }),
           ).toBe(
             await resolvedTokenColor(
-              page,
+              page.locator('.cinder-code-editor__input'),
               fixtureName === 'disabled'
                 ? '--cinder-control-background-disabled'
                 : '--cinder-control-background',
