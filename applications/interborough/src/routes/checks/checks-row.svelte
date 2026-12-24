@@ -2,8 +2,8 @@
   /**
    * One result on `/checks`, using Cinder's `StackedListItem`. The title and trailing time share the first
    * line. The status leads in a fixed column on desktop and starts the metadata line on phones.
-   * The metadata says what kind of result it is, which agent it judged and a scorer's score
-   * (`checkFacts`); the row's tooltip adds the check's version. The whole row is one link, to the
+   * The metadata says what kind of result it is, which goal or run and which agent it judged, and a
+   * scorer's score (`checkFacts`); the row's tooltip adds the check's version. The whole row is one link, to the
    * goal when it has one and otherwise to the run. `StatusDot` shows the outcome once.
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
@@ -21,13 +21,15 @@
     zone: string;
     /** The name an agent goes by, from its identifier. */
     agentLabel: (agentName: string) => string;
+    /** The goal or the run the check judged, by name, when it is known. */
+    subject?: string | undefined;
   }
 
-  let { row, zone, agentLabel }: Props = $props();
+  let { row, zone, agentLabel, subject = undefined }: Props = $props();
 
   const word = $derived(checkWord(row));
   const name = $derived(checkTitle(row));
-  const facts = $derived(checkFacts(row, agentLabel));
+  const facts = $derived(checkFacts(row, agentLabel, subject));
   const version = $derived(checkVersion(row));
   const at = $derived(Date.parse(row.timestamp));
 </script>

@@ -44,34 +44,29 @@ describe('what starts a workflow', () => {
     ]);
     const line = startsLine({
       trigger: { kind: 'plugin', words: 'GitHub sends a push or a pull request' },
-      canStart: true,
       agent: null,
     });
-    expect(line?.parts).toEqual([
-      [{ text: 'Starts when GitHub sends a push or a pull request' }],
-      [{ text: 'you can also start it yourself' }],
-    ]);
+    expect(line?.parts).toEqual([[{ text: 'Starts when GitHub sends a push or a pull request' }]]);
   });
 
-  test('joins the facts of the first line in order: what starts it, a person can too, the agent', () => {
+  test('says what starts it, linked to the schedule the file defines, then the agent', () => {
     const line = startsLine({
       trigger: { kind: 'schedule', words: 'Every hour' },
-      canStart: true,
+      scheduleHref: '/schedules/digest',
       agent: 'Assistant',
     });
     expect(line?.id).toBe('starts');
     expect(line?.parts).toEqual([
-      [{ text: 'Starts every hour' }],
-      [{ text: 'you can also start it yourself' }],
+      [{ text: 'Starts every hour', href: '/schedules/digest' }],
       [{ text: 'runs as Assistant' }],
     ]);
   });
 
   test('leaves out what the workflow does not have, and is no line when it has nothing', () => {
     expect(
-      startsLine({ trigger: { kind: 'signal', name: 'go' }, canStart: false, agent: null })?.parts,
+      startsLine({ trigger: { kind: 'signal', name: 'go' }, agent: null })?.parts,
     ).toHaveLength(1);
-    expect(startsLine({ trigger: null, canStart: true, agent: null })).toBeNull();
+    expect(startsLine({ trigger: null, agent: null })).toBeNull();
   });
 });
 
@@ -82,10 +77,9 @@ describe('the last run of a workflow', () => {
     createdAt: Date.parse('2026-10-30T11:00:00-05:00'),
   } as const;
 
-  test('is the date as a link to the run, the outcome as a status word, and the file', () => {
+  test('is the date as a link to the run and the outcome as a status word', () => {
     const line = lastRunLine({
       lastRun: failed,
-      fileName: 'release-notes.json',
       runHref: (id) => `/runs/${id}`,
       now: NOW,
       zone: ZONE,
@@ -93,35 +87,19 @@ describe('the last run of a workflow', () => {
     expect(line?.parts).toEqual([
       [{ text: 'Last run ' }, { text: 'Oct 30', href: '/runs/run-1' }],
       [{ text: '', word: 'Failed' }],
-      [{ text: 'file ' }, { text: 'release-notes.json', code: true }],
     ]);
   });
 
   test('says Never run only once the engine says there is no run, and nothing while it has not said', () => {
     const never = lastRunLine({
       lastRun: null,
-      fileName: 'order-refund.json',
       runHref: (id) => id,
       now: NOW,
       zone: ZONE,
     });
     expect(never?.parts[0]).toEqual([{ text: WORKFLOW_COPY.page.header.neverRun }]);
-    const unread = lastRunLine({
-      lastRun: undefined,
-      fileName: 'order-refund.json',
-      runHref: (id) => id,
-      now: NOW,
-      zone: ZONE,
-    });
-    expect(unread?.parts).toEqual([[{ text: 'file ' }, { text: 'order-refund.json', code: true }]]);
     expect(
-      lastRunLine({
-        lastRun: undefined,
-        fileName: null,
-        runHref: (id) => id,
-        now: NOW,
-        zone: ZONE,
-      }),
+      lastRunLine({ lastRun: undefined, runHref: (id) => id, now: NOW, zone: ZONE }),
     ).toBeNull();
   });
 });
@@ -134,14 +112,8 @@ describe('the schedule line', () => {
     cadence: 'Mondays at 11:00 AM',
   } as const;
 
-  test('names the schedule the file defines, with its name as a link', () => {
-    expect(scheduleLine({ schedules: [schedule], definedInFile: true })?.parts).toEqual([
-      [
-        { text: 'Schedule: ' },
-        { text: 'Release notes digest', href: '/schedules/digest' },
-        { text: ', defined in this file.' },
-      ],
-    ]);
+  test('is no line for the schedule the file defines, which the first line links', () => {
+    expect(scheduleLine({ schedules: [schedule], definedInFile: true })).toBeNull();
   });
 
   test('says "Also started by" for another schedule, with its cadence while it is active and "paused" when it is not', () => {

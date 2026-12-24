@@ -33,11 +33,6 @@ const allowlist: Allowed[] = [
     reason: 'Initials are letters drawn inside a circle, not a section label.',
   },
   {
-    file: 'components/pricing-card/pricing-card.css',
-    selector: '.cinder-pricing-card__selected-flag',
-    reason: 'A filled status chip that says the plan is selected, not a section label.',
-  },
-  {
     file: 'components/code-block/code-block.css',
     selector: '.cinder-code-block__language',
     reason: 'A language tag (TS, JSON) shown on a code block; COR-1823 reworks this file.',

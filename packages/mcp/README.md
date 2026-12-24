@@ -74,12 +74,12 @@ The client then polls `POST /oauth/token` with that `grant_type`, its `device_co
 
 ### Approving a code
 
-The issuer has three functions for your page. `identity` is the session's `{ subject, tenant }`, plus an optional `sessionCondition` that must still hold when the decision is written. The user code is accepted in either case, with or without spaces and hyphens.
+The issuer has three functions for your page. `identity` is the session's `{ subject, tenant }`. Approving also needs `stillSignedIn`, which looks the session up again: the approval is written first, the device is told `authorization_pending`, and the code can be redeemed only once it answers `true`. The same function is required of the identity `session` returns, for browser consent. The user code is accepted in either case, with or without spaces and hyphens.
 
 | Function | Result |
 | --- | --- |
 | `lookupDeviceCode(userCode, identity)` | `null` for an unknown, expired or decided code, else `{ clientName, harness, host, permissions, expiresAt }`. Rejects `Error('Forbidden')` when the identity has no principal. A request that named no scope lists only what the identity delegates. |
-| `approveDeviceCode(userCode, identity)` | `'approved'`; `'forbidden'` without a principal or without delegation of what was asked; `'unavailable'` for an unknown, expired or decided code, or a session condition that no longer holds. |
+| `approveDeviceCode(userCode, identity)` | `'approved'`; `'forbidden'` without a principal or without delegation of what was asked; `'unavailable'` for an unknown, expired or decided code, or a session no longer signed in. |
 | `denyDeviceCode(userCode, identity)` | `'denied'` or `'unavailable'` (which an identity with no principal also gets). |
 
 Without the grant configured they answer `null`, `'unavailable'` and `'unavailable'`. Approval lists the grant in `listConnectedApps` at once, and `revokeConnectedApp` ends it whether or not the client has collected its tokens.
@@ -91,9 +91,12 @@ import { hostedOAuth, type OAuthStore } from '@lostgradient/mcp/oauth';
 
 declare const store: OAuthStore;
 /** The signed-in member of a request that passed your CSRF check, or null. */
-declare function signedInMember(
-  request: Request,
-): Promise<{ subject: string; tenant: string; binding: string } | null>;
+declare function signedInMember(request: Request): Promise<{
+  subject: string;
+  tenant: string;
+  binding: string;
+  stillSignedIn(): Promise<boolean>;
+} | null>;
 
 const issuer = hostedOAuth({
   issuer: 'https://example.com',

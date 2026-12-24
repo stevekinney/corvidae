@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3566",
+  "branch": "steve/cor-3566-cinder-pricing-forms",
+  "checkedAt": "731c290d22f4c1b3bed493b20f832f8d3e03fbab",
+  "briefVersion": "2a89dfc62108",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "pricing-card.test.ts, pricing-card.type-test.ts, typecheck exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "pricing-comparison.test.ts covers the form in the table and stacked markup"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-pricing-forms.playwright.ts, 20 passed locally, headless Chromium"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "pricing-published-types.slow.test.ts, 1 pass, skipLibCheck false; metadata and constraints updated"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "plan-summary.test.ts, 26 pass"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "upgrade-prompt.test.ts, 10 pass"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "string replacement tests in the component test files"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "four a11y.md files; axe in pricing-states.playwright.ts reports no violation in any state at 320, 768, 1280, light and dark"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "captures from pricing-states.playwright.ts at 320, 768 and 1280 in light and dark, overflow and clipping checks pass; design review verdict \"approve with notes\", no open finding, 2026-12-24"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "plan-summary and upgrade-prompt packages with README, meta.json, examples and root exports; both playground pages viewed headless without console errors"
+    }
+  ]
+}

@@ -28,6 +28,8 @@ Use the public props and documented examples to provide accessible names, descri
 
 `featured` is a recommendation, not a state: it sets `data-cinder-featured` and shows a text badge ("Most popular" by default), so the cue is never colour alone, and it sets no `aria-current`. Only `selected` marks the visitor's current plan with `aria-current="true"`. The `period` is plain text after the price, so "$15" and "/month" read together.
 
+With `formAction` the call to action is a native submit button in a form that posts, so it works without JavaScript and sends on Enter or Space. Once hydrated, a press while the form is being sent does nothing: the button stays focusable, carries `aria-busy`, and a status region beside it reads `loadingStatus` ("Submitting…" by default). The browser's back button restores a usable button.
+
 When PricingCard accepts snippets or arbitrary children, the caller owns the semantics inside those children. Prefer native elements first, and add ARIA only when it matches the rendered behavior.
 
 ## Verification

@@ -90,18 +90,14 @@ function serve(
 }
 
 describe('the header every tab of an agent’s page shares', () => {
-  test('names the agent once, with its identifier small beside the heading, and its description', async () => {
+  test('names the agent once, with no identifier that only repeats the name, and its description', async () => {
     landAt('/agents/researcher');
     serve();
     const { container, findByTestId } = mount();
 
     const header = await findByTestId('agent-header');
     expect(header.querySelector('h1')?.textContent?.trim()).toBe('Researcher');
-    const identifier = await findByTestId('agent-identifier');
-    expect(identifier.tagName).toBe('CODE');
-    expect(identifier.textContent).toBe('researcher');
-    // Beside the heading, not in it, so the heading reads as the agent's name.
-    expect(header.querySelector('h1')?.contains(identifier)).toBe(false);
+    expect(header.querySelector('[data-testid="agent-identifier"]')).toBeNull();
     expect(container.textContent).toContain('Finds sources.');
     // No avatar: the agent is its name, as on the list.
     expect(header.querySelector('.cinder-avatar, img')).toBeNull();
@@ -114,7 +110,7 @@ describe('the header every tab of an agent’s page shares', () => {
 
     const status = await findByTestId('agent-status');
     await waitFor(() =>
-      expect(status.textContent).toContain('Waiting on you, 2 chats started by you'),
+      expect(status.textContent).toMatch(/Waiting on you\s+2 chats started by you/),
     );
     expect(status.querySelector('[data-cinder-status="warning"]')).not.toBeNull();
     // A comma separates the parts: never a middle dot.
@@ -365,10 +361,9 @@ describe('the page of an agent a disabled plugin ships', () => {
 
     const header = await findByTestId('agent-header');
     expect(header.querySelector('h1')?.textContent?.trim()).toBe('Release helper');
-    const awaited301 = await findByTestId('agent-identifier');
-    expect(awaited301.textContent).toBe('demo:release-helper');
+    expect(header.querySelector('[data-testid="agent-identifier"]')).toBeNull();
     const status = await findByTestId('agent-status');
-    await waitFor(() => expect(status.textContent).toContain('Unavailable, 1 chat started by you'));
+    await waitFor(() => expect(status.textContent).toMatch(/Unavailable\s+1 chat started by you/));
     expect(status.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
 
     const duplicate = within(header).getByRole('button', {

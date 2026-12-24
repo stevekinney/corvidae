@@ -182,6 +182,10 @@ describe('wrapMeta on a phone', () => {
     expect(inlineRules).toMatch(
       /--status-inline \.cinder-stacked-list-item__line-two \{[^}]*flex-wrap: wrap;/,
     );
+    // The status stands as far from the meta as two facts of a meta line stand from each other.
+    expect(inlineRules).toMatch(
+      /--status-inline \.cinder-stacked-list-item__line-two \{[^}]*column-gap: var\(--cinder-space-3\);/,
+    );
     expect(inlineRules).toMatch(
       /__description\) \{\s*min-inline-size: 0;\s*max-inline-size: 100%;/,
     );

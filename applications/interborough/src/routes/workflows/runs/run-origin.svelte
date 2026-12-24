@@ -75,20 +75,20 @@
   {:else if origin.kind === 'schedule' && scheduleLine !== undefined && origin.schedulePath !== null}
     {@const schedulePath = origin.schedulePath}
     <span class="ib-run-origin__kind">{TASK_COPY.list.kinds.schedule}</span>
-    <a href={router.href(schedulePath)}>{scheduleLine.name}</a>, {scheduleLine.cadence}{#if origin.manual},
-      {TASK_COPY.firedByHand}{/if}
+    <a href={router.href(schedulePath)}>{scheduleLine.name}</a>
+    <span class="ib-run-origin__fact">{scheduleLine.cadence}</span>
+    {#if origin.manual}<span class="ib-run-origin__fact">{TASK_COPY.firedByHand}</span>{/if}
   {:else if origin.kind === 'schedule'}
     {#if origin.scheduleId !== null && origin.schedulePath !== null}
       {@const schedulePath = origin.schedulePath}
       <a href={router.href(schedulePath)}><code class="ib-identifier">{origin.scheduleId}</code></a>
-      ({origin.manual
-        ? `${TASK_COPY.schedule}, ${TASK_COPY.firedByHand}`
-        : TASK_COPY.schedule}){#if origin.href !== null},{/if}
+      <span>({TASK_COPY.schedule})</span>
+      {#if origin.manual}<span class="ib-run-origin__fact">{TASK_COPY.firedByHand}</span>{/if}
     {/if}
     <!-- A run only the engine holds ran in no session, so there is nothing to link to. -->
     {#if origin.href !== null}
       {@const sessionPath = origin.href}
-      <a href={router.href(sessionPath)}
+      <a class="ib-run-origin__fact" href={router.href(sessionPath)}
         >{origin.title === '' ? TASK_COPY.untitledChat : origin.title}</a
       >
     {/if}
@@ -98,18 +98,21 @@
   {:else if origin.kind === 'agent'}
     {@render link(origin.href)} ({TASK_COPY.agent})
   {:else if origin.kind === 'agent-run'}
-    An agent's tool call, {origin.agentName},
-    <a href={router.href(origin.href)}>Calling run</a>
+    <span>An agent's tool call</span>
+    <span class="ib-run-origin__fact">{origin.agentName}</span>
+    <a class="ib-run-origin__fact" href={router.href(origin.href)}>Calling run</a>
   {:else if origin.kind === 'goal'}
     <!-- A goal's session is named only when it has a title: the chain is the goal, the attempt and
          this run (row 55f), and an untitled session adds nothing to it. -->
     <span class="ib-run-origin__kind">{TASK_COPY.list.kinds.goal}</span>
-    {@render link(origin.href)}{#if attempt !== null}, {TASK_COPY.list.attempt(
-        attempt.number,
-        attempt.of,
-      )}{/if}{#if origin.session && origin.session.title !== ''}
-      {@const session = origin.session},
-      <a href={router.href(session.href)}>{session.title}</a>{/if}
+    {@render link(origin.href)}
+    {#if attempt !== null}<span class="ib-run-origin__fact"
+        >{TASK_COPY.list.attempt(attempt.number, attempt.of)}</span
+      >{/if}
+    {#if origin.session && origin.session.title !== ''}
+      {@const session = origin.session}
+      <a class="ib-run-origin__fact" href={router.href(session.href)}>{session.title}</a>
+    {/if}
   {:else if origin.kind === 'parent'}
     {@render link(origin.href)} ({TASK_COPY.workflow})
   {:else if origin.kind === 'system'}

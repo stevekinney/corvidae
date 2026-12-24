@@ -42,6 +42,8 @@ BarChart uses SVG, with guide margins derived from the rendered category labels,
 
 The focus-aware visual tooltip is on by default; set `tooltip={false}` to draw your own readout, or pass a `Snippet<[ChartTarget]>` for custom content. Pass `mark` to replace each series' bars while retaining the chart's scales, guides, focus targets, and semantic data table. Use `maximumInteractivePoints` to bound keyboard focus targets for large category sets.
 
+Pass `referenceLines` (each `{ axis, value, label, lineStyle }`) to name a value or a category; `x` and `y` name the drawn axes, so on horizontal bars the value axis is `x`. Set `minimum` or `maximum` on the value axis to fix its range: bars are cut at the plot's edge and their table rows stay.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -62,11 +64,12 @@ The focus-aware visual tooltip is on by default; set `tooltip={false}` to draw y
 | `maximumInteractivePoints` | `number` | no | — | Maximum number of interactive focus targets before keyboard navigation is disabled. Default `500`. |
 | `mode` | `"grouped"` \| `"stacked"` | no | — | Grouped or stacked bar layout. Default `grouped`. |
 | `orientation` | `"vertical"` \| `"horizontal"` | no | — | Bar orientation. Default `vertical`. |
+| `referenceLines` | ({ axis: `"x"` \| `"y"`; label: `string`; lineStyle: `"solid"` \| `"dashed"`; value: `string` \| `number` })[] | no | — | Lines at fixed values or categories. |
 | `series` | { color?: `string`; id: `string`; label: `string`; valueKey: `string` }[] | yes | — | Series value keys. Schema cannot prove every valueKey exists on every row; runtime validation enforces it. |
 | `theme` | { background?: `string`; foreground?: `string`; grid?: `string`; muted?: `string`; palette?: `string`[] } | no | — | Partial visual theme override. Omitted fields inherit the surrounding application. |
 | `tooltip` | `boolean` | no | — | Show the default readout for the focused or hovered bar. On by default, so a keyboard reader who reaches a bar sees its series and value; pass `false` to draw your own. Custom snippet tooltips are available in the TypeScript API. |
-| `xAxis` | { label?: `string`; tickCount?: `number`; tickLabelRotation?: `number` } | no | — | Configuration for the x-axis label and tick count. |
-| `yAxis` | { label?: `string`; tickCount?: `number` } | no | — | Configuration for the y-axis label and tick count. |
+| `xAxis` | { label?: `string`; maximum?: `number`; minimum?: `number`; tickCount?: `number`; tickLabelRotation?: `number` } | no | — | Configuration for the x-axis label and tick count. |
+| `yAxis` | { label?: `string`; maximum?: `number`; minimum?: `number`; tickCount?: `number` } | no | — | Configuration for the y-axis label and tick count. |
 | `empty` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `loadingContent` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `mark` | `(opaque)` | no | — | Per-series renderer override. The chart retains scales, guides, focus, and data-table semantics. Not expressible in JSON Schema; see the component types for the signature. |

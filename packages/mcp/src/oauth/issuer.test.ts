@@ -5,6 +5,9 @@ import { createHash } from 'node:crypto';
 import { OAuthStore } from '../oauth-store.ts';
 import { hostedOAuth } from './issuer.ts';
 
+/** The second look of a session that is still signed in. */
+const stillSignedIn = async () => true;
+
 describe('hosted OAuth issuer', () => {
   test('configures a hosted profile with the catalog resource and scopes', async () => {
     using storage = new MemoryStorage();
@@ -55,7 +58,12 @@ describe('hosted OAuth issuer', () => {
       scopeDescriptions: { read: 'Read', write: 'Write' },
       store: new OAuthStore(storage),
       identity: {
-        session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+        session: async () => ({
+          subject: 'subject',
+          tenant: 'tenant',
+          binding: 'session',
+          stillSignedIn,
+        }),
         signIn: async () => new Response(null, { status: 401 }),
         principalForGrant: async () => ({ delegableScopes: ['read'] }),
       },
@@ -161,7 +169,12 @@ describe('hosted OAuth issuer', () => {
       scopeDescriptions: { read: 'Read', write: 'Write' },
       store: new OAuthStore(storage),
       identity: {
-        session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+        session: async () => ({
+          subject: 'subject',
+          tenant: 'tenant',
+          binding: 'session',
+          stillSignedIn,
+        }),
         signIn: async () => new Response(null, { status: 401 }),
         principalForGrant: async () => ({ delegableScopes: ['read'] }),
       },
@@ -195,7 +208,12 @@ describe('hosted OAuth issuer', () => {
 
   test('consent failures and an approve/deny race never create partial grants', async () => {
     using storage = new MemoryStorage();
-    let session = { subject: 'subject', tenant: 'tenant', binding: 'synthetic-backend-secret' };
+    let session = {
+      subject: 'subject',
+      tenant: 'tenant',
+      binding: 'synthetic-backend-secret',
+      stillSignedIn,
+    };
     let allowed = true;
     const issuer = hostedOAuth({
       issuer: 'https://issuer.test',
@@ -260,6 +278,13 @@ describe('hosted OAuth issuer', () => {
           decision,
         }),
       });
+    // Without a second look there is no approval, and the consent form is still good afterwards.
+    session = { ...session, stillSignedIn: undefined as never };
+    const noSecondLook = await submit('approve');
+    expect(noSecondLook.status).not.toBe(302);
+    expect(await storedValues(storage, 'oauth:grant:')).toHaveLength(0);
+    expect(await storedValues(storage, 'oauth:code:')).toHaveLength(0);
+    session = { ...session, stillSignedIn };
     const csrfFailure = await submit('approve', 'wrong');
     expect(csrfFailure.status).toBe(400);
     session = { ...session, binding: 'other' };
@@ -414,7 +439,12 @@ describe('hosted OAuth issuer', () => {
       scopeDescriptions: { read: 'Read' },
       store: new OAuthStore(storage),
       identity: {
-        session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+        session: async () => ({
+          subject: 'subject',
+          tenant: 'tenant',
+          binding: 'session',
+          stillSignedIn,
+        }),
         signIn: async () => new Response(null, { status: 401 }),
         principalForGrant: async () => ({ delegableScopes: ['read'] }),
       },
@@ -470,7 +500,7 @@ describe('hosted OAuth issuer', () => {
       session: async () => {
         started();
         await resumed;
-        return { subject: 'subject', tenant: 'tenant', binding: 'session' };
+        return { subject: 'subject', tenant: 'tenant', binding: 'session', stillSignedIn };
       },
       signIn: async () => new Response(null, { status: 401 }),
       async principalForGrant() {
@@ -524,7 +554,12 @@ describe('hosted OAuth issuer', () => {
     const resumed = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const session = { subject: 'original-subject', tenant: 'tenant', binding: 'session' };
+    const session = {
+      subject: 'original-subject',
+      tenant: 'tenant',
+      binding: 'session',
+      stillSignedIn,
+    };
     const issuer = hostedOAuth({
       issuer: 'https://issuer.test',
       resource: 'https://issuer.test/mcp',
@@ -583,7 +618,12 @@ describe('hosted OAuth issuer', () => {
       scopeDescriptions: { read: 'Read' },
       store: new OAuthStore(storage),
       identity: {
-        session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+        session: async () => ({
+          subject: 'subject',
+          tenant: 'tenant',
+          binding: 'session',
+          stillSignedIn,
+        }),
         signIn: async () => new Response(null, { status: 401 }),
         principalForGrant: async () => ({ delegableScopes: ['read'] }),
       },
@@ -688,6 +728,7 @@ describe('hosted OAuth issuer', () => {
         resource: consent.resource,
         scopes: ['read'],
       });
+      await store.activateGrant('grant');
       await store.exchange({
         issuer: consent.issuer,
         code: 'code',
@@ -793,7 +834,12 @@ describe('hosted OAuth issuer', () => {
         defaultScopes: overrides.defaultScopes ?? ['read'],
         scopeDescriptions: overrides.scopeDescriptions ?? { read: 'Read' },
         identity: {
-          session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+          session: async () => ({
+            subject: 'subject',
+            tenant: 'tenant',
+            binding: 'session',
+            stillSignedIn,
+          }),
           signIn: async () => new Response(null, { status: 401 }),
           principalForGrant: async () => ({ delegableScopes }),
         },
@@ -951,7 +997,7 @@ const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
 const issuerOrigin = 'https://issuer.test';
 const resource = 'https://issuer.test/mcp';
 const verificationUri = 'https://issuer.test/device';
-const owner = { subject: 'subject', tenant: 'tenant' };
+const owner = { subject: 'subject', tenant: 'tenant', stillSignedIn };
 const epoch = Date.parse('2030-01-01T00:00:00.000Z');
 const invalidConfiguration = new TypeError('Invalid OAuth configuration');
 
@@ -989,7 +1035,7 @@ const directOptions = (store: OAuthStore, deviceAuthorization?: DeviceOptions) =
   store,
   ...(deviceAuthorization === undefined ? {} : { deviceAuthorization }),
   identity: {
-    session: async () => ({ ...owner, binding: 'session' }),
+    session: async () => ({ ...owner, binding: 'session', stillSignedIn }),
     signIn: async () => new Response(null, { status: 401 }),
     principalForGrant: async () => ({ delegableScopes: ['read', 'write'] }),
   },
@@ -2088,38 +2134,24 @@ describe('device authorization grant', () => {
       expect(await h.issuer.lookupDeviceCode(folded, owner)).toBeNull();
     });
 
-    test('fails closed when the session condition changed or its deadline passed', async () => {
-      const { h, userCode } = await pending();
-      await h.storage.put('session', new TextEncoder().encode('first'));
-      const sessionCondition = {
-        key: 'session',
-        expectedValue: new TextEncoder().encode('first'),
-      };
-      const expired = { ...sessionCondition, deadline: Date.now() - 1 };
-      expect(
-        await h.issuer.approveDeviceCode(userCode, { ...owner, sessionCondition: expired }),
-      ).toBe('unavailable');
-      await h.storage.put('session', new TextEncoder().encode('second'));
-      expect(await h.issuer.lookupDeviceCode(userCode, owner)).not.toBeNull();
-      expect(await h.issuer.approveDeviceCode(userCode, { ...owner, sessionCondition })).toBe(
-        'unavailable',
-      );
-      expect(await h.issuer.denyDeviceCode(userCode, { ...owner, sessionCondition })).toBe(
-        'unavailable',
-      );
+    test('writes nothing redeemable when the session is no longer signed in', async () => {
+      const { h, userCode, client, deviceCode } = await pending();
+      const gone = { ...owner, stillSignedIn: async () => false };
+      expect(await h.issuer.approveDeviceCode(userCode, gone)).toBe('unavailable');
       expect(await storedValues(h.storage, 'oauth:grant:')).toHaveLength(0);
+      expect(await outcome(await h.poll(client, deviceCode))).toEqual([
+        400,
+        'authorization_pending',
+      ]);
       expect(await h.issuer.approveDeviceCode(userCode, owner)).toBe('approved');
     });
 
     test('reads the identity once, before it waits', async () => {
       const { h, userCode } = await pending();
-      await h.storage.put('session', new TextEncoder().encode('first'));
-      const expectedValue = new TextEncoder().encode('first');
-      const identity = { ...owner, sessionCondition: { key: 'session', expectedValue } };
+      const identity = { ...owner };
       const approval = h.issuer.approveDeviceCode(userCode, identity);
       identity.subject = 'intruder';
-      identity.sessionCondition.key = 'missing';
-      expectedValue.fill(0);
+      identity.stillSignedIn = async () => false;
       expect(await approval).toBe('approved');
       expect(await storedRecords<{ subject: string }>(h.storage, 'oauth:grant:')).toEqual([
         expect.objectContaining({ subject: 'subject' }),
@@ -2417,20 +2449,121 @@ describe('device authorization grant', () => {
       expect(await approve()).toBe('forbidden');
       expect(await grants()).toHaveLength(0);
     });
+  });
 
-    test('fences the session condition against a change during approval', async () => {
-      const { h, userCode, grants } = await pending();
-      await h.storage.put('session', new TextEncoder().encode('first'));
-      const identity = {
-        ...owner,
-        sessionCondition: { key: 'session', expectedValue: new TextEncoder().encode('first') },
-      };
-      const gap = beforeWrite(h.storage, () =>
-        h.storage.put('session', new TextEncoder().encode('second')),
+  describe('an approval around its second look', () => {
+    const pending = async () => {
+      const h = deviceHarness();
+      const client = await h.register();
+      const started = await h.start(client);
+      const grants = () => storedRecords<{ active: boolean }>(h.storage, 'oauth:grant:');
+      const poll = async () => outcome(await h.poll(client, started.device_code));
+      return { h, userCode: started.user_code, grants, poll };
+    };
+    /** An identity whose second look runs `during` and then answers `live`. */
+    const looking = (during: () => Promise<unknown>, live = true) => ({
+      ...owner,
+      async stillSignedIn() {
+        await during();
+        return live;
+      },
+    });
+    const waiting = [400, 'authorization_pending'] as const;
+
+    test('tells a device that asks in between to keep waiting', async () => {
+      const { h, userCode, poll } = await pending();
+      const identity = looking(async () => expect(await poll()).toEqual([...waiting]));
+      expect(await h.issuer.approveDeviceCode(userCode, identity)).toBe('approved');
+      h.state.now += 10_000;
+      expect(await poll()).toEqual([200, 'tokens']);
+    });
+
+    test('reads again when a poll rewrites the record as it activates', async () => {
+      const { h, userCode, poll } = await pending();
+      let gap: { readonly ran: boolean } | undefined;
+      const identity = looking(async () => {
+        gap = beforeWrite(h.storage, poll);
+      });
+      expect(await h.issuer.approveDeviceCode(userCode, identity)).toBe('approved');
+      expect(gap?.ran).toBe(true);
+    });
+
+    test('loses to a denial', async () => {
+      const { h, userCode, grants, poll } = await pending();
+      const identity = looking(async () =>
+        expect(await h.issuer.denyDeviceCode(userCode, owner)).toBe('denied'),
       );
       expect(await h.issuer.approveDeviceCode(userCode, identity)).toBe('unavailable');
-      expect(gap.ran).toBe(true);
-      expect(await grants()).toHaveLength(0);
+      expect(await grants()).toEqual([]);
+      expect(await poll()).toEqual([400, 'access_denied']);
+    });
+
+    test('loses to a later approval, which deletes its grant', async () => {
+      const { h, userCode, grants } = await pending();
+      const identity = looking(async () =>
+        expect(await h.issuer.approveDeviceCode(userCode, owner)).toBe('approved'),
+      );
+      expect(await h.issuer.approveDeviceCode(userCode, identity)).toBe('unavailable');
+      expect(await grants()).toEqual([expect.objectContaining({ active: true })]);
+    });
+
+    test('replaces the grant of an approval that never finished', async () => {
+      const { h, userCode, grants } = await pending();
+      await h.store.approveDeviceCode(
+        userCode,
+        {
+          issuer: issuerOrigin,
+          resource: `${issuerOrigin}/mcp`,
+          grantId: 'abandoned',
+          subject: 'subject',
+          tenant: 'tenant',
+          scopes: ['read'],
+        },
+        h.state.now,
+      );
+      expect(await h.issuer.approveDeviceCode(userCode, owner)).toBe('approved');
+      expect(await grants()).toHaveLength(1);
+    });
+
+    test('is refused when the code expires during the look', async () => {
+      const { h, userCode, grants } = await pending();
+      const identity = looking(async () => {
+        h.state.now += 600_000;
+      });
+      expect(await h.issuer.approveDeviceCode(userCode, identity)).toBe('unavailable');
+      expect(await grants()).toEqual([]);
+    });
+
+    test('leaves nothing when the look itself fails', async () => {
+      const { h, userCode, grants, poll } = await pending();
+      const identity = looking(async () => {
+        throw new Error('store read failed');
+      });
+      await throwingRejectionOf(h.issuer.approveDeviceCode(userCode, identity));
+      expect(await grants()).toEqual([]);
+      expect(await poll()).toEqual([...waiting]);
+    });
+
+    test('succeeds when the activating write lands and reports failure', async () => {
+      const { h, userCode, grants } = await pending();
+      const write = h.storage.conditionalBatch.bind(h.storage);
+      const identity = looking(async () => {
+        spyOn(h.storage, 'conditionalBatch').mockImplementationOnce(async (...input) => {
+          await write(...input);
+          throw new Error('reply lost');
+        });
+      });
+      expect(await h.issuer.approveDeviceCode(userCode, identity)).toBe('approved');
+      expect(await grants()).toEqual([expect.objectContaining({ active: true })]);
+    });
+
+    test('rejects an identity with no second look, writing nothing', async () => {
+      const { h, userCode, grants } = await pending();
+      const identity = { subject: 'subject', tenant: 'tenant' } as typeof owner;
+      await throwingRejectionOf(h.issuer.approveDeviceCode(userCode, identity));
+      expect(await grants()).toEqual([]);
+      expect(await h.issuer.lookupDeviceCode(userCode, identity)).not.toBeNull();
+      expect(await h.issuer.denyDeviceCode(userCode, identity)).toBe('denied');
     });
   });
 });

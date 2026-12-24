@@ -1212,7 +1212,12 @@ test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () =>
     // backoff; advancing the browser's virtual clock proves the actual shell stops after eight
     // failures without making this browser test wait for a wall-clock deadline.
     await page.clock.runFor(4_000);
-    for (const delay of [8_000, 8_000, 8_000, 8_000, 8_000]) await page.clock.runFor(delay);
+    // Each refusal reaches the page in real time and only then sets the next timer, so wait for the
+    // banner to name the next attempt before running the clock again.
+    for (const attempt of [4, 5, 6, 7, 8]) {
+      await expect(banner).toContainText(`(attempt ${attempt} of 8)`);
+      await page.clock.runFor(8_000);
+    }
     await expect(banner).toContainText('Stopped retrying.');
     await expect(banner).toContainText('10:44\u00a0AM CST');
     await expect(banner).not.toContainText('Retrying in');

@@ -124,6 +124,13 @@ export type ListDetailProps<T> = Omit<HTMLAttributes<HTMLDivElement>, 'children'
    */
   header?: Snippet;
   /**
+   * Draws the header's buttons at the compact size, so an action never makes its title's row taller.
+   * Set it to false when the header's buttons share a row with a search field instead of a title, so
+   * each keeps its own size and `touchFace`, as `PageHeader`'s option of the same name does.
+   * @default true
+   */
+  compactActions?: boolean;
+  /**
    * Opens the first item drawn when none is open and the panes sit side by side, so the detail beside
    * the list is never empty: the first row on screen, after the host's filter, search and sort, which
    * for a table that sorts its own rows is not always `items[0]`. An item named by the URL, or by
