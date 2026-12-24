@@ -286,13 +286,21 @@ const writableManifest = {
   ],
 };
 const reached = () => new Response("reached");
+// The browser's projection of the manifest names an endpoint without its file.
+const writableRouting = {
+  ...writableManifest,
+  routes: writableManifest.routes.map((route) => ({
+    ...route,
+    ...("endpoint" in route ? { endpoint: true as const } : {}),
+  })) as ProductionGeneration["manifest"]["routing"]["routes"],
+};
 const writable = (
   overrides: Partial<ApplicationOptions> = {},
 ): ApplicationOptions => ({
   publicOrigin,
   generation: {
     ...generation(),
-    manifest: { ...generation().manifest, routing: writableManifest },
+    manifest: { ...generation().manifest, routing: writableRouting },
   },
   registry: {
     ...registry(),
