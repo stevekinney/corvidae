@@ -558,6 +558,11 @@ test.describe('390px viewport', () => {
     await input.fill('no such component');
     const status = emptyMessage(page);
     await expect(status).toBeInViewport();
+    // The two boxes are read one after the other, so the sheet must have stopped sliding.
+    await input.evaluate(async (field) => {
+      const panel = field.closest('.cinder-command-palette__panel');
+      await Promise.all(panel?.getAnimations().map((animation) => animation.finished) ?? []);
+    });
     const field = await input.boundingBox();
     const message = await status.boundingBox();
     if (!field || !message)
