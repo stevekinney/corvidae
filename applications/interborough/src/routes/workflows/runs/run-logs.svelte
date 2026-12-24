@@ -54,7 +54,7 @@
     data-section="logs"
     data-state={logs.status}
   >
-    <Collapsible bind:open variant="flat" {trigger}>
+    <Collapsible lazy bind:open variant="flat" {trigger}>
       {#if phase === 'pending'}
         <Skeleton height="4rem" />
       {:else if phase === 'error'}

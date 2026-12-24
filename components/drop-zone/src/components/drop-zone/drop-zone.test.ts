@@ -161,7 +161,12 @@ describe('DropZone rejections', () => {
     expect(onFilesAccepted.mock.calls[0]?.[0]).toEqual([accepted]);
     expect(onReject).toHaveBeenCalledTimes(1);
     expect(onReject.mock.calls[0]?.[0]).toEqual([
-      { file: refused, reason: 'wrong-type', message: 'report.pdf is not an accepted file type' },
+      {
+        file: refused,
+        path: 'report.pdf',
+        reason: 'wrong-type',
+        message: 'report.pdf is not an accepted file type',
+      },
     ]);
   });
 
@@ -173,7 +178,7 @@ describe('DropZone rejections', () => {
     send(dragEvent('drop', [pdf(), createFile('notes.txt', 'text/plain')]));
 
     expect(onFilesAccepted).not.toHaveBeenCalled();
-    expect(onReject.mock.calls[0]?.[0].map((entry) => entry.file.name)).toEqual([
+    expect(onReject.mock.calls[0]?.[0].map((entry) => entry.path)).toEqual([
       'report.pdf',
       'notes.txt',
     ]);

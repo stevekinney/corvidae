@@ -126,7 +126,6 @@
     ". FeedProps",
     ". FileUploadEntry",
     ". FileUploadProps",
-    ". FileUploadRejectionReason",
     ". FileUploadStatus",
     ". FindBarProps",
     ". FixedVirtualWindow",

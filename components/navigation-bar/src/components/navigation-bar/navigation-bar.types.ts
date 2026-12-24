@@ -37,6 +37,13 @@ export type NavigationBarProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    */
   labelsVisible?: NavigationBarLabelVisibility;
   /**
+   * Draws a line between the bar and the page: under a top bar, above a bottom one. Set `false`
+   * for a bar set apart by its surface alone.
+   *
+   * @default true
+   */
+  divided?: boolean;
+  /**
    * Placement for the collapsible mobile menu toggle in top navigation bars.
    * Ignored for `placement="bottom"`.
    *

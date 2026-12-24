@@ -181,8 +181,9 @@
     >
       <!-- Why it failed, as the Bureau stored it (COR-2533): the one reason in the block, with the
            engine's own record behind a disclosure under it (rows 14t, 55b). The page's own words
-           about the failure show only while the Bureau has no answer, or holds none. The step is
-           named once, in the heading, and the Bureau's remediation is the one next step. -->
+           about the failure show only while the Bureau has no answer, or holds none. The step has
+           no row of its own: the heading and the Bureau's sentence both name it, the sentence
+           because Chat and the command line read it alone. The Bureau's remediation is the one next step. -->
       <RunFailureExplanation {runId} {category} showStep={false} took={tookWords} {fallback} />
       {#if retryKeeps !== undefined}
         <Text variant="body" data-run-retry-sentence>{retryKeeps}</Text>

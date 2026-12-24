@@ -20,6 +20,11 @@
     inline-size: min(20rem, 100%);
     max-inline-size: 100%;
 
+    /* A handle stays inside its track at both ends, so each gradient starts and stops half a
+       handle in, and the color under the middle of a handle is the color it stands for. */
+    --_cinder-color-picker-thumb-size: 14px;
+    --_cinder-color-picker-inset: calc(var(--_cinder-color-picker-thumb-size) / 2);
+
     /* structural-pattern: the thumb sits over arbitrary picked colors, so the
      * white ring and dark edge stay fixed; dark chrome gets one extra outer ring. */
     --_cinder-color-picker-thumb-border: #fff; /* cinder-allow-raw-color: structural-pattern — thumb contrast ring over arbitrary picked color */
@@ -69,9 +74,9 @@
     /* prettier-ignore */
     --_cinder-color-picker-hue-fill: var(--cinder-color-picker-hue, hsl(0, 100%, 50%)); /* cinder-allow-raw-color: domain-rendering — hue fill fallback */
     /* prettier-ignore */
-    --_cinder-color-picker-value-axis: linear-gradient(to top, #000, transparent); /* cinder-allow-raw-color: domain-rendering — value (black) axis */
+    --_cinder-color-picker-value-axis: linear-gradient(to top, #000 var(--_cinder-color-picker-inset), transparent calc(100% - var(--_cinder-color-picker-inset))); /* cinder-allow-raw-color: domain-rendering — value (black) axis */
     /* prettier-ignore */
-    --_cinder-color-picker-saturation-axis: linear-gradient(to right, #fff, transparent); /* cinder-allow-raw-color: domain-rendering — saturation (white) axis */
+    --_cinder-color-picker-saturation-axis: linear-gradient(to right, #fff var(--_cinder-color-picker-inset), transparent calc(100% - var(--_cinder-color-picker-inset))); /* cinder-allow-raw-color: domain-rendering — saturation (white) axis */
     background-color: var(--_cinder-color-picker-hue-fill);
     background-image:
       var(--_cinder-color-picker-value-axis), var(--_cinder-color-picker-saturation-axis);
@@ -87,13 +92,13 @@
 
   .cinder-color-picker__gradient-handle {
     position: absolute;
-    width: 14px;
-    height: 14px;
+    box-sizing: border-box;
+    width: var(--_cinder-color-picker-thumb-size);
+    height: var(--_cinder-color-picker-thumb-size);
     /* structural-pattern: the draggable thumb sits over the user's chosen color,
      * so its white ring + contrast outline are hue-agnostic devices. */
     border: 2px solid var(--_cinder-color-picker-thumb-border);
     border-radius: 50%;
-    transform: translate(-50%, -50%);
     box-shadow: var(--_cinder-color-picker-thumb-shadow);
     pointer-events: none;
   }
@@ -103,10 +108,11 @@
   .cinder-color-picker__hue,
   .cinder-color-picker__alpha {
     position: relative;
-    height: 12px;
+    height: var(--_cinder-color-picker-rail-height, 12px);
     border-radius: var(--cinder-radius-full);
     outline: none;
-    touch-action: none;
+    /* A slider only moves sideways, so a finger that swipes up or down on it scrolls the page. */
+    touch-action: pan-y;
     cursor: pointer;
   }
 
@@ -121,12 +127,24 @@
     inset-inline: 0;
   }
 
-  /* A finger needs more than a mouse: under a coarse pointer the grab area grows to the touch
-     target minimum, still outside the layout and still centred on the rail. */
+  /* A finger needs more than a mouse: under a coarse pointer the rails and thumbs are thicker and
+     stand 24px apart, so each rail's grab area is the touch target minimum and ends halfway to
+     the other's. Any closer and they overlap, and the lower rail takes a finger that is on the
+     upper one. */
   @media (pointer: coarse) {
     .cinder-color-picker__hue::before,
     .cinder-color-picker__alpha::before {
       inset-block: calc((100% - var(--cinder-touch-target-min)) / 2);
+    }
+
+    .cinder-color-picker {
+      --_cinder-color-picker-rail-height: 20px;
+      --_cinder-color-picker-thumb-size: 24px;
+    }
+
+    .cinder-color-picker__hue,
+    .cinder-color-picker__alpha {
+      margin-block: var(--cinder-space-2);
     }
   }
 
@@ -135,14 +153,18 @@
      * user picks a hue along it. Declared on one line so the marker covers every
      * stop; it is the literal color wheel, never a theme surface. */
     /* prettier-ignore */
-    --_cinder-color-picker-hue-spectrum: linear-gradient(to right, hsl(0, 100%, 50%), hsl(60, 100%, 50%), hsl(120, 100%, 50%), hsl(180, 100%, 50%), hsl(240, 100%, 50%), hsl(300, 100%, 50%), hsl(360, 100%, 50%)); /* cinder-allow-raw-color: domain-rendering — full hue spectrum rail */
+    --_cinder-color-picker-hue-spectrum: linear-gradient(to right, hsl(0, 100%, 50%) var(--_cinder-color-picker-inset), hsl(60, 100%, 50%), hsl(120, 100%, 50%), hsl(180, 100%, 50%), hsl(240, 100%, 50%), hsl(300, 100%, 50%), hsl(360, 100%, 50%) calc(100% - var(--_cinder-color-picker-inset))); /* cinder-allow-raw-color: domain-rendering — full hue spectrum rail */
     background: var(--_cinder-color-picker-hue-spectrum);
   }
 
   .cinder-color-picker__alpha {
     background-color: var(--cinder-checker-base);
     background-image:
-      linear-gradient(to right, transparent, var(--cinder-color-picker-base, currentColor)),
+      linear-gradient(
+        to right,
+        transparent var(--_cinder-color-picker-inset),
+        var(--cinder-color-picker-base, currentColor) calc(100% - var(--_cinder-color-picker-inset))
+      ),
       linear-gradient(45deg, var(--cinder-checker-tile) 25%, transparent 25%),
       linear-gradient(-45deg, var(--cinder-checker-tile) 25%, transparent 25%),
       linear-gradient(45deg, transparent 75%, var(--cinder-checker-tile) 75%),
@@ -198,14 +220,13 @@
   .cinder-color-picker__alpha-thumb {
     position: absolute;
     top: 50%;
-    width: 14px;
-    height: 14px;
+    box-sizing: border-box;
+    width: var(--_cinder-color-picker-thumb-size);
+    height: var(--_cinder-color-picker-thumb-size);
     /* structural-pattern: slider thumb sits over the hue rail / alpha
      * checkerboard, so its ring + outline follow the gradient handle. */
     border: 2px solid var(--_cinder-color-picker-thumb-border);
     border-radius: 50%;
-    background: transparent;
-    transform: translate(-50%, -50%);
     box-shadow: var(--_cinder-color-picker-thumb-shadow);
     pointer-events: none;
   }
@@ -234,37 +255,38 @@
     block-size: var(--_cinder-color-picker-row-height);
     border-radius: var(--cinder-radius-sm);
     background-color: var(--cinder-color-picker-preview, transparent);
+    /* A color close to the page behind it still has an edge. */
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   .cinder-color-picker__preview[data-cinder-alpha] {
     background-color: var(--cinder-checker-base);
+    /* Solid on one half: a faint color over the checks alone reads as an empty square. */
     background-image:
+      linear-gradient(135deg, var(--cinder-color-picker-base, transparent) 50%, transparent 50%),
       linear-gradient(
         var(--cinder-color-picker-preview, transparent),
         var(--cinder-color-picker-preview, transparent)
       ),
-      linear-gradient(45deg, var(--cinder-checker-tile) 25%, transparent 25%),
-      linear-gradient(-45deg, var(--cinder-checker-tile) 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, var(--cinder-checker-tile) 75%),
-      linear-gradient(-45deg, transparent 75%, var(--cinder-checker-tile) 75%);
+      repeating-conic-gradient(var(--cinder-checker-tile) 0 25%, transparent 0 50%);
     background-size:
       auto,
-      8px 8px,
-      8px 8px,
-      8px 8px,
+      auto,
       8px 8px;
-    background-position:
-      0 0,
-      0 0,
-      0 4px,
-      4px -4px,
-      -4px 0;
   }
 
   .cinder-color-picker__formats {
     display: grid;
     min-width: 0;
     gap: var(--cinder-space-1);
+  }
+
+  /* The rows are tall enough to stand apart without a gap. After the base rule, which it
+     overrides. */
+  @media (pointer: coarse) {
+    .cinder-color-picker__formats {
+      gap: 0;
+    }
   }
 
   /* `:where` keeps this resting face at one class, so CopyButton's hover, press and copied states

@@ -5,11 +5,12 @@
  */
 
 import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+import { describeContexts } from './theme-check-grouping.ts';
 import type { ReportRecord } from './theme-check-types.ts';
 import type { OutputGamut } from './theme-chroma-grid.ts';
 import type { ThemeEvaluator } from './theme-draft-evaluation.ts';
 import { proposeForFinding, recomputeProposal } from './theme-remediation-apply.ts';
-import { familyRepair } from './theme-remediation-family.ts';
+import { changedSinceStart, familyRepair } from './theme-remediation-family.ts';
 import {
   contrastFixFor,
   failure,
@@ -27,6 +28,8 @@ export type RemediationSubject = {
   buttonLabel: string;
   /** The accessible name of that button, with the finding and context. */
   buttonName: string;
+  /** False when nothing could be offered, so no button is drawn; omitted means it could. */
+  available?: boolean;
   propose(): Promise<RemediationResult>;
   recompute(proposal: RemediationProposal): Promise<RemediationProposal | null>;
 };
@@ -49,10 +52,19 @@ export function findingSubject(
       : null;
   const detach = fix !== null && 'action' in fix && fix.action === 'detach-and-repair';
   const buttonLabel = detach ? 'Detach and repair' : 'Review a fix';
+  // Known without searching: a color a fix may rewrite for a failed check, or a change of the
+  // person's own that could be undone. A suggestion only ever has the second.
+  const locked = controller.lockedPaths;
+  const setByYou = changedSinceStart(controller);
+  const available =
+    (record.severity !== 'advisory' && fix !== null && 'action' in fix) ||
+    record.tokenPaths.some((path) => setByYou(path) && !locked.has(path)) ||
+    familyRepair(controller, record) !== undefined;
   return {
     id: record.id,
+    available,
     buttonLabel,
-    buttonName: `${buttonLabel}: ${title}, ${record.context}`,
+    buttonName: `${buttonLabel}: ${title}, ${describeContexts([record.context])}`,
     async propose() {
       const next = request();
       if (next === null) return failure('No theme is open.');
@@ -82,12 +94,12 @@ export function diagnosticSubject(
   return {
     id: `source-validity:${diagnostic.path}:${diagnostic.context}`,
     buttonLabel: 'Restore last valid value',
-    buttonName: `Restore last valid value: ${diagnostic.path}, ${diagnostic.context}`,
+    buttonName: `Restore last valid value: ${diagnostic.path}, ${describeContexts([diagnostic.context])}`,
     async propose() {
       const proposal = await compute();
       if (proposal !== null) return { ok: true, proposal };
       return failure('No earlier revision with a valid source restores this token.', {
-        manual: `Edit ${diagnostic.path} by hand in ${diagnostic.context}: ${diagnostic.message}. No alias target is guessed for you.`,
+        manual: `To fix it, change ${diagnostic.path} by hand for ${describeContexts([diagnostic.context])}. No alias target is guessed for you.`,
       });
     },
     recompute: () => compute(),

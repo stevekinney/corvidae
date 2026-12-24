@@ -30,7 +30,7 @@
   }: FileLocationDetailProps = $props();
 </script>
 
-<Collapsible variant="flat" trigger={label} class="ib-file-location" data-testid={testId}>
+<Collapsible lazy variant="flat" trigger={label} class="ib-file-location" data-testid={testId}>
   <p class="ib-file-location__line">
     {lead}
     <CopyableValue

@@ -90,9 +90,12 @@ function pickPath(element: Element, stage: Element): Element[] {
   return path;
 }
 
-/** The public properties the rules matching `element` (and the part it belongs to) read. */
+/**
+ * The public properties the rules matching `element` (and the part it belongs to) read. Later
+ * rules lead, since they win: a primary button names its accent before the plain button's fill.
+ */
 function tokensUsedBy(element: Element, stage: Element, allowed: ReadonlySet<string>): string[] {
-  const rules = allStyleRules(element.ownerDocument);
+  const rules = allStyleRules(element.ownerDocument).toReversed();
   const found = new Set<string>();
   for (const node of pickPath(element, stage)) {
     const declarations = [node.getAttribute('style') ?? ''];

@@ -11,6 +11,7 @@
   import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { useFinePointer } from '@lostgradient/foundation/utilities/use-fine-pointer.svelte.ts';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import './copy-button.css';
@@ -41,12 +42,21 @@
   let copied = $state(false);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // A finger never leaves the button the way a mouse does, so after a tap the tooltip stayed open
+  // over whatever was above it. Once it has said "Copied" there, it has nothing left to say.
+  const finePointer = useFinePointer();
+  let copiedOnce = $state(false);
+
   // Drive the announcement from a dedicated live region (below), not from
   // aria-live on the button itself. A live region on an interactive control
   // double-announces (the AT reads the button's name on focus AND as a live
   // change) and conflicts with the button role — it's an ARIA anti-pattern.
   const copiedAnnouncement = $derived(copied ? (copiedLabel ?? 'Copied') : '');
   const accessibleName = $derived(label ?? 'Copy to clipboard');
+  const tooltipText = $derived.by(() => {
+    if (copied) return 'Copied';
+    return copiedOnce && !finePointer.current ? '' : accessibleName;
+  });
   // The Copy icon is the face; words follow it only when asked for, or when the page writes its own.
   const textFace = $derived(textVisible || children !== undefined);
   // Inside a page's own Tooltip the icon face leaves the tooltip to it, so there is only one.
@@ -58,11 +68,13 @@
     if (image !== undefined) richClipboardContent.image = image;
     const ok = await copyToClipboard(value, richClipboardContent);
     if (!ok) {
-      devWarn('[cinder/CopyButton] Clipboard write failed.');
-      onError?.();
+      // A page that handles the failure needs no warning about it.
+      if (onError === undefined) devWarn('[cinder/CopyButton] Clipboard write failed.');
+      else onError();
       return;
     }
     copied = true;
+    copiedOnce = true;
     onCopiedChange?.(true);
     if (resetTimer) clearTimeout(resetTimer);
     resetTimer = setTimeout(() => {
@@ -120,8 +132,9 @@
 {#if textFace || insideTooltip}
   {@render face()}
 {:else}
-  <!-- The icon-only face shows its name in a tooltip; the button is already named by it. -->
-  <Tooltip text={accessibleName} describe={false}>{@render face()}</Tooltip>
+  <!-- The icon-only face shows its name in a tooltip; the button is already named by it. Once
+       copied the tooltip says so with the Check, rather than still offering to copy. -->
+  <Tooltip text={tooltipText} describe={false}>{@render face()}</Tooltip>
 {/if}
 
 <!-- Dedicated polite live region: announces the copy confirmation exactly once

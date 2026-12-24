@@ -5,5 +5,5 @@
  * @module
  */
 
-/** Draws one failure explanation: the summary, the cause, the step, the tries and what to do next. */
+/** Draws one failure explanation: the summary, any error code, the step, the tries and what to do next. */
 export { default as FailureExplanation } from './failure-explanation.svelte';

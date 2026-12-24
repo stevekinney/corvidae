@@ -74,9 +74,10 @@ export async function selectToken(
  * light and dark comparison. It stays open from token to token until closed.
  */
 export async function openAdvanced(page: Page): Promise<void> {
-  const trigger = page.getByRole('button', { name: 'Advanced', exact: true });
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const trigger = page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ });
+  if (!(await trigger.locator('..').evaluate((node) => node.hasAttribute('open'))))
+    await trigger.click();
+  await expect(trigger.locator('..')).toHaveJSProperty('open', true);
 }
 
 /** Open the theme menu in the app bar and choose one of its items. */
@@ -101,8 +102,10 @@ export async function openChecks(page: Page) {
 export async function closeChecks(page: Page): Promise<void> {
   const trigger = page.getByTestId('open-checks');
   if ((await trigger.getAttribute('aria-expanded')) === 'true') {
+    // A side panel beside the page on a wide screen, a modal sheet on a phone.
     await page
       .getByRole('complementary', { name: 'Checks' })
+      .or(page.getByRole('dialog', { name: 'Checks' }))
       .getByRole('button', { name: 'Close drawer' })
       .click();
   }

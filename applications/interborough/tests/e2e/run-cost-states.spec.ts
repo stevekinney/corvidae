@@ -296,10 +296,10 @@ if (CAPTURING) {
         page,
       }) => {
         await openAt(page, '/settings', width);
-        const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
-        await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+        const advanced = page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ });
+        await expect(advanced.locator('..')).toHaveJSProperty('open', false);
         await advanced.click();
-        await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+        await expect(advanced.locator('..')).toHaveJSProperty('open', true);
         const row = page.locator(`[data-setting="${THRESHOLD_KEY}"]`);
         await expect(row).toBeVisible();
         await expect(row).toContainText(COST_COPY.threshold.label);

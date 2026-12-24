@@ -9,6 +9,7 @@ import {
   isSequentialFocusTarget,
   type SequentialFocusTarget,
 } from './composed-tree.ts';
+import { INPUT_MODALITY_ATTRIBUTE } from './input-modality.ts';
 
 /// <reference lib="dom" />
 
@@ -43,8 +44,19 @@ export function restoreFocusTo(target: HTMLElement | null): boolean {
   if (typeof document === 'undefined') return false;
   if (!target.isConnected) return false;
   if (target.ownerDocument !== document) return false;
+  // Safari never focuses a tapped button, so it takes this for keyboard focus and rings it, and the
+  // next dialog opened from there copies the ring. After a tap, ask for none; a field keeps its own.
+  const tapped =
+    document.documentElement.getAttribute(INPUT_MODALITY_ATTRIBUTE) === 'pointer' &&
+    !target.matches('input, textarea, select, [contenteditable]');
   try {
-    target.focus();
+    // A closing dialog hands focus back by itself first, ring and all, and focusing what already
+    // has focus changes nothing.
+    if (tapped && document.activeElement === target && target.matches(':focus-visible')) {
+      target.blur();
+    }
+    // The person was looking at this place when they tapped, so the page must not move either.
+    target.focus(tapped ? { focusVisible: false, preventScroll: true } : undefined);
   } catch {
     // happy-dom + jsdom can throw on focus() for exotic elements; treat as
     // a failed candidate so the caller can fall through to the next one.

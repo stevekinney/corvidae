@@ -68,7 +68,7 @@ test('operator inspects revision bindings, attempts a rejected explicit-revision
   // Checkpoints are in How it ran's Events and logs tab (COR-2424).
   await openHowItRan(page);
   await page.getByRole('tab', { name: 'Events and logs' }).click();
-  await page.getByRole('button', { name: 'Checkpoints' }).click();
+  await page.locator('summary').filter({ hasText: 'Checkpoints' }).click();
   const checkpointList = page.locator('.weft-checkpoints-tab__list');
   await expect(checkpointList).toBeVisible();
   await checkpointList.locator('.weft-checkpoints-tab__row').first().click();

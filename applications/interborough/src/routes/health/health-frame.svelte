@@ -146,7 +146,7 @@
         </Tabs.Trigger>
       {/each}
     </Tabs.List>
-    <Tabs.Panel value={active} class="ib-health-frame__panel">
+    <Tabs.Panel lazy value={active} class="ib-health-frame__panel">
       {#if connection.unreachable && !connection.browserOffline && showConnectionBanner}
         <div class="ib-health-frame__connection">
           <Banner

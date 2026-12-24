@@ -49,7 +49,7 @@
 
   /* The button is Cinder's own Button at `size="sm"` and `variant="secondary"`, so its paint, its
      focus ring and its 44px touch hit area are the Button's. Only the wait is the footer's. */
-  .cinder-load-more__button:disabled {
+  .cinder-load-more__button:is(:disabled, [aria-busy='true']) {
     cursor: progress;
   }
 

@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { getDisclosure } from '../../../lib/disclosure.test-support.ts';
 
 import type { WorkflowState } from '@lostgradient/weft';
 
@@ -139,7 +140,7 @@ describe('a workflow’s input and output', () => {
     if (alert === null) throw new Error('Expected the run failure alert');
     // The sentence is the Bureau's (COR-2533), never the browser's own per category.
     await findByText('The step "fetch" failed because it ran past its deadline.');
-    expect(alert.textContent).toContain('timeout');
+    expect(alert.textContent).not.toContain('Ran out of time');
     expect(alert.textContent).toContain('the activity took too long');
     expect(alert.textContent).not.toContain('{');
     expect(alert.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -181,7 +182,7 @@ describe('a workflow’s input and output', () => {
     // `fireEvent.click` (see `advanced-options.test.ts`'s identical note).
     // This only asserts the trigger itself renders (the `errorStack.length >
     // 0` branch), not the post-expand content.
-    const { getByRole } = render(Harness, {
+    render(Harness, {
       props: {
         workflow: workflow({
           status: 'failed',
@@ -191,7 +192,7 @@ describe('a workflow’s input and output', () => {
       },
     });
 
-    expect(getByRole('button', { name: 'Error details' })).not.toBeNull();
+    expect(getDisclosure(document.body, 'Error details')).not.toBeNull();
   });
 
   test('COR-2533: a failed run only the Bureau holds says why, then what it stored about the failure', async () => {

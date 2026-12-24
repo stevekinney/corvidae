@@ -14,9 +14,9 @@
   let rejectedMessages = $state<string[]>([]);
 
   function handleFilesChange(entries: FileUploadEntry[]) {
-    acceptedNames = entries
-      .filter((entry) => entry.rejectionReason === undefined)
-      .map((entry) => entry.file.name);
+    acceptedNames = entries.flatMap((entry) =>
+      entry.rejectionReason === undefined && entry.file ? [entry.file.name] : [],
+    );
     rejectedMessages = entries.flatMap((entry) =>
       entry.rejectionReason !== undefined && entry.error ? [entry.error] : [],
     );

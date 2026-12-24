@@ -92,7 +92,7 @@ async function openAdvanced(page: Page): Promise<void> {
   await resizeAndSettle(page, DESKTOP);
   await page.goto(`${E2E_SHOWCASE_URL}/settings`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
-  await page.getByRole('button', { name: 'Advanced' }).click();
+  await page.locator('summary').filter({ hasText: 'Advanced' }).click();
 }
 
 /** Opens Data and retention on the end-to-end host. */

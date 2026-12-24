@@ -25,6 +25,7 @@ import {
 import ColorTokenEditor from './theme-color-editor.svelte';
 import {
   authoredOklch,
+  authoredText,
   convertTo,
   gamutInfo,
   parseColorText,
@@ -129,7 +130,10 @@ async function open(
 
 const byId = <T extends HTMLElement>(id: string) => target.querySelector<T>(`[id="${id}"]`);
 const button = (label: string) =>
-  [...target.querySelectorAll('button')].find((node) => node.textContent?.trim() === label);
+  // A button, or the `summary` of a disclosure.
+  [...target.querySelectorAll<HTMLButtonElement>('button, summary')].find(
+    (node) => node.textContent?.trim() === label,
+  );
 const text = (testId: string) =>
   target.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim();
 
@@ -143,8 +147,8 @@ async function type(id: string, value: string): Promise<void> {
 
 /** The Apply inside the revision-bound impact list, not the editor's own Apply. */
 const impactApply = () =>
-  [...target.querySelectorAll('[data-testid="impact-list"] button')].find(
-    (candidate) => candidate.textContent?.trim() === 'Apply',
+  [...target.querySelectorAll('[data-testid="impact-list"] button')].find((candidate) =>
+    /^Apply( to \d+ tokens?)?$/.test(candidate.textContent?.trim() ?? ''),
   ) as HTMLButtonElement | undefined;
 
 async function applyImpact(): Promise<void> {
@@ -310,7 +314,7 @@ describe('the color editor', () => {
   test('a reset in one color mode leaves the other mode alone', async () => {
     const { controller } = await open('accent.solid');
     await choose(`${ACCENT}-scope`, 'color-mode');
-    expect(text('palette-suggestion')).toContain('only accent.solid');
+    expect(text('palette-suggestion')).toContain('Only accent.solid changes.');
     for (const scope of ['light', 'dark'] as const) {
       await controller.commit({
         kind: 'edit',
@@ -324,7 +328,7 @@ describe('the color editor', () => {
       });
     }
     await settle();
-    await press('Reset to Cinder’s value');
+    await press('Reset');
     expect(lightOverride(controller, 'accent.solid')).toBeUndefined();
     expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toEqual({
       colorSpace: 'oklch',
@@ -332,12 +336,12 @@ describe('the color editor', () => {
     });
   });
 
-  test('Discard draft drops what was typed and keeps the saved value; typing the saved value back is no draft', async () => {
+  test('Reset drops what was typed and keeps the saved value; typing the saved value back is no draft', async () => {
     const { controller } = await open('accent.solid');
-    expect(button('Discard draft')).toBeUndefined();
+    expect(button('Reset')!.disabled).toBe(true);
     await type(`${ACCENT}-text`, 'oklch(0.6 0.1 250)');
     expect(Object.keys(controller.draft!.inputBuffer)).toHaveLength(1);
-    await press('Discard draft');
+    await press('Reset');
     expect(controller.draft!.inputBuffer).toEqual({});
     expect(byId<HTMLInputElement>(`${ACCENT}-text`)!.value).toBe('oklch(0.52 0.24 272)');
     expect(controller.history!.entries).toHaveLength(0);
@@ -345,7 +349,7 @@ describe('the color editor', () => {
     await type(`${ACCENT}-text`, 'oklch(0.6 0.1 250)');
     await type(`${ACCENT}-text`, 'oklch(0.52 0.24 272)');
     expect(controller.draft!.inputBuffer).toEqual({});
-    expect(button('Discard draft')).toBeUndefined();
+    expect(button('Reset')!.disabled).toBe(true);
   });
 
   // UX audit B4, B5: the value and the picker lead; the color space, its channels and what
@@ -474,10 +478,11 @@ describe('the color editor', () => {
 
   test('an alias stays linked until it is explicitly detached, and undo restores the link', async () => {
     const { controller } = await open('status.neutral.text');
-    expect(text('alias-note')).toContain('text.default');
+    // The same target in both modes is named once.
+    expect(text('alias-note')).toContain('linked to text.default.');
     expect(byId('theme-builder-color-status-neutral-text-text')).toBeNull();
-    await press('Detach alias');
-    // Detaching proposes first: the impact list is shown and nothing has changed.
+    await press('Unlink');
+    // Unlinking proposes first: the impact list is shown and nothing has changed.
     expect(target.querySelector('[data-testid="impact-list"]')).not.toBeNull();
     expect(controller.history!.entries).toHaveLength(0);
     await applyImpact();
@@ -490,7 +495,7 @@ describe('the color editor', () => {
 
   test('a stale detach proposal cannot be applied', async () => {
     const { controller } = await open('status.neutral.text');
-    await press('Detach alias');
+    await press('Unlink');
     expect(impactApply()!.disabled).toBe(false);
     await controller.commit({
       kind: 'edit',
@@ -507,10 +512,59 @@ describe('the color editor', () => {
     expect(impactApply()!.disabled).toBe(true);
   });
 
+  // The stored value of a calculated token is Cinder's own, so its swatch stayed blue after the
+  // brand color changed.
+  test('a calculated color is shown as it is calculated now, not as Cinder shipped it', async () => {
+    const mixed =
+      'color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 50%)' as const;
+    const themeEvaluator: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        return {
+          revision,
+          context,
+          ok: true,
+          properties: [
+            {
+              name: '--cinder-accent-solid',
+              value: source.overrides.light['accent'] === undefined ? '#0000ff' : '#ff0000',
+            },
+            { name: '--cinder-surface', value: '#ffffff' },
+            { name: '--cinder-accent-background', value: mixed },
+          ],
+        };
+      },
+    };
+    const { controller } = await open('accent.background', { advanced: true, themeEvaluator });
+    const before = text('color-authored-text');
+    await controller.commit({
+      kind: 'edit',
+      label: 'brand',
+      edit: {
+        kind: 'set-override',
+        scope: 'light',
+        path: 'accent.solid.$root',
+        node: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 0, 0] } },
+      },
+    });
+    await settle();
+    expect(text('color-authored-text')).not.toBe(before);
+    // Its stored light and dark values are Cinder's too, so they are not offered as a comparison.
+    expect(target.querySelector('[data-testid="compare-light"]')).toBeNull();
+    // The same goes for the surface a color is judged on.
+    const surface = effectiveBackground(
+      catalogueRowByPath('accent.border')!,
+      controller.draft!.envelope,
+      { colorMode: 'light', motion: 'default' },
+      controller.draftValues,
+    );
+    expect(surface?.path).toBe('accent.background');
+    expect(authoredOklch(surface!.color).h).toBeCloseTo(29.2, 0);
+  });
+
   test('a recipe color is replaced by a literal only on request', async () => {
     await open('surface.hover');
-    expect(text('recipe-note')).toContain('trusted CSS recipe');
-    expect(button('Replace recipe with literal color')).toBeDefined();
+    expect(text('recipe-note')).toContain('A CSS formula calculates this color');
+    expect(button('Unlink')).toBeDefined();
   });
 
   test('a CSS-only color falls back to the plain CSS editor', async () => {
@@ -550,6 +604,8 @@ describe('dependent roles', () => {
         envelope: summaryEnvelope,
         context: { colorMode: 'light', motion: 'default' },
         color,
+        values: new Map(),
+        linked: false,
         onFollow: (path: string) => followed.push(path),
       },
     });
@@ -604,6 +660,8 @@ describe('the border-ink editor previews every tier it drives', () => {
         envelope: summaryEnvelope,
         context: { colorMode: 'light', motion: 'default' },
         color: readDtcgColor({ colorSpace: 'oklch', components: [0.5, 0.22, 270] })!,
+        values: new Map(),
+        linked: false,
         onFollow: () => {},
       },
     });
@@ -623,6 +681,8 @@ describe('the border-ink editor previews every tier it drives', () => {
           envelope: summaryEnvelope,
           context: { colorMode: 'light', motion: 'default' },
           color: readDtcgColor({ colorSpace: 'oklch', components })!,
+          values: new Map(),
+          linked: false,
           onFollow: () => {},
         },
       });
@@ -707,6 +767,31 @@ describe('the color model keeps the source', () => {
     const picked = colorFromPicker('oklch(60% 0.1 250)', 'oklch');
     expect(picked).toEqual(viaChannel);
   });
+
+  // Rounding pushed vivid colors just outside sRGB, and the picker gave way to channel fields.
+  test.each(['oklch', 'srgb'] as const)(
+    'every color the picker can show is one it can hold, written as %s',
+    (space) => {
+      const lost: string[] = [];
+      for (let hue = 0; hue < 360; hue += 1) {
+        for (const [saturation, lightness] of [
+          [100, 50],
+          [100, 25],
+          [100, 75],
+          [50, 50],
+          [0, 100],
+          [0, 0],
+        ]) {
+          const shown = parseColorText(`hsl(${hue} ${saturation}% ${lightness}%)`);
+          if (!shown.ok) throw new Error(shown.message);
+          const written = colorFromPicker(pickerBinding(shown.color).value, space)!;
+          const read = parseColorText(authoredText(written));
+          if (!read.ok || !pickerBinding(read.color).direct) lost.push(authoredText(written));
+        }
+      }
+      expect(lost).toEqual([]);
+    },
+  );
 
   test('an sRGB source stays sRGB through the picker and alpha is kept', () => {
     const picked = colorFromPicker('oklch(0.6 0.15 250 / 0.4)', 'srgb')!;

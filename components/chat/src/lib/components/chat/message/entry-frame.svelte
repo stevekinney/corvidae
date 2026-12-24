@@ -45,6 +45,7 @@
   style={status ? `--_chat-entry-frame-status-length: ${[...status].length}` : undefined}
 >
   <Collapsible
+    lazy
     bind:open
     trigger={label}
     {leadingIcon}

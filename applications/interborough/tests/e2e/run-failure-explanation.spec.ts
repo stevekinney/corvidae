@@ -2,8 +2,8 @@
  * The Run page of a failed run says why it failed in the Bureau's words (COR-2533,
  * `bureau.tasks.explain`): the sample world's Release notes run, which failed at step 2 when GitHub
  * did not answer, is explained from what the Bureau stored of it, never from a model and never from
- * a sentence the browser holds per category. The block on the step that failed reads the sentence,
- * the cause and what to do next, and the link in Chat's failed line (`chat-states.spec.ts`) opens
+ * a sentence the browser holds per category. The block on the step that failed reads the sentence
+ * and what to do next, and the link in Chat's failed line (`chat-states.spec.ts`) opens
  * this section.
  *
  * Captured for the design review on a desktop and a phone, in `/runs/:run`'s `failed run explained`
@@ -26,7 +26,7 @@ const WIDTHS = assertedWidths([1280, 375] as const);
 for (const width of WIDTHS) {
   // The route leads the title, so a design review's route filter (`--grep '/runs/:run'`) runs these.
   test.describe(`/runs/:run at ${String(width)} pixels, a failed run explained`, () => {
-    test('reads the Bureau’s sentence, cause, step, tries and next step on the step that failed (COR-2533)', async ({
+    test('reads the Bureau’s sentence, step, tries and next step on the step that failed (COR-2533)', async ({
       page,
     }) => {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
@@ -39,9 +39,9 @@ for (const width of WIDTHS) {
       // The sentence is the server's: it names the step and the cause, from stored identifiers.
       const summary = explanation.locator('[data-explanation="summary"]');
       await expect(summary).toContainText('GitHub returned HTTP 503');
-      // The cause is plain text on the label's edge, not a badge in the alert's own tint.
-      await expect(explanation.locator('[data-explanation="cause"]')).toBeVisible();
-      await expect(explanation.locator('[data-explanation="cause"] .cinder-badge')).toHaveCount(0);
+      // No row says the cause again, neither as the category in words nor as its raw value.
+      await expect(explanation).not.toContainText('Error during the run');
+      await expect(explanation).not.toContainText('application');
       await expect(explanation.locator('[data-explanation="remediation"]')).toContainText(
         'What to do next.',
       );
@@ -157,10 +157,12 @@ for (const width of [1920, 375]) {
 
       await action.press('Enter');
       const details = page.locator('[data-section="how-it-ran"]');
-      await expect(details.getByRole('button', { name: /^How it ran/ })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
+      await expect(
+        details
+          .locator('summary')
+          .filter({ hasText: /^\s*How it ran/ })
+          .locator('..'),
+      ).toHaveJSProperty('open', true);
       await expectTabOpen(details, 'Steps');
     });
   });
