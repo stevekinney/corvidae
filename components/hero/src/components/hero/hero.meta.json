@@ -20,5 +20,31 @@
   ],
   "related": ["page-header", "container", "button", "badge", "image"],
   "rationale": "Nearest alternative: PageHeader's hero variant — a full-bleed band for in-application overviews with facts, a focal value and dark tones; Hero is the marketing opener, with media layouts and an announcement pill.",
-  "exampleOrder": ["centered", "split", "backdrop"]
+  "exampleOrder": ["centered", "split", "backdrop", "display-title"],
+  "settableVariables": [
+    {
+      "name": "--cinder-hero-title-font-family",
+      "description": "The title's font (default: inherit, the hero's sans font). Only the title reads it."
+    },
+    {
+      "name": "--cinder-hero-title-font-size",
+      "description": "The title's size (default: clamp(var(--cinder-text-4xl), 7cqi, 3.75rem)). Its cqi resolves against the hero's width."
+    },
+    {
+      "name": "--cinder-hero-title-font-weight",
+      "description": "The title's weight (default: var(--cinder-font-bold))."
+    },
+    {
+      "name": "--cinder-hero-title-letter-spacing",
+      "description": "The title's letter spacing (default: var(--cinder-tracking-display))."
+    },
+    {
+      "name": "--cinder-hero-title-line-height",
+      "description": "The title's line height (default: var(--cinder-leading-tight))."
+    },
+    {
+      "name": "--cinder-hero-title-max-inline-size",
+      "description": "Widest the centered and backdrop copy block, which limits the title, may be (default: var(--cinder-content-width-prose)). No effect in split."
+    }
+  ]
 }

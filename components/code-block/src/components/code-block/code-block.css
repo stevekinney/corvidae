@@ -87,6 +87,49 @@
     white-space: nowrap;
   }
 
+  /* ── Filename (`filename`) ───────────────────────────────────────────────
+   * The filename takes the start of the header row and whatever room the label and Copy leave. It
+   * is cut in the middle: the directory gives way first (it shrinks far faster), then the start of
+   * a long last segment, and the end of the name is never cut. */
+  .cinder-code-block__meta > .cinder-code-block__filename:first-child {
+    display: flex;
+    flex-shrink: 1;
+    min-inline-size: 0;
+    margin-inline: 0 auto;
+    overflow: hidden;
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-default);
+    white-space: pre;
+  }
+
+  .cinder-code-block__filename-directory,
+  .cinder-code-block__filename-stem {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cinder-code-block__filename-directory {
+    flex: 0 100000 auto;
+    /* Room for the ellipsis itself. */
+    min-inline-size: 2ch;
+  }
+
+  .cinder-code-block__filename-stem {
+    flex: 0 1 auto;
+  }
+
+  .cinder-code-block__filename-end {
+    flex: none;
+  }
+
+  /* Beside a filename the language keeps its own width, at the end with Copy. */
+  .cinder-code-block__filename ~ .cinder-code-block__language {
+    flex-shrink: 0;
+    margin-inline-end: 0;
+  }
+
   /* Stable scroll viewport shared by the first-paint plain fallback and the
    * client-side highlighted state. It owns keyboard focus and overflow so the
    * inner pre elements can stay metrically identical. */
@@ -153,13 +196,17 @@
    * a contrast-safe lightness. A single-theme span writes the colour inline as `color:`, so its
    * override needs `!important`. A dual-theme span writes it as `--shiki-light`, which the lift
    * reassigns, so the dark value is untouched. */
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='color:#E36209' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='color:#E36209' i] {
     color: var(--cinder-status-warning-text) !important;
   }
 
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='--shiki-light:#E36209' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='--shiki-light:#E36209' i] {
     --shiki-light: var(--cinder-status-warning-text) !important;
   }
 
@@ -170,32 +217,44 @@
    * measures every github-light colour against the resolved inset, so a ground change that breaks
    * AA fails there. A single-theme span is matched on its inline `color:`; a dual-theme span on its
    * `--shiki-light` value, so a dark value is never touched. */
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='color:#d73a49' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='color:#d73a49' i] {
     color: var(--cinder-status-danger-text) !important;
   }
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='--shiki-light:#d73a49' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='--shiki-light:#d73a49' i] {
     --shiki-light: var(--cinder-status-danger-text) !important;
   }
 
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='color:#22863a' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='color:#22863a' i] {
     color: var(--cinder-status-success-text) !important;
   }
 
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='--shiki-light:#22863a' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='--shiki-light:#22863a' i] {
     --shiki-light: var(--cinder-status-success-text) !important;
   }
 
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='color:#6a737d' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='color:#6a737d' i] {
     color: var(--cinder-text-subtle) !important;
   }
 
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='--shiki-light:#6a737d' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='--shiki-light:#6a737d' i] {
     --shiki-light: var(--cinder-text-subtle) !important;
   }
 
@@ -219,8 +278,10 @@
    * stylesheet overrides, so the lift costs no second set of dark-theme anchors: the property is
    * read only by the dark swap above. Comments take `--cinder-text-subtle`, the quietest text
    * role that still clears AA on the inset. */
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='--shiki-dark:#6a737d' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='--shiki-dark:#6a737d' i] {
     --shiki-dark: var(--cinder-text-subtle) !important;
   }
 
@@ -228,8 +289,10 @@
    * #9ecbff), so the two read as one hue. The design draws keys blue and strings green, as
    * json-highlight does. A string takes the success text role; keys, numbers and booleans keep
    * the theme's blue. Same lift as the comment above, so the dark swap reads it unchanged. */
-  /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
-  .cinder-code-block :where(pre.shiki) span[style*='--shiki-dark:#9ecbff' i] {
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
+    :where(pre.shiki)
+    /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
+    span[style*='--shiki-dark:#9ecbff' i] {
     --shiki-dark: var(--cinder-status-success-text) !important;
   }
 
@@ -242,7 +305,7 @@
    * margin. The stylesheet cannot read a token's text, so `code-block-lines.ts` marks the tokens
    * that are numeric literals, and only a marked token painted in that blue is lifted: a number a
    * theme paints another color is left to the theme. */
-  .cinder-code-block
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
     :where(pre.shiki)
     /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
     span.cinder-code-block__number[style*='--shiki-dark:#79b8ff' i] {
@@ -468,6 +531,69 @@
     right: var(--cinder-code-block-padding);
   }
 
+  /* A highlighted line (`highlightedLines`) has a tint the width of the scrolling code and a bar at
+   * its start, so it is told apart without its color. A toned line keeps its tone's tint, which
+   * comes later, and the bar. */
+  .cinder-code-block__line--highlighted {
+    background: var(--cinder-accent-background);
+  }
+
+  .cinder-code-block :where(pre.shiki code) .cinder-code-block__line--highlighted {
+    background: var(--cinder-accent-background) !important;
+  }
+
+  /* A note inside a highlighted range carries the bar down, so it does not break at the note. It is
+   * sticky already, which positions it. */
+  .cinder-code-block__line--highlighted::after,
+  .cinder-code-block__annotation--highlighted::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    inline-size: calc(var(--cinder-border-width) * 3);
+    background: var(--cinder-accent-solid);
+  }
+  /* The page's accent is dull on a theme's ground, so the bar takes the theme's text color. */
+  .cinder-code-block.cinder-code-block--surface-theme
+    :where(
+      .cinder-code-block__line--highlighted,
+      .cinder-code-block__annotation--highlighted
+    )::after {
+    background: var(--_cinder-code-block-theme-text);
+  }
+  /* Physical edges by direction: Bun lowers a logical one to `:lang()` lists. */
+  .cinder-code-block__line--highlighted:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::after,
+  .cinder-code-block__annotation--highlighted:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::after {
+    left: 0;
+  }
+  .cinder-code-block__line--highlighted:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after,
+  .cinder-code-block__annotation--highlighted:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
+    right: 0;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-code-block.cinder-code-block
+      :where(
+        .cinder-code-block__line--highlighted,
+        .cinder-code-block__annotation--highlighted
+      )::after {
+      background: CanvasText;
+    }
+  }
+
   .cinder-code-block__line--danger {
     background: var(--cinder-status-danger-background);
   }
@@ -560,6 +686,184 @@
   .cinder-code-block__annotation--info {
     background: var(--cinder-status-info-background);
     color: var(--cinder-status-info-text);
+  }
+
+  /* ── `surface="theme"` ───────────────────────────────────────────────────
+   * The block takes the highlighter's own background and text color (`code-block.svelte` reads them
+   * from the highlighted `<pre>`), in both Cinder themes. Everything the block draws on that ground
+   * is colored from those two, so no Cinder text or tint picked for the page's own surface lands on
+   * it: the label, line numbers and copy icon take a muted mix, and a marked line and its note take a
+   * faint wash of the tone's fill under the theme's text. Each element is named here, because a
+   * component's stylesheet redeclares no global token. The doubled class outranks a container's own
+   * code-block tokens. `check-token-contrast-code-block-theme.test.ts` computes these mixes. */
+  .cinder-code-block.cinder-code-block--surface-theme {
+    --_cinder-code-block-theme-muted: color-mix(
+      in srgb,
+      var(--_cinder-code-block-theme-text) 75%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-hover: color-mix(
+      in srgb,
+      var(--_cinder-code-block-theme-text) 10%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-pressed: color-mix(
+      in srgb,
+      var(--_cinder-code-block-theme-text) 16%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-highlight: color-mix(
+      in srgb,
+      var(--cinder-accent-solid) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-danger: color-mix(
+      in srgb,
+      var(--cinder-status-danger-solid) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-warning: color-mix(
+      in srgb,
+      var(--cinder-status-warning-solid) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-info: color-mix(
+      in srgb,
+      var(--cinder-status-info-solid) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --cinder-code-block-background: var(--_cinder-code-block-theme-background);
+    --cinder-code-block-edge: color-mix(
+      in srgb,
+      var(--_cinder-code-block-theme-text) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme :where(.cinder-code-block__pre, pre.shiki),
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__meta > span,
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__annotation {
+    color: var(--_cinder-code-block-theme-text);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__meta
+    > span:where(.cinder-code-block__language, .cinder-code-block__status) {
+    color: var(--_cinder-code-block-theme-muted);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__line::before {
+    color: var(--_cinder-code-block-theme-muted);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__line:where(
+      .cinder-code-block__line--danger,
+      .cinder-code-block__line--warning,
+      .cinder-code-block__line--info
+    )::before {
+    color: var(--_cinder-code-block-theme-text);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__meta .cinder-copy-button {
+    color: var(--_cinder-code-block-theme-muted);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__meta
+    .cinder-copy-button[data-cinder-copied] {
+    color: var(--_cinder-code-block-theme-text);
+  }
+
+  @media (hover: hover) {
+    .cinder-code-block.cinder-code-block--surface-theme
+      .cinder-code-block__meta
+      .cinder-copy-button:hover {
+      background: var(--_cinder-code-block-theme-hover);
+      color: var(--_cinder-code-block-theme-text);
+    }
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__meta
+    .cinder-copy-button:active:not(:disabled) {
+    background: var(--_cinder-code-block-theme-pressed);
+  }
+
+  /* A theme's token colors are picked for its own background, and many miss AA there; on a tint they
+   * drop further. So a marked line and its note draw all their text in white over a theme with a
+   * dark background and black over one with a light background. */
+  .cinder-code-block.cinder-code-block--surface-theme {
+    /* cinder-allow-raw-color: domain-rendering — white or black, picked by the theme's own background lightness */
+    --_cinder-code-block-theme-marked: oklch(
+      from var(--_cinder-code-block-theme-background) clamp(0, calc((0.6 - l) * 1000), 1) 0 0
+    );
+  }
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__line:where(
+      .cinder-code-block__line--highlighted,
+      .cinder-code-block__line--danger,
+      .cinder-code-block__line--warning,
+      .cinder-code-block__line--info
+    ),
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__line:where(
+      .cinder-code-block__line--highlighted,
+      .cinder-code-block__line--danger,
+      .cinder-code-block__line--warning,
+      .cinder-code-block__line--info
+    )::before,
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__line:where(
+      .cinder-code-block__line--highlighted,
+      .cinder-code-block__line--danger,
+      .cinder-code-block__line--warning,
+      .cinder-code-block__line--info
+    )
+    *,
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__annotation {
+    color: var(--_cinder-code-block-theme-marked) !important;
+  }
+
+  /* The highlighter's line spans are cleared with `!important` above, so a tint needs it too. A
+   * toned line comes after a highlighted one, so it keeps its tone. */
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__line--highlighted {
+    background: var(--_cinder-code-block-theme-highlight) !important;
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    :is(.cinder-code-block__line--danger, .cinder-code-block__annotation--danger) {
+    background: var(--_cinder-code-block-theme-danger) !important;
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    :is(.cinder-code-block__line--warning, .cinder-code-block__annotation--warning) {
+    background: var(--_cinder-code-block-theme-warning) !important;
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    :is(.cinder-code-block__line--info, .cinder-code-block__annotation--info) {
+    background: var(--_cinder-code-block-theme-info) !important;
+  }
+
+  /* The standard property, for a browser with no scrollbar pseudo-elements. */
+  @supports not selector(::-webkit-scrollbar) {
+    .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__viewport {
+      scrollbar-color: var(--_cinder-code-block-theme-muted)
+        var(--_cinder-code-block-theme-background);
+    }
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__viewport::-webkit-scrollbar-track,
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__viewport::-webkit-scrollbar-corner {
+    background: var(--_cinder-code-block-theme-background);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__viewport::-webkit-scrollbar-thumb {
+    background: var(--_cinder-code-block-theme-muted);
   }
 
   /* Stable wrapper that anchors {@html highlighted} for Svelte 5 reconciliation —

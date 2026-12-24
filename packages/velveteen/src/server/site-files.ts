@@ -31,10 +31,14 @@ function siteOf(event: RequestEvent): Site {
 }
 
 type Declared = { origin?: string; canonical?: string; noindex?: boolean };
-/** Read what a route declares without a request: a metadata function's result is unknown here. */
+/**
+ * Read what a route declares without a request. A metadata function's result is unknown here, so
+ * inherited values stand, unless `named`: then the entry decides what the page's function may change.
+ */
 async function staticMetadata(
   registry: RuntimeRegistry,
   route: ClientRouteEntry,
+  named = false,
 ): Promise<Declared> {
   const nodes = route.ancestors.map((node) => ({
     node,
@@ -47,7 +51,14 @@ async function staticMetadata(
   const result: Declared = {};
   for (const node of [...nodes, ...page]) {
     const declared = await declaredMetadata(registry, node);
-    if (declared === undefined || typeof declared === "function") continue;
+    if (declared === undefined) continue;
+    if (typeof declared === "function") {
+      if (named && node.role === "page") {
+        delete result.noindex;
+        delete result.canonical;
+      }
+      continue;
+    }
     const { origin, canonical, noindex } = metadataFields(declared);
     if (origin !== undefined) result.origin = origin;
     if (canonical !== undefined) result.canonical = canonical;
@@ -79,7 +90,10 @@ const escapeXml = (value: string) =>
     .replaceAll(">", "&gt;");
 
 export type SitemapOptions = {
-  /** Root-relative paths of pages whose routes take parameters. */
+  /**
+   * Root-relative paths of pages whose routes take parameters, or whose metadata function overrides
+   * a layout's `noindex`. A `noindex` or `canonical` in the page's own metadata object still applies.
+   */
   entries?: (
     event: RequestEvent,
   ) => readonly string[] | Promise<readonly string[]>;
@@ -94,8 +108,16 @@ export function sitemap({ entries, exclude = [] }: SitemapOptions = {}) {
     const { registry, basePath } = site;
     const origin = await siteOrigin(site, event);
     const urls = new Set<string>();
-    const add = async (route: ClientRouteEntry, href: string) => {
-      const { noindex, canonical } = await staticMetadata(registry, route);
+    const add = async (
+      route: ClientRouteEntry,
+      href: string,
+      named = false,
+    ) => {
+      const { noindex, canonical } = await staticMetadata(
+        registry,
+        route,
+        named,
+      );
       // A page that names another as canonical is a duplicate, which a sitemap must not list.
       if (
         !noindex &&
@@ -130,7 +152,7 @@ export function sitemap({ entries, exclude = [] }: SitemapOptions = {}) {
             )
           : undefined;
       // A mount or a static file may serve an address that no route matches.
-      if (matched) await add(matched.route, href);
+      if (matched) await add(matched.route, href, true);
       else urls.add(href);
     }
     for (const path of exclude) urls.delete(new URL(path, origin).href);

@@ -3,6 +3,14 @@ import type { HTMLAttributes } from 'svelte/elements';
 
 import type { SectionLevel } from '@lostgradient/section/components/section/section.types.ts';
 
+/** One of the links under a feature's description. */
+export type FeatureListLink = {
+  /** The visible text of the link. The feature's title is added to its accessible name. */
+  label: string;
+  /** Where the link goes. */
+  href: string;
+};
+
 /** One product feature. */
 export type FeatureListItem = {
   /** A unique, stable id. A repeat is dropped. */
@@ -20,6 +28,13 @@ export type FeatureListItem = {
    * @default "Learn more"
    */
   linkLabel?: string;
+  /** Where the title goes. With it the title is a link. */
+  titleHref?: string;
+  /**
+   * Several links under the description, in order. A non-empty list is drawn instead of `href` and
+   * `linkLabel`.
+   */
+  links?: FeatureListLink[];
 };
 
 /** How the features are laid out: title-led blocks in columns, or compact run-in lines. */

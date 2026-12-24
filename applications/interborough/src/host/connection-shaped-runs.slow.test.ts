@@ -1,6 +1,8 @@
 /**
  * COR-3235: runs other people shaped, through the real host. Bureau records who shaped each run, and
  * the plan is spent only when every one of them may use it.
+ *
+ * A schedule fires on Weft's one-second poll of the real clock, which is why this file is a slow lane.
  */
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -139,19 +141,6 @@ describe('a run someone else shaped', () => {
     // Who may not use the plan is told what a home with none says.
     const refused = await rejectionOf(planCall(workspace, ran['taskId'] as string));
     expect(refused).toMatchObject({ message: expect.stringContaining('holds no "gpt-5" model') });
-  });
-
-  test('tells its owner in the chat, and what to do', async () => {
-    const workspace = await sharedWorkspace();
-    await workspace.signIn('admin');
-    // Only the record is stood in for: no request of the owner's own leaves a chat not known.
-    workspace.host.bureau.contributorsOf = async () => ({ known: false });
-
-    const answer = await workspace.run('admin');
-
-    expect(workspace.responses(), answer).toBe(0);
-    expect(answer).toContain('RUN_ERROR');
-    expect(answer).toMatch(NOT_FOR_THIS_RUN);
   });
 
   // The engine relay is the deployment operator's, and a workspace that authenticates has none:

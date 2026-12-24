@@ -11,6 +11,8 @@ import {
   AA_TEXT,
   contrastRatio,
   decodeSrgb,
+  mixOklab,
+  mixOklch,
   relativeLuminance,
   wcagLuminance,
 } from '../tokens/runtime/contrast/index.ts';
@@ -228,6 +230,55 @@ describe('dark code-block contrast (COR-2308 inset at 21%)', () => {
         contrastRatio(wcagLuminance(foreground), insetLuminance),
         `${token} on the dark inset`,
       ).toBeGreaterThanOrEqual(AA_TEXT);
+    }
+  });
+});
+
+describe('a highlighted line on the default surface (COR-3481)', () => {
+  const accent = readOklchToken('--cinder-accent-solid');
+  const surface = readOklchToken('--cinder-surface');
+  // `--cinder-accent-background`, mixed as `tokens-base.css` declares it.
+  const tint = {
+    light: wcagLuminance(mixOklch(accent.light, surface.light, 88)),
+    dark: wcagLuminance(mixOklab(accent.dark, { ...surface.dark, c: 0 }, 80)),
+  };
+
+  it('mixes the tint as the token declares it', () => {
+    const css = readFileSync(new URL('./tokens-base.css', import.meta.url), 'utf8').replaceAll(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toContain(
+      '--cinder-accent-background: light-dark( color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 88%), color-mix(in oklab, var(--cinder-accent-solid) 20%, oklch(from var(--cinder-surface) l 0 h))',
+    );
+  });
+
+  // The pair the playground and the examples highlight with, comments included.
+  it('keeps every color of the example themes readable if it was without the tint', () => {
+    for (const [name, theme, scheme, lifted] of [
+      ['github-light', githubLight, 'light', liftedLightColors()],
+      ['github-dark', githubDark, 'dark', liftedDarkColors()],
+    ] as const) {
+      const ground = wcagLuminance(surfaceInset[scheme]);
+      const colors = [
+        theme.colors?.['editor.foreground'],
+        ...(theme.tokenColors ?? [])
+          .filter((rule) => rule.settings?.background === undefined)
+          .map((rule) => rule.settings?.foreground),
+      ].filter((color): color is string => color !== undefined);
+      expect(colors.length).toBeGreaterThan(5);
+      for (const hex of colors) {
+        const lift = lifted.get(hex.toLowerCase());
+        const color =
+          lift === undefined
+            ? relativeLuminance(hexToLinearRgb(hex))
+            : wcagLuminance(readOklchToken(lift)[scheme]);
+        if (contrastRatio(color, ground) < AA_TEXT) continue;
+        expect(
+          contrastRatio(color, tint[scheme]),
+          `${name} ${hex} (${scheme})`,
+        ).toBeGreaterThanOrEqual(AA_TEXT);
+      }
     }
   });
 });

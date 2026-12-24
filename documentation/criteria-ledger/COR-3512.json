@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3512",
+  "branch": "steve/cor-3512-unreliable-tests",
+  "checkedAt": "2f3ba3e982d82b4948f6e8bd1bced808a2bd1bcf",
+  "briefVersion": "14271968cbe7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Sprite probe on main fb9bbccb5e: held after each of chunks 1-5, imperative and content mechanisms, aria-busy true, text and one progress indicator every time; no frame of an unheld reply was busy with text and no indicator. So the test was wrong, not the product. With 24 workers, 100 repeats on main failed 72 times (lines 1276, 1284, and once 1285, the CI failure). The issue record is the coordinator's to write."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The first token waits for releaseFirstStreamToken and holdStreamOpen keeps the reply open until the assertions have run, then releases it."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Sprite, 79f334011e, retries 0, no timeout change: 50 repeats each of the six held tests, 300 passed (8 workers). A further overload run (24 workers, 100 repeats) passed 99; the one failure had every assertion pass and then a composer editor load timeout reported at teardown."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Only the AC2 test uses holdNextFirstStreamToken. The same race was in the Stop test (failed 3 of 100 on main) and the three width tests, fixed with holdStreamOpen. Safe: the COR-2256 append test waits for the reply to end; the SQL fence, Stop tooltip and send-button tests already hold the stream."
+    }
+  ]
+}

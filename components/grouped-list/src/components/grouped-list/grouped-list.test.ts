@@ -52,19 +52,19 @@ describe('GroupedList', () => {
     expect(input.value).toBe('');
   });
 
-  test('quick-add shows an Add button only while the field holds text, and it commits the entry', async () => {
+  test('quick-add always has an Add button, and it commits the entry', async () => {
     const added: string[] = [];
     const { container } = render(GroupedList, { onItemAdd: (value: string) => added.push(value) });
-    expect(container.querySelector('button[type="submit"]')).toBeNull();
-    const input = container.querySelector('input');
-    if (!input) throw new Error('missing input');
-    input.value = 'Call the plumber';
-    await fireEvent.input(input);
     const button = container.querySelector('button[type="submit"]');
     expect(button?.textContent?.trim()).toBe('Add');
+    const input = container.querySelector('input');
+    if (!input) throw new Error('missing input');
+    expect(input.required).toBe(true);
+    input.value = 'Call the plumber';
+    await fireEvent.input(input);
     await fireEvent.submit(input.closest('form') as HTMLFormElement);
     expect(added).toEqual(['Call the plumber']);
-    expect(container.querySelector('button[type="submit"]')).toBeNull();
+    expect(container.querySelector('button[type="submit"]')).not.toBeNull();
   });
 
   test('the first and last rows take the group corner radius so an inset ring is not cut square', () => {
@@ -199,6 +199,72 @@ describe('GroupedList', () => {
       expect(declarationsFor(css, '.cinder-grouped-list__add').get('padding-inline-start')).toBe(
         'var(--cinder-space-4)',
       );
+    });
+  });
+
+  describe('native submission (COR-3462)', () => {
+    function submitEvent(form: HTMLFormElement): boolean {
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    test('with `action`, the row posts the named input and the hidden fields', () => {
+      const { container } = render(GroupedList, {
+        action: '/tasks',
+        name: 'task',
+        hiddenFields: { list: 'errands', source: 'quick-add' },
+      });
+      const form = container.querySelector('form') as HTMLFormElement;
+      expect(form.getAttribute('action')).toBe('/tasks');
+      expect(form.getAttribute('method')).toBe('post');
+      expect(form.querySelector('input.cinder-grouped-list__add-input')?.getAttribute('name')).toBe(
+        'task',
+      );
+      expect(
+        Array.from(form.querySelectorAll<HTMLInputElement>('input[type="hidden"]'), (field) => [
+          field.name,
+          field.value,
+        ]),
+      ).toEqual([
+        ['list', 'errands'],
+        ['source', 'quick-add'],
+      ]);
+      expect(submitEvent(form)).toBe(false);
+    });
+
+    test('`method` can ask for get', () => {
+      const { container } = render(GroupedList, { action: '/search', method: 'get', name: 'q' });
+      expect(container.querySelector('form')?.getAttribute('method')).toBe('get');
+    });
+
+    test('with `action` and `onItemAdd`, a hydrated row calls back and does not navigate', () => {
+      const added: string[] = [];
+      const { container } = render(GroupedList, {
+        action: '/tasks',
+        name: 'task',
+        onItemAdd: (value: string) => added.push(value),
+      });
+      const input = container.querySelector(
+        'input.cinder-grouped-list__add-input',
+      ) as HTMLInputElement;
+      input.value = 'Milk';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(submitEvent(container.querySelector('form') as HTMLFormElement)).toBe(true);
+      expect(added).toEqual(['Milk']);
+    });
+
+    test('none of the form props reaches the list element', () => {
+      const { container } = render(GroupedList, {
+        action: '/tasks',
+        method: 'post',
+        name: 'task',
+        hiddenFields: { list: 'errands' },
+      });
+      const list = container.querySelector('ul') as HTMLUListElement;
+      for (const attribute of ['action', 'method', 'name', 'hiddenfields']) {
+        expect(list.hasAttribute(attribute)).toBe(false);
+      }
     });
   });
 });

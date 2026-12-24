@@ -1,5 +1,9 @@
 <script lang="ts" module>
   export type { CodeBlockProps } from './code-block.types.ts';
+
+  // Highlighters that answered a server render with a promise. A server render cannot wait for
+  // one, so later renders do not call it only to throw its result away.
+  const asynchronousHighlighters = new WeakSet<object>();
 </script>
 
 <script lang="ts">
@@ -16,12 +20,18 @@
   import {
     allowBreaksAtPunctuation,
     annotationToneClass,
+    countLines,
+    highlightedLineClass,
+    highlightedNoteClass,
+    selectLines,
+    splitFilename,
     splitWords,
-    decorateHighlightedLines,
     hangWrappedLines,
     keepFlagsWhole,
     leadingIndent,
+    markCodeLines,
     markNumericTokens,
+    readThemeColors,
     splitFlags,
     lineToneClass,
   } from './code-block-lines.ts';
@@ -34,6 +44,8 @@
     language,
     highlight,
     highlighter,
+    highlightedHtml,
+    surface = 'default',
     copyable = false,
     copyFloating,
     copyLabel,
@@ -43,6 +55,8 @@
     scrollFadeVisible = false,
     lineNumbers = false,
     annotations,
+    filename,
+    highlightedLines,
     wrap = false,
     class: className,
   }: CodeBlockProps = $props();
@@ -65,11 +79,15 @@
   // initialization, as Svelte requires.
   const contextHighlighter = getCodeHighlighterContext();
 
-  let highlighted = $state<string | null>(null);
-  // Expose the asynchronous rendering phase so capture harnesses can wait for a settled visual
-  // state instead of guessing with a timer. `plain` is a deliberate non-highlighted result;
-  // `fallback` means highlighting was requested but unavailable or rejected.
-  let highlightState = $state<'plain' | 'pending' | 'ready' | 'fallback'>('plain');
+  // The highlighted HTML and the phase that produced it. The phase is exposed so capture harnesses
+  // can wait for a settled visual state instead of guessing with a timer. `plain` is a deliberate
+  // non-highlighted result; `fallback` means highlighting was requested but unavailable or rejected.
+  type Highlight = { html: string | null; state: 'plain' | 'pending' | 'ready' | 'fallback' };
+  const plain: Highlight = { html: null, state: 'plain' };
+  const pending: Highlight = { html: null, state: 'pending' };
+  const fallback: Highlight = { html: null, state: 'fallback' };
+
+  let highlightResult = $state.raw<Highlight>(plain);
 
   // Code that is still arriving cannot be copied yet: the copy action returns with the last token.
   const copyVisible = $derived(copyable && !streaming);
@@ -90,12 +108,29 @@
   const metaVisible = $derived(languageShown || copyVisible || streaming);
   // With no language label to share a row with, the copy action floats over the code's corner
   // instead of spending a header row on one icon. `copyFloating` states either choice outright.
-  const floatingMeta = $derived(metaVisible && (copyFloating ?? (copyable && !languageShown)));
+  // A filename is a header of its own, so nothing floats over a named block.
+  const floatingMeta = $derived(
+    !filename && metaVisible && (copyFloating ?? (copyable && !languageShown)),
+  );
+  const filenameParts = $derived(filename ? splitFilename(filename) : null);
 
-  // Numbered lines and notes need one element per line. Plain code is split here; highlighted
-  // code is decorated after it renders (see `code-block-lines.ts`). A highlighter that draws no
-  // line elements leaves `lined` false, and the block shows the plain rendering instead.
-  const needsLines = $derived(lineNumbers || (annotations?.length ?? 0) > 0);
+  const highlightedNumbers = $derived(
+    selectLines(highlightedLines ?? [], countLines(code), (range) => {
+      // Code that is still arriving may not have reached the line yet.
+      if (streaming) return;
+      devWarn(
+        '[cinder/CodeBlock] ignored a highlighted line range that is backwards or outside the code:',
+        JSON.stringify(range),
+      );
+    }),
+  );
+
+  // Numbered lines, notes and highlighted lines need one element per line. Plain code is split
+  // here; highlighted HTML is marked as a string (see `code-block-lines.ts`). A highlighter that
+  // draws no line elements cannot be marked, and the block shows the plain rendering instead.
+  const needsLines = $derived(
+    lineNumbers || (annotations?.length ?? 0) > 0 || highlightedNumbers.size > 0,
+  );
   // A wrapping block hangs the continuation of a long line, which takes one element per line. While
   // streaming it stays one run of text, so the caret can follow the last character.
   const hasLineFeatures = $derived(needsLines || (wrap && !streaming));
@@ -104,7 +139,6 @@
   );
   // Digits of the largest line number, which sizes the gutter.
   const gutterDigits = $derived(String(Math.max(1, codeLines.length)).length);
-  let lined = $state(true);
   const notesByLine = $derived.by(() => {
     const byLine = new Map<number, CodeBlockAnnotation[]>();
     for (const annotation of annotations ?? []) {
@@ -114,74 +148,103 @@
     return byLine;
   });
 
-  // Two-phase render contract: the server (and the first client paint) emits
-  // the plain `<pre><code>` fallback because `$effect` never runs during SSR.
-  // The effect below — client-only by definition — enhances the block to the
-  // highlighted HTML once the highlighter resolves. The outer viewport stays
-  // mounted across both phases so syntax colorization cannot move surrounding
-  // layout.
-  $effect(() => {
-    // `highlight={false}` is an absolute off switch: it disables ALL
-    // highlighting — including an explicit `highlighter` prop or a context
-    // highlighter. The block stays the escaped plain fallback. (Default when
-    // unset: highlight whenever `language` is set and a highlighter resolves.)
+  const settled = (html: string): Highlight => (html === '' ? fallback : { html, state: 'ready' });
+
+  // Surface a failure to the developer without breaking the graceful fallback. Never log the code
+  // itself — a code block can contain secrets. Log the language and the error class/message only.
+  function warnFailure(failedLanguage: string, error: unknown): void {
+    const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    devWarn(`[cinder/CodeBlock] highlight failed for language "${failedLanguage}":`, detail);
+  }
+
+  /**
+   * Highlights the current inputs, calling the highlighter at most once. A synchronous result comes
+   * back settled; an asynchronous one as the promise the browser waits on.
+   */
+  function highlightNow(): Highlight | { html: Promise<string>; language: string } {
+    // `highlight={false}` is an absolute off switch: it disables ALL highlighting, including
+    // `highlightedHtml` and a highlighter. Streaming code stays plain, so its caret can sit after
+    // the final character; it highlights once the last token has arrived.
+    if (highlight === false || streaming) return plain;
+    // HTML highlighted at build time needs neither a highlighter nor a language.
+    if (highlightedHtml) return settled(highlightedHtml);
     const resolvedHighlighter = highlighter ?? contextHighlighter;
-    // Streaming code stays plain, so its caret can sit after the final character; it highlights
-    // once the last token has arrived.
-    if (highlight === false || streaming || !language || resolvedHighlighter === undefined) {
-      highlighted = null;
-      highlightState = 'plain';
+    if (!language || resolvedHighlighter === undefined) return plain;
+    if (!runsInBrowser && asynchronousHighlighters.has(resolvedHighlighter)) return plain;
+    try {
+      const html = resolvedHighlighter(code, language);
+      if (typeof html === 'string') return settled(html);
+      if (!runsInBrowser) asynchronousHighlighters.add(resolvedHighlighter);
+      return { html: Promise.resolve(html), language };
+    } catch (error) {
+      warnFailure(language, error);
+      return fallback;
+    }
+  }
+
+  // A synchronous highlight is in the server HTML, and the browser draws the same HTML as it
+  // hydrates, so the code is never shown plain. `$effect.pre` runs before the block renders in the
+  // browser and never runs on the server, which highlights in the branch below instead. An
+  // asynchronous highlighter leaves the server HTML plain and highlights after mount. The outer
+  // viewport stays mounted across both phases so syntax colorization cannot move surrounding
+  // layout.
+  let runsInBrowser = false;
+  $effect.pre(() => {
+    runsInBrowser = true;
+    const result = highlightNow();
+    if ('state' in result) {
+      highlightResult = result;
       return;
     }
 
-    // Snapshot the inputs this run highlights so a later `code`/`language`/
-    // `highlighter` change can't let a stale (and `{@html}`-trusted) result
-    // overwrite a newer state. The cleanup flips `cancelled`, which gates
-    // EVERY assignment below.
-    const pendingCode = code;
-    const pendingLanguage = language;
-
-    // Drop any stale highlighted output before starting a new request so a
-    // change can't leave the previous render visible while the new request
-    // is in flight.
-    highlighted = null;
-    highlightState = 'pending';
+    // Drop any stale highlighted output before waiting, and flip `cancelled` on the next run, so
+    // a late (and `{@html}`-trusted) result never overwrites a newer one.
+    highlightResult = pending;
     let cancelled = false;
-
-    // The highlighter may throw synchronously OR reject — wrap the call in one
-    // async IIFE so both failure modes hit the same `catch`.
     void (async () => {
       try {
-        const html = await resolvedHighlighter(pendingCode, pendingLanguage);
-        if (!cancelled) {
-          highlighted = html === '' ? null : html;
-          highlightState = html === '' ? 'fallback' : 'ready';
-          lined = true;
-        }
+        const html = await result.html;
+        if (!cancelled) highlightResult = settled(html);
       } catch (error) {
-        if (!cancelled) {
-          highlighted = null;
-          highlightState = 'fallback';
-        }
-        // Surface to the developer without breaking the graceful fallback.
-        // Never log the code itself — a code block can contain secrets. Log
-        // the language and the error class/message only.
-        const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-        devWarn(`[cinder/CodeBlock] highlight failed for language "${pendingLanguage}":`, detail);
+        if (!cancelled) highlightResult = fallback;
+        warnFailure(result.language, error);
       }
     })();
-
     return () => {
       cancelled = true;
     };
   });
+  if (!runsInBrowser) {
+    const result = highlightNow();
+    // Nothing waits on a promise during a server render; the browser asks again and reports it.
+    if ('state' in result) highlightResult = result;
+    else result.html.catch(() => {});
+  }
+
+  // What `{@html}` draws: `null` draws the plain code.
+  const rendered = $derived.by(() => {
+    const { html } = highlightResult;
+    if (html === null || !hasLineFeatures) return html;
+    return markCodeLines(html, code, annotations, highlightedNumbers) ?? (needsLines ? null : html);
+  });
+  // `surface="theme"` takes its colors from the highlighted HTML, so plain code keeps the default.
+  const themeColors = $derived(
+    surface === 'theme' && rendered !== null ? readThemeColors(rendered) : null,
+  );
 </script>
 
-{#snippet note(annotation: CodeBlockAnnotation)}
+{#snippet note(annotation: CodeBlockAnnotation, inRange: boolean)}
   {const tone = $derived(annotation.tone ?? 'danger')}
   <!-- A `<small>`, not a `<span>`: the stylesheet that keeps Shiki's own backgrounds and colors off
        the code targets every span in the block. -->
-  <small class={classNames('cinder-code-block__annotation', annotationToneClass(tone))} role="note">
+  <small
+    class={classNames(
+      'cinder-code-block__annotation',
+      annotationToneClass(tone),
+      inRange && highlightedNoteClass,
+    )}
+    role="note"
+  >
     {#if tone === 'info'}
       <Info size={14} aria-hidden="true" />
     {:else}
@@ -213,6 +276,7 @@
             class={classNames(
               'cinder-code-block__line',
               notes[0] && lineToneClass(notes[0].tone ?? 'danger'),
+              highlightedNumbers.has(index + 1) && highlightedLineClass,
             )}
             style:--_cinder-code-block-indent-spaces={wrap ? leadingIndent(text).spaces : undefined}
             style:--_cinder-code-block-indent-tabs={wrap ? leadingIndent(text).tabs : undefined}
@@ -221,6 +285,7 @@
                   >{:else}{@render broken(run.text)}{/if}{/each}{:else}{text}{/if}</span
           >{#each notes as annotation, noteIndex (noteIndex)}{@render note(
               annotation,
+              highlightedNumbers.has(index + 1) && highlightedNumbers.has(index + 2),
             )}{/each}{/each}{#if streaming}{@render caret()}{/if}</code
       ></pre>
   {:else}
@@ -245,14 +310,48 @@
     wrap && 'cinder-code-block--wrap',
     floatingMeta && 'cinder-code-block--floating-meta',
     streaming && 'cinder-code-block--streaming',
+    filename && 'cinder-code-block--named',
+    themeColors && 'cinder-code-block--surface-theme',
     className,
   )}
-  data-cinder-highlight-state={highlightState}
+  data-cinder-highlight-state={highlightResult.state}
   style:--_cinder-code-block-digits={hasLineFeatures ? gutterDigits : undefined}
+  style:--_cinder-code-block-theme-background={themeColors?.background}
+  style:--_cinder-code-block-theme-text={themeColors?.text}
   aria-busy={streaming ? 'true' : undefined}
+  role={filename ? 'group' : undefined}
+  aria-label={filename || undefined}
 >
-  {#if metaVisible}
+  <!-- The filename header is a branch after the unnamed one, and the two repeat the label and Copy:
+       a snippet or a nested block would change the server HTML of every block without a
+       filename. -->
+  {#if metaVisible && !filename}
     <div class="cinder-code-block__meta" {@attach floatingMeta ? reserveFloatingMeta : undefined}>
+      {#if language && languageLabelVisible}
+        <span class="cinder-code-block__language">{language}</span>
+      {/if}
+      {#if streaming}
+        <span class="cinder-code-block__status">{streamingLabel}</span>
+      {:else if copyVisible}
+        <CopyButton
+          value={code}
+          class="cinder-code-block__copy"
+          label={copyName}
+          copiedLabel="Code copied"
+        />
+      {/if}
+    </div>
+  {:else if filenameParts}
+    <div class="cinder-code-block__meta">
+      <!-- The block is named by the whole filename, so the cut pieces are only for the eye. A
+           narrow header cuts the directory first, then the start of a long last segment. -->
+      <span class="cinder-code-block__filename" title={filename} aria-hidden="true" dir="ltr"
+        >{#if filenameParts.directory}<span class="cinder-code-block__filename-directory"
+            >{filenameParts.directory}</span
+          >{/if}{#if filenameParts.stem}<span class="cinder-code-block__filename-stem"
+            >{filenameParts.stem}</span
+          >{/if}<span class="cinder-code-block__filename-end">{filenameParts.end}</span></span
+      >
       {#if language && languageLabelVisible}
         <span class="cinder-code-block__language">{language}</span>
       {/if}
@@ -290,19 +389,16 @@
          container `<div>` so the previous render is contained inside an
          element Svelte can replace in place. -->
     <svelte:boundary>
-      {#if highlighted !== null && (lined || !needsLines)}
-        {#key highlighted}
+      {#if rendered !== null}
+        {#key rendered}
           <div
             class="cinder-code-block__highlighted"
-            {@attach hasLineFeatures
-              ? decorateHighlightedLines(annotations, (found) => (lined = found))
-              : noopScrollFadeAttachment}
             {@attach markNumericTokens}
             {@attach wrap ? keepFlagsWhole : noopScrollFadeAttachment}
             {@attach wrap ? hangWrappedLines : noopScrollFadeAttachment}
             {@attach wrap ? allowBreaksAtPunctuation : noopScrollFadeAttachment}
           >
-            {@html highlighted}
+            {@html rendered}
           </div>
         {/key}
       {:else}
