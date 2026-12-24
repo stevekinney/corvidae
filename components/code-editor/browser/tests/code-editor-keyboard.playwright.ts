@@ -183,7 +183,9 @@ for (const touch of [false, true]) {
     });
     const page = await context.newPage();
     try {
-      for (const fixtureName of ['diagnostics', 'tab-indents', 'long-document']) {
+      // Not the diagnostics fixture: the loaded editor adds each message under its line, which the
+      // textarea cannot.
+      for (const fixtureName of ['markdown', 'tab-indents', 'long-document']) {
         await page.goto(fixtureRoute('code-editor', { fixtureName }), { waitUntil: 'load' });
         await page.locator('.cinder-code-editor .cm-editor .cm-line').first().waitFor();
         // The page as it was before the editor loaded: the same field, showing its textarea.
@@ -202,16 +204,11 @@ for (const touch of [false, true]) {
               Number.parseFloat(lineStyle.borderLeftWidth),
             fontSize: getComputedStyle(line).fontSize,
           };
-          // Diagnostics are drawn under their lines once loaded, so compare without them.
-          const messages = [...host.querySelectorAll('[class*="__problem"]')].reduce(
-            (total, element) => total + element.getBoundingClientRect().height,
-            0,
-          );
           host.style.display = 'none';
           textarea.hidden = false;
           const style = getComputedStyle(textarea);
           return {
-            loaded: { ...loaded, height: loaded.height - messages },
+            loaded,
             before: {
               height: frame.getBoundingClientRect().height,
               textStart:
@@ -226,7 +223,6 @@ for (const touch of [false, true]) {
           Math.abs(boxes.before.textStart - boxes.loaded.textStart),
           `${fixtureName} text start ${JSON.stringify(boxes)}`,
         ).toBeLessThanOrEqual(2);
-        // A diagnostics fixture wraps the same but its marked lines take no extra height here.
         expect(
           Math.abs(boxes.before.height - boxes.loaded.height),
           `${fixtureName} height ${JSON.stringify(boxes)}`,
