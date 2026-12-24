@@ -14,8 +14,9 @@
 import { describe, expect, it } from 'bun:test';
 import type { Nodes } from 'mdast';
 import type { Token, TokenizeContext } from 'micromark-util-types';
+import { unified } from 'unified';
 import { parseOrThrow, roundTrip, serialize } from './pipeline/index.js';
-import { limitAttentionForTests } from './pipeline/nesting-limit.js';
+import { remarkNestingLimit } from './pipeline/nesting-limit.js';
 import { renderMarkdownAsync } from './rendering/render-async.js';
 import { renderMarkdown, renderMarkdownWithMath } from './rendering/render.js';
 import { parseMarkdownPlaceholderTokens } from './templates/placeholder-source-scanner.js';
@@ -104,7 +105,10 @@ describe('nesting limit', () => {
         _close: index >= depth,
       }));
       const context = { sliceSerialize: () => '*' } as unknown as TokenizeContext;
-      limitAttentionForTests(
+      // The extension's first label resolver is the emphasis limit.
+      const [extension] =
+        unified().use(remarkNestingLimit).freeze().data().micromarkExtensions ?? [];
+      extension?.insideSpan?.null?.[0]?.resolveAll?.(
         runs.map((run) => ['enter', run as Token, context]),
         context,
       );

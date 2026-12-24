@@ -305,14 +305,6 @@ function limitDelimiters(events: Event[], context: TokenizeContext, rule: Delimi
   return events;
 }
 
-/**
- * The emphasis limit on its own, so a test can count the searches it leaves the
- * resolver to make. Not a package export.
- */
-export function limitAttentionForTests(events: Event[], context: TokenizeContext): Event[] {
-  return limitDelimiters(events, context, attentionRule);
-}
-
 function boundedDelimiters(construct: Construct, rule: DelimiterRule): Construct {
   const resolveAll = construct.resolveAll;
   if (resolveAll === undefined) throw new Error(`${construct.name} has no resolver`);
