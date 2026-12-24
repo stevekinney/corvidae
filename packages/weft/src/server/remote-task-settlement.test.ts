@@ -23,8 +23,11 @@ afterEach(async () => {
 type Task = { operationId: string; attemptToken: string };
 type Answer = { status: 'completed' | 'failed' | 'cancelled'; value?: string; error?: string };
 
+/** The workflow's own retry of the activity, apart from the ledger's retry of a lapsed task. */
+const workflowRetry = { maxAttempts: 2, initialBackoff: 0 };
+
 /** An engine that runs `greeting` remotely; a second one on the same storage recovers it. */
-function createEngine(storage: MemoryStorage, maxAttempts: number) {
+function createEngine(storage: MemoryStorage, maxAttempts: number, retry?: typeof workflowRetry) {
   const engine = new Engine({
     storage,
     activityExecution: {
@@ -33,7 +36,11 @@ function createEngine(storage: MemoryStorage, maxAttempts: number) {
       retryPolicy: { maxAttempts, initialBackoff: 1, backoffMultiplier: 1, maxBackoff: 1 },
     },
   });
-  const greet = activity({ name: 'greet', execute: async (input: string) => input });
+  const greet = activity({
+    name: 'greet',
+    execute: async (input: string) => input,
+    ...(retry === undefined ? {} : { retry }),
+  });
   engine.register(
     workflow({ name: 'greeting' })
       .activities({ greet })
@@ -45,14 +52,18 @@ function createEngine(storage: MemoryStorage, maxAttempts: number) {
   return engine;
 }
 
-async function createHost(maxAttempts: number, delivery: 'live' | 'recovered') {
+async function createHost(
+  maxAttempts: number,
+  delivery: 'live' | 'recovered',
+  retry?: typeof workflowRetry,
+) {
   const real = Date.now.bind(Date);
   let ahead = 0;
   const clock = spyOn(Date, 'now').mockImplementation(() => real() + ahead);
   cleanups.push(() => clock.mockRestore());
 
   const storage = new MemoryStorage();
-  const engine = createEngine(storage, maxAttempts);
+  const engine = createEngine(storage, maxAttempts, retry);
   // Every time the running engine is told. A recovered run's process dies before any of them.
   let told = 0;
   const complete = engine.completeAsyncActivity.bind(engine);
@@ -171,18 +182,24 @@ type Ending = {
   hears: { value: string } | { error: string; category: 'application' | 'cancellation' };
 };
 
+type Batch = Parameters<MemoryStorage['conditionalBatch']>[1];
+
+/** Whether a batch moves a task's record into `state`. */
+function writesState(operations: Batch, state: string): boolean {
+  return operations.some(
+    (operation) =>
+      operation.type === 'put' &&
+      operation.key.startsWith('task-ledger:') &&
+      decodeRemoteTaskRecord(operation.value)?.state === state,
+  );
+}
+
 /** Fail every write of a terminal record until restored, which dead-letters a result. */
 function refuseTerminalWrites(storage: MemoryStorage) {
   const write = storage.conditionalBatch.bind(storage);
-  return spyOn(storage, 'conditionalBatch').mockImplementation(async (conditions, operations) => {
-    const terminal = operations.some(
-      (operation) =>
-        operation.type === 'put' &&
-        operation.key.startsWith('task-ledger:') &&
-        decodeRemoteTaskRecord(operation.value)?.state === 'terminal',
-    );
-    return terminal ? false : write(conditions, operations);
-  });
+  return spyOn(storage, 'conditionalBatch').mockImplementation(async (conditions, operations) =>
+    writesState(operations, 'terminal') ? false : write(conditions, operations),
+  );
 }
 
 const done: Answer = { status: 'completed', value: 'done' };
@@ -230,6 +247,28 @@ const endings: Ending[] = [
     async end(host) {
       expect(await host.cancel()).toBe(true);
       const worker = await host.register();
+      expect(await worker.poll()).toBeNull();
+    },
+    hears: operator,
+  },
+  {
+    // The poll has taken the task off the queue and read it as queued; the cancellation commits
+    // before the claim does, and the claim's precondition on the record then fails.
+    name: 'cancelled while a poll is claiming it',
+    async end(host) {
+      const worker = await host.register();
+      await host.reaches('queued');
+      const write = host.storage.conditionalBatch.bind(host.storage);
+      let cancelled: boolean | undefined;
+      const claiming = spyOn(host.storage, 'conditionalBatch').mockImplementation(
+        async (conditions, operations) => {
+          if (writesState(operations, 'leased')) cancelled = await host.cancel();
+          return write(conditions, operations);
+        },
+      );
+      expect(await worker.poll()).toBeNull();
+      claiming.mockRestore();
+      expect(cancelled).toBe(true);
       expect(await worker.poll()).toBeNull();
     },
     hears: operator,
@@ -343,6 +382,71 @@ describe('a dead letter an operator clears', () => {
   });
 });
 
+/** The process dies with the workflow still parked, and a new engine recovers it. */
+async function recover(host: Host, attempts: number, retry?: typeof workflowRetry) {
+  const parked = await host.engine.get(host.handle.id);
+  expect(parked?.status).toBe('running');
+  await host.server[Symbol.asyncDispose]();
+  await host.engine[Symbol.asyncDispose]();
+  const recovering = createEngine(host.storage, attempts, retry);
+  await recovering.recoverAll();
+  return recovering;
+}
+
+async function tasks(storage: MemoryStorage): Promise<number> {
+  let count = 0;
+  for await (const _record of storage.scan('task-ledger:')) count += 1;
+  return count;
+}
+
+describe.each(['live', 'recovered'] as const)(
+  'an activity with its own retry, told %s',
+  (delivery) => {
+    it.each(endings.filter((ending) => ending.hears === operator))(
+      'is not run again: $name',
+      async ({ end }) => {
+        const host = await createHost(3, delivery, workflowRetry);
+        const answer = delivery === 'live' ? heard(host.engine, host.handle.id) : null;
+
+        await end(host);
+        await host.reaches('terminal');
+        const engine = answer === null ? await recover(host, 3, workflowRetry) : host.engine;
+
+        await waitForCondition(
+          async () =>
+            (await tasks(host.storage)) > 1 ||
+            (await engine.get(host.handle.id))?.status !== 'running',
+          { label: 'the workflow ending, or a second task' },
+        );
+        expect(await tasks(host.storage)).toBe(1);
+        expect(await (answer ?? heard(engine, host.handle.id))).toEqual({
+          error: 'operator',
+          category: 'cancellation',
+        });
+      },
+    );
+
+    it('is run again when its worker answered cancelled unasked', async () => {
+      const host = await createHost(3, delivery, workflowRetry);
+      const answer = delivery === 'live' ? heard(host.engine, host.handle.id) : null;
+      const { worker, task } = await host.claim();
+      expect(await worker.answer(task, stopped)).toBe(200);
+      const engine = answer === null ? await recover(host, 3, workflowRetry) : host.engine;
+      await waitForCondition(async () => (await tasks(host.storage)) === 2, { label: 'retried' });
+
+      // The recovered run has no server: serve its engine so that a worker can answer.
+      if (delivery === 'live') {
+        const again = await worker.take();
+        expect(again.operationId).not.toBe(task.operationId);
+        expect(await worker.answer(again, done)).toBe(200);
+        expect(await answer).toEqual({ value: 'done' });
+      } else {
+        expect((await engine.get(host.handle.id))?.status).toBe('running');
+      }
+    });
+  },
+);
+
 describe.each(['live', 'recovered'] as const)('a remote task ending, told %s', (delivery) => {
   it.each(endings)('$name', async ({ end, hears, attempts }) => {
     const allowed = attempts ?? 3;
@@ -352,23 +456,16 @@ describe.each(['live', 'recovered'] as const)('a remote task ending, told %s', (
     await end(host);
     await host.reaches('terminal');
 
-    let outcome: Awaited<ReturnType<typeof heard>>;
-    if (answer !== null) {
-      outcome = await answer;
-    } else {
-      const parked = await host.engine.get(host.handle.id);
-      expect(parked?.status).toBe('running');
-      await host.server[Symbol.asyncDispose]();
-      await host.engine[Symbol.asyncDispose]();
-      const recovering = createEngine(host.storage, allowed);
-      await recovering.recoverAll();
-      outcome = await heard(recovering, host.handle.id);
-    }
+    const outcome =
+      answer === null ? await heard(await recover(host, allowed), host.handle.id) : await answer;
 
     expect(outcome).toEqual(
       'value' in hears
         ? hears
-        : { error: expect.stringContaining(hears.error), category: hears.category },
+        : {
+            error: hears.error === 'operator' ? 'operator' : expect.stringContaining(hears.error),
+            category: hears.category,
+          },
     );
     expect(host.told()).toBe(1);
   });

@@ -463,7 +463,7 @@ export async function driveWorkflowInterceptorGenerator(
 
 /**
  * Fail a deferred activity by throwing `error` into the parked generator, so the workflow's own
- * try/catch and configured retry policy apply just as for an inline activity.
+ * try/catch and retry policy apply as for an inline one (no retry after a requested cancel).
  */
 export async function failAsyncActivity(
   internals: EngineInternals,
