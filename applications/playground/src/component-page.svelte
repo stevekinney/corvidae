@@ -1828,6 +1828,7 @@
               <!-- -- Raw artifacts (demoted from a primary tab) -- -->
               <section class="dx-section dx-raw">
                 <Collapsible
+                  lazy
                   trigger="Raw artifacts"
                   onOpenChange={(open) => {
                     if (open) hasOpenedRawArtifacts = true;

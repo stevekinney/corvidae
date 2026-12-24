@@ -22,6 +22,8 @@ export type TabsContext = {
    * panels.
    */
   readonly collapsed: boolean;
+  /** Whether the bar is a list of the caller's links rather than a tab list. */
+  readonly links: boolean;
   /** Whether focus movement also activates a tab (per WAI-ARIA pattern). */
   readonly activateOnFocus: boolean;
   /**
@@ -33,12 +35,14 @@ export type TabsContext = {
   readonly baseId: string;
   /** Activate a tab by value. */
   select: (next: string) => void;
+  /** Activate the tab of a panel the browser has shown on its own, unless that tab is disabled. */
+  reveal: (value: string) => void;
   /** True when `candidate` is the active tab. */
   isActive: (candidate: string) => boolean;
   /** Registers ordered tab metadata during rendering so SSR can calculate tabindex. */
   registerOrder: (value: string, disabled: boolean) => void;
-  /** Attaches the hydrated button used exclusively for imperative focus. */
-  attachButton: (value: string, button: HTMLButtonElement) => void;
+  /** Attaches the hydrated tab element used exclusively for imperative focus. */
+  attachButton: (value: string, button: HTMLElement) => void;
   /** Remove a tab from the registry on unmount. */
   unregister: (value: string) => void;
   /**
@@ -71,6 +75,13 @@ export type TabsProps = {
   onValueChange?: (next: string) => void;
   /** Layout orientation. Affects which arrow keys move between tabs. @default "horizontal" */
   orientation?: TabsOrientation;
+  /**
+   * The tabs go to other places: each Tab takes an `href` and the bar is a list of links, with the
+   * current one marked `aria-current="page"`. It has no tab roles and no roving focus, and it
+   * scrolls sideways rather than collapsing into a select.
+   * @default false
+   */
+  links?: boolean;
   /**
    * Fill the available space when Tabs is placed inside a bounded flex parent,
    * letting the active TabPanel occupy the remaining height.

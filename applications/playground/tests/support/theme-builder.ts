@@ -74,9 +74,10 @@ export async function selectToken(
  * light and dark comparison. It stays open from token to token until closed.
  */
 export async function openAdvanced(page: Page): Promise<void> {
-  const trigger = page.getByRole('button', { name: 'Advanced', exact: true });
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const trigger = page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ });
+  if (!(await trigger.locator('..').evaluate((node) => node.hasAttribute('open'))))
+    await trigger.click();
+  await expect(trigger.locator('..')).toHaveJSProperty('open', true);
 }
 
 /** Open the theme menu in the app bar and choose one of its items. */

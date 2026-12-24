@@ -139,6 +139,7 @@
         <!-- COR-2426, row 25f: what the agent said when it asked, collapsed under its first words. -->
         <div class="ib-review-detail__said" data-testid="review-said">
           <Collapsible
+            lazy
             bind:open={saidOpen}
             trigger={saidOpen
               ? REVIEWS_COPY.saidHeading(saidBy)

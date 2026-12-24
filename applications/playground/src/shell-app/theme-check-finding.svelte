@@ -114,6 +114,7 @@
   <!-- The sentence above says what is wrong in plain words; the exact numbers, tokens and scope
        are a tap away for whoever wants them (owner decision, 2026-12-15). -->
   <Collapsible
+    lazy
     class="finding__notes"
     labelClass="finding__notes-label"
     variant="flat"

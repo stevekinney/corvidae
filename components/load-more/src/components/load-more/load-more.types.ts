@@ -2,6 +2,12 @@
 export type LoadMoreVariant = 'centered' | 'footer';
 
 export type LoadMoreProps = {
+  /**
+   * The next page's address. The button becomes a link to it, so a page without script can still
+   * reach it. A plain click then loads in place through `onLoadMore`; without `onLoadMore`, and on a
+   * modified or middle click, the browser follows the link.
+   */
+  href?: string;
   /** Called when the next page should be loaded. Caller flips `loading` and `hasMore`. */
   onLoadMore?: () => void | Promise<void>;
   /** Whether more items are available. Bindable. */

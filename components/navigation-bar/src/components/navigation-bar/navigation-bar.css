@@ -60,6 +60,11 @@
     border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
+  /* `divided={false}`: the bar's surface sets it apart from the page, with no line. */
+  .cinder-navigation-bar[data-cinder-divided='false'] {
+    border-block: none;
+  }
+
   /* ----------------------------------------
  * Sections
  * ---------------------------------------- */
@@ -112,37 +117,7 @@
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
 
-    /*
-     * Room for the focus ring INSIDE the scroll box. Setting overflow-x forces the
-     * block axis to compute as `auto` too — CSS does not allow one axis to scroll
-     * while the other stays visible — so this container now clips vertically as well.
-     * `.cinder-navigation-item:focus-visible` paints its ring as a box-shadow outside
-     * the tab (--cinder-ring-offset + --cinder-ring-width), and the forced-colors
-     * fallback reaches further still at outline-offset 3px, so both would be cut off.
-     *
-     * Pad the block axis by enough to clear the larger of the two, then pull the
-     * padding straight back out with a matching negative margin so the bar's own
-     * height is unchanged. The canceled padding overlaps outlet content, so the
-     * row itself cannot own pointer events there; only real tab children can.
-     *
-     * Derived from the ring recipe itself rather than from a spacing token that merely
-     * happened to be big enough: `max()` picks whichever of the two focus treatments
-     * reaches further, so retuning `--cinder-ring-offset` or `--cinder-ring-width`
-     * keeps this correct, and a change to the spacing scale can no longer silently
-     * shrink the clearance below what the ring needs.
-     */
-    --_cinder-navigation-bar-tab-ring-room: calc(
-      var(--cinder-ring-width) + max(var(--cinder-ring-offset), 3px)
-    );
-
-    padding-block: var(--_cinder-navigation-bar-tab-ring-room);
     padding-inline: var(--cinder-space-1);
-    margin-block: calc(-1 * var(--_cinder-navigation-bar-tab-ring-room));
-    pointer-events: none;
-  }
-
-  .cinder-navigation-bar[data-cinder-placement='bottom'] .cinder-navigation-bar__items > * {
-    pointer-events: auto;
   }
 
   /* A bottom bar's tabs run to the bottom of the screen, where the outside ring has nowhere to go:

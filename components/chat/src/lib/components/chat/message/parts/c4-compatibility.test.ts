@@ -135,8 +135,8 @@ describe('C4 compatibility — plain conversationalist transcript', () => {
     const { container } = render(ChatMessagePartsRenderer, {
       props: { parts: [reasoningPart], reasoningExpanded: true },
     });
-    const button = container.querySelector('button');
-    expect(button?.getAttribute('aria-expanded')).toBe('true');
+    const summary = container.querySelector('summary');
+    expect(summary?.closest('details')?.open).toBe(true);
     // Content is accessible when expanded
     expect(container.textContent).toContain('Extended thinking content here.');
   });

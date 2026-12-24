@@ -1,0 +1,29 @@
+{
+  "issue": "COR-2272",
+  "branch": "steve/cor-2272-linux-image",
+  "checkedAt": "27594ce72fdb92102535f9f337fdf6f9cc69a28b",
+  "briefVersion": "80f67c983e89",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "docker build -f applications/interborough/Dockerfile -t interborough:hosting-probe . exit 0 (linux/amd64); git grep -n '^FROM' exit 0: oven/bun:1.4.4-slim pinned by digest, later stages FROM base"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Live probe on a Sprite: GET /host/status 200, mode remote, Neon with sslmode=require (a connection without TLS is refused), private R2 with S3 keys. --network host and -e NAME replace -p and --env-file: the host binds 127.0.0.1 only"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Definition saved in container A, read back with the same hash from replacement B; markers unchanged; concurrent starts keep one workspace; remote-host.slow and remote-persistence-conformance.slow exit 0, 11 pass, against a local PostgreSQL 18 and the in-process S3 double"
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "The worker may not write to Linear: the coordinator posts the probe's path, exit code and revision from the pull request body"
+    }
+  ]
+}

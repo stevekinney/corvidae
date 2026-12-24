@@ -31,6 +31,7 @@
     onValueChangeRequest,
     onValueChange,
     orientation = 'horizontal',
+    links = false,
     collapseOnOverflow = true,
     collapseBelow = false,
     collapseLabel = 'Tab',
@@ -48,7 +49,7 @@
   const effectiveActivateOnFocus = $derived(activateOnFocus ?? orientation === 'horizontal');
 
   type RegistryEntry = {
-    button: HTMLButtonElement | undefined;
+    button: HTMLElement | undefined;
     disabled: boolean;
     /** Plain-text name in the narrow form's select; `undefined` until the tab is on the page. */
     label: string | undefined;
@@ -118,7 +119,9 @@
   }
 
   const collapsed = $derived(
-    orientation === 'horizontal' && (viewport.current || (collapseOnOverflow && overflowing)),
+    !links &&
+      orientation === 'horizontal' &&
+      (viewport.current || (collapseOnOverflow && overflowing)),
   );
 
   $effect(() => {
@@ -126,7 +129,7 @@
     void version;
     const stillOverflowing = overflowing;
     const root = rootElement;
-    if (!collapseOnOverflow || orientation !== 'horizontal' || root === undefined) {
+    if (links || !collapseOnOverflow || orientation !== 'horizontal' || root === undefined) {
       if (stillOverflowing) overflowing = false;
       return;
     }
@@ -281,6 +284,9 @@
     const entries = [...buttons.values()];
     const order = [...buttons.keys()];
 
+    // A modified press is the browser's, to open the tab's link elsewhere.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
     if (event.key === 'Enter' || event.key === ' ') {
       // Manual activation: activate the focused tab if it is enabled.
       const focused = resolveFocusedIndex(readActiveElement(event));
@@ -347,6 +353,9 @@
     get collapsed() {
       return collapsed;
     },
+    get links() {
+      return links;
+    },
     get activateOnFocus() {
       return effectiveActivateOnFocus;
     },
@@ -354,6 +363,17 @@
       return baseId;
     },
     select(next) {
+      commitValue(
+        next,
+        onValueChangeRequest,
+        (nextValue) => {
+          value = nextValue;
+        },
+        onValueChange,
+      );
+    },
+    reveal(next) {
+      if (buttons.get(next)?.disabled === true) return;
       commitValue(
         next,
         onValueChangeRequest,

@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3464",
+  "branch": "steve/cinder-content-in-server-html",
+  "checkedAt": "b979cd86e9f0ebe836797000f8cd0ecbcef4477d",
+  "briefVersion": "ba3c3fd3d554",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "tabs.hydration.integration.test.ts (2 of 13 passed before the change: the lazy and disabled guards); tabs 128 pass"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-tabs.playwright.ts passes on a Sprite, both JavaScript modes"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "lazy prop; every TabPanel and Tabs.Panel caller outside tabs test fixtures passes it"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "tabs.hydration.integration.test.ts: links list, no tab roles, aria-current, dev warning"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "tabs.hydration.integration.test.ts: plain click prevented and selects, modified click left alone"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "tabs.hydration.integration.test.ts (beforematch) and tabs-reveal.playwright.ts (a real Chromium fragment reveal); find-in-page cannot be driven by automation"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "accepted by the coordinator: the disabled-tab decision forces aria-disabled; edited assertions listed in the pull request"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "the new specs pass on a Sprite, both JavaScript modes (85 of 85 with the touched existing specs) and failed on the merge base 760de284fe for behavior (30 or more of 40 cases before a Sprite restart cut that run)"
+    }
+  ]
+}

@@ -32,8 +32,10 @@ export type ChartAxisConfiguration = {
   maximum?: number;
 };
 
+/** How a series line is stroked. */
 export type ChartLineStyle = 'solid' | 'dashed' | 'dotted';
 
+/** A labeled straight line across the plot at one axis value, such as a target or a deadline. */
 export type ChartReferenceLine = {
   /** The drawn axis the value belongs to, so on horizontal bars the value axis is `x`. */
   axis: 'x' | 'y';
@@ -42,16 +44,23 @@ export type ChartReferenceLine = {
    * axis, or a category on a category axis.
    */
   value: ChartXValue;
+  /** Names the line in the plot and in the data table. */
   label: string;
+  /** How the line is stroked. */
   lineStyle: 'solid' | 'dashed';
 };
 
+/** A label on one point of a series. */
 export type ChartMarker = {
+  /** The `id` of the series the point belongs to. */
   seriesId: string;
+  /** The point's x value. A marker is not drawn when the series has no value there. */
   x: ChartXValue;
+  /** Names the point in the plot and in the data table. */
   label: string;
 };
 
+/** How the plot is explored: one point at a time, or every series at one x value. */
 export type ChartInteractionMode = 'point' | 'scrub';
 
 export type ChartScrubEntry = {
@@ -62,8 +71,11 @@ export type ChartScrubEntry = {
   color: string;
 };
 
+/** What `scrub` mode reads at the current x value. */
 export type ChartScrubReadout = {
+  /** The formatted x value. */
   xLabel: string;
+  /** One entry for each visible series. */
   entries: ChartScrubEntry[];
 };
 
@@ -247,7 +259,9 @@ export type ChartJsonValue = string | number | null;
 export type ChartAxisSchemaConfiguration = {
   label?: string;
   tickCount?: number;
+  /** Lower limit of a numeric axis, used exactly. Data below it is clipped to the plot. */
   minimum?: number;
+  /** Upper limit of a numeric axis, used exactly. Data above it is clipped to the plot. */
   maximum?: number;
 };
 
@@ -275,18 +289,31 @@ export type ChartSchemaPoint = {
   y?: number | null;
 };
 
-/** @schemaObject */
+/**
+ * A `ChartReferenceLine` whose value is JSON, so a date is an ISO 8601 string.
+ * @schemaObject
+ */
 export type ChartReferenceLineSchema = {
+  /** The drawn axis the value belongs to. */
   axis: 'x' | 'y';
+  /** Where the line sits on that axis. */
   value: ChartJsonXValue;
+  /** Names the line in the plot and in the data table. */
   label: string;
+  /** How the line is stroked. */
   lineStyle: 'solid' | 'dashed';
 };
 
-/** @schemaObject */
+/**
+ * A `ChartMarker` whose x value is JSON, so a date is an ISO 8601 string.
+ * @schemaObject
+ */
 export type ChartMarkerSchema = {
+  /** The `id` of the series the point belongs to. */
   seriesId: string;
+  /** The point's x value. */
   x: ChartJsonXValue;
+  /** Names the point in the plot and in the data table. */
   label: string;
 };
 
@@ -297,6 +324,7 @@ export type ChartCartesianSchemaSeries = {
   /** @schemaObject */
   data: ChartSchemaPoint[];
   color?: string;
+  /** Stroke style of the series line. */
   lineStyle?: ChartLineStyle;
 };
 

@@ -414,12 +414,13 @@ describe('SchemaView', () => {
   });
 
   test('links the raw schema document, named JSON schema, to its disclosure', async () => {
-    const { container, getByRole } = render(SchemaView, { schema: refundSchema });
-    const toggle = getByRole('button', { name: 'JSON schema' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    const { container } = render(SchemaView, { schema: refundSchema });
+    const toggle = container.querySelector('summary')!;
+    expect(toggle.textContent?.trim()).toBe('JSON schema');
+    expect(toggle.closest('details')?.open).toBe(false);
     expect(container.querySelector('.cinder-json-viewer')).toBeNull();
     await fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.closest('details')?.open).toBe(true);
     const panelId = toggle.getAttribute('aria-controls');
     expect(panelId).not.toBeNull();
     const viewer = container
@@ -440,11 +441,11 @@ describe('SchemaView', () => {
 
   test('the raw schema keeps the file order although the rows put required fields first', async () => {
     const before = Object.keys(workflowSchema.properties);
-    const { container, getByRole } = render(SchemaView, { schema: workflowSchema });
+    const { container } = render(SchemaView, { schema: workflowSchema });
     // Reading the schema for the grid never reorders the document the viewer shows.
     expect(Object.keys(workflowSchema.properties)).toEqual(before);
     expect(before.indexOf('title')).toBeLessThan(before.indexOf('steps'));
-    await fireEvent.click(getByRole('button', { name: 'JSON schema' }));
+    await fireEvent.click(container.querySelector('summary')!);
     const keys = Array.from(container.querySelectorAll('.cinder-json-viewer__key')).map(
       (key) => key.textContent,
     );
@@ -464,13 +465,13 @@ describe('SchemaView', () => {
   });
 
   test('a schema with no fields is one line in a bordered box, with the raw document still offered', () => {
-    const { container, getByText, getByRole, queryByRole } = render(SchemaView, { schema: {} });
+    const { container, getByText, queryByRole } = render(SchemaView, { schema: {} });
     expect(
       getByText('This schema takes no fields, so there is nothing to fill in.').className,
     ).toBe('cinder-schema-view__empty');
     expect(queryByRole('table')).toBeNull();
     expect(container.querySelector('[role="row"]')).toBeNull();
-    expect(getByRole('button', { name: 'JSON schema' })).not.toBeNull();
+    expect(container.querySelector('summary')?.textContent?.trim()).toBe('JSON schema');
   });
 
   test('a custom empty label replaces the default', () => {

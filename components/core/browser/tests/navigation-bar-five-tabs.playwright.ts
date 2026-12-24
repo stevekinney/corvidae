@@ -48,3 +48,40 @@ test('bottom tabs set side by side draw no stacked-row divider', async ({ page }
 
   expect(drawn).toEqual(Array.from({ length: 5 }, () => 'none'));
 });
+
+test('a page that ends in a bottom bar is no taller than its screen (COR-3572)', async ({
+  page,
+}) => {
+  await page.goto(fixtureRoute('navigation-bar'), { waitUntil: 'load' });
+  const screen = page.locator('[data-testid="navigation-bar-page-end"]');
+  await expect(screen.locator('.cinder-navigation-item')).toHaveCount(5);
+
+  const heights = await screen.evaluate((element) => [element.scrollHeight, element.clientHeight]);
+  expect(heights[0]).toBe(heights[1]);
+});
+
+test('divided={false} draws no line on the bar', async ({ page }) => {
+  await page.goto(fixtureRoute('navigation-bar'), { waitUntil: 'load' });
+  const bar = (testId: string) =>
+    page.locator(`[data-testid="${testId}"] .cinder-navigation-bar[data-cinder-placement]`);
+
+  await expect(bar('navigation-bar-page-end')).toHaveCSS('border-top-width', '0px');
+  await expect(bar('navigation-bar-five-tabs')).toHaveCSS('border-top-width', '1px');
+});
+
+test('a focused bottom tab keeps its whole ring inside itself', async ({ page }) => {
+  await page.goto(fixtureRoute('navigation-bar'), { waitUntil: 'load' });
+  const tab = page
+    .locator('[data-testid="navigation-bar-page-end"] .cinder-navigation-item')
+    .first();
+  await tab.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+
+  await expect(tab).toBeFocused();
+  await expect(tab).toHaveCSS('box-shadow', /inset$/);
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(
+    await tab.evaluate((element) => parseFloat(getComputedStyle(element).outlineOffset)),
+  ).toBeLessThan(0);
+});

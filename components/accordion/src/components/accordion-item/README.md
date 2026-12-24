@@ -20,9 +20,10 @@ Use the optional `meta` snippet for status and count badges beside the required 
 | `disabled` | `boolean` | no | `false` | When true, the item cannot be toggled. |
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | — | Heading level for the trigger. Inherits the enclosing Accordion's level when omitted. |
 | `id` | `string` | yes | — | Unique identifier matched against Accordion's expandedIds. |
+| `lazy` | `boolean` | no | `false` | Mounts the panel content only while the item is expanded. |
 | `style` | `string` | no | — | Inline style string applied to the `.cinder-accordion-item` root. |
 | `title` | `string` | yes | — | Visible header label for the item. |
-| `children` | `(opaque)` | yes | — | Panel content rendered when the item is expanded. Not expressible in JSON Schema; see the component types for the signature. |
+| `children` | `(opaque)` | yes | — | Panel content, hidden while the item is collapsed. Not expressible in JSON Schema; see the component types for the signature. |
 | `meta` | `(opaque)` | no | — | Optional non-interactive content rendered after the title in the trigger. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

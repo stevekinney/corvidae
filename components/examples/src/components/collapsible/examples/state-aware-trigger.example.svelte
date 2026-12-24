@@ -8,7 +8,7 @@
   import { Collapsible } from '@lostgradient/cinder';
 </script>
 
-<Collapsible open>
+<Collapsible lazy open>
   {#snippet trigger({ open })}
     {open ? 'Hide advanced options' : 'Show advanced options'}
   {/snippet}
