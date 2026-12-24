@@ -56,6 +56,12 @@ export interface StripeStandIn extends StripeStandInActions {
   readonly requests: readonly StandInRequest[];
   /** Drops the saved responses, as Stripe does a day after a request. */
   forgetIdempotencyKeys(): void;
+  /**
+   * Answers 500 to the next `POST`, and saves that answer against its idempotency key as Stripe
+   * does, so the same key is answered 500 again. With `afterTheWork`, the request is carried out
+   * first, as it can be when Stripe fails.
+   */
+  failNextPost(options?: { afterTheWork?: boolean }): void;
 }
 
 /** Options of `createStripeStandIn`. */
@@ -486,13 +492,23 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   const answer = (status: number, body: string) =>
     new Response(body, {
       status,
-      headers: { 'content-type': 'application/json', 'request-id': `req_${requests.length}` },
+      headers: {
+        'content-type': 'application/json',
+        'request-id': `req_${requests.length}`,
+        // Its own saved failure would only be sent back to the SDK again.
+        ...(status === 500 ? { 'stripe-should-retry': 'false' } : {}),
+      },
     });
+
+  let failure: { afterTheWork: boolean } | undefined;
 
   return {
     ...account.actions,
     requests,
     forgetIdempotencyKeys: () => saved.clear(),
+    failNextPost({ afterTheWork = false } = {}) {
+      failure = { afterTheWork };
+    },
     async fetch(input, init) {
       const request = new Request(input, init);
       const url = new URL(request.url);
@@ -514,9 +530,20 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
           }
           return answer(earlier.status, earlier.body);
         }
-        const result = JSON.stringify(route(request.method, url, body));
-        if (key !== null) saved.set(key, { request: fingerprint, status: 200, body: result });
-        return answer(200, result);
+        let status = 200;
+        let result: string;
+        const failing = request.method === 'POST' ? failure : undefined;
+        if (failing !== undefined) {
+          failure = undefined;
+          if (failing.afterTheWork) route(request.method, url, body);
+          status = 500;
+          const error = { type: 'api_error', message: 'Stripe failed to answer.' };
+          result = JSON.stringify({ error });
+        } else {
+          result = JSON.stringify(route(request.method, url, body));
+        }
+        if (key !== null) saved.set(key, { request: fingerprint, status, body: result });
+        return answer(status, result);
       } catch (error) {
         if (!(error instanceof StripeFailure)) throw error;
         const { message, code, type } = error;

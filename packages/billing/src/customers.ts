@@ -94,9 +94,16 @@ export function createCustomers(context: BillingContext) {
     return oldest?.id;
   }
 
-  /** Asks Stripe for the customer a saved request describes. */
-  async function create(accountId: string, saved: CustomerRequest): Promise<string> {
-    const { email, idempotencyKey } = saved;
+  /**
+   * Asks Stripe for the customer a saved request describes. `given` is the address this call
+   * came with, for a request that has to replace it.
+   */
+  async function create(
+    accountId: string,
+    saved: CustomerRequest,
+    given: string | null,
+  ): Promise<string> {
+    const { email, idempotencyKey, startedAt } = saved;
     try {
       const customer = await stripe.customers.create(
         {
@@ -107,13 +114,21 @@ export function createCustomers(context: BillingContext) {
       );
       return customer.id;
     } catch (error) {
+      const status = error instanceof Stripe.errors.StripeError ? error.statusCode : undefined;
       // Refused as written, so it would be refused again: the next call starts over.
-      if (error instanceof Stripe.errors.StripeError && error.statusCode === 400) {
+      if (status === 400) {
         await store.update(accountId, (record) =>
           record.customerRequest?.idempotencyKey === idempotencyKey
             ? { record: { ...record, customerRequest: null }, result: undefined }
             : { result: undefined },
         );
+      }
+      // Stripe saves a 500 against its key and sends it again, so the key is spent. It may have
+      // made the customer first, so only a list that has none makes way for a new key.
+      if (status !== undefined && status >= 500) {
+        const found = await listed(accountId, startedAt);
+        if (found !== undefined) return found;
+        await request(accountId, given, idempotencyKey);
       }
       throw error;
     }
@@ -135,7 +150,7 @@ export function createCustomers(context: BillingContext) {
       pending = await request(accountId, email, idempotencyKey);
       if ('customer' in pending) return pending.customer;
     }
-    return keep(accountId, await create(accountId, pending.request));
+    return keep(accountId, await create(accountId, pending.request, email));
   }
 
   /** The account a customer was made for, deleted or not, or `null` for one billing did not make. */

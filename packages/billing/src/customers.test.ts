@@ -135,21 +135,86 @@ test('stopped 23 hours ago or more: records the oldest customer Stripe lists for
   expect(requests.every((request) => request.startsWith('GET '))).toBe(true);
 });
 
+/** The saved request's key and time, or `undefined` once there is none. */
+async function savedRequest(shop: Shop) {
+  const { customerRequest } = await shop.record('ada');
+  return customerRequest ?? undefined;
+}
+
 test('that list has no match: makes a customer with a new idempotency key', async () => {
   const shop = await createShop();
   const { made, fetch } = creations(shop.standIn);
-  const unreachable: Fetch = async (input, init) => {
+  const refused: Fetch = async (input, init) => {
     const request = new Request(input, init);
     made.push({ key: request.headers.get('idempotency-key'), body: await request.text() });
-    return stripeFailure(500);
+    return stripeFailure(429);
   };
-  await failureOf(shop.connect({ fetch: unreachable }).customers.ensureCustomer({ id: 'ada' }));
+  await failureOf(shop.connect({ fetch: refused }).customers.ensureCustomer({ id: 'ada' }));
   expect(await customersIn(shop)).toEqual([]);
   shop.clock.advance(23 * HOUR);
   const id = await shop.connect({ fetch }).customers.ensureCustomer({ id: 'ada' });
   expect(made).toHaveLength(2);
   expect(made[1]!.key).not.toBe(made[0]!.key);
   expect(await customersIn(shop)).toEqual([id]);
+});
+
+test('Stripe answered 500 and made no customer: a new key, so the next call works', async () => {
+  const shop = await createShop();
+  const { made, fetch } = creations(shop.standIn);
+  const { customers } = shop.connect({ fetch });
+  shop.standIn.failNextPost();
+  const failed = await failureOf(customers.ensureCustomer({ id: 'ada', email: 'ada@example.com' }));
+  expect(failed).toMatchObject({ statusCode: 500 });
+  const saved = await savedRequest(shop);
+  expect(saved).toMatchObject({ email: 'ada@example.com', startedAt: START });
+  expect(saved!.idempotencyKey).not.toBe(made[0]!.key!);
+  shop.clock.advance(HOUR);
+  const id = await customers.ensureCustomer({ id: 'ada' });
+  expect(made.at(-1)!.key).toBe(saved!.idempotencyKey);
+  expect(await customersIn(shop)).toEqual([id]);
+  expect(await savedRequest(shop)).toBeUndefined();
+});
+
+test('Stripe answered 500 after making the customer: records the one it lists', async () => {
+  const shop = await createShop();
+  shop.standIn.failNextPost({ afterTheWork: true });
+  const id = await shop.customers.ensureCustomer({ id: 'ada' });
+  expect(await customersIn(shop)).toEqual([id]);
+  expect(await shop.record('ada')).toMatchObject({
+    customers: [{ id, deleted: false }],
+    customerRequest: null,
+  });
+});
+
+/** A network where making a customer gets `answer`, and everything else reaches Stripe. */
+function failingCreation(shop: Shop, answer: () => Response, list?: () => Response) {
+  const keys: (string | null)[] = [];
+  const fetch: Fetch = async (input, init) => {
+    const request = new Request(input, init);
+    if (new URL(request.url).pathname !== '/v1/customers') return shop.standIn.fetch(request);
+    if (request.method !== 'POST') return list ? list() : shop.standIn.fetch(request);
+    keys.push(request.headers.get('idempotency-key'));
+    return answer();
+  };
+  return { fetch, keys };
+}
+
+test('Stripe answered 500 and the list fails too: keeps the saved key', async () => {
+  const shop = await createShop();
+  const fail = () => stripeFailure(500);
+  const { fetch, keys } = failingCreation(shop, fail, fail);
+  await failureOf(shop.connect({ fetch }).customers.ensureCustomer({ id: 'ada' }));
+  expect(await savedRequest(shop)).toMatchObject({ idempotencyKey: keys[0], startedAt: START });
+});
+
+test('no answer from Stripe: keeps the same key', async () => {
+  const shop = await createShop();
+  const { fetch, keys } = failingCreation(shop, () => {
+    throw new TypeError('The network is down');
+  });
+  await failureOf(shop.connect({ fetch }).customers.ensureCustomer({ id: 'ada' }));
+  expect(new Set(keys).size).toBe(1);
+  expect(await savedRequest(shop)).toMatchObject({ idempotencyKey: keys[0], startedAt: START });
 });
 
 test('Stripe refused the request with a 400: a corrected address works next time', async () => {
@@ -161,17 +226,19 @@ test('Stripe refused the request with a 400: a corrected address works next time
   expect(await shop.stripe.customers.retrieve(id)).toMatchObject({ email: 'ada@example.com' });
 });
 
-for (const status of [401, 403, 429, 500]) {
+for (const status of [401, 403, 429]) {
   test(`any other failure, here a ${status}: keeps the saved request`, async () => {
     const shop = await createShop();
-    const { fetch } = watched(shop.standIn, () => stripeFailure(status));
+    const { fetch, keys } = failingCreation(shop, () => stripeFailure(status));
     const caller = shop.connect({ fetch });
     const refused = await failureOf(
       caller.customers.ensureCustomer({ id: 'ada', email: 'ada@example.com' }),
     );
     expect(refused).toMatchObject({ statusCode: status });
-    expect(await shop.record('ada')).toMatchObject({
-      customerRequest: { email: 'ada@example.com', startedAt: START },
+    expect(await savedRequest(shop)).toEqual({
+      idempotencyKey: keys[0]!,
+      email: 'ada@example.com',
+      startedAt: START,
     });
   });
 }

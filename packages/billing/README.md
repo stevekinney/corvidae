@@ -177,7 +177,7 @@ A call also rejects with `invalid-input` for an account id that is empty, longer
 
 `createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations, customers, Checkout Sessions, subscriptions, invoices, charges, disputes, idempotency keys and Stripe's errors for them. It refuses any other path or parameter, and a value it can tell is wrong. It does not know Stripe's tax codes, so it accepts any string as one.
 
-It also does what only a buyer, a bank or Stripe can: `completeSession`, `settlePayment`, `renewSubscription`, `failSubscription`, `endSubscription`, `setSubscriptionStatus`, `switchSubscription`, `refund`, `openDispute`, `settleDispute`, `deleteCustomer` and `setMetadata`. Give it the same `now` as `createBilling` to control both clocks.
+It also does what only a buyer, a bank or Stripe can: `completeSession`, `settlePayment`, `renewSubscription`, `failSubscription`, `endSubscription`, `setSubscriptionStatus`, `switchSubscription`, `refund`, `openDispute`, `settleDispute`, `deleteCustomer` and `setMetadata`. `failNextPost` makes it answer 500 to the next `POST`, and replay that for the request's idempotency key. Give it the same `now` as `createBilling` to control both clocks.
 
 ```typescript
 import { createStripeStandIn } from '@lostgradient/billing/testing';
