@@ -60,6 +60,9 @@ const sameRecord = (one: HostRecord, other: HostRecord) =>
 export const sameClaims = (one: HostRecord, other: HostRecord) =>
   JSON.stringify(one.renewals ?? {}) === JSON.stringify(other.renewals ?? {});
 
+/** What to make of an account's claim: a new one, none, or no write. */
+type Revision = RenewalClaim | undefined | 'leave';
+
 export function createRenewalClaims(store: CredentialStore, key: string, now: () => number) {
   const holder = randomToken(16);
   let last: Promise<unknown> = Promise.resolve();
@@ -171,7 +174,7 @@ export function createRenewalClaims(store: CredentialStore, key: string, now: ()
    */
   function revise(
     clientId: string,
-    decide: (claim: RenewalClaim | undefined) => RenewalClaim | undefined | 'leave',
+    decide: (claim: RenewalClaim | undefined) => Revision | Promise<Revision>,
   ): Promise<void> {
     return inTurn(async () => {
       let refused: ClaimsView | undefined;
@@ -182,7 +185,7 @@ export function createRenewalClaims(store: CredentialStore, key: string, now: ()
           return;
         if (refused !== undefined)
           unmoved = sameRecord(seen.record, refused.record) ? unmoved + 1 : 0;
-        const next = decide(claimOf(seen.record, clientId));
+        const next = await decide(claimOf(seen.record, clientId));
         if (next === 'leave') return;
         try {
           const written = await write(seen, clientId, next);
@@ -213,9 +216,16 @@ export function createRenewalClaims(store: CredentialStore, key: string, now: ()
     });
   }
 
-  /** Removes the account's claim, whoever's it is: its sign-in is over. */
-  function drop(clientId: string): Promise<void> {
-    return revise(clientId, (claim) => (claim === undefined ? 'leave' : undefined));
+  /**
+   * Removes the account's claim, whoever's it is, once its sign-in is over. `over` reads the saved
+   * sign-in **after** the claims were read: the account may have signed in again since the caller
+   * cleared it. A claim made on a newer sign-in after that read moves the host record, so the
+   * removal is refused and `over` asked again.
+   */
+  function drop(clientId: string, over: () => Promise<boolean>): Promise<void> {
+    return revise(clientId, async (claim) =>
+      claim !== undefined && (await over()) ? undefined : 'leave',
+    );
   }
 
   return { view, inForce, inTheWay, take, settle, drop, inTurn, withoutLapsed };

@@ -15,7 +15,7 @@ import { createMemoryCredentialStore } from './testing.ts';
 const minute = 60_000;
 
 /** Where a renewing process is stopped. `request`: the issuer has not taken it yet. */
-type Stop = 'claiming' | 'claim' | 'request' | 'answer' | 'save';
+type Stop = 'claiming' | 'claim' | 'request' | 'answer' | 'save' | 'cleared' | 'claimRead';
 type WriteFault = 'fails' | 'lands';
 
 interface Barrier {
@@ -51,12 +51,13 @@ async function createWorld() {
     }
     const store: CredentialStore = {
       ...inner,
-      read(key) {
+      async read(key) {
         if (key === state.clientId && (faults.readsLeft -= 1) < 0)
-          return Promise.reject(new Error('the store is unavailable'));
+          throw new Error('the store is unavailable');
+        if (key === hostRecordKey) await pass('claimRead');
         if (key !== hostRecordKey || faults.claimReads === 0) return inner.read(key);
         faults.claimReads -= 1;
-        return Promise.reject(new Error('the store is unavailable'));
+        throw new Error('the store is unavailable');
       },
       async write(key, value, expectedRevision) {
         const account = key === state.clientId;
@@ -66,6 +67,8 @@ async function createWorld() {
         const fault = account ? faults.saves.shift() : claim ? faults.claims.shift() : undefined;
         if (fault === 'fails') throw new Error('the store is unavailable');
         const written = await inner.write(key, value, expectedRevision);
+        if (account && written.ok && (value as CredentialRecord).tokens === null)
+          await pass('cleared');
         if (fault === 'lands') throw new Error('the answer was lost');
         if (claim) {
           faults.afterClaim?.();
@@ -150,6 +153,13 @@ async function createWorld() {
   /** Due for renewal, with the access token still good. */
   clock.time += 56 * minute;
 
+  /** The same account signs in again, as after a sign-out or a lost sign-in. */
+  async function signInAgain() {
+    const { signIn } = createProcess();
+    const { authorizationUrl } = await signIn.begin({ redirectPort, clientId: state.clientId });
+    await signIn.complete(issuer.authorize(authorizationUrl));
+  }
+
   /** Both processes end with the saved sign-in, which the issuer still answers, and no resend. */
   async function expectBothSignedIn() {
     const { accessToken } = await first.token();
@@ -176,6 +186,7 @@ async function createWorld() {
     refreshesSent,
     expectBothSignedIn,
     createProcess,
+    signInAgain,
   };
 }
 
@@ -347,6 +358,78 @@ describe('a claim made while holding an unsaved renewal', () => {
 
     expect(await world.second.access()).not.toBe(world.original.accessToken);
     expect(await world.savedTokens()).not.toBeNull();
+  });
+});
+
+describe('a claim of a newer sign-in', () => {
+  type World = Awaited<ReturnType<typeof createWorld>>;
+
+  /**
+   * The account signs in again and a process is renewing that sign-in. `resume` lets the stalled
+   * operation finish; no other process may then send the token in transit.
+   */
+  async function outlasts(world: World, resume: () => Promise<unknown>) {
+    await world.signInAgain();
+    world.clock.time += 56 * minute;
+    const renewing = world.createProcess();
+    const barrier = renewing.stopAt('answer');
+    const renewed = renewing.token();
+    await barrier.reached.promise;
+    const sent = world.refreshesSent().length;
+
+    await resume();
+
+    const other = world.createProcess();
+    expect(await other.access()).toBe(await world.savedAccess());
+    expect(world.refreshesSent()).toHaveLength(sent);
+    barrier.released.resolve();
+    const { accessToken } = await renewed;
+    expect(await other.access()).toBe(accessToken);
+  }
+
+  test.each<Stop>(['cleared', 'claiming'])(
+    'is left by a sign-out that stalled at "%s"',
+    async (stop) => {
+      const world = await createWorld();
+      // A renewal leaves a claim for the sign-out to remove.
+      await world.first.token();
+      const barrier = world.second.stopAt(stop);
+      const leaving = world.second.signIn.signOut(world.state.clientId);
+      await barrier.reached.promise;
+
+      await outlasts(world, async () => {
+        barrier.released.resolve();
+        await leaving;
+      });
+    },
+  );
+
+  test('is left by a sign-out that found the account already signed out', async () => {
+    const world = await createWorld();
+    await world.first.signIn.signOut(world.state.clientId);
+    const barrier = world.second.stopAt('claimRead');
+    const leaving = world.second.signIn.signOut(world.state.clientId);
+    await barrier.reached.promise;
+
+    await outlasts(world, async () => {
+      barrier.released.resolve();
+      await leaving;
+    });
+  });
+
+  test('is left by a process that stalled after ending a lost sign-in', async () => {
+    const world = await createWorld();
+    world.first.faults.saves = ['fails'];
+    await world.first.token();
+    world.clock.time = world.original.expiresAt;
+    const barrier = world.second.stopAt('cleared');
+    const ended = rejection(world.second.signIn.getAccessToken(world.state.clientId));
+    await barrier.reached.promise;
+
+    await outlasts(world, async () => {
+      barrier.released.resolve();
+      expect(await ended).toMatchObject({ code: 'sign_in_again' });
+    });
   });
 });
 

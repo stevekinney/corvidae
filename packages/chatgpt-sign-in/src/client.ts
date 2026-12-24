@@ -831,6 +831,18 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     return moved;
   }
 
+  /** Removes the claim of a sign-in that is over, and leaves one the account has since begun. */
+  function dropClaim(clientId: string): Promise<void> {
+    return claims.drop(clientId, async () => {
+      try {
+        const stored = await readStored(clientId);
+        return stored === undefined || stored.record?.tokens === null;
+      } catch {
+        return false;
+      }
+    });
+  }
+
   async function clearTokens(clientId: string, snapshot: Snapshot): Promise<boolean> {
     const written = await store.write(
       clientId,
@@ -898,7 +910,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
             snapshot = undefined;
             continue;
           }
-          await claims.drop(clientId);
+          await dropClaim(clientId);
           throw signInAgain();
         }
         const based = snapshot.revision;
@@ -1289,14 +1301,14 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
           revocation = combine(revocation, await revoke(clientId, refreshToken));
         if (await clearTokens(clientId, current)) {
           unsaved.delete(clientId);
-          await claims.drop(clientId);
+          await dropClaim(clientId);
           return { revocation: revocation ?? 'already_invalid', clearedLocally: true };
         }
         current = await readSnapshot(clientId);
       }
       if (current === undefined || current.record.tokens === null) {
         unsaved.delete(clientId);
-        await claims.drop(clientId);
+        await dropClaim(clientId);
         return { revocation: revocation ?? 'already_invalid', clearedLocally: true };
       }
       return { revocation: 'not_confirmed', clearedLocally: false };
