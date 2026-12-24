@@ -5830,7 +5830,7 @@
     "packages/operative-gemini": {
       "name": "@lostgradient/operative-gemini",
       "dependencies": {
-        "@google/genai": "catalog:",
+        "@google/genai": "2.22.0",
         "@lostgradient/cryptography": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/lifecycle": "workspace:*",
