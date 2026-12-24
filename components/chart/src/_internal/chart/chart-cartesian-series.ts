@@ -1,4 +1,5 @@
 import type { ChartAxisConfiguration, ChartCartesianSeries } from '../../components/chart.types.ts';
+import { hasAxisRange, isInsidePlot } from './chart-axis-range.ts';
 import {
   createStackedRenderSelection,
   type NormalizedCartesianSeries,
@@ -32,15 +33,7 @@ type CartesianRenderingOptions = {
 };
 
 export function renderCartesianSeries(options: CartesianRenderingOptions) {
-  const {
-    normalizedSeries,
-    sortedXValues,
-    hiddenSeriesIds,
-    stackedArea,
-    scaleX,
-    yScale,
-    geometry,
-  } = options;
+  const { normalizedSeries, sortedXValues, hiddenSeriesIds, stackedArea, geometry } = options;
   // String domains retain insertion order; numeric and date domains are sorted.
   const orderByKey = new Map(sortedXValues.map((value, index) => [value.key, index]));
   const stackedOffsetsByKey = new Map(sortedXValues.map((value) => [value.key, 0]));
@@ -52,6 +45,7 @@ export function renderCartesianSeries(options: CartesianRenderingOptions) {
   );
   const targets: ChartTarget[] = [];
   const tableRows: CartesianChartModel['tableRows'] = [];
+  const seriesPoints = new Map<string, Map<string, PlacedPoint>>();
   const renderedSeries = normalizedSeries.map((item) => {
     const hidden = hiddenSeriesIds.includes(item.id);
     const points = [...item.points];
@@ -62,8 +56,7 @@ export function renderCartesianSeries(options: CartesianRenderingOptions) {
       placedPoints,
       stackedSelection,
       stackedOffsetsByKey,
-      scaleX,
-      yScale,
+      options,
     );
     const coordinates = renderPoints.map((placed) => ({
       x: placed.pixelX,
@@ -72,6 +65,7 @@ export function renderCartesianSeries(options: CartesianRenderingOptions) {
     }));
     if (!hidden) {
       appendVisibleData(item, placedPoints, targets, tableRows, options);
+      seriesPoints.set(item.id, new Map(placedPoints.map((point) => [point.x.key, point])));
       if (stackedArea) {
         for (const placed of placedPoints) {
           stackedOffsetsByKey.set(
@@ -91,7 +85,7 @@ export function renderCartesianSeries(options: CartesianRenderingOptions) {
         : createAreaPath(coordinates, stackedArea ? undefined : geometry.plotHeight),
     };
   });
-  return { renderedSeries, targets, tableRows };
+  return { renderedSeries, targets, tableRows, seriesPoints };
 }
 
 function placeCartesianPoints(
@@ -117,10 +111,10 @@ function selectRenderPoints(
   placedPoints: PlacedPoint[],
   stackedSelection: StackedRenderSelection | undefined,
   stackedOffsetsByKey: Map<string, number>,
-  scaleX: (value: NormalizedXValue) => number,
-  yScale: LinearScale,
+  options: CartesianRenderingOptions,
 ): PlacedPoint[] {
-  if (!stackedSelection) return decimatePlacedPoints(placedPoints);
+  const { scaleX, yScale } = options;
+  if (!stackedSelection) return decimatePlacedPoints(withinPlotWindow(placedPoints, options));
   const placedPointsByKey = new Map(placedPoints.map((point) => [point.x.key, point]));
   return stackedSelection.selections.map(({ sourceIndex, forceGapLayerIndices }) => {
     const x = stackedSelection.domain[sourceIndex]!;
@@ -145,6 +139,21 @@ function selectRenderPoints(
   });
 }
 
+/**
+ * With a limited x axis, only the points across the plot (and one beyond each side, so the line
+ * still runs off it) are drawn, so decimation spends its detail on what shows.
+ */
+function withinPlotWindow(
+  points: PlacedPoint[],
+  { xAxis, geometry }: CartesianRenderingOptions,
+): PlacedPoint[] {
+  if (!hasAxisRange(xAxis)) return points;
+  const first = points.findIndex((point) => point.pixelX >= 0);
+  if (first < 0) return [];
+  const after = points.findIndex((point) => point.pixelX > geometry.plotWidth);
+  return points.slice(Math.max(0, first - 1), after < 0 ? points.length : after + 1);
+}
+
 function appendVisibleData(
   item: NormalizedCartesianSeries,
   placedPoints: PlacedPoint[],
@@ -152,7 +161,9 @@ function appendVisibleData(
   tableRows: CartesianChartModel['tableRows'],
   options: CartesianRenderingOptions,
 ) {
-  const { xAxis, yAxis, series } = options;
+  const { xAxis, yAxis, series, geometry } = options;
+  // A point clipped out of the plot keeps its table row but is no focus target.
+  const clipped = hasAxisRange(xAxis) || hasAxisRange(yAxis);
   for (const placed of placedPoints) {
     if (placed.y === null) continue;
     const xLabel = formatXValue(placed.x, xAxis, {
@@ -173,7 +184,9 @@ function appendVisibleData(
       xLabel,
       valueLabel,
     };
-    targets.push({ ...row, x: placed.pixelX, y: placed.pixelY, color: item.color });
+    if (!clipped || isInsidePlot({ x: placed.pixelX, y: placed.pixelY }, geometry)) {
+      targets.push({ ...row, x: placed.pixelX, y: placed.pixelY, color: item.color });
+    }
     tableRows.push(row);
   }
 }

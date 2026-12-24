@@ -34,6 +34,7 @@
     "card-padding.playwright.ts": "examples",
     "carousel-controls-layout.playwright.ts": "carousel",
     "carousel.playwright.ts": "carousel",
+    "chart-annotations.playwright.ts": "chart",
     "chart-focus-rings.playwright.ts": "chart",
     "chat-stress-measurement.playwright.ts": "chat",
     "chat-tool-rows.playwright.ts": "chat",
