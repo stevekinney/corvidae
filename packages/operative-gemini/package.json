@@ -18,7 +18,7 @@
     "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
   },
   "dependencies": {
-    "@google/genai": "2.22.0",
+    "@google/genai": "catalog:operative-gemini",
     "@lostgradient/cryptography": "workspace:*",
     "@lostgradient/environmentalist": "catalog:",
     "@lostgradient/lifecycle": "workspace:*",
