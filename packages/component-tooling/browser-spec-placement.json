@@ -282,6 +282,7 @@
     "unhydrated-image.playwright.ts": "core",
     "unhydrated-list-links.playwright.ts": "core",
     "unhydrated-relative-time.playwright.ts": "core",
+    "unhydrated-side-navigation.playwright.ts": "core",
     "unhydrated-table-of-contents.playwright.ts": "core",
     "unhydrated-tabs.playwright.ts": "core",
     "video-player.playwright.ts": "media-player",
