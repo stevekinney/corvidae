@@ -74,6 +74,7 @@
     "copyable-value-wrap.playwright.ts": "copyable-value",
     "data-grid-selection.playwright.ts": "data-grid",
     "data-grid-virtualized.playwright.ts": "data-grid",
+    "data-list-focus-moves.playwright.ts": "data-list",
     "data-list-separators.playwright.ts": "data-list",
     "data-table-fit.playwright.ts": "data-table",
     "date-range-field-spacing.playwright.ts": "date-range-field",
