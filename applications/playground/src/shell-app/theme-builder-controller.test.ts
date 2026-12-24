@@ -439,6 +439,46 @@ describe('committing', () => {
       expect(controller.draft!.savedRevision).toBe(controller.draft!.revision);
     });
 
+    test('another tab saving meanwhile is a conflict, never overwritten', async () => {
+      const store = memoryThemeStore();
+      const join = bus();
+      const release = Promise.withResolvers<void>();
+      const began = Promise.withResolvers<void>();
+      let holding = false;
+      const first = tab(store, join(), {
+        async evaluate(source, revision, context) {
+          if (holding) {
+            holding = false;
+            began.resolve();
+            await release.promise;
+          }
+          return evaluator.evaluate(source, revision, context);
+        },
+      });
+      await first.controller.start();
+      await first.controller.flush();
+      const second = tab(store, join());
+      await second.controller.start();
+
+      holding = true;
+      const committing = first.controller.commit(setRadius(6));
+      await began.promise;
+      await second.controller.commit(setRadius(9, 'dark'));
+      await second.controller.flush();
+      const theirs = second.controller.draft!.revision;
+      await waitUntil(() => first.controller.draft!.revision === theirs, {
+        message: "the other tab's save",
+      });
+      release.resolve();
+      await committing;
+      await first.controller.flush();
+
+      expect(second.controller.draft!.envelope.overrides.dark).toEqual({
+        radius: { medium: px(9) },
+      });
+      expect(first.controller.conflict).not.toBeNull();
+    });
+
     test('nothing typed meanwhile leaves the applied field clear', async () => {
       const controller = await applying(() => undefined);
       expect(controller.draft!.inputBuffer).toEqual({ 'space.4@source': typed('1rem') });

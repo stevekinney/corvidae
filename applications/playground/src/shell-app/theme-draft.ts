@@ -280,15 +280,19 @@ export function commitInput(draft: ThemeDraft, key: string, edit: DraftEdit): Ed
 /**
  * `applied` was built from `before` and then checked, which takes time. This lands it on
  * `current`, the draft as it is now: text typed or cleared during the check, a new name and
- * a finished save all stay. Those are the only changes that do not wait their turn behind the
- * check, so the applied overrides are never merged with others.
+ * a finished save all stay. When another tab's saved version replaced the draft meanwhile,
+ * `applied` lands as it was built, on the revision it was built from, so saving it reports the
+ * conflict instead of overwriting that tab's work.
  */
 export function landApplied(
   before: ThemeDraft,
   applied: ThemeDraft,
   current: ThemeDraft,
 ): ThemeDraft {
-  if (current === before) return applied;
+  const replaced =
+    current.envelope.overrides !== before.envelope.overrides ||
+    current.envelope.cssOverrides !== before.envelope.cssOverrides;
+  if (current === before || replaced) return applied;
   const inputBuffer = { ...applied.inputBuffer };
   for (const key of new Set([
     ...Object.keys(before.inputBuffer),
