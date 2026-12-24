@@ -18,7 +18,7 @@ function mount(props: Record<string, unknown>) {
   const track = result.container.querySelector<HTMLElement>('.cinder-slider__track')!;
   track.getBoundingClientRect = () => ({ width: 50, left: 0 }) as DOMRect;
   const thumbs = result.getAllByRole('slider');
-  const now = () => thumbs.map((thumb) => Number(thumb.getAttribute('aria-valuenow')));
+  const now = () => thumbs.map((thumb) => Number((thumb as HTMLInputElement).value));
   async function press(key: string, thumb = 0, shiftKey = false) {
     await fireEvent.keyDown(thumbs[thumb]!, { key, shiftKey });
     await fireEvent.keyUp(thumbs[thumb]!, { key, shiftKey });

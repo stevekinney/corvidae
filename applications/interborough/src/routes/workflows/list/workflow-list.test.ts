@@ -194,10 +194,10 @@ describe('WorkflowList', () => {
     });
 
     const live = await view.findByRole('switch', { name: 'Live updates' });
-    expect(live.getAttribute('aria-checked')).toBe('false');
+    expect(live).toHaveProperty('checked', false);
     expect(view.container.textContent).not.toContain('Go live');
     await fireEvent.click(live);
-    await waitFor(() => expect(live.getAttribute('aria-checked')).toBe('true'));
+    await waitFor(() => expect(live).toHaveProperty('checked', true));
   });
 
   test('renders the table once the list query resolves', async () => {

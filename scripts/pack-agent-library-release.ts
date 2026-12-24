@@ -77,6 +77,7 @@ const version = versionSchema.parse(values.version);
 const publicWorkspaceVersions = new Map<string, string>();
 // Storage identity is shared across published packages, so its dependents never inline it.
 if (
+  library === 'billing' ||
   library === 'credentials' ||
   library === 'mcp' ||
   library === 'storage-cloudflare' ||

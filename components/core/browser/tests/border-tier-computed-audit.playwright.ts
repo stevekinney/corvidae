@@ -58,7 +58,7 @@ import {
 const ROUTE_TOGGLE = tokenFixtureRoute;
 // The first unchecked, non-disabled toggle track on the page -- the "Basic
 // toggle" example, which starts `checked={false}`.
-const RESTING_TOGGLE_TRACK = '.cinder-toggle:not([data-cinder-checked]):not(:disabled)';
+const RESTING_TOGGLE_TRACK = '.cinder-toggle:not([data-cinder-checked]):not(:has(> :disabled))';
 
 /**
  * Every CSS declaration matched for `selector` (the element's own rules, plus

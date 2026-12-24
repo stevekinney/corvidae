@@ -78,6 +78,31 @@ describe('icons/index', () => {
     }
   });
 
+  it('exports the navigation glyphs ListChecks, Folder, Users and Library, from the package root and the icon set', async () => {
+    const root = (await import('@lostgradient/cinder')) as unknown as Record<string, unknown>;
+    const exported = icons as unknown as Record<string, IconComponent | undefined>;
+    const expected = [
+      ['ListChecks', 'lucide-list-checks'],
+      ['Folder', 'lucide-folder'],
+      ['Users', 'lucide-users'],
+      ['Library', 'lucide-library'],
+    ] as const;
+    for (const [name, glyph] of expected) {
+      const icon = exported[name];
+      if (icon === undefined) throw new Error(`${name} is not exported from the icon set.`);
+      expect(root[name], `${name} from the package root`).toBe(icon);
+      const result = render(icon, { 'aria-hidden': 'true' });
+      try {
+        const svg = result.container.querySelector('svg');
+        expect(svg?.classList.contains(glyph), `${name} draws ${glyph}`).toBe(true);
+        // Lucide's own stroke, the one every other export draws with.
+        expect(svg?.getAttribute('stroke-width')).toBe('2');
+      } finally {
+        cleanup();
+      }
+    }
+  });
+
   it('types every exported icon as an IconComponent that takes size and stroke props alone', () => {
     // A type-level regression as much as a runtime one: `@lucide/svelte`'s own
     // `IconProps` requires icon data and its icons are Svelte 5 function
@@ -110,6 +135,10 @@ describe('icons/index', () => {
       saved: 'Bookmark',
       map: 'MapIcon',
       list: 'List',
+      tasks: 'ListChecks',
+      folder: 'Folder',
+      people: 'Users',
+      library: 'Library',
       person: 'User',
       project: 'FolderKanban',
       area: 'Layers',
