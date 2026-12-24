@@ -106,6 +106,9 @@ await run(
 );
 const picker = await packPicker(tarballs);
 const repacked = await packPicker(join(scratch, 'again'));
+// The release workflow holds every tarball to these two before it installs it.
+await run(['bunx', 'publint', 'run', '--strict', picker], repository);
+await run(['bunx', 'attw', picker, '--profile', 'esm-only'], repository);
 
 const extracted = join(scratch, 'extracted');
 await mkdir(extracted);
@@ -262,8 +265,6 @@ test('the tarball ships the library alone, with every import resolved and no cre
   expect(unresolved).toEqual([]);
   expect(secrets).toEqual([]);
   for (const [name, text] of Object.entries(sources)) expect(holdsSecret(text), name).toBe(false);
-  await run(['bunx', 'publint', 'run', '--strict', picker], repository);
-  await run(['bunx', 'attw', picker, '--profile', 'esm-only'], repository);
 });
 
 test('the installed tree has one Svelte and one Cinder, from the registry and these archives', async () => {
