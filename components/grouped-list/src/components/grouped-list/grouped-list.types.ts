@@ -41,6 +41,12 @@ export type GroupedListProps = SharedHtmlAttributes &
     /** The rows: GroupedListItem elements. */
     children?: Snippet;
     /**
+     * Draws a line between rows. Set `false` for a list with none, where each row gets a little
+     * more room instead.
+     * @default true
+     */
+    divided?: boolean;
+    /**
      * Adds a quick-add first row: a leading accent "+", a borderless input and a submit button.
      * Submitting calls this with the trimmed text and clears the input; an empty entry is ignored.
      * `action` adds the row too.

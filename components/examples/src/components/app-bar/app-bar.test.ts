@@ -98,6 +98,13 @@ function moveTitle(title: Element, top: number): void {
 }
 
 describe('AppBar (COR-2321)', () => {
+  test('titleWrap marks the bar, and leaving it unset adds nothing', () => {
+    const wrapped = render(AppBar, { props: { title: 'Larimer Lantern', titleWrap: true } });
+    expect(wrapped.container.querySelector('[data-cinder-title-wrap]')).not.toBeNull();
+    const plain = render(AppBar, { props: { title: 'Larimer Lantern' } });
+    expect(plain.container.querySelector('[data-cinder-title-wrap]')).toBeNull();
+  });
+
   test('has leading, title and trailing slots, in that order', () => {
     const leading = createRawSnippet(() => ({
       render: () => '<span class="harness-leading">Filters</span>',

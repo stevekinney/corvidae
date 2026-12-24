@@ -26,6 +26,26 @@ const binding = {
   subject: 'subject',
 };
 
+/** Approves a consent and activates its grant, as the issuer does around its second look. */
+async function approved(
+  store: OAuthStore,
+  ...[id, bound, approval]: Parameters<OAuthStore['approveConsent']>
+): Promise<boolean> {
+  const written = await store.approveConsent(id, bound, approval);
+  if (written) await store.activateGrant(approval.grantId);
+  return written;
+}
+/** The same for a device code. */
+async function approvedDevice(
+  store: OAuthStore,
+  ...[userCode, approval, now]: Parameters<OAuthStore['approveDeviceCode']>
+): Promise<boolean> {
+  return (
+    (await store.approveDeviceCode(userCode, approval, now)) &&
+    (await store.activateDeviceApproval(userCode, approval.grantId, approval, now))
+  );
+}
+
 describe('OAuthStore consent', () => {
   test('retains older grants without inventing an approval time', async () => {
     using storage = new MemoryStorage();
@@ -33,7 +53,7 @@ describe('OAuthStore consent', () => {
     for (const id of ['old', 'new']) {
       await store.createConsent(id, consent);
       expect(
-        await store.approveConsent(id, binding, {
+        await approved(store, id, binding, {
           grantId: id,
           code: `code-${id}`,
           tenant: consent.tenant,
@@ -67,7 +87,7 @@ describe('OAuthStore consent', () => {
     using storage = new MemoryStorage();
     const store = new OAuthStore(storage);
     await store.createConsent('rotating', consent);
-    await store.approveConsent('rotating', binding, {
+    await approved(store, 'rotating', binding, {
       grantId: 'rotating',
       code: 'code-rotating',
       tenant: consent.tenant,
@@ -119,7 +139,7 @@ describe('OAuthStore consent', () => {
     using storage = new MemoryStorage();
     const store = new OAuthStore(storage);
     await store.createConsent('old', consent);
-    await store.approveConsent('old', binding, {
+    await approved(store, 'old', binding, {
       grantId: 'old',
       code: 'code-old',
       tenant: consent.tenant,
@@ -146,7 +166,7 @@ describe('OAuthStore consent', () => {
     using storage = new MemoryStorage();
     const store = new OAuthStore(storage);
     await store.createConsent('racing', consent);
-    await store.approveConsent('racing', binding, {
+    await approved(store, 'racing', binding, {
       grantId: 'racing',
       code: 'code-racing',
       tenant: consent.tenant,
@@ -174,7 +194,7 @@ describe('OAuthStore consent', () => {
     using storage = new MemoryStorage();
     const store = new OAuthStore(storage);
     await store.createConsent('odd', consent);
-    await store.approveConsent('odd', binding, {
+    await approved(store, 'odd', binding, {
       grantId: 'odd',
       code: 'code-odd',
       tenant: consent.tenant,
@@ -204,7 +224,8 @@ describe('OAuthStore consent', () => {
     ] as const) {
       await first.createConsent(id, { ...consent, tenant, subject });
       expect(
-        await first.approveConsent(
+        await approved(
+          first,
           id,
           { ...binding, subject },
           {
@@ -271,6 +292,23 @@ describe('OAuthStore consent', () => {
     );
   });
 
+  test('a browser approval writes an inactive grant, which only activation turns on', async () => {
+    using storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    await store.createConsent('consent', consent);
+    await store.approveConsent('consent', binding, {
+      grantId: 'grant',
+      code: 'code',
+      tenant: 'tenant',
+      subject: 'subject',
+      resource: 'https://resource.test',
+      scopes: ['read'],
+    });
+    expect(await store.getGrant('grant')).toEqual(expect.objectContaining({ active: false }));
+    expect(await store.activateGrant('grant')).toBe(true);
+    expect(await store.getGrant('grant')).toEqual(expect.objectContaining({ active: true }));
+  });
+
   test('a wrong binding does not consume the consent', async () => {
     using storage = new MemoryStorage();
     const store = new OAuthStore(storage);
@@ -287,7 +325,7 @@ describe('OAuthStore consent', () => {
       false,
     );
     expect(
-      await store.approveConsent('consent', binding, {
+      await approved(store, 'consent', binding, {
         grantId: 'grant',
         code: 'code',
         tenant: 'tenant',
@@ -338,11 +376,9 @@ describe('OAuthStore consent', () => {
       scopes: ['read'],
     };
     await store.createConsent('first', consent);
-    expect(await store.approveConsent('first', binding, approval)).toBe(true);
+    expect(await approved(store, 'first', binding, approval)).toBe(true);
     await store.createConsent('second', consent);
-    expect(await store.approveConsent('second', binding, { ...approval, grantId: 'other' })).toBe(
-      false,
-    );
+    expect(await approved(store, 'second', binding, { ...approval, grantId: 'other' })).toBe(false);
     expect(await store.getGrant('other')).toBeNull();
     expect(await store.denyConsent('second', binding)).toBe(true);
   });
@@ -352,7 +388,7 @@ describe('OAuthStore consent', () => {
     const first = new OAuthStore(storage);
     const second = new OAuthStore(storage);
     await first.createConsent('consent', consent);
-    await first.approveConsent('consent', binding, {
+    await approved(first, 'consent', binding, {
       grantId: 'grant',
       code: 'code',
       tenant: 'tenant',
@@ -398,7 +434,7 @@ describe('OAuthStore consent', () => {
     const expiry = Date.now() + 60_000;
     for (const name of ['first', 'second']) {
       await store.createConsent(name, consent);
-      await store.approveConsent(name, binding, {
+      await approved(store, name, binding, {
         grantId: name,
         code: `code-${name}`,
         tenant: 'tenant',
@@ -436,7 +472,7 @@ describe('OAuthStore consent', () => {
     using storage = new MemoryStorage();
     const store = new OAuthStore(storage);
     await store.createConsent('consent', consent);
-    await store.approveConsent('consent', binding, {
+    await approved(store, 'consent', binding, {
       grantId: 'grant',
       code: 'code',
       tenant: 'tenant',
@@ -491,7 +527,7 @@ describe('OAuthStore consent', () => {
     try {
       const store = new OAuthStore(storage);
       await store.createConsent('consent', consent);
-      await store.approveConsent('consent', binding, {
+      await approved(store, 'consent', binding, {
         grantId: 'grant',
         code: 'code',
         tenant: 'tenant',
@@ -539,7 +575,7 @@ describe('OAuthStore consent', () => {
       for (const name of ['valid', 'expired']) {
         await store.createConsent(name, consent);
         expect(
-          await store.approveConsent(name, binding, {
+          await approved(store, name, binding, {
             grantId: name,
             code: `code-${name}`,
             tenant: 'tenant',
@@ -596,7 +632,7 @@ describe('OAuthStore consent', () => {
     const expiresAt = Date.now() + 60_000;
     for (const name of ['one', 'two']) {
       await store.createConsent(name, consent);
-      await store.approveConsent(name, binding, {
+      await approved(store, name, binding, {
         grantId: name,
         code: `code-${name}`,
         tenant: 'tenant',
@@ -629,7 +665,7 @@ describe('OAuthStore consent', () => {
     const first = new OAuthStore(storage);
     const second = new OAuthStore(storage);
     await first.createConsent('race', consent);
-    await first.approveConsent('race', binding, {
+    await approved(first, 'race', binding, {
       grantId: 'grant',
       code: 'code',
       tenant: 'tenant',
@@ -783,7 +819,7 @@ describe('OAuthStore device codes', () => {
 
   test('grants a defaulted request a subset of its scopes', async () => {
     const { store } = await issued({ ...requested, defaulted: true });
-    expect(await store.approveDeviceCode('BCDF-GHJK', { ...approval, scopes: ['read'] }, 100)).toBe(
+    expect(await approvedDevice(store, 'BCDF-GHJK', { ...approval, scopes: ['read'] }, 100)).toBe(
       true,
     );
     expect(await store.getGrant('grant')).toEqual(
@@ -794,6 +830,16 @@ describe('OAuthStore device codes', () => {
         active: true,
       }),
     );
+  });
+
+  test('activates only the grant the pending code names', async () => {
+    const { store } = await issued();
+    await store.createDeviceCode('second', 'LMNP-QRST', requested);
+    await store.approveDeviceCode('LMNP-QRST', { ...approval, grantId: 'other' }, 100);
+    await store.approveDeviceCode('BCDF-GHJK', approval, 100);
+    expect(await store.activateDeviceApproval('BCDF-GHJK', 'other', approval, 100)).toBe(false);
+    expect(await store.getGrant('other')).toEqual(expect.objectContaining({ active: false }));
+    expect((await store.getDeviceCode('device'))!.status).toBe('pending');
   });
 
   test('leaves the code pending when the grant identifier collides', async () => {
@@ -813,7 +859,7 @@ describe('OAuthStore device codes', () => {
     ['a refresh lifetime already over', { refreshExpiresAt: 1 }, 100],
   ])('refuses an exchange with %s and keeps the code', async (_label, change, now) => {
     const { store } = await issued();
-    await store.approveDeviceCode('BCDF-GHJK', approval, 100);
+    await approvedDevice(store, 'BCDF-GHJK', approval, 100);
     expect(await store.exchangeDeviceCode({ ...exchange(), ...change }, now)).toBe(false);
     expect(await store.getAccess('access')).toBeNull();
     expect(await store.getDeviceCode('device')).not.toBeNull();
@@ -822,7 +868,7 @@ describe('OAuthStore device codes', () => {
   test('exchanges an approved code once, deleting both codes', async () => {
     const { storage, store } = await issued();
     expect(await store.exchangeDeviceCode(exchange(), 100)).toBe(false);
-    await store.approveDeviceCode('BCDF-GHJK', approval, 100);
+    await approvedDevice(store, 'BCDF-GHJK', approval, 100);
     const results = await Promise.all([
       store.exchangeDeviceCode(exchange(), 200),
       store.exchangeDeviceCode({ ...exchange(), access: 'second', refresh: 'second-refresh' }, 200),
@@ -838,8 +884,8 @@ describe('OAuthStore device codes', () => {
   test('keeps the code when a token key collides', async () => {
     const { store } = await issued();
     await store.createDeviceCode('second', 'LMNP-QRST', requested);
-    await store.approveDeviceCode('BCDF-GHJK', approval, 100);
-    await store.approveDeviceCode('LMNP-QRST', { ...approval, grantId: 'second' }, 100);
+    await approvedDevice(store, 'BCDF-GHJK', approval, 100);
+    await approvedDevice(store, 'LMNP-QRST', { ...approval, grantId: 'second' }, 100);
     expect(await store.exchangeDeviceCode(exchange(), 200)).toBe(true);
     expect(
       await store.exchangeDeviceCode({ ...exchange(), deviceCode: 'second', refresh: null }, 200),

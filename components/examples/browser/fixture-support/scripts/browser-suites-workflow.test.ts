@@ -198,6 +198,7 @@ describe('the browser suites workflow', () => {
       '@lostgradient/chat#test:browser',
       '@lostgradient/editor#test:browser',
       '@lostgradient/terminal#test:browser',
+      '@lostgradient/credentials#test:browser',
     ];
     for (const name of names) {
       const task = configuration.tasks[name];
@@ -221,6 +222,7 @@ describe('the browser suites workflow', () => {
       'components/chat/package.json',
       'components/editor/package.json',
       'components/terminal/package.json',
+      'packages/credentials/package.json',
     ]) {
       const manifest = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, path), 'utf8'));
       const command =

@@ -255,9 +255,11 @@ One rounded surface with separators that start at the text. A row with an `href`
           <span class="cinder-grouped-list-item__lead-window">3–6 pm</span
           ><span class="cinder-grouped-list-item__lead-caption">12 min left</span>
         </div>
-        <div class="cinder-grouped-list-item__text">
-          <div class="cinder-grouped-list-item__title">
-            <a class="cinder-grouped-list-item__link" href="#">Union Station Bar</a>
+        <div class="cinder-grouped-list-item__heading">
+          <div class="cinder-grouped-list-item__text">
+            <div class="cinder-grouped-list-item__title">
+              <a class="cinder-grouped-list-item__link" href="#">Union Station Bar</a>
+            </div>
           </div>
         </div>
         <span class="cinder-grouped-list-item__chevron" aria-hidden="true"

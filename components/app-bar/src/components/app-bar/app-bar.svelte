@@ -33,6 +33,7 @@
   let {
     title,
     titleVisible = true,
+    titleWrap = false,
     headingLevel,
     back,
     leading,
@@ -96,6 +97,7 @@
 <div
   class={classNames('cinder-app-bar', className)}
   data-cinder-title-visible={titleVisible ? '' : undefined}
+  data-cinder-title-wrap={titleWrap ? '' : undefined}
   {...rest}
 >
   {#if hasLeading}

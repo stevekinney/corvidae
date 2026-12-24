@@ -151,7 +151,7 @@ export async function mayReceiveEvents(token: string) {
 
 A command-line client signs in with the OAuth device authorization grant of [`@lostgradient/mcp`](../mcp/README.md#device-authorization-grant): configure `deviceAuthorization` on `hostedOAuth`. The profile then carries the flag `deviceAuthorization: true`, and `mountCatalog` claims `<issuer path>/oauth/device_authorization` and exempts it, like the token endpoint, from Velveteen's cross-origin form rule, because a command-line client sends no `Origin`. The flag is read from the object passed as `mcp.authorization`, never from what `configure` returns, because the paths are computed first. A prebuilt authority sets the flag itself; it needs `handle` to get the path, and supplies the three functions or leaves them out.
 
-`start()` returns `lookupDeviceCode`, `approveDeviceCode` and `denyDeviceCode` beside `fetch` and `close` when the started authorization has them; every `hostedOAuth` issuer does, and without the grant they answer `null`, `'unavailable'` and `'unavailable'`. Your approval page calls them with the signed-in member's `{ subject, tenant }` and an optional `sessionCondition`. Capture them by wrapping the mount's `start`, as above. They keep working after `close()`, which only stops `fetch`. The page must protect approve and deny like any other session action, and rate-limit user-code guesses itself.
+`start()` returns `lookupDeviceCode`, `approveDeviceCode` and `denyDeviceCode` beside `fetch` and `close` when the started authorization has them; every `hostedOAuth` issuer does, and without the grant they answer `null`, `'unavailable'` and `'unavailable'`. Your approval page calls them with the signed-in member's `{ subject, tenant }`. Approving also needs `stillSignedIn`, which looks their session up again before the code can be redeemed. Capture them by wrapping the mount's `start`, as above. They keep working after `close()`, which only stops `fetch`. The page must protect approve and deny like any other session action, and rate-limit user-code guesses itself.
 
 ```ts
 import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
@@ -168,7 +168,10 @@ export const wrapped = {
   },
 };
 /** Call from a route that has authenticated the member and checked its CSRF defense. */
-export async function approve(userCode: string, member: { subject: string; tenant: string }) {
+export async function approve(
+  userCode: string,
+  member: { subject: string; tenant: string; stillSignedIn(): Promise<boolean> },
+) {
   return (await device?.approveDeviceCode?.(userCode, member)) ?? 'unavailable';
 }
 ```

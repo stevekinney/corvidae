@@ -16,6 +16,7 @@
   import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.css';
+  import '@lostgradient/grouped-list/components/grouped-list-item/grouped-list-item.css';
   import '@lostgradient/status-dot/components/status-dot/status-dot.css';
   import './skeleton.css';
 
@@ -33,6 +34,8 @@
     action = false,
     leading = false,
     trailing = false,
+    timed = false,
+    divided = true,
     chevronColumn = false,
     statusMarker = 'bar',
     statusColumn = true,
@@ -205,6 +208,46 @@
   </div>
 {/snippet}
 
+<!-- A time-led row is a GroupedListItem's own layout, in its own classes, with a bar where each
+     piece of text goes, so its columns, its narrow form and its separator are that row's by
+     construction. A zero-width space gives an element the line box its text would have. -->
+{#snippet timedRow()}
+  <div
+    class={classNames(
+      'cinder-grouped-list-item cinder-grouped-list-item--timed',
+      chevronColumn && 'cinder-grouped-list-item--chevron-column',
+    )}
+  >
+    <div class="cinder-grouped-list-item__content">
+      <div class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed">
+        <span class="cinder-grouped-list-item__lead-window"
+          >&#8203;<span class="cinder-skeleton cinder-skeleton-window-bar"></span></span
+        >
+        <span class="cinder-grouped-list-item__lead-caption"
+          >&#8203;<span class="cinder-skeleton cinder-skeleton-caption-bar"></span></span
+        >
+      </div>
+      <div class="cinder-grouped-list-item__heading">
+        <div class="cinder-grouped-list-item__text">
+          <div class="cinder-grouped-list-item__title">
+            &#8203;<span class="cinder-skeleton cinder-skeleton-title-bar"></span>
+          </div>
+          <div class="cinder-grouped-list-item__subtitle">
+            &#8203;<span class="cinder-skeleton cinder-skeleton-meta-bar"></span>
+          </div>
+        </div>
+        {#if trailing}
+          <div class="cinder-grouped-list-item__meta">
+            <div class="cinder-grouped-list-item__trailing">
+              <span class="cinder-skeleton cinder-skeleton-trailing-bar"></span>
+            </div>
+          </div>
+        {/if}
+      </div>
+    </div>
+  </div>
+{/snippet}
+
 {#if shape === 'list' || shape === 'grouped'}
   <!-- The region is in the DOM from the first pass so its name is announced when the rows
        appear at the end of `delay`, not inserted together with its text. -->
@@ -223,44 +266,52 @@
     {/if}
     {#if visible && shape === 'grouped'}
       <!-- A grouped list's rows: one rounded surface, separators inset at the text. -->
-      <div class="cinder-skeleton-grouped" aria-hidden="true">
+      <div
+        class="cinder-skeleton-grouped"
+        data-cinder-divided={divided ? undefined : 'false'}
+        aria-hidden="true"
+      >
         {#each { length: rowCount } as _, index (index)}
-          <div
-            class={classNames(
-              'cinder-skeleton-grouped-row',
-              action && 'cinder-skeleton-grouped-row--action',
-              leading && 'cinder-skeleton-grouped-row--leading',
-            )}
-          >
-            {#if leading}
-              <!-- The row's icon slot: the bars start where the row's text starts. -->
-              <div class="cinder-skeleton-grouped-leading">
-                <div class="cinder-skeleton cinder-skeleton-icon-block"></div>
-              </div>
-            {/if}
-            <div class="cinder-skeleton-grouped-content">
-              <!-- Each bar sits in a line box of the text it stands for, so the row is as tall. -->
-              <div class="cinder-skeleton-grouped-text">
-                <div class="cinder-skeleton-grouped-line cinder-skeleton-grouped-line--title">
-                  <div class="cinder-skeleton cinder-skeleton-title-bar"></div>
-                  {#if trailing}
-                    <div
-                      class={classNames(
-                        'cinder-skeleton cinder-skeleton-trailing-bar',
-                        chevronColumn && 'cinder-skeleton-trailing-bar--chevron-column',
-                      )}
-                    ></div>
-                  {/if}
+          {#if timed}
+            {@render timedRow()}
+          {:else}
+            <div
+              class={classNames(
+                'cinder-skeleton-grouped-row',
+                action && 'cinder-skeleton-grouped-row--action',
+                leading && 'cinder-skeleton-grouped-row--leading',
+              )}
+            >
+              {#if leading}
+                <!-- The row's icon slot: the bars start where the row's text starts. -->
+                <div class="cinder-skeleton-grouped-leading">
+                  <div class="cinder-skeleton cinder-skeleton-icon-block"></div>
                 </div>
-                <div class="cinder-skeleton-grouped-line cinder-skeleton-grouped-line--subtitle">
-                  <div class="cinder-skeleton cinder-skeleton-meta-bar"></div>
-                </div>
-              </div>
-              {#if action}
-                <div class="cinder-skeleton cinder-skeleton-action-bar"></div>
               {/if}
+              <div class="cinder-skeleton-grouped-content">
+                <!-- Each bar sits in a line box of the text it stands for, so the row is as tall. -->
+                <div class="cinder-skeleton-grouped-text">
+                  <div class="cinder-skeleton-grouped-line cinder-skeleton-grouped-line--title">
+                    <div class="cinder-skeleton cinder-skeleton-title-bar"></div>
+                    {#if trailing}
+                      <div
+                        class={classNames(
+                          'cinder-skeleton cinder-skeleton-trailing-bar',
+                          chevronColumn && 'cinder-skeleton-trailing-bar--chevron-column',
+                        )}
+                      ></div>
+                    {/if}
+                  </div>
+                  <div class="cinder-skeleton-grouped-line cinder-skeleton-grouped-line--subtitle">
+                    <div class="cinder-skeleton cinder-skeleton-meta-bar"></div>
+                  </div>
+                </div>
+                {#if action}
+                  <div class="cinder-skeleton cinder-skeleton-action-bar"></div>
+                {/if}
+              </div>
             </div>
-          </div>
+          {/if}
         {/each}
       </div>
     {:else if visible}
