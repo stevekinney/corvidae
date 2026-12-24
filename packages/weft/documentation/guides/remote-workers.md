@@ -20,7 +20,7 @@ The source tarball exports TypeScript, which Node does not load from `node_modul
 - **Transports**: `RemoteWorker` uses a WebSocket, and `LongPollWorker` uses HTTP long-polling.
 - **Wire version**: v8 of the [wire protocol](../reference/remote-worker-protocol.md).
 - **Storage capabilities**: the server's storage must provide `conditionalBatch`, or `serve()` throws. A worker takes no storage.
-- **Credentials**: with API key authentication, a worker sends its key in `headers`, as `X-API-Key` or as `Authorization: Bearer`, and the key needs the `workers:write` scope. The server answers a registration with no key or a wrong key with `401`, and one whose key lacks the scope with `403`.
+- **Credentials**: with API key authentication, a worker sends its key in `headers`. The test's `RemoteWorker` sends `X-API-Key` and its `LongPollWorker` sends `Authorization: Bearer`, with a key that holds the `workers:write` scope. The server answers a long-polling registration with no key or a wrong key with `401`, and one whose key lacks the scope with `403`.
 
 To check all of this again, run the following from `packages/weft`. It needs Node, Bun and access to the npm registry, and no provider account:
 

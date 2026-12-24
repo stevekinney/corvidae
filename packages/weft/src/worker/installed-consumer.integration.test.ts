@@ -153,7 +153,6 @@ async function packCandidate(): Promise<string> {
     }
   }
   const selected = new Map<string, Manifest>();
-  const registryDependencies = new Set<string>();
   const pending = ['@lostgradient/weft'];
   for (let name = pending.pop(); name; name = pending.pop()) {
     const directory = locations.get(name);
@@ -178,7 +177,6 @@ async function packCandidate(): Promise<string> {
       ...manifest.peerDependencies,
     })) {
       if (range.startsWith('workspace:')) pending.push(dependency);
-      else registryDependencies.add(dependency);
     }
   }
   await Bun.write(
@@ -201,13 +199,15 @@ async function packCandidate(): Promise<string> {
   }
 
   const rootLock = await lockEntries(join(repository, 'bun.lock'));
+  // Every top-level version of either lockfile, so nothing transitive floats. The checkout's lockfile
+  // is read last: the candidate is this checkout, so its versions win.
   const overrides: Record<string, string> = {};
-  for (const [name, entry] of [
-    ...Object.entries(rootLock).filter(([name]) => registryDependencies.has(name)),
-    ...Object.entries(publishedLock),
-  ]) {
-    if (!locations.has(name) && !name.slice(1).includes('/node_modules/')) {
-      overrides[name] = entry[0].slice(entry[0].lastIndexOf('@') + 1);
+  for (const lock of [publishedLock, rootLock]) {
+    for (const [name, [specifier, , , integrity]] of Object.entries(lock)) {
+      // Nested keys (`parent/child`) are second versions of a name; workspaces have no integrity.
+      if (integrity && specifier.startsWith(`${name}@`)) {
+        overrides[name] = specifier.slice(name.length + 1);
+      }
     }
   }
   const consumer = await consumerDirectory('candidate');
@@ -228,8 +228,14 @@ async function packCandidate(): Promise<string> {
       (entry) => `${entry[0]} ${entry[3]}`,
     ),
   );
+  // A registry package no override names would be resolved from whatever npm serves today.
   const unrecorded = Object.values(await lockEntries(join(consumer, 'bun.lock'))).filter(
-    (entry) => entry[3] && !entry[0].includes('@file:') && !recorded.has(`${entry[0]} ${entry[3]}`),
+    ([specifier, , , integrity]) =>
+      integrity &&
+      !(
+        Object.hasOwn(overrides, specifier.slice(0, specifier.lastIndexOf('@'))) &&
+        recorded.has(`${specifier} ${integrity}`)
+      ),
   );
   if (unrecorded.length > 0) {
     throw new Error(
@@ -241,6 +247,10 @@ async function packCandidate(): Promise<string> {
 
 const candidate = await packCandidate();
 const candidateReport = await exercise(candidate);
+
+const sourcePack = await runWithHangGuard([process.execPath, 'pm', 'pack', '--dry-run'], {
+  cwd: join(repository, 'packages/weft'),
+});
 
 const runtimeNames = { node: 'Node', bun: 'Bun' } as const;
 
@@ -343,12 +353,9 @@ describe('installed Weft remote Workers', () => {
 
   // The candidate is packed from a copy that was given a version. When this fails, the manifest has
   // one: update the guide's account of what can be packed.
-  test('packages/weft cannot be packed as it stands, for want of a version', async () => {
-    const result = await runWithHangGuard([process.execPath, 'pm', 'pack', '--dry-run'], {
-      cwd: join(repository, 'packages/weft'),
-    });
-    expect(result.exitCode).not.toBe(0);
+  test('packages/weft cannot be packed as it stands, for want of a version', () => {
+    expect(sourcePack.exitCode).not.toBe(0);
     // A version on this manifest alone changes the refusal to one about its dependencies.
-    expect(result.stderr.toString()).toContain('package.json must have `name` and `version`');
+    expect(sourcePack.stderr.toString()).toContain('package.json must have `name` and `version`');
   });
 });
