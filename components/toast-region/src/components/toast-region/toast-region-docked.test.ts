@@ -288,12 +288,13 @@ describe('toast tones and actions', () => {
     }
   });
 
-  test('the action is one style on every tone: inverse text, underlined', () => {
+  test('the action is one style on every tone: inverse text on a tint of itself, no underline', () => {
     expect(cssText).not.toMatch(
-      /\.cinder-toast\[data-cinder-variant='danger'\] \.cinder-toast__action/,
+      /\.cinder-toast\[data-cinder-variant='[a-z]+'\] \.cinder-toast__action/,
     );
     expect(cssText).toMatch(
-      /\.cinder-toast__action \{[^}]*color: var\(--cinder-text-inverse\);\s*text-decoration: underline;/,
+      /\.cinder-toast__action \{[^}]*color: var\(--cinder-text-inverse\);\s*background: color-mix\(in oklch, currentColor 14%, transparent\);/,
     );
+    expect(cssText).not.toMatch(/\.cinder-toast__action[^{]*\{[^}]*text-decoration/);
   });
 });
