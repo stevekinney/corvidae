@@ -294,7 +294,7 @@ async function createGeneration(
       pending++;
       active.add(controller);
       const kept = Promise.resolve(work)
-        .then(() => {}, reportBackground)
+        .then(() => undefined, reportBackground)
         .finally(() => {
           pending--;
           settle();

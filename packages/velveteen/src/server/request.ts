@@ -15,7 +15,7 @@ export function createEvent(
   signal: AbortSignal,
   dispatch: Fetch,
   options: ApplicationOptions,
-  host: {
+  delivery: {
     /** The request as the host delivered it, which is what `getClientAddress` knows. */
     original: Request;
     waitUntil: RequestEvent["waitUntil"];
@@ -72,7 +72,7 @@ export function createEvent(
     route: { id: null },
     locals: {},
     platform: options.platform,
-    waitUntil: host.waitUntil,
+    waitUntil: delivery.waitUntil,
     cookies: {
       get: (name) => jar.get(name) ?? undefined,
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
@@ -275,7 +275,7 @@ export function createEvent(
     getClientAddress() {
       if (!options.getClientAddress)
         throw new Error("Client address is unavailable");
-      return options.getClientAddress(host.original);
+      return options.getClientAddress(delivery.original);
     },
   };
   return {
