@@ -326,7 +326,10 @@ for (const width of WIDTHS) {
       ready: async () => {
         const logs = rail.locator('[data-section="logs"]');
         await expect(
-          logs.locator('summary').filter({ hasText: /^\s*Logs/ }).locator('..'),
+          logs
+            .locator('summary')
+            .filter({ hasText: /^\s*Logs/ })
+            .locator('..'),
         ).toHaveJSProperty('open', true);
         await reveal(logs);
       },
