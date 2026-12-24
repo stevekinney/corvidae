@@ -214,6 +214,7 @@ Row actions stay visible. A `SelectableRow` never hides its trailing actions unt
 | `backVisible` | `boolean` | no | `true` | Whether the Back button shows above the detail below `pushBelow`. A host whose own chrome already carries the way back to the list (a top bar's back link) turns it off, so the screen has one Back and not two. Back is also how a person returns to the list by keyboard, so the host's way back must be a link or a button, and opening an item focuses the detail region when there is no Back button to focus. |
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-list-detail` root element. |
 | `collapseListLabel` | `string` | no | `"Hide list"` | Accessible name and tooltip of the toggle while the list shows: what pressing it does. |
+| `compactActions` | `boolean` | no | `true` | Draws the header's buttons at the compact size, so an action never makes its title's row taller. Set it to false when the header's buttons share a row with a search field instead of a title, so each keeps its own size and `touchFace`, as `PageHeader`'s option of the same name does. |
 | `defaultListWidth` | `number` | no | `280` | Width in pixels of the list pane before the divider is moved. |
 | `detailLabel` | `string` | no | `"Details"` | Accessible name of the detail region. |
 | `emptyDescription` | `string` | no | `"Choose an item from the list to see it here."` | Description of the default empty detail, used when `empty` is omitted. |

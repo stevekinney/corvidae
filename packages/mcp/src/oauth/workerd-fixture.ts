@@ -34,6 +34,7 @@ const issuer = hostedOAuth({
       subject: 'workerd-user',
       tenant: 'workerd-tenant',
       binding: 'session',
+      stillSignedIn: async () => true,
     }),
     signIn: async () => new Response(null, { status: 401 }),
     principalForGrant: async () => ({ delegableScopes: ['read'] }),
@@ -55,6 +56,7 @@ export default {
         result: await issuer.approveDeviceCode(url.searchParams.get('user_code') ?? '', {
           subject: 'workerd-user',
           tenant: 'workerd-tenant',
+          stillSignedIn: async () => true,
         }),
       });
     if (url.pathname === '/dns-lookup-calls') return Response.json({ lookupCalls });

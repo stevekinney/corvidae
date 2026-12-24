@@ -15,6 +15,10 @@
   .cinder-knob__value {
     font-variant-numeric: tabular-nums;
   }
+  .cinder-knob__icon {
+    display: inline-flex;
+    color: var(--cinder-text-default);
+  }
   .cinder-knob__control {
     position: relative;
     width: var(--cinder-knob-size, 5.5rem);
@@ -59,10 +63,16 @@
     height: 32%;
     background: currentColor;
   }
+  /* The stops are written here rather than read from the shared focus-ring formula, which resolves
+     on the root: a ring color set on the Knob or around it still applies. The arc sits well inside
+     the control's edge, so a ring on that edge stays clear of the value. */
   .cinder-knob__control:focus-visible {
-    outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
-    outline-offset: var(--cinder-space-1);
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
   }
+  .cinder-knob[data-cinder-disabled] .cinder-knob__icon,
   .cinder-knob[data-cinder-disabled] .cinder-knob__label,
   .cinder-knob[data-cinder-disabled] .cinder-knob__value,
   .cinder-knob[data-cinder-disabled] .cinder-knob__control {

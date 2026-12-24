@@ -72,6 +72,10 @@
   gap: var(--cinder-space-1);
   align-items: center;
   justify-content: flex-end;
+  inline-size: calc(2 * var(--cinder-control-height-sm) + var(--cinder-space-1));
+}
+
+.ib-agent-row__actions[data-edit-slot] {
   inline-size: calc(3 * var(--cinder-control-height-sm) + 2 * var(--cinder-space-1));
 }
 
@@ -91,7 +95,7 @@
   min-inline-size: 0;
 }
 
-.ib-agent-row__line-two .ib-agent-row__description {
+.ib-agent-row__line-two .ib-agent-row__description:not([data-lines]) {
   flex: 1 1 auto;
   min-inline-size: 0;
   overflow: hidden;
@@ -102,14 +106,19 @@
 }
 
 /* The count and, for a built-in agent, "Built in" after it. */
+/* A phone's description has a line of its own under the count, and takes at most two. */
+.ib-agent-row__description[data-lines='2'] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: inherit;
+  font-size: inherit;
+}
+
 .ib-agent-row__count {
   flex: none;
-  /* One width for every row's count, so the counts share a start edge and where each agent comes
-   * from shares an end edge, whatever they say ("4 chats", "No chats yet", "Built in"). */
-  display: flex;
-  gap: var(--cinder-space-2-5);
-  justify-content: space-between;
-  inline-size: 18ch;
   white-space: nowrap;
 }
 

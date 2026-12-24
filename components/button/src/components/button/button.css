@@ -31,6 +31,8 @@
        without letting a short word shrink the button below its own width. */
     white-space: normal;
     overflow-wrap: break-word;
+    /* A wrapped label is centred on a link as it is on a button. */
+    text-align: center;
     max-inline-size: 100%;
     text-decoration: none;
 

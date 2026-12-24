@@ -34,8 +34,8 @@ describe('the facts of a verdict', () => {
       {
         term: 'Check',
         definition: 'Contains phrase “staging fix”',
-        // Where it comes from, without the plugin's release.
-        note: 'checks:contains-phrase, version 1, from the Checks plugin',
+        // Where it comes from, without the plugin's release or the check's identifier.
+        note: 'Version 1, from the Checks plugin',
       },
     ]);
   });
@@ -55,7 +55,7 @@ describe('the facts of a verdict', () => {
     expect(facts[0]).toEqual({
       term: 'Check',
       definition: 'Check',
-      note: 'check, version 1, built in',
+      note: 'Version 1, built in',
     });
   });
 
@@ -71,10 +71,10 @@ describe('the facts of a verdict', () => {
         configuration: null,
       },
     });
-    expect(facts[0]?.note).toBe('staging-notes, version abc, from your own validator file');
+    expect(facts[0]?.note).toBe('Version abc, from your own validator file');
   });
 
-  test('put the detail of an error or unavailable verdict first, and name only the validator for a record written before the judge was kept', () => {
+  test('put the detail of an error or unavailable verdict first, and say only the check’s version for a record written before the judge was kept', () => {
     const facts = verdictFacts({
       reason: null,
       error: { kind: 'load', code: 'VALIDATOR_MISSING', message: 'The validator is gone.' },
@@ -84,7 +84,7 @@ describe('the facts of a verdict', () => {
     });
     expect(facts.map((fact) => fact.term)).toEqual(['Detail', 'Check']);
     expect(facts[0]?.definition).toBe('The validator is gone.');
-    expect(facts[1]).toEqual({ term: 'Check', definition: 'Check', note: 'check, version 1' });
+    expect(facts[1]).toEqual({ term: 'Check', definition: 'Check', note: 'Version 1' });
   });
 
   test('never say a pass’s reason as a detail of what the check could not do (row 67v)', () => {

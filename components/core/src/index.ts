@@ -812,6 +812,7 @@ export { default as WeekSchedule } from '@lostgradient/week-schedule/components/
 export type {
   WeekScheduleDay,
   WeekScheduleProps,
+  WeekScheduleWindow,
 } from '@lostgradient/week-schedule/components/week-schedule/index.ts';
 
 export { default as XyPad } from '@lostgradient/slider/components/xy-pad/index.ts';
@@ -1068,6 +1069,14 @@ export type {
   PinInputMode,
   PinInputProps,
 } from '@lostgradient/pin-input/components/pin-input/index.ts';
+
+export { default as PlanSummary } from '@lostgradient/plan-summary/components/plan-summary/index.ts';
+export type {
+  PlanStatus,
+  PlanSummaryCallToAction,
+  PlanSummaryPlan,
+  PlanSummaryProps,
+} from '@lostgradient/plan-summary/components/plan-summary/index.ts';
 
 export { default as PolicyLock } from '@lostgradient/policy-lock/components/policy-lock/index.ts';
 export type { PolicyLockProps } from '@lostgradient/policy-lock/components/policy-lock/index.ts';
@@ -1688,6 +1697,12 @@ export type {
   TreeVirtualizedItemRenderState,
 } from '@lostgradient/tree/components/tree/index.ts';
 
+export { default as UpgradePrompt } from '@lostgradient/upgrade-prompt/components/upgrade-prompt/index.ts';
+export type {
+  UpgradePromptLayout,
+  UpgradePromptProps,
+} from '@lostgradient/upgrade-prompt/components/upgrade-prompt/index.ts';
+
 export { default as TreeItem } from '@lostgradient/tree/components/tree-item/index.ts';
 export type {
   TreeItemProps,
@@ -1873,13 +1888,20 @@ export type {
   ChartDataTableVisibility,
   ChartFormatterContext,
   ChartGeometry,
+  ChartInteractionMode,
   ChartJsonValue,
   ChartJsonXValue,
   ChartLegendPosition,
+  ChartLineStyle,
   ChartMarkContext,
+  ChartMarker,
+  ChartMarkerSchema,
   ChartNumericValue,
   ChartPoint,
+  ChartReferenceLine,
+  ChartReferenceLineSchema,
   ChartSchemaPoint,
+  ChartScrubReadout,
   ChartSharedProps,
   ChartTarget,
   ChartTheme,
@@ -1894,6 +1916,7 @@ export { setCodeHighlighterContext } from '@lostgradient/code-block/_internal/co
 export * from '@lostgradient/code-block/highlighters/shiki/index.ts';
 export type { FormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
 export { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
+export type { FormAction } from '@lostgradient/foundation/utilities/form-action.ts';
 export {
   formatCompactAge,
   formatDate,

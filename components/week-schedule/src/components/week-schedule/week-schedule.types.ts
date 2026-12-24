@@ -1,6 +1,20 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
-/** One row of a week schedule: a day, the window it runs, and what happens in it. */
+/** One of a day's windows, for a day that holds more than one. */
+export type WeekScheduleWindow = {
+  /** When the window starts, as text such as "2:00 pm". */
+  start: string;
+  /** When the window ends, as text such as "8:00 pm". */
+  end: string;
+  /** Set when the window ends after midnight. The range then reads "next day" after the end time. */
+  endsNextDay?: boolean;
+  /** What happens in the window, such as "Happy hour". */
+  description?: string;
+  /** Marks this window as running now, with the "On now" pill. */
+  live?: boolean;
+};
+
+/** One row of a week schedule: a day, the window or windows it runs, and what happens in them. */
 export type WeekScheduleDay = {
   /** The day as short text, such as "Mon". It fills the fixed day column. */
   day: string;
@@ -21,6 +35,12 @@ export type WeekScheduleDay = {
   today?: boolean;
   /** Marks the window as running now: an inverted "On now" pill carries the signal instead of colour. */
   live?: boolean;
+  /**
+   * The day's windows, for a day with several: they stack under one day label and one today fill,
+   * in the order given. A non-empty list replaces the day's own `start`, `end`, `endsNextDay`,
+   * `description` and `live`; `closed` wins over both.
+   */
+  windows?: WeekScheduleWindow[];
 };
 
 /** Props for the WeekSchedule component. */
@@ -33,6 +53,12 @@ export type WeekScheduleProps = Omit<HTMLAttributes<HTMLOListElement>, 'class'> 
   liveLabel?: string;
   /** Text of a closed day's row. Defaults to "Closed". */
   closedLabel?: string;
+  /**
+   * What stands between a window's start and end, spaced on both sides, such as "to" for
+   * "3 to 6 pm".
+   * @default "–"
+   */
+  rangeLabel?: string;
   /** Custom class merged with `.cinder-week-schedule`. */
   class?: string;
 };

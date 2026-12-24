@@ -167,9 +167,20 @@ export function holdingPlugins(rows: readonly AgentRow[]): string[] {
   return names;
 }
 
-/** What a row's status column says: `waiting` for an agent with a chat that waits on the person, `unavailable` for a held-back agent. */
-export function rowStatus(row: AgentRow): 'waiting' | 'unavailable' | 'disabled' | undefined {
-  if (row.state === 'unavailable') return 'unavailable';
+/** What a row's status says: `waiting` for an agent with a chat that waits on the person, and nothing for a held-back one, whose group's heading says it. */
+export function rowStatus(row: AgentRow): 'waiting' | 'disabled' | undefined {
+  if (row.state === 'unavailable') return undefined;
   if (row.state === 'disabled') return 'disabled';
   return row.usage !== undefined && row.usage.waiting > 0 ? 'waiting' : undefined;
+}
+
+/** Whether two names spell the same words, whatever joins them: "Tool runner" and `tool-runner`. */
+export function sameWords(first: string, second: string): boolean {
+  const letters = (text: string): string => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '');
+  return letters(first) === letters(second);
+}
+
+/** Whether an agent's name only spells its identifier out, so the identifier adds nothing: "Tool runner" and `demo:tool-runner`. */
+export function nameSaysIdentifier(name: string, id: string): boolean {
+  return sameWords(name, id.slice(id.indexOf(':') + 1));
 }

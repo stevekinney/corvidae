@@ -1,0 +1,43 @@
+{
+  "issue": "COR-3494",
+  "branch": "steve/cinder-control-options",
+  "checkedAt": "e47505e91f425bbcf5d1730e66229c350daf11de",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "knob-icon.test.ts, aria-hidden holder before the label and dial, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "knob-icon.test.ts, accessible name is label with labelVisible false, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "knob-icon.test.ts, icon then visible label with labelVisible true, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "knob-focus-ring.playwright.ts, disabled icon color, on a Sprite, exit 0; failed with the old stylesheet"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "knob-icon.test.ts, without an icon the elements are label, control and value, exit 0; a guard that also passes on the old source"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Knob README, Icons, and examples/icons.example.svelte, read"
+    },
+    {
+      "id": "DESIGN",
+      "status": "met-on-branch",
+      "evidence": "design review of pull request 1981, icon knob captures from a Sprite at 5bdb1064fd: nothing blocking; the value arc and disabled arc notes match main and are tracked in the coordinator's grouped issue"
+    }
+  ]
+}

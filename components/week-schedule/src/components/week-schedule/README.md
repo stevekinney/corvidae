@@ -1,5 +1,24 @@
 # WeekSchedule
 
+One row per day: the day, the window it runs and what happens in it. A day with several windows takes them as `windows`, which stack under the one day label and today fill; a non-empty list replaces the day's own `start`, `end`, `endsNextDay`, `description` and `live`, and `closed` wins over both. `rangeLabel` sets the words between a start and an end.
+
+```svelte
+<WeekSchedule
+  label="Every happy hour"
+  rangeLabel="to"
+  days={[
+    {
+      day: 'Today',
+      today: true,
+      windows: [
+        { start: '3', end: '6 pm', description: '$8 classics', live: true },
+        { start: '10 pm', end: '1 am', description: '$5 well drinks', endsNextDay: true },
+      ],
+    },
+  ]}
+/>
+```
+
 <!-- generated:a11y-record:required -->
 
 `WeekSchedule` displays a recurring week as one row per day: a 56px day column, a time range and a description. Today's row carries a tonal fill and a stronger day name and is announced as the current date. A live window carries an inverted "On now" pill, with no accent colour. A time range never breaks across lines, and a window that ends after midnight says "next day" after its end time.
@@ -32,6 +51,7 @@ It only displays a schedule. To edit one, use `ScheduleBuilder`.
 | `closedLabel` | `string` | no | — | Text of a closed day's row. Defaults to "Closed". |
 | `label` | `string` | no | — | Accessible name of the list, such as "Weekly schedule". Left unset, the list is unnamed. |
 | `liveLabel` | `string` | no | — | Text of the live pill. Defaults to "On now". |
+| `rangeLabel` | `string` | no | `"–"` | What stands between a window's start and end, spaced on both sides, such as "to" for "3 to 6 pm". |
 | `days` | `(opaque)` | yes | — | The days in reading order, one row each. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

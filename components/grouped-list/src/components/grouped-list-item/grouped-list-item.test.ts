@@ -240,7 +240,8 @@ describe('GroupedListItem', () => {
     // (COR-2329: a button the width of the row read as a page-wide pill).
     expect(phone).toMatch(/__actions \{[^}]*flex: 1 0 100%[^}]*flex-flow: row wrap/);
     expect(phone).toMatch(/__actions \{[^}]*justify-content: flex-start/);
-    expect(phone).not.toContain('inline-size: 100%');
+    // `max-inline-size` caps a name or its meta; a set width is what would stretch a button.
+    expect(phone).not.toMatch(/(?<![\w-])inline-size: 100%/);
     expect(phone).not.toContain('align-items: stretch');
   });
 

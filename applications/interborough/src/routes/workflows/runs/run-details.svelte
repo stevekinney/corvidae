@@ -381,13 +381,17 @@
     <span class="ib-run-value">{RUN_DETAIL_COPY.facts.builtInVersion}</span>
   {:else if versionStanding !== undefined && versionStanding.state !== 'unknown'}
     <!-- The version the run ran, and whether it is the workflow's current one (rows 54p, 55d). -->
-    <span class="ib-run-value" data-version-state={versionStanding.state}>
-      <StatusDot
-        status={versionStanding.state === 'current' ? 'success' : 'neutral'}
-        label={versionStanding.state === 'current'
-          ? RUN_DETAIL_COPY.instance.versionCurrent(versionStanding.ran)
-          : RUN_DETAIL_COPY.instance.versionOlder(versionStanding.ran)}
-      />
+    <span class="ib-run-value ib-fact-line" data-version-state={versionStanding.state}>
+      <span
+        ><StatusDot
+          status={versionStanding.state === 'current' ? 'success' : 'neutral'}
+          label={versionStanding.ran}
+        /></span
+      >{' '}<span
+        >{versionStanding.state === 'current'
+          ? RUN_DETAIL_COPY.instance.versionCurrent
+          : RUN_DETAIL_COPY.instance.versionOlder}</span
+      >
     </span>
   {:else}
     <code class="ib-identifier ib-run-value">{versionSummary}</code>

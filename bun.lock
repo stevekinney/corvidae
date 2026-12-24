@@ -1451,6 +1451,7 @@
         "@lostgradient/person-card": "workspace:*",
         "@lostgradient/phone-input": "workspace:*",
         "@lostgradient/pin-input": "workspace:*",
+        "@lostgradient/plan-summary": "workspace:*",
         "@lostgradient/policy-lock": "workspace:*",
         "@lostgradient/popover": "workspace:*",
         "@lostgradient/portal": "workspace:*",
@@ -1521,6 +1522,7 @@
         "@lostgradient/tooltip": "workspace:*",
         "@lostgradient/transfer-list": "workspace:*",
         "@lostgradient/tree": "workspace:*",
+        "@lostgradient/upgrade-prompt": "workspace:*",
         "@lostgradient/video-thumbnail": "workspace:*",
         "@lostgradient/virtual-list": "workspace:*",
         "@lostgradient/visually-hidden": "workspace:*",
@@ -2098,6 +2100,7 @@
         "postcss": "catalog:",
         "postcss-selector-parser": "catalog:",
         "svelte-check": "catalog:",
+        "svelte2tsx": "catalog:",
         "typescript": "catalog:",
         "zod": "catalog:",
       },
@@ -3563,6 +3566,29 @@
         "typescript": "catalog:",
       },
     },
+    "components/plan-summary": {
+      "name": "@lostgradient/plan-summary",
+      "dependencies": {
+        "@lostgradient/badge": "workspace:*",
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/card": "workspace:*",
+        "@lostgradient/empty-state": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/policy-lock": {
       "name": "@lostgradient/policy-lock",
       "dependencies": {
@@ -3647,7 +3673,9 @@
       "dependencies": {
         "@lostgradient/badge": "workspace:*",
         "@lostgradient/button": "workspace:*",
+        "@lostgradient/card": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -4271,6 +4299,7 @@
         "@lostgradient/button": "workspace:*",
         "@lostgradient/data-list": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/grouped-list": "workspace:*",
         "@lostgradient/status-dot": "workspace:*",
         "@lostgradient/table": "workspace:*",
         "@lostgradient/visually-hidden": "workspace:*",
@@ -4321,6 +4350,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -5032,6 +5062,26 @@
         "typescript": "catalog:",
       },
     },
+    "components/upgrade-prompt": {
+      "name": "@lostgradient/upgrade-prompt",
+      "dependencies": {
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/card": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/video-thumbnail": {
       "name": "@lostgradient/video-thumbnail",
       "dependencies": {
@@ -5098,6 +5148,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -5269,6 +5320,23 @@
       "peerDependencies": {
         "@tanstack/svelte-query": "catalog:",
         "svelte": "catalog:",
+      },
+    },
+    "packages/billing": {
+      "name": "@lostgradient/billing",
+      "bin": {
+        "billing": "./src/bin.ts",
+      },
+      "dependencies": {
+        "stripe": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
       },
     },
     "packages/bungalow": {
@@ -5481,6 +5549,7 @@
         "openid-client": "catalog:",
       },
       "devDependencies": {
+        "@cloudflare/workers-types": "catalog:",
         "@lostgradient/mcp": "workspace:*",
         "@lostgradient/storage-bun-sqlite": "workspace:*",
         "@lostgradient/storage-d1": "workspace:*",
@@ -5489,6 +5558,7 @@
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/velveteen": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
+        "@playwright/test": "catalog:",
         "@types/bun": "catalog:",
         "armorer": "workspace:*",
         "oxlint": "catalog:",
@@ -5888,7 +5958,7 @@
         "@lostgradient/storage": "workspace:*",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261210.1",
+        "@cloudflare/workers-types": "catalog:",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -6501,6 +6571,7 @@
     "@anthropic-ai/sdk": "^0.122.0",
     "@arethetypeswrong/cli": "^0.18.5",
     "@axe-core/playwright": "^4.10.0",
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@codemirror/autocomplete": "6.20.3",
     "@codemirror/commands": "6.11.1",
     "@codemirror/lang-json": "6.0.2",
@@ -6626,6 +6697,7 @@
     "shiki": "^3.21.0",
     "smol-toml": "^1.9.0",
     "standardwebhooks": "^1.1.1",
+    "stripe": "^23.4.0",
     "svelte": "5.61.1",
     "svelte-check": "4.7.6",
     "svelte2tsx": "^0.7.33",
@@ -6963,6 +7035,8 @@
 
     "@lostgradient/banner": ["@lostgradient/banner@workspace:components/banner"],
 
+    "@lostgradient/billing": ["@lostgradient/billing@workspace:packages/billing"],
+
     "@lostgradient/breadcrumbs": ["@lostgradient/breadcrumbs@workspace:components/breadcrumbs"],
 
     "@lostgradient/bun-plugin-svelte": ["@lostgradient/bun-plugin-svelte@0.2.0", "", { "peerDependencies": { "@types/bun": "*", "svelte": ">=5.60.0 <6" }, "optionalPeers": ["@types/bun"] }, "sha512-PHHOk/E1FOU7WoLiWOvnf+a3BwgD7YlnRRXPqu6AcotTu5k6wvFSwBWxCpjjzXTH6wRXnRitT9Cop+ABe//HhA=="],
@@ -7273,6 +7347,8 @@
 
     "@lostgradient/pin-input": ["@lostgradient/pin-input@workspace:components/pin-input"],
 
+    "@lostgradient/plan-summary": ["@lostgradient/plan-summary@workspace:components/plan-summary"],
+
     "@lostgradient/playground": ["@lostgradient/playground@workspace:applications/playground"],
 
     "@lostgradient/plugin-anthropic": ["@lostgradient/plugin-anthropic@workspace:plugins/anthropic"],
@@ -7472,6 +7548,8 @@
     "@lostgradient/tree": ["@lostgradient/tree@workspace:components/tree"],
 
     "@lostgradient/typescript": ["@lostgradient/typescript@workspace:configuration/typescript"],
+
+    "@lostgradient/upgrade-prompt": ["@lostgradient/upgrade-prompt@workspace:components/upgrade-prompt"],
 
     "@lostgradient/velveteen": ["@lostgradient/velveteen@workspace:packages/velveteen"],
 
@@ -8782,6 +8860,8 @@
     "strip-indent": ["strip-indent@3.0.0", "", { "dependencies": { "min-indent": "^1.0.0" } }, "sha512-laJTa3Jb+VQpaC6DseHhF7dXVqHTfJPCRDaEbid/drOhgitgYku/letMUqOXFoWV0zIIUbjpdH2t+tYj4bQMRQ=="],
 
     "strip-json-comments": ["strip-json-comments@5.0.3", "", {}, "sha512-1tB5mhVo7U+ETBKNf92xT4hrQa3pm0MZ0PQvuDnWgAAGHDsfp4lPSpiS6psrSiet87wyGPh9ft6wmhOMQ0hDiw=="],
+
+    "stripe": ["stripe@23.4.0", "", { "peerDependencies": { "@types/node": ">=20" }, "optionalPeers": ["@types/node"] }, "sha512-9TCSxe0M1pQheiq1CwF0at7AOLZn3FWQma5KOk3k239jNZRMbknTsMeNPQO2xCxXEzDAoYn9LNznScfroZq91A=="],
 
     "style-mod": ["style-mod@4.1.3", "", {}, "sha512-i/n8VsZydrugj3Iuzll8+x/00GH2vnYsk1eomD8QiRrSAeW6ItbCQDtfXCeJHd0iwiNagqjQkvpvREEPtW3IoQ=="],
 

@@ -29,6 +29,27 @@ Presents a fixed palette of color swatches for constrained color selection.
 <p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">Selected: {selected}</p>
 ```
 
+## Two-tone swatches and theme pickers
+
+Give a swatch a `secondaryColor` to split it diagonally, with `color` in the top left and the second color in the bottom right, in left-to-right and right-to-left pages alike. A theme usually needs its own `value` too: a swatch is identified by `value`, or by `color` when it has none, so two themes that share a light color stay two swatches. Selection, `onValueChange` and the bound `value` all use that identity.
+
+A two-tone swatch is named by its `name`, or by both color strings without one. Give each theme a name.
+
+```svelte
+<script lang="ts">
+  import { ColorSwatchPicker } from '@lostgradient/cinder';
+
+  const themes = [
+    { value: 'mono', name: 'Mono', color: '#ffffff', secondaryColor: '#000000' },
+    { value: 'ocean', name: 'Ocean', color: '#ffffff', secondaryColor: '#1d4ed8' },
+  ];
+
+  let theme = $state('mono');
+</script>
+
+<ColorSwatchPicker colors={themes} bind:value={theme} label="Theme" />
+```
+
 ## Props
 
 <!-- generated:props:start -->
@@ -42,10 +63,10 @@ Presents a fixed palette of color swatches for constrained color selection.
 | `layout` | `"grid"` \| `"stack"` | no | — | Layout direction. Default `'grid'`. Note: grid layout uses one-dimensional DOM-order navigation for both ArrowLeft/Right and ArrowUp/Down. True column-aware navigation is not implemented in v1 — see a11y memo. |
 | `shape` | `"circle"` \| `"square"` | no | — | Visual shape of each swatch. Default `'circle'`. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | — | Swatch dimension token. Default `'md'`. |
-| `value` | `string` | no | — | Bindable selected color. |
+| `value` | `string` | no | — | Bindable selection: the selected swatch's `value`, or its `color` when it has none. |
 | `colors` | `(opaque)` | yes | — | Palette to render. Not expressible in JSON Schema; see the component types for the signature. |
 | `indicator` | `(opaque)` | no | — | Snippet that replaces the default check-icon indicator on the selected swatch. Receives the active swatch and the computed contrast color for the icon. Not expressible in JSON Schema; see the component types for the signature. |
-| `onValueChange` | `(opaque)` | no | — | Fired when the selected swatch changes. Not expressible in JSON Schema; see the component types for the signature. |
+| `onValueChange` | `(opaque)` | no | — | Fired when the selected swatch changes, with its `value`, or its `color` when it has none. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

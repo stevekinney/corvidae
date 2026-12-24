@@ -30,7 +30,11 @@ test('independent approvals retain native tool access after one grant is revoked
     startingScopes: ['read'],
     scopeDescriptions: { read: 'Read assets' },
     identity: {
-      session: async () => ({ ...identity, binding: 'session' }),
+      session: async () => ({
+        ...identity,
+        binding: 'session',
+        stillSignedIn: async () => true,
+      }),
       signIn: async () => new Response(null, { status: 401 }),
       principalForGrant: async () => ({ delegableScopes: ['read'] }),
     },
@@ -86,6 +90,7 @@ test('independent approvals retain native tool access after one grant is revoked
         scopes: ['read'],
       }),
     ).toBe(true);
+    expect(await storeA.activateGrant(id)).toBe(true);
     expect(
       await storeB.exchange({
         issuer: consent.issuer,
