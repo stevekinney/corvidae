@@ -27,6 +27,38 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 - No attribution header is sent, and the provider never falls back to `OPENAI_API_KEY`: without a key it fails as a 401 before any request.
 - A response that stops at `finish_reason: "length"`, whole or streamed, throws `OpenRouterOutputLimitError`: its text is cut short and its tool calls may be, so nothing in it is returned or executed. It is a non-retryable `ProviderContractError` carrying the billed `usage`, the upstream `nativeFinishReason` (such as `max_tokens`) and the `responseId`. An agent run over this provider ends with `finishReason: 'error'`, and the run's `AgentRunError` holds it as `cause`; `isOpenRouterOutputLimitError` recognizes it from another package copy.
 
+## Model connections
+
+`@lostgradient/operative-openrouter/connection` binds this provider to one host-authorized [model connection](../model-connections/README.md). `createOpenRouterConnection({ admission, connection, request, fetch })` returns `generate(model)` and `stream(model)`. Only `auth: 'api-key'` with `billing: 'api-key'` is accepted; every request is admitted again immediately before it is sent, goes only to `https://openrouter.ai/api/v1` through your `fetch`, and carries only the key that admission read. OpenRouter meters an API key: neither sign-in below is a consumer subscription, and a price or cost OpenRouter does not report stays absent.
+
+## Sign-in
+
+`@lostgradient/operative-openrouter/sign-in` obtains that key, either through OpenRouter's [OAuth PKCE flow](https://openrouter.ai/docs/use-cases/oauth-pkce) or from a key the person pastes. `createOpenRouterSignIn({ pending, credentials, fetch })` takes:
+
+- `pending`: `savePending` and `takePending`, which the credential store of `@lostgradient/model-connections/credential-store` has. `takePending` must return an entry at most once.
+- `credentials`: `save`, `revoke` and `status`, which `createOutboundCredentials` of `@lostgradient/credentials/outbound` has. `save` must refuse over a revoked connection.
+
+`begin({ ownerId, workspaceId, redirectUri })` returns the `authorizationUrl` to open and a new `connectionId`. `complete({ ownerId, workspaceId, callbackUrl })` finishes it. `connectWithKey({ ownerId, workspaceId, key })` saves a pasted key under a new `connectionId`. `disconnect({ ownerId, workspaceId, connectionId })` revokes it, during a sign-in or after. Register the connection only on `ok: true`. No result holds a key, code or verifier, and no method throws for a failed sign-in.
+
+| Case | Result `code` | Exchange requests | Credential writes | Usable credential | Pending entry |
+| --- | --- | --- | --- | --- | --- |
+| begin | (authorization URL) | 0 | 0 | none | saved for ten minutes |
+| begin, pending store fails | `save-failed` | 0 | 0 | none | none |
+| callback | success | 1 | 1 | the new one | consumed |
+| duplicate or racing callback | `unknown-state` for all but one | 1 in all | 1 in all | one | consumed once |
+| denied (no `code`, or `error`) | `denied` | 0 | 0 | none | consumed when the callback carries `state` |
+| expired | `unknown-state` or `expired` | 0 | 0 | none | gone |
+| wrong owner or workspace | `unknown-state` | 0 | 0 | none | left for its owner |
+| wrong redirect | `wrong-redirect` | 0 | 0 | none | consumed |
+| exchange answers an error or a redirect | `exchange-refused` | 1 | 0 | none | consumed |
+| exchange unreachable | `exchange-unavailable` | 1 | 0 | none | consumed |
+| exchange answer malformed | `malformed-response` | 1 | 0 | none | consumed |
+| disconnected before the callback | `disconnected` | 0 | 0 | none | consumed |
+| disconnected during the exchange | `disconnected` | 1 | refused | none | consumed |
+| save fails | `save-failed` | 1 | 1 | none: the connection is revoked | consumed |
+
+OpenRouter sends no `state` when the person denies, so any callback without a `code` is read as a denial; that reading is this package's, not documented behavior. Codes are single-use and expire after ten minutes. Checked 2026-12-24 against the flow above and OpenRouter's [OpenAPI description](https://openrouter.ai/openapi.json) of `POST /api/v1/auth/keys`, with `openai` 7.15.0.
+
 ## Zero data retention
 
 Set `zdr: true` in a factory's options, or in either of the definition's configurations, to require [zero data retention](https://openrouter.ai/docs/guides/features/zdr). It is off by default, and any value but `false` or none turns it on.

@@ -5879,6 +5879,8 @@
         "openai": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/credentials": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
