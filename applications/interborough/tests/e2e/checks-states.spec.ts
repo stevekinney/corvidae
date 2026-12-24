@@ -523,7 +523,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(scored('Accuracy')).toContainText(/Scorer .*Score 0\.31/);
     const unchecked = scored('Groundedness');
     await expect(unchecked).toContainText('Couldn’t check');
-    await expect(unchecked).toContainText('Scorer Tool runner');
+    await expect(unchecked).toContainText('Scorer Draft release notes Tool runner');
     await expect(unchecked).not.toContainText(/score \d/);
     await expect(
       filterBar(page).getByRole('radio', { name: 'Scorers', exact: true }),

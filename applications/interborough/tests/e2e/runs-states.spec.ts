@@ -520,7 +520,7 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
       await openRuns(page, 1280);
       await expect(
         page.locator('main li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
-      ).toHaveText(/^\s*Schedule\s+Assistant\s+every day at .+\s*$/);
+      ).toHaveText(/^\s*Schedule\s+Assistant\s+Every day at .+\s*$/);
       // This ordinary ready frame owns the paired light and dark desktop captures. The dedicated
       // dark case below remains an accessibility and legibility check only.
       await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });

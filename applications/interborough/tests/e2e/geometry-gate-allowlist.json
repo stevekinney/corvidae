@@ -207,14 +207,14 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div.ib-retention-field"
+    "subject": "span.cinder-form-field__label and div.ib-retention-field"
   },
   {
     "route": "/settings/data-and-retention",
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div.weft-setting__unset"
+    "subject": "span.cinder-form-field__label and div.weft-setting__unset"
   },
   {
     "route": "/settings/data-and-retention",
@@ -242,7 +242,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div.cinder-form-field"
+    "subject": "label.cinder-form-field__label and div.cinder-form-field"
   },
   {
     "route": "/workflows/:workflow",

@@ -558,7 +558,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
           awaitingSignal: expect.objectContaining({ awaitingSignal: `${id}-wait` }),
         });
       await expect(row).toHaveAttribute('data-status', 'Waiting for a signal');
-      await expect(row).toContainText(`waiting for signal ${id}-wait`);
+      await expect(row).toContainText(`Waiting for signal ${id}-wait`);
     } finally {
       for (const runId of running.values()) {
         const answer = await bureau(request, 'bureau.workflows.runs.cancel', { runId });

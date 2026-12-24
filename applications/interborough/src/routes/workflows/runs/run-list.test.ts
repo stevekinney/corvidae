@@ -802,7 +802,7 @@ describe('the runs a schedule missed', () => {
     // keeps the whole line as its tooltip (rows 05w, 05x).
     expect(row.getAttribute('data-cinder-phone-width')).toBe('viewport');
     expect(row.classList.contains('cinder-stacked-list-item--wrap-meta')).toBe(true);
-    expect(row.querySelector('[title*="every day at 9:00\u00a0AM"]')).not.toBeNull();
+    expect(row.querySelector('[title*="Every day at 9:00\u00a0AM"]')).not.toBeNull();
 
     await fireEvent.click(within(row).getByRole('button', { name: /Show/ }));
     const occurrences = within(row).getByRole('list', {
