@@ -10,29 +10,33 @@
   let uploadPaths = $state<string[]>([]);
 </script>
 
-<DropZone
-  foldersAllowed
-  onFilesAccepted={() => {}}
-  onFilesWithPaths={(files) => {
-    zonePaths = files.map((item) => item.path);
-  }}
-/>
-<p data-testid="page-target">Drop on the page</p>
-<ul data-testid="zone-paths">
-  {#each zonePaths as path (path)}
-    <li>{path}</li>
-  {/each}
-</ul>
+<!-- One visible root: the DropZone overlay comes first in the DOM and is hidden until a drag. -->
+<div>
+  <DropZone
+    foldersAllowed
+    onFilesAccepted={() => {}}
+    onFilesWithPaths={(files) => {
+      zonePaths = files.map((item) => item.path);
+    }}
+  />
+  <p data-testid="page-target">Drop on the page</p>
+  <ul data-testid="zone-paths">
+    {#each zonePaths as path (path)}
+      <li>{path}</li>
+    {/each}
+  </ul>
 
-<FileUpload
-  id="folder-upload"
-  foldersAllowed
-  onFilesWithPaths={(files) => {
-    uploadPaths = files.map((item) => item.path);
-  }}
-/>
-<ul data-testid="upload-paths">
-  {#each uploadPaths as path (path)}
-    <li>{path}</li>
-  {/each}
-</ul>
+  <FileUpload
+    id="folder-upload"
+    label="Skill files"
+    foldersAllowed
+    onFilesWithPaths={(files) => {
+      uploadPaths = files.map((item) => item.path);
+    }}
+  />
+  <ul data-testid="upload-paths">
+    {#each uploadPaths as path (path)}
+      <li>{path}</li>
+    {/each}
+  </ul>
+</div>
