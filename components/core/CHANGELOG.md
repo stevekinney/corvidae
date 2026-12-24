@@ -20,6 +20,7 @@
 - A form reset now empties the value of `DateRangeField` along with its text, and its text follows the value when a clamp keeps it. A reset button now empties the value of `DatePicker` too.
 - `DropZone` and `FileUpload` accept `foldersAllowed` and `onFilesWithPaths`: a dropped folder delivers every file inside it with its path, and `FileUpload` shows a "Choose folder" button.
 - Breaking: `RejectedFile.file`, `FileUploadRejection.file` and `FileUploadEntry.file` are optional, because a folder or an unreadable entry has no `File`. `RejectedFile` and `FileUploadRejection` carry a `path`, and `FileUploadRejectionReason` adds `folder` and `unreadable`. A folder dropped where folders are not allowed is now refused instead of arriving as an empty file.
+- `LineChart`, `AreaChart` and `BarChart` accept `referenceLines`, and `minimum` and `maximum` on a numeric axis. `LineChart` and `AreaChart` also accept `markers`, a series `lineStyle`, and a `scrub` interaction mode with a bindable `selectedX`. `LineChart` accepts `endLabelsVisible`.
 - `NavigationBar` accepts `divided`: with `divided={false}` the bar draws no line. A page that ends in `placement="bottom"` is no longer 5 pixels taller than its screen, and a focused tab's ring stays inside the tab.
 
 ## 0.40.0
