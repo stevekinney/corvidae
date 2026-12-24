@@ -109,7 +109,11 @@ function identifierOrNull(value: string | null | undefined): string | null {
 
 /**
  * The step a workflow instance failed at as its file writes it: its number from the timeline, and its
- * title from the version the instance ran, never from a later one. `null` for a failure outside a step.
+ * title from the version the instance ran. `null` for a failure outside a step.
+ *
+ * A later version that changes what the workflow does never names it. One that only renames a step
+ * does, because titles are no part of the engine's version: the run page's own step rows take the
+ * newest title the same way, so the two always agree.
  */
 async function workflowFailureStep(
   reads: RunFailureReads,

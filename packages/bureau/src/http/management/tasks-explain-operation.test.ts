@@ -415,6 +415,26 @@ describe('bureau.tasks.explain for a failed workflow run', () => {
     expect(response.result).toEqual(before.result);
   });
 
+  it('follows a step that was only renamed, as the run page’s own step rows do', async () => {
+    const served = await serveFailing({ title: 'Write the digest' });
+    await failedRun(served, 'renamed-digest');
+    // Only the title changes, which is no part of the engine's version: it is still the step it ran.
+    const current = await served.bureau.workflows!.get('digest');
+    await served.bureau.workflows!.update(
+      'digest',
+      {
+        agent: 'writer',
+        trigger: FAST_SCHEDULE,
+        steps: [{ ...AGENT_STEP, title: 'Draft the digest' }],
+      },
+      { expectedHash: current?.hash ?? '' },
+    );
+
+    const response = await explainRun(served, 'renamed-digest');
+
+    expect(response.result?.['step']).toMatchObject({ name: 'Draft the digest' });
+  });
+
   it('AC4: lists the guardrail that fired in one of the instance’s steps', async () => {
     const served = await serveFailing({ guarded: true });
     await failedRun(served, 'guarded-digest');
