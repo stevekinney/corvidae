@@ -13,6 +13,9 @@
         },
         "pingEvent": {
           "$ref": "#/components/messages/bureau_events_pingEvent"
+        },
+        "reloadEvent": {
+          "$ref": "#/components/messages/bureau_events_reloadEvent"
         }
       },
       "title": "Subscribe to a bureau’s lifecycle events with replay-from-cursor",
@@ -31,6 +34,9 @@
         },
         "pingEvent": {
           "$ref": "#/components/messages/bureau_settings_events_pingEvent"
+        },
+        "reloadEvent": {
+          "$ref": "#/components/messages/bureau_settings_events_reloadEvent"
         }
       },
       "title": "Follow changes to the runtime settings",
@@ -49,6 +55,9 @@
         },
         "pingEvent": {
           "$ref": "#/components/messages/bureau_tasks_events_pingEvent"
+        },
+        "reloadEvent": {
+          "$ref": "#/components/messages/bureau_tasks_events_reloadEvent"
         }
       },
       "title": "Follow one task’s lifecycle",
@@ -67,6 +76,9 @@
         },
         "pingEvent": {
           "$ref": "#/components/messages/operative_runs_events_pingEvent"
+        },
+        "reloadEvent": {
+          "$ref": "#/components/messages/operative_runs_events_reloadEvent"
         }
       },
       "title": "Subscribe to an agent run’s events with replay-from-cursor",
@@ -226,6 +238,9 @@
         "payload": {
           "additionalProperties": false,
           "properties": {
+            "cursor": {
+              "type": "string"
+            },
             "emittedAtMs": {
               "type": "number"
             },
@@ -240,7 +255,30 @@
           "type": "object"
         },
         "summary": "SSE ping keepalive for bureau.events.",
-        "x-weft-sse-frame": "event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true]}\\n\\n"
+        "x-weft-sse-frame": "[id: <cursor>\\n]event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true,\"cursor\":\"<cursor>\"]}\\n\\n"
+      },
+      "bureau_events_reloadEvent": {
+        "bindings": {
+          "http": {
+            "event": "backchannel:reload"
+          }
+        },
+        "contentType": "text/event-stream",
+        "name": "bureau_events_reloadEvent",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cursor"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent by a live feed of bureau.events when events were missed: read the state again, then follow from the cursor.",
+        "x-weft-sse-frame": "id: <cursor>\\nevent: backchannel:reload\\ndata: {\"cursor\":\"<cursor>\"}\\n\\n"
       },
       "bureau_settings_events_errorEvent": {
         "bindings": {
@@ -335,6 +373,9 @@
         "payload": {
           "additionalProperties": false,
           "properties": {
+            "cursor": {
+              "type": "string"
+            },
             "emittedAtMs": {
               "type": "number"
             },
@@ -349,7 +390,30 @@
           "type": "object"
         },
         "summary": "SSE ping keepalive for bureau.settings.events.",
-        "x-weft-sse-frame": "event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true]}\\n\\n"
+        "x-weft-sse-frame": "[id: <cursor>\\n]event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true,\"cursor\":\"<cursor>\"]}\\n\\n"
+      },
+      "bureau_settings_events_reloadEvent": {
+        "bindings": {
+          "http": {
+            "event": "backchannel:reload"
+          }
+        },
+        "contentType": "text/event-stream",
+        "name": "bureau_settings_events_reloadEvent",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cursor"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent by a live feed of bureau.settings.events when events were missed: read the state again, then follow from the cursor.",
+        "x-weft-sse-frame": "id: <cursor>\\nevent: backchannel:reload\\ndata: {\"cursor\":\"<cursor>\"}\\n\\n"
       },
       "bureau_tasks_events_errorEvent": {
         "bindings": {
@@ -727,6 +791,9 @@
         "payload": {
           "additionalProperties": false,
           "properties": {
+            "cursor": {
+              "type": "string"
+            },
             "emittedAtMs": {
               "type": "number"
             },
@@ -741,7 +808,30 @@
           "type": "object"
         },
         "summary": "SSE ping keepalive for bureau.tasks.events.",
-        "x-weft-sse-frame": "event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true]}\\n\\n"
+        "x-weft-sse-frame": "[id: <cursor>\\n]event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true,\"cursor\":\"<cursor>\"]}\\n\\n"
+      },
+      "bureau_tasks_events_reloadEvent": {
+        "bindings": {
+          "http": {
+            "event": "backchannel:reload"
+          }
+        },
+        "contentType": "text/event-stream",
+        "name": "bureau_tasks_events_reloadEvent",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cursor"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent by a live feed of bureau.tasks.events when events were missed: read the state again, then follow from the cursor.",
+        "x-weft-sse-frame": "id: <cursor>\\nevent: backchannel:reload\\ndata: {\"cursor\":\"<cursor>\"}\\n\\n"
       },
       "operative_runs_events_errorEvent": {
         "bindings": {
@@ -889,6 +979,9 @@
         "payload": {
           "additionalProperties": false,
           "properties": {
+            "cursor": {
+              "type": "string"
+            },
             "emittedAtMs": {
               "type": "number"
             },
@@ -903,7 +996,30 @@
           "type": "object"
         },
         "summary": "SSE ping keepalive for operative.runs.events.",
-        "x-weft-sse-frame": "event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true]}\\n\\n"
+        "x-weft-sse-frame": "[id: <cursor>\\n]event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true,\"cursor\":\"<cursor>\"]}\\n\\n"
+      },
+      "operative_runs_events_reloadEvent": {
+        "bindings": {
+          "http": {
+            "event": "backchannel:reload"
+          }
+        },
+        "contentType": "text/event-stream",
+        "name": "operative_runs_events_reloadEvent",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cursor"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent by a live feed of operative.runs.events when events were missed: read the state again, then follow from the cursor.",
+        "x-weft-sse-frame": "id: <cursor>\\nevent: backchannel:reload\\ndata: {\"cursor\":\"<cursor>\"}\\n\\n"
       }
     },
     "schemas": {
@@ -944,6 +1060,9 @@
           "$ref": "#/components/messages/bureau_events_pingEvent"
         },
         {
+          "$ref": "#/components/messages/bureau_events_reloadEvent"
+        },
+        {
           "$ref": "#/components/messages/bureau_events_errorEvent"
         }
       ],
@@ -966,6 +1085,9 @@
         },
         {
           "$ref": "#/components/messages/bureau_settings_events_pingEvent"
+        },
+        {
+          "$ref": "#/components/messages/bureau_settings_events_reloadEvent"
         },
         {
           "$ref": "#/components/messages/bureau_settings_events_errorEvent"
@@ -992,6 +1114,9 @@
           "$ref": "#/components/messages/bureau_tasks_events_pingEvent"
         },
         {
+          "$ref": "#/components/messages/bureau_tasks_events_reloadEvent"
+        },
+        {
           "$ref": "#/components/messages/bureau_tasks_events_errorEvent"
         }
       ],
@@ -1014,6 +1139,9 @@
         },
         {
           "$ref": "#/components/messages/operative_runs_events_pingEvent"
+        },
+        {
+          "$ref": "#/components/messages/operative_runs_events_reloadEvent"
         },
         {
           "$ref": "#/components/messages/operative_runs_events_errorEvent"

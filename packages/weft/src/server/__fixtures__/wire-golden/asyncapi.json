@@ -13,6 +13,9 @@
         },
         "pingEvent": {
           "$ref": "#/components/messages/weft_events_sse_pingEvent"
+        },
+        "reloadEvent": {
+          "$ref": "#/components/messages/weft_events_sse_reloadEvent"
         }
       },
       "title": "Stream fleet events as Server-Sent Events",
@@ -33,6 +36,12 @@
         },
         "eventDeliver": {
           "$ref": "#/components/messages/weft_events_subscribe_eventDeliver"
+        },
+        "eventReload": {
+          "$ref": "#/components/messages/weft_events_subscribe_eventReload"
+        },
+        "eventReplayComplete": {
+          "$ref": "#/components/messages/weft_events_subscribe_eventReplayComplete"
         },
         "subscribeAck": {
           "$ref": "#/components/messages/weft_events_subscribe_subscribeAck"
@@ -66,6 +75,12 @@
         "eventDeliver": {
           "$ref": "#/components/messages/weft_workflows_events_eventDeliver"
         },
+        "eventReload": {
+          "$ref": "#/components/messages/weft_workflows_events_eventReload"
+        },
+        "eventReplayComplete": {
+          "$ref": "#/components/messages/weft_workflows_events_eventReplayComplete"
+        },
         "subscribeAck": {
           "$ref": "#/components/messages/weft_workflows_events_subscribeAck"
         },
@@ -95,6 +110,9 @@
         },
         "pingEvent": {
           "$ref": "#/components/messages/weft_workflows_events_sse_pingEvent"
+        },
+        "reloadEvent": {
+          "$ref": "#/components/messages/weft_workflows_events_sse_reloadEvent"
         }
       },
       "title": "Stream workflow events as Server-Sent Events",
@@ -256,6 +274,9 @@
         "payload": {
           "additionalProperties": false,
           "properties": {
+            "cursor": {
+              "type": "string"
+            },
             "emittedAtMs": {
               "type": "number"
             },
@@ -270,7 +291,30 @@
           "type": "object"
         },
         "summary": "SSE ping keepalive for weft.events.sse.",
-        "x-weft-sse-frame": "event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true]}\\n\\n"
+        "x-weft-sse-frame": "[id: <cursor>\\n]event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true,\"cursor\":\"<cursor>\"]}\\n\\n"
+      },
+      "weft_events_sse_reloadEvent": {
+        "bindings": {
+          "http": {
+            "event": "backchannel:reload"
+          }
+        },
+        "contentType": "text/event-stream",
+        "name": "weft_events_sse_reloadEvent",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cursor"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent by a live feed of weft.events.sse when events were missed: read the state again, then follow from the cursor.",
+        "x-weft-sse-frame": "id: <cursor>\\nevent: backchannel:reload\\ndata: {\"cursor\":\"<cursor>\"}\\n\\n"
       },
       "weft_events_subscribe_errorFrame": {
         "contentType": "application/json",
@@ -419,6 +463,86 @@
           "type": "object"
         },
         "summary": "Event delivery notification for weft.events.subscribe."
+      },
+      "weft_events_subscribe_eventReload": {
+        "contentType": "application/json",
+        "name": "weft_events_subscribe_eventReload",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0",
+              "type": "string"
+            },
+            "method": {
+              "const": "weft.events.reload",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": false,
+              "properties": {
+                "cursor": {
+                  "type": "string"
+                },
+                "subscriptionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "cursor"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent by a live feed of weft.events.subscribe when events were missed: read the state again, then follow from the cursor."
+      },
+      "weft_events_subscribe_eventReplayComplete": {
+        "contentType": "application/json",
+        "name": "weft_events_subscribe_eventReplayComplete",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0",
+              "type": "string"
+            },
+            "method": {
+              "const": "weft.events.replay-complete",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": false,
+              "properties": {
+                "cursor": {
+                  "type": "string"
+                },
+                "subscriptionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "cursor"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent once by a live feed of weft.events.subscribe when everything recorded before the subscription has been delivered."
       },
       "weft_events_subscribe_subscribeAck": {
         "contentType": "application/json",
@@ -859,6 +983,86 @@
         },
         "summary": "Event delivery notification for weft.workflows.events."
       },
+      "weft_workflows_events_eventReload": {
+        "contentType": "application/json",
+        "name": "weft_workflows_events_eventReload",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0",
+              "type": "string"
+            },
+            "method": {
+              "const": "weft.events.reload",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": false,
+              "properties": {
+                "cursor": {
+                  "type": "string"
+                },
+                "subscriptionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "cursor"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent by a live feed of weft.workflows.events when events were missed: read the state again, then follow from the cursor."
+      },
+      "weft_workflows_events_eventReplayComplete": {
+        "contentType": "application/json",
+        "name": "weft_workflows_events_eventReplayComplete",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0",
+              "type": "string"
+            },
+            "method": {
+              "const": "weft.events.replay-complete",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": false,
+              "properties": {
+                "cursor": {
+                  "type": "string"
+                },
+                "subscriptionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "cursor"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent once by a live feed of weft.workflows.events when everything recorded before the subscription has been delivered."
+      },
       "weft_workflows_events_sse_errorEvent": {
         "bindings": {
           "http": {
@@ -956,6 +1160,9 @@
         "payload": {
           "additionalProperties": false,
           "properties": {
+            "cursor": {
+              "type": "string"
+            },
             "emittedAtMs": {
               "type": "number"
             },
@@ -970,7 +1177,30 @@
           "type": "object"
         },
         "summary": "SSE ping keepalive for weft.workflows.events.sse.",
-        "x-weft-sse-frame": "event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true]}\\n\\n"
+        "x-weft-sse-frame": "[id: <cursor>\\n]event: ping\\ndata: {\"emittedAtMs\":<timestamp>[,\"replayComplete\":true,\"cursor\":\"<cursor>\"]}\\n\\n"
+      },
+      "weft_workflows_events_sse_reloadEvent": {
+        "bindings": {
+          "http": {
+            "event": "backchannel:reload"
+          }
+        },
+        "contentType": "text/event-stream",
+        "name": "weft_workflows_events_sse_reloadEvent",
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cursor"
+          ],
+          "type": "object"
+        },
+        "summary": "Sent by a live feed of weft.workflows.events.sse when events were missed: read the state again, then follow from the cursor.",
+        "x-weft-sse-frame": "id: <cursor>\\nevent: backchannel:reload\\ndata: {\"cursor\":\"<cursor>\"}\\n\\n"
       },
       "weft_workflows_events_subscribeAck": {
         "contentType": "application/json",
@@ -1304,6 +1534,9 @@
           "$ref": "#/components/messages/weft_events_sse_pingEvent"
         },
         {
+          "$ref": "#/components/messages/weft_events_sse_reloadEvent"
+        },
+        {
           "$ref": "#/components/messages/weft_events_sse_errorEvent"
         }
       ],
@@ -1329,6 +1562,12 @@
         },
         {
           "$ref": "#/components/messages/weft_events_subscribe_eventDeliver"
+        },
+        {
+          "$ref": "#/components/messages/weft_events_subscribe_eventReload"
+        },
+        {
+          "$ref": "#/components/messages/weft_events_subscribe_eventReplayComplete"
         },
         {
           "$ref": "#/components/messages/weft_events_subscribe_unsubscribeRequest"
@@ -1364,6 +1603,12 @@
           "$ref": "#/components/messages/weft_workflows_events_eventDeliver"
         },
         {
+          "$ref": "#/components/messages/weft_workflows_events_eventReload"
+        },
+        {
+          "$ref": "#/components/messages/weft_workflows_events_eventReplayComplete"
+        },
+        {
           "$ref": "#/components/messages/weft_workflows_events_unsubscribeRequest"
         },
         {
@@ -1392,6 +1637,9 @@
         },
         {
           "$ref": "#/components/messages/weft_workflows_events_sse_pingEvent"
+        },
+        {
+          "$ref": "#/components/messages/weft_workflows_events_sse_reloadEvent"
         },
         {
           "$ref": "#/components/messages/weft_workflows_events_sse_errorEvent"
