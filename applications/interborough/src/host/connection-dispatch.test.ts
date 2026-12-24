@@ -92,6 +92,7 @@ async function home() {
       return answer('contributors', shaped);
     },
     contributorsOfContext: async () => answer('chat', run.chat),
+    recordRunRefusal: () => undefined,
     plan: () => ({}) as ChatgptPlan,
   });
   const { connection } = await registry.ensure(PLAN_CONNECTION_SOURCE);

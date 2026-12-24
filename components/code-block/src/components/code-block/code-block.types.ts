@@ -28,10 +28,11 @@ export interface CodeBlockAnnotation {
  * CodeBlock imports no highlighter of its own. When `language` is set it
  * highlights with its `highlighter` prop, else with the highlighter an ancestor
  * published through `setCodeHighlighterContext`, and with neither it renders
- * the escaped plain fallback. The server (and the first client paint) always
- * emits the plain `<pre><code>` fallback. Highlighting is a two-phase,
- * client-only enhancement: colorization may appear after first paint, but the
- * stable viewport keeps the block's layout from moving. Pass
+ * the escaped plain fallback. A highlighter that returns a string runs during
+ * server rendering, so the server HTML is highlighted, and so does
+ * `highlightedHtml`. A highlighter that returns a promise leaves the server HTML
+ * plain and highlights after mount: colorization may appear after first paint,
+ * but the stable viewport keeps the block's layout from moving. Pass
  * `highlight={false}` to keep `language` semantics (the language label) with
  * zero highlighting.
  */
@@ -45,11 +46,11 @@ export type CodeBlockProps = {
    * highlighter resolves from the `highlighter` prop or from context.
    *
    * `highlight={false}` is an absolute off switch: it disables ALL
-   * highlighting — including an explicit `highlighter` prop and a context
-   * highlighter. The block renders the escaped plain `<pre><code>` fallback
-   * while keeping the `language` label. When highlighting is enabled,
-   * client-side colorization may appear after first paint, but the block keeps
-   * stable layout metrics.
+   * highlighting — including `highlightedHtml`, an explicit `highlighter` prop
+   * and a context highlighter. The block renders the escaped plain
+   * `<pre><code>` fallback while keeping the `language` label. With an
+   * asynchronous highlighter, colorization may appear after first paint, but
+   * the block keeps stable layout metrics.
    */
   highlight?: boolean;
   /**
@@ -68,6 +69,23 @@ export type CodeBlockProps = {
    * `highlight={false}` when you want guaranteed-escaped plaintext.
    */
   highlighter?: Highlighter;
+  /**
+   * HTML highlighted ahead of time, such as by Shiki at build time. It wins over `highlighter`,
+   * which is then never called, and needs no `language`. An empty string counts as not given. It is
+   * ignored while `streaming` and with
+   * `highlight={false}`. Line numbers and notes need one `<span class="line">` per line, as Shiki
+   * draws. The code that is copied is still `code`.
+   *
+   * @security Trusted and NOT sanitized: the string is inserted VERBATIM via `{@html}`. Pass only
+   * HTML that your own highlighter produced, with the code escaped.
+   */
+  highlightedHtml?: string;
+  /**
+   * `'theme'` gives the whole block the highlighter's own background and text color, read from the
+   * inline style of the highlighted `<pre>`, so a dark theme stays dark on a light page. Code that
+   * is not highlighted keeps the default surface. Defaults to `'default'`. @default 'default'
+   */
+  surface?: 'default' | 'theme';
   /** When true, render an icon-only copy button above the code. The block has no header bar or frame. */
   copyable?: boolean;
   /**
@@ -117,6 +135,18 @@ export type CodeBlockProps = {
    * highlighted and plain code alike. Pass a new array to change them.
    */
   annotations?: readonly CodeBlockAnnotation[];
+  /**
+   * The name of the file the code is from, shown in a header with the language label and copy
+   * button (the copy button does not float over a named block). A name too wide for the header is
+   * shortened in the middle, so its last segment stays visible, and its full text names the block.
+   */
+  filename?: string;
+  /**
+   * The lines to mark with a bar and a background: numbers and `[start, end]` pairs, one-based and
+   * inclusive, counting the lines of `code`. A range that is backwards, reaches outside the code or
+   * is not whole numbers is ignored, with a warning in development.
+   */
+  highlightedLines?: readonly (number | readonly [number, number])[];
   /**
    * Wrap a line longer than the block instead of scrolling it sideways. Defaults to `false`, which
    * keeps the block a fixed-width box that scrolls inside itself with a visible scrollbar.
