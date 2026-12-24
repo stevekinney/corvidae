@@ -600,12 +600,58 @@ test.describe('the open menu', () => {
       const last = scene(page).getByRole('link', { name: 'Section 20' });
       await last.scrollIntoViewIfNeeded();
       const [link, items] = await Promise.all([last.boundingBox(), scenePanel(page).boundingBox()]);
-      expect(items!.y + items!.height).toBeLessThanOrEqual(360);
+      // A gap of `--cinder-space-2` stays between the panel and the bottom of the screen.
+      expect(360 - (items!.y + items!.height)).toBeCloseTo(8, 0);
       expect(link!.y + link!.height).toBeLessThanOrEqual(360);
       await last.click();
       await expect(page).toHaveURL(/#section-20$/u);
     });
   }
+
+  for (const hydrated of [false, true]) {
+    test(`draws no item borders in forced colors (${hydrated ? 'hydrated' : 'unhydrated'})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      if (hydrated) await openSceneHydrated(page, 'default');
+      else {
+        await openServerRenderedPage(page, renderedScenes.get('default')!, {
+          path: scenePath('default'),
+        });
+        await sceneToggle(page).click();
+      }
+
+      const borders = await scenePanel(page)
+        .locator('a')
+        .evaluateAll((links) =>
+          links.map((element) => {
+            const style = getComputedStyle(element);
+            return `${style.borderTopWidth} ${style.borderBottomWidth}`;
+          }),
+        );
+      expect(borders).toEqual(['0px 0px', '0px 0px', '0px 0px']);
+    });
+  }
+
+  test('keeps the current link underlined in a wide bar in forced colors', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await resizeAndSettle(page, { width: 1280, height: 800 });
+    await openServerRenderedPage(page, renderedScenes.get('default')!, {
+      path: scenePath('default'),
+    });
+
+    const line = await scene(page)
+      .getByRole('link', { name: 'Product' })
+      .evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          width: Number.parseFloat(style.borderBottomWidth),
+          color: style.borderBottomColor,
+        };
+      });
+    expect(line.width).toBeGreaterThan(0);
+    expect(line.color).not.toBe('rgba(0, 0, 0, 0)');
+  });
 
   for (const theme of ['light', 'dark'] satisfies ServerRenderedTheme[]) {
     test(`marks the current row with the selected fill in ${theme}`, async ({ page }) => {
@@ -696,6 +742,8 @@ type Shot = {
   closed?: boolean;
   focus?: boolean;
   forcedColors?: boolean;
+  /** A button inside the open menu to press, to expand what it holds. */
+  expand?: string;
   simulate?: 'no-anchor' | 'no-popover';
 };
 
@@ -724,6 +772,7 @@ const SHOTS: Shot[] = [
   { name: 'long-short-screen-hydrated', scene: 'long', width: 390, height: 360, hydrated: true },
   { name: 'dropdown-390', scene: 'dropdown', width: 390, hydrated: true },
   { name: 'mega-390', scene: 'mega', width: 390, hydrated: true },
+  { name: 'mega-expanded-390', scene: 'mega', width: 390, hydrated: true, expand: 'Products' },
   { name: 'right-to-left-390', scene: 'right-to-left', width: 390, hydrated: true },
   { name: 'before-brand-390', scene: 'before-brand', width: 390, hydrated: true },
   { name: 'forced-colors-390', scene: 'default', width: 390, hydrated: true, forcedColors: true },
@@ -759,6 +808,11 @@ test.describe('open menu captures', () => {
           await expect(scenePanel(page)).toBeVisible();
         }
         if (shot.focus) await page.keyboard.press('Tab');
+        if (shot.expand) {
+          const button = scene(page).getByRole('button', { name: shot.expand });
+          await button.click();
+          await expect(button).toHaveAttribute('aria-expanded', 'true');
+        }
         await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
         await capture(page, testInfo, `${shot.name}-${theme}`);
       });
