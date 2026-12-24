@@ -18,6 +18,7 @@ import {
   useFakeTimers,
   waitForCondition,
 } from '@lostgradient/testing/fake-timers';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { recordCancellationIntent } from '../../core/task-ledger/task-ledger-transitions.ts';
 import {
   decodeRemoteTaskRecord,
@@ -173,6 +174,7 @@ describe('reassignOrExpireTask', () => {
     await options.engine.storage.put(taskLedgerKey('op-cas-loss'), encodeRemoteTaskRecord(stored));
 
     using errorSpy = spyOn(console, 'error').mockImplementation(() => {});
+    using releaseSpy = spyOn(context.taskQueue, 'release');
 
     // A stale attemptToken on the caller's record no longer matches what is
     // durably stored — requeueExpiredAttempt rejects with "attempt token
@@ -192,6 +194,29 @@ describe('reassignOrExpireTask', () => {
       await options.engine.storage.get(taskLedgerKey('op-cas-loss')),
     );
     expect(persisted?.state).toBe('leased');
+    // The attempt still holds its claim, so the task queue must go on refusing the id.
+    expect(releaseSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the claim when the requeue cannot be written', async () => {
+    const context = minimalServerContext();
+    const options = minimalServeOptions();
+    const stored = leasedFixture({ operationId: 'op-write-fails', leaseDeadline: 0 });
+    await options.engine.storage.put(
+      taskLedgerKey('op-write-fails'),
+      encodeRemoteTaskRecord(stored),
+    );
+    using releaseSpy = spyOn(context.taskQueue, 'release');
+    using _writes = spyOn(options.engine.storage, 'conditionalBatch').mockImplementation(() =>
+      Promise.reject(new Error('disk full')),
+    );
+
+    expect(
+      await throwingRejectionOf(reassignOrExpireTask(context, options, 'op-write-fails', stored)),
+    ).toThrow('disk full');
+
+    expect(releaseSpy).not.toHaveBeenCalled();
+    expect(context.pendingTimers.size).toBe(0);
   });
 
   it('carries workflowId and headers through to the redispatched task', async () => {

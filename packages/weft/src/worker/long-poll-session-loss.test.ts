@@ -12,12 +12,10 @@
  * | 6   | never: worker is full | renewed             | when the activity ends  | the session is kept           |
  * | 7   | while the worker full | still held          | after registering again | registers without a free slot |
  * | 8   | lapsed by silence     | still held          | after registering again | applied once                  |
+ * | 9   | lapsed by silence     | lapsed, taken over  | after registering again | refused, dropped, never applied |
  *
- * A task is offered again after its attempt lease lapses only by a server restarted since it was
- * claimed, so row 5 restarts it.
- *
- * Rows 1 to 3, 5 and 8, and row 6 once over the whole lease, run against a real server. Rows 4, 6
- * and 7 script the answers to see which session each request names.
+ * Rows 1 to 3, 5, 8 and 9, and row 6 once over the whole lease, run against a real server. Rows
+ * 4, 6 and 7 script the answers to see which session each request names.
  */
 import { sleepForTesting, waitForCondition } from '@lostgradient/testing/fake-timers';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -27,6 +25,7 @@ import { bunServerHost } from '../bun-host.ts';
 import { activity, Engine, workflow } from '../index.ts';
 import { serve } from '../server/index.ts';
 import type { InternalLongPollWorkerOptions } from './long-poll-options.ts';
+import { LongPollRun } from './long-poll-session.ts';
 import { LongPollWorker } from './long-poll.ts';
 
 const cleanups: Array<() => unknown> = [];
@@ -234,6 +233,36 @@ describe('LongPollWorker whose attempt lease lapsed with its session', () => {
     expect(await handle.result()).toBe('from the second worker');
     expect([first.ran, second]).toEqual([['long'], ['long']]);
     expect(workerA.ready).toBe(true);
+  });
+});
+
+describe('LongPollWorker silent past both leases while the server stays up', () => {
+  it('row 9: has its late result refused once another worker has the task', async () => {
+    const time = clock();
+    const host = restartable();
+    const first = held();
+    const workerA = createWorker(host.url, first.run);
+    cleanups.push(first.release);
+    await workerA.connect();
+    const handle = await host.engine.start('greeting', 'long');
+    await waitForCondition(() => first.ran.length === 1, { label: 'first attempt' });
+
+    time.advance(61_000);
+    await workerA.connect();
+    const second: string[] = [];
+    const workerB = createWorker(host.url, (input) => {
+      second.push(input);
+      return 'from the second worker';
+    });
+    await workerB.connect();
+
+    expect(await handle.result()).toBe('from the second worker');
+    first.release();
+    await waitForCondition(() => workerA.inFlight === 0, { label: 'first attempt finished' });
+    await waitForCondition(() => workerA.unacknowledgedResultCount === 0, { label: 'dropped' });
+
+    expect(await handle.result()).toBe('from the second worker');
+    expect([first.ran, second]).toEqual([['long'], ['long']]);
   });
 });
 
@@ -528,6 +557,68 @@ describe('LongPollWorker whose session is gone', () => {
     await quietFor(30);
 
     expect(registrations).toBe(1);
+    expect(worker.running).toBe(false);
+  });
+});
+
+describe('LongPollWorker stopped while connect() is confirming its session', () => {
+  const stopped = 'stopped before registration completed';
+
+  it('rejects when stop() lands between the server’s answer and the confirmation', async () => {
+    const server = scripted();
+    const worker = createWorker(server.url, () => 'done', { sessionKeepAliveIntervalMs: 600_000 });
+    await worker.connect();
+    const send = globalThis.fetch;
+    const spy = spyOn(globalThis, 'fetch').mockImplementation((async (
+      input: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ) => {
+      const response = await send(input, init);
+      if (init?.body === '{}') {
+        // Reading the answer is the last thing done before the confirmation resumes.
+        Object.defineProperty(response, 'ok', { get: () => (void worker.stop(), true) });
+      }
+      return response;
+    }) as typeof fetch);
+    cleanups.push(() => spy.mockRestore());
+
+    expect(await throwingRejectionOf(worker.connect())).toThrow(stopped);
+    expect(worker.running).toBe(false);
+  });
+
+  it('rejects a first connect() when stop() lands as the server accepts', async () => {
+    const server = scripted();
+    const worker = createWorker(server.url, () => 'done', { sessionKeepAliveIntervalMs: 600_000 });
+    const accept = LongPollRun.prototype.accept;
+    const spy = spyOn(LongPollRun.prototype, 'accept').mockImplementation(function (
+      this: LongPollRun,
+      session,
+    ) {
+      accept.call(this, session);
+      void worker.stop();
+    });
+    cleanups.push(() => spy.mockRestore());
+
+    expect(await throwingRejectionOf(worker.connect())).toThrow(stopped);
+    expect(worker.running).toBe(false);
+  });
+
+  it('rejects when stop() lands between a new acceptance and the confirmation', async () => {
+    const server = scripted();
+    const worker = createWorker(server.url, () => 'done', { sessionKeepAliveIntervalMs: 600_000 });
+    await worker.connect();
+    const accept = LongPollRun.prototype.accept;
+    const spy = spyOn(LongPollRun.prototype, 'accept').mockImplementation(function (
+      this: LongPollRun,
+      session,
+    ) {
+      accept.call(this, session);
+      void worker.stop();
+    });
+    cleanups.push(() => spy.mockRestore());
+    server.live.clear();
+
+    expect(await throwingRejectionOf(worker.connect())).toThrow(stopped);
     expect(worker.running).toBe(false);
   });
 });

@@ -114,11 +114,11 @@ export class LongPollWorker implements Disposable {
     const run = this.#run;
     if (run === null) {
       const started = this.#beginRun(false);
-      const registration = started.nextRegistration();
+      const registration = started.accepted();
       void this.#drive(started);
       return registration;
     }
-    return run.session === null ? run.nextRegistration() : this.#confirm(run, run.session);
+    return run.session === null ? run.accepted() : this.#confirm(run, run.session);
   }
 
   #beginRun(retries: boolean): LongPollRun {
@@ -130,15 +130,14 @@ export class LongPollWorker implements Disposable {
   /** A held session can have gone without the worker having noticed, so ask the server. */
   async #confirm(run: LongPollRun, session: WorkerSession): Promise<void> {
     const state = await this.#renew(session);
+    // stop() leaves the session in place while it drains, so nothing below may rest on that.
+    run.assertActive();
     if (state === 'held' && run.session === session) return;
     if (state === 'gone') run.lose(session);
     else if (state !== 'held') {
       throw new Error(`LongPollWorker could not confirm its session: ${state.unknown}`);
     }
-    if (run.controller.signal.aborted) {
-      throw new Error('LongPollWorker stopped before registration completed');
-    }
-    if (run.session === null) await run.nextRegistration();
+    if (run.session === null) await run.accepted();
   }
 
   stop(): Promise<{ unacknowledgedResults: number }> {

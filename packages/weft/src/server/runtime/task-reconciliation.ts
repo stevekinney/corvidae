@@ -27,7 +27,10 @@ import { taskResultDeliveryKey } from '../../core/task-ledger/task-result-delive
 import type { ServeOptions, TaskDispatch } from '../index.ts';
 import { restoreExtendedDeadlineIfStillActive } from '../runtime-helpers.ts';
 import type { ServerContext } from './context.ts';
-import { buildTerminalResolutionWrites } from './remote-activity-result-bridge.ts';
+import {
+  bridgeRemoteActivityResult,
+  buildTerminalResolutionWrites,
+} from './remote-activity-result-bridge.ts';
 import { scheduleDelayedDispatch } from './task-dispatch.ts';
 import {
   isTaskHeartbeatStaleForMetrics,
@@ -83,6 +86,23 @@ export function consumeManualTaskReconciliationForTesting(
     await scanExpiredTasks(context, options, cleanupWorkflowIndex, now);
   };
   return true;
+}
+
+/**
+ * Tell a workflow parked in this process that a task ended with no result from a worker. The
+ * ledger transition co-writes the same failure, which recovery adopts after a restart.
+ */
+async function failParkedWorkflow(
+  options: ServeOptions,
+  record: { operationId: string; workflowExecutionToken?: string | undefined },
+  error: string,
+): Promise<void> {
+  await bridgeRemoteActivityResult(
+    options.engine,
+    record.operationId,
+    { status: 'failed', error },
+    record.workflowExecutionToken,
+  );
 }
 
 /**
@@ -157,6 +177,10 @@ export async function reassignOrExpireTask(
     console.error(`[weft] Failed to requeue/expire task "${operationId}": ${result.reason}`);
     return;
   }
+  // A long-poll claim stays tracked until its attempt ends, and a tracked id is refused a second
+  // dispatch. Released only once the ledger has retired the attempt: a write that fails leaves
+  // it claimed, and a crash after the write rebuilds the queue from the ledger on restart.
+  context.taskQueue.release(operationId);
   recordWorkerCapacitySaturationMetric(context.metricsCollector, context.registry);
 
   if (result.record.state === 'terminal') {
@@ -172,6 +196,7 @@ export async function reassignOrExpireTask(
         record.workflowExecutionToken,
       ),
     );
+    await failParkedWorkflow(options, record, result.record.error);
     return;
   }
 
@@ -382,6 +407,7 @@ export async function scanExpiredTasks(
           }
           context.registry.completeTask(operationId);
           cleanupWorkflowIndex(operationId);
+          await failParkedWorkflow(options, settled.record, settled.record.cancellationReason);
           continue;
         }
 
@@ -516,6 +542,7 @@ export async function reconcileOrphanedRecords(
             if (settled.ok) {
               context.registry.completeTask(decoded.operationId);
               cleanupWorkflowIndex(decoded.operationId);
+              await failParkedWorkflow(options, settled.record, settled.record.cancellationReason);
             }
           } finally {
             context.processingOperations.delete(decoded.operationId);

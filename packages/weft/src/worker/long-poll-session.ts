@@ -35,6 +35,17 @@ export class LongPollRun {
     return this.#next.promise;
   }
 
+  /** The next registration, as `connect()` reports it: never a success for a stopped worker. */
+  async accepted(): Promise<void> {
+    await this.nextRegistration();
+    this.assertActive();
+  }
+
+  /** Throw if stop() has ended this run, which the caller cannot report as a success. */
+  assertActive(): void {
+    if (this.controller.signal.aborted) throw new Error(STOPPED);
+  }
+
   accept(session: WorkerSession): void {
     this.session = session;
     this.retries = true;
