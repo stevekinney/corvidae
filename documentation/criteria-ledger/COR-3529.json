@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3529",
+  "branch": "steve/cor-3529-velveteen-public-origin",
+  "checkedAt": "8e3e46ae8b71cb8765b335117fb3e2c6c0f86823",
+  "briefVersion": "2755871781f6",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "Types and failing test only."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Failing tests only."
+    },
+    {
+      "id": "AC3",
+      "status": "needs-decision",
+      "evidence": "Conflicts with AC4 on form bodies that carry neither header and no cookie."
+    },
+    {
+      "id": "AC4",
+      "status": "needs-decision",
+      "evidence": "The present machineFormPaths tests refuse requests AC3 passes."
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "Types and failing test only."
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Types and failing tests only."
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "Doc comment only."
+    }
+  ]
+}
