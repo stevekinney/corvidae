@@ -700,15 +700,14 @@ describe('ScheduleDetail', () => {
       const toggle = await waitFor(() =>
         getByRole('switch', { name: 'Active, Nightly rollup schedule' }),
       );
-      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      expect(toggle).toHaveProperty('checked', true);
       expect(toggle.hasAttribute('data-changes')).toBe(true);
       await fireEvent.click(toggle);
       await waitFor(() =>
-        expect(
-          getByRole('switch', { name: 'Active, Nightly rollup schedule' }).getAttribute(
-            'aria-checked',
-          ),
-        ).toBe('false'),
+        expect(getByRole('switch', { name: 'Active, Nightly rollup schedule' })).toHaveProperty(
+          'checked',
+          false,
+        ),
       );
       await waitFor(() => {
         expect(
@@ -723,17 +722,16 @@ describe('ScheduleDetail', () => {
         expect(
           requireElement(
             getByRole('switch', { name: 'Active, Nightly rollup schedule' }),
-            HTMLButtonElement,
+            HTMLInputElement,
           ).disabled,
         ).toBe(false),
       );
       await fireEvent.click(getByRole('switch', { name: 'Active, Nightly rollup schedule' }));
       await waitFor(() =>
-        expect(
-          getByRole('switch', { name: 'Active, Nightly rollup schedule' }).getAttribute(
-            'aria-checked',
-          ),
-        ).toBe('true'),
+        expect(getByRole('switch', { name: 'Active, Nightly rollup schedule' })).toHaveProperty(
+          'checked',
+          true,
+        ),
       );
     } finally {
       await server.stop();
@@ -764,7 +762,7 @@ describe('ScheduleDetail', () => {
       expect(
         requireElement(
           getByRole('switch', { name: 'Active, Nightly rollup schedule' }),
-          HTMLButtonElement,
+          HTMLInputElement,
         ).disabled,
       ).toBe(true);
       // Skipping is a write too, so the button is not offered at all.

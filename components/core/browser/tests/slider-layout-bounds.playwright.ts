@@ -15,6 +15,10 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
+import {
+  paintedSliderThumb,
+  sliderThumbShadow,
+} from '../../../../testing/testing/src/playwright/slider-thumb.ts';
 
 const SLIDER_ROUTE = fixtureRoute('slider');
 
@@ -30,6 +34,13 @@ async function requiredBox(locator: Locator, name: string): Promise<Box> {
   expect(box, `${name} has a browser layout box`).not.toBeNull();
   if (box === null) throw new Error(`${name} has no layout box`);
   return box;
+}
+
+/** Puts the pointer on the painted thumb, the only part of its input that takes it. */
+async function hoverThumb(page: Page, thumb: Locator): Promise<void> {
+  await thumb.scrollIntoViewIfNeeded();
+  const { box } = await paintedSliderThumb(thumb);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 async function blurToBody(page: Page): Promise<void> {
@@ -86,7 +97,7 @@ test.describe('Slider layout bounds', () => {
 
       for (const thumbName of thumbs) {
         const thumb = page.locator(`${section} [data-cinder-slider-thumb="${thumbName}"]`);
-        const thumbBox = await requiredBox(thumb, `${section} ${thumbName} thumb`);
+        const { box: thumbBox } = await paintedSliderThumb(thumb);
 
         expect(
           thumbBox.x,
@@ -111,21 +122,21 @@ test.describe('Slider layout bounds', () => {
     const right = track.x + track.width - 1;
     const middle = track.y + track.height / 2;
 
-    await thumb.hover();
+    await hoverThumb(page, thumb);
     await page.mouse.down();
     await page.keyboard.down('Shift');
     await page.mouse.move(right, middle);
     await page.keyboard.up('Shift');
-    await expect(thumb).toHaveAttribute('aria-valuenow', '100');
+    await expect(thumb).toHaveValue('100');
     await expect(saved).toHaveText('Value: 40');
     await page.keyboard.press('Escape');
-    await expect(thumb).toHaveAttribute('aria-valuenow', '40');
+    await expect(thumb).toHaveValue('40');
     await page.mouse.move(track.x + 1, middle);
     await page.mouse.up();
-    await expect(thumb).toHaveAttribute('aria-valuenow', '40');
+    await expect(thumb).toHaveValue('40');
     await expect(saved).toHaveText('Value: 40');
 
-    await thumb.hover();
+    await hoverThumb(page, thumb);
     await page.mouse.down();
     await page.mouse.move(right, middle);
     await expect(saved).toHaveText('Value: 40');
@@ -137,19 +148,16 @@ test.describe('Slider layout bounds', () => {
     await page.goto(SLIDER_ROUTE, { waitUntil: 'load' });
     await page.waitForLoadState('networkidle');
 
-    const thumb = page.locator('#example-mount-basic [role="slider"]');
+    const thumb = page.locator('#example-mount-basic input[type="range"]');
     const track = page.locator('#example-mount-basic .cinder-slider__track');
 
     async function clickPhysicalEdges(): Promise<void> {
       const trackBox = await requiredBox(track, 'basic track');
       const midY = trackBox.y + trackBox.height / 2;
       await page.mouse.click(trackBox.x + 1, midY);
-      await expect(thumb, 'clicking the physical left edge').toHaveAttribute('aria-valuenow', '0');
+      await expect(thumb, 'clicking the physical left edge').toHaveValue('0');
       await page.mouse.click(trackBox.x + trackBox.width - 1, midY);
-      await expect(thumb, 'clicking the physical right edge').toHaveAttribute(
-        'aria-valuenow',
-        '100',
-      );
+      await expect(thumb, 'clicking the physical right edge').toHaveValue('100');
     }
 
     // LTR: left → min, right → max, even though both physical edges fall
@@ -173,10 +181,7 @@ test.describe('Slider layout bounds', () => {
       const midY = trackBox.y + trackBox.height / 2;
       const x = edge === 'left' ? trackBox.x + 1 : trackBox.x + trackBox.width - 1;
       await page.mouse.click(x, midY);
-      await expect(thumb, `rtl: clicking the physical ${edge} edge`).toHaveAttribute(
-        'aria-valuenow',
-        expected,
-      );
+      await expect(thumb, `rtl: clicking the physical ${edge} edge`).toHaveValue(expected);
     }
 
     await assertRtlEdge('left', '100');
@@ -195,9 +200,9 @@ test.describe('Slider layout bounds', () => {
 
     for (const section of ['#example-mount-endpoint-min', '#example-mount-endpoint-max']) {
       const root = page.locator(`${section} .cinder-slider`);
-      const thumb = page.locator(`${section} [role="slider"]`);
+      const thumb = page.locator(`${section} input[type="range"]`);
       const rootBox = await requiredBox(root, `${section} root at 200% font`);
-      const thumbBox = await requiredBox(thumb, `${section} thumb at 200% font`);
+      const { box: thumbBox } = await paintedSliderThumb(thumb);
 
       expect(
         thumbBox.x,
@@ -211,17 +216,16 @@ test.describe('Slider layout bounds', () => {
 
     // The endpoint thumb's focus ring stays visible under font scaling.
     await blurToBody(page);
-    const minThumb = page.locator('#example-mount-endpoint-min [role="slider"]');
+    const minThumb = page.locator('#example-mount-endpoint-min input[type="range"]');
+    const resting = await sliderThumbShadow(minThumb);
     await tabUntilFocused(page, minThumb, 'minimum-endpoint thumb');
     await expect(minThumb).toBeFocused();
-    const ring = await minThumb.evaluate((element) => {
-      const styles = getComputedStyle(element);
-      return {
-        boxShadow: styles.boxShadow,
-        matchesFocusVisible: element.matches(':focus-visible'),
-      };
-    });
-    expect(ring.matchesFocusVisible).toBe(true);
-    expect(ring.boxShadow).not.toBe('none');
+    expect(await minThumb.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+    await expect
+      .poll(() => sliderThumbShadow(minThumb), {
+        message: 'the focused thumb paints a ring',
+      })
+      .not.toBe(resting);
+    expect(await sliderThumbShadow(minThumb)).not.toBe('none');
   });
 });

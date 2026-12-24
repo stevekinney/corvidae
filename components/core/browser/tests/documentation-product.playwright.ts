@@ -59,9 +59,9 @@ test.describe('documentation product contracts', () => {
   }) => {
     const page = await open(componentPage, 'toggle', 'light', desktop);
     const toggle = page.getByRole('switch', { name: 'Email notifications' });
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(toggle).not.toBeChecked();
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toBeChecked();
     await page.getByRole('button', { name: 'Disable toggle' }).click();
     await expect(toggle).toBeDisabled();
     await expect(page.locator('body')).toContainText('Notifications are enabled.');

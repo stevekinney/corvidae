@@ -4,12 +4,7 @@
 
 ## Role + Semantics
 
-Each thumb is a focusable `<div role="slider">` carrying:
-
-- `aria-valuemin`, `aria-valuemax`, `aria-valuenow` — required numeric state.
-- `aria-valuetext` — set when the consumer supplies a `valueText` formatter. Screen readers prefer `aria-valuetext` over `aria-valuenow` when both are present, so use it for currency, percentages, or other formatted values.
-- `aria-orientation="horizontal"` — the slider is exclusively horizontal in this implementation.
-- `aria-disabled="true"` when `disabled` is set.
+Each thumb is a native `<input type="range">`, so its role, value, bounds and disabled state come from the browser. `aria-valuetext` is set when the consumer supplies a `valueText` formatter or a `unit`.
 
 ### Accessible name
 
@@ -54,12 +49,12 @@ When `ticks` is supplied as an array, arrow keys move thumbs to the **adjacent t
 
 ## Focus Behavior
 
-- Each thumb receives `tabindex="0"` when enabled and `tabindex="-1"` when `disabled`.
+- Each thumb is in the tab order unless `disabled`.
 - `:focus-visible` produces an outline using the shared focus-ring tokens (`--cinder-ring-width`, `--cinder-ring-color`, and `--cinder-ring-offset`).
 
 ## Reduced Motion
 
-Position transitions on the thumb and the filled range are disabled when `@media (prefers-reduced-motion: reduce)` matches.
+The thumb and the filled range move without a position transition. The ring around the thumb fades, and `@media (prefers-reduced-motion: reduce)` disables that fade.
 
 ## Color Contrast
 
@@ -69,14 +64,9 @@ The tick marks are decorative (`aria-hidden="true"`); they exist as a visual aff
 
 ## Form Integration
 
-When `name` is set:
+When `name` is set, the thumb itself submits it; a range slider submits `name.min` and `name.max`. A disabled slider submits nothing, and a form `reset` restores the value the slider started with.
 
-- **Single mode** renders one hidden `<input type="hidden" name="{name}">`.
-- **Range mode** renders two: `name="{name}.min"` and `name="{name}.max"`.
-
-Hidden inputs make the slider participate in native form submission. The hidden input's `value` tracks the slider's current value live, so the submitted payload is always up to date.
-
-Native form `reset` is not handled internally: a hidden input does not participate in the `reset` event the way `<input type="range">` does. Consumers that need form-reset to restore the slider should either re-render the component with the original `value` after reset, or prefer the controlled pattern and reset the state externally.
+In server HTML that is never hydrated, the thumbs move and submit without script. That value may fall between steps or ticks, because the thumb's native step is `any` and the script snaps, and two range thumbs may cross. With scripting off (`@media (scripting: none)`), an enabled slider draws a plain track and hides its value text, because nothing could redraw either; `aria-valuetext`, set with `valueText` or `unit`, stays as served.
 
 ## Content Guidance
 

@@ -346,18 +346,20 @@ describe('slider thumb focus-visible', () => {
   // The thumb is a filled accent control: a tight ring merged with its border, so it takes the
   // filled formula (a page-coloured gap, then the ring) like the selection-popover button.
   test('uses the transparent placeholder and the filled focus ring', () => {
-    const rules = findRules(parse(sliderCss), '.cinder-slider__thumb:focus-visible').filter(
-      (rule) => !isUnderForcedColors(rule),
-    );
+    const rules = findRules(
+      parse(sliderCss),
+      '.cinder-slider__thumb:focus-visible::-webkit-slider-thumb',
+    ).filter((rule) => !isUnderForcedColors(rule));
     expect(rules.length).toBe(1);
     expect(declValue(rules[0]!, 'outline')).toBe(TRANSPARENT_OUTLINE);
     expect(declValue(rules[0]!, 'box-shadow')).toContain(FILLED_BOX_SHADOW);
   });
 
   test('has a forced-colors fallback that repaints the outline', () => {
-    const rules = findRules(parse(sliderCss), '.cinder-slider__thumb:focus-visible').filter(
-      (rule) => isUnderForcedColors(rule),
-    );
+    const rules = findRules(
+      parse(sliderCss),
+      '.cinder-slider__thumb:focus-visible::-webkit-slider-thumb',
+    ).filter((rule) => isUnderForcedColors(rule));
     expect(rules.length).toBeGreaterThanOrEqual(1);
     expect(declValue(rules[0]!, 'outline')).not.toContain('transparent');
   });
@@ -956,7 +958,7 @@ describe('filled controls paint a gap before the ring (COR-1498)', () => {
     {
       name: 'Switch on',
       source: css('../components/toggle/toggle.css'),
-      selector: '.cinder-toggle[data-cinder-checked]:focus-visible',
+      selector: '.cinder-toggle:has(> :checked):has(> :focus-visible)',
       expected: gapRecipe('var(--cinder-toggle-ring, var(--cinder-ring-color))'),
     },
     {
