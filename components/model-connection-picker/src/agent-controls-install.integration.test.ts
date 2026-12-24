@@ -13,13 +13,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 
-import pickerManifest from '../components/model-connection-picker/package.json';
-import repositoryManifest from '../package.json';
-import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
-import { consumerSources } from './agent-controls-consumer.test-support.ts';
-import { holdsSecret, integrityOf } from './agent-library-candidate.ts';
+import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 
-const repository = join(import.meta.dir, '..');
+import repositoryManifest from '../../../package.json';
+import { holdsSecret, integrityOf } from '../../../scripts/agent-library-candidate.ts';
+import pickerManifest from '../package.json';
+import { consumerSources } from './agent-controls-consumer.test-support.ts';
+
+const repository = join(import.meta.dir, '../../..');
 /** The one place this test names the package, which may be renamed before its first release. */
 const packageName = pickerManifest.name;
 const archivePrefix = packageName.replace('@', '').replace('/', '-');
@@ -276,6 +277,11 @@ test('the tarball ships the library alone, with every import resolved and no cre
   }
   expect(secrets).toEqual([]);
   for (const [name, text] of Object.entries(sources)) expect(holdsSecret(text), name).toBe(false);
+  // The manifest names nothing the archive lacks.
+  const named: string[] = manifest.files;
+  expect(named.filter((entry) => !packed.some((file) => file.startsWith(`${entry}/`)))).toEqual([]);
+  // The workspace's own commands mean nothing to a consumer.
+  expect(await Bun.file(join(packageRoot, 'README.md')).text()).not.toContain('## Commands');
 });
 
 test('the installed tree has one Svelte and one Cinder, from the registry and these archives', async () => {

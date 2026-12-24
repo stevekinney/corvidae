@@ -690,7 +690,7 @@ try {
         'lib',
         'src',
         '.types',
-        '.metadata',
+        ...(isPicker ? [] : ['.metadata']),
         ...(isCinder ? ['CHANGELOG.md', 'markup-reference.md'] : []),
       ],
       exports: Object.fromEntries(
