@@ -204,9 +204,11 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-/** The inline column. As a drawer the same element is a popover, which `drawer` finds while open. */
-const sidebar = (page: Page) =>
-  page.locator('aside.weft-shell-sidebar:not(.cinder-sidebar--mobile)');
+/**
+ * The sidebar, in line. As a drawer the same element is a popover: hidden until it opens, when
+ * `drawer` finds it.
+ */
+const sidebar = (page: Page) => page.locator('aside.weft-shell-sidebar');
 const drawer = (page: Page) => page.locator('aside.weft-shell-sidebar:popover-open');
 const navigation = (page: Page) => page.getByRole('navigation', { name: 'Views' });
 
@@ -448,7 +450,7 @@ test.describe('on a tablet', () => {
         const menu = page.getByRole('button', { name: 'Open navigation' });
         await expect(menu).toBeVisible();
         await expect(menu).toHaveAttribute('aria-expanded', 'false');
-        await expect(sidebar(page)).toHaveCount(0);
+        await expect(sidebar(page)).toBeHidden();
         await expect(page.getByRole('navigation', { name: 'Main tabs' })).toHaveCount(0);
         await expect(
           page.getByRole('banner').getByRole('button', { name: /^Search everything/ }),
@@ -493,7 +495,7 @@ test.describe('on a tablet', () => {
       window.localStorage.setItem('interborough-sidebar-collapsed', 'false');
     });
     await open(page, '/', 1199);
-    await expect(sidebar(page)).toHaveCount(0);
+    await expect(sidebar(page)).toBeHidden();
     const menu = page.getByRole('button', { name: 'Open navigation' });
     await menu.click();
     await expect(drawer(page)).toBeVisible();
@@ -571,7 +573,7 @@ test.describe('on a phone', () => {
     checkA11y,
   }) => {
     await open(page, '/', 375, 812, false);
-    await expect(sidebar(page)).toHaveCount(0);
+    await expect(sidebar(page)).toBeHidden();
     const bar = page.getByRole('banner');
     const menu = bar.getByRole('button', { name: 'Open navigation' });
     // Menu button, then the title, then search, notifications and quick settings as icons.
@@ -746,7 +748,7 @@ test.describe('on a touch tablet', () => {
 
   test('opens the same readable drawer on a touch tablet (04c)', async ({ page }) => {
     await open(page, '/', 768, 1024);
-    await expect(sidebar(page)).toHaveCount(0);
+    await expect(sidebar(page)).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Main tabs' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Open navigation' }).tap();
     await expectWidth(drawer(page).locator('.cinder-sidebar__panel'), 280);

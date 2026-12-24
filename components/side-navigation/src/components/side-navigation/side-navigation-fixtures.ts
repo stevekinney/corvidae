@@ -11,13 +11,14 @@ export default [
     },
   },
   {
-    // Closed from the start: the trigger is a `<summary>`, which no interaction target can name.
+    // The trigger is a `<summary>`, which has no role to name, so the fixture gives it a test id.
     name: 'collapsed',
     host: './side-navigation.fixture.svelte',
     props: {
       active: 'phoenix',
-      projectsExpanded: false,
+      projectsExpanded: true,
     },
+    interact: [{ action: 'click', target: { testId: 'first-group-trigger' } }],
   },
   {
     name: 'focused-link',
