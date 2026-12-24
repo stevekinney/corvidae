@@ -26,7 +26,7 @@
     gap: var(--cinder-space-1);
     padding: var(--cinder-space-1) var(--cinder-space-2);
     /* The clear button's place is kept whether or not it shows, so nothing moves when it appears. */
-    padding-inline-end: calc(1.5rem + var(--cinder-space-2));
+    padding-inline-end: calc(var(--cinder-space-6) + var(--cinder-space-2));
     border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-control-radius);
     cursor: text;
@@ -60,7 +60,7 @@
     position: absolute;
     inset-block-start: 50%;
     inset-inline: 0;
-    margin-inline-start: calc(1.5rem - var(--cinder-touch-target-min));
+    margin-inline-start: calc(var(--cinder-space-6) - var(--cinder-touch-target-min));
     block-size: var(--cinder-touch-target-min);
     transform: translateY(-50%);
   }
@@ -93,7 +93,7 @@
   /* A locked field says so with a glyph at its end, not only with a grey fill. */
   .cinder-shortcut-field__lock {
     flex: none;
-    margin-inline: auto calc(-1.5rem + var(--cinder-space-1));
+    margin-inline: auto calc(var(--cinder-space-1) - var(--cinder-space-6));
   }
   .cinder-shortcut-field__control:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;

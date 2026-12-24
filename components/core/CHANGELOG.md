@@ -28,7 +28,7 @@
 - `ShareCard` puts copy and share beside the value as icon buttons. A page's own `actions` keep their labels.
 - `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
-- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. A 4 pixel margin under every list item, which pushed them off, is gone from every Cinder component's own lists.
+- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller.
 - The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
 - `NewsletterSignup` draws no required mark on its one field.
 - A wrapped `Button` label is now centred on a link as it is on a button.

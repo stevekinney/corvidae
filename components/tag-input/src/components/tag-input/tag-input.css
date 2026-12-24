@@ -136,6 +136,9 @@
   }
 
   .cinder-tag-input__chip {
+    /* The foundation gives every list item a bottom margin for running text (`:where(li)`); a chip
+       kept it and sat above its field's centre. */
+    margin: 0;
     display: inline-flex;
     align-items: center;
     /* The remove target carries its own room around a small mark, so the gap beside it is slight: the
