@@ -40,7 +40,7 @@ Replace the words with `planLabel`, `callToActionLabel` and `loadingStatus`.
 | `loadingStatus` | `string` | no | `"Submitting…"` | Announced while the form is being sent. |
 | `planLabel` | `string` | no | `"Included in"` | The words before the plan's name. |
 | `planName` | `string` | yes | — | The name of the plan that opens the feature. |
-| `price` | `string` | yes | — | That plan's price as text. It is shown as given. |
+| `price` | `string` | yes | — | That plan's price as text. It is shown as given, with a period after a slash set small and muted. |
 | `reason` | `string` | yes | — | Why, in a sentence. |
 | `title` | `string` | yes | — | What is locked, such as "Exports are a Pro feature". |
 | `formAction` | `(opaque)` | no | — | What the upgrade form posts, and where. Pass exactly one of `href` and `formAction`. Not expressible in JSON Schema; see the component types for the signature. |
