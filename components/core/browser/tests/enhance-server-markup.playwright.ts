@@ -513,6 +513,14 @@ test.describe('the picture of a right-to-left block', () => {
         return { scrollWidth: element.scrollWidth, clientWidth: element.clientWidth };
       }, scrolled);
       expect(size.scrollWidth).toBeGreaterThan(size.clientWidth);
+      // How far the filename stands from the block's right edge, as the page shows it.
+      const besideName = await first.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element.querySelector('.cinder-code-block__filename')!);
+        const ends = [...range.getClientRects()].map((box) => box.right);
+        return element.getBoundingClientRect().right - Math.max(...ends);
+      });
+      await first.screenshot({ path: join(images, `screen-${file}-320.png`) });
       const bytes = await takePicture(page, 0, `picture-${file}-320.png`);
       expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(size.scrollWidth * 2);
       const drawn = await page.evaluate(() => (window as unknown as { drawn: Drawn[] }).drawn);
@@ -527,7 +535,8 @@ test.describe('the picture of a right-to-left block', () => {
       const number = drawn.find((run) => run.text === '1')!;
       if (block === 'rtl') {
         expect(label.left).toBeLessThanOrEqual(24);
-        expect(named('totals').right).toBeGreaterThanOrEqual(full - 24);
+        const end = drawn.find((run) => run.text.endsWith('.ts'))!;
+        expect(Math.abs(full - end.right - besideName)).toBeLessThanOrEqual(2);
         expect(number.left).toBeGreaterThan(full - 48);
       } else {
         expect(label.right).toBeGreaterThanOrEqual(full - 24);
