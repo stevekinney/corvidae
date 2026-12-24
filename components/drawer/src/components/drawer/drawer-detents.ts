@@ -3,7 +3,10 @@ import type { DrawerDetent } from './drawer.types.ts';
 /** Every detent, smallest first. */
 export const DRAWER_DETENT_ORDER: readonly DrawerDetent[] = ['peek', 'medium', 'large'];
 
-/** The share of the viewport `medium` takes. drawer.css gives the same `50dvh`. */
+/**
+ * The share of the viewport `medium` takes. drawer.css gives the same `50dvh`, and a floor for short
+ * viewports that this leaves out: it only decides which detent a drag snaps to.
+ */
 export const MEDIUM_DETENT_RATIO = 0.5;
 
 /** The share of the viewport `large` takes: the sheet's 90dvh cap in drawer.css. */

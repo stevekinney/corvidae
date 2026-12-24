@@ -18,6 +18,11 @@
   - `onExpandedChange`: `SideNavigationGroup`, `StackedListItem` and `Text`. `Accordion` and `Tree` have `onExpandedIdsChange`, and `Sidebar` has `onCollapsedChange`.
   - Selection: `ChoiceGrid` has `onValueChange` and `onValuesChange`, `DataTable` has `onSelectedRowIdsChange`, `MultiSelect` and `Tree` have `onSelectedIdsChange`, `RadioGroup` has `onValueChange`, and `ToolPicker` has `onSelectedChange`.
   - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.
+- `Input` and `NumberInput` accept `units`, `unit`, `unitLabel` and `onUnitChange`: a menu of units inside the field, at its end, so a number and its unit read as one control. It takes the place of `trailing`, and converting the value is the page's.
+- `NumberInput` asks for a keyboard with a minus key when `min` is below zero. An iPhone's decimal keypad has none.
+- `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
+- `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. Its swatch, and `ColorField`'s, show a see-through color solid on one half.
+- `ColorPicker`: black, white and gray keep the hue chosen for them when the page hands the same color back.
 - `Slider` accepts `rangeVisible`, to hide the filled part of the track for a position rather than an amount, and `snapToTicks`, so a `ticks` array can mark values without limiting input to them.
 - `NumberInput`, `TimeField`, `ColorField`, `Slider`, `Rating`, `Toggle` and `DurationField` submit what the person entered from server HTML that is never hydrated, and keep what was entered before hydration.
 - Breaking: `Slider` thumbs are `<input type="range">`, `Rating` options are `<input type="radio">`, and `Toggle` is an `<input type="checkbox" role="switch">` inside a `<span class="cinder-toggle">` that takes `class` and the `data-cinder-*` state. Their hidden inputs are gone, an unrated `Rating` submits nothing instead of `0`, a `required` `Rating` blocks native submission, and a `DurationField` whose unit can be chosen also submits `name.unit`.

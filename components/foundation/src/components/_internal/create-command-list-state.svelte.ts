@@ -62,7 +62,9 @@ export class CommandListState {
   readonly #autoActivateFirst: boolean = true;
   readonly #navigateDisabled: boolean = false;
   #registeredListboxId = $state('');
-  registrations = $state<RegistrationRecord[]>([]);
+  // Raw, and replaced whole: a deep array writes every later index when one row leaves, so closing a
+  // palette of 130 rows froze the page for a third of a second behind its blurred backdrop.
+  registrations = $state.raw<readonly RegistrationRecord[]>([]);
   registrationsReady = $state(false);
   #itemCounter = 0;
   #readyCycle = 0;
@@ -175,10 +177,9 @@ export class CommandListState {
     const handle = $state<RegistrationHandle>({
       id,
       unregister: () => {
-        const index = this.registrations.findIndex(
-          (registeredItem) => registeredItem.node === node,
+        this.registrations = this.registrations.filter(
+          (registeredItem) => registeredItem.node !== node,
         );
-        if (index !== -1) this.registrations.splice(index, 1);
       },
     });
     const registration: RegistrationRecord = {
@@ -189,7 +190,7 @@ export class CommandListState {
       getOnselect: input.getOnselect,
       getDisabled: input.getDisabled,
     };
-    this.registrations.push(registration);
+    this.registrations = [...this.registrations, registration];
     return handle;
   }
 

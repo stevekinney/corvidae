@@ -21,7 +21,7 @@
   const ordered = $derived(roles.toSorted((a, b) => Number(b.anchor) - Number(a.anchor)));
   const SKIPPED = {
     locked: 'Locked: kept as it is',
-    alias: 'Linked alias: kept linked',
+    alias: 'Linked: kept linked',
     'not-a-color': 'Not a literal color: kept as it is',
   } as const;
 </script>

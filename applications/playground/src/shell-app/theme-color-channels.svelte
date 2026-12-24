@@ -17,6 +17,7 @@
     withChannel,
     type DtcgColor,
   } from './theme-color-model.ts';
+  import { VERBATIM_FIELD } from './theme-token-edit.ts';
 
   type Props = {
     color: DtcgColor;
@@ -34,7 +35,9 @@
   function shownText(key: string, value: number | 'none' | undefined): string {
     const draft = typed[key];
     if (draft !== undefined && Number(draft) === value) return draft;
-    return value === undefined ? '' : String(value);
+    // Four decimals are more than an eye can tell apart; `none` is shown as written.
+    if (value === undefined || value === 'none') return value ?? '';
+    return String(Math.round(value * 1e4) / 1e4);
   }
 
   function edit(key: string, text: string, apply: (value: number) => void): void {
@@ -54,7 +57,7 @@
           label={channel.label}
           aria-label={`${channel.label} of ${subject}`}
           inputmode="decimal"
-          autocomplete="off"
+          {...VERBATIM_FIELD}
           value={shownText(channel.key, color.components[index])}
           onValueChange={(text) =>
             edit(channel.key, text, (value) => onChange(withChannel(color, index, value)))}
@@ -65,7 +68,7 @@
         label="Alpha"
         aria-label={`Alpha of ${subject}`}
         inputmode="decimal"
-        autocomplete="off"
+        {...VERBATIM_FIELD}
         value={shownText('alpha', colorAlpha(color))}
         onValueChange={(text) =>
           edit('alpha', text, (value) =>
@@ -85,9 +88,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 12px;
+    gap: 12px 8px;
   }
-  @container channels (min-width: 19rem) {
+  @container channels (min-width: 17rem) {
     .channels {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

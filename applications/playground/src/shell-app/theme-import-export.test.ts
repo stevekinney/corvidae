@@ -95,6 +95,8 @@ describe('the four preflight outcomes', () => {
     expect(supportedDocument.outcome).toBe('dtcg-document');
     expect(canApply(supportedDocument)).toBe(true);
     const facts = Object.fromEntries(supportedDocument.facts.map((f) => [f.label, f.value]));
+    expect(supportedDocument.changes).toBe(1);
+    expect(supportedDocument.headline).toBe('It changes 1 Cinder token.');
     expect(facts['Known Cinder tokens']).toBe('1');
     expect(facts['Source tokens (kept, no CSS)']).toBe('1');
   });
@@ -405,3 +407,22 @@ describe('the unchanged envelope, applied, evaluates like the original', () => {
 });
 
 export type { ThemeEnvelope };
+
+describe('quotes a phone keyboard curled', () => {
+  test('are straightened to read the theme, and the text supplied is kept', async () => {
+    const curled = '{ “brand”: { “$type”: “color”, “$value”: “#ff0080” } }';
+    const straight = curled.replace(/[“”]/g, '"');
+    const fromCurled = await run(curled);
+    const fromStraight = await run(straight);
+    expect(fromCurled.outcome).toBe(fromStraight.outcome);
+    expect(fromCurled.candidate).toEqual(fromStraight.candidate);
+    expect(fromCurled.source).toMatchObject({ text: curled });
+    // Refused after the repair, it still downloads as it was supplied.
+    const refused = await run('[ “not a theme” ]');
+    expect(refused.outcome).toBe('invalid');
+    expect(refused.source).toMatchObject({ text: '[ “not a theme” ]' });
+    const quoted = '{ "note": "say “hello”" }';
+    const fromQuoted = await run(quoted);
+    expect(fromQuoted.source).toMatchObject({ text: quoted });
+  });
+});

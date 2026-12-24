@@ -129,7 +129,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--cinder-radius-md);
+    border-radius: var(--cinder-button-radius-md);
     background: var(--cinder-accent-solid);
     color: var(--cinder-accent-contrast);
     min-block-size: 2.75rem;

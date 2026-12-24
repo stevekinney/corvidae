@@ -9,7 +9,10 @@
  * conversion and changes only when the user chooses to edit through the picker.
  */
 
-import type { CatalogueRow } from './theme-builder-catalogue.ts';
+import { evaluateCssColor } from '@lostgradient/cinder/tokens/runtime';
+import { tick } from 'svelte';
+
+import { catalogueRowByPath, type CatalogueRow } from './theme-builder-catalogue.ts';
 import {
   authoredOklch,
   convertTo,
@@ -18,7 +21,9 @@ import {
   oklchText,
   parseColorText,
   readDtcgColor,
+  roundTo,
   stepRounded,
+  withChannel,
   type DtcgColor,
 } from './theme-color-model.ts';
 import type { JsonObject, JsonValue, OverrideScope, ThemeEnvelope } from './theme-draft-types.ts';
@@ -52,6 +57,27 @@ export function committedColor(
 ): DtcgColor | null {
   const overridden = scope === null ? undefined : overrideValue(envelope, scope, row.path);
   return readDtcgColor(overridden) ?? readDtcgColor(literalValueOf(envelope, context, row.path));
+}
+
+/**
+ * What a linked or calculated token comes to right now, from the draft's own CSS values. Its
+ * stored value is the one Cinder shipped, which no longer follows the colors it is drawn from.
+ */
+export function calculatedColor(
+  row: CatalogueRow,
+  values: ReadonlyMap<string, string>,
+  context: ThemePreviewContext,
+): DtcgColor | null {
+  const value = values.get(row.cssProperty);
+  if (value === undefined) return null;
+  const result = evaluateCssColor(value, Object.fromEntries(values), { theme: context.colorMode });
+  if (!result.ok) return null;
+  const { l, c, h, alpha } = result.color;
+  return {
+    colorSpace: 'oklch',
+    components: [roundTo(l, 4), roundTo(c, 4), h === undefined ? 'none' : roundTo(h, 2)],
+    ...(alpha < 1 ? { alpha: roundTo(alpha, 4) } : {}),
+  };
 }
 
 export type ModeColors = { light: DtcgColor | null; dark: DtcgColor | null };
@@ -92,6 +118,16 @@ export function pickerBinding(color: DtcgColor): PickerBinding {
   return { direct: true, value, writeSpace: color.colorSpace === 'srgb' ? 'srgb' : 'oklch' };
 }
 
+/** While a picker is replaced, its focused control hands the keyboard to the same new one. */
+export async function keepPickerFocus(region: HTMLElement | null): Promise<void> {
+  const focused = document.activeElement;
+  const name = focused?.getAttribute('aria-label') ?? null;
+  if (region === null || name === null || !region.contains(focused)) return;
+  await tick();
+  for (const control of region.querySelectorAll<HTMLElement>('[tabindex]'))
+    if (control.getAttribute('aria-label') === name) control.focus({ preventScroll: true });
+}
+
 /**
  * The authored value after a picker edit. The picked color keeps its own alpha and is written
  * in the space the picker edits directly (sRGB stays sRGB, OKLCH stays OKLCH), or in OKLCH
@@ -101,9 +137,26 @@ export function colorFromPicker(picked: string, writeSpace: 'srgb' | 'oklch'): D
   const parsed = parseColorText(picked);
   if (!parsed.ok) return null;
   // Rounded to each channel's step: a drag never writes more precision than a field edits.
-  if (writeSpace === 'oklch') return stepRounded(oklchColor(authoredOklch(parsed.color)));
+  if (writeSpace === 'oklch') return insideSrgb(oklchColor(authoredOklch(parsed.color)));
   const srgb = convertTo(parsed.color, 'srgb');
-  return srgb === null ? null : stepRounded(srgb);
+  if (srgb === null) return null;
+  const rounded = stepRounded(srgb);
+  const components = rounded.components.map((part) =>
+    part === 'none' ? part : Math.min(1, Math.max(0, part)),
+  );
+  return { ...rounded, components };
+}
+
+/**
+ * Rounding can carry a vivid sRGB color just past the edge of sRGB, where the picker that wrote
+ * it could no longer edit it. The chroma gives way, one of its field's steps at a time.
+ */
+function insideSrgb(color: DtcgColor): DtcgColor {
+  let next = stepRounded(color);
+  while (!gamutInfo(next).srgb && Number(next.components[1]) > 0) {
+    next = withChannel(next, 1, roundTo(Number(next.components[1]) - 0.001, 3));
+  }
+  return next;
 }
 
 /** The path→document location of a token's source node in the embedded base, if any. */
@@ -198,13 +251,19 @@ export function effectiveBackground(
   row: CatalogueRow,
   envelope: ThemeEnvelope,
   context: ThemePreviewContext,
+  values: ReadonlyMap<string, string> = new Map(),
 ): EffectiveBackground | null {
   const paired = contrastPairsOf(envelope, row.path).find(
     (pair) => BACKGROUND_PATH.test(pair) && pair !== row.path,
   );
   const isBackground = BACKGROUND_PATH.test(row.path);
   const path = !isBackground && paired !== undefined ? paired : 'surface.base';
-  const color = readDtcgColor(literalValueOf(envelope, context, path));
+  const surface = catalogueRowByPath(path);
+  const calculated =
+    surface !== undefined && (surface.edit === 'recipe' || surface.aliases.length > 0)
+      ? calculatedColor(surface, values, context)
+      : null;
+  const color = calculated ?? readDtcgColor(literalValueOf(envelope, context, path));
   if (color === null) return null;
   return { path, color, derived: !isBackground && paired !== undefined ? 'paired' : 'page' };
 }

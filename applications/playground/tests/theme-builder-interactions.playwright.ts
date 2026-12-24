@@ -115,7 +115,7 @@ test('committing a radius edit reaches the preview frame', async ({ page }) => {
   const field = '#theme-builder-foundation-radius-medium-amount';
   for (const amount of ['4', '7']) {
     await page.locator(field).fill(amount);
-    await page.locator(field.replace(/-amount$/, '-unit')).selectOption('px');
+    await page.locator(`${field}-unit`).selectOption('px');
     await apply(page);
     await expect.poll(() => framePropertyOf(page, '--cinder-radius-md')).toBe(`${amount}px`);
   }

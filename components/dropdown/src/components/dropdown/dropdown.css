@@ -757,6 +757,11 @@
     padding-bottom: max(var(--cinder-space-4), env(safe-area-inset-bottom));
     border-width: var(--cinder-border-width) 0 0;
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) 0 0;
+    /* The second shadow carries the surface on under Safari's toolbar, which shows what is painted
+     * past the viewport's bottom edge: without it the dimmed page showed there. */
+    box-shadow:
+      var(--cinder-shadow-overlay),
+      0 6rem 0 0 var(--cinder-surface-raised);
     translate: none;
   }
 
@@ -772,11 +777,26 @@
   .cinder-dropdown-menu[data-cinder-sheet='docked']::before {
     content: '';
     display: block;
-    inline-size: 2.25rem;
-    block-size: 0.25rem;
-    margin: var(--cinder-space-2) auto var(--cinder-space-1);
-    border-radius: var(--cinder-radius-full);
-    background: var(--cinder-border-contrast);
+    /* A full-width band that stays put while the rows scroll under it. The pill is drawn in the
+       band, two rounded ends and the bar between them, because the menu has one pseudo-element and
+       the band has to be opaque from edge to edge. */
+    position: sticky;
+    inset-block-start: calc(var(--cinder-space-1) * -1);
+    z-index: 1;
+    block-size: 1.25rem;
+    margin-block: calc(var(--cinder-space-1) * -1) 0;
+    margin-inline: calc(var(--_cinder-dropdown-sheet-inset, 0px) * -1);
+    background:
+      radial-gradient(circle at center, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)
+        calc(50% - 1rem) 50% / 0.3rem 0.3rem no-repeat,
+      radial-gradient(circle at center, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)
+        calc(50% + 1rem) 50% / 0.3rem 0.3rem no-repeat,
+      linear-gradient(var(--cinder-border-contrast) 0 0) center / 2rem 0.25rem no-repeat,
+      var(--cinder-surface-raised);
+  }
+
+  .cinder-dropdown-menu[data-cinder-sheet='docked'] {
+    --_cinder-dropdown-sheet-inset: var(--cinder-space-1);
   }
 
   /* Rows are full touch targets in the sheet, on any pointer: a phone viewport is touch. */
