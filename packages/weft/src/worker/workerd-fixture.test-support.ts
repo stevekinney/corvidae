@@ -1,6 +1,6 @@
 import { AgentCard } from '@a2a-js/sdk';
 import { createWorkflowAgentCard } from '@lostgradient/weft/a2a';
-import { buildQualifiedActivityTable } from '@lostgradient/weft/worker';
+import { buildQualifiedActivityTable } from './workflow-activity-binding.ts';
 import {
   defineWorker,
   implementWorkflow,

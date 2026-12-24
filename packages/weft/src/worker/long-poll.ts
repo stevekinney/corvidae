@@ -23,6 +23,10 @@ import type {
   RemoteWorkerWorkflowDefinition,
 } from './workflow-activity-binding.ts';
 
+/**
+ * Options accepted by `new LongPollWorker(...)`. `serverUrl` is the server's `http:` or `https:`
+ * origin, and `headers` carries the credentials for registration and every later request.
+ */
 export interface LongPollWorkerOptions {
   serverUrl: string;
   workflows: Record<string, RemoteWorkerWorkflowDefinition>;
@@ -44,6 +48,10 @@ export interface LongPollWorkerOptions {
   disconnectTimeoutMs?: number;
   resultRetryBaseDelayMs?: number;
   resultRetryMaxDelayMs?: number;
+}
+
+/** Construction options including the knob kept off the public {@link LongPollWorkerOptions}. */
+export interface InternalLongPollWorkerOptions extends LongPollWorkerOptions {
   /**
    * Pause used between registration retries, polls at capacity, and failed polls.
    * Defaults to the portable `sleep`; tests inject one to observe or skip a back-off.
@@ -53,7 +61,11 @@ export interface LongPollWorkerOptions {
 
 const WORKER_SESSION_CREDENTIAL_HEADER = 'Weft-Worker-Session-Token';
 
-type SessionRegistrationResponse = { sessionId?: unknown; sessionToken?: unknown };
+type SessionRegistrationResponse = {
+  sessionId?: unknown;
+  sessionToken?: unknown;
+  error?: unknown;
+};
 
 type PolledTask = {
   operationId: string;
@@ -75,8 +87,8 @@ const DEFAULT_POLL_TIMEOUT = 30_000;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 10_000;
 const DEFAULT_DISCONNECT_TIMEOUT_MS = 30_000;
 
-function resolveLongPollWorkerOptions(options: LongPollWorkerOptions): {
-  options: LongPollWorkerOptions;
+function resolveLongPollWorkerOptions(options: InternalLongPollWorkerOptions): {
+  options: InternalLongPollWorkerOptions;
   activities: Record<string, RemoteWorkerActivityFunction>;
 } {
   return {
@@ -93,7 +105,7 @@ function resolveLongPollWorkerOptions(options: LongPollWorkerOptions): {
 }
 
 export class LongPollWorker implements Disposable {
-  #options: LongPollWorkerOptions;
+  #options: InternalLongPollWorkerOptions;
   #activities: Record<string, RemoteWorkerActivityFunction>;
   #running: boolean;
   #ready: boolean;
@@ -104,8 +116,9 @@ export class LongPollWorker implements Disposable {
   #composedInterceptor: ComposedInterceptor | null;
   #taskAbortControllers: AttemptControllerTable;
   #delivery: LongPollResultDelivery | null;
+  #connecting: Promise<void> | null;
 
-  constructor(options: LongPollWorkerOptions) {
+  constructor(options: InternalLongPollWorkerOptions) {
     const resolved = resolveLongPollWorkerOptions(options);
     this.#options = resolved.options;
     this.#activities = resolved.activities;
@@ -118,21 +131,67 @@ export class LongPollWorker implements Disposable {
     this.#composedInterceptor = buildComposedInterceptor(options.interceptors);
     this.#taskAbortControllers = new AttemptControllerTable();
     this.#delivery = null;
+    this.#connecting = null;
   }
 
+  /**
+   * Start polling without waiting for the registration, retrying a refused or failed one until
+   * {@link stop}. Use {@link connect} to learn whether the server accepted this worker.
+   */
   start(): void {
     if (this.#running) {
       return;
     }
 
+    this.#beginSession();
+    void this.#pollLoop();
+  }
+
+  /**
+   * Register once, then poll. Resolves when the server accepts the registration. Rejects, and
+   * leaves the worker stopped, when the server refuses it, answers it wrongly, or cannot be
+   * reached, and when {@link stop} is called first.
+   */
+  connect(): Promise<void> {
+    if (this.#connecting !== null) return this.#connecting;
+    if (this.#running) {
+      return this.#ready
+        ? Promise.resolve()
+        : Promise.reject(
+            new Error('LongPollWorker is already retrying its registration; call stop() first'),
+          );
+    }
+
+    this.#beginSession();
+    const connecting = this.#registerThenPoll().finally(() => {
+      if (this.#connecting === connecting) this.#connecting = null;
+    });
+    this.#connecting = connecting;
+    return connecting;
+  }
+
+  #beginSession(): void {
     this.#running = true;
     this.#ready = false;
     this.#abortController = new AbortController();
+  }
+
+  async #registerThenPoll(): Promise<void> {
+    const { signal } = this.#abortController;
+    const refusal = await this.#registerSession();
+    if (signal.aborted) {
+      throw new Error('LongPollWorker stopped before registration completed');
+    }
+    if (refusal !== undefined) {
+      this.#running = false;
+      throw new Error(`LongPollWorker registration failed: ${refusal}`);
+    }
     void this.#pollLoop();
   }
 
   async stop(): Promise<{ unacknowledgedResults: number }> {
     this.#abortController.abort();
+    this.#connecting = null;
     this.#running = false;
     this.#ready = false;
     this.#abortAllTasks();
@@ -177,6 +236,7 @@ export class LongPollWorker implements Disposable {
   }
 
   [Symbol.dispose](): void {
+    this.#connecting = null;
     this.#running = false;
     this.#ready = false;
     this.#abortController.abort();
@@ -261,36 +321,39 @@ export class LongPollWorker implements Disposable {
     return this.#delivery;
   }
 
-  async #registerSession(): Promise<boolean> {
+  /** Register a session, resolving with why it failed, or `undefined` once it is accepted. */
+  async #registerSession(): Promise<string | undefined> {
+    const { signal } = this.#abortController;
     try {
       const response = await fetch(this.#buildRegisterUrl(), {
         method: 'POST',
         headers: { ...this.#options.headers, 'Content-Type': 'application/json' },
         body: JSON.stringify(this.#sessionRegistrationBody()),
-        signal: this.#abortController.signal,
+        signal,
       });
+      const body = (await response.json().catch(() => ({}))) as SessionRegistrationResponse | null;
       if (!response.ok) {
-        this.#ready = false;
-        return false;
+        const detail = typeof body?.error === 'string' ? ` ${body.error}` : '';
+        return `HTTP ${String(response.status)}${detail}`;
       }
-      const body = (await response.json().catch(() => ({}))) as SessionRegistrationResponse;
       if (
-        typeof body.sessionId !== 'string' ||
+        typeof body?.sessionId !== 'string' ||
         body.sessionId.length === 0 ||
         typeof body.sessionToken !== 'string' ||
         body.sessionToken.length === 0
       ) {
-        this.#ready = false;
-        return false;
+        return 'the server answered without a session';
       }
+      // A late answer to a registration that stop() abandoned must not report ready.
+      if (signal.aborted) return 'stopped';
       this.#sessionId = body.sessionId;
       this.#sessionToken = body.sessionToken;
       const delivery = this.#configureDelivery(this.#buildResultUrl());
       this.#ready = true;
       delivery.flush();
-      return true;
-    } catch {
-      return false;
+      return undefined;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
     }
   }
 
@@ -343,7 +406,7 @@ export class LongPollWorker implements Disposable {
 
   async #pollLoop(): Promise<void> {
     while (this.#running && !this.#abortController.signal.aborted) {
-      if (!this.#ready && !(await this.#registerSession())) {
+      if (!this.#ready && (await this.#registerSession()) !== undefined) {
         await this.#pause(1000);
         continue;
       }
