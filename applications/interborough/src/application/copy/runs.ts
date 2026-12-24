@@ -49,6 +49,10 @@ export const RUN_STEPS_COPY = {
   workerProvenanceFor: (label: string): string => `Worker provenance for ${label}`,
   /** The check that a step's workflow may start, which runs just before it. */
   checkBefore: (title: string): string => `Check before “${title}”`,
+  /** The pause the engine takes between two tries of a step. */
+  beforeNextTry: 'Wait before the next try',
+  /** The side of a wait for a signal that ends it when no signal comes. */
+  timeLimit: 'Time limit',
   logs: 'Logs',
   logsListLabel: 'Log lines of this step',
   logsBeforeFirstListLabel: 'Log lines from before the first step',

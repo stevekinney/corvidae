@@ -54,7 +54,7 @@
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import LogLines from '../runs/log-lines.svelte';
-  import type { InstanceStep } from '../runs/run-instance.ts';
+  import type { InstanceTimelineNames } from '../runs/run-instance.ts';
   import {
     LOGS_OPERATION,
     fetchRunLogs,
@@ -117,8 +117,8 @@
     };
     readonly workflow: WorkflowState;
     readonly documentWorkflow?: boolean | undefined;
-    /** The steps of the workflow file's version the run ran, whose titles name its steps. */
-    readonly documentSteps?: readonly InstanceStep[] | undefined;
+    /** What names the steps of a workflow file's run; without it each has the engine's name. */
+    readonly names?: InstanceTimelineNames | undefined;
     readonly liveObservations: WorkflowLiveObservations;
     /** `weft.workflows.finalizer.get` result, fetched once by `runs/run-engine.svelte.ts` and shared with the header badge — see `finalizer-strip.svelte`'s module doc. */
     readonly finalizerStatus: WorkflowFinalizerStatus | null | undefined;
@@ -132,7 +132,7 @@
     client,
     workflow,
     documentWorkflow = false,
-    documentSteps,
+    names,
     liveObservations,
     finalizerStatus,
     canReadStreams = false,
@@ -159,7 +159,7 @@
   }));
 
   const entries = $derived(timelineQuery.data ?? []);
-  const titles = $derived(documentStepTitles(entries, documentSteps));
+  const titles = $derived(documentStepTitles(entries, names?.steps, names?.reachedAt));
 
   /** What an action on a step calls it: its title, else the engine's name for it. */
   function actionLabel(entry: WorkflowTimelineEntry): string {
@@ -508,7 +508,7 @@
           <StepDetail
             {entry}
             title={titles.get(entry.step)}
-            {documentSteps}
+            documentSteps={names?.steps}
             documentWorkflowId={documentWorkflow ? workflow.id : undefined}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}

@@ -12,24 +12,64 @@ import type { WorkflowTimelineEntry, WorkflowTimelineOperationDetail } from '@lo
 import { RUN_STEPS_COPY } from '~/src/application/copy/runs.ts';
 import { canonicalSteps, instanceStepName, type InstanceStep } from '../../runs/run-instance.ts';
 
-/** The kind of the step at `index`, from zero, among a file's steps in the engine's order. */
-function kindAt(ordered: readonly unknown[], index: number): unknown {
+/** One field of the step at `index`, from zero, among a file's steps in the engine's order. */
+function fieldAt(ordered: readonly unknown[], index: number, field: string): unknown {
   const step = ordered[index];
-  return typeof step === 'object' && step !== null ? Reflect.get(step, 'kind') : undefined;
+  return typeof step === 'object' && step !== null ? Reflect.get(step, field) : undefined;
 }
 
 /** The indexes of every `map` and `parallel` step the step at `index` is inside. */
 function groupsAround(ordered: readonly unknown[], index: number): number[] {
   return ordered.flatMap((candidate, at) => {
-    const kind = kindAt(ordered, at);
+    const kind = fieldAt(ordered, at, 'kind');
     if ((kind !== 'map' && kind !== 'parallel') || at >= index) return [];
     return index < at + canonicalSteps([candidate]).length ? [at] : [];
   });
 }
 
+/**
+ * The step that starts the workflow called `workflow`, when just one does. The engine records no
+ * index for a start, only the workflow's name.
+ */
+function stepStarting(ordered: readonly unknown[], workflow: string): number | undefined {
+  const starting = ordered.flatMap((_, at) =>
+    fieldAt(ordered, at, 'kind') === 'workflow' && fieldAt(ordered, at, 'workflow') === workflow
+      ? [at]
+      : [],
+  );
+  return starting.length === 1 ? starting[0] : undefined;
+}
+
 /** The steps a branch's own operation, or either side of the race it ran, was recorded under. */
-function stepsOfBranch(branch: WorkflowTimelineOperationDetail): number[] {
-  return [branch, ...(branch.branches ?? [])].flatMap((detail) => detail.documentStep ?? []);
+function stepsOfBranch(
+  branch: WorkflowTimelineOperationDetail,
+  ordered: readonly unknown[],
+): number[] {
+  return [branch, ...(branch.branches ?? [])].flatMap(
+    (detail) =>
+      detail.documentStep ??
+      (detail.operationType === 'child-workflow'
+        ? (stepStarting(ordered, detail.operationLabel) ?? [])
+        : []),
+  );
+}
+
+/**
+ * The title of step `index`, for an operation of `operationType`. The one activity a step that starts
+ * another workflow runs is the check that it may start, which says what it comes before.
+ */
+function titleOf(
+  steps: readonly InstanceStep[],
+  ordered: readonly unknown[],
+  index: number,
+  operationType: string,
+): string | undefined {
+  const title = instanceStepName(steps, index + 1);
+  return title !== undefined &&
+    operationType === 'activity' &&
+    fieldAt(ordered, index, 'kind') === 'workflow'
+    ? RUN_STEPS_COPY.checkBefore(title)
+    : title;
 }
 
 /** The title of the step one branch ran, or `undefined` when it names none. */
@@ -37,51 +77,85 @@ export function documentBranchTitle(
   branch: WorkflowTimelineOperationDetail,
   steps: readonly InstanceStep[] | undefined,
 ): string | undefined {
-  const step = stepsOfBranch(branch)[0];
-  return steps === undefined || step === undefined ? undefined : instanceStepName(steps, step + 1);
+  if (steps === undefined) return undefined;
+  const ordered = canonicalSteps(steps);
+  const step = stepsOfBranch(branch, ordered)[0];
+  return step === undefined ? undefined : titleOf(steps, ordered, step, branch.operationType);
 }
 
 /**
  * The step an entry that carries no index of its own stands for. A wait with a time limit is a race
  * whose branch names the step. A group is the one `map` or `parallel` around its branches; groups
- * inside groups leave more than one candidate, and then none is named.
+ * inside groups leave more than one candidate, and then none is named. The engine records the
+ * branches when the entry settles, so one still going is placed by `reached`, the step the run's
+ * history last started, which is one of its branches.
  */
 function stepOfCoordinator(
   entry: WorkflowTimelineEntry,
   ordered: readonly unknown[],
+  reached: number | undefined,
 ): number | undefined {
-  const inside = (entry.branches ?? []).flatMap(stepsOfBranch);
-  if (entry.operationType === 'race') return inside[0];
-  if (entry.operationType !== 'parallel') return undefined;
+  if (entry.operationType !== 'race' && entry.operationType !== 'parallel') return undefined;
+  const going = entry.status === 'running' && entry.branches === undefined;
+  const inside = going
+    ? reached === undefined
+      ? []
+      : [reached]
+    : (entry.branches ?? []).flatMap((branch) => stepsOfBranch(branch, ordered));
+  if (entry.operationType === 'race') {
+    return inside.find((step) => fieldAt(ordered, step, 'kind') === 'await-signal');
+  }
   const groups = new Set(inside.flatMap((step) => groupsAround(ordered, step)));
   return groups.size === 1 ? [...groups][0] : undefined;
 }
 
 /**
- * The titles of `entries`, by each entry's `step` (its key in the list). A step that starts another
- * workflow runs two operations: the check that it may start, which carries the step's index, and the
- * start, which carries none and always comes next. The start has the step's title, and the check says
- * what it comes before.
+ * The step an entry stands for. A step that starts another workflow runs two operations: the check
+ * that it may start, which carries the step's index, and the start, which carries none and always
+ * comes next.
+ */
+function stepOfEntry(
+  entry: WorkflowTimelineEntry,
+  before: WorkflowTimelineEntry | undefined,
+  ordered: readonly unknown[],
+  reached: number | undefined,
+): number | undefined {
+  if (entry.documentStep !== undefined) return entry.documentStep;
+  if (entry.operationType !== 'child-workflow') return stepOfCoordinator(entry, ordered, reached);
+  const checked = before?.documentStep;
+  return checked !== undefined && fieldAt(ordered, checked, 'kind') === 'workflow'
+    ? checked
+    : stepStarting(ordered, entry.operationLabel);
+}
+
+/**
+ * The titles of `entries`, by each entry's `step` (its key in the list). `reachedAt` is the step the
+ * run's history last started, counted from one. The pause the engine takes after a failed try is no
+ * step of the file, and says what it is.
  */
 export function documentStepTitles(
   entries: readonly WorkflowTimelineEntry[],
   steps: readonly InstanceStep[] | undefined,
+  reachedAt?: number | null,
 ): ReadonlyMap<number, string> {
   const titles = new Map<number, string>();
   if (steps === undefined) return titles;
   const ordered = canonicalSteps(steps);
-  const startsWorkflow = (index: number): boolean => kindAt(ordered, index) === 'workflow';
+  const reached = reachedAt === undefined || reachedAt === null ? undefined : reachedAt - 1;
   for (const [position, entry] of entries.entries()) {
-    const before = entries[position - 1]?.documentStep;
-    const step =
-      entry.documentStep ??
-      (entry.operationType === 'child-workflow' && before !== undefined && startsWorkflow(before)
-        ? before
-        : stepOfCoordinator(entry, ordered));
-    const title = step === undefined ? undefined : instanceStepName(steps, step + 1);
-    if (step === undefined || title === undefined) continue;
-    const check = entry.operationType === 'activity' && startsWorkflow(step);
-    titles.set(entry.step, check ? RUN_STEPS_COPY.checkBefore(title) : title);
+    const before = entries[position - 1];
+    const step = stepOfEntry(entry, before, ordered, reached);
+    const pause =
+      step === undefined &&
+      entry.operationType === 'sleep' &&
+      before?.documentStep !== undefined &&
+      before.status === 'failed';
+    const title = pause
+      ? RUN_STEPS_COPY.beforeNextTry
+      : step === undefined
+        ? undefined
+        : titleOf(steps, ordered, step, entry.operationType);
+    if (title !== undefined) titles.set(entry.step, title);
   }
   return titles;
 }

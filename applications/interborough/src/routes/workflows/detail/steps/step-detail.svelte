@@ -57,6 +57,8 @@
   const status = $derived(stepStatus(entry.status, open));
   const failed = $derived(entry.status === 'failed' || entry.status === 'timed-out');
   const branches = $derived(entry.operationType === 'speculate' ? entry.children : entry.branches);
+  // The only race a workflow file runs is a wait for a signal against its time limit.
+  const timedWait = $derived(title !== undefined && entry.operationType === 'race');
   const degradedGroup = $derived(isDegradedCoordinationEntry(entry));
   const omitted = $derived(
     entry.operationType === 'speculate'
@@ -138,9 +140,12 @@
           {@const branchTitle = documentBranchTitle(branch, documentSteps)}
           <li class="ib-step-detail__branch" data-outcome={branch.outcome}>
             <span class="ib-step-detail__branch-name"
-              >{branch.key ?? branchTitle ?? branch.operationLabel}</span
+              >{branchTitle ??
+                (timedWait ? RUN_STEPS_COPY.timeLimit : undefined) ??
+                branch.key ??
+                branch.operationLabel}</span
             >
-            {#if branchTitle === undefined}
+            {#if branchTitle === undefined && !timedWait}
               <code class="ib-step-detail__raw">{branch.operationType}</code>
             {/if}
             <span class="ib-step-detail__branch-outcome"

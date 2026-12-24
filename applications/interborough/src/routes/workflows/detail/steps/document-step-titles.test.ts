@@ -63,22 +63,27 @@ const raced = branch({
 
 function titlesOf(
   entries: readonly WorkflowTimelineEntry[],
-  steps = STEPS,
+  steps: readonly Readonly<Record<string, unknown>>[] = STEPS,
+  reachedAt?: number,
 ): (string | undefined)[] {
   const numbered = entries.map((value, step) => ({ ...value, step }));
-  const titles = documentStepTitles(numbered, steps);
+  const titles = documentStepTitles(numbered, steps, reachedAt);
   return numbered.map((value) => titles.get(value.step));
 }
 
 describe('documentStepTitles', () => {
-  test('names each try of a step by its title, and not the wait between tries', () => {
+  test('names each try of a step by its title, and the wait between tries for what it is', () => {
     expect(
       titlesOf([
         entry({ documentStep: 0, status: 'failed' }),
         entry({ operationType: 'sleep', operationLabel: 'sleep' }),
         entry({ documentStep: 0 }),
       ]),
-    ).toEqual(['Find the last release', undefined, 'Find the last release']);
+    ).toEqual(['Find the last release', 'Wait before the next try', 'Find the last release']);
+    // A sleep that follows no failed try is not called one.
+    expect(titlesOf([entry({ operationType: 'sleep', operationLabel: 'sleep' })])).toEqual([
+      undefined,
+    ]);
   });
 
   test('names the start of another workflow by the step’s title, and the check before it apart', () => {
@@ -87,8 +92,36 @@ describe('documentStepTitles', () => {
       'Check before “Publish the notes”',
       'Publish the notes',
     ]);
-    // A start that does not follow its step's check is never given another step's title.
-    expect(titlesOf([entry({ documentStep: 0 }), start])[1]).toBeUndefined();
+    // With no check before it, the start is named only when one step starts that workflow.
+    expect(titlesOf([start])).toEqual(['Publish the notes']);
+    expect(titlesOf([start], [STEPS[1]!, STEPS[1]!])).toEqual([undefined]);
+  });
+
+  test('names a wait or a group that is still going, whose branches the engine has not recorded', () => {
+    const going = (operationType: string) =>
+      entry({ operationType, operationLabel: operationType, status: 'running' });
+    expect(titlesOf([going('race')], STEPS, 3)).toEqual(['Wait for approval']);
+    expect(titlesOf([going('parallel')], STEPS, 5)).toEqual(['Check both sides']);
+    // The history has not said where the run is, or says a step that is no wait.
+    expect(titlesOf([going('race')], STEPS)).toEqual([undefined]);
+    expect(titlesOf([going('race')], STEPS, 1)).toEqual([undefined]);
+  });
+
+  test('names a group whose branches start workflows, and tells a branch’s check from its start', () => {
+    const steps = [
+      { title: 'Publish each', kind: 'map', over: 'notes', steps: [STEPS[1]!] },
+    ] as unknown as typeof STEPS;
+    const start = branch({ operationType: 'child-workflow', operationLabel: 'publish' });
+    const starts = entry({
+      operationType: 'parallel',
+      operationLabel: 'parallel',
+      branches: [start, { ...start, index: 1 }],
+    });
+    expect(titlesOf([starts], steps)).toEqual(['Publish each']);
+    expect(documentBranchTitle(start, steps)).toBe('Publish the notes');
+    expect(documentBranchTitle(branch({ documentStep: 1 }), steps)).toBe(
+      'Check before “Publish the notes”',
+    );
   });
 
   test('names a wait with a time limit by its step', () => {

@@ -17,7 +17,7 @@
   import RunToolCalls from './run-tool-calls.svelte';
   import { threadIdForTask } from './run-activity.ts';
   import type { RunEngine } from './run-engine.svelte.ts';
-  import type { InstanceStep } from './run-instance.ts';
+  import type { InstanceTimelineNames } from './run-instance.ts';
 
   interface RunActivityProps {
     /** The Bureau's task: the agent's tool calls are its thread. */
@@ -33,8 +33,8 @@
     /** The run, as the engine holds it. */
     workflow?: WorkflowState | undefined;
     documentWorkflow?: boolean | undefined;
-    /** The steps of the workflow file's version the run ran, whose titles name its steps. */
-    documentSteps?: readonly InstanceStep[] | undefined;
+    /** What names the steps of a workflow file's run in its timeline. */
+    timelineNames?: InstanceTimelineNames | undefined;
     /** Whether a tool approval is decided under its call; off where the page decides it above. */
     decideApprovals?: boolean;
     /**
@@ -52,7 +52,7 @@
     engine,
     workflow,
     documentWorkflow = false,
-    documentSteps,
+    timelineNames,
     decideApprovals = true,
     history = true,
   }: RunActivityProps = $props();
@@ -78,7 +78,7 @@
     {/if}
 
     {#if engine !== undefined && workflow !== undefined}
-      <RunTimeline {engine} {workflow} {documentWorkflow} {documentSteps} />
+      <RunTimeline {engine} {workflow} {documentWorkflow} {timelineNames} />
     {/if}
 
     {#if engine !== undefined && workflow !== undefined && history}
