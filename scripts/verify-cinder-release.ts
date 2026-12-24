@@ -79,7 +79,7 @@ try {
   await copyFile(join(import.meta.dir, 'cinder-release-consumer.ts'), consumer);
   await $`node ${consumer} ${name}`.cwd(scratch);
   if (name === 'markdown') await $`bun ${consumer} ${name}`.cwd(scratch);
-  if (name !== 'markdown') {
+  if (name === 'cinder' || name === 'editor' || name === 'chat' || name === 'execution-controls') {
     // The package root, so the whole library graph resolves, with the stylesheet export a consumer
     // adds beside it. The root graph holds the CommonJS dependencies Vite cannot pre-bundle for it.
     const entry = join(scratch, 'browser.ts');

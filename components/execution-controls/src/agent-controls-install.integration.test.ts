@@ -21,6 +21,7 @@ import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 
 import repositoryManifest from '../../../package.json';
 import { holdsSecret, integrityOf } from '../../../scripts/agent-library-candidate.ts';
+import { oldestAcceptedInstalls } from '../../../scripts/release-ranges.ts';
 import controlsManifest from '../package.json';
 import { consumerSources } from './agent-controls-consumer.test-support.ts';
 
