@@ -1614,7 +1614,7 @@ test.describe('chat stress visual measurement', () => {
     test('fails a notice that pads every side alike, whose first line stands lower than its last ink', async () => {
       const heavy = `.cinder-callout { padding-block: 12px !important; }
         .cinder-callout__message { margin-block: 0 !important; }
-        .cinder-callout__content { text-box: none !important; }`;
+        .cinder-callout__content, .cinder-callout__title { text-box: none !important; }`;
       for (const markup of [
         notice({ action: true }),
         notice({ title: true, action: true }),

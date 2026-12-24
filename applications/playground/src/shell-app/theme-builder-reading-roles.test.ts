@@ -6,7 +6,11 @@
 import { describe, expect, test } from 'bun:test';
 
 import { catalogueRows, type CatalogueRow } from './theme-builder-catalogue.ts';
+import { applyEdit } from './theme-draft.ts';
+import { planExports } from './theme-export-plan.ts';
+import { takeExportSnapshot } from './theme-export-snapshot.ts';
 import { computeImpact } from './theme-impact.ts';
+import { evaluator } from './theme-interchange-test-support.ts';
 import { proposeDetach } from './theme-reference-edits.ts';
 import { fixtureDraft } from './theme-reference-fixtures.ts';
 import { evaluatedThemeOf } from './theme-token-dependents.ts';
@@ -51,6 +55,20 @@ describe('a token whose em or ch unit lives in its recipe', () => {
         detached.impact.changed.map((item) => [item.path, item.before]),
       );
     }
+  });
+
+  test('keeps the unit in the exported stylesheet, with the reading tokens beside it', async () => {
+    // The edit "Replace with literal" writes: the bare number, with no recipe.
+    const row = catalogueRows.find((candidate) => candidate.path === 'tracking.tight')!;
+    const built = buildEdit(row, draft.envelope, light, 'shared', '-0.01');
+    if (!built.ok) throw new Error(built.message);
+    const applied = applyEdit(draft, built.edit);
+    if (!applied.ok) throw new Error('the literal edit was rejected');
+    const plan = planExports(await takeExportSnapshot(applied.draft, evaluator), true);
+    const css = plan.artifacts.find((artifact) => artifact.kind === 'css')!.files[0]!.text;
+    expect(css).toContain('--cinder-tracking-tight: -0.01em;');
+    expect(css).toContain('--cinder-reading-measure: 52ch;');
+    expect(css).toContain('--cinder-reading-body-font-size:');
   });
 
   test('keeps the unit when a new number is typed', () => {

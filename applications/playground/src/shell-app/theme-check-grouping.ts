@@ -70,6 +70,35 @@ export function groupAcrossMotion(records: readonly ReportRecord[]): FindingGrou
   return [...groups.values()];
 }
 
+export type FindingCluster = {
+  /** The finding shown in full and fixed: the first of the cluster, in report order. */
+  lead: FindingGroup;
+  /** The same token failing the same rule against other colors; one fix covers them all. */
+  others: readonly FindingGroup[];
+};
+
+/**
+ * Findings one fix answers, shown as one. A text color that is too faint fails on the canvas, on a
+ * surface and on a raised surface at once: three pairs to count, one color to change. A cluster
+ * shares its rule, its color mode and motion settings, and the token a fix would edit.
+ */
+export function clusterByToken(items: readonly FindingGroup[]): FindingCluster[] {
+  const clusters = new Map<string, { lead: FindingGroup; others: FindingGroup[] }>();
+  for (const item of items) {
+    const { record } = item;
+    const key = JSON.stringify([
+      record.severity,
+      record.ruleId,
+      record.tokenPaths[0] ?? record.id,
+      item.contexts,
+    ]);
+    const existing = clusters.get(key);
+    if (existing === undefined) clusters.set(key, { lead: item, others: [] });
+    else existing.others.push(item);
+  }
+  return [...clusters.values()];
+}
+
 const OUTSTANDING: ReadonlySet<Severity | null> = new Set([
   'invalid-source',
   'accessibility-error',

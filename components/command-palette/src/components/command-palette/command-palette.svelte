@@ -245,6 +245,7 @@
     {@attach (element) => dialogState.trackBackdropPress(element)}
     onclick={handleBackdropClick}
     data-cinder-sheet={sheet ? 'docked' : undefined}
+    data-cinder-closing={dialogState.isClosing ? '' : undefined}
   >
     {#if dialogState.renderPanel}
       <div

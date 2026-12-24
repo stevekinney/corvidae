@@ -115,6 +115,13 @@ function shownBox(element: Element): DOMRect | null {
     : new view.DOMRect(left, top, right - left, bottom - top);
 }
 
+function hasAncestorIn(element: Element, set: ReadonlyMap<Element, unknown>): boolean {
+  for (let ancestor = element.parentElement; ancestor !== null; ancestor = ancestor.parentElement) {
+    if (set.has(ancestor)) return true;
+  }
+  return false;
+}
+
 function measured(root: Element): Element[] {
   return [root, ...root.querySelectorAll('*')].filter(
     (element) => !element.closest(`[${MARKS_ATTRIBUTE}]`) && element.getClientRects().length > 0,
@@ -135,6 +142,35 @@ function read(elements: readonly Element[], fields: readonly string[]): Snapshot
   return snapshot;
 }
 
+const TEXT = new Set<string>([
+  'color',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'line-height',
+  'letter-spacing',
+]);
+const SHAPES = 'path, circle, ellipse, rect, line, polyline, polygon, text, tspan, use';
+
+/**
+ * Whether an element draws anything with a property. Every element has a computed text color,
+ * and a border and an outline color that follow it, so a new text color once outlined each box
+ * around the text, and the chart's dots, which had not changed at all.
+ */
+function draws(element: Element, name: string, style: CSSStyleDeclaration): boolean {
+  if (TEXT.has(name)) {
+    if (element.matches('input, textarea, select')) return true;
+    return [...element.childNodes].some(
+      (node) => node.nodeType === 3 && (node.textContent ?? '').trim() !== '',
+    );
+  }
+  if (name === 'fill') return element.matches(SHAPES) && style.fill !== 'none';
+  if (name === 'stroke') return element.matches(SHAPES) && style.stroke !== 'none';
+  if (name === 'border-top-color') return Number.parseFloat(style.borderTopWidth) > 0;
+  if (name === 'outline-color') return style.outlineStyle !== 'none';
+  return true;
+}
+
 /** The elements whose own look differs between two snapshots, inherited runs counted once. */
 function changedBetween(before: Snapshot, after: Snapshot, fields: readonly string[]): Element[] {
   const changed: Element[] = [];
@@ -145,14 +181,27 @@ function changedBetween(before: Snapshot, after: Snapshot, fields: readonly stri
       element.parentElement === null ? undefined : after.get(element.parentElement);
     const parentPrevious =
       element.parentElement === null ? undefined : before.get(element.parentElement);
+    const view = element.ownerDocument.defaultView;
+    if (view === null) continue;
+    const parent = element.parentElement;
     const differs = fields.some((name, index) => {
       if (previous[index] === next[index]) return false;
-      if (!INHERITED.has(name) || parentNext === undefined || parentPrevious === undefined) {
+      if (!draws(element, name, view.getComputedStyle(element))) return false;
+      if (
+        !INHERITED.has(name) ||
+        parent === null ||
+        parentNext === undefined ||
+        parentPrevious === undefined
+      ) {
         return true;
       }
-      // The parent changed the same way: the change arrived by inheritance, so it is the
-      // parent's place, not this element's.
-      return !(parentPrevious[index] !== parentNext[index] && parentNext[index] === next[index]);
+      // The parent changed the same way and shows it: the change arrived by inheritance, so it
+      // is the parent's place, not this element's.
+      return !(
+        parentPrevious[index] !== parentNext[index] &&
+        parentNext[index] === next[index] &&
+        draws(parent, name, view.getComputedStyle(parent))
+      );
     });
     if (differs) changed.push(element);
   }
@@ -211,14 +260,14 @@ export class ChangeMarks {
     this.clear();
     const view = this.#document.defaultView;
     if (view === null) return [];
-    const visible: Element[] = [];
-    const boxes: DOMRect[] = [];
+    const shown = new Map<Element, DOMRect>();
     for (const element of elements) {
       const box = shownBox(element);
-      if (box === null) continue;
-      visible.push(element);
-      if (boxes.length < MAXIMUM_MARKS) boxes.push(box);
+      if (box !== null) shown.set(element, box);
     }
+    // A changed part inside another changed part is one place: the outer outline covers it.
+    const visible = [...shown.keys()].filter((element) => !hasAncestorIn(element, shown));
+    const boxes = visible.slice(0, MAXIMUM_MARKS).map((element) => shown.get(element)!);
     if (visible.length === 0) return visible;
     const layer = this.#document.createElement('div');
     layer.setAttribute(MARKS_ATTRIBUTE, '');
