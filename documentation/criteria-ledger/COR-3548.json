@@ -1,14 +1,14 @@
 {
   "issue": "COR-3548",
   "branch": "steve/cor-3548-sign-in-follow-ups",
-  "checkedAt": "ef5063a37d734d54c0f5906c339ba696a049691f",
+  "checkedAt": "d093141702d4ed67e70ddceaf0d0b99397bf1695",
   "briefVersion": "509e86e464f9",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "renewal-misreported-save.test.ts: nine forced-ordering tests fail against main's client.ts and pass here"
+      "evidence": "renewal-misreported-save.test.ts: nine forced-ordering tests fail against main's client.ts and pass here; two tests for a repeated access token fail against c1cbe2fe17 and pass here"
     },
     {
       "id": "AC2",
