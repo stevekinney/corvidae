@@ -78,6 +78,12 @@ const cacheKeys = await outcomeOf(async () => {
       'browser/test-results/last.json',
     ])
       write(`packages/backchannel-svelte/${path}`, 'generated');
+    // `reviewPicturePath` saves here during a package's browser suite, one level below the package's
+    // own `browser/`. In the key, it made the suite that ran next miss the cache it had just written.
+    write(
+      'components/examples/browser/fixture-support/test-results/fixture-screenshots/chat/picture.png',
+      'generated',
+    );
     expect(await hash()).toBe(before);
     write('components/tokens/src/authored.ts', 'export const value = 2;\n');
     expect(await hash()).not.toBe(before);
