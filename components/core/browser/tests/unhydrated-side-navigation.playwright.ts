@@ -197,7 +197,12 @@ for (const theme of ['light', 'dark'] as const) {
 
 /** The hydrated `sidebar` fixture, and the rules it brought, for its server render to wear. */
 async function openHydratedSidebar(browser: Browser, viewport: typeof PHONE) {
-  const context = await browser.newContext({ viewport, hasTouch: viewport.width < 768 });
+  // Said outright: a new context takes the describe block's `javaScriptEnabled: false` otherwise.
+  const context = await browser.newContext({
+    javaScriptEnabled: true,
+    viewport,
+    hasTouch: viewport.width < 768,
+  });
   const page = await context.newPage();
   await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
   await expect(page.getByRole('button', { name: /sidebar$/u })).toBeVisible();

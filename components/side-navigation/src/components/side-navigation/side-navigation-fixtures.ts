@@ -11,13 +11,13 @@ export default [
     },
   },
   {
+    // Closed from the start: the trigger is a `<summary>`, which no interaction target can name.
     name: 'collapsed',
     host: './side-navigation.fixture.svelte',
     props: {
       active: 'phoenix',
-      projectsExpanded: true,
+      projectsExpanded: false,
     },
-    interact: [{ action: 'click', target: { role: 'button', name: 'Projects' } }],
   },
   {
     name: 'focused-link',
