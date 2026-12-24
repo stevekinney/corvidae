@@ -8,9 +8,9 @@ setupHappyDom();
 const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: Rating } = await import('./rating.svelte');
 
-function options(container: Element): HTMLButtonElement[] {
+function options(container: Element): HTMLInputElement[] {
   return Array.from(
-    container.querySelectorAll<HTMLButtonElement>('button[data-cinder-rating-option]'),
+    container.querySelectorAll<HTMLInputElement>('input[data-cinder-rating-option]'),
   );
 }
 
@@ -45,7 +45,7 @@ describe('Rating rendering', () => {
   test('unrated state leaves no aria-checked="true" option', () => {
     const { container } = render(Rating, { props: { id: 'r', label: 'Q', value: 0 } });
     const all = options(container);
-    expect(all.every((option) => option.getAttribute('aria-checked') === 'false')).toBe(true);
+    expect(all.every((option) => !option.checked)).toBe(true);
   });
 
   test('unrated state puts focus on the first option', () => {
@@ -59,19 +59,23 @@ describe('Rating rendering', () => {
     const { container } = render(Rating, { props: { id: 'r', label: 'Q', value: 3 } });
     const all = options(container);
     expect(all[2]?.getAttribute('tabindex')).toBe('0');
-    expect(all[2]?.getAttribute('aria-checked')).toBe('true');
+    expect(all[2]?.checked).toBe(true);
   });
 
-  test('hidden input renders only when name is provided', () => {
+  test('the radios submit only when name is provided', () => {
     const { container: noName } = render(Rating, { props: { id: 'r', label: 'Q', value: 4 } });
+    // Unnamed radios are detached from any form, so they group and never submit.
+    for (const option of options(noName)) expect(option.getAttribute('form')).toEndWith('-no-form');
     expect(noName.querySelector('input[type="hidden"]')).toBeNull();
 
     const { container: withName } = render(Rating, {
       props: { id: 'r', label: 'Q', value: 4, name: 'score' },
     });
-    const hidden = withName.querySelector<HTMLInputElement>('input[type="hidden"]')!;
-    expect(hidden.getAttribute('name')).toBe('score');
-    expect(hidden.value).toBe('4');
+    for (const option of options(withName)) {
+      expect(option.name).toBe('score');
+      expect(option.hasAttribute('form')).toBe(false);
+    }
+    expect(options(withName).find((option) => option.checked)?.value).toBe('4');
   });
 });
 
@@ -88,7 +92,7 @@ describe('Rating half-star precision', () => {
       props: { id: 'r', label: 'Q', precision: 'half', value: 2.3 },
     });
     const all = options(container);
-    const checked = all.find((option) => option.getAttribute('aria-checked') === 'true');
+    const checked = all.find((option) => option.checked);
     expect(checked?.getAttribute('data-cinder-rating-option')).toBe('2.5');
   });
 });
@@ -104,18 +108,17 @@ describe('Rating normalization without write-back', () => {
     });
     // Resolved to the max (5) — the 5th option is checked.
     const all = options(container);
-    expect(all[4]?.getAttribute('aria-checked')).toBe('true');
+    expect(all[4]?.checked).toBe(true);
     // onValueChange was NOT called during normalization.
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  test('hidden input carries the snapped value even when the prop is out-of-range', () => {
+  test('the checked radio carries the snapped value even when the prop is out-of-range', () => {
     const { container } = render(Rating, {
       props: { id: 'r', label: 'Q', value: 3.7, name: 'score', count: 5 },
     });
     // Whole-precision: 3.7 snaps to 4.
-    const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"]')!;
-    expect(hidden.value).toBe('4');
+    expect(options(container).find((option) => option.checked)?.value).toBe('4');
   });
 });
 

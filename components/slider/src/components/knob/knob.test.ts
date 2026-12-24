@@ -15,8 +15,8 @@ test('parent and audio controls update each other through bindings', async () =>
   expect(getByTestId('values').textContent).toBe('1,1,5');
   await fireEvent.click(getByRole('button', { name: 'Set values' }));
   expect(knob.getAttribute('aria-valuenow')).toBe('-3');
-  expect(x.getAttribute('aria-valuenow')).toBe('-2');
-  expect(y.getAttribute('aria-valuenow')).toBe('7');
+  expect((x as HTMLInputElement).value).toBe('-2');
+  expect((y as HTMLInputElement).value).toBe('7');
 });
 test('omitted value starts at the minimum and an explicit zero is preserved', async () => {
   const onValueChange = mock();

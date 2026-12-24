@@ -580,3 +580,11 @@ A breaking change with no alias. Rename each name in your code; nothing else abo
 No data attribute carried the old name. The open mobile menu is no longer moved to `document.body`, so the `cinder-navigation-bar__portal-scope` and `cinder-navigation-bar__items-owner` elements are gone, with no replacement.
 
 The package root also changes what the name `Navigation` means. Until now `import { Navigation } from '@lostgradient/cinder'` gave you the icon; now it gives you the component. The icon keeps its name at `@lostgradient/cinder/icons`, so import it from there, as `Navigation as NavigationIcon` where a file uses both.
+
+## Cinder simple fields submit natively
+
+- An unrated `Rating` submits no entry under its `name`. It used to submit `0`; a server that read `0` as unrated should read a missing entry.
+- A `required` `Rating` now blocks native form submission while unrated.
+- `DurationField` also submits `name.unit` when the unit can be chosen.
+- Selectors and tests that found `button[role="switch"]`, `[role="slider"]`, `aria-checked`, `aria-valuenow` or a Toggle's, Slider's or Rating's hidden input read the native control instead: `input[role="switch"]` and `.checked`, `input[type="range"]` and `.value`, `input[type="radio"]`.
+- A Toggle's `class` and `data-cinder-*` state are on the `<span class="cinder-toggle">` around the switch. A query for the first `input` in a row that holds a Toggle now finds the switch.

@@ -6,7 +6,14 @@
 <script lang="ts">
   import type { FormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import FormFieldProvider from '@lostgradient/foundation/_internal/form-field-provider.svelte';
+  import {
+    getLocaleContext,
+    resolveLocale,
+  } from '@lostgradient/foundation/_internal/locale-context.ts';
+  import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { parseLocaleNumber } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
+  import { untrack } from 'svelte';
   import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
   import Select from '@lostgradient/select/components/select/select.svelte';
   import type { DurationFieldProps } from './duration-field.types.ts';
@@ -43,6 +50,38 @@
   // control. It starts as the largest unit that shows the stored value as a whole number.
   // svelte-ignore state_referenced_locally
   let shownUnit = $state(unit ?? durationUnitFor(value, units));
+
+  // A number typed or a unit chosen in the server's HTML, before this hydrated, becomes `value` and
+  // `unit`. Nobody committed anything, so `onValueChange` is not called.
+  const fieldKey = $props.id();
+  const localeContext = getLocaleContext();
+  const served = serverField(fieldKey);
+  const servedNumber = served?.querySelector<HTMLInputElement>('input.cinder-number-input__input');
+  const servedUnit = served?.querySelector('select');
+  const unitEdited = !!servedUnit && isEdited(servedUnit);
+  if (servedNumber && (unitEdited || isEdited(servedNumber))) {
+    untrack(() => {
+      // Read before the unit changes: the server showed this number in the unit it was rendered in.
+      const number = isEdited(servedNumber)
+        ? readServedNumber(servedNumber.value.trim())
+        : value === null || value === undefined
+          ? null
+          : fromMilliseconds(value, shownUnit, units);
+      if (servedUnit && unitEdited) {
+        shownUnit = servedUnit.value;
+        unit = shownUnit;
+      }
+      value = number === null ? null : toMilliseconds(number, shownUnit, integer, units);
+    });
+  }
+
+  function readServedNumber(text: string): number | null {
+    if (text === '') return null;
+    // The locale the number input inside this field reads with before it mounts.
+    const result = name ? undefined : parseLocaleNumber(text, resolveLocale(localeContext?.locale));
+    const number = result?.status === 'valid' ? result.value : Number(text);
+    return Number.isFinite(number) ? number : null;
+  }
 
   // The last value this control sent up. A `value` that differs from it was replaced from outside
   // (Edit as JSON), so the unit is chosen again for it; a `value` that matches is our own edit
@@ -89,6 +128,7 @@
 <div
   class={classNames('cinder-duration-field', className)}
   data-cinder-fixed-unit={unitSelectable ? undefined : ''}
+  data-cinder-adopt={fieldKey}
 >
   <NumberInput
     {id}
@@ -120,6 +160,7 @@
         labelVisible={false}
         {...size !== undefined ? { size } : {}}
         {disabled}
+        {...name !== undefined ? { name: `${name}.unit` } : {}}
         options={units.map((candidate) => ({
           value: candidate.value,
           label: candidate.name ?? candidate.label,

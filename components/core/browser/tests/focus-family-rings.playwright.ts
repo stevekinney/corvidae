@@ -79,7 +79,7 @@ test.describe('focus-ring sweep — rendered keyboard-focus rings', () => {
   }) => {
     await page.goto('/page/rating?snapshot=1', { waitUntil: 'load' });
     await page.waitForLoadState('networkidle');
-    // Rating renders a radiogroup of `<button class="cinder-rating__option">`
+    // Rating renders a radiogroup of `<input type="radio" class="cinder-rating__option">`
     // stars (the field `id` prop is not surfaced as a queryable element id), so
     // target the first interactive option directly.
     await page.waitForSelector('.cinder-rating__option', { state: 'visible' });

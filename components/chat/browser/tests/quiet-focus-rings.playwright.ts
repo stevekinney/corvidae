@@ -42,6 +42,8 @@ type RingCase = {
   fixtureName?: string;
   expected: RingExpectation;
   target: (page: Page) => Locator;
+  /** The element that paints the ring, when it is not the focused one. */
+  ring?: (page: Page) => Locator;
   /** Runs before the keyboard walk (state setup). */
   prepare?: (page: Page, target: Locator) => Promise<void>;
   /** Start the keyboard walk from this element instead of `document.body`. */
@@ -146,10 +148,11 @@ const FILLED_CASES: readonly RingCase[] = [
     label: 'on Switch',
     slug: 'toggle',
     expected: 'gap',
-    target: (page) => page.locator('button.cinder-toggle'),
+    target: (page) => page.locator('.cinder-toggle input[role="switch"]'),
+    ring: (page) => page.locator('.cinder-toggle'),
     afterFocus: async (page) => {
       await page.keyboard.press('Space');
-      await expect(page.locator('button.cinder-toggle')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('.cinder-toggle input[role="switch"]')).toBeChecked();
     },
   },
   {
@@ -273,7 +276,8 @@ const UNFILLED_CASES: readonly RingCase[] = [
     label: 'off Switch',
     slug: 'toggle',
     expected: 'tight',
-    target: (page) => page.locator('button.cinder-toggle'),
+    target: (page) => page.locator('.cinder-toggle input[role="switch"]'),
+    ring: (page) => page.locator('.cinder-toggle'),
   },
   {
     label: 'unchecked Radio',
@@ -312,7 +316,7 @@ async function measureCase(page: Page, ringCase: RingCase): Promise<void> {
   }
   await ringCase.afterFocus?.(page);
   await waitForFocusRingToSettle(page);
-  expectRing(await readRing(target), ringCase.expected, ringCase.label);
+  expectRing(await readRing(ringCase.ring?.(page) ?? target), ringCase.expected, ringCase.label);
 }
 
 for (const theme of THEMES) {

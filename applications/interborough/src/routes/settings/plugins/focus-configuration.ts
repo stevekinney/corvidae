@@ -5,6 +5,6 @@
  */
 export function focusConfiguration(pluginName: string): void {
   const detail = `[data-plugin-detail="${CSS.escape(pluginName)}"]`;
-  const field = document.querySelector(`${detail} input, ${detail} select`);
+  const field = document.querySelector(`${detail} input:not([role="switch"]), ${detail} select`);
   if (field instanceof HTMLElement) field.focus();
 }

@@ -4,6 +4,7 @@
     "folder-drop.playwright.ts": "@lostgradient/cinder",
     "unhydrated-date-fields.playwright.ts": "@lostgradient/cinder",
     "unhydrated-own-forms.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-simple-fields.playwright.ts": "@lostgradient/cinder",
     "unhydrated-pagination.playwright.ts": "@lostgradient/cinder",
     "unhydrated-pricing-forms.playwright.ts": "@lostgradient/cinder",
     "pricing-states.playwright.ts": "@lostgradient/cinder",

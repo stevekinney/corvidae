@@ -1,4 +1,8 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import {
+  paintedSliderThumb,
+  sliderThumbShadow,
+} from '@lostgradient/testing/playwright/slider-thumb';
 import { expect, test, type Frame, type Page } from '@playwright/test';
 
 import { discoverExamples } from '../src/discover.ts';
@@ -225,14 +229,15 @@ test('Kitchen Sink controls keep their labels and keyboard targets at phone widt
   const toggle = settings.getByRole('switch').first();
   const label = settings.locator('label.cinder-toggle-field__label').first();
   await expect(label).toHaveAttribute('for', (await toggle.getAttribute('id'))!);
-  const checked = await toggle.getAttribute('aria-checked');
+  const checked = await toggle.isChecked();
   await label.click();
-  await expect(toggle).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+  await expect(toggle).toBeChecked({ checked: !checked });
 
   const thumb = settings.getByRole('slider').first();
-  const shadow = await thumb.evaluate((node) => getComputedStyle(node).boxShadow);
-  await thumb.hover();
-  await expect(thumb).not.toHaveCSS('box-shadow', shadow);
+  await thumb.scrollIntoViewIfNeeded();
+  const { box, boxShadow } = await paintedSliderThumb(thumb);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(() => sliderThumbShadow(thumb)).not.toBe(boxShadow);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   const prefixed = page.locator('.cinder-select__prefix:visible').first();
   await expect(prefixed).toBeVisible();
