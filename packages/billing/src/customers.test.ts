@@ -207,6 +207,35 @@ test('Stripe answered 500 and the list fails too: keeps the saved key', async ()
   expect(await savedRequest(shop)).toMatchObject({ idempotencyKey: keys[0], startedAt: START });
 });
 
+for (const status of [502, 503, 504]) {
+  test(`Stripe answered ${status}: keeps the saved request, as the create may still run`, async () => {
+    const shop = await createShop();
+    let key: string | null = null;
+    let stillRunning: (() => Promise<Response>) | undefined;
+    const fetch: Fetch = async (input, init) => {
+      const request = new Request(input, init);
+      if (stillRunning !== undefined || request.method !== 'POST') {
+        return shop.standIn.fetch(request);
+      }
+      key = request.headers.get('idempotency-key');
+      const running = request.clone();
+      stillRunning = () => shop.standIn.fetch(running);
+      return stripeFailure(status);
+    };
+    const { customers } = shop.connect({ fetch });
+    await failureOf(customers.ensureCustomer({ id: 'ada' }));
+    expect(await savedRequest(shop)).toEqual({
+      idempotencyKey: key!,
+      email: null,
+      startedAt: START,
+    });
+    await stillRunning!();
+    shop.clock.advance(HOUR);
+    const id = await customers.ensureCustomer({ id: 'ada' });
+    expect(await customersIn(shop)).toEqual([id]);
+  });
+}
+
 test('no answer from Stripe: keeps the same key', async () => {
   const shop = await createShop();
   const { fetch, keys } = failingCreation(shop, () => {

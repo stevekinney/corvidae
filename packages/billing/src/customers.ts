@@ -124,8 +124,9 @@ export function createCustomers(context: BillingContext) {
         );
       }
       // Stripe saves a 500 against its key and sends it again, so the key is spent. It may have
-      // made the customer first, so only a list that has none makes way for a new key.
-      if (status !== undefined && status >= 500) {
+      // made the customer first, so only a list that has none makes way for a new key. Any other
+      // server error keeps the request, as a failed network does: the create may still be running.
+      if (status === 500) {
         const found = await listed(accountId, startedAt);
         if (found !== undefined) return found;
         await request(accountId, given, idempotencyKey);

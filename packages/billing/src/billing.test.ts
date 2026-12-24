@@ -10,6 +10,7 @@ import {
   shopCatalog,
   stripeFailure,
   watched,
+  type Fetch,
   type Shop,
 } from './billing.test-support.ts';
 import { defineCatalog } from './catalog.ts';
@@ -352,6 +353,47 @@ describe('a deleted customer', () => {
       customers: [{ id: theme.customer, deleted: true }],
     });
     expect(codes(shop)).toEqual([]);
+  });
+
+  test('keeps a field changed while what it had was being read', async () => {
+    const shop = await createShop();
+    const theme = await shop.buy('ada', 'themes.lifetime');
+    shop.standIn.openDispute(theme.charge, 'won');
+    await shop.buy('ada', 'pro.monthly', { payment: 'processing' });
+    await shop.billing.refresh('ada');
+    shop.standIn.deleteCustomer(theme.customer);
+    await shop.billing.refresh('ada');
+    /** Writes `note` on the subscription, each session, the invoice, the charge and the dispute. */
+    async function annotate(note: string) {
+      const record = await shop.record('ada');
+      const noted = <Saved extends object>(saved: Saved) => ({ ...saved, note });
+      const sessions = record.facts!.sessions.map((session) =>
+        noted({
+          ...session,
+          firstInvoice: session.firstInvoice && noted(session.firstInvoice),
+          charge:
+            session.charge &&
+            noted({ ...session.charge, disputes: session.charge.disputes.map(noted) }),
+        }),
+      );
+      const subscriptions = record.facts!.subscriptions.map(noted);
+      const facts = { ...record.facts!, sessions, subscriptions };
+      await shop.put(shop.keys.account('ada'), { ...record, facts });
+    }
+    await annotate('old');
+    let changed = false;
+    const fetch: Fetch = async (input, init) => {
+      if (!changed) {
+        changed = true;
+        await annotate('new');
+      }
+      return shop.standIn.fetch(input, init);
+    };
+    await shop.connect({ fetch }).billing.refresh('ada');
+    const saved = JSON.stringify(await shop.record('ada'));
+    expect(changed).toBe(true);
+    expect(saved).not.toContain('"old"');
+    expect(saved.split('"new"')).toHaveLength(7);
   });
 
   test('keeps the old purchases when the account buys again', async () => {

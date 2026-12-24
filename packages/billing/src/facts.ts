@@ -178,6 +178,44 @@ async function readCustomer(source: Source, customer: string, reading: Reading):
   }
 }
 
+/*
+ * What a deleted customer had comes from the saved record, so only the fields `refresh` owns are
+ * taken from it. The rest is kept as it is when the read is saved, not as it was when it began.
+ */
+function savedSubscription(saved: SubscriptionFact): SubscriptionFact {
+  return {
+    id: saved.id,
+    customer: saved.customer,
+    product: saved.product,
+    amount: saved.amount,
+    currency: saved.currency,
+    interval: saved.interval,
+    status: saved.status,
+    createdAt: saved.createdAt,
+    periodEndsAt: saved.periodEndsAt,
+    endsAt: saved.endsAt,
+    endedAt: saved.endedAt,
+  };
+}
+
+function savedSession(saved: SessionRead): SessionRead {
+  const { firstInvoice: first, charge } = saved;
+  return {
+    id: saved.id,
+    customer: saved.customer,
+    price: saved.price,
+    createdAt: saved.createdAt,
+    subscription: saved.subscription,
+    firstInvoice: first && { id: first.id, paid: first.paid },
+    charge: charge && {
+      id: charge.id,
+      status: charge.status,
+      refunded: charge.refunded,
+      disputes: charge.disputes.map(({ id, status }) => ({ id, status })),
+    },
+  };
+}
+
 /**
  * A purchase of a deleted customer, whose lists can no longer be asked for, read by id. What Stripe
  * no longer has keeps its last state.
@@ -250,11 +288,13 @@ export async function readStripe(source: Source): Promise<Reading> {
   }
 
   for (const subscription of record.facts?.subscriptions ?? []) {
-    if (deleted.has(subscription.customer)) reading.subscriptions.push(subscription);
+    if (deleted.has(subscription.customer)) {
+      reading.subscriptions.push(savedSubscription(subscription));
+    }
   }
   for (const session of record.facts?.sessions ?? []) {
     if (deleted.has(session.customer)) {
-      reading.sessions.push(await reread(source, session, reading));
+      reading.sessions.push(savedSession(await reread(source, session, reading)));
     }
   }
   return reading;
