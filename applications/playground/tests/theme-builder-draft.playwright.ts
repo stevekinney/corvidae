@@ -25,7 +25,7 @@ test.afterEach(() => {
 });
 
 const RADIUS = '#theme-builder-foundation-radius-medium-amount';
-const RADIUS_UNIT = '#theme-builder-foundation-radius-medium-unit';
+const RADIUS_UNIT = '#theme-builder-foundation-radius-medium-amount-unit';
 // The foundation editor's amount field holds the number; the unit select carries px.
 const dimension = (value: number) => String(value);
 
@@ -56,10 +56,12 @@ async function moveActiveThemeToTrash(page: Page): Promise<void> {
   await page.getByRole('dialog').getByRole('button', { name: 'Move to Trash' }).click();
 }
 
-/** Assert the Trash count shown on the theme menu's Trash item. */
+/** Assert the count on the theme menu's Trash item, which is there only when Trash holds a theme. */
 async function expectTrashCount(page: Page, count: number): Promise<void> {
   await openThemeMenu(page);
-  await expect(page.getByRole('menuitem', { name: `Trash (${count})` })).toBeVisible();
+  const trash = page.getByRole('menuitem', { name: /^Trash \(/ });
+  if (count === 0) await expect(trash).toHaveCount(0);
+  else await expect(trash).toHaveText(`Trash (${count})`);
   await page.keyboard.press('Escape');
 }
 
@@ -97,7 +99,7 @@ test.describe('a draft survives a reload', () => {
     await openReady(page);
     await selectRadius(page);
     await page.locator(RADIUS).fill('4x');
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
     await expect(page.locator(RADIUS)).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByTestId('stale-preview')).toBeVisible();
     await expect(page.getByTestId('save-state')).toHaveText('Saved locally', { timeout: 15_000 });
@@ -217,8 +219,8 @@ test.describe('the library', () => {
     await chooseThemeMenuItem(page, /Trash \(1\)/);
     await page.getByRole('button', { name: 'Delete Ocean permanently' }).click();
     const confirm = page.getByRole('dialog').last();
-    await expect(confirm).toContainText('embedded Cinder base');
-    await expect(confirm).toContainText('draft');
+    await expect(confirm).toContainText('Ocean');
+    await expect(confirm).toContainText('your edits');
     await expect(confirm).toContainText('undo history');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Delete Ocean permanently' })).toBeVisible();

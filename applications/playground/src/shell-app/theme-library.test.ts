@@ -127,8 +127,8 @@ describe('local theme library', () => {
     expect(gone.entries['b']).toBeUndefined();
     const copy = permanentDeleteCopy('Beta');
     expect(copy).toContain('Beta');
-    expect(copy).toContain('embedded Cinder base');
-    expect(copy).toContain('draft');
+    expect(copy).toContain('leaves this browser for good');
+    expect(copy).toContain('your edits');
     expect(copy).toContain('undo history');
   });
 
