@@ -347,7 +347,8 @@ async function midway(sidebar: Locator, control: string) {
     const reading = {
       moving: animations.length,
       width: element.getBoundingClientRect().width,
-      panelWidth: panel.getBoundingClientRect().width,
+      // A mirrored panel reports its width a few millionths of a pixel out.
+      panelWidth: Math.round(panel.getBoundingClientRect().width),
       panelLeft: panel.getBoundingClientRect().left,
       panelRight: panel.getBoundingClientRect().right,
       header: header ? getComputedStyle(header).display : 'absent',
