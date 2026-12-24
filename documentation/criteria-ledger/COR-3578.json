@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3578",
+  "branch": "steve/cor-3578-toast-action-and-spinner",
+  "checkedAt": "f2866964dafbcae7eee869132798a03ad78d16ba",
+  "briefVersion": "974123c2fc01",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "toast-region-action.playwright.ts exit 0 in light and dark on a Sprite (underlined on the old source, exit 1); captures of four tones at 390 and 1280"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "command-palette-loading-spinner.playwright.ts exit 0; 2px to 3px overflow on the old source, exit 1"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "toast-reserve-padding.test.ts passes; reads 0 on the old source, exit 1"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Loupe 0.22.1 capture at head f2866964dafb, clean tree: UI-001 pass in 8 cells; UI-027 failed before and is not-applicable after"
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "waits for the owner's approval of an exact version and publication"
+    }
+  ]
+}
