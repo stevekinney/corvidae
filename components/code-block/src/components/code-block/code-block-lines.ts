@@ -274,10 +274,12 @@ export const allowBreaksAtPunctuation: Attachment<HTMLElement> = (container) => 
     }
   }
   return () => {
-    for (const { node, parent, before } of moves.toReversed()) {
+    for (const { node, parent, before, copy } of moves.toReversed()) {
       parent.insertBefore(node, before);
-      parent.normalize();
+      copy?.parentNode?.removeChild(copy);
     }
+    // Merged only once every move is undone: merging removes text nodes a move refers to.
+    for (const { parent } of moves) parent.normalize();
     for (const box of boxes) box.replaceWith(box.textContent);
   };
 };
@@ -290,6 +292,8 @@ interface Move {
   readonly node: Node;
   readonly parent: Node;
   readonly before: Node | null;
+  /** The token made to carry it, which the cleanup removes. */
+  readonly copy?: Node;
 }
 
 /** Whether two text nodes are on one line of highlighted code. */
@@ -313,16 +317,9 @@ function takeOpeningQuotes(container: HTMLElement, box: HTMLElement): Move | und
   if (previous.parentElement?.closest(`${KEEP_WHOLE}, .${wordClass}`)) return undefined;
   const match = OPENING_QUOTES.exec(previous.data);
   if (match === null) return undefined;
-  // A token that is only the quote moves whole; otherwise the quote is cut from what leads it.
+  // The quote is cut from whatever leads it.
   const quote = match.index > 0 ? previous.splitText(match.index) : previous;
-  const token = quote.parentElement;
-  const node =
-    token !== null && token !== container && token.childNodes.length === 1 ? token : quote;
-  const parent = node.parentNode;
-  if (parent === null) return undefined;
-  const before = node.nextSibling;
-  box.prepend(node);
-  return { node, parent, before };
+  return moveIntoBox(container, box, quote, 'prepend');
 }
 
 /**
@@ -344,25 +341,43 @@ function joinClosingPunctuation(container: HTMLElement, box: HTMLElement): Move 
   // which a row can end in front of: the whole box joins.
   const closingBox = next.parentElement?.closest(`.${wordClass}`);
   if (closingBox != null) {
-    const parent = closingBox.parentNode;
-    if (parent === null || /[\p{L}\p{N}]/u.test(closingBox.textContent)) return undefined;
-    const before = closingBox.nextSibling;
-    box.append(closingBox);
-    return { node: closingBox, parent, before };
+    // A box that already holds this one has this text in it: there is nothing to move.
+    if (closingBox.contains(box)) return undefined;
+    if (/[\p{L}\p{N}]/u.test(closingBox.textContent)) return undefined;
+    return moveIntoBox(container, box, closingBox, 'append');
   }
   // A quote that opens the next string, as in `('`, stays with that string.
   const punctuation = (CLOSING_PUNCTUATION.exec(next.data) ??
     SPACED_CLOSING.exec(next.data))?.[0].replace(/(?<=[([{=:,])["'`]+$/, '');
   if (punctuation === undefined || punctuation === '') return undefined;
   if (punctuation.length < next.data.length) next.splitText(punctuation.length);
-  const token = next.parentElement;
-  const node =
-    token !== null && token !== container && token.childNodes.length === 1 ? token : next;
+  return moveIntoBox(container, box, next, 'append');
+}
+
+/**
+ * Moves `content`, the text or box next to `box` in reading order and never a node that holds it, to
+ * one end of `box`, in the color it was drawn in: its token goes along when it holds nothing else,
+ * and a copy of the token goes along when it does.
+ */
+function moveIntoBox(
+  container: HTMLElement,
+  box: HTMLElement,
+  content: ChildNode,
+  place: 'append' | 'prepend',
+): Move | undefined {
+  const token = content.parentElement;
+  const alone = token !== null && token !== container && token.childNodes.length === 1;
+  const node = alone ? token : content;
   const parent = node.parentNode;
   if (parent === null) return undefined;
   const before = node.nextSibling;
-  box.append(node);
-  return { node, parent, before };
+  const copy =
+    !alone && token?.matches('span[style]:not(.line)') === true
+      ? token.cloneNode(false)
+      : undefined;
+  copy?.appendChild(node);
+  box[place](copy ?? node);
+  return copy === undefined ? { node, parent, before } : { node, parent, before, copy };
 }
 
 /**
