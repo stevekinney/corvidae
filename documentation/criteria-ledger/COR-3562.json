@@ -1,9 +1,9 @@
 {
   "issue": "COR-3562",
   "branch": "steve/cor-3562-billing-catalog",
-  "checkedAt": "ec3dbefcfa18c9d72dd7262e39b0e3cb24c7aeb4",
+  "checkedAt": "62ba8651a0fe0233b6ad9e0a9cea44370287a5a0",
   "briefVersion": "a5255bb8e2b1",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -18,42 +18,42 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "command.test.ts: no terminal exits 1 with no write, asks on a terminal, --yes applies, nothing to change exits 0."
+      "evidence": "command.test.ts: no terminal exits 1 with no write, asks on a terminal, --yes applies, nothing to change exits 0, and a plan that changed while being read writes nothing."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "The push.test.ts table stops a first push and a changed catalog before and after each write, and on a Stripe error, forgets idempotency keys, reruns and compares the whole account."
+      "evidence": "The push.test.ts table stops a first push, a changed catalog, a retirement, a resale and a restored price before and after each write, and on a Stripe error, forgets idempotency keys, reruns and compares the whole account."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "push.test.ts: lookup key moves and the old price is archived with no subscription request, rename and tax code update in place, dropped price shown and archived, once to repeating refused."
+      "evidence": "push.test.ts: lookup key moves and the old price is archived with no subscription request, rename and tax code update in place, dropped price shown and archived, once to repeating refused; a key another application takes after the plan stays with it."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "push.test.ts refuses a removed product before any write and leaves other and unlabelled objects alone past the first page. A retired product keeps a Dashboard-set default price, which Stripe cannot clear."
+      "evidence": "push.test.ts refuses a removed product before any write, leaves other and unlabelled objects alone past the first page, and archives a retired product and then all its prices, the default one included."
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "push.test.ts asserts one configuration, its features and offered prices, and is_default false."
+      "evidence": "push.test.ts keeps one configuration with its features and offered prices; a new account makes it the default, an existing default is left alone, and command.test.ts checks the printed line."
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "command.test.ts refuses the wrong mode before any request, accepts a restricted key and searches output and errors for the key."
+      "evidence": "command.test.ts refuses the wrong mode before any request; command.integration.test.ts searches both streams of a real process for a synchronous throw, a rejected import, a late unhandled rejection and a late uncaught error."
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "testing.test.ts and workerd.integration.test.ts; the installed tarball's stand-in was exercised on Node and Bun by verify-agent-library-release.ts."
+      "evidence": "testing.test.ts refuses unmodelled parameters and values at any depth, unsets empty metadata and marks the first portal default; workerd.integration.test.ts runs the stand-in in workerd."
     },
     {
       "id": "AC10",
-      "status": "met-on-branch",
-      "evidence": "The coordinator ran test:sandbox at e3a803295f, a local commit since rewritten as 559d8e3175 (the only difference is one line of command.test.ts): eight checks passed, exit 0. A later commit changed src/bin.ts, added src/environment-configuration.ts and changed scripts/sandbox.ts; no run covers it yet."
+      "status": "not-met",
+      "evidence": "test:sandbox passed at 4fc16a8771, all nine checks (coordinator run). The script now has eleven checks and has not run at this head; it awaits the coordinator's run."
     }
   ]
 }
