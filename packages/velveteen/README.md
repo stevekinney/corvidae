@@ -146,6 +146,8 @@ A `src/service-worker.ts` is built as one script, with what it imports, and serv
 await navigator.serviceWorker.register("/service-worker.js");
 ```
 
+Deleting `src/service-worker.ts` does not remove a worker that browsers have already installed: it keeps running. To retire one, ship a last version that calls `registration.unregister()` and keep it deployed until your visitors have loaded it.
+
 The build also writes a `_headers` rule at the root of the public files so that Cloudflare static assets answer it with `Cache-Control: no-cache`, and the browser checks for a new build each time. Your own `static/_headers` is kept, and may not have a rule for the same address. A Bun host using `createProductionAssetRoutes` sends the same header. A Worker that runs before its assets adds headers itself.
 
 ## Server errors

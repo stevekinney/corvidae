@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 
+import { LIVE_FEED_METHODS, LIVE_FEED_RELOAD_EVENT } from './client/live-feed-wire.ts';
 import { compareStrings } from './json-schema-utilities.ts';
 import type { ErasedOperation } from './operation-catalog.ts';
 import { externalApiPath, JSON_RPC_PATH } from './route-model.ts';
@@ -35,6 +36,8 @@ type WebSocketMessageNames = {
   readonly subscribeRequest: string;
   readonly subscribeAck: string;
   readonly eventDeliver: string;
+  readonly eventReload: string;
+  readonly eventReplayComplete: string;
   readonly unsubscribeRequest: string;
   readonly terminated: string;
   readonly errorFrame: string;
@@ -43,6 +46,7 @@ type WebSocketMessageNames = {
 type EventSseMessageNames = {
   readonly eventEnvelopeEvent: string;
   readonly pingEvent: string;
+  readonly reloadEvent: string;
   readonly errorEvent: string;
 };
 
@@ -150,6 +154,18 @@ export function buildWebSocketMessages(
       payload: eventDeliverPayload(eventSchema),
       summary: `Event delivery notification for ${operation.name}.`,
     },
+    [names.eventReload]: {
+      name: names.eventReload,
+      contentType: 'application/json',
+      payload: cursorNotificationPayload(LIVE_FEED_METHODS.RELOAD),
+      summary: `Sent by a live feed of ${operation.name} when events were missed: read the state again, then follow from the cursor.`,
+    },
+    [names.eventReplayComplete]: {
+      name: names.eventReplayComplete,
+      contentType: 'application/json',
+      payload: cursorNotificationPayload(LIVE_FEED_METHODS.REPLAY_COMPLETE),
+      summary: `Sent once by a live feed of ${operation.name} when everything recorded before the subscription has been delivered.`,
+    },
     [names.unsubscribeRequest]: {
       name: names.unsubscribeRequest,
       contentType: 'application/json',
@@ -240,6 +256,23 @@ export function buildSseMessages(
         },
         'x-weft-sse-frame':
           '[id: <cursor>\\n]event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true,"cursor":"<cursor>"]}\\n\\n',
+      },
+      [eventNames.reloadEvent]: {
+        name: eventNames.reloadEvent,
+        contentType: 'text/event-stream',
+        payload: {
+          additionalProperties: false,
+          properties: { cursor: { type: 'string' } },
+          required: ['cursor'],
+          type: 'object',
+        },
+        summary: `Sent by a live feed of ${operation.name} when events were missed: read the state again, then follow from the cursor.`,
+        bindings: {
+          http: {
+            event: LIVE_FEED_RELOAD_EVENT,
+          },
+        },
+        'x-weft-sse-frame': `id: <cursor>\\nevent: ${LIVE_FEED_RELOAD_EVENT}\\ndata: {"cursor":"<cursor>"}\\n\\n`,
       },
       [eventNames.errorEvent]: {
         name: eventNames.errorEvent,
@@ -342,6 +375,8 @@ function webSocketMessageNames(operation: ErasedOperation): WebSocketMessageName
     subscribeRequest: `${prefix}_subscribeRequest`,
     subscribeAck: `${prefix}_subscribeAck`,
     eventDeliver: `${prefix}_eventDeliver`,
+    eventReload: `${prefix}_eventReload`,
+    eventReplayComplete: `${prefix}_eventReplayComplete`,
     unsubscribeRequest: `${prefix}_unsubscribeRequest`,
     terminated: `${prefix}_terminated`,
     errorFrame: `${prefix}_errorFrame`,
@@ -359,6 +394,7 @@ function eventSseMessageNames(operation: ErasedOperation): EventSseMessageNames 
   return {
     eventEnvelopeEvent: `${prefix}_eventEnvelopeEvent`,
     pingEvent: `${prefix}_pingEvent`,
+    reloadEvent: `${prefix}_reloadEvent`,
     errorEvent: `${prefix}_errorEvent`,
   };
 }
@@ -428,6 +464,27 @@ function eventDeliverPayload(eventSchema: Record<string, unknown>): unknown {
           subscriptionId: { type: 'string' },
         },
         required: ['subscriptionId', 'envelope'],
+        type: 'object',
+      },
+    },
+    required: ['jsonrpc', 'method', 'params'],
+    type: 'object',
+  };
+}
+
+function cursorNotificationPayload(method: string): unknown {
+  return {
+    additionalProperties: false,
+    properties: {
+      jsonrpc: { const: JSON_RPC_VERSION, type: 'string' },
+      method: { const: method, type: 'string' },
+      params: {
+        additionalProperties: false,
+        properties: {
+          cursor: { type: 'string' },
+          subscriptionId: { type: 'string' },
+        },
+        required: ['subscriptionId', 'cursor'],
         type: 'object',
       },
     },

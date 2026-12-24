@@ -9,7 +9,10 @@ import type { Cursor } from '../sequence-cursor.ts';
 
 /** The JSON-RPC notifications a live feed adds to the subscription protocol. */
 export const LIVE_FEED_METHODS = {
-  /** `params: { subscriptionId }`. Everything recorded before the subscribe has been sent. */
+  /**
+   * `params: { subscriptionId, cursor }`. Everything recorded before the subscribe has been sent;
+   * `cursor` is where that replay ended.
+   */
   REPLAY_COMPLETE: 'weft.events.replay-complete',
   /** `params: { subscriptionId, cursor }`. Read the state again, then follow from `cursor`. */
   RELOAD: 'weft.events.reload',

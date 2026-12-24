@@ -160,6 +160,8 @@ A client checks its socket by sending exactly `{"jsonrpc":"2.0","method":"backch
 
 The server closes a socket with `1008` when its session may no longer be used and with `1012` when it cannot continue the socket. A client connects again and resumes from its cursor after either. When the session really has ended, authentication refuses the new connection on both transports; the client reports that error and stops.
 
+Signing out does not end a Server-Sent Events response that is already open. It authorized its session when it opened, so it keeps receiving until it ends, which by default is up to 15 minutes later (`maxStreamDurationMs`). `closeByTag` reaches sockets only.
+
 ### Socket attachment
 
 Hibernation discards memory, so each socket carries its own state, at most 16,384 bytes:
