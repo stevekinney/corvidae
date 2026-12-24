@@ -1,8 +1,18 @@
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
 
+import { z } from 'zod';
+
 import { LIVE_FEED_PING } from './client/live-feed-wire.ts';
-import { createTestLiveFeed, createTestSocket, frames } from './live-feed.test-support.ts';
+import { sseSubscriptionTransport } from './client/sse-subscription-transport.ts';
+import { createOperationHandler } from './handler/operation-handler.ts';
+import {
+  createTestLiveFeed,
+  createTestSocket,
+  event,
+  frames,
+  type Event,
+} from './live-feed.test-support.ts';
 
 const command = (value: string, id = 9) =>
   JSON.stringify({ jsonrpc: '2.0', id, method: 'probe.command', params: { value } });
@@ -130,6 +140,105 @@ describe('delivery', () => {
 
     expect(frames(socket)).toEqual(['caught-up:-1', 'caught-up:-1', 1, 'terminated:Forbidden']);
     expect(socket.readyState).toBe(1);
+  });
+});
+
+describe('what the schema makes of an event', () => {
+  const shape = {
+    kind: z.string(),
+    sequence: z.number(),
+    cursor: z.string(),
+    emittedAtMs: z.number(),
+  };
+
+  /** The `data` of the first event the Server-Sent Events route sends for the same operations. */
+  async function overServerSentEvents(live: ReturnType<typeof createTestLiveFeed>) {
+    const handler = createOperationHandler({ operations: live.operations, host: {} });
+    const abort = new AbortController();
+    const transport = sseSubscriptionTransport({
+      baseUrl: 'https://feed.test',
+      fetch: (input, init) => handler(new Request(input, init)),
+    });
+    for await (const message of transport(
+      'probe.follow',
+      { feed: 'jobs' },
+      { signal: abort.signal },
+    )) {
+      abort.abort();
+      return message.type === 'event' ? message.data : message;
+    }
+    return undefined;
+  }
+
+  it('is what a socket is sent, as it is over Server-Sent Events', async () => {
+    const live = createTestLiveFeed({
+      eventSchema: z.object({
+        ...shape,
+        kind: z.string().transform((kind) => kind.toUpperCase()),
+        label: z.string().default('none'),
+      }),
+    });
+    live.storage.transaction(() =>
+      live.log.append('jobs', { ...event(1), secret: 'obviously-fake' } as Event),
+    );
+    const socket = await live.open();
+    await live.subscribe(socket);
+    const delivered = socket.sent.find((frame) => frame['method'] === 'weft.events.deliver');
+    const { envelope } = delivered!['params'] as { envelope: unknown };
+
+    expect(envelope).toEqual({ ...event(1), kind: 'JOB', label: 'none' });
+    expect(envelope).toEqual(await overServerSentEvents(live));
+  });
+
+  it('ends the subscription when the schema throws', async () => {
+    const live = createTestLiveFeed({
+      eventSchema: z.object({
+        ...shape,
+        kind: z.string().transform(() => {
+          throw new Error('no');
+        }),
+      }),
+    });
+    live.append(1);
+    const socket = await live.open();
+    await live.subscribe(socket);
+
+    expect(frames(socket)).toEqual(['terminated:EngineFailure']);
+  });
+});
+
+describe('a feed idle past its retention', () => {
+  it('starts a new subscriber at the head, without a reload', async () => {
+    const clock = { now: 0 };
+    const live = createTestLiveFeed({
+      retention: { maxAgeMilliseconds: 10 },
+      now: () => clock.now,
+    });
+    live.append(1);
+    clock.now = 100;
+    const socket = await live.open();
+    await live.subscribe(socket);
+    live.append(2);
+    await live.feed.publish();
+
+    expect(socket.sent[0]?.['result']).toMatchObject({ cursor: '1' });
+    expect(frames(socket)).toEqual(['caught-up:1', 2]);
+  });
+
+  it('loses nothing published while a subscriber is being added', async () => {
+    const live = createTestLiveFeed();
+    const socket = await live.open();
+    const held = Promise.withResolvers<void>();
+    live.storage.gate.held = held;
+    const subscribed = live.subscribe(socket);
+    await quietFor(20);
+    live.storage.gate.held = undefined;
+    live.append(1);
+    await live.feed.publish();
+    held.resolve();
+    await subscribed;
+
+    expect(frames(socket).filter((frame) => frame === 1)).toEqual([1]);
   });
 });
 

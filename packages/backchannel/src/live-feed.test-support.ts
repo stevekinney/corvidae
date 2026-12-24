@@ -67,7 +67,7 @@ export function createTestSocket(receive?: (message: string) => void): TestSocke
   return socket;
 }
 
-export function createTestStorage() {
+function createTestStorage() {
   const database = new Database(':memory:');
   const gate: { held: PromiseWithResolvers<void> | undefined; failures: number } = {
     held: undefined,
@@ -93,12 +93,15 @@ export function createTestLiveFeed(
     retention?: Partial<ReplayRetention>;
     denied?: Set<string>;
     overrides?: Partial<HibernatingLiveFeedOptions<Event>>;
+    eventSchema?: z.ZodType;
+    now?: () => number;
   } = {},
 ) {
   const storage = createTestStorage();
   const log: SqliteReplayLog<Event> = createSqliteReplayLog<Event>({
     storage,
     retention: { maxRows: 100, maxAgeMilliseconds: 60_000, ...options.retention },
+    ...(options.now === undefined ? {} : { now: options.now }),
   });
   const sockets: TestSocket[] = [];
   const autoResponses: unknown[] = [];
@@ -124,12 +127,14 @@ export function createTestLiveFeed(
     destructive: false,
     inputSchema: z.object({ feed: z.string(), fromCursor: z.string().optional() }),
     outputSchema: z.object({ subscriptionId: z.string(), cursor: z.string() }),
-    eventSchema: z.object({
-      kind: z.string(),
-      sequence: z.number(),
-      cursor: z.string(),
-      emittedAtMs: z.number(),
-    }),
+    eventSchema:
+      options.eventSchema ??
+      z.object({
+        kind: z.string(),
+        sequence: z.number(),
+        cursor: z.string(),
+        emittedAtMs: z.number(),
+      }),
     access: { kind: 'public' },
     authorize: async ({ input }) =>
       denied.has(input.feed)

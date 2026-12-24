@@ -30,6 +30,10 @@ Every send is one turn that reads the socket's position and the log, sends, and 
 | Deploy restarts the object, attachment unreadable | A `1012` close, then a resume from its cursor. | Nothing changes in the log. | The close only. A rollback to older code is the same case. |
 | Subscription does not fit the attachment | An error on that subscribe; others continue. | The previous attachment. | The error only. |
 | Session revoked while the object slept | A `1008` close. | Nothing changes in the log. | No event is sent before the session is restored. |
+| Subscription ended by `Unavailable`, `Timeout` or `RateLimited` | Nothing: the client subscribes again from its cursor, waiting longer each time in a row. | The attachment without it. | `terminated` with the fault. |
+| New subscriber after every row has aged out | No reload, then live events. | Rows pruned; `after` = `head`. | Replay-complete with `head`. |
+| `eventSchema` transforms, defaults or strips | The parsed event, as over Server-Sent Events. A throw ends the subscription. | The envelope as appended. | The parsed event. |
+| The socket cannot be constructed | The fallback's events, then the socket is tried again. | Nothing. | Nothing over the socket. |
 
 ## Limits
 

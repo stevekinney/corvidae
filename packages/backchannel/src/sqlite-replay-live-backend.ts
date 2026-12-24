@@ -53,7 +53,7 @@ export type ReplayPosition = {
 };
 
 /** What a reader at some position is owed. */
-export type ReplayDecision =
+type ReplayDecision =
   | {
       /** Send the events after `after`. */
       readonly kind: 'replay';
@@ -100,7 +100,10 @@ export type SqliteReplayLog<TEnvelope extends SequencedEventEnvelope> = {
   append(feed: string, envelope: TEnvelope): void;
   /** Reads past `after`; `undefined` reads everything retained and never asks for a reload. */
   read(feed: string, after: number | undefined): ReplayPage<TEnvelope>;
-  /** The marks of a feed. A snapshot of application state hands out `head` as its cursor. */
+  /**
+   * The marks of a feed, with retention applied first. A snapshot of application state hands out
+   * `head` as its cursor.
+   */
   position(feed: string): ReplayPosition;
   /**
    * Takes every feed's head, then waits until those writes are durable. Nothing above the returned
@@ -163,7 +166,7 @@ export function followedFeedOf(iterable: unknown): FollowedFeed | undefined {
  * The package's tables. The `backchannel_` prefix is reserved. SQLite in a Durable Object has no
  * `PRAGMA user_version`, so the schema version is a row.
  */
-export const REPLAY_TABLE_STATEMENTS = [
+const REPLAY_TABLE_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS backchannel_replay_schema (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     version INTEGER NOT NULL
@@ -184,7 +187,7 @@ export const REPLAY_TABLE_STATEMENTS = [
 ] as const;
 
 /** Decides between replay and reload for a reader whose last sequence is `after`. */
-export function planReplay(after: number | undefined, position: ReplayPosition): ReplayDecision {
+function planReplay(after: number | undefined, position: ReplayPosition): ReplayDecision {
   if (after === undefined) return { kind: 'replay', after: position.prunedThrough };
   return after < position.prunedThrough || after > position.head
     ? { kind: 'reload', cursor: String(position.head) }
@@ -253,7 +256,7 @@ async function* followFrom<TEnvelope extends SequencedEventEnvelope>(
   source: FollowSource<TEnvelope>,
 ): AsyncGenerator<TEnvelope | SubscriptionReload | SubscriptionCaughtUp> {
   const { log, feed, ended, filter } = source;
-  let after = source.from ?? log.position(feed).prunedThrough;
+  let after = source.from;
   let caughtUp = false;
   const latch = createLatch(source.wakers, ended);
   try {
@@ -261,6 +264,8 @@ async function* followFrom<TEnvelope extends SequencedEventEnvelope>(
       await latch.wait();
       const heads = await log.durableHeads();
       if (ended.aborted) return;
+      // Taken in the turn of the first read, so nothing can be pruned between the two.
+      after ??= log.position(feed).prunedThrough;
       const delivery = deliveryFor(log, feed, after, heads.get(feed) ?? -1);
       if (delivery.kind === 'wait') continue;
       after = delivery.after;
@@ -289,7 +294,7 @@ export function createSqliteReplayLog<TEnvelope extends SequencedEventEnvelope>(
   for (const statement of REPLAY_TABLE_STATEMENTS) rows(statement);
   const wakers = new Set<() => void>();
 
-  const position = (feed: string): ReplayPosition => {
+  const marks = (feed: string): ReplayPosition => {
     const [mark] = rows(
       'SELECT head, pruned_through FROM backchannel_replay_feeds WHERE feed = ?',
       feed,
@@ -323,6 +328,12 @@ export function createSqliteReplayLog<TEnvelope extends SequencedEventEnvelope>(
     );
   };
 
+  /** The marks once retention has been applied, so a position taken from them can be read from. */
+  const position = (feed: string): ReplayPosition => {
+    prune(feed);
+    return marks(feed);
+  };
+
   const durableHeads = async (): Promise<ReadonlyMap<string, number>> => {
     const heads = new Map(
       rows('SELECT feed, head FROM backchannel_replay_feeds').map((row) => [
@@ -344,7 +355,7 @@ export function createSqliteReplayLog<TEnvelope extends SequencedEventEnvelope>(
       if (typeof kind === 'string' && kind.startsWith(LIVE_FEED_RESERVED_PREFIX)) {
         throw new RangeError(`An event kind may not start with "${LIVE_FEED_RESERVED_PREFIX}"`);
       }
-      const { head } = position(feed);
+      const { head } = marks(feed);
       if (sequence <= head) {
         throw new RangeError(`Sequence ${sequence} is not above the head ${head} of "${feed}"`);
       }
@@ -363,16 +374,15 @@ export function createSqliteReplayLog<TEnvelope extends SequencedEventEnvelope>(
       prune(feed);
     },
     read(feed, after) {
-      prune(feed);
-      const marks = position(feed);
-      const plan = planReplay(after, marks);
+      const current = position(feed);
+      const plan = planReplay(after, current);
       if (plan.kind === 'reload') return plan;
       const events = rows(
         'SELECT envelope FROM backchannel_replay_events WHERE feed = ? AND sequence > ? ORDER BY sequence',
         feed,
         plan.after,
       ).map((row) => JSON.parse(String(row['envelope'])) as TEnvelope);
-      return { kind: 'events', events, head: marks.head };
+      return { kind: 'events', events, head: current.head };
     },
     position,
     durableHeads,

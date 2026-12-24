@@ -4,7 +4,6 @@ import { describe, expect, it } from 'bun:test';
 import { SubscriptionCaughtUp, SubscriptionReload } from './client/live-feed-wire.ts';
 import {
   createSqliteReplayLog,
-  planReplay,
   type ReplayRetention,
   type ReplayStorage,
   type SqliteReplayLog,
@@ -41,19 +40,30 @@ function sequences(log: SqliteReplayLog<Event>, after: number | undefined) {
   return page.kind === 'events' ? page.events.map((entry) => entry.sequence) : page;
 }
 
-describe('planReplay', () => {
-  const position = { head: 10, prunedThrough: 4 };
+describe('reading past a cursor', () => {
+  /** A feed whose head is 10 and whose events through 4 are pruned. */
+  function pruned() {
+    const opened = open({ maxRows: 6 });
+    for (let sequence = 1; sequence <= 10; sequence += 1) {
+      opened.log.append('jobs', event(sequence));
+    }
+    return opened.log;
+  }
 
   it('replays from a cursor the log still covers, its edge included', () => {
-    expect(planReplay(4, position)).toEqual({ kind: 'replay', after: 4 });
-    expect(planReplay(10, position)).toEqual({ kind: 'replay', after: 10 });
-    expect(planReplay(undefined, position)).toEqual({ kind: 'replay', after: 4 });
+    const log = pruned();
+
+    expect(sequences(log, 4)).toEqual([5, 6, 7, 8, 9, 10]);
+    expect(sequences(log, 10)).toEqual([]);
+    expect(sequences(log, undefined)).toEqual([5, 6, 7, 8, 9, 10]);
   });
 
   it('asks for a reload, continuing from the head, outside the log', () => {
-    expect(planReplay(3, position)).toEqual({ kind: 'reload', cursor: '10' });
-    expect(planReplay(-1, position)).toEqual({ kind: 'reload', cursor: '10' });
-    expect(planReplay(11, position)).toEqual({ kind: 'reload', cursor: '10' });
+    const log = pruned();
+
+    for (const after of [3, -1, 11]) {
+      expect(sequences(log, after)).toEqual({ kind: 'reload', cursor: '10' });
+    }
   });
 });
 
@@ -103,7 +113,22 @@ describe('createSqliteReplayLog', () => {
     const first = await followed[Symbol.asyncIterator]().next();
     await followed.close();
 
+    // The two markers hold the same field, so equality alone would not tell them apart.
+    expect(first.value).toBeInstanceOf(SubscriptionReload);
     expect(first.value).toEqual(new SubscriptionReload('2'));
+  });
+
+  it('starts a new follower of an idle feed at the head, without a reload', async () => {
+    const { log, clock } = open();
+    log.append('jobs', event(1));
+    log.append('jobs', event(2));
+    clock.now = 10_000;
+    const followed = log.follow('jobs');
+    const first = await followed[Symbol.asyncIterator]().next();
+    await followed.close();
+
+    expect(first.value).toBeInstanceOf(SubscriptionCaughtUp);
+    expect(first.value).toEqual(new SubscriptionCaughtUp('2'));
   });
 
   it('says where a follower caught up', async () => {
@@ -114,6 +139,7 @@ describe('createSqliteReplayLog', () => {
 
     const followedEvent = await iterator.next();
     const marker = await iterator.next();
+    expect(marker.value).toBeInstanceOf(SubscriptionCaughtUp);
     expect([followedEvent.value, marker.value]).toEqual([event(4), new SubscriptionCaughtUp('4')]);
     await followed.close();
   });

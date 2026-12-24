@@ -121,7 +121,8 @@ type Dispatched =
   | {
       readonly ok: true;
       readonly source: FollowedFeed;
-      readonly parses: (element: unknown) => boolean;
+      /** What the event schema makes of a stored envelope, or `undefined` when it refuses it. */
+      readonly parse: (element: unknown) => { readonly data: unknown } | undefined;
     }
   | { readonly ok: false; readonly fault: OperationFault };
 
@@ -145,12 +146,16 @@ function sendEvents(
   socket: HibernatableSocket,
   subscriptionId: string,
   events: readonly unknown[],
-  { source, parses }: Extract<Dispatched, { ok: true }>,
+  { source, parse }: Extract<Dispatched, { ok: true }>,
 ): boolean {
-  for (const envelope of events) {
-    if (!(source.filter?.(envelope as never) ?? true)) continue;
-    if (!parses(envelope)) return false;
-    send(socket, { method: SESSION_METHODS.DELIVER, params: { subscriptionId, envelope } });
+  for (const stored of events) {
+    if (!(source.filter?.(stored as never) ?? true)) continue;
+    const parsed = parse(stored);
+    if (parsed === undefined) return false;
+    send(socket, {
+      method: SESSION_METHODS.DELIVER,
+      params: { subscriptionId, envelope: parsed.data },
+    });
   }
   return true;
 }
@@ -215,7 +220,14 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
     return {
       ok: true,
       source,
-      parses: (element) => eventSchema.safeParse(element).success,
+      parse: (element) => {
+        try {
+          const parsed = eventSchema.safeParse(element);
+          return parsed.success ? { data: parsed.data } : undefined;
+        } catch {
+          return undefined;
+        }
+      },
     };
   }
 
@@ -290,9 +302,27 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
     const input = (request.params ?? {}) as AttachmentValue;
     const dispatched = await dispatch(request.method, input, principal);
     if (!dispatched.ok) return sendError(socket, id, dispatched.fault);
-    if (!isOpen(socket)) return;
+    // Every wait comes before the turn that names the starting position and reads from it, so
+    // retention cannot drop an event between the two.
+    const heads = await log.durableHeads();
+    const before = isOpen(socket) ? attachmentOf(socket) : undefined;
+    if (before === undefined) return;
+    if ((await principalOf(socket, before.session)) === undefined) return;
     const attachment = attachmentOf(socket);
     if (attachment === undefined) return;
+    start(socket, { id, method: request.method, input }, dispatched, attachment, heads);
+    // A publish that ran during the waits above did not yet know of this subscription.
+    await pump(socket, await log.durableHeads());
+  }
+
+  /** Stores, acknowledges and replays a new subscription without waiting on anything. */
+  function start(
+    socket: HibernatableSocket,
+    { id, method, input }: { id: JsonRpcId; method: string; input: AttachmentValue },
+    dispatched: Extract<Dispatched, { ok: true }>,
+    attachment: SocketAttachment,
+    heads: ReadonlyMap<string, number>,
+  ): void {
     const refuse = (reason: string): void => {
       send(socket, {
         id,
@@ -309,7 +339,7 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
     const { feed, after: from } = dispatched.source;
     const subscription: AttachedSubscription = {
       id: crypto.randomUUID(),
-      operation: request.method,
+      operation: method,
       input,
       after: from ?? log.position(feed).prunedThrough,
       caughtUp: false,
@@ -323,7 +353,12 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
       id,
       result: { subscriptionId: subscription.id, cursor: String(subscription.after) },
     });
-    await pump(socket, await log.durableHeads());
+    const sent = deliver(socket, subscription, dispatched, heads);
+    storeSocketAttachment(socket, {
+      ...attachment,
+      subscriptions:
+        sent === undefined ? attachment.subscriptions : [...attachment.subscriptions, sent],
+    });
   }
 
   function unsubscribe(socket: HibernatableSocket, id: JsonRpcId, subscriptionId: unknown): void {
