@@ -47,6 +47,8 @@ export const RUN_STEPS_COPY = {
   complete: 'Complete…',
   unattachedNote: 'This could not be tied to a single step. Complete it from here.',
   workerProvenanceFor: (label: string): string => `Worker provenance for ${label}`,
+  /** The check that a step's workflow may start, which runs just before it. */
+  checkBefore: (title: string): string => `Check before “${title}”`,
   logs: 'Logs',
   logsListLabel: 'Log lines of this step',
   logsBeforeFirstListLabel: 'Log lines from before the first step',

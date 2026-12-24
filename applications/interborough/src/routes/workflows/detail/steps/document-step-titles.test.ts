@@ -1,0 +1,126 @@
+import type { WorkflowTimelineEntry, WorkflowTimelineOperationDetail } from '@lostgradient/weft';
+import { describe, expect, test } from 'bun:test';
+
+import { documentBranchTitle, documentStepTitles } from './document-step-titles.ts';
+
+/** In the engine's order: 0 find, 1 publish, 2 approve, 3 fan out, 4 left, 5 right, 6 each, 7 note. */
+const STEPS = [
+  { title: 'Find the last release', kind: 'activity', handler: 'agent' },
+  { title: 'Publish the notes', kind: 'workflow', workflow: 'publish' },
+  { title: 'Wait for approval', kind: 'await-signal', signal: 'approve', timeout: '1h' },
+  {
+    title: 'Check both sides',
+    kind: 'parallel',
+    branches: {
+      left: [{ title: 'Check the left', kind: 'activity', handler: 'agent' }],
+      right: [{ title: 'Check the right', kind: 'await-signal', signal: 'right', timeout: '1h' }],
+    },
+  },
+  {
+    title: 'Read every change',
+    kind: 'map',
+    over: 'changes',
+    steps: [
+      { kind: 'activity', handler: 'agent', input: { agent: 'reader', message: 'Read it.' } },
+    ],
+  },
+];
+
+function entry(overrides: Partial<WorkflowTimelineEntry>): WorkflowTimelineEntry {
+  return {
+    step: 0,
+    operationType: 'activity',
+    operationLabel: 'agent',
+    inputSummary: '{}',
+    timestamp: 1_000,
+    status: 'completed',
+    ...overrides,
+  };
+}
+
+function branch(
+  overrides: Partial<WorkflowTimelineOperationDetail>,
+): WorkflowTimelineOperationDetail {
+  return {
+    index: 0,
+    operationId: 'branch',
+    operationType: 'activity',
+    operationLabel: 'agent',
+    outcome: 'fulfilled',
+    ...overrides,
+  };
+}
+
+const raced = branch({
+  index: 1,
+  operationType: 'race',
+  operationLabel: 'race',
+  branches: [
+    branch({ operationType: 'wait-signal', documentStep: 5 }),
+    branch({ index: 1, operationType: 'sleep' }),
+  ],
+});
+
+function titlesOf(
+  entries: readonly WorkflowTimelineEntry[],
+  steps = STEPS,
+): (string | undefined)[] {
+  const numbered = entries.map((value, step) => ({ ...value, step }));
+  const titles = documentStepTitles(numbered, steps);
+  return numbered.map((value) => titles.get(value.step));
+}
+
+describe('documentStepTitles', () => {
+  test('names each try of a step by its title, and not the wait between tries', () => {
+    expect(
+      titlesOf([
+        entry({ documentStep: 0, status: 'failed' }),
+        entry({ operationType: 'sleep', operationLabel: 'sleep' }),
+        entry({ documentStep: 0 }),
+      ]),
+    ).toEqual(['Find the last release', undefined, 'Find the last release']);
+  });
+
+  test('names the start of another workflow by the step’s title, and the check before it apart', () => {
+    const start = entry({ operationType: 'child-workflow', operationLabel: 'publish' });
+    expect(titlesOf([entry({ documentStep: 1 }), start])).toEqual([
+      'Check before “Publish the notes”',
+      'Publish the notes',
+    ]);
+    // A start that does not follow its step's check is never given another step's title.
+    expect(titlesOf([entry({ documentStep: 0 }), start])[1]).toBeUndefined();
+  });
+
+  test('names a wait with a time limit by its step', () => {
+    const wait = entry({
+      operationType: 'race',
+      operationLabel: 'race',
+      branches: [branch({ key: 'signal', documentStep: 2 }), branch({ index: 1, key: 'timeout' })],
+    });
+    expect(titlesOf([wait])).toEqual(['Wait for approval']);
+  });
+
+  test('names a group by the step around its branches, and none when groups are nested', () => {
+    const group = (...branches: WorkflowTimelineOperationDetail[]) =>
+      entry({ operationType: 'parallel', operationLabel: 'parallel', branches });
+    expect(titlesOf([group(branch({ documentStep: 4 }), raced)])).toEqual(['Check both sides']);
+    expect(titlesOf([group(branch({ documentStep: 7 }), branch({ documentStep: 7 }))])).toEqual([
+      'Read every change',
+    ]);
+    const nested = [{ title: 'Outer', kind: 'map', over: 'items', steps: [STEPS[3]!] }];
+    expect(titlesOf([group(branch({ documentStep: 2 }))], nested as never)).toEqual([undefined]);
+  });
+
+  test('names nothing for a code workflow, or before the file’s steps are known', () => {
+    expect(titlesOf([entry({})])).toEqual([undefined]);
+    expect(documentStepTitles([entry({ documentStep: 0 })], undefined).size).toBe(0);
+  });
+});
+
+describe('documentBranchTitle', () => {
+  test('names a branch by its step, through the race a wait with a time limit runs', () => {
+    expect(documentBranchTitle(branch({ documentStep: 4 }), STEPS)).toBe('Check the left');
+    expect(documentBranchTitle(raced, STEPS)).toBe('Check the right');
+    expect(documentBranchTitle(branch({}), STEPS)).toBeUndefined();
+  });
+});

@@ -15,14 +15,16 @@
   import TimelineTab from '../detail/timeline-tab.svelte';
   import { WorkflowLiveObservations } from '../detail/timeline/workflow-live-observations.svelte.ts';
   import type { RunEngine } from './run-engine.svelte.ts';
+  import type { InstanceStep } from './run-instance.ts';
 
   interface RunTimelineProps {
     engine: RunEngine;
     workflow: WorkflowState;
     documentWorkflow?: boolean | undefined;
+    documentSteps?: readonly InstanceStep[] | undefined;
   }
 
-  let { engine, workflow, documentWorkflow = false }: RunTimelineProps = $props();
+  let { engine, workflow, documentWorkflow = false, documentSteps }: RunTimelineProps = $props();
 
   const principal = getPrincipalStore();
   const canReadStreams = $derived(principal.hasScope('streams:read'));
@@ -38,6 +40,7 @@
   client={engine.client}
   {workflow}
   {documentWorkflow}
+  {documentSteps}
   {liveObservations}
   finalizerStatus={engine.finalizerStatus}
   {canReadStreams}

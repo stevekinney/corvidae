@@ -54,6 +54,7 @@
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import LogLines from '../runs/log-lines.svelte';
+  import type { InstanceStep } from '../runs/run-instance.ts';
   import {
     LOGS_OPERATION,
     fetchRunLogs,
@@ -71,6 +72,7 @@
   import AsyncActivityDrawer from './async-activity/async-activity-drawer.svelte';
   import ActivityWorkerProvenance from './async-activity/activity-worker-provenance.svelte';
   import RemoteTaskStep from './remote-task-step.svelte';
+  import { documentStepTitles } from './steps/document-step-titles.ts';
   import StepDetail from './steps/step-detail.svelte';
   import StepRow from './steps/step-row.svelte';
   import { openStepNumbers, stepWaterfall } from '@lostgradient/interborough-plugin/step-waterfall';
@@ -115,6 +117,8 @@
     };
     readonly workflow: WorkflowState;
     readonly documentWorkflow?: boolean | undefined;
+    /** The steps of the workflow file's version the run ran, whose titles name its steps. */
+    readonly documentSteps?: readonly InstanceStep[] | undefined;
     readonly liveObservations: WorkflowLiveObservations;
     /** `weft.workflows.finalizer.get` result, fetched once by `runs/run-engine.svelte.ts` and shared with the header badge — see `finalizer-strip.svelte`'s module doc. */
     readonly finalizerStatus: WorkflowFinalizerStatus | null | undefined;
@@ -128,6 +132,7 @@
     client,
     workflow,
     documentWorkflow = false,
+    documentSteps,
     liveObservations,
     finalizerStatus,
     canReadStreams = false,
@@ -154,6 +159,12 @@
   }));
 
   const entries = $derived(timelineQuery.data ?? []);
+  const titles = $derived(documentStepTitles(entries, documentSteps));
+
+  /** What an action on a step calls it: its title, else the engine's name for it. */
+  function actionLabel(entry: WorkflowTimelineEntry): string {
+    return titles.get(entry.step) ?? entry.operationLabel;
+  }
 
   // The same query as the Details rail's Logs section, so the two share one read.
   const logsQuery = createQuery(() => ({
@@ -318,13 +329,13 @@
     );
     if (found === undefined) return undefined;
     if (found.taskOperationId !== undefined) {
-      return { label: found.operationLabel, operationId: found.taskOperationId, probe: false };
+      return { label: actionLabel(found), operationId: found.taskOperationId, probe: false };
     }
     if (found.status !== 'running') return undefined;
     const pending = attachedPendingActivities.find((candidate) => candidate.stepId === stepId);
     return pending === undefined
       ? undefined
-      : { label: found.operationLabel, operationId: pending.token, probe: true };
+      : { label: actionLabel(found), operationId: pending.token, probe: true };
   }
 
   let openDrawerToken = $state<string | null>(null);
@@ -467,7 +478,13 @@
           {/if}
         {/snippet}
         {#snippet list(entry, row)}
-          <StepRow {entry} bar={bars.get(entry.step)} open={openSteps.has(entry.step)} {row} />
+          <StepRow
+            {entry}
+            title={titles.get(entry.step)}
+            bar={bars.get(entry.step)}
+            open={openSteps.has(entry.step)}
+            {row}
+          />
         {/snippet}
         {#snippet listEmpty()}
           <EmptyState
@@ -490,6 +507,8 @@
         {#snippet detail(entry)}
           <StepDetail
             {entry}
+            title={titles.get(entry.step)}
+            {documentSteps}
             documentWorkflowId={documentWorkflow ? workflow.id : undefined}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
@@ -559,7 +578,7 @@
         <Button
           variant="ghost"
           size="sm"
-          label={RUN_STEPS_COPY.workerProvenanceFor(settled.operationLabel)}
+          label={RUN_STEPS_COPY.workerProvenanceFor(actionLabel(settled))}
           aria-expanded={provenanceStep === settled.step}
           onclick={() => (provenanceStep = provenanceStep === settled.step ? null : settled.step)}
         />
