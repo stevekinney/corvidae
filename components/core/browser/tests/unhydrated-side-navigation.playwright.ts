@@ -343,7 +343,7 @@ test.describe('the sidebar through hydration', () => {
 async function midway(sidebar: Locator, control: string) {
   return sidebar.evaluate(async (element, selector) => {
     document.querySelector<HTMLElement>(selector)!.click();
-    await new Promise((done) => requestAnimationFrame(done));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     const animations = element.getAnimations({ subtree: true });
     for (const animation of animations) {
       animation.pause();
