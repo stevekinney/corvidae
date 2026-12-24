@@ -6,8 +6,9 @@
  * only works with scripting disabled can pass. The hydrated half measures the `sidebar` fixture.
  */
 
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 
+import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
@@ -36,9 +37,34 @@ const MENU_LINKS = ['#components', '#tokens', '#ui', '#apis', '#docs', '#about',
 let rendered: ServerRenderedPage;
 let sidebarPage: ServerRenderedPage;
 
+/** The client build of `hydrate-sidebar.ts`: its script and the styles it brings. */
+let clientOutputs: { path: string; type: string; body: Buffer }[] = [];
+
+async function buildHydration() {
+  const directory = await mkdtemp(join(tmpdir(), 'cinder-hydrate-sidebar-'));
+  try {
+    const entry = new URL('./server-rendered/hydrate-sidebar.ts', import.meta.url).pathname;
+    const result = await buildBrowser({
+      entrypoints: [entry],
+      outdir: directory,
+      development: true,
+    });
+    return await Promise.all(
+      result.outputs.map(async (output) => ({
+        path: output.path,
+        type: output.type,
+        body: Buffer.from(await output.arrayBuffer()),
+      })),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 test.beforeAll(async () => {
   rendered = await renderServerPage(SOURCE);
   sidebarPage = await renderServerPage(SIDEBAR_SOURCE);
+  clientOutputs = await buildHydration();
 });
 
 /** A full-page image for design review, in the folder the browser workflow uploads. */
@@ -229,47 +255,171 @@ async function openHydratedSidebar(browser: Browser, viewport: typeof PHONE) {
   return { context, page, styles };
 }
 
-async function openServerSidebar(page: Page, styles: string): Promise<void> {
+/**
+ * The server page, with the fixture's rules, in a context that can run the script that hydrates it.
+ * `hydrate` adds that script to the very document that was served.
+ */
+async function openServerSidebar(browser: Browser, viewport: typeof PHONE) {
+  const client = await openHydratedSidebar(browser, viewport);
+  const page = await client.context.newPage();
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning' || message.type() === 'error') warnings.push(message.text());
+  });
+  for (const output of clientOutputs) {
+    await page.route(new URL(`/${basename(output.path)}`, FIXTURE_ORIGIN).href, (route) =>
+      route.fulfill({ status: 200, contentType: output.type, body: output.body }),
+    );
+  }
   await openServerRenderedPage(
     page,
     {
       ...sidebarPage,
       document: (theme) =>
-        sidebarPage.document(theme).replace('</head>', () => `<style>${styles}</style></head>`),
+        sidebarPage
+          .document(theme)
+          .replace('</head>', () => `<style>${client.styles}</style></head>`),
     },
     { path: '/server-rendered/sidebar' },
   );
+  const served = page.locator('.cinder-sidebar').first();
+  await served.evaluate((element) => element.setAttribute('data-served', ''));
+  async function hydrate(): Promise<void> {
+    await page.addScriptTag({ url: '/hydrate-sidebar.js', type: 'module' });
+    await expect(page.locator('body[data-hydrated]')).toBeVisible();
+    // The served element is still there, so it was hydrated and not drawn again.
+    await expect(page.locator('.cinder-sidebar[data-served]')).toHaveCount(1);
+    await expect(served).not.toHaveAttribute('data-cinder-ssr-mobile-fallback');
+    expect(warnings).toEqual([]);
+  }
+  return { context: client.context, page, hydrate };
 }
 
 test.describe('the sidebar through hydration', () => {
-  test.use({ javaScriptEnabled: false });
-
-  test('shows no link on a phone before or after', async ({ page, browser }) => {
-    const hydrated = await openHydratedSidebar(browser, PHONE);
+  test('shows no link on a phone before or after', async ({ browser }) => {
+    const server = await openServerSidebar(browser, PHONE);
     try {
-      await resizeAndSettle(page, PHONE);
-      await openServerSidebar(page, hydrated.styles);
-      for (const current of [page, hydrated.page]) {
-        const links = current.locator('.cinder-sidebar a');
+      const links = server.page.locator('.cinder-sidebar a');
+      const expectNoLink = async () => {
         expect(await links.count()).toBeGreaterThan(0);
         for (const link of await links.all()) await expect(link).toBeHidden();
-      }
+      };
+      await expectNoLink();
+      await server.hydrate();
+      await expectNoLink();
     } finally {
-      await hydrated.context.close();
+      await server.context.close();
     }
   });
 
-  test('keeps the inline column’s box at desktop width', async ({ page, browser }) => {
-    const hydrated = await openHydratedSidebar(browser, DESKTOP);
+  test('keeps the inline column’s box at desktop width', async ({ browser }) => {
+    const server = await openServerSidebar(browser, DESKTOP);
     try {
-      await resizeAndSettle(page, DESKTOP);
-      await openServerSidebar(page, hydrated.styles);
-      const column = (current: Page) =>
-        current.getByRole('complementary', { name: 'Workspace' }).boundingBox();
-      expect(await column(page)).toEqual(await column(hydrated.page));
+      const column = () =>
+        server.page.getByRole('complementary', { name: 'Workspace' }).boundingBox();
+      const before = await column();
+      await server.hydrate();
+      expect(await column()).toEqual(before);
     } finally {
-      await hydrated.context.close();
+      await server.context.close();
     }
+  });
+});
+
+/**
+ * Presses a control and holds every transition it started at its middle, then reads where the
+ * drawer is. Holding them makes the reading the same however fast the machine is.
+ */
+async function midway(sidebar: Locator, control: string) {
+  return sidebar.evaluate(async (element, selector) => {
+    document.querySelector<HTMLElement>(selector)!.click();
+    await new Promise((done) => requestAnimationFrame(done));
+    const animations = element.getAnimations({ subtree: true });
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = 100;
+    }
+    const panel = element.querySelector('.cinder-sidebar__panel')!;
+    const header = element.querySelector('.cinder-sidebar__header');
+    const reading = {
+      moving: animations.length,
+      width: element.getBoundingClientRect().width,
+      panelWidth: panel.getBoundingClientRect().width,
+      panelLeft: panel.getBoundingClientRect().left,
+      panelRight: panel.getBoundingClientRect().right,
+      header: header ? getComputedStyle(header).display : 'absent',
+      shown: getComputedStyle(element).display,
+    };
+    for (const animation of animations) animation.finish();
+    return reading;
+  }, control);
+}
+
+test.describe('the drawer while it moves', () => {
+  test.use({ viewport: PHONE });
+  const opener = '[data-testid="opener"]';
+
+  async function openFixture(page: Page, direction: 'ltr' | 'rtl') {
+    await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
+    const button = page.getByRole('button', { name: 'Expand sidebar' });
+    await expect(button).toBeVisible();
+    await button.evaluate((element, dir) => {
+      element.setAttribute('data-testid', 'opener');
+      document.documentElement.dir = dir;
+    }, direction);
+    return page.locator('.cinder-sidebar').first();
+  }
+
+  for (const direction of ['ltr', 'rtl'] as const) {
+    test(`slides out from and back to its own edge, ${direction}`, async ({ page }) => {
+      const sidebar = await openFixture(page, direction);
+      const offEdge = (reading: { panelLeft: number; panelRight: number }) =>
+        direction === 'ltr' ? -reading.panelLeft : reading.panelRight - PHONE.width;
+
+      const opening = await midway(sidebar, opener);
+      expect(offEdge(opening)).toBeGreaterThan(1);
+      await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
+
+      const closing = await midway(sidebar, '.cinder-sidebar__close');
+      expect(closing).toMatchObject({
+        shown: 'flex',
+        header: 'flex',
+        width: PHONE.width,
+        panelWidth: 280,
+      });
+      expect(offEdge(closing)).toBeGreaterThan(1);
+      await expect(sidebar).toBeHidden();
+    });
+  }
+
+  test('opens and closes at once with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const sidebar = await openFixture(page, 'ltr');
+    expect(await midway(sidebar, opener)).toMatchObject({ moving: 0, panelLeft: 0 });
+    expect(await midway(sidebar, '.cinder-sidebar__close')).toMatchObject({
+      moving: 0,
+      shown: 'none',
+    });
+  });
+});
+
+test.describe('the hydrated sidebar when wide', () => {
+  test.use({ viewport: DESKTOP });
+
+  test('is left alone by a popovertarget button', async ({ page }) => {
+    await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
+    const sidebar = page.locator('.cinder-sidebar').first();
+    await expect(sidebar).not.toHaveAttribute('popover');
+    const column = await sidebar.boundingBox();
+    await sidebar.evaluate((element) => {
+      const button = document.createElement('button');
+      button.setAttribute('popovertarget', element.id);
+      button.textContent = 'Menu';
+      document.body.prepend(button);
+    });
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(sidebar).toHaveCSS('position', 'relative');
+    expect((await sidebar.boundingBox())!.width).toBe(column!.width);
   });
 });
 
