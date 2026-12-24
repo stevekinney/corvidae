@@ -2,12 +2,13 @@
 
 ## 0.41.0
 
-- The icon set and the package root export `ListChecks`, `Folder`, `Users` and `Library`, Lucide glyphs for a task application's navigation.
-- `ThemeSwitch` inside a disabled `fieldset` now draws itself disabled. Its positions could not be pressed, but it looked the same as a working one. Its disabled look follows the positions rather than the `disabled` prop alone, and a switch disabled by the prop looks as it did.
+- New `--cinder-reading-*` tokens set long text for reading: seven roles, each with a size, line height, weight and letter spacing, and `--cinder-reading-measure`, a line of about 68 letters. The theme builder edits them.
 - Breaking: `Collapsible`, `AccordionItem` and `Faq` are a native `<details>` and `<summary>`, so a page that runs no script opens them, and closed content is in the server HTML. The trigger is no longer a `button`: it carries no `aria-expanded`, and a disabled one carries `aria-disabled`. `lazy` on `Collapsible` and `AccordionItem` mounts content only while open.
 - Breaking: every `TabPanel` is in the page, the inactive ones hidden until found, and each `Tab` is a link, so a disabled one carries `aria-disabled` rather than `disabled`. `lazy` on `TabPanel` mounts content only while active. `Tabs` accepts `links`, which draws the bar as a list of the caller's links.
 - `LoadMore` accepts `href` and `Table` accepts `sortLinks`, so a page that runs no script can page and sort.
 - `Input` and `NumberInput` accept `units`, `unit`, `unitLabel` and `onUnitChange`: a menu of units inside the field, at its end, so a number and its unit read as one control. It takes the place of `trailing`, and converting the value is the page's.
+- The icon set and the package root export `ListChecks`, `Folder`, `Users` and `Library`, Lucide glyphs for a task application's navigation.
+- `ThemeSwitch` inside a disabled `fieldset` now draws itself disabled. Its positions could not be pressed, but it looked the same as a working one. Its disabled look follows the positions rather than the `disabled` prop alone, and a switch disabled by the prop looks as it did.
 - `NumberInput` asks for a keyboard with a minus key when `min` is below zero. An iPhone's decimal keypad has none.
 - `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
 - `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. Its swatch, and `ColorField`'s, show a see-through color solid on one half.
