@@ -10,6 +10,7 @@ import {
   type ModelConnectionRules,
 } from './connection-binding.ts';
 import { ToolCallParseError } from './errors.ts';
+import { ProviderStopError } from './provider-stop.ts';
 
 const connection: ModelConnectionDescriptor = {
   id: 'connection-1',
@@ -153,6 +154,31 @@ describe('a call', () => {
     expect((error as ModelConnectionError).cause).toBeUndefined();
   });
 
+  it.each([
+    [0.5, { reportedCost: 0.5 }],
+    [0, { reportedCost: 0 }],
+    [-1, {}],
+    [Number.NaN, {}],
+    [Number.POSITIVE_INFINITY, {}],
+    [undefined, {}],
+  ])('keeps a reported cost of %s only when it is finite and not negative', async (cost, kept) => {
+    const { binding } = bind({});
+    const counts = { prompt: 1, completion: 2, total: 3 };
+    const error: unknown = await binding
+      .call(undefined, async () => {
+        throw new ProviderStopError({
+          provider: 'example',
+          stop: 'content-filter',
+          rawStop: undefined,
+          usage: { ...counts, ...(cost === undefined ? {} : { reportedCost: cost }) },
+          toolCallCount: 0,
+        });
+      })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as ProviderStopError).usage).toStrictEqual({ ...counts, ...kept });
+  });
+
   it('rebuilds unreadable tool arguments without them', async () => {
     const { binding } = bind({});
     const error: unknown = await binding
@@ -199,5 +225,26 @@ describe('model options', () => {
 
     expect(copy.requestMetadata).toEqual({ user: 'one' });
     expect(() => snapshotConnectionModelOptions({ client: {} }, ['client'])).toThrow('`client`');
+  });
+
+  it('copies every object and array, at any depth, and keeps functions and instances', () => {
+    const count = () => 1;
+    const instance = new Map([['a', 1]]);
+    const given = {
+      providerRoute: { name: 'one' },
+      stopSequences: ['stop'],
+      nested: { list: [{ name: 'one' }], count },
+      instance,
+    };
+    const copy = snapshotConnectionModelOptions(given, []);
+    given.providerRoute.name = 'two';
+    given.stopSequences.push('more');
+    given.nested.list[0]!.name = 'two';
+
+    expect(copy.providerRoute).toEqual({ name: 'one' });
+    expect(copy.stopSequences).toEqual(['stop']);
+    expect(copy.nested.list).toEqual([{ name: 'one' }]);
+    expect(copy.nested.count).toBe(count);
+    expect(copy.instance).toBe(instance);
   });
 });

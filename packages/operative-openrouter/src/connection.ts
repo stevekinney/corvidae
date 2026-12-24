@@ -92,10 +92,21 @@ export function createOpenRouterConnection<
 
   function snapshot(model: OpenRouterConnectionModelOptions): OpenRouterConnectionModelOptions {
     // Read by property: a copy drops an inherited `zdr` or a prototype getter, and the request would
-    // then go without the flag.
-    const { zdr } = model;
-    const copy = snapshotConnectionModelOptions(model, OWNED_OPTIONS);
-    return zdr === undefined ? copy : { ...copy, zdr };
+    // then go without the flag. The route's two fields are read the same way, now: the provider is
+    // built only after admission, and the caller may have changed the object by then.
+    const { zdr, providerRoute } = model;
+    return {
+      ...snapshotConnectionModelOptions(model, OWNED_OPTIONS),
+      ...(zdr === undefined ? {} : { zdr }),
+      ...(providerRoute === undefined
+        ? {}
+        : {
+            providerRoute: {
+              name: providerRoute.name,
+              requireParameters: providerRoute.requireParameters,
+            },
+          }),
+    };
   }
 
   function descriptorsOf(model: OpenRouterConnectionModelOptions) {

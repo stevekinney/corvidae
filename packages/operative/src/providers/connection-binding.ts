@@ -265,12 +265,16 @@ function countsOf(value: unknown): GenerateResponse['usage'] {
   );
   const cacheReadTokens = wholeNumber(usage['cacheReadTokens']);
   const cacheCreationTokens = wholeNumber(usage['cacheCreationTokens']);
+  const cost = usage['reportedCost'];
+  const reportedCost =
+    typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : undefined;
   return {
     prompt,
     completion,
     total,
     ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
     ...(cacheCreationTokens === undefined ? {} : { cacheCreationTokens }),
+    ...(reportedCost === undefined ? {} : { reportedCost }),
     ...(unstated.length === 0 ? {} : { unstated }),
   };
 }
@@ -356,6 +360,36 @@ function assertSupported(descriptor: ModelConnectionDescriptor, rules: ModelConn
 }
 
 /**
+ * Every array and plain object copied, at any depth. A function or a class instance is behavior the
+ * caller passed, so it stays the same one.
+ */
+function copyOfData(value: unknown, copies: Map<object, unknown>): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  const known = copies.get(value);
+  if (known !== undefined) return known;
+  if (Array.isArray(value)) {
+    const list: unknown[] = [];
+    copies.set(value, list);
+    for (const item of value as unknown[]) list.push(copyOfData(item, copies));
+    return list;
+  }
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+  const record: Record<string, unknown> = {};
+  copies.set(value, record);
+  for (const [name, item] of Object.entries(value)) {
+    // Defined rather than assigned, so a `__proto__` key stays a key.
+    Object.defineProperty(record, name, {
+      value: copyOfData(item, copies),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return record;
+}
+
+/**
  * Model options copied at once, with anything that names a credential, client, endpoint or
  * provider-side cache refused: those belong to the connection.
  * @throws {TypeError} when `options` sets one of `owned`.
@@ -364,24 +398,14 @@ export function snapshotConnectionModelOptions<Options extends object>(
   options: Options,
   owned: readonly string[],
 ): Options {
-  const structured = new Set([
-    'requestMetadata',
-    'responseFormat',
-    'toolChoice',
-    'thinking',
-    'rows',
-  ]);
+  const copies = new Map<object, unknown>();
   const entries = Object.entries(options).map(([name, value]: [string, unknown]) => {
     if (value !== undefined && owned.includes(name)) {
       throw new TypeError(
         `A model call on a connection cannot set \`${name}\`: the connection owns it.`,
       );
     }
-    const copied =
-      structured.has(name) && typeof value === 'object' && value !== null
-        ? structuredClone(value)
-        : value;
-    return [name, copied] as const;
+    return [name, copyOfData(value, copies)] as const;
   });
   return Object.fromEntries(entries) as Options;
 }

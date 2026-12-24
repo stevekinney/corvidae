@@ -135,6 +135,41 @@ describe('an OpenRouter connection', () => {
     expect(host.failures).toEqual([]);
   });
 
+  it.each(['generate', 'stream'] as const)(
+    'sends the provider route as it was at the %s call, however it changes during admission',
+    async (kind) => {
+      const host = createExampleConnectionHost({}, KEY);
+      const bodies: { provider: unknown }[] = [];
+      const fetch: ModelConnectionFetch = async (_url, init) => {
+        bodies.push(JSON.parse(init!.body as string) as { provider: unknown });
+        // The route is in the request body, so a failed answer is enough.
+        return new Response(null, { status: 500 });
+      };
+      // Read through a prototype, which a plain copy of the object would drop.
+      const route = new (class {
+        name = 'Together';
+        requireParameters = true;
+      })();
+      const connection = bind(host, fetch);
+      const options = { ...MODEL, providerRoute: route };
+      const call =
+        kind === 'generate'
+          ? connection.generate(options)(context())
+          : connection.stream(options)({
+              ...context(),
+              streaming: { update: () => {}, messageId: 'message-1' },
+            });
+      route.name = 'Changed';
+      route.requireParameters = false;
+      await call.catch(() => undefined);
+
+      expect(bodies[0]!.provider).toMatchObject({
+        order: ['Together'],
+        require_parameters: true,
+      });
+    },
+  );
+
   it('keeps an inherited zero-data-retention flag', async () => {
     const host = createExampleConnectionHost({}, KEY);
     const bodies: string[] = [];
