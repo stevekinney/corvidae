@@ -187,3 +187,11 @@ describe('Navigation bottom tab focus ring', () => {
     );
   });
 });
+
+describe('Navigation current row in forced colors', () => {
+  test('turns off the text backplate that would hide the label on the selection fill', () => {
+    expect(navigationCss).toMatch(
+      /forced-color-adjust:\s*none;\s*background-color:\s*SelectedItem;\s*color:\s*SelectedItemText;/,
+    );
+  });
+});

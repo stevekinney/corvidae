@@ -477,6 +477,8 @@
     .cinder-navigation__items:is(:popover-open) .cinder-navigation-item[data-active='true'],
     .cinder-navigation__items[data-cinder-mobile-panel][data-cinder-visible]
       .cinder-navigation-item[data-variant='mobile'][data-active='true'] {
+      /* Without this the browser paints a backplate behind the label, which hides it. */
+      forced-color-adjust: none;
       background-color: SelectedItem;
       color: SelectedItemText;
     }
