@@ -1,8 +1,8 @@
 import type { BadgeVariant } from '@lostgradient/badge/components/badge/badge.types.ts';
 import type { Snippet } from 'svelte';
-import type { HTMLButtonAttributes } from 'svelte/elements';
+import type { HTMLAnchorAttributes } from 'svelte/elements';
 // `onclick` and `onkeydown` are omitted because the component sets both
-// unconditionally on the root `<button>` (activation + the shared roving
+// unconditionally on the root `<a>` (activation + the shared roving
 // tabindex keyboard handler) — same reasoning as `id` and `value` below. Since
 // `{...rest}` is spread before those explicit handlers, an un-omitted
 // `onclick`/`onkeydown` prop would type-check but the component's own handler
@@ -10,9 +10,14 @@ import type { HTMLButtonAttributes } from 'svelte/elements';
 // simply never fire, with no compile-time or runtime signal). Omitting them
 // makes `<Tab onclick={...} />` a compile error instead.
 export type TabProps = Omit<
-  HTMLButtonAttributes,
-  'id' | 'disabled' | 'value' | 'class' | 'children' | 'onclick' | 'onkeydown'
+  HTMLAnchorAttributes,
+  'id' | 'href' | 'class' | 'children' | 'onclick' | 'onkeydown'
 > & {
+  /**
+   * Where this tab goes, for a `Tabs` with `links`. Without `links` the tab links to its own panel
+   * and takes no `href`.
+   */
+  href?: string;
   /** Stable identifier used for tab selection; matches TabPanel in the default pattern. */
   value: string;
   /** Optional explicit id override; auto-generated otherwise for ARIA wiring. */

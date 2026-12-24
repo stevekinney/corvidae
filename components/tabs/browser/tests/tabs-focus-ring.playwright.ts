@@ -208,17 +208,17 @@ test.describe('Tabs — focus-visible ring is complete and unclipped in the tab 
       if (!list) throw new Error('no list');
       const tabs = Array.from(list.querySelectorAll('.cinder-tab'));
       const ship = tabs.find((tab) => tab.textContent?.trim() === 'Ship');
-      if (!(ship instanceof HTMLButtonElement)) throw new Error('no Ship tab');
+      if (!(ship instanceof HTMLAnchorElement)) throw new Error('no Ship tab');
       return {
-        hasDisabledAttr: ship.hasAttribute('disabled'),
+        ariaDisabled: ship.getAttribute('aria-disabled'),
         tabIndex: ship.getAttribute('tabindex'),
         boxShadow: getComputedStyle(ship).boxShadow,
       };
     }, HORIZONTAL_LIST);
 
-    // Disabled tab carries the native disabled attribute and is removed from
-    // the tab order (roving tabindex = -1).
-    expect(shipState.hasDisabledAttr).toBe(true);
+    // A disabled tab is an `aria-disabled` link, removed from the tab order
+    // (roving tabindex = -1).
+    expect(shipState.ariaDisabled).toBe('true');
     expect(shipState.tabIndex).toBe('-1');
     // Not focused → no focus ring.
     expect(shipState.boxShadow).toBe('none');

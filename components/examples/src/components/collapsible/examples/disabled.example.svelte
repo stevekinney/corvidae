@@ -8,7 +8,7 @@
   import { Collapsible } from '@lostgradient/cinder';
 </script>
 
-<Collapsible trigger="Locked section" disabled>
+<Collapsible lazy trigger="Locked section" disabled>
   <p>This content is inaccessible while the trigger is disabled.</p>
 </Collapsible>
 <p>A locked section says why next to it: this one opens once the report is approved.</p>

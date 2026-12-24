@@ -463,9 +463,7 @@ for (const width of WIDTHS) {
       'Runs started',
       'Time to finish',
     ]);
-    await expect(
-      main.getByTestId('advanced-diagnostics').locator('button[aria-expanded]'),
-    ).toHaveAttribute('aria-expanded', 'false');
+    await expect(main.getByTestId('advanced-diagnostics')).toHaveJSProperty('open', false);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

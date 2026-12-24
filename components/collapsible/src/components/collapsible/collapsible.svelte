@@ -15,6 +15,11 @@
     getCollapsibleNestingContext,
     setCollapsibleNestingContext,
   } from '@lostgradient/foundation/_internal/collapsible-nesting-context.ts';
+  import {
+    hydratedExpandedAttribute,
+    nativeDisclosure,
+    servedDisclosureAttributes,
+  } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
 
   import type { CollapsibleProps } from './collapsible.types.ts';
   import '@lostgradient/foundation/components/_label-value.css';
@@ -33,6 +38,7 @@
     variant = 'default',
     framed = false,
     animated = true,
+    lazy = false,
     chevron = 'end',
     idBase,
     class: className,
@@ -66,13 +72,35 @@
       ? computedTriggerAriaLabelRaw
       : undefined,
   );
+  // A lazy panel only exists while open, so it is what `aria-controls` can point at.
+  const panelExists = $derived(!lazy || open);
 
-  function handleClick(): void {
-    if (disabled) return;
-    const next = !open;
+  // True from the lazy panel's mount until its exit slide has finished and Svelte has removed it, so
+  // the `<details>` stays open long enough for the slide to be seen.
+  let lazyPanelMounted = $state(false);
+  function trackLazyPanel(): () => void {
+    lazyPanelMounted = true;
+    return () => (lazyPanelMounted = false);
+  }
+
+  function setOpen(next: boolean): void {
     open = next;
     onOpenChange?.(next);
   }
+
+  function handleClick(event: MouseEvent): void {
+    // The state drives the element, so the browser's own toggle never runs here.
+    event.preventDefault();
+    if (disabled) return;
+    setOpen(!open);
+  }
+
+  const disclosure = nativeDisclosure({
+    open: () => open,
+    disabled: () => disabled,
+    holdOpen: () => lazyPanelMounted,
+    onBrowserToggle: setOpen,
+  });
 </script>
 
 {#snippet chevronIcon()}
@@ -92,24 +120,32 @@
   </svg>
 {/snippet}
 
-<div
+{#snippet panelContent()}
+  <div class="cinder-collapsible__panel-inner">
+    {@render children()}
+  </div>
+{/snippet}
+
+<details
   {...rest}
+  {...servedDisclosureAttributes(open)}
+  {@attach disclosure}
   class={classNames('cinder-collapsible', className)}
   data-cinder-chevron={chevron === 'start' ? 'start' : undefined}
   data-cinder-variant={flat ? 'flat' : undefined}
   data-cinder-disclosure={variant === 'disclosure' ? '' : undefined}
-  data-cinder-expanded={open ? '' : undefined}
+  data-cinder-expanded={hydratedExpandedAttribute(open)}
   data-cinder-disabled={disabled ? '' : undefined}
+  data-cinder-animated={animated && !lazy ? '' : undefined}
 >
-  <button
-    type="button"
+  <summary
     id={headerId}
     class={classNames('cinder-collapsible__trigger', triggerClass)}
     aria-label={computedTriggerAriaLabel}
-    aria-expanded={open}
-    aria-controls={open ? panelId : undefined}
-    {disabled}
-    onclick={handleClick}
+    aria-controls={panelExists ? panelId : undefined}
+    aria-disabled={disabled ? 'true' : undefined}
+    tabindex={disabled ? -1 : undefined}
+    onclickcapture={handleClick}
   >
     {#if chevron === 'start'}{@render chevronIcon()}{/if}
     {#if leadingIcon}<span class="cinder-collapsible__leading-icon" aria-hidden="true"
@@ -125,25 +161,26 @@
       {/if}
     </span>
     {#if chevron === 'end'}{@render chevronIcon()}{/if}
-  </button>
+  </summary>
 
-  {#if open && animated}
+  {#if !lazy}
+    <div id={panelId} role="region" aria-labelledby={labelId} class="cinder-collapsible__panel">
+      {@render panelContent()}
+    </div>
+  {:else if open && animated}
     <div
       transition:slide={{ duration: slideMs }}
+      {@attach trackLazyPanel}
       id={panelId}
       role="region"
       aria-labelledby={labelId}
       class="cinder-collapsible__panel"
     >
-      <div class="cinder-collapsible__panel-inner">
-        {@render children()}
-      </div>
+      {@render panelContent()}
     </div>
   {:else if open}
     <div id={panelId} role="region" aria-labelledby={labelId} class="cinder-collapsible__panel">
-      <div class="cinder-collapsible__panel-inner">
-        {@render children()}
-      </div>
+      {@render panelContent()}
     </div>
   {/if}
-</div>
+</details>

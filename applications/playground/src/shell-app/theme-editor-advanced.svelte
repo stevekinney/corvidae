@@ -30,6 +30,7 @@
 </script>
 
 <Collapsible
+  lazy
   variant="flat"
   trigger="Advanced"
   bind:open={workbench.advancedOpen}
