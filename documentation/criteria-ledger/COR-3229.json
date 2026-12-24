@@ -1,24 +1,24 @@
 {
   "issue": "COR-3229",
   "branch": "steve/cor-3229-remote-worker-client",
-  "checkedAt": "79836763c0",
+  "checkedAt": "a7b2bcfda3",
   "briefVersion": "702971c3efa8",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/weft/src/worker/installed-consumer.integration.test.ts (Sprite, 01db65c32e; rerun on the pushed head)"
+      "evidence": "packages/weft/src/worker/installed-consumer.integration.test.ts (Sprite; rerun on the pushed head)"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "registration-refusal.test.ts, long-poll-session-loss.test.ts and server/long-poll-lease-lapse.test.ts: a lapsed long-poll attempt is offered again with the server up, and connect() never confirms a stopped worker"
+      "evidence": "registration-refusal.test.ts, long-poll-session-loss.test.ts, server/long-poll-lease-lapse.test.ts and server/remote-task-settlement.test.ts: every way a remote task ends tells the parked workflow once"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "worker, server and routing tests exit 0; the worker entry exports the client only, now with WorkerManifest and RemoteWorkerCapabilities"
+      "evidence": "worker, server and routing tests exit 0; the worker entry exports the client only, with WorkerManifest and RemoteWorkerCapabilities"
     }
   ]
 }
