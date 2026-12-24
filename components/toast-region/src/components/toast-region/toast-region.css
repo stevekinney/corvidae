@@ -228,24 +228,33 @@
     line-height: var(--cinder-leading-normal);
   }
 
-  /* The action reads as a link on the chip: the accent lightened toward the chip's text, so it
-   * clears 4.5:1 on the dark chip. A full 44px target on touch and on a phone (row 06x). */
+  /* The action is a quiet filled button: the chip's own text colour on a light tint of it, so it
+   * reads as a button before anything hovers it. A full 44px target on touch and on a phone
+   * (row 06x). */
   .cinder-toast__action {
     appearance: none;
-    background: none;
+    /* One action style on every tone: the tint mixes the text colour into whatever the chip is,
+     * so a View on a success toast and a Try again on a danger toast read as the same control. */
+    color: var(--cinder-text-inverse);
+    background: color-mix(in oklch, currentColor 14%, transparent);
     border: none;
-    padding: 0 var(--cinder-space-1);
+    padding: 0 var(--cinder-space-2);
     min-block-size: var(--cinder-control-height-md);
     font: inherit;
     font-weight: var(--cinder-font-semibold);
-    /* One action style on every tone: the chip's own text colour, underlined, so a View on a success
-     * toast and a Try again on a danger toast read as the same control. */
-    color: var(--cinder-text-inverse);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
     cursor: pointer;
     border-radius: var(--cinder-radius-sm);
     flex-shrink: 0;
+  }
+
+  @media (hover: hover) {
+    .cinder-toast__action:hover {
+      background: color-mix(in oklch, currentColor 22%, transparent);
+    }
+  }
+
+  .cinder-toast__action:active {
+    background: color-mix(in oklch, currentColor 28%, transparent);
   }
 
   /* On touch and on a phone the action keeps its painted height; its 44px target is a hit area
@@ -255,10 +264,6 @@
   }
 
   @media (any-pointer: coarse) {
-    .cinder-toast__action {
-      padding-inline: var(--cinder-space-2);
-    }
-
     .cinder-toast__action::before {
       content: '';
       position: absolute;
@@ -267,10 +272,6 @@
       block-size: var(--cinder-touch-target-min);
       transform: translateY(-50%);
     }
-  }
-
-  .cinder-toast-region[data-cinder-phone] .cinder-toast__action {
-    padding-inline: var(--cinder-space-2);
   }
 
   .cinder-toast-region[data-cinder-phone] .cinder-toast__action::before {
@@ -342,6 +343,11 @@
   }
 
   @media (forced-colors: active) {
+    /* Forced colours drop the tint, so the box is drawn by an edge instead. */
+    .cinder-toast__action {
+      border: var(--cinder-border-width) solid ButtonText;
+    }
+
     .cinder-toast__action:focus-visible,
     .cinder-toast__dismiss:focus-visible {
       /* Repaint the full outline channel — the transparent placeholder above
