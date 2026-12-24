@@ -171,6 +171,7 @@
         variant={tier.featured ? 'primary' : 'secondary'}
         size="md"
         loading={submission.isPending(tier.id)}
+        aria-disabled={submission.isBlocked(tier.id) ? 'true' : undefined}
         {loadingStatus}
       />
     </form>

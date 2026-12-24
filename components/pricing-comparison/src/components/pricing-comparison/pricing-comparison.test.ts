@@ -445,6 +445,33 @@ describe('PricingComparison with a formAction', () => {
     }
   });
 
+  test('refuses another plan while one is being sent, leaving its button focusable', async () => {
+    const two = [
+      tiers[0]!,
+      {
+        ...tiers[1]!,
+        callToAction: { label: 'Choose Business', formAction: { action: '/checkout' } },
+      },
+    ];
+    const { container } = render(PricingComparison, { ...PROPS, tiers: two });
+    const [team, business] = [...required(container, 'thead').querySelectorAll('form')];
+    const submit = (form: HTMLFormElement) => {
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(submit(team!)).toBe(false);
+    expect(submit(business!)).toBe(true);
+    expect(submit(team!)).toBe(true);
+    await Promise.resolve();
+    const other = business!.querySelector('button')!;
+    expect(other.getAttribute('aria-disabled')).toBe('true');
+    expect(other.getAttribute('aria-busy')).not.toBe('true');
+    expect(other.disabled).toBe(false);
+    expect(team!.querySelector('button')?.getAttribute('aria-busy')).toBe('true');
+    expect(team!.querySelector('button')?.hasAttribute('aria-disabled')).toBe(false);
+  });
+
   test('stops a second submission of the same plan, until the back button restores the page', async () => {
     const { container } = render(PricingComparison, { ...PROPS, tiers });
     const form = required(container, 'thead form');

@@ -20,7 +20,7 @@ A novel interaction model includes a new disclosure or keyboard pattern, enterin
 
 ### Focus management
 
-PricingComparison takes no focus and moves none. The only tab stops are the call-to-action links and buttons, in plan order in both layouts. A button that is sending its form stays focusable, carries `aria-busy`, and a status region beside it reads `loadingStatus`; a press while it is sending does nothing.
+PricingComparison takes no focus and moves none. The only tab stops are the call-to-action links and buttons, in plan order in both layouts. A button that is sending its form stays focusable, carries `aria-busy`, and a status region beside it reads `loadingStatus`; a press while it is sending does nothing. Meanwhile every other form button carries `aria-disabled` and stays focusable, and pressing it does nothing; link calls to action are unchanged.
 
 ### Keyboard matrix
 
