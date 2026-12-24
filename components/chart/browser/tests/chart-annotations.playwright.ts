@@ -29,12 +29,14 @@ async function open(
   await page.evaluate('document.fonts.ready');
 }
 
-async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+/** Takes the whole page, or one element of it. */
+async function capture(target: Page | Locator, testInfo: TestInfo, name: string): Promise<void> {
   const directory = environmentConfiguration().cinderVisualCaptureDirectory;
   const path = directory
     ? join(directory, 'chart-annotations', `${name}.png`)
     : testInfo.outputPath(`${name}.png`);
-  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  if ('goto' in target) await target.screenshot({ path, fullPage: true, animations: 'disabled' });
+  else await target.screenshot({ path, animations: 'disabled' });
 }
 
 /** Fails when two of the matched elements share any of the screen. */
@@ -88,6 +90,9 @@ test.describe('chart annotations', () => {
           '0.72',
         );
         await capture(page, testInfo, `annotations-${width}-${theme}`);
+        // The range cuts one line off at the top of the plot, where its label has to sit.
+        const cutOff = page.getByTestId('clipped');
+        await capture(cutOff, testInfo, `end-labels-cut-off-${width}-${theme}`);
       });
 
       test(`scrub reads every series at ${width} in ${theme}`, async ({ page }, testInfo) => {

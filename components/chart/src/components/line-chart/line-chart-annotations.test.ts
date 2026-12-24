@@ -505,3 +505,206 @@ describe('LineChart end labels', () => {
     expect(hidden.container.querySelectorAll('.cinder-chart-end-labels__label')).toHaveLength(2);
   });
 });
+
+describe('LineChart end labels on a line the axis range cuts off', () => {
+  const line = (id: string, points: [number, number | null][]) => ({
+    id,
+    label: id,
+    data: points.map(([x, y]) => ({ x, y })),
+  });
+
+  const draw = (series: ReturnType<typeof line>[], range: Record<string, unknown> = {}) => {
+    const { container } = render(LineChart, {
+      label: 'Cut off',
+      series,
+      endLabelsVisible: true,
+      legendPosition: 'none',
+      ...range,
+    });
+    const clip = container.querySelector('clipPath rect');
+    return {
+      container,
+      /** The plot's size; the clip reaches 2px past each side. */
+      width: Number(clip?.getAttribute('width')) - 4,
+      height: Number(clip?.getAttribute('height')) - 4,
+      /** Where each leader line starts: the point its label is anchored to. */
+      anchors: [...container.querySelectorAll('.cinder-chart-end-labels__leader')].map((leader) => {
+        const [x, y] = leader.getAttribute('d')!.slice(1).split('L')[0]!.split(',').map(Number);
+        return { x: x!, y: y! };
+      }),
+      /** The vertices of the drawn line. */
+      vertices: [
+        ...(container.querySelector('.cinder-line-chart__line')?.getAttribute('d') ?? '').matchAll(
+          /[ML](-?[\d.]+),(-?[\d.]+)/g,
+        ),
+      ].map((match) => ({
+        x: Number(match[1]),
+        y: Number(match[2]),
+      })),
+    };
+  };
+
+  type Point = { x: number; y: number };
+  const yAt = (from: Point, to: Point, x: number) =>
+    from.y + ((to.y - from.y) * (x - from.x)) / (to.x - from.x);
+  const xAt = (from: Point, to: Point, y: number) =>
+    from.x + ((to.x - from.x) * (y - from.y)) / (to.y - from.y);
+
+  test('labels a line that crosses the plot with every point outside it', () => {
+    const { container, anchors, vertices, width } = draw(
+      [
+        line('across', [
+          [0, 20],
+          [100, 80],
+        ]),
+      ],
+      { xAxis: { minimum: 25, maximum: 75 } },
+    );
+
+    expect(container.querySelector('.cinder-chart-end-labels__label')?.textContent).toBe('across');
+    expect(anchors[0]!.x).toBeCloseTo(width, 1);
+    expect(anchors[0]!.y).toBeCloseTo(yAt(vertices[0]!, vertices[1]!, width), 1);
+  });
+
+  test('labels a line that runs past the x maximum where it leaves the plot', () => {
+    const { anchors, vertices, width } = draw(
+      [
+        line('past', [
+          [0, 10],
+          [1, 20],
+          [2, 40],
+        ]),
+      ],
+      { xAxis: { maximum: 1.5 } },
+    );
+
+    expect(anchors[0]!.x).toBeCloseTo(width, 1);
+    expect(anchors[0]!.y).toBeCloseTo(yAt(vertices[1]!, vertices[2]!, width), 1);
+  });
+
+  for (const [side, value, range] of [
+    ['top', 90, { maximum: 50 }],
+    ['bottom', 0, { minimum: 30 }],
+  ] as const) {
+    test(`labels a line that leaves through the ${side} at the crossing`, () => {
+      const { anchors, vertices, height } = draw(
+        [
+          line('leaves', [
+            [0, 40],
+            [1, 45],
+            [2, value],
+          ]),
+        ],
+        { yAxis: range },
+      );
+      const edge = side === 'top' ? 0 : height;
+
+      expect(anchors[0]!.y).toBeCloseTo(edge, 1);
+      expect(anchors[0]!.x).toBeCloseTo(xAt(vertices[1]!, vertices[2]!, edge), 1);
+    });
+  }
+
+  test('labels the last point of a line that leaves and comes back', () => {
+    const { anchors, vertices } = draw(
+      [
+        line('returns', [
+          [0, 10],
+          [1, 90],
+          [2, 20],
+        ]),
+      ],
+      { yAxis: { maximum: 50 } },
+    );
+
+    expect(anchors[0]).toEqual(vertices[2]);
+  });
+
+  test('labels the last crossing of a line that leaves, comes back and leaves again', () => {
+    const { anchors, vertices } = draw(
+      [
+        line('again', [
+          [0, 10],
+          [1, 90],
+          [2, 20],
+          [3, 90],
+        ]),
+      ],
+      { yAxis: { maximum: 50 } },
+    );
+
+    expect(anchors[0]!.x).toBeCloseTo(xAt(vertices[2]!, vertices[3]!, 0), 1);
+  });
+
+  test('floats no label at the edge across a gap', () => {
+    const { anchors, vertices } = draw(
+      [
+        line('gap', [
+          [0, 10],
+          [1, 20],
+          [2, null],
+          [3, 40],
+        ]),
+      ],
+      { xAxis: { maximum: 2.5 } },
+    );
+
+    expect(anchors[0]).toEqual(vertices[1]);
+  });
+
+  test('gives no label to a line wholly outside the plot', () => {
+    const { anchors } = draw(
+      [
+        line('outside', [
+          [0, 80],
+          [1, 90],
+        ]),
+      ],
+      { yAxis: { minimum: 0, maximum: 50 } },
+    );
+
+    expect(anchors).toEqual([]);
+  });
+
+  test('labels a single point inside the plot and not one outside it', () => {
+    const { anchors, container } = draw([line('in', [[1, 20]]), line('out', [[1, 80]])], {
+      yAxis: { minimum: 0, maximum: 50 },
+    });
+
+    expect(anchors).toHaveLength(1);
+    expect(container.querySelector('.cinder-chart-end-labels__label')?.textContent).toBe('in');
+  });
+
+  test('moves apart the labels of lines that leave at one place', () => {
+    const points: [number, number][] = [
+      [0, 10],
+      [2, 30],
+    ];
+    const { container } = draw(
+      ['one', 'two', 'three'].map((id) => line(id, points)),
+      { xAxis: { maximum: 1 } },
+    );
+
+    const centres = [...container.querySelectorAll('.cinder-chart-end-labels__label')].map((text) =>
+      Number(text.getAttribute('y')),
+    );
+    expect(centres).toHaveLength(3);
+    expect(centres[1]! - centres[0]!).toBeGreaterThanOrEqual(16);
+    expect(centres[2]! - centres[1]!).toBeGreaterThanOrEqual(16);
+  });
+
+  test('anchors at the final point when no axis range cuts the line', () => {
+    const { container, anchors } = draw([
+      line('whole', [
+        [0, 10],
+        [1, 30],
+        [2, 20],
+      ]),
+    ]);
+
+    const last = [...container.querySelectorAll('.cinder-line-chart__point')].at(-1)!;
+    expect(anchors[0]).toEqual({
+      x: Number(last.getAttribute('cx')),
+      y: Number(last.getAttribute('cy')),
+    });
+  });
+});

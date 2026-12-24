@@ -24,7 +24,11 @@
     createPointFocusRingGeometry,
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
-  import { layoutEndLabels, type EndLabelAnchor } from '../../_internal/chart/chart-end-labels.ts';
+  import {
+    findLineEnd,
+    layoutEndLabels,
+    type EndLabelAnchor,
+  } from '../../_internal/chart/chart-end-labels.ts';
   import { createHorizontalCategoryLabelLayout } from '../../_internal/chart/chart-layout.ts';
   import { seriesDash } from '../../_internal/chart/chart-line-style.ts';
   import ChartAnnotations from '../_internal/chart-annotations.svelte';
@@ -186,17 +190,17 @@
   const endLabels = $derived.by(() => {
     if (!endLabelLayout) return [];
     const anchors: EndLabelAnchor[] = labelledSeries.flatMap((item) => {
-      // Targets ascend in x, so the last one of a series is its line's end on the plot.
-      const last = model.targets.findLast((target) => target.seriesId === item.id);
-      if (!last) return [];
+      // Read from the points the path is drawn from, so a label and its line cannot disagree.
+      const drawn = model.normalizedSeries.find((candidate) => candidate.id === item.id);
+      const end = drawn && findLineEnd(drawn.points, model.geometry);
+      if (!end) return [];
       return [
         {
           seriesId: item.id,
           label: endLabelLayout.labels[series.indexOf(item)] ?? item.label,
           fullLabel: item.label,
-          color: last.color,
-          x: last.x,
-          y: last.y,
+          color: drawn.color,
+          ...end,
         },
       ];
     });
