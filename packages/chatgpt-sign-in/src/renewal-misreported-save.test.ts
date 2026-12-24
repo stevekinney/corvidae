@@ -154,8 +154,9 @@ describe('a renewal whose write landed and reported failure', () => {
     world.faults.writes = ['fails'];
     world.faults.reads = ['fails'];
     expect(await rejection(world.token())).toMatchObject({ code: 'sign_in_again' });
-    expect((await world.saved()).tokens).toBeNull();
-    expect(world.refreshesSent().at(-1)).toBe(held[0]!);
+    const cleared = await world.saved();
+    expect(cleared.tokens).toBeNull();
+    expect(world.refreshesSent().at(-1)).toBe(held[0]);
     expect(new Set(world.refreshesSent()).size).toBe(world.refreshesSent().length);
   });
 
@@ -175,7 +176,8 @@ describe('a renewal whose write landed and reported failure', () => {
       clearedLocally: true,
     });
     expect(world.revocationsSent()).toEqual([live!]);
-    expect((await world.saved()).tokens).toBeNull();
+    const cleared = await world.saved();
+    expect(cleared.tokens).toBeNull();
   });
 
   test('is replaced by a new sign-in without revoking the token it spent', async () => {
@@ -184,7 +186,8 @@ describe('a renewal whose write landed and reported failure', () => {
     world.faults.writes = ['fails', 'fails'];
     await world.token();
     const [live] = world.issuer.liveRefreshTokens();
-    const spent = (await world.saved()).tokens!.refreshToken;
+    const stale = await world.saved();
+    const spent = stale.tokens!.refreshToken;
     await world.signIn.complete(await world.authorize());
     await world.signIn.settleRevocations();
     expect(world.revocationsSent()).toEqual([live!]);
@@ -247,7 +250,8 @@ async function createHeldWorld() {
     });
     return signIn.complete(issuer.authorize(authorizationUrl));
   }
-  state.clientId = (await start()).clientId;
+  const session = await start();
+  state.clientId = session.clientId;
 
   /** Starts a sign-in whose save waits, after it is made when `made`. */
   async function startHeldSignIn(made: boolean) {
@@ -321,9 +325,11 @@ describe('an issuer that keeps the refresh token', () => {
     };
     world.faults.writes = ['fails'];
     const first = await world.token();
-    expect(first.accessToken).not.toBe((await world.saved()).tokens!.accessToken);
+    const before = await world.saved();
+    expect(first.accessToken).not.toBe(before.tokens!.accessToken);
     world.issuer.state.onToken = () => Response.json({}, { status: 503 });
     await rejection(world.token());
-    expect((await world.saved()).tokens!.accessToken).toBe(first.accessToken);
+    const after = await world.saved();
+    expect(after.tokens!.accessToken).toBe(first.accessToken);
   });
 });
