@@ -7,7 +7,9 @@ import { bus, evaluator, tab } from './theme-builder-test-support.ts';
 import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
 import { THEME_RECORD_VERSION } from './theme-draft-record.ts';
 import { domError, memoryThemeStore } from './theme-draft-test-support.ts';
-import { authoredValueOf, buildEdit } from './theme-token-edit.ts';
+import type { JsonValue } from './theme-draft-types.ts';
+import { getNode } from './theme-override-tree.ts';
+import { authoredValueOf, buildEdit, followsFormula } from './theme-token-edit.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 const px = (value: number) => ({ $type: 'dimension', $value: { value, unit: 'px' } });
@@ -232,6 +234,31 @@ describe('committing', () => {
     expect(controller.history!.entries).toHaveLength(1);
     expect(workbench.properties).toEqual([{ name: '--cinder-radius-md', value: '4px' }]);
     expect(workbench.revision).toBe(revision + 1);
+  });
+
+  test('a literal equal to a formula’s fallback stays, because it turns the formula off', async () => {
+    const { controller } = tab(memoryThemeStore());
+    await controller.start();
+    const light = { colorMode: 'light', motion: 'default' } as const;
+    const set = async (path: string, $value: JsonValue) => {
+      const type = path.startsWith('radius') ? 'dimension' : 'color';
+      const outcome = await controller.commit({
+        kind: 'edit',
+        label: path,
+        edit: { kind: 'set-override', scope: 'light', path, node: { $type: type, $value } },
+      });
+      expect(outcome).toMatchObject({ ok: true });
+      return getNode(controller.draft!.envelope.overrides.light, path);
+    };
+    const { envelope } = controller.draft!;
+    expect(followsFormula(envelope, light, 'surface.hover')).toBe(true);
+    const fallback = authoredValueOf(envelope, light, 'surface.hover')!;
+    await set('surface.hover', { colorSpace: 'oklch', components: [0.6, 0.1, 250] });
+    expect(await set('surface.hover', fallback)).toMatchObject({ $value: fallback });
+    // Without a formula, the shipped value is no change.
+    expect(await set('radius.medium', { value: 9, unit: 'px' })).toBeDefined();
+    const shipped = authoredValueOf(envelope, light, 'radius.medium')!;
+    expect(await set('radius.medium', shipped)).toBeUndefined();
   });
 
   test('a value the runtime rejects changes nothing and reports its path', async () => {

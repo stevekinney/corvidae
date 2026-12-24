@@ -26,7 +26,7 @@ import {
 import { contextsReachedBy, type DraftEdit, type ResetScope } from './theme-draft.ts';
 import { getNode } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
-import { trustedThemeSources } from './theme-recipe-trust.ts';
+import { cssRecipeOf, trustedThemeSources } from './theme-recipe-trust.ts';
 
 export type EditScope = 'palette' | 'shared' | 'color-mode' | 'motion-mode';
 
@@ -260,21 +260,43 @@ function collectLayerDocuments(
   return refs.flatMap((ref) => (documents[ref] === undefined ? [] : [documents[ref]]));
 }
 
+/** The node of a token's winning layer in a context: its value, and any formula beside it. */
+function authoredNodeOf(
+  envelope: ThemeEnvelope,
+  context: ThemePreviewContext,
+  path: string,
+): JsonObject | undefined {
+  const sourcePath = sourcePathOf(envelope, path);
+  let winner: JsonObject | undefined;
+  for (const document of layerDocuments(envelope, context)) {
+    const node = getNode(document, sourcePath);
+    if (typeof node === 'object' && node !== null && !Array.isArray(node) && '$value' in node) {
+      winner = node;
+    }
+  }
+  return winner;
+}
+
 /** The `$value` a token's winning layer declares in a context, without following aliases. */
 export function authoredValueOf(
   envelope: ThemeEnvelope,
   context: ThemePreviewContext,
   path: string,
 ): JsonValue | undefined {
-  const sourcePath = sourcePathOf(envelope, path);
-  let value: JsonValue | undefined;
-  for (const document of layerDocuments(envelope, context)) {
-    const node = getNode(document, sourcePath);
-    if (typeof node === 'object' && node !== null && !Array.isArray(node) && '$value' in node) {
-      value = node['$value'];
-    }
-  }
-  return value;
+  return authoredNodeOf(envelope, context, path)?.['$value'];
+}
+
+/**
+ * Whether a CSS formula generates the token in a context. Its `$value` is then only a fallback,
+ * and a literal with the same value is still a change: it is what turns the formula off.
+ */
+export function followsFormula(
+  envelope: ThemeEnvelope,
+  context: ThemePreviewContext,
+  path: string,
+): boolean {
+  const node = authoredNodeOf(envelope, context, path);
+  return node !== undefined && cssRecipeOf(node) !== undefined;
 }
 
 /**

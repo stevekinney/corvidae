@@ -33,7 +33,7 @@ export type RecipeSite = { document: string; path: string; recipe: string };
 const isObject = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const recipeOf = (node: JsonObject): string | undefined => {
+export const cssRecipeOf = (node: JsonObject): string | undefined => {
   const extensions = node['$extensions'];
   const cinder = isObject(extensions) ? extensions[NAMESPACE] : undefined;
   const recipe = isObject(cinder) ? cinder['cssRecipe'] : undefined;
@@ -62,7 +62,7 @@ function shippedRecipes(): Map<string, Set<string>> {
   const index = new Map<string, Set<string>>();
   for (const document of Object.values(CINDER_BASE.documents)) {
     walkTokens(document as JsonObject, [], (path, token) => {
-      const recipe = recipeOf(token);
+      const recipe = cssRecipeOf(token);
       if (recipe === undefined) return;
       const known = index.get(path) ?? new Set<string>();
       known.add(recipe);
@@ -98,7 +98,7 @@ function clean(
 ): JsonObject {
   let next = node;
   if ('$value' in node || '$ref' in node) {
-    const recipe = recipeOf(node);
+    const recipe = cssRecipeOf(node);
     if (recipe !== undefined && !isTrustedRecipe(base, path.join('.'), recipe)) {
       untrusted.push({ document: name, path: path.join('.'), recipe });
       next = strip(node);

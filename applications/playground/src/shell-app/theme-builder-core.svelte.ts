@@ -59,7 +59,7 @@ import { jsonEquals, overriddenPaths, removeNode } from './theme-override-tree.t
 import type { ThemePreviewContext } from './theme-preview-message.ts';
 import { saveIndicator } from './theme-save-status.ts';
 import { shippedSeed } from './theme-shipped-seed.ts';
-import { authoredValueOf } from './theme-token-edit.ts';
+import { authoredValueOf, followsFormula } from './theme-token-edit.ts';
 import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 export type Rejection = { message: string; path: string | null };
@@ -89,7 +89,8 @@ function isWholeTheme(kind: TransactionKind, label: string): boolean {
 
 /**
  * An override that only restates the value the token has without it is no change: it becomes a
- * removal, so the token never reads as changed. An override carrying more than a value stays.
+ * removal, so the token never reads as changed. An override carrying more than a value stays, and
+ * so does one over a formula, whose removal would bring the formula back.
  */
 function withoutRestatedValue(envelope: ThemeEnvelope, edit: DraftEdit): DraftEdit {
   if (edit.kind !== 'set-override') return edit;
@@ -102,9 +103,13 @@ function withoutRestatedValue(envelope: ThemeEnvelope, edit: DraftEdit): DraftEd
     overrides: { ...envelope.overrides, [scope]: removeNode(envelope.overrides[scope], path) },
   };
   const modes = scope === 'shared' ? (['light', 'dark'] as const) : [scope];
-  const restated = modes.every((colorMode) =>
-    jsonEquals(authoredValueOf(without, { colorMode, motion: 'default' }, path), node['$value']),
-  );
+  const restated = modes.every((colorMode) => {
+    const context = { colorMode, motion: 'default' } as const;
+    return (
+      !followsFormula(without, context, path) &&
+      jsonEquals(authoredValueOf(without, context, path), node['$value'])
+    );
+  });
   return restated ? { kind: 'remove-override', scope, path } : edit;
 }
 
