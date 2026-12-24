@@ -1,44 +1,44 @@
 {
   "issue": "COR-3529",
   "branch": "steve/cor-3529-velveteen-public-origin",
-  "checkedAt": "b9fb42552754e34caffea1858497ed397968846b",
+  "checkedAt": "1d872f525710d78ad5c0a38845cb7b72c70951ef",
   "briefVersion": "2755871781f6",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "not-met",
-      "evidence": "Coordinator accepted 2026-12-24: with shared sign-in on, the test signs in over HTTPS and loopback answers 401; Interborough localhost pages keep redirecting to 127.0.0.1; the playground answers only at localhost, 127.0.0.1 and [::1]. Backchannel MCP callers remain."
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/tests/server/security.test.ts and applications/interborough/src/host/applications-by-address.test.ts, exit 0. Coordinator accepted 2026-12-24: with shared sign-in on, loopback answers 401; Interborough localhost pages keep redirecting to 127.0.0.1; the playground answers only at localhost, 127.0.0.1 and [::1]."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "packages/velveteen/tests/server/security.test.ts"
+      "evidence": "packages/velveteen/tests/server/security.test.ts, exit 0"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "security.test.ts matrix of 7056 cells, plus upgrade in tests/workerd/worker.integration.test.ts"
+      "evidence": "security.test.ts matrix of 7056 cells, the upgrade case in tests/workerd/worker.integration.test.ts, tests/development/websocket-forwarding.integration.test.ts and packages/backchannel-mcp/catalog-mount.test.ts, exit 0"
     },
     {
       "id": "AC4",
-      "status": "not-met",
-      "evidence": "Owner decision 2026-12-23: server.test.ts assertions follow AC3. machineFormPaths is removed from Velveteen; Backchannel's MCP group is deferred."
+      "status": "met-on-branch",
+      "evidence": "Owner decision 2026-12-23: AC3 wins, machineFormPaths is removed from Velveteen and Backchannel's MCP group, and server.test.ts assertions follow AC3. A client with no cookie and neither header still reaches the handler."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "security.test.ts, mount start receives publicOrigin and mountPath"
+      "evidence": "security.test.ts, mount start receives publicOrigin and mountPath, exit 0"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "security.test.ts background work tests"
+      "evidence": "security.test.ts background work tests, exit 0"
     },
     {
       "id": "AC7",
-      "status": "not-met",
-      "evidence": "Coordinator accepted 2026-12-24: prerendering uses an HTTPS or loopback origin and its tests changed to match (tests/prerender). velveteen dev remains."
+      "status": "met-on-branch",
+      "evidence": "tests/prerender/contracts.test.ts, exit 0, renders at the configured origin. velveteen dev: tests/development/develop.integration.test.ts asserts localhost and the replaced PUBLIC_ORIGIN, not run locally (browser); a local smoke of velveteen dev with vars, a route and .dev.vars served localhost 200, redirected 127.0.0.1 with 307, accepted a same-origin POST and refused another origin with 403."
     }
   ]
 }
