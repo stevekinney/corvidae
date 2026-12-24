@@ -30,7 +30,7 @@ import { renderMarkdown } from '@lostgradient/markdown';
 const { html } = renderMarkdown('Hello, **world**!');
 ```
 
-HTML rendering sanitizes output by default.
+HTML rendering sanitizes output by default. Raw HTML is removed; the `keepRawHtmlText` option, off by default, shows the words inside it as escaped text.
 
 ## Package entrypoints
 

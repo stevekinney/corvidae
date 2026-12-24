@@ -25,7 +25,6 @@
 
 import type {
   Definition,
-  Html,
   ImageReference,
   LinkReference,
   Nodes as MdastNodes,
@@ -49,6 +48,7 @@ import { analyzeDollarMath } from '../utilities/dollar-math.js';
 import { extractCodeBlocks } from './extract-code-blocks.js';
 import { getHighlighterSync } from './highlighter.js';
 import { wrapNodePlaceholders } from './node-placeholders.js';
+import { removeRawHtml } from './raw-html.js';
 import { rehypeShikiSync } from './rehype-shiki-sync.js';
 import {
   ensureMathPipeline,
@@ -120,36 +120,6 @@ function cloneResult(result: RenderResult): RenderResult {
     codeBlocks: [...result.codeBlocks],
     hadUnsafeContent: result.hadUnsafeContent,
   };
-}
-
-/**
- * Remove raw HTML nodes from mdast.
- *
- * Raw HTML in markdown (e.g., `<script>alert(1)</script>`) is represented
- * as `html` type nodes. We remove these entirely to prevent injection.
- *
- * Uses a Set for O(1) lookup when filtering children arrays.
- *
- * @returns Whether any HTML nodes were removed
- */
-function removeRawHtmlNodes(root: MdastRoot): boolean {
-  // Collect nodes to remove using Set for O(1) lookup (can't remove during visit)
-  const nodesToRemove = new Set<MdastNodes>();
-
-  visit(root, 'html', (node: Html) => {
-    nodesToRemove.add(node);
-  });
-
-  // Remove collected nodes by filtering children
-  if (nodesToRemove.size > 0) {
-    visit(root, (node) => {
-      if ('children' in node && Array.isArray(node.children)) {
-        node.children = node.children.filter((child) => !nodesToRemove.has(child));
-      }
-    });
-  }
-
-  return nodesToRemove.size > 0;
 }
 
 /**
@@ -238,8 +208,8 @@ function renderFromMdast(
   mdast: MdastRoot,
   rehypeKatex: RehypeKatexPlugin | null,
 ): RenderResult {
-  // Remove raw HTML nodes
-  const hadHtmlNodes = removeRawHtmlNodes(mdast);
+  // Remove raw HTML nodes, or leave their words as text
+  const hadHtmlNodes = removeRawHtml(mdast, options.keepRawHtmlText ?? false);
 
   // Replace remote images with their alt text before any URL is emitted
   if (options.suppressRemoteImages) {
@@ -316,7 +286,7 @@ function renderFromMdast(
  *
  * Pipeline:
  * 1. Parse markdown to mdast using CommonMark + GFM (no math)
- * 2. Remove raw HTML nodes (injection prevention)
+ * 2. Remove raw HTML nodes, or keep their text (injection prevention)
  * 3. Sanitize URLs in link/image nodes
  * 4. Extract code block metadata
  * 5. Convert mdast to hast via remark-rehype

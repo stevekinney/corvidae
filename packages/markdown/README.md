@@ -60,6 +60,29 @@ console.log(preview.html); // <p>Chart</p>
 
 The synchronous renderer omits math processing. Use `renderMarkdownWithMath` on the server or `renderMarkdownAsync` when rendering may use a browser worker. Both asynchronous paths load math support on demand; the consuming application supplies [KaTeX styles](https://katex.org/docs/browser.html) when displaying that output.
 
+### Raw HTML
+
+Raw HTML is never rendered. By default it is removed, so `<div>Buy milk</div>` renders nothing. `keepRawHtmlText` is off by default; turn it on to show the words inside as escaped text. It works the same in `renderMarkdown`, `renderMarkdownWithMath` and `renderMarkdownAsync`, and together with `suppressRemoteImages`. `hadUnsafeContent` is still `true`, and `rawMarkdown` is still the unchanged source.
+
+```typescript
+import { renderMarkdown } from '@lostgradient/markdown';
+
+console.log(renderMarkdown('<div>Buy milk</div>', { keepRawHtmlText: true }).html); // <p>Buy milk</p>
+```
+
+| Raw HTML | With `keepRawHtmlText` |
+| --- | --- |
+| A block of HTML | Its words, as a paragraph. Markdown inside the block is not processed. |
+| Tags around words in a sentence | Unchanged from the default: the words are already Markdown text. |
+| The edge of a block element, or `<br>` | A line break, so words do not run together. |
+| Attributes, including `alt`, `title` and `href` | Dropped. |
+| Comments, doctypes, CDATA sections and processing instructions | Dropped, with their content. |
+| The content of `<script>` and `<style>` in a block of HTML | Dropped. In a sentence, what sits between the two tags is Markdown text, shown escaped as it is by default. |
+| Character references such as `&amp;` and `&lt;` | Decoded once, then escaped again, so decoded markup shows as characters. |
+| An element that is never closed | Its words. |
+| A tag or comment that never reaches its `>` | Shown as written, so nothing after it is lost. |
+| A tag or content split across lines | Read as one; line breaks in the content are kept, and runs of space around them are not, inside `<pre>` as well. |
+
 ## Browser workers and highlighting
 
 `renderMarkdownAsync` creates a shared worker lazily. Without a browser worker—or after a worker failure—it falls back to the math-capable main-thread path. Its asynchronous return type does not guarantee that rendering happens off the main thread.
