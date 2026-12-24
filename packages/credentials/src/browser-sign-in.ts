@@ -15,13 +15,21 @@ type Session = { subjectId: string; workspaceId: string; expires: number; consen
 /** Why a verified sign-in produced no session: no account for the identity, or no membership. */
 export type SignInRefusal = 'account' | 'membership';
 
+/** Options of {@link createBrowserSignIn}. */
 export type BrowserSignInOptions = {
+  /** The public HTTPS or loopback origin. */
   publicOrigin: string;
+  /** Shared storage with atomic conditional batches. */
   storage: Storage;
+  /** The workspace sign-ins join. */
   workspaceId: string;
+  /** The session cookie's name. */
   cookieName: string;
+  /** The identity provider, discovered or given. */
   provider: Promise<client.Configuration> | (() => Promise<client.Configuration>) | GithubProvider;
+  /** The application's account for a verified identity, or `null` to refuse it. */
   resolveAccount: (identity: Identity) => Promise<string | null>;
+  /** The account's current membership, or `null` when it has none. */
   resolveMembership: (identity: {
     subjectId: string;
     workspaceId: string;
@@ -65,6 +73,7 @@ const githubUserAgent = 'lostgradient-credentials';
 
 /** A GitHub OAuth app registration, created by `github()`. */
 export type GithubProvider = {
+  /** The registration, under a key only `github()` can write. */
   readonly [githubBrand]: {
     clientId: string;
     clientSecret: string;
@@ -194,7 +203,7 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
       workspaceId: session.workspaceId,
     });
     if (!membership || membership.workspaceId !== session.workspaceId) return null;
-    return { session, membership, credential, key, raw };
+    return { session, membership, credential };
   }
 
   async function currentSession(request: Request) {
@@ -398,8 +407,6 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
       } = {},
     ) => {
       const tenantFor = identityOptions.tenantFor;
-      if (!options.storage.capabilities().conditionalBatchDeadline)
-        throw new TypeError('Browser consent requires transaction deadline support');
       if (!store.usesStorage(options.storage))
         throw new TypeError('Browser and OAuth must use the same atomic storage namespace');
       return {
@@ -416,11 +423,7 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
               ? await tenantFor(resolved.session.subjectId)
               : resolved.session.workspaceId,
             binding: resolved.session.consentBinding,
-            sessionCondition: {
-              key: resolved.key,
-              expectedValue: resolved.raw,
-              deadline: resolved.session.expires,
-            },
+            stillSignedIn: async () => (await resolveSession(request)) !== null,
           };
         },
         signIn: startSignIn,

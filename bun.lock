@@ -5549,6 +5549,7 @@
         "openid-client": "catalog:",
       },
       "devDependencies": {
+        "@cloudflare/workers-types": "catalog:",
         "@lostgradient/mcp": "workspace:*",
         "@lostgradient/storage-bun-sqlite": "workspace:*",
         "@lostgradient/storage-d1": "workspace:*",
@@ -5557,6 +5558,7 @@
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/velveteen": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
+        "@playwright/test": "catalog:",
         "@types/bun": "catalog:",
         "armorer": "workspace:*",
         "oxlint": "catalog:",
@@ -5956,7 +5958,7 @@
         "@lostgradient/storage": "workspace:*",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261210.1",
+        "@cloudflare/workers-types": "catalog:",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -6569,6 +6571,7 @@
     "@anthropic-ai/sdk": "^0.122.0",
     "@arethetypeswrong/cli": "^0.18.5",
     "@axe-core/playwright": "^4.10.0",
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@codemirror/autocomplete": "6.20.3",
     "@codemirror/commands": "6.11.1",
     "@codemirror/lang-json": "6.0.2",

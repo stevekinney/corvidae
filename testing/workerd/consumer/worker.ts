@@ -59,7 +59,12 @@ function createIssuer(environment: Environment) {
     scopeDescriptions: { read: 'Read access' },
     store: new OAuthStore(new D1Storage(environment.DB)),
     identity: {
-      session: async () => ({ subject: 'person', tenant: 'workspace', binding: 'session' }),
+      session: async () => ({
+        subject: 'person',
+        tenant: 'workspace',
+        binding: 'session',
+        stillSignedIn: async () => true,
+      }),
       signIn: async () => new Response(null, { status: 401 }),
       principalForGrant: async () => ({ delegableScopes: ['read'] }),
     },
