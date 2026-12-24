@@ -31,6 +31,8 @@ To sign in again to a saved account, pass `clientId` to `begin`. To sign out, ca
 
 The package stores nothing itself. The host supplies a `CredentialStore` whose `read` returns a value with a revision and whose `write` takes the revision it expects (`undefined` for a key that must not exist) and answers `{ ok: false, reason: 'conflict' }` when the key has moved. A conflicting write loses; the package then re-reads and adopts the stored record. A write that fails for any other reason should throw: the package keeps the renewed record in memory, returns the renewed token, and saves it again on the next call without a second token request. Every failure of a store call reaches the caller as a `ChatgptSignInError` with code `store_failed`, retryable, carrying the original as `cause`.
 
+Sharing a store has one limit: two processes that renew the same sign-in at the same moment can sign each other out. One sends a refresh token the other has used and not yet saved, the issuer refuses it, and the tokens are cleared. A host whose processes share a store should let only one of them renew at a time.
+
 A started sign-in lives in the store too, so `begin` and `complete` may run in different processes or Worker isolates: `savePending(state, value, expiresAt)` keeps the attempt, and `takePending(state)` returns it and deletes it in one atomic step, which makes a state single-use. The pending value holds the PKCE verifier; protect it like a credential.
 
 There are two kinds of record:
