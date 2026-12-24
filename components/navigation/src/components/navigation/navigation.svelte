@@ -43,6 +43,7 @@
 
   const COLLAPSIBLE_MAX_WIDTH_REM = 47.99;
   const FALLBACK_ROOT_FONT_SIZE_PX = 16;
+  const HAIRLINE_PX = 1;
   const regionId = $props.id();
 
   let {
@@ -150,8 +151,10 @@
     panel: () => itemsRegionElement,
     placement: () => 'bottom-start' as Placement,
     offset: () => 0,
-    // No inset from the screen's edges, so the panel keeps the bar's own edges as the stylesheet does.
-    shiftPadding: () => 0,
+    // No inset at the screen's sides, so the panel keeps the bar's own edges as the stylesheet
+    // does. Below it stays `--cinder-space-2`, half a root `em`, less the hairline the stylesheet
+    // lifts the panel by.
+    shiftPadding: () => ({ bottom: getRootFontSizePx() / 2 - HAIRLINE_PX }),
     widthMode: () => 'match-anchor',
     size: () => true,
     sizeMaxBlockSize: () => 'min(28rem, calc(100vh - var(--cinder-space-4)))',
@@ -264,15 +267,17 @@
     });
   });
 
-  function getCollapsibleMaxWidthPx(): number {
-    if (typeof window === 'undefined') {
-      return COLLAPSIBLE_MAX_WIDTH_REM * FALLBACK_ROOT_FONT_SIZE_PX;
-    }
+  function getRootFontSizePx(): number {
+    if (typeof window === 'undefined') return FALLBACK_ROOT_FONT_SIZE_PX;
 
     const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const baseFontSize =
-      Number.isFinite(rootFontSize) && rootFontSize > 0 ? rootFontSize : FALLBACK_ROOT_FONT_SIZE_PX;
-    return COLLAPSIBLE_MAX_WIDTH_REM * baseFontSize;
+    return Number.isFinite(rootFontSize) && rootFontSize > 0
+      ? rootFontSize
+      : FALLBACK_ROOT_FONT_SIZE_PX;
+  }
+
+  function getCollapsibleMaxWidthPx(): number {
+    return COLLAPSIBLE_MAX_WIDTH_REM * getRootFontSizePx();
   }
 
   let adoptedEarlyOpen = false;
