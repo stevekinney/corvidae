@@ -41,19 +41,23 @@ const AMBIENT = {
   OLLAMA_HOST: 'https://ambient.example',
   OLLAMA_API_KEY: 'ambient',
 };
-const previous = new Map<string, string | undefined>();
+/** Sets each variable, `undefined` removing it, and returns what puts them all back. */
+function setEnvironment(values: Record<string, string | undefined>): () => void {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
+  const apply = (next: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(next)) {
+      if (value === undefined) delete Bun.env[name];
+      else Bun.env[name] = value;
+    }
+  };
+  apply(values);
+  return () => apply(saved);
+}
+let restoreEnvironment: () => void;
 beforeEach(() => {
-  for (const [name, value] of Object.entries(AMBIENT)) {
-    previous.set(name, Bun.env[name]);
-    Bun.env[name] = value;
-  }
+  restoreEnvironment = setEnvironment(AMBIENT);
 });
-afterEach(() => {
-  for (const [name, value] of previous) {
-    if (value === undefined) delete Bun.env[name];
-    else Bun.env[name] = value;
-  }
-});
+afterEach(() => restoreEnvironment());
 
 interface Seen {
   method: string;
@@ -212,6 +216,7 @@ describe('the configured server', () => {
     ['a missing model', 'mistral', 'model-not-installed', 1],
     ['a forwarded model', 'forwarded', 'remote-model-refused', 1],
     ['a cloud model', 'gpt-oss:120b-cloud', 'remote-model-refused', 0],
+    ['a cloud model named in capitals', 'gpt-oss:120b-CLOUD', 'remote-model-refused', 0],
   ])('refuses %s without a pull or a prompt', async (_name, model, reason, requests) => {
     const host = createExampleConnectionHost(LOCAL);
     const error = await refusal(bind(host).generate({ model })(context()));

@@ -57,7 +57,7 @@ export interface OllamaConnection<Connection extends ModelConnectionDescriptor> 
 }
 
 /** A model Ollama's cloud runs, by its name: `name:cloud` or `name:size-cloud`. */
-const isCloudName = (name: string) => name.endsWith(':cloud') || name.endsWith('-cloud');
+const isCloudName = (name: string) => /[:-]cloud$/i.test(name);
 
 const fieldOf = (value: unknown, name: string): unknown =>
   typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined;
