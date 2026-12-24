@@ -15,6 +15,7 @@
   import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
+  import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
   import { parseTimeString, serializeTimeParts } from '../../_internal/time-parts.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { TimeFieldProps } from './time-field.types.ts';
@@ -62,6 +63,24 @@
   });
 
   const resetTarget = untrack(() => canonicalTimeValue(value));
+  const generatedId = $props.id();
+  let hasMounted = $state(false);
+  $effect(() => {
+    hasMounted = true;
+  });
+
+  // A time or a time zone chosen in the server's HTML, before this hydrated, stays chosen.
+  const served = serverField(generatedId);
+  const servedZone = served?.querySelector('select');
+  const servedTime = served?.querySelector<HTMLInputElement>('input[type="time"]');
+  if (servedZone && isEdited(servedZone)) {
+    timezone = servedZone.value;
+    // Reset still returns to the zone the page was rendered with.
+    skipTimezoneBaselineUpdate = true;
+  }
+  if (servedTime && isEdited(servedTime)) {
+    value = untrack(() => canonicalTimeValue(servedTime.value));
+  }
 
   $effect(() => {
     if (!timezones || timezones.length === 0) {
@@ -96,7 +115,6 @@
     value = nextValue;
   });
 
-  const generatedId = $props.id();
   const field = $derived(
     resolveFieldControl({
       id: formField?.controlId ?? id,
@@ -216,13 +234,16 @@
 </script>
 
 {#snippet controls()}
-  <div class="cinder-time-field__controls">
+  <div class="cinder-time-field__controls" data-cinder-field={generatedId}>
+    <!-- In the server's HTML the controls a person uses carry the names. After mount each name
+         moves to the hidden input beside it, which holds the canonical value. -->
     <Input
       id={inputId}
       class="cinder-time-field__input"
       type="time"
       step={inputStep}
-      value={inputValue}
+      name={hasMounted ? undefined : name}
+      value={hasMounted ? inputValue : submittedValue}
       disabled={resolvedDisabled}
       {readonly}
       required={resolvedRequired}
@@ -236,7 +257,12 @@
     />
 
     {#if name}
-      <input type="hidden" {name} value={submittedValue} disabled={resolvedDisabled} />
+      <input
+        type="hidden"
+        name={hasMounted ? name : undefined}
+        value={submittedValue}
+        disabled={resolvedDisabled}
+      />
     {/if}
 
     {#if timezones && timezones.length > 0}
@@ -249,6 +275,7 @@
             aria-label={timezoneAriaLabel}
             aria-labelledby={timezoneAriaLabelledBy}
             aria-describedby={describedBy}
+            name={hasMounted || readonly ? undefined : resolvedTimezoneName}
             value={timezone}
             disabled={resolvedDisabled || readonly}
             onchange={handleTimezoneChange}
@@ -263,9 +290,11 @@
     {/if}
 
     {#if resolvedTimezoneName}
+      <!-- A select has no read-only state, so a read-only zone is submitted from here. So is a
+           zone with no choices to show. -->
       <input
         type="hidden"
-        name={resolvedTimezoneName}
+        name={hasMounted || readonly || !timezones?.length ? resolvedTimezoneName : undefined}
         value={timezone}
         disabled={resolvedDisabled}
       />

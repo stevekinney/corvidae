@@ -11,6 +11,7 @@
 
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
+  import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
   import { parseLocaleNumber } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
@@ -56,6 +57,7 @@
     ...rest
   }: NumberInputProps = $props();
 
+  const fieldKey = $props.id();
   const context = getFormFieldContext();
   const localeContext = getLocaleContext();
 
@@ -66,6 +68,9 @@
 
   $effect(() => {
     hasMounted = true;
+    untrack(() => {
+      if (malformedError) inputElement?.setCustomValidity('Please enter a valid number.');
+    });
   });
   // Two-part internal-invalid surface: malformed (parse failure) and
   // required-empty (no value when the field demands one). Both drive
@@ -100,6 +105,37 @@
 
   const resolvedRequired = $derived(required ?? context?.required ?? false);
   const resolvedDisabled = $derived(disabled ?? context?.disabled ?? false);
+
+  // Text typed into the server's HTML before this hydrated stays, and becomes the value. A named
+  // field showed the plain number there, so it is read as one, whatever the locale or format. Nobody
+  // committed anything, so `onValueChange` is not called.
+  const served = serverField(fieldKey)?.querySelector<HTMLInputElement>(
+    'input.cinder-number-input__input',
+  );
+  if (served && isEdited(served)) {
+    const text = served.value;
+    const number = text.trim() === '' ? null : untrack(() => readServedNumber(text.trim()));
+    const focused = document.activeElement === served;
+    value = number ?? null;
+    if (focused) {
+      isFocused = true;
+      editorBuffer = typeof number === 'number' ? untrack(() => buildEditDisplay(number)) : text;
+    } else if (number === undefined) {
+      editorBuffer = text;
+      malformedError = true;
+    }
+  }
+
+  /** `undefined` when the text is not a number. */
+  function readServedNumber(text: string): number | undefined {
+    if (name) {
+      const plain = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text);
+      return plain && Number.isFinite(Number(text)) ? Number(text) : undefined;
+    }
+    const result = parseLocaleNumber(text, resolvedLocale, format);
+    if (result.status !== 'valid') return undefined;
+    return format?.style === 'percent' ? roundToPrecision(result.value / 100, 12) : result.value;
+  }
 
   // Three commit sources — that's the smallest set that captures the actually-
   // distinct behaviors:
@@ -196,7 +232,10 @@
         ? editorBuffer
         : value === null || value === undefined
           ? ''
-          : formatNumber(value, resolvedLocale, format),
+          : // A named field's server HTML submits this text itself, so it holds the plain number.
+            name && !hasMounted
+            ? String(value)
+            : formatNumber(value, resolvedLocale, format),
   );
 
   // Parent always wins: when `value` changes from outside while focused,
@@ -212,7 +251,11 @@
   $effect(() => {
     const signature = parentValueSignature;
     if (signature === lastSeenParentSignature) return;
+    // With no value before or after, only the locale or format changed: nothing to redraw, and text
+    // still being typed stays.
+    const stillEmpty = lastSeenParentSignature.startsWith('|') && signature.startsWith('|');
     lastSeenParentSignature = signature;
+    if (stillEmpty) return;
     if (isInternalValueChange) {
       isInternalValueChange = false;
       return;
@@ -494,6 +537,7 @@
 <!-- The placeholder's words are on the wrapper as well, where CSS can read them: a parent that
      sizes the number to its content (DurationField) measures the slot's floor from them. -->
 <div
+  data-cinder-field={fieldKey}
   class={classNames('cinder-input-field cinder-number-input-field', className)}
   data-cinder-full-width
   data-cinder-placeholder-text={rest.placeholder ? rest.placeholder : undefined}
@@ -511,6 +555,7 @@
     groupClassName="cinder-number-input"
     {...quietBorder === undefined ? {} : { quietBorder }}
     {...rest}
+    name={hasMounted ? undefined : name}
     type="text"
     role="spinbutton"
     inputmode="decimal"
@@ -531,7 +576,7 @@
   {#if showHiddenInput}
     <input
       type="hidden"
-      {name}
+      name={hasMounted ? name : undefined}
       value={value === null || value === undefined ? '' : String(value)}
     />
   {/if}

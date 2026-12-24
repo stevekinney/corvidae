@@ -153,6 +153,11 @@
     background: color-mix(in oklab, var(--_cinder-rating-color) 28%, transparent);
   }
 
+  /* The stars are filled by script. Until it runs, the pick the person made is tinted instead. */
+  .cinder-rating[data-cinder-unhydrated] .cinder-rating__option:checked:not(:default) {
+    background: color-mix(in oklab, var(--_cinder-rating-color) 28%, transparent);
+  }
+
   .cinder-rating__option:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);

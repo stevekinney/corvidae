@@ -36,7 +36,7 @@ const { default: SliderHeaderValueRangeFixture } =
   await import('@lostgradient/cinder/test/fixtures/slider-header-value-range-fixture.svelte');
 
 function getThumbs(container: Element): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>('[role="slider"]'));
+  return Array.from(container.querySelectorAll<HTMLElement>('input[type="range"]'));
 }
 
 function textForLabelledBy(container: Element, labelledBy: string): string {
@@ -58,16 +58,16 @@ describe('Slider (single)', () => {
     expect(getThumbs(container)[0]?.getAttribute('aria-valuetext')).toBe('42 ms');
   });
 
-  test('renders one role=slider with min/max/now and accessible name', () => {
+  test('renders one range input with min, max, value and accessible name', () => {
     const { container } = render(Slider, {
       props: { label: 'Volume', value: 30 },
     });
     const thumbs = getThumbs(container);
     expect(thumbs).toHaveLength(1);
     const thumb = thumbs[0]!;
-    expect(thumb.getAttribute('aria-valuemin')).toBe('0');
-    expect(thumb.getAttribute('aria-valuemax')).toBe('100');
-    expect(thumb.getAttribute('aria-valuenow')).toBe('30');
+    expect(thumb.getAttribute('min')).toBe('0');
+    expect(thumb.getAttribute('max')).toBe('100');
+    expect((thumb as HTMLInputElement).value).toBe('30');
     expect(thumb.getAttribute('aria-label')).toBe('Volume');
   });
 
@@ -78,7 +78,7 @@ describe('Slider (single)', () => {
     const thumb = getThumbs(container)[0]!;
     thumb.focus();
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('25');
+    expect((thumb as HTMLInputElement).value).toBe('25');
   });
 
   test('ArrowLeft decrements by step', async () => {
@@ -87,7 +87,7 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('15');
+    expect((thumb as HTMLInputElement).value).toBe('15');
   });
 
   test('ArrowRight decrements and ArrowLeft increments under dir=rtl', async () => {
@@ -97,9 +97,9 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('15');
+    expect((thumb as HTMLInputElement).value).toBe('15');
     await fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('20');
+    expect((thumb as HTMLInputElement).value).toBe('20');
   });
 
   test('local direction overrides locale provider direction', async () => {
@@ -109,7 +109,7 @@ describe('Slider (single)', () => {
 
     expect(root?.getAttribute('dir')).toBe('ltr');
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('25');
+    expect((thumb as HTMLInputElement).value).toBe('25');
   });
 
   test('reacts to ancestor direction changes after mount', async () => {
@@ -131,7 +131,7 @@ describe('Slider (single)', () => {
     expect(root?.getAttribute('dir')).toBeNull();
 
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('15');
+    expect((thumb as HTMLInputElement).value).toBe('15');
   });
 
   test('reacts to ancestor style direction changes after mount', async () => {
@@ -154,7 +154,7 @@ describe('Slider (single)', () => {
     expect(root?.getAttribute('dir')).toBeNull();
 
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('15');
+    expect((thumb as HTMLInputElement).value).toBe('15');
   });
 
   test('omits document-only direction from the slider root after mount', () => {
@@ -192,9 +192,9 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'ArrowUp' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('52');
+    expect((thumb as HTMLInputElement).value).toBe('52');
     await fireEvent.keyDown(thumb, { key: 'ArrowDown' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('50');
+    expect((thumb as HTMLInputElement).value).toBe('50');
   });
 
   test('Page Up / Page Down jump by pageStep (default 10× step)', async () => {
@@ -203,9 +203,9 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'PageUp' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('60');
+    expect((thumb as HTMLInputElement).value).toBe('60');
     await fireEvent.keyDown(thumb, { key: 'PageDown' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('50');
+    expect((thumb as HTMLInputElement).value).toBe('50');
   });
 
   test('Page Up / Page Down honors custom pageStep', async () => {
@@ -214,7 +214,7 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'PageUp' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('75');
+    expect((thumb as HTMLInputElement).value).toBe('75');
   });
 
   test('Home and End clamp to min and max', async () => {
@@ -223,9 +223,9 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'Home' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('0');
+    expect((thumb as HTMLInputElement).value).toBe('0');
     await fireEvent.keyDown(thumb, { key: 'End' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('100');
+    expect((thumb as HTMLInputElement).value).toBe('100');
   });
 
   test('value clamps to [min, max] when arrow key would overshoot', async () => {
@@ -234,7 +234,7 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('100');
+    expect((thumb as HTMLInputElement).value).toBe('100');
   });
 
   test('aria-valuetext uses valueText formatter when provided', () => {
@@ -269,14 +269,14 @@ describe('Slider (single)', () => {
     const { container } = render(Slider, {
       props: { label: 'Volume', value: 70 },
     });
-    expect(getThumbs(container)[0]!.getAttribute('aria-valuenow')).toBe('70');
+    expect(getThumbs(container)[0]).toHaveProperty('value', '70');
   });
 
   test('initial value is clamped to the configured bounds', () => {
     const { container } = render(Slider, {
       props: { label: 'Volume', value: 200, min: 0, max: 100 },
     });
-    expect(getThumbs(container)[0]!.getAttribute('aria-valuenow')).toBe('100');
+    expect(getThumbs(container)[0]).toHaveProperty('value', '100');
   });
 
   test('bindable value: keyboard mutates local value even when no onValueChange echoes it back', async () => {
@@ -285,7 +285,7 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('35');
+    expect((thumb as HTMLInputElement).value).toBe('35');
   });
 
   test('disabled slider does not move with keyboard', async () => {
@@ -294,9 +294,8 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('30');
-    expect(thumb.getAttribute('aria-disabled')).toBe('true');
-    expect(thumb.getAttribute('tabindex')).toBe('-1');
+    expect((thumb as HTMLInputElement).value).toBe('30');
+    expect((thumb as HTMLInputElement).disabled).toBe(true);
   });
 
   test('disabled state preserves text contrast and mutes only the track, without opacity', () => {
@@ -317,7 +316,7 @@ describe('Slider (single)', () => {
     );
     // The thumb takes the disabled pair too: it kept its white fill, accent ring and shadow.
     expect(styles).toMatch(
-      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__thumb\s*\{[^}]*background:\s*var\(--cinder-control-background-disabled\);[^}]*border-color:\s*var\(--cinder-control-border-disabled\);[^}]*box-shadow:\s*none;/,
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__thumb::-webkit-slider-thumb\s*\{[^}]*background:\s*var\(--cinder-control-background-disabled\);[^}]*border-color:\s*var\(--cinder-control-border-disabled\);[^}]*box-shadow:\s*none;/,
     );
     expect(styles).not.toMatch(/\.cinder-slider__track\s*\{[^}]*opacity:/);
     expect(styles).not.toMatch(/\.cinder-slider\[data-cinder-disabled\]\s*\{[^}]*opacity:/);
@@ -352,7 +351,7 @@ describe('Slider (single)', () => {
       'utf8',
     );
     expect(styles).toMatch(
-      /\.cinder-slider__thumb:focus-visible\s*\{[^}]*outline:\s*var\(--cinder-ring-width\) solid transparent;[^}]*box-shadow:\s*var\(--_cinder-focus-ring-filled-shadow\)/,
+      /\.cinder-slider__thumb:focus-visible::-webkit-slider-thumb\s*\{[^}]*outline:\s*var\(--cinder-ring-width\) solid transparent;[^}]*box-shadow:\s*var\(--_cinder-focus-ring-filled-shadow\)/,
     );
   });
 
@@ -366,29 +365,18 @@ describe('Slider (single)', () => {
     );
     expect(styles).toMatch(/\.cinder-slider__value\s*\{[^}]*margin-inline-start:\s*auto;/);
     expect(styles).toMatch(
-      /\.cinder-slider__thumb::before\s*\{[^}]*inset:\s*calc\(-1 \* var\(--cinder-space-1-5\)\);/,
+      /\.cinder-slider__halo\s*\{[^}]*width:\s*calc\(var\(--_cinder-slider-thumb-size\) \+ 2 \* var\(--cinder-space-1-5\)\);/,
     );
   });
 
-  test('renders a hidden input with name for form submission', () => {
+  test('the thumb itself submits under name', () => {
     const { container } = render(Slider, {
       props: { label: 'Volume', value: 42, name: 'volume' },
     });
-    const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"]');
-    expect(hidden).not.toBeNull();
-    expect(hidden?.name).toBe('volume');
-    expect(hidden?.value).toBe('42');
-  });
-
-  test('hidden input reflects the current value after keyboard movement', async () => {
-    const { container } = render(Slider, {
-      props: { label: 'Volume', value: 20, name: 'volume', step: 5 },
-    });
-    const thumb = getThumbs(container)[0]!;
-    await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('25');
-    const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"]');
-    expect(hidden?.value).toBe('25');
+    const thumb = getThumbs(container)[0] as HTMLInputElement;
+    expect(container.querySelector('input[type="hidden"]')).toBeNull();
+    expect(thumb.name).toBe('volume');
+    expect(thumb.value).toBe('42');
   });
 
   test('canceled form reset leaves the current slider value unchanged', async () => {
@@ -401,18 +389,16 @@ describe('Slider (single)', () => {
     const thumb = getThumbs(container)[0]!;
 
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    const valueBeforeReset = thumb.getAttribute('aria-valuenow');
+    const valueBeforeReset = (thumb as HTMLInputElement).value;
     expect(valueBeforeReset).not.toBeNull();
-    if (valueBeforeReset === null) throw new Error('Slider thumb should expose aria-valuenow');
+    if (valueBeforeReset === null) throw new Error('Slider thumb should expose a value');
     expect(valueBeforeReset).not.toBe('20');
 
     form.addEventListener('reset', (event) => event.preventDefault());
     await fireEvent.reset(form);
     await tick();
 
-    expect(thumb.getAttribute('aria-valuenow')).toBe(valueBeforeReset);
-    const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"]');
-    expect(hidden?.value).toBe(valueBeforeReset);
+    expect((thumb as HTMLInputElement).value).toBe(valueBeforeReset);
   });
 
   test('disabled slider still resets with its form', async () => {
@@ -425,13 +411,11 @@ describe('Slider (single)', () => {
     const thumb = getThumbs(container)[0]!;
 
     await rerender({ label: 'Volume', value: 25, name: 'volume', step: 5, disabled: true });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('25');
+    expect((thumb as HTMLInputElement).value).toBe('25');
     await fireEvent.reset(form);
     await tick();
 
-    expect(thumb.getAttribute('aria-valuenow')).toBe('20');
-    const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"]');
-    expect(hidden?.value).toBe('20');
+    expect((thumb as HTMLInputElement).value).toBe('20');
   });
 
   test('PageDown clamps to min when it would overshoot', async () => {
@@ -440,7 +424,7 @@ describe('Slider (single)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'PageDown' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('0');
+    expect((thumb as HTMLInputElement).value).toBe('0');
   });
 
   test('aria-valuetext updates when value changes via keyboard', async () => {
@@ -483,8 +467,8 @@ describe('Slider (range)', () => {
     expect(thumbs).toHaveLength(2);
     expect(thumbs[0]!.getAttribute('aria-label')).toBe('Price — minimum value');
     expect(thumbs[1]!.getAttribute('aria-label')).toBe('Price — maximum value');
-    expect(thumbs[0]!.getAttribute('aria-valuenow')).toBe('20');
-    expect(thumbs[1]!.getAttribute('aria-valuenow')).toBe('80');
+    expect((thumbs[0]! as HTMLInputElement).value).toBe('20');
+    expect((thumbs[1]! as HTMLInputElement).value).toBe('80');
   });
 
   test('low thumb cannot move past high thumb', async () => {
@@ -501,8 +485,8 @@ describe('Slider (range)', () => {
     await fireEvent.keyDown(low!, { key: 'ArrowRight' });
     await fireEvent.keyDown(low!, { key: 'ArrowRight' });
     await fireEvent.keyDown(low!, { key: 'ArrowRight' });
-    expect(low!.getAttribute('aria-valuenow')).toBe('30');
-    expect(high!.getAttribute('aria-valuenow')).toBe('30');
+    expect((low! as HTMLInputElement).value).toBe('30');
+    expect((high! as HTMLInputElement).value).toBe('30');
   });
 
   test('high thumb cannot move below low thumb', async () => {
@@ -518,8 +502,8 @@ describe('Slider (range)', () => {
     await fireEvent.keyDown(high!, { key: 'ArrowLeft' });
     await fireEvent.keyDown(high!, { key: 'ArrowLeft' });
     await fireEvent.keyDown(high!, { key: 'ArrowLeft' });
-    expect(high!.getAttribute('aria-valuenow')).toBe('50');
-    expect(low!.getAttribute('aria-valuenow')).toBe('50');
+    expect((high! as HTMLInputElement).value).toBe('50');
+    expect((low! as HTMLInputElement).value).toBe('50');
   });
 
   test('aria-valuemax on the low thumb is the high value, and vice versa', () => {
@@ -546,11 +530,11 @@ describe('Slider (range)', () => {
       },
     });
     const [low, high] = getThumbs(container);
-    expect(low!.getAttribute('aria-valuenow')).toBe('0');
-    expect(high!.getAttribute('aria-valuenow')).toBe('100');
+    expect((low! as HTMLInputElement).value).toBe('0');
+    expect((high! as HTMLInputElement).value).toBe('100');
   });
 
-  test('renders two hidden inputs in range mode', () => {
+  test('each range thumb submits under its own name', () => {
     const { container } = render(Slider, {
       props: {
         label: 'Price',
@@ -559,7 +543,7 @@ describe('Slider (range)', () => {
         name: 'price',
       },
     });
-    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="hidden"]');
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[name]');
     expect(inputs).toHaveLength(2);
     expect(inputs[0]!.name).toBe('price.min');
     expect(inputs[0]!.value).toBe('10');
@@ -660,11 +644,11 @@ describe('Slider (ticks)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('25');
+    expect((thumb as HTMLInputElement).value).toBe('25');
     await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('50');
+    expect((thumb as HTMLInputElement).value).toBe('50');
     await fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('25');
+    expect((thumb as HTMLInputElement).value).toBe('25');
   });
 
   test('End reaches max even when step does not evenly divide the range', async () => {
@@ -676,9 +660,9 @@ describe('Slider (ticks)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'End' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('100');
+    expect((thumb as HTMLInputElement).value).toBe('100');
     await fireEvent.keyDown(thumb, { key: 'Home' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('0');
+    expect((thumb as HTMLInputElement).value).toBe('0');
   });
 
   test('PageUp/PageDown move across ticks when tick spacing exceeds pageStep', async () => {
@@ -695,9 +679,9 @@ describe('Slider (ticks)', () => {
     });
     const thumb = getThumbs(container)[0]!;
     await fireEvent.keyDown(thumb, { key: 'PageUp' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('25');
+    expect((thumb as HTMLInputElement).value).toBe('25');
     await fireEvent.keyDown(thumb, { key: 'PageDown' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('0');
+    expect((thumb as HTMLInputElement).value).toBe('0');
   });
 
   test('PageUp jumps multiple ticks when pageStep spans several', async () => {
@@ -714,7 +698,7 @@ describe('Slider (ticks)', () => {
     await fireEvent.keyDown(thumb, { key: 'PageUp' });
     // pageStep=30, ticks every 10 → should land at 30 (the last tick that
     // doesn't overshoot current+30).
-    expect(thumb.getAttribute('aria-valuenow')).toBe('30');
+    expect((thumb as HTMLInputElement).value).toBe('30');
   });
 
   test('pointer drag snaps to the nearest tick when ticks is an array', async () => {
@@ -728,7 +712,7 @@ describe('Slider (ticks)', () => {
     const thumb = getThumbs(container)[0]!;
     // Home/End ignores ticks (clamps to min/max), then snap brings to closest tick.
     await fireEvent.keyDown(thumb, { key: 'End' });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('100');
+    expect((thumb as HTMLInputElement).value).toBe('100');
   });
 
   test('tick marks have aria-hidden ancestor and are decorative', () => {
@@ -783,7 +767,7 @@ describe('Slider (pointer)', () => {
     mockTrackRect(track, 200);
     await fireEvent.pointerDown(track, { clientX: 100 });
     const thumb = getThumbs(container)[0]!;
-    expect(thumb.getAttribute('aria-valuenow')).toBe('50');
+    expect((thumb as HTMLInputElement).value).toBe('50');
   });
 
   test('pointermove on document updates the value while dragging', async () => {
@@ -796,7 +780,7 @@ describe('Slider (pointer)', () => {
 
     await fireEvent.pointerDown(thumb, { clientX: 0 });
     await fireEvent(document, new PointerEvent('pointermove', { clientX: 150, bubbles: true }));
-    expect(thumb.getAttribute('aria-valuenow')).toBe('75');
+    expect((thumb as HTMLInputElement).value).toBe('75');
     await fireEvent(document, new PointerEvent('pointerup', { bubbles: true }));
   });
 
@@ -814,7 +798,7 @@ describe('Slider (pointer)', () => {
     // The slider value should remain wherever the last drag commit left it
     // (here, the thumb pointerdown did not move it since it landed at the
     // existing 50 position with clientX=100 / 200px = 50%).
-    expect(thumb.getAttribute('aria-valuenow')).toBe('50');
+    expect((thumb as HTMLInputElement).value).toBe('50');
   });
 
   test('pointercancel ends the drag like pointerup', async () => {
@@ -826,7 +810,7 @@ describe('Slider (pointer)', () => {
     await fireEvent(document, new PointerEvent('pointercancel', { bubbles: true }));
     // No throw and subsequent pointermove no longer updates.
     await fireEvent(document, new PointerEvent('pointermove', { clientX: 999, bubbles: true }));
-    expect(thumb.getAttribute('aria-valuenow')).toBe('30');
+    expect((thumb as HTMLInputElement).value).toBe('30');
   });
 
   test('track click focuses the activated thumb so keyboard refinement works', async () => {
@@ -879,8 +863,8 @@ describe('Slider (pointer)', () => {
     await fireEvent.pointerDown(track, { clientX: 20 });
     await fireEvent(document, new PointerEvent('pointerup', { bubbles: true }));
     const [low, high] = getThumbs(container);
-    expect(low!.getAttribute('aria-valuenow')).toBe('10');
-    expect(high!.getAttribute('aria-valuenow')).toBe('80');
+    expect((low! as HTMLInputElement).value).toBe('10');
+    expect((high! as HTMLInputElement).value).toBe('80');
   });
 
   test('track click maps the visual max edge to the maximum under dir=rtl', async () => {
@@ -895,7 +879,7 @@ describe('Slider (pointer)', () => {
     await fireEvent.pointerDown(track, { clientX: 0 });
 
     const thumb = getThumbs(container)[0]!;
-    expect(thumb.getAttribute('aria-valuenow')).toBe('100');
+    expect((thumb as HTMLInputElement).value).toBe('100');
   });
 
   test('pointer drag decreases while moving right under dir=rtl', async () => {
@@ -911,7 +895,7 @@ describe('Slider (pointer)', () => {
     await fireEvent.pointerDown(thumb, { clientX: 0 });
     await fireEvent(document, new PointerEvent('pointermove', { clientX: 150, bubbles: true }));
 
-    expect(thumb.getAttribute('aria-valuenow')).toBe('25');
+    expect((thumb as HTMLInputElement).value).toBe('25');
     await fireEvent(document, new PointerEvent('pointerup', { bubbles: true }));
   });
 
@@ -928,7 +912,7 @@ describe('Slider (pointer)', () => {
     // clientX=10 sits at the very start of that interval — the pre-fix
     // formula (clientX / trackWidth) would report 10/200 = 5%, i.e. value 5.
     await fireEvent.pointerDown(track, { clientX: 10 });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('0');
+    expect((thumb as HTMLInputElement).value).toBe('0');
   });
 
   test('COR-291: a click inside the reserved endpoint margin still clamps to max, not a fraction of track width', async () => {
@@ -943,7 +927,7 @@ describe('Slider (pointer)', () => {
     // clientX=190 sits at the end of the travel interval — the pre-fix
     // formula would report 190/200 = 95%, i.e. value 95.
     await fireEvent.pointerDown(track, { clientX: 190 });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('100');
+    expect((thumb as HTMLInputElement).value).toBe('100');
   });
 
   test('COR-291: the physical track edges still reach min and max beyond the reserved margin', async () => {
@@ -956,11 +940,11 @@ describe('Slider (pointer)', () => {
     mockThumbRect(thumb, 20);
 
     await fireEvent.pointerDown(track, { clientX: 0 });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('0');
+    expect((thumb as HTMLInputElement).value).toBe('0');
 
     await fireEvent(document, new PointerEvent('pointerup', { bubbles: true }));
     await fireEvent.pointerDown(track, { clientX: 200 });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('100');
+    expect((thumb as HTMLInputElement).value).toBe('100');
   });
 
   test('COR-291: a mid-travel click maps against the inset interval, not the raw track width', async () => {
@@ -976,7 +960,7 @@ describe('Slider (pointer)', () => {
     // value 50. The pre-fix formula (100/200) would agree here, so this
     // pins the general (non-edge) mapping stays correct under the fix too.
     await fireEvent.pointerDown(track, { clientX: 100 });
-    expect(thumb.getAttribute('aria-valuenow')).toBe('50');
+    expect((thumb as HTMLInputElement).value).toBe('50');
   });
 
   test('document listeners are cleaned up on unmount during drag', async () => {

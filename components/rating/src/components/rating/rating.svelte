@@ -4,6 +4,8 @@
 
 <script lang="ts">
   import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
+  import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
+  import { untrack } from 'svelte';
   import type { RatingProps } from './rating.types.ts';
 
   import {
@@ -64,6 +66,31 @@
     const stepped = Math.round(raw / stepSize) * stepSize;
     const rounded = Number(stepped.toFixed(2));
     return Math.max(0, Math.min(normalizedCount, rounded));
+  }
+
+  // A star picked in the server's HTML, before this hydrated, stays picked.
+  const fieldKey = $props.id();
+  const served = serverField(fieldKey)?.querySelector<HTMLInputElement>(
+    'input[type="radio"]:checked',
+  );
+  if (served && isEdited(served)) value = untrack(() => snapToOption(Number(served.value)));
+
+  let hasMounted = $state(false);
+  $effect(() => {
+    hasMounted = true;
+  });
+
+  // Radios group by name. A rating with no `name` still needs one, and `form` pointing at no form
+  // keeps it out of every submission.
+  const groupName = $derived(name ?? `${fieldKey}-rating`);
+  const groupForm = $derived(name ? undefined : `${fieldKey}-no-form`);
+  let groupElement: HTMLDivElement | undefined = $state();
+
+  /** Puts the radios back on the value, after a click that did not become it. */
+  function syncRadios(): void {
+    for (const radio of groupElement?.querySelectorAll<HTMLInputElement>('input') ?? []) {
+      radio.checked = Number(radio.value) === resolvedValue;
+    }
   }
 
   const resolvedValue = $derived(snapToOption(value ?? 0));
@@ -178,6 +205,7 @@
   function handleClick(option: number): void {
     if (resolvedDisabled || readonly) return;
     commit(option);
+    syncRadios();
   }
 
   function handleKeyDown(event: KeyboardEvent, option: number): void {
@@ -260,10 +288,6 @@
     return diff * 100;
   }
 
-  function isOptionChecked(option: number): boolean {
-    return resolvedValue === option;
-  }
-
   function tabIndexFor(option: number): 0 | -1 {
     if (resolvedDisabled) return -1;
     const focusTarget = activeFocusTarget();
@@ -274,6 +298,7 @@
 <div
   class={classNames('cinder-rating-field', readonly && 'cinder-rating-field--readonly', className)}
   data-cinder-disabled={resolvedDisabled || undefined}
+  data-cinder-field={fieldKey}
 >
   {#if label}
     <span
@@ -317,6 +342,8 @@
       aria-invalid={resolvedAriaInvalid}
       aria-required={resolvedRequired || undefined}
       aria-disabled={resolvedDisabled || undefined}
+      data-cinder-unhydrated={hasMounted ? undefined : ''}
+      bind:this={groupElement}
       onpointerleave={handlePointerLeave}
     >
       {#each Array.from({ length: normalizedCount }, (_, i) => i + 1) as slot (slot)}
@@ -330,34 +357,34 @@
 
       <div class="cinder-rating__hit-area">
         {#each valueOptions as option (option)}
-          <button
+          <!-- Before mount the browser's own radio group handles the keyboard and the tab stop. -->
+          <input
             id={optionId(option)}
             class="cinder-rating__option"
-            type="button"
-            role="radio"
-            aria-checked={isOptionChecked(option)}
+            type="radio"
+            name={groupName}
+            form={groupForm}
+            value={option}
+            checked={resolvedValue === option}
+            defaultChecked={resolvedValue === option}
+            required={resolvedRequired}
             aria-label={describeOption(option)}
-            tabindex={tabIndexFor(option)}
+            tabindex={hasMounted ? tabIndexFor(option) : undefined}
             disabled={resolvedDisabled || undefined}
             data-cinder-rating-option={option}
             onclick={() => handleClick(option)}
             onkeydown={(event) => handleKeyDown(event, option)}
             onpointerenter={() => handlePointerEnter(option)}
             onblur={handlePointerLeave}
-          ></button>
+          />
         {/each}
       </div>
     </div>
   {/if}
 
-  {#if name}
-    <input
-      type="hidden"
-      {name}
-      value={resolvedValue}
-      required={resolvedRequired}
-      disabled={resolvedDisabled}
-    />
+  <!-- A read-only rating draws no radios, so its value is submitted from here. -->
+  {#if readonly && name && resolvedValue > 0}
+    <input type="hidden" {name} value={resolvedValue} disabled={resolvedDisabled} />
   {/if}
 
   {#if description}

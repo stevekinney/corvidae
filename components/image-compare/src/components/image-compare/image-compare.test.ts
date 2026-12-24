@@ -147,7 +147,7 @@ describe('ImageCompare', () => {
         mode: 'wipe',
         position,
       });
-      const sliders = [...container.querySelectorAll<HTMLElement>('[role="slider"]')];
+      const sliders = [...container.querySelectorAll<HTMLElement>('input[type="range"]')];
       expect(sliders).toHaveLength(1);
       const slider = sliders[0]!;
       expect(slider.getAttribute('aria-label')).toBe('Wipe position');
@@ -164,7 +164,7 @@ describe('ImageCompare', () => {
 
   test('changing the slider writes the bound position; the handle is pointer-only', async () => {
     const { container, getByTestId } = render(BoundFixture, { initial: 0.5 });
-    const slider = required(container, '[role="slider"]');
+    const slider = required(container, 'input[type="range"]');
     await fireEvent.keyDown(slider, { key: 'ArrowRight' });
     expect(getByTestId('bound-position').textContent).toBe('0.51');
     await fireEvent.keyDown(slider, { key: 'Home' });
@@ -220,7 +220,7 @@ describe('ImageCompare', () => {
     ];
     expect(edgeLabels.map((label) => label.textContent?.trim())).toEqual(['Round 2', 'Round 3']);
     for (const label of edgeLabels) expect(label.getAttribute('aria-hidden')).toBe('true');
-    const slider = required(container, '[role="slider"]');
+    const slider = required(container, 'input[type="range"]');
     expect(slider.getAttribute('aria-label')).toBe('Wipe position');
     const control = required(container, '.cinder-image-compare__control');
     expect(precedes(byOwnText(control, 'Round 2')[0]!, slider)).toBe(true);
@@ -231,7 +231,7 @@ describe('ImageCompare', () => {
     const { container } = render(ImageCompare, { before, after, mode: 'wipe', position: 4 });
     const layer = required(container, '[data-cinder-image-compare-layer="before"]');
     expect(inlineStyle(layer, 'clip-path')).toBe('inset(0 0% 0 0)');
-    expect(required(container, '[role="slider"]').getAttribute('aria-valuetext')).toBe(
+    expect(required(container, 'input[type="range"]').getAttribute('aria-valuetext')).toBe(
       'All Round 2',
     );
   });
