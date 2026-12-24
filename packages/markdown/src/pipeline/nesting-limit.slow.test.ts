@@ -12,7 +12,8 @@ const UNITS: readonly string[] = [
 /**
  * Inputs whose work already grows with the square of their length without the
  * limit: `micromark` walks the text once for each pair of emphasis or
- * strikethrough marks. The limit only has to make them no worse.
+ * strikethrough marks. Their work is compared with that of the unlimited parse,
+ * which shows only that the limit makes it no worse: nothing here bounds it.
  */
 const QUADRATIC_WITHOUT_THE_LIMIT: ReadonlySet<string> = new Set([
   ...['*', '_', '~'].flatMap((mark) =>

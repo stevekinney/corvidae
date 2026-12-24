@@ -127,9 +127,10 @@ function boundedContainer(construct: Construct): Construct {
 }
 
 /**
- * Every `[` and `![` of each text that may not have met a `]` yet, in order,
- * and those of them that can still make a link or image. One that has met its
- * `]` is dropped when it is next at the end.
+ * Every `[` and `![` of each text still waiting for its `]`, in order, and
+ * those of them that can still make a link or image. Only the latest can meet a
+ * `]`, and one that has is dropped before the next is added, so no other entry
+ * is ever a closed one.
  */
 const unmatchedLabels = new WeakMap<TokenizeContext, Token[]>();
 const usableLabels = new WeakMap<TokenizeContext, Token[]>();
@@ -181,6 +182,9 @@ function countedLabelStart(construct: Construct): Construct {
       const opener = events[0]?.[1];
       if (opener !== undefined) {
         for (const labels of [usableLabels, unmatchedLabels]) {
+          // Drop those that have met their `]` before this one covers them, so
+          // that closed openers side by side are never counted.
+          latestLabel(labels, context);
           const waiting = labels.get(context);
           if (waiting === undefined) labels.set(context, [opener]);
           else waiting.push(opener);
