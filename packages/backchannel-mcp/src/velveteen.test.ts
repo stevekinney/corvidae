@@ -538,7 +538,7 @@ test.each<[string, (authority: ReturnType<typeof prebuilt>) => Authorization]>([
   });
   const service = catalogWith({ authorization: authorizationOf(authority) }).start('/app');
   service.close();
-  const member = { subject: 'subject', tenant: 'tenant' };
+  const member = { subject: 'subject', tenant: 'tenant', stillSignedIn: async () => true };
   expect(await service.lookupDeviceCode?.('BCDF-GHJK', member)).toBeNull();
   expect(await service.approveDeviceCode?.('BCDF-GHJK', member)).toBe('approved');
   expect(await service.denyDeviceCode?.('BCDF-GHJK', member)).toBe('denied');

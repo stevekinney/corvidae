@@ -235,21 +235,25 @@ describe('the list of agents', () => {
     expect(rows('researcher')?.textContent).not.toContain('anthropic/sonnet');
     expect(container.querySelector('[class*="avatar"]')).toBeNull();
 
-    // Line one: the human name, the identifier once, and when the agent was last used.
+    // Line one: the human name, which says its own identifier, and when the agent was last used. One
+    // never used says so in the date's place, so no count stands alone under an empty line.
     expect(rows('assistant')?.querySelector('.ib-agent-name')?.textContent).toBe('Assistant');
-    expect(part('assistant', 'agent-identifier')?.textContent).toBe('assistant');
+    expect(part('assistant', 'agent-identifier')).toBeNull();
     expect(rows('internal')?.querySelector('.ib-agent-name')?.textContent).toBe('Internal');
-    expect(part('internal', 'agent-identifier')?.textContent).toBe('internal');
+    expect(part('internal', 'agent-identifier')).toBeNull();
     expect(part('assistant', 'agent-last-chat')?.textContent).toMatch(WHEN);
     expect(part('researcher', 'agent-last-chat')?.textContent).toMatch(WHEN);
-    expect(part('internal', 'agent-last-chat')?.textContent).toBe('No activity yet');
+    expect(part('internal', 'agent-last-chat')).toBeNull();
+    expect(container.textContent).not.toContain('No activity yet');
 
-    // Line two: the description, then the count, with "Built in" after it for the host's own agents.
+    // Line two: the description, then the count.
     expect(part('assistant', 'agent-description')?.textContent).toBe('Answers every message.');
     expect(part('researcher', 'agent-chat-count')?.textContent).toBe('1 chat');
     expect(part('internal', 'agent-chat-count')?.textContent).toBe('No chats yet');
-    expect(part('assistant', 'agent-built-in')?.textContent).toBe('Built in');
-    expect(part('researcher', 'agent-built-in')).toBeNull();
+    const inTimePlace = (agent: string) =>
+      part(agent, 'agent-chat-count')?.closest('.cinder-stacked-list-item__time') != null;
+    expect(inTimePlace('internal')).toBe(true);
+    expect(inTimePlace('researcher')).toBe(false);
 
     // An agent with a chat that waits on the person says so in the status column, in words.
     expect(part('assistant', 'agent-needs-you')?.textContent).toContain('Waiting on you');
@@ -341,9 +345,10 @@ describe('the list of agents', () => {
     expect(container.querySelector('[data-testid="agents-unavailable"]')).toBeNull();
   });
 
-  test('puts the identifier once beside the name, and an agent with no other name reads its identifier in words', async () => {
+  test('puts the identifier beside a name only when it says something the name does not, and keeps no slot for Edit where nothing can be edited', async () => {
+    const renamed = { ...INTERNAL, name: 'refund-desk', displayName: 'Orders helper' };
     restore = bureau({
-      'bureau.agents.list': () => ({ agents: [AGENT, INTERNAL] }),
+      'bureau.agents.list': () => ({ agents: [AGENT, INTERNAL, renamed] }),
       'bureau.contexts.list': () => ({ contexts: [], nextOffset: null }),
     }).restore;
     landAt('/agents');
@@ -351,11 +356,10 @@ describe('the list of agents', () => {
     const { container, findByRole } = mount(AgentList);
 
     await findByRole('link', { name: /^Assistant/ });
-    for (const name of ['assistant', 'internal']) {
-      const row = container.querySelector(`[data-agent="${name}"]`);
-      expect(row?.querySelectorAll('.ib-agent-id')).toHaveLength(1);
-      expect(row?.querySelector('.ib-agent-id')?.textContent).toBe(name);
-    }
+    const identifiers = [...container.querySelectorAll('.ib-agent-id')];
+    expect(identifiers.map((element) => element.textContent)).toEqual(['refund-desk']);
+    expect(container.querySelector('.ib-agent-row__no-edit')).toBeNull();
+    expect(container.querySelector('[data-edit-slot]')).toBeNull();
   });
 
   test('counts the agents in segments, narrows them by a search, and offers Clear filters when none matches', async () => {
@@ -692,12 +696,13 @@ describe('one agent’s page', () => {
   });
 
   test.each([
-    { displayName: 'tool-runner', label: 'Tool runner' },
-    { displayName: undefined, label: 'Tool runner' },
-    { displayName: 'Order tools', label: 'Order tools' },
+    { displayName: 'tool-runner', label: 'Tool runner', identifier: undefined },
+    { displayName: undefined, label: 'Tool runner', identifier: undefined },
+    // Its identifier stands beside a name that does not say it, and never in the heading.
+    { displayName: 'Order tools', label: 'Order tools', identifier: 'tool-runner' },
   ])(
     'names a built-in agent with catalog display name $displayName',
-    async ({ displayName, label }) => {
+    async ({ displayName, label, identifier }) => {
       serve({ ...AGENT, name: 'tool-runner', displayName });
       const path = '/agents/tool-runner';
       landAt(path);
@@ -706,7 +711,7 @@ describe('one agent’s page', () => {
       const header = await findByTestId('agent-header');
       expect(header.querySelector('h1')?.textContent?.trim()).toBe(label);
       expect(header.querySelector('[data-testid="agent-identifier"]')?.textContent).toBe(
-        'tool-runner',
+        identifier,
       );
       expect(breadcrumbTrail(path)).toEqual([{ label: 'Agents', href: '/agents' }, { label }]);
     },

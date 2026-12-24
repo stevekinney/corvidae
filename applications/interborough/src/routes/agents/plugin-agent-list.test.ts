@@ -161,8 +161,10 @@ describe('the agents a disabled plugin holds back', () => {
       const held = row(container, id);
       expect(held?.getAttribute('data-state')).toBe('unavailable');
       expect(held?.querySelector('.ib-agent-name')?.textContent).toBe(title);
-      expect(held?.querySelector('[data-testid="agent-identifier"]')?.textContent).toBe(id);
-      expect(held?.textContent).toContain('Unavailable');
+      expect(held?.querySelector('[data-testid="agent-identifier"]')).toBeNull();
+      // The group's heading says it once, so no row says it again.
+      expect(held?.textContent).not.toContain('Unavailable');
+      expect(held?.querySelector('[data-cinder-status]')).toBeNull();
       expect(held?.querySelector('[data-testid="agent-description"]')?.textContent).toBe(
         description,
       );
@@ -172,7 +174,6 @@ describe('the agents a disabled plugin holds back', () => {
       // Its address is not an agent the Bureau lists, so the row opens nothing.
       expect(held?.querySelector('a[href]')).toBeNull();
       expect(held?.querySelector('[data-testid="agent-new-chat"]')).toBeNull();
-      expect(held?.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
     }
     // The agents that can run stay in the first card, and the held-back ones are not among them.
     const available = container.querySelector('[data-testid="agents-available"]');
@@ -556,8 +557,15 @@ describe('the agents list on a phone', () => {
     expect(assistant?.querySelector('[data-testid="agent-needs-you"]')?.textContent).toContain(
       'Waiting on you',
     );
-    // An agent never chatted with says what it does, not that it has no chats.
-    expect(container.textContent).not.toContain('No chats yet');
+    // Every agent that can run has the same parts: its count, "No chats yet" when it has none, and
+    // what it does.
+    const available = container.querySelectorAll('[data-testid="agents-available"] [data-agent]');
+    expect(available.length).toBeGreaterThan(1);
+    for (const entry of available) {
+      expect(entry.querySelector('[data-testid="agent-chat-count"]')?.textContent).toMatch(/chat/);
+      expect(entry.querySelectorAll('[data-testid="agent-description"]')).toHaveLength(1);
+    }
+    expect(container.textContent).toContain('No chats yet');
     // The group says once why it is held back and has the one way on; a row says what its agent does.
     const group = container.querySelector('[data-testid="agents-unavailable"]');
     expect(group?.querySelector('h2')?.textContent).toMatch(/Unavailable/);

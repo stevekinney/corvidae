@@ -105,8 +105,8 @@ export const CHECKS_COPY = {
     'run.tripwire': 'Tripwire',
     'session.tainted': 'Session',
   } satisfies Record<CheckKind, string>,
-  /** "score 0.82": a scorer's score, to two decimals. */
-  score: (formatted: string): string => `score ${formatted}`,
+  /** "Score 0.82": a scorer's score, to two decimals. */
+  score: (formatted: string): string => `Score ${formatted}`,
   /** "version 3": the part of a check's id after its last "@". */
   version: (version: string): string => `version ${version}`,
   /** A check's choice in the Check chip: its words, then its version. */

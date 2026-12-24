@@ -49,7 +49,6 @@
   } from '~/src/lib/bureau-settings.ts';
   import { getHostSession } from '~/src/lib/host-session.ts';
   import { getPlugins } from '~/src/lib/host-plugins.ts';
-  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import {
@@ -381,7 +380,6 @@
   <SettingRow
     {id}
     label={settingLabel(name)}
-    {...phoneViewport.current ? {} : { identifier: name }}
     {description}
     {stacked}
     {...cause !== undefined || (embedding !== undefined && embedding.embedders.length === 1)

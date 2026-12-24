@@ -1,8 +1,10 @@
+import type { CardHeadingLevel } from '@lostgradient/card/components/card/card.types.ts';
 import type {
   DataAttributes,
   PadUnion,
   WithoutDataAttributes,
 } from '@lostgradient/foundation/_internal/union-props.ts';
+import type { FormAction } from '@lostgradient/foundation/utilities/form-action.ts';
 import type { Snippet } from 'svelte';
 import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
 
@@ -23,11 +25,9 @@ type PricingCardDiscriminant =
   | {
       href?: undefined;
       /**
-       * Called when the CTA is activated. Required when `href` is not set — the
-       * button is the only way to activate the CTA. Optional when `href` is set,
-       * but not mutually exclusive with it — pass both to navigate and also run
-       * a side effect such as analytics tracking (mirrors the cinder Button
-       * anchor branch).
+       * Called when the CTA is activated. Required when neither `href` nor `formAction` is set,
+       * since the button then does nothing else. Optional beside either of them, where it runs as
+       * well as the navigation or the form's submission, for example for analytics.
        */
       onPlanSelect: () => void;
       target?: never;
@@ -41,17 +41,31 @@ type PricingCardDiscriminant =
        */
       href: string;
       /**
-       * Called when the CTA is activated. Required when `href` is not set — the
-       * button is the only way to activate the CTA. Optional when `href` is set,
-       * but not mutually exclusive with it — pass both to navigate and also run
-       * a side effect such as analytics tracking (mirrors the cinder Button
-       * anchor branch).
+       * Called when the CTA is activated. Required when neither `href` nor `formAction` is set,
+       * since the button then does nothing else. Optional beside either of them, where it runs as
+       * well as the navigation or the form's submission, for example for analytics.
        */
       onPlanSelect?: () => void;
       /** `target` for the CTA anchor. */
       target?: HTMLAnchorAttributes['target'];
       /** `rel` for the CTA anchor. */
       rel?: HTMLAnchorAttributes['rel'];
+    }
+  | {
+      href?: undefined;
+      /**
+       * When set, the CTA is a submit button in a form that posts `fields` to `action`, so it works
+       * before the page hydrates. Not allowed with `href`.
+       */
+      formAction: FormAction;
+      /**
+       * Called when the CTA is activated. Required when neither `href` nor `formAction` is set,
+       * since the button then does nothing else. Optional beside either of them, where it runs as
+       * well as the navigation or the form's submission, for example for analytics.
+       */
+      onPlanSelect?: () => void;
+      target?: never;
+      rel?: never;
     };
 
 /** Props for the PricingCard component. */
@@ -71,6 +85,11 @@ export type PricingCardProps = SharedHtmlAttributes &
     /** One line under the plan name that says who the plan is for. */
     description?: string;
     /**
+     * The level of the plan name's heading.
+     * @default 3
+     */
+    headingLevel?: CardHeadingLevel;
+    /**
      * Marks the tier the page recommends: an accent border and ring, a primary call to action,
      * and a badge in the header. It is independent of `selected`, which marks the visitor's
      * current plan.
@@ -86,6 +105,16 @@ export type PricingCardProps = SharedHtmlAttributes &
     features: string[];
     /** Label for the call-to-action button. */
     callToActionLabel: string;
+    /**
+     * The text of the flag a `selected` card shows in its header.
+     * @default "Selected"
+     */
+    selectedLabel?: string;
+    /**
+     * Announced while a `formAction` form is being sent.
+     * @default "Submitting…"
+     */
+    loadingStatus?: string;
     /**
      * Optional footnote or caveat displayed beneath the features list.
      * Use for legal disclaimers, billing notes, or conditional terms.
@@ -117,6 +146,11 @@ export interface PricingCardSchemaProps {
   /** One line under the plan name that says who the plan is for. */
   description?: string;
   /**
+   * The level of the plan name's heading.
+   * @default 3
+   */
+  headingLevel?: CardHeadingLevel;
+  /**
    * Marks the tier the page recommends: an accent border and ring, a primary call to action, and
    * a badge in the header. Independent of `selected`, which marks the visitor's current plan.
    * @default false
@@ -141,6 +175,21 @@ export interface PricingCardSchemaProps {
   target?: HTMLAnchorAttributes['target'];
   /** `rel` for the CTA anchor. Only applied when `href` is set. */
   rel?: HTMLAnchorAttributes['rel'];
+  /**
+   * When set, the CTA is a submit button in a form that posts `fields` to `action`. Not allowed
+   * with `href`.
+   */
+  formAction?: FormAction;
+  /**
+   * The text of the flag a `selected` card shows in its header.
+   * @default "Selected"
+   */
+  selectedLabel?: string;
+  /**
+   * Announced while a `formAction` form is being sent.
+   * @default "Submitting…"
+   */
+  loadingStatus?: string;
   /** Optional footnote or caveat beneath the features list; the runtime API also accepts a template-only snippet (e.g. a terms link). */
   caveat?: string | undefined;
   /**

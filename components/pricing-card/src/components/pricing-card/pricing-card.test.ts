@@ -346,6 +346,27 @@ describe('PricingCard CSS contract', () => {
     );
   });
 
+  test.each([
+    ['$9/mo', '/mo', true],
+    ['$9 / month', ' / month', false],
+    ['29 € / par mois', ' / par mois', false],
+  ])('styles the period of %s and keeps the text as written', (price, unit, separate) => {
+    const { container } = render(PricingCard, { props: { ...BASE_PROPS, price } });
+    const period = container.querySelector('.cinder-pricing-card__period');
+    expect(period?.textContent).toBe(unit);
+    expect(container.querySelector('.cinder-pricing-card__price')?.textContent).toBe(price);
+    // A margin sets the period off only where the price's own text has no space there.
+    expect(period?.hasAttribute('data-cinder-separate')).toBe(separate);
+  });
+
+  test('a period given apart from the price is set off from it', () => {
+    const { container } = render(PricingCard, {
+      props: { ...BASE_PROPS, price: '$15', period: '/month' },
+    });
+    const period = container.querySelector('.cinder-pricing-card__period');
+    expect(period?.hasAttribute('data-cinder-separate')).toBe(true);
+  });
+
   test('featured shows the default badge, marks the root and makes the CTA primary', () => {
     const { container } = render(PricingCard, { props: { ...BASE_PROPS, featured: true } });
     const root = container.querySelector('.cinder-pricing-card');
@@ -392,21 +413,26 @@ describe('PricingCard CSS contract', () => {
     const { container } = render(PricingCard, {
       props: { ...BASE_PROPS, featured: true, selected: true },
     });
-    expect(container.querySelector('.cinder-badge')).not.toBeNull();
-    expect(container.querySelector('.cinder-pricing-card__selected-flag')).not.toBeNull();
+    const badges = [...container.querySelectorAll('.cinder-badge')];
+    expect(badges.map((badge) => badge.textContent?.trim())).toEqual(['Most popular', 'Selected']);
   });
 });
 
 describe('PricingCard stylesheet contract', () => {
   const css = Bun.file(new URL('./pricing-card.css', import.meta.url)).text();
 
-  test('the feature marker is centred on the first line by the line height, not the baseline', async () => {
+  test('the check mark is centred on the first line by the line height, at the shared size', async () => {
     const text = await css;
-    expect(text).toContain(
-      'margin-block-start: calc((1lh - var(--_cinder-pricing-card-dot-size)) / 2)',
+    expect(text).toMatch(
+      /__mark :where\(svg\) \{[^}]*inline-size: var\(--cinder-space-5\);[^}]*margin-block-start: calc\(\(1lh - var\(--cinder-space-5\)\) \/ 2\);/,
     );
-    expect(text).toContain('--_cinder-pricing-card-dot-size: 0.5rem;');
     expect(text).not.toContain('align-items: baseline');
+  });
+
+  test('the name is drawn at the size of a Card title', async () => {
+    expect(await css).toMatch(
+      /\.cinder-pricing-card__name \{[^}]*font-size: var\(--cinder-text-base\);/,
+    );
   });
 
   test('cards in a Grid share header, body and footer rows so prices align across the row', async () => {
@@ -423,5 +449,115 @@ describe('PricingCard stylesheet contract', () => {
     expect(cardRule).not.toBe('');
     expect(cardRule).not.toContain('container-type');
     expect(text).toMatch(/\.cinder-pricing-card__header \{[^}]*container-type: inline-size;/);
+  });
+});
+
+describe('PricingCard structure', () => {
+  test('draws a hidden check mark beside each feature', () => {
+    const { container } = render(PricingCard, { props: BASE_PROPS });
+    const features = [...container.querySelectorAll('.cinder-pricing-card__feature')];
+    expect(features.length).toBeGreaterThan(0);
+    for (const feature of features) {
+      expect(feature.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+    }
+  });
+
+  test.each([
+    [undefined, 'H3'],
+    [2, 'H2'],
+    [6, 'H6'],
+    [9, 'H3'],
+  ])('draws the name as a heading for headingLevel %p', (headingLevel, tag) => {
+    const { container } = render(PricingCard, {
+      props: { ...BASE_PROPS, headingLevel: headingLevel as never },
+    });
+    expect(container.querySelector('.cinder-pricing-card__name')?.tagName).toBe(tag);
+  });
+});
+
+describe('PricingCard with a formAction', () => {
+  const props = {
+    name: 'Pro',
+    price: '$9/mo',
+    features: ['Unlimited projects'],
+    callToActionLabel: 'Choose Pro',
+    formAction: { action: '/checkout', fields: { plan: 'pro', period: 'month' } },
+  };
+
+  const submit = (form: HTMLFormElement) => {
+    const event = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  test('draws a form that posts its fields, with a submit button', () => {
+    const { container } = render(PricingCard, { props });
+    const form = container.querySelector('form')!;
+    expect(form.getAttribute('method')).toBe('post');
+    expect(form.getAttribute('action')).toBe('/checkout');
+    expect(
+      [...form.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((input) => [
+        input.name,
+        input.value,
+      ]),
+    ).toEqual([
+      ['plan', 'pro'],
+      ['period', 'month'],
+    ]);
+    expect(form.querySelector('button')?.getAttribute('type')).toBe('submit');
+    expect(container.querySelector('a')).toBeNull();
+  });
+
+  test('calls onPlanSelect on a press, beside the submission', async () => {
+    const onPlanSelect = mock(() => {});
+    const { container } = render(PricingCard, { props: { ...props, onPlanSelect } });
+    await fireEvent.click(container.querySelector('button')!);
+    expect(onPlanSelect).toHaveBeenCalledTimes(1);
+  });
+
+  test('lets the first submission through and stops a second, keeping the fields', async () => {
+    const onPlanSelect = mock(() => {});
+    const { container } = render(PricingCard, { props: { ...props, onPlanSelect } });
+    const form = container.querySelector('form')!;
+    const button = form.querySelector('button')!;
+    await fireEvent.click(button);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.disabled).toBe(false);
+    expect(form.querySelectorAll('input[type="hidden"]')).toHaveLength(2);
+    expect(form.querySelector('[role="status"]')?.textContent).toBe('Submitting…');
+    await fireEvent.click(button);
+    expect(onPlanSelect).toHaveBeenCalledTimes(1);
+    expect(submit(form)).toBe(true);
+  });
+
+  test('is usable again when the back button restores the page', async () => {
+    const { container } = render(PricingCard, { props });
+    const form = container.querySelector('form')!;
+    expect(submit(form)).toBe(false);
+    await fireEvent(window, Object.assign(new Event('pageshow'), { persisted: false }));
+    expect(submit(form)).toBe(true);
+    await fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(form.querySelector('button')?.getAttribute('aria-busy')).not.toBe('true');
+    expect(submit(form)).toBe(false);
+  });
+
+  test('replaces every default string', async () => {
+    const { container } = render(PricingCard, {
+      props: {
+        ...props,
+        featured: true,
+        featuredLabel: 'Conseillé',
+        selected: true,
+        selectedLabel: 'Actuel',
+        loadingStatus: 'Envoi…',
+      },
+    });
+    await fireEvent.click(container.querySelector('button')!);
+    for (const value of ['Conseillé', 'Actuel', 'Envoi…']) {
+      expect(container.textContent).toContain(value);
+    }
+    for (const value of ['Most popular', 'Selected', 'Submitting']) {
+      expect(container.textContent).not.toContain(value);
+    }
   });
 });

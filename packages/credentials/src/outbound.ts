@@ -7,9 +7,13 @@
 
 /** Names one connection. Every field is required and compared exactly; there is no fallback. */
 export type OutboundScope = {
+  /** Whose connection it is. */
   ownerId: string;
+  /** The workspace. */
   workspaceId: string;
+  /** The provider. */
   provider: string;
+  /** Which of the owner's connections. */
   connectionId: string;
 };
 
@@ -26,6 +30,7 @@ export type OutboundMaterial = {
   expiresAt?: number;
 };
 
+/** Why an outbound call did not succeed. */
 export type OutboundFailureCode =
   | 'not-found'
   | 'forbidden'
@@ -36,18 +41,30 @@ export type OutboundFailureCode =
   | 'conflict-lost';
 
 /** A sanitized failure. `retryable` is true only where trying the same call again can succeed. */
-export type OutboundFailure = { ok: false; code: OutboundFailureCode; retryable: boolean };
+export type OutboundFailure = {
+  /** Tells a failure from a success. */
+  ok: false;
+  /** Why it failed. */
+  code: OutboundFailureCode;
+  /** Whether the same call may succeed later. */
+  retryable: boolean;
+};
+/** A value, or a sanitized failure. */
 export type OutboundResult<Value> = { ok: true; value: Value } | OutboundFailure;
 
 /** Metadata about a connection, safe to serialize. The revision is opaque. */
 export type OutboundStatus = {
+  /** Whether the connection can be used. */
   state: 'active' | 'revoked';
+  /** Changes with every write. */
   revision: string;
+  /** Epoch milliseconds at which the secret expires. */
   expiresAt?: number;
 };
 
 /** The host's conditional store, shaped like the chatgpt-sign-in `CredentialStore` read and write. */
 export type OutboundCredentialStore = {
+  /** The value and revision under a key, or `undefined`. */
   read(key: string): Promise<{ value: unknown; revision: string } | undefined>;
   /** Compare-and-set: `expectedRevision` is `undefined` for a key that must not exist yet. */
   write(
@@ -57,7 +74,9 @@ export type OutboundCredentialStore = {
   ): Promise<{ ok: true; revision: string } | { ok: false; reason: 'conflict' }>;
 };
 
+/** Options of the outbound credential service. */
 export type OutboundCredentialOptions = {
+  /** Where connections are kept. */
   store: OutboundCredentialStore;
   /**
    * Returns the current grant for a scope, or `null`. Before each provider-facing action
@@ -70,6 +89,7 @@ export type OutboundCredentialOptions = {
    * authorization is gone; any other throw is a provider rejection.
    */
   refresh?: (current: OutboundMaterial, scope: OutboundScope) => Promise<OutboundMaterial>;
+  /** Clock in epoch milliseconds. Defaults to `Date.now`. */
   now?: () => number;
   /** Material expiring within this many milliseconds is renewed first. Defaults to one minute. */
   refreshSkewMilliseconds?: number;

@@ -130,6 +130,7 @@ test('token revocation publishes the durable grant identity and closes its live 
       },
     ),
   ).toBe(true);
+  expect(await store.activateGrant('grant')).toBe(true);
   expect(
     await store.exchange({
       issuer: origin,

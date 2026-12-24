@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../packages/component-tooling/src/schemas/constraints.schema.json",
   "component": "pricing-card",
-  "summary": "PricingCard requires at least one CTA activation source (href or onPlanSelect), and target/rel only make sense once href is set.",
+  "summary": "PricingCard requires at least one CTA activation source (href, formAction or onPlanSelect), takes at most one of href and formAction, and target/rel only make sense once href is set.",
   "rules": [
     {
       "id": "anchor-only-attributes-need-href",
@@ -30,7 +30,7 @@
     {
       "id": "cta-activation-source",
       "severity": "error",
-      "description": "PricingCard must have at least one way to activate its CTA: href (renders an anchor) or onPlanSelect (renders a button). They are not mutually exclusive — both may be passed so href navigates while onPlanSelect still runs a side effect such as analytics tracking.",
+      "description": "PricingCard must have at least one way to activate its CTA: href (renders an anchor), formAction (renders a form) or onPlanSelect (renders a button). onPlanSelect may be added to either of the others, to run a side effect such as analytics tracking.",
       "kind": "anyOf",
       "of": [
         {
@@ -38,8 +38,40 @@
           "nonEmpty": true
         },
         {
+          "prop": "formAction",
+          "nonEmpty": true
+        },
+        {
           "prop": "onPlanSelect",
           "nonEmpty": true
+        }
+      ]
+    },
+    {
+      "id": "one-destination",
+      "severity": "error",
+      "description": "The CTA has one destination: pass href or formAction, not both.",
+      "kind": "exactlyOne",
+      "when": {
+        "allOf": [
+          {
+            "prop": "href",
+            "exists": true
+          },
+          {
+            "prop": "formAction",
+            "exists": true
+          }
+        ]
+      },
+      "of": [
+        {
+          "prop": "href",
+          "exists": true
+        },
+        {
+          "prop": "formAction",
+          "exists": true
         }
       ]
     }
@@ -57,9 +89,18 @@
       {
         "title": "Link CTA with onPlanSelect for analytics",
         "code": "<PricingCard name=\"Pro\" price=\"$9/mo\" features={['Unlimited projects']} callToActionLabel=\"Continue\" href=\"/checkout\" onPlanSelect={() => track()} />"
+      },
+      {
+        "title": "Form CTA that starts a checkout",
+        "code": "<PricingCard name=\"Pro\" price=\"$9/mo\" features={['Unlimited projects']} callToActionLabel=\"Choose Pro\" formAction={{ action: '/checkout', fields: { plan: 'pro' } }} />"
       }
     ],
     "invalid": [
+      {
+        "title": "formAction with href",
+        "code": "<PricingCard name=\"Pro\" price=\"$9/mo\" features={['Unlimited projects']} callToActionLabel=\"Choose Pro\" href=\"/checkout\" formAction={{ action: '/checkout' }} />",
+        "violates": "one-destination"
+      },
       {
         "title": "Neither href nor onPlanSelect",
         "code": "<PricingCard name=\"Pro\" price=\"$9/mo\" features={['Unlimited projects']} callToActionLabel=\"Choose Pro\" />",

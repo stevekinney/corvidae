@@ -32,6 +32,7 @@
     "@lostgradient/button": "workspace:*",
     "@lostgradient/data-list": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
+    "@lostgradient/grouped-list": "workspace:*",
     "@lostgradient/status-dot": "workspace:*",
     "@lostgradient/table": "workspace:*",
     "@lostgradient/visually-hidden": "workspace:*",

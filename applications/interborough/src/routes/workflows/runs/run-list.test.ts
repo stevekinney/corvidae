@@ -326,7 +326,7 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
       view.container.querySelector(
         '[data-run="charge-retrying"] .cinder-stacked-list-item__line-two',
       )?.textContent,
-    ).toContain('retrying charge-card, try 3');
+    ).toContain('Retrying charge-card, try 3');
   });
 
   test('Failed at step suggests the steps the runs failed at, and a chosen one narrows the read', async () => {
@@ -722,7 +722,7 @@ describe('a schedule’s run that is due', () => {
         ?.textContent ?? '';
     await waitFor(() =>
       expect(meta()).toMatch(
-        /^Schedule Order refund can’t load no provider is connected Tool runner due /,
+        /^Schedule Order refund can’t load No provider is connected Tool runner Due /,
       ),
     );
   });
@@ -797,12 +797,12 @@ describe('the runs a schedule missed', () => {
     });
     expect(row.textContent).toContain('Daily summary');
     expect(row.textContent).toContain('Missed runs');
-    expect(row.textContent).toMatch(/Missed runs 2\s.*since Oct 30/s);
+    expect(row.textContent).toMatch(/Missed runs 2\s.*Since Oct 30/s);
     // It follows the window, leads its line two once with the status on a phone (`wrapMeta`), and
     // keeps the whole line as its tooltip (rows 05w, 05x).
     expect(row.getAttribute('data-cinder-phone-width')).toBe('viewport');
     expect(row.classList.contains('cinder-stacked-list-item--wrap-meta')).toBe(true);
-    expect(row.querySelector('[title*="every day at 9:00\u00a0AM"]')).not.toBeNull();
+    expect(row.querySelector('[title*="Every day at 9:00\u00a0AM"]')).not.toBeNull();
 
     await fireEvent.click(within(row).getByRole('button', { name: /Show/ }));
     const occurrences = within(row).getByRole('list', {

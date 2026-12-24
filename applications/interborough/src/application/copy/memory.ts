@@ -17,12 +17,14 @@ export const MEMORY_COPY = {
   /** The link on an agent's page that opens its memory. */
   link: 'Memory',
   heading: {
-    title: (agent: string): string => `What ${agent} has learned and been told`,
+    title: (agent: string): string => `What ${agent} knows`,
     description: 'It reads these in every chat.',
   },
   listLabel: 'What this agent remembers',
   searchLabel: 'Search memories',
   searchPlaceholder: 'Search memories',
+  /** On a phone the field shares its row with three buttons, and keeps its whole name for a reader. */
+  searchPlaceholderShort: 'Search',
   clearSearch: 'Clear search',
   loadMore: 'Load more',
   loading: 'Loading memories',
@@ -121,6 +123,10 @@ export const MEMORY_COPY = {
   filter: {
     kindLabel: 'Kind',
     writerLabel: 'Written by',
+    /** The phone's sheet of filters, and the button that opens it, which says how many are on. */
+    sheetTitle: 'Filter memories',
+    open: (on: number): string =>
+      on === 0 ? 'Filter memories' : `Filter memories (${String(on)} on)`,
     kind: { all: 'Kind: All', fact: 'Kind: Fact', howTo: 'Kind: How-to' },
     writer: {
       all: 'Written by: Anyone',

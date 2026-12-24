@@ -103,6 +103,15 @@ test('/runs/:run desktop content width keeps the failed alert and Details togeth
   expect(railBox.x + railBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
   expect(Math.abs(headerBox.width - layoutBox.width)).toBeLessThanOrEqual(1);
   expect(headerBox.x + headerBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
+  // The rail is too narrow for the schedule and its cadence on one line: the cadence wraps to the
+  // line's own edge, never indented by the space that sets it apart.
+  const origin = rail.locator('[data-origin="schedule"]');
+  const { kindBox, cadenceBox } = await readBoxes(page, {
+    kindBox: origin.locator('.ib-run-origin__kind'),
+    cadenceBox: origin.locator('.ib-run-origin__fact'),
+  });
+  expect(cadenceBox.y).toBeGreaterThanOrEqual(kindBox.y + kindBox.height - 1);
+  expect(Math.abs(cadenceBox.x - kindBox.x)).toBeLessThanOrEqual(1);
   const disclosure = errorDetails(page);
   await disclosure.click();
   await expect(page.locator('[data-explanation="stack"]')).toBeVisible();
@@ -700,7 +709,7 @@ for (const width of WIDTHS) {
       await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
 
       const header = page.locator('[data-run-header]');
-      await expect(header).toContainText(/Failed\s*, at step 2 of 4/);
+      await expect(header).toContainText(/Failed\s+at step 2 of 4/);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Release notes');
       // The failure is told once, on the step, and no banner repeats it.
       // The step is named by its title on the version the run ran (14t), never by its message.

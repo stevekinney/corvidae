@@ -4,6 +4,8 @@
 
 `GroupedList` is an inset group: one rounded surface that holds its rows, a header and footer outside the surface, and an optional quick-add first row (a leading accent "+", a borderless input, and Return to submit). Rows are `GroupedListItem` elements, whose separators start at the text.
 
+`divided={false}` draws no line between rows, of any kind, and gives each row 12px of block padding instead of 10px so the rows still read as separate. A placeholder matches it with `<Skeleton variant="grouped" divided={false} />`.
+
 The header, the footer and the `more` link sit outside the surface, so their text starts on the surface's own edge, which is the page edge in a normal column, not on the rows' 16px inset. Text that is not inside a surface shares the page edge; only text inside a surface takes its inset.
 
 The headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
@@ -55,6 +57,7 @@ When the group shows only part of a set (the latest events of a run, the first f
 | `addPlaceholder` | `string` | no | — | Placeholder text of the quick-add input. Left unset, it shows the label. |
 | `addSubmitLabel` | `string` | no | `"Add"` | Label of the button that commits the quick-add text. It is always in the row, so a person on a phone, with no visible Enter key, can see how to add the entry. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-grouped-list`. |
+| `divided` | `boolean` | no | `true` | Draws a line between rows. Set `false` for a list with none, where each row gets a little more room instead. |
 | `footer` | `string` | no | — | A note drawn under the group, outside its surface and on its edge, in small muted text. |
 | `header` | `string` | no | — | A header drawn above the group, outside its surface and on its edge, in small muted text. It also names the list. |
 | `hiddenFields` | `object` | no | — | Extra values the quick-add form submits, by name, each rendered as a hidden input. |
