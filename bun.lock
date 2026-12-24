@@ -5328,6 +5328,7 @@
         "billing": "./src/bin.ts",
       },
       "dependencies": {
+        "@lostgradient/storage": "workspace:*",
         "stripe": "catalog:",
       },
       "devDependencies": {

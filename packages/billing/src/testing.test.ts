@@ -37,7 +37,7 @@ test("answers with Stripe's errors", async () => {
   });
   const unknown = stripe.products.create({ name: 'Pro', description: 'x' });
   expect(await throwingRejectionOf(unknown)).toThrow('unknown parameter: description');
-  const uncovered = Promise.resolve(stripe.customers.list());
+  const uncovered = Promise.resolve(stripe.coupons.list());
   expect(await throwingRejectionOf(uncovered)).toThrow('Unrecognized request URL');
 });
 

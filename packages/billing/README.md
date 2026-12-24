@@ -1,6 +1,6 @@
 # Billing
 
-`@lostgradient/billing` lets an application describe what it sells in one TypeScript file, and makes a [Stripe](https://docs.stripe.com) account match it with `billing push`.
+`@lostgradient/billing` lets an application describe what it sells in one TypeScript file, makes a [Stripe](https://docs.stripe.com) account match it with `billing push`, and answers what each account has paid for.
 
 ## Workspace usage
 
@@ -65,9 +65,72 @@ It reads and changes only objects whose `application` metadata is the catalog's,
 
 A push that is stopped partway finishes when it is run again. Do not run two at once: each could create the same product.
 
+## What an account has paid for
+
+```typescript
+import { createBilling } from '@lostgradient/billing';
+import { defineCatalog, once } from '@lostgradient/billing/catalog';
+import { MemoryStorage } from '@lostgradient/storage';
+
+// Usually the default export of the catalog file that `billing push` reads.
+const catalog = defineCatalog({
+  application: 'hemitone',
+  currency: 'usd',
+  features: ['themes'],
+  products: {
+    themes: {
+      name: 'Theme pack',
+      taxCode: 'txcd_10302000',
+      features: ['themes'],
+      prices: { lifetime: once(2500) },
+    },
+  },
+});
+
+const billing = createBilling({
+  catalog,
+  storage: new MemoryStorage(),
+  stripe: { secretKey: process.env['STRIPE_SECRET_KEY']! },
+  onError: (error) => console.error(error.code, error.accountId, error.message),
+});
+
+await billing.refresh('account-1'); // Reads Stripe and saves what it says.
+await billing.has('account-1', 'themes'); // Reads storage only.
+await billing.summary('account-1'); // Reads storage only.
+```
+
+Use a store that lasts, such as SQLite, D1 or Postgres: `MemoryStorage` forgets on restart. It must support `conditionalBatch`, and the key must be a secret or restricted one, test or live. Test and live mode, and each application, keep their own records in one store. A restricted key needs read access to Customers, Subscriptions, Checkout Sessions, Charges, Disputes and Invoices, and write access to Customers.
+
+`refresh` is the only call that writes what Stripe says. `has` and `summary` answer from what it last saved, and work out features from the catalog each time they are asked, so a feature added to a product reaches earlier buyers at once. When Stripe cannot be reached, `refresh` rejects and the last answer stands.
+
+A summary holds:
+
+- `plan`: the newest subscription that has not ended, or else the newest, or `null`. `price` is what the subscriber pays. `status` is `active` (with `renewsAt`), `ending` (with `endsAt`), `payment-problem`, `processing` or `ended`.
+- `purchases`: one-time purchases, newest first. `status` is `owned`, `processing`, `disputed` while a dispute is open, or `refunded` after a full refund or a lost dispute. A purchase whose payment failed is left out.
+- `features`: what the account has now.
+- `checkedAt`: when Stripe was last read, or `null`.
+
+A subscription gives nothing until its first invoice is paid, because Stripe calls it `active` before a slow bank payment arrives. It keeps giving its features while Stripe retries a failed renewal, and stops when Stripe marks it `canceled` or `unpaid`. A subscription set to end stops at that time, with or without a `refresh`.
+
+`onError` gets a `BillingError` with a `code`, an `accountId` when there is one, and a message that holds no key, email address or Stripe object. It can change no result.
+
+| `code` | When |
+| --- | --- |
+| `invalid-record` | A stored record cannot be read. The call rejects and the record is left as it is. |
+| `unknown-product` | Stripe holds a purchase of a product the catalog does not have. It gives nothing. |
+| `foreign-object` | A customer, subscription or session does not name this application and account. It is not saved. |
+| `unknown-status` | Stripe reported a subscription or dispute status billing does not know. A dispute counts as open. |
+| `charge-unavailable` | Stripe no longer has a charge of a deleted customer. Its last state is kept. |
+| `multiple-subscriptions` | The account has two subscriptions that have not ended. |
+| `write-conflict` | The record kept changing, so the call rejected after five tries. |
+
+A call also rejects with `invalid-input` for an account id that is empty, longer than 256 bytes of UTF-8 or not valid Unicode, and for a feature the catalog does not have.
+
 ## Testing
 
-`createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations, idempotency keys and Stripe's errors for them. It refuses any other path or parameter, and a value it can tell is wrong. It does not know Stripe's tax codes, so it accepts any string as one.
+`createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations, customers, Checkout Sessions, subscriptions, invoices, charges, disputes, idempotency keys and Stripe's errors for them. It refuses any other path or parameter, and a value it can tell is wrong. It does not know Stripe's tax codes, so it accepts any string as one.
+
+It also does what only a buyer, a bank or Stripe can: `completeSession`, `settlePayment`, `renewSubscription`, `failSubscription`, `endSubscription`, `setSubscriptionStatus`, `switchSubscription`, `refund`, `openDispute`, `settleDispute`, `deleteCustomer` and `setMetadata`. Give it the same `now` as `createBilling` to control both clocks.
 
 ```typescript
 import { createStripeStandIn } from '@lostgradient/billing/testing';

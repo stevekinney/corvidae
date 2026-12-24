@@ -14,6 +14,7 @@
     "coverage",
     "**/*.test.ts",
     "**/*.test-support.ts",
-    "src/workerd-fixture.ts"
+    "src/workerd-fixture.ts",
+    "src/**/*.workerd-suite.ts"
   ]
 }
