@@ -8,10 +8,6 @@ Production builds write `velveteen-manifest.js` and `velveteen-registry.js` alon
 
 A production build can run on Node through any Fetch host, including `@lostgradient/node-host`. The build, compiler, and development server remain Bun tools.
 
-## Error page stylesheets
-
-A document that renders `+error.svelte` links that component's stylesheets and those of the layouts around it, not the failed page's. An address no route matches links the root error component's. Client navigation does the same, whether the load or the render failed on the server or in the browser. Hot updates keep owning their styles.
-
 ## Sharing global stylesheets
 
 A layout and its pages can import the same component styles through different modules. Pass `sharedStylesheets` to `buildProduction` to serve those global files once. For example, `sharedStylesheets: ["./src/theme.css", "./src/controls.css"]` bundles both files in that order. A route that uses either file links the whole group before its layout and page CSS. Other routes skip the group. The browser can reuse its hashed URL on navigation.
@@ -175,6 +171,8 @@ The build also writes a `_headers` rule at the root of the public files so that 
 ## Server errors
 
 An unexpected server failure answers 500 with a message that carries no detail. Pass `handleError` in `hooks` to record it and choose the public error. Without that hook, Velveteen writes the failure to `console.error`. Errors raised with `error()` and `redirect()` are deliberate and are not logged.
+
+A document that renders `+error.svelte` links that component's stylesheets and those of the layouts around it, not the failed page's. An address no route matches links the root error component's. Client navigation does the same, whether the load or the render failed on the server or in the browser. Hot updates keep owning their styles.
 
 ## Cloudflare Workers
 
