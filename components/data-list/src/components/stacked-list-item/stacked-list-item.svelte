@@ -33,6 +33,12 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import { Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
   import { exposeCutTitle } from '@lostgradient/foundation/_internal/cut-text.svelte.ts';
+  import {
+    actionIdentity,
+    actionMenuTriggerIdentity,
+    followActionFocus,
+    keyActions,
+  } from '@lostgradient/foundation/_internal/action-focus.svelte.ts';
   import './stacked-list-item.css';
 
   let {
@@ -200,6 +206,18 @@
   const actionsAsButtons = $derived(hasActions && !actionsAsMenu && !actionsAsPhoneButtons);
   const detailsId = $derived(`${generatedId}-details`);
   const errorId = $derived(`${generatedId}-error`);
+  const keyedActions = $derived(keyActions(actions ?? []));
+  let row: HTMLLIElement | undefined;
+
+  followActionFocus({
+    scope: generatedId,
+    track: () => {
+      void [actionsAsMenu, isBand];
+      for (const { key, href } of actions ?? []) void [key, href];
+    },
+    owner: () => row,
+    inMenu: () => actionsAsMenu,
+  });
 
   /** Blocks a disabled action's click, as `aria-disabled` alone does not. */
   function guardDisabled(action: NonNullable<StackedListItemProps['actions']>[number]) {
@@ -276,6 +294,7 @@
 {/snippet}
 
 <li
+  bind:this={row}
   class={classNames(
     'cinder-stacked-list-item',
     leading && 'cinder-stacked-list-item--has-leading',
@@ -483,14 +502,16 @@
                   class="cinder-stacked-list-item__actions-trigger"
                   caretVisible={false}
                   aria-label={actionsLabel}
+                  data-cinder-action={actionMenuTriggerIdentity(generatedId)}
                 >
                   <Ellipsis size={16} aria-hidden="true" />
                 </Dropdown.Trigger>
                 <Dropdown.Menu>
-                  {#each actions as action, index (index)}
+                  {#each keyedActions as { action, eachKey }, index (eachKey)}
                     {const reasonId = $derived(`${generatedId}-action-${index}-reason`)}
                     <Dropdown.Item
                       {...action.href !== undefined ? { href: action.href } : {}}
+                      data-cinder-action={actionIdentity(generatedId, eachKey)}
                       data-changes={action.changes ? '' : undefined}
                       disabled={action.disabled}
                       title={action.disabled ? action.disabledReason : undefined}
@@ -511,13 +532,14 @@
               </Dropdown>
             {:else}
               <span class="cinder-stacked-list-item__actions">
-                {#each actions as action, index (index)}
+                {#each keyedActions as { action, eachKey }, index (eachKey)}
                   {const reasonId = $derived(`${generatedId}-action-${index}-reason`)}
                   {#if action.href !== undefined}
                     <Button
                       variant="secondary"
                       size="sm"
                       href={action.href}
+                      data-cinder-action={actionIdentity(generatedId, eachKey)}
                       data-changes={action.changes ? '' : undefined}
                       aria-disabled={action.disabled ? 'true' : undefined}
                       aria-describedby={action.disabled && action.disabledReason
@@ -532,6 +554,7 @@
                     <Button
                       variant="secondary"
                       size="sm"
+                      data-cinder-action={actionIdentity(generatedId, eachKey)}
                       data-changes={action.changes ? '' : undefined}
                       aria-disabled={action.disabled ? 'true' : undefined}
                       aria-describedby={action.disabled && action.disabledReason

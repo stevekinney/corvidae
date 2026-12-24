@@ -106,12 +106,14 @@
     const reason = adminGate.title;
     return [
       {
+        key: 'retry',
         label: copy.retry,
         onclick: () => onRetry(row.id),
         disabled,
         ...(disabled && reason !== undefined ? { disabledReason: reason } : {}),
       },
       {
+        key: 'clear',
         label: copy.clear,
         onclick: () => onClear(row.id),
         disabled,

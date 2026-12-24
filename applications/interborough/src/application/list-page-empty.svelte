@@ -58,7 +58,7 @@
   const actions = $derived<EmptyStateAction[]>([
     ...(create === undefined
       ? []
-      : [{ icon: plus, mutating: true, ...create, variant: 'primary' as const }]),
+      : [{ key: 'create', icon: plus, mutating: true, ...create, variant: 'primary' as const }]),
     ...secondary.map((action) => ({
       ...action,
       variant: action.variant ?? ('secondary' as const),
