@@ -27,8 +27,6 @@
  * @module sign-in-store
  */
 
-import { hostRecordKey } from '@lostgradient/chatgpt-sign-in';
-
 import type { CredentialBinding, CredentialKeys } from './credential-store-format.ts';
 import { credentialKeyOf } from './credential-store-format.ts';
 import {
@@ -43,10 +41,16 @@ import {
 /** The provider every sign-in record is bound under. */
 export const SIGN_IN_PROVIDER = 'chatgpt-sign-in';
 
+/**
+ * The sign-in package's `hostRecordKey`, named here so that the published package does not depend on
+ * it at run time. A test holds the two together.
+ */
+const HOST_RECORD_KEY = 'chatgpt-sign-in-host';
+
 /** The raw keys the sign-in workflow and the host fix, and the connection each one is sealed under. */
 export const SIGN_IN_FIXED_SLOTS = {
   'chatgpt-account': 'pointer',
-  'chatgpt-sign-in-host': 'host',
+  [HOST_RECORD_KEY]: 'host',
   'eligibility-state': 'eligibility',
   'chatgpt-plan-catalog': 'catalog',
 } as const satisfies Readonly<Record<string, string>>;
@@ -90,7 +94,7 @@ export function withoutRenewalClaims(store: SealedCredentialStore): SealedCreden
   return {
     ...store,
     write(key, value, expectedRevision) {
-      if (key !== hostRecordKey) return store.write(key, value, expectedRevision);
+      if (key !== HOST_RECORD_KEY) return store.write(key, value, expectedRevision);
       const { renewals: _claims, ...record } = value as { renewals?: unknown };
       return store.write(key, record, expectedRevision);
     },

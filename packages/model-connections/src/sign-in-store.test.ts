@@ -1,5 +1,5 @@
 import type { CredentialRecord, HostRecord } from '@lostgradient/chatgpt-sign-in';
-import { createChatgptSignIn } from '@lostgradient/chatgpt-sign-in';
+import { createChatgptSignIn, hostRecordKey } from '@lostgradient/chatgpt-sign-in';
 import { importEncryptionKey } from '@lostgradient/cryptography';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
@@ -18,6 +18,7 @@ import {
   signInBindingOf,
   signInSlotOf,
   signInStoreKeyOf,
+  withoutRenewalClaims,
 } from './sign-in-store.ts';
 
 const OWNER = 'owner-1';
@@ -165,6 +166,22 @@ describe('the fixed key mapping', () => {
     expect(credentialSecretName(signInBindingOf(OWNER, WORKSPACE, 'chatgpt-account'))).toBe(
       'sealed-credential-0d539a604d552cda5130be41d2542295ac423ec0352e1d41c661c5b9a59410f8',
     );
+  });
+});
+
+describe('a store without renewal claims', () => {
+  // The module names the record itself; this holds its name to the sign-in package's (COR-3553).
+  test('drops them from the sign-in package’s host record and nothing else', async () => {
+    const fake = createFakeRecordStore('versioned');
+    const store = withoutRenewalClaims(await storeOver(fake.records));
+    const value = { version: 1, renewals: {} };
+
+    await store.write(hostRecordKey, value, undefined);
+    await store.write('client-1', value, undefined);
+
+    expect(await valueAt(store, hostRecordKey)).toEqual({ version: 1 });
+    expect(await valueAt(store, 'client-1')).toEqual(value);
+    expect(signInSlotOf(hostRecordKey)).toBe('host');
   });
 });
 
