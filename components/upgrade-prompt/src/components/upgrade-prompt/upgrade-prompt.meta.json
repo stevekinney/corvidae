@@ -1,19 +1,23 @@
 {
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "data-display",
-  "status": "beta",
-  "purpose": "TODO: one-sentence description of what UpgradePrompt renders and when to reach for it.",
-  "tags": [
-    "upgrade-prompt"
-  ],
+  "status": "alpha",
+  "purpose": "Says which plan opens a locked feature and what it costs, with a link or a form to upgrade, as a block or a single row.",
+  "tags": ["pricing", "plan", "billing", "paywall"],
   "useWhen": [
-    "TODO: describe a scenario where UpgradePrompt is the right choice."
+    "Standing where a paid feature would be, so a person can see why it is locked and upgrade."
   ],
   "avoidWhen": [
     {
-      "reason": "TODO: describe when a different component fits better."
+      "reason": "A feature is locked by a permission the person cannot buy.",
+      "alternative": "access-gate"
+    },
+    {
+      "reason": "Setting plans side by side to choose from.",
+      "alternative": "pricing-comparison"
     }
   ],
-  "related": [],
-  "rationale": "Nearest alternative: TODO — name the nearest component and explain the interaction boundary."
+  "related": ["plan-summary", "access-gate", "pricing-card", "call-to-action"],
+  "rationale": "Nearest alternative: CallToAction — UpgradePrompt names the plan and price that open a feature and sends a checkout form that works without JavaScript.",
+  "exampleOrder": ["block", "row"]
 }

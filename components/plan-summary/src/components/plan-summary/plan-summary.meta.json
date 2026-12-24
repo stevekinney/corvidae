@@ -1,19 +1,23 @@
 {
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "data-display",
-  "status": "beta",
-  "purpose": "TODO: one-sentence description of what PlanSummary renders and when to reach for it.",
-  "tags": [
-    "plan-summary"
-  ],
+  "status": "alpha",
+  "purpose": "Shows a person's current plan, where it stands, what it includes and a button to manage it, or an empty state when there is no plan.",
+  "tags": ["pricing", "plan", "billing", "subscription"],
   "useWhen": [
-    "TODO: describe a scenario where PlanSummary is the right choice."
+    "Showing on an account or billing page which plan a person is on and whether it renews, ends or needs a payment."
   ],
   "avoidWhen": [
     {
-      "reason": "TODO: describe when a different component fits better."
+      "reason": "Offering plans to choose from.",
+      "alternative": "pricing-card"
+    },
+    {
+      "reason": "Telling a person that one feature needs a paid plan.",
+      "alternative": "upgrade-prompt"
     }
   ],
-  "related": [],
-  "rationale": "Nearest alternative: TODO — name the nearest component and explain the interaction boundary."
+  "related": ["upgrade-prompt", "pricing-card", "card", "badge", "empty-state"],
+  "rationale": "Nearest alternative: Card — PlanSummary adds the five plan statuses with their own words in a status region, the empty state and the manage form.",
+  "exampleOrder": ["basic", "statuses", "no-plan"]
 }

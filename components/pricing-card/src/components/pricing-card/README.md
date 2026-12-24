@@ -21,6 +21,18 @@ Presents a single pricing plan with its name, price, feature list, an optional c
 </div>
 ```
 
+Pass `formAction` to start a checkout with an ordinary form: the CTA becomes a submit button that sends a `POST` of `fields` to `action`, with or without JavaScript. It cannot be combined with `href`, and `onPlanSelect` may be added for analytics. Once hydrated, a second press while the form is being sent does nothing, and `loadingStatus` is announced:
+
+```svelte
+<PricingCard
+  name="Pro"
+  price="$29/month"
+  features={['Unlimited projects']}
+  callToActionLabel="Choose Pro"
+  formAction={{ action: '/checkout', fields: { plan: 'pro' } }}
+/>
+```
+
 Pass `href` (plus optional `target`/`rel`) to render the CTA as a link instead of a button. `onPlanSelect` is optional in that case, but not mutually exclusive with `href` — pass both to navigate and still run a side effect such as analytics:
 
 ```svelte
@@ -68,11 +80,14 @@ Set `featured` on the tier the page recommends. It draws an accent border and ri
 | `featuredLabel` | `string` | no | `"Most popular"` | The text of the badge a `featured` card shows in its header. |
 | `features` | `string`[] | yes | — | Feature strings to display in the bulleted list. |
 | `href` | `string` | no | — | When set, the CTA renders as an anchor (`<a href>`) instead of a `<button>`. The outer card structure stays a fixed `<div>` — only the inner CTA element swaps. |
+| `loadingStatus` | `string` | no | `"Submitting…"` | Announced while a `formAction` form is being sent. |
 | `name` | `string` | yes | — | Plan name displayed as the card heading. |
 | `period` | `string` | no | — | The billing period, such as "/month", set beside the price in smaller, muted text. |
 | `price` | `string` | yes | — | Price string, e.g. "$9/mo" or "Free". |
 | `rel` | `string` \| `null` | no | — | `rel` for the CTA anchor. Only applied when `href` is set. |
 | `selected` | `boolean` | no | `false` | Whether this card is the currently selected plan. |
+| `selectedLabel` | `string` | no | `"Selected"` | The text of the flag a `selected` card shows in its header. |
+| `formAction` | `(opaque)` | no | — | When set, the CTA is a submit button in a form that posts `fields` to `action`. Not allowed with `href`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onPlanSelect` | `(opaque)` | no | — | Called when the CTA is activated. Required when `href` is not set — the button is the only way to activate the CTA. Optional when `href` is set, but not mutually exclusive with it — pass both to navigate and also run a side effect such as analytics tracking (mirrors the cinder Button anchor branch). Not expressible in JSON Schema; see the component types for the signature. |
 | `target` | `(opaque)` | no | — | `target` for the CTA anchor. Only applied when `href` is set. Not expressible in JSON Schema; see the component types for the signature. |
 

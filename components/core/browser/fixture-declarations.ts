@@ -32,6 +32,8 @@ export const appFixtureDeclarations = {
   popover: ['assertion'],
   portal: ['assertion'],
   'pricing-card': ['assertion'],
+  'pricing-forms': ['assertion'],
+  'pricing-states': ['assertion'],
   'rtl-logical-insets': ['assertion'],
   section: ['assertion'],
   'section-heading': ['assertion'],
