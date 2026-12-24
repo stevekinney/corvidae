@@ -213,7 +213,7 @@
     scope: generatedId,
     track: () => {
       void [actionsAsMenu, isBand];
-      for (const { key, href } of actions ?? []) void [key, href];
+      for (const action of actions ?? []) void [action.key, action.href];
     },
     owner: () => row,
     inMenu: () => actionsAsMenu,

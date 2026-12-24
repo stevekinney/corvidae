@@ -18,7 +18,7 @@ const action = (name: string, key: string = name) => ({
   onclick: () => fired.push(name),
 });
 const unkeyed = (name: string) => ({ label: name, icon, onclick: () => fired.push(name) });
-type Action = ReturnType<typeof action> | ReturnType<typeof unkeyed>;
+type Action = (ReturnType<typeof action> | ReturnType<typeof unkeyed>) & { href?: string };
 
 afterEach(() => {
   cleanup();
