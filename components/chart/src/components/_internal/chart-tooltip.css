@@ -23,8 +23,8 @@
     display: block;
   }
 
-  /* The readout opens over the plot it reads, so the pointer passes through it to the slider. */
-  .cinder-popover.cinder-chart-tooltip__readout-popover {
+  /* A card that opens over the plot it reads lets the pointer through to what is under it. */
+  .cinder-popover.cinder-chart-tooltip__pass-through-popover {
     min-width: 0;
     pointer-events: none;
   }
