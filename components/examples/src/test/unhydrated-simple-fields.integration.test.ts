@@ -29,12 +29,15 @@ const COMPONENTS = {
   rating: ['rating', 'rating'],
   toggle: ['toggle', 'toggle'],
   durationField: ['duration-field', 'duration-field'],
+  // An unnamed DurationField inside a German LocaleProvider.
+  germanDuration: ['', 'german-duration.fixture'],
 } as const;
 
 type Kind = keyof typeof COMPONENTS;
 
 function sourceOf(kind: Kind): string {
   const [packageName, name] = COMPONENTS[kind];
+  if (packageName === '') return join(import.meta.dir, `${name}.svelte`);
   return join(
     import.meta.dir,
     '..',
@@ -99,6 +102,9 @@ const CASES = {
   ],
   duration: ['durationField', { id: 'f', name: 'd', value: 60_000 }],
   durationDisabled: ['durationField', { id: 'f', name: 'd', value: 60_000, disabled: true }],
+  durationGerman: ['germanDuration', {}],
+  numberUnnamed: ['numberInput', { id: 'f', value: 1, locale: 'en-US' }],
+  numberNoLocale: ['numberInput', { id: 'f', name: 'n', value: 1 }],
 } as const satisfies Record<string, readonly [Kind, Record<string, unknown>]>;
 
 type Case = keyof typeof CASES;
@@ -405,5 +411,117 @@ describe('a value entered before hydration survives it', () => {
       ]),
     );
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  test('an unnamed DurationField reads typed text in the locale its number input uses', async () => {
+    const form = serve('durationGerman');
+    control(form, '.cinder-number-input__input').value = '2,5';
+    control<HTMLSelectElement>(form, 'select').value = 's';
+
+    await start('durationGerman', form);
+
+    expect(form.querySelector('output')?.textContent).toBe('2500');
+  });
+});
+
+/** Focus stays in the field through hydration, and the person goes on typing. */
+describe('a draft still being typed at hydration', () => {
+  async function type(input: HTMLInputElement, text: string): Promise<void> {
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+  }
+
+  async function leave(input: HTMLInputElement): Promise<void> {
+    input.blur();
+    await tick();
+  }
+
+  const cases: [Case, string, string, string][] = [
+    // [case, typed before hydration, typed on to, submitted after leaving]
+    ['number', '1.', '1.2', '1.2'],
+    ['number', '1.0', '1.05', '1.05'],
+    ['number', '-', '-4', '-4'],
+    ['numberPercent', '0.', '0.25', '0.25'],
+    ['numberGerman', '1.', '1.5', '1.5'],
+  ];
+
+  test.each(cases)('%s keeps %s', async (name, typed, continued, expected) => {
+    const form = serve(name);
+    const input = control(form, '.cinder-number-input__input');
+    input.focus();
+    input.value = typed;
+    const onValueChange = mock(() => {});
+
+    await start(name, form, { onValueChange });
+    expect(input.value).toBe(typed);
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    await type(input, continued);
+    await leave(input);
+
+    expect(submitted(form)).toEqual([['n', expected]]);
+  });
+
+  test('an unnamed field keeps the draft in its own locale', async () => {
+    const form = serve('numberUnnamed');
+    const input = control(form, '.cinder-number-input__input');
+    input.focus();
+    input.value = '1.';
+    const onValueChange = mock((_value: number | null) => {});
+
+    await start('numberUnnamed', form, { onValueChange });
+    expect(input.value).toBe('1.');
+    await type(input, '1.2');
+    await leave(input);
+
+    expect(onValueChange.mock.calls.at(-1)).toEqual([1.2]);
+  });
+
+  test('a locale learned on mount does not rewrite the draft', async () => {
+    const language = Object.getOwnPropertyDescriptor(navigator, 'language');
+    Object.defineProperty(navigator, 'language', { configurable: true, value: 'de-DE' });
+    cleanups.push(() => {
+      if (language) Object.defineProperty(navigator, 'language', language);
+      else Reflect.deleteProperty(navigator, 'language');
+    });
+    const form = serve('numberNoLocale');
+    const input = control(form, '.cinder-number-input__input');
+    input.focus();
+    input.value = '1.';
+
+    await start('numberNoLocale', form);
+    expect(input.value).toBe('1.');
+    await type(input, '1.5');
+    await leave(input);
+
+    expect(submitted(form)).toEqual([['n', '1.5']]);
+  });
+
+  test('an untouched focused field keeps its value when left', async () => {
+    const form = serve('number');
+    const input = control(form, '.cinder-number-input__input');
+    input.focus();
+
+    await start('number', form);
+    await leave(input);
+
+    expect(submitted(form)).toEqual([['n', '1234.5']]);
+  });
+
+  test('after Enter the field reads its own locale again', async () => {
+    const form = serve('numberGerman');
+    const input = control(form, '.cinder-number-input__input');
+    input.focus();
+    input.value = '1.5';
+
+    await start('numberGerman', form);
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    await tick();
+
+    expect(input.value).toBe('1,5');
+    expect(submitted(form)).toEqual([['n', '1.5']]);
   });
 });

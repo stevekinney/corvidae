@@ -6,6 +6,10 @@
 <script lang="ts">
   import type { FormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import FormFieldProvider from '@lostgradient/foundation/_internal/form-field-provider.svelte';
+  import {
+    getLocaleContext,
+    resolveLocale,
+  } from '@lostgradient/foundation/_internal/locale-context.ts';
   import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { parseLocaleNumber } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
@@ -50,6 +54,7 @@
   // A number typed or a unit chosen in the server's HTML, before this hydrated, becomes `value` and
   // `unit`. Nobody committed anything, so `onValueChange` is not called.
   const fieldKey = $props.id();
+  const localeContext = getLocaleContext();
   const served = serverField(fieldKey);
   const servedNumber = served?.querySelector<HTMLInputElement>('input.cinder-number-input__input');
   const servedUnit = served?.querySelector('select');
@@ -72,7 +77,8 @@
 
   function readServedNumber(text: string): number | null {
     if (text === '') return null;
-    const result = name ? undefined : parseLocaleNumber(text, 'en-US');
+    // The locale the number input inside this field reads with before it mounts.
+    const result = name ? undefined : parseLocaleNumber(text, resolveLocale(localeContext?.locale));
     const number = result?.status === 'valid' ? result.value : Number(text);
     return Number.isFinite(number) ? number : null;
   }
