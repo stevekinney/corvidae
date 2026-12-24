@@ -484,7 +484,7 @@ describe('a new agent', () => {
     // The prompt is not on the page until someone opens the disclosure beside the tool.
     expect(queryAllByTestId('agent-tool-full')).toEqual([]);
     const disclosures = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('.weft-tool-row button[aria-expanded]'),
+      document.querySelectorAll<HTMLElement>('.weft-tool-row summary'),
     );
     expect(disclosures).toHaveLength(2);
     expect(disclosures.map((button) => button.textContent?.trim())).toEqual([

@@ -17,11 +17,17 @@ export type AccordionItemProps = {
    * @default false
    */
   disabled?: boolean;
+  /**
+   * Mounts the panel content only while the item is expanded. Off by default, so closed content is
+   * in the server HTML and a page that never hydrates can open it.
+   * @default false
+   */
+  lazy?: boolean;
   /** Additional CSS class merged with `.cinder-accordion-item`. */
   class?: string;
   /** Inline style string applied to the `.cinder-accordion-item` root. */
   style?: string;
-  /** Panel content rendered when the item is expanded. */
+  /** Panel content, hidden while the item is collapsed. */
   children: Snippet;
 };
 
@@ -38,6 +44,11 @@ export interface AccordionItemSchemaProps {
    * @default false
    */
   disabled?: boolean;
+  /**
+   * Mounts the panel content only while the item is expanded.
+   * @default false
+   */
+  lazy?: boolean;
   /** Additional CSS class merged with `.cinder-accordion-item`. */
   class?: string;
   /** Inline style string applied to the `.cinder-accordion-item` root. */

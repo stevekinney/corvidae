@@ -1054,7 +1054,7 @@ describe('the builder', () => {
 
     // `"duration"` is on line 9 of the text as written.
     await waitFor(() => expect(summary(container)).toBe(BUILDER.json.fixLine(9)));
-    expect(builderTab(container).hasAttribute('disabled')).toBe(true);
+    expect(builderTab(container).hasAttribute('aria-disabled')).toBe(true);
     // Create takes the person to the line: the text has the focus.
     await waitFor(() =>
       expect(container.querySelector('.cinder-json-editor')?.contains(document.activeElement)).toBe(
@@ -1070,7 +1070,7 @@ describe('the builder', () => {
 
     // Any change to the text lets the person back into the builder.
     await typeInto(container, text.replace('15m', '20m'));
-    await waitFor(() => expect(builderTab(container).hasAttribute('disabled')).toBe(false));
+    await waitFor(() => expect(builderTab(container).hasAttribute('aria-disabled')).toBe(false));
   });
 
   test('reads a schedule with every field as valid JSON, and the Builder shows its When block and its title (row 65d)', async () => {
@@ -1148,7 +1148,7 @@ describe('the builder', () => {
     await typeInto(container, broken);
 
     const tab = builderTab(container);
-    await waitFor(() => expect(tab.hasAttribute('disabled')).toBe(true));
+    await waitFor(() => expect(tab.hasAttribute('aria-disabled')).toBe(true));
     // The marked line is the one the comma is missing at the end of, not the one the parser stops at.
     const reason = BUILDER.json.fixLine(2);
     expect(summary(container)).toContain(reason);
@@ -1171,10 +1171,10 @@ describe('the builder', () => {
     await ready(container);
     await openJson(container);
     await typeInto(container, '{ not json');
-    await waitFor(() => expect(builderTab(container).hasAttribute('disabled')).toBe(true));
+    await waitFor(() => expect(builderTab(container).hasAttribute('aria-disabled')).toBe(true));
 
     await typeInto(container, withName('fixed-it'));
-    await waitFor(() => expect(builderTab(container).hasAttribute('disabled')).toBe(false));
+    await waitFor(() => expect(builderTab(container).hasAttribute('aria-disabled')).toBe(false));
     await fireEvent.click(builderTab(container));
     await waitFor(() => expect(field(container, 'workflow-builder-name').value).toBe('fixed-it'));
     expect(summary(container)).not.toContain(BUILDER.json.fixLine(1));

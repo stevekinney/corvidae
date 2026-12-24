@@ -323,7 +323,7 @@
           data-delivery={delivery.id}
           data-status={delivery.status}
         >
-          <Collapsible variant="flat" chevron="end">
+          <Collapsible lazy variant="flat" chevron="end">
             {#snippet trigger()}
               <span class="ib-hook-deliveries__line">
                 <span class="ib-hook-deliveries__subject"

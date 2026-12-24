@@ -64,7 +64,7 @@ describe('Tab', () => {
   test('disabled Tab reflects its disabled prop without erroring', () => {
     const { container } = render(Wrapper, { value: 'a', items });
     const disabledTab = container.querySelectorAll('[role="tab"]')[1];
-    expect(disabledTab?.hasAttribute('disabled')).toBe(true);
+    expect(disabledTab?.getAttribute('aria-disabled')).toBe('true');
   });
 
   test('aria-controls points at the matching panel id', () => {
@@ -86,7 +86,7 @@ describe('Tab', () => {
       items: [{ value: 'a', id: 'tab-a', title: 'A tab', body: 'A body' }],
     });
     const tab = container.querySelector('[role="tab"][aria-selected="true"]');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(tab?.getAttribute('aria-controls')).toBe('external-panel');
     expect(panel?.getAttribute('id')).toBe('external-panel');
     expect(panel?.getAttribute('aria-labelledby')).toBe(tab?.getAttribute('id'));
@@ -95,7 +95,7 @@ describe('Tab', () => {
   test('blank aria-controls falls back to the matching panel id', () => {
     const { container } = render(ControlsFallbackWrapper, { controls: '   ' });
     const tab = container.querySelector('[role="tab"][aria-selected="true"]');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     const ariaControls = tab?.getAttribute('aria-controls');
 
     expect(ariaControls).toBeTruthy();

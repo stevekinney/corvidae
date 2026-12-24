@@ -640,7 +640,7 @@
         </Tabs.List>
         <!-- Each tab's body has its own fault boundary: one that fails to render says so in its
              panel, and the header and the tabs stay, so the person can choose another. -->
-        <Tabs.Panel value="chats">
+        <Tabs.Panel lazy value="chats">
           <FaultBoundary>
             {@render unavailableBanner()}
             <AgentChats
@@ -654,7 +654,7 @@
             />
           </FaultBoundary>
         </Tabs.Panel>
-        <Tabs.Panel value="instructions">
+        <Tabs.Panel lazy value="instructions">
           <FaultBoundary>
             {@render unavailableBanner()}
             <AgentTabState
@@ -677,7 +677,7 @@
             </AgentTabState>
           </FaultBoundary>
         </Tabs.Panel>
-        <Tabs.Panel value="access">
+        <Tabs.Panel lazy value="access">
           <FaultBoundary>
             {@render unavailableBanner()}
             <AgentTabState
@@ -698,13 +698,13 @@
             </AgentTabState>
           </FaultBoundary>
         </Tabs.Panel>
-        <Tabs.Panel value="hooks">
+        <Tabs.Panel lazy value="hooks">
           <FaultBoundary>
             {@render unavailableBanner()}
             <AgentHooks {id} name={name ?? id} />
           </FaultBoundary>
         </Tabs.Panel>
-        <Tabs.Panel value="memory">
+        <Tabs.Panel lazy value="memory">
           <FaultBoundary>
             {#if unavailable && plugin !== null}
               <!-- The same amber notice, with its Enable and restart, as every other tab, saying what
@@ -723,7 +723,7 @@
             <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
           </FaultBoundary>
         </Tabs.Panel>
-        <Tabs.Panel value="settings">
+        <Tabs.Panel lazy value="settings">
           <FaultBoundary>
             {@render unavailableBanner()}
             <AgentTabState

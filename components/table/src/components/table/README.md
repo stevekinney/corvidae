@@ -221,6 +221,7 @@ Set `labelStackedTitle` on a `fit` Table to show the column's label above each s
 | `children` | `(opaque)` | yes | — | TableHeader, TableBody, etc. Not expressible in JSON Schema; see the component types for the signature. |
 | `scrollContainerProps` | `(opaque)` | no | — | Attributes forwarded to the generated `.cinder-table-scroll` wrapper when `scrollable` is true. The wrapper is focusable by default so keyboard users can scroll read-only wide tables. When the table has a caption, or when `aria-label` or `aria-labelledby` is provided here, the wrapper becomes a named `region`; pass `role` or `tabindex` here to override those defaults. Not expressible in JSON Schema; see the component types for the signature. |
 | `sort` | `(opaque)` | no | — | Bound sort state. When the user activates a sortable header, this prop is updated to reflect the new column / direction. Pass `undefined` initially when no column is sorted; the component will never write back `undefined` itself (sort always toggles to a column). Not expressible in JSON Schema; see the component types for the signature. |
+| `sortLinks` | `(opaque)` | no | — | Sorts as links. A sortable header cell whose `column` is listed renders a link to its next direction in place of its button, and a `fit` table's stacked form lists the links in place of its select. A link always navigates: it never changes `sort`, which the page passes back. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

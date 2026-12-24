@@ -28,14 +28,14 @@ describe('TabPanel', () => {
 
   test('only the active panel renders and carries role="tabpanel"', () => {
     const { container } = render(Wrapper, { value: 'a', items });
-    const panels = Array.from(container.querySelectorAll('[role="tabpanel"]'));
+    const panels = Array.from(container.querySelectorAll('[role="tabpanel"]:not([hidden])'));
     expect(panels).toHaveLength(1);
     expect(panels[0]?.textContent).toContain('A body');
   });
 
   test('panel id and aria-labelledby derive from the instance baseId and the value', () => {
     const { container } = render(Wrapper, { value: 'b', items });
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     // Ids are namespaced by the root Tabs instance's $props.id() baseId so that
     // sibling Tabs sharing a value do not collide; the value-suffix is stable
     // and the panel's labelledby points back at the matching tab in the same
@@ -51,7 +51,7 @@ describe('TabPanel', () => {
   test('the rendered panel id matches the active tab aria-controls', () => {
     const { container } = render(Wrapper, { value: 'a', items });
     const tab = container.querySelector('[role="tab"][aria-selected="true"]');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(tab?.getAttribute('aria-controls')).toBe(panel?.id);
   });
 
@@ -59,7 +59,7 @@ describe('TabPanel', () => {
     const customTabId = 'my-custom-tab-id';
     const { container } = render(AriaLabelledbyHarness, { value: 'a', customTabId });
     const tab = container.querySelector('[role="tab"]');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     // The Tab's id was overridden; the panel's aria-labelledby points at it,
     // keeping the ARIA tab→panel relationship intact for the custom-id case.
     expect(tab?.id).toBe(customTabId);
@@ -72,6 +72,8 @@ describe('TabPanel', () => {
       items,
       tabPanelRest: { 'data-testid': 'probe' },
     });
-    expect(container.querySelector('[role="tabpanel"]')?.getAttribute('data-testid')).toBe('probe');
+    expect(
+      container.querySelector('[role="tabpanel"]:not([hidden])')?.getAttribute('data-testid'),
+    ).toBe('probe');
   });
 });

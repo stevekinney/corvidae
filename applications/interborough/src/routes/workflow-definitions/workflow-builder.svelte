@@ -673,7 +673,7 @@
       <div class="weft-workflow-builder__notice">{@render notice()}</div>
     {/if}
 
-    <Tabs.Panel value="builder">
+    <Tabs.Panel lazy value="builder">
       {#if view !== undefined}
         {#if error !== ''}
           <Alert variant="danger">{error}</Alert>
@@ -951,7 +951,7 @@
       {/if}
     </Tabs.Panel>
 
-    <Tabs.Panel value="json">
+    <Tabs.Panel lazy value="json">
       <div class="weft-workflow-builder__json" inert={locked}>
         <JsonEditor
           bind:this={jsonEditor}
