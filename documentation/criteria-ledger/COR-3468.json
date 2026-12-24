@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3468",
+  "branch": "steve/cor-3468-navigation",
+  "checkedAt": "7774013d1357fef95863e324f970ae972c9eaea3",
+  "briefVersion": "b36a840aa1cd",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "63faa5fc60 is the rename alone, plus removing the Lucide Navigation icon from the root icon list so the component can take the name; the root name therefore changes meaning, listed in MIGRATION.md and CHANGELOG.md"
+    },
+    {
+      "id": "AC2",
+      "status": "needs-decision",
+      "evidence": "git grep prints two lines in packages/component-tooling/browser-file-placement.json: paths in a past tree that place-browser-specs.ts --check compares against. Recommendation: exclude that file from AC2"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-navigation.playwright.ts 21 passed on a Sprite at 789d23b724, JavaScript off and on"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "wrap test passes at 789d23b724 and fails against the old component with link heights differing"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "the test 'never shows the closed menu links before or after hydration' reads every frame; passed at 789d23b724. It also passes on the old component, so it guards rather than reproduces"
+    },
+    {
+      "id": "AC6",
+      "status": "needs-decision",
+      "evidence": "existing tests pass, but navigation-mega-menu-hosting.test.ts Escape now takes two presses and the snippet helper makes aria-expanded optional; neither requires the moved panel. Recommendation: accept both"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "MIGRATION.md section 'Cinder 0.41.0: NavigationBar is Navigation'"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "the spec opens the server HTML through openServerRenderedPage with javaScriptEnabled false and true; against the rename commit's component with rebuilt fixtures 12 tests fail (c5aa5eb3b1) and the strengthened wrap test fails 2 of 2 (789d23b724). main has no Navigation name, so the rename commit is the control"
+    }
+  ]
+}
