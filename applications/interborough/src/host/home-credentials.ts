@@ -35,6 +35,7 @@ import {
 import {
   createConnectionRegistry,
   createSignInCredentialStore,
+  withoutRenewalClaims,
   type ConnectionRegistry,
   type ConnectionSource,
   type RegisteredConnection,
@@ -123,14 +124,15 @@ function olderRecordRemover(bungalow: HomeCredentialsOptions['bungalow']) {
 export function createHomeCredentials(options: HomeCredentialsOptions): HomeCredentials {
   const { bungalow, keys, ownerId, audience } = options;
   const workspaceId = bungalow.workspaceId;
+  // A home on one personal machine is the one writer of its directory; a shared one is not.
+  const exclusiveHomeLock = bungalow.capabilities.personalMachine;
   // One serializer per open home: two do not exclude each other.
   const records = createBungalowRecordStore(bungalow, {
     serializer: createWriteSerializer(),
-    // A home on one personal machine is the one writer of its directory; a shared one is not.
-    exclusiveHomeLock: bungalow.capabilities.personalMachine,
+    exclusiveHomeLock,
   });
   const now = options.now === undefined ? {} : { now: options.now };
-  const signInStore = createSignInCredentialStore({
+  const sealedSignIns = createSignInCredentialStore({
     records,
     keys,
     workspaceId,
@@ -142,6 +144,8 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
     },
     ...now,
   });
+  // Under the lock, no other process renews (`ChatgptAccount.close` waits out this one's).
+  const signInStore = exclusiveHomeLock ? withoutRenewalClaims(sealedSignIns) : sealedSignIns;
   const sealed = createSealedCredentialStore({ records, keys, workspaceId, ...now });
   const registry = createConnectionRegistry({
     store: sealed,

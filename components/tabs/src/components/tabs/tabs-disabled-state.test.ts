@@ -101,7 +101,7 @@ describe('Tabs disabled navigation', () => {
     const tabs = Array.from(container.querySelectorAll('[role="tab"]'));
     expect(tabs[1]?.getAttribute('aria-selected')).toBe('false');
     expect(tabs[2]?.getAttribute('aria-selected')).toBe('true');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('C body');
   });
 
@@ -124,11 +124,13 @@ describe('Tabs disabled navigation', () => {
     expect(tabs[2]?.getAttribute('aria-selected')).toBe('false');
     const cTab = requiredInstance(tabs[2], HTMLElement);
     expect(cTab.ownerDocument.activeElement).toBe(cTab);
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('A body');
     // Enter on the focused enabled tab activates it.
     await fireEvent.keyDown(cTab, { key: 'Enter' });
-    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain('C body');
+    expect(container.querySelector('[role="tabpanel"]:not([hidden])')?.textContent).toContain(
+      'C body',
+    );
   });
 
   test('dynamic disable: toggling a tab to disabled makes arrows skip it', async () => {

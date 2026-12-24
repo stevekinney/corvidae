@@ -134,7 +134,7 @@
 
     document
       .getElementById(editorId)
-      ?.querySelector<HTMLButtonElement>('[role="tab"][data-cinder-value="json"]')
+      ?.querySelector<HTMLElement>('[role="tab"][data-cinder-value="json"]')
       ?.focus({ preventScroll: true });
   }
 

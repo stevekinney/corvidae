@@ -9,6 +9,17 @@ export type TableSort = {
   /** Direction of the active sort. */
   direction: SortDirection;
 };
+/** A sort the table offers as a link, so a page without script can sort. */
+export type TableSortLink = {
+  /** The `column` of the header cell this sorts by. */
+  columnKey: string;
+  /** What the stacked form's list calls this sort, such as "Name, A to Z". */
+  label: string;
+  /** Direction this link sorts in. */
+  direction: SortDirection;
+  /** The address that shows the table in this order. */
+  href: string;
+};
 /** Vertical padding density for all cells in the table. */
 export type TableDensity = 'comfortable' | 'condensed' | 'spacious';
 
@@ -43,6 +54,8 @@ export type TableHeaderSelectionContext = {
 export type TableContext = {
   readonly sort: TableSort | undefined;
   onSortChange: (column: string) => void;
+  /** The caller's link for sorting `column` in `direction`, when `sortLinks` names one. */
+  sortLink?: (column: string, direction: SortDirection) => TableSortLink | undefined;
   /** Mirror of Table.selectable. Set synchronously at construction time. */
   readonly selectionEnabled?: boolean;
   /**
@@ -157,6 +170,12 @@ export type TableProps = Omit<HTMLTableAttributes, 'class'> & {
    * never write back `undefined` itself (sort always toggles to a column).
    */
   sort?: TableSort | undefined;
+  /**
+   * Sorts as links. A sortable header cell whose `column` is listed renders a link to its next
+   * direction in place of its button, and a `fit` table's stacked form lists the links in place of
+   * its select. A link always navigates: it never changes `sort`, which the page passes back.
+   */
+  sortLinks?: readonly TableSortLink[];
   /**
    * Accessible caption rendered as a `<caption>` element. It names the table for
    * assistive technology but is visually hidden: the heading above the table
