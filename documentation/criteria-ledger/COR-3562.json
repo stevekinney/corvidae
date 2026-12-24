@@ -1,9 +1,9 @@
 {
   "issue": "COR-3562",
   "branch": "steve/cor-3562-billing-catalog",
-  "checkedAt": "62ba8651a0fe0233b6ad9e0a9cea44370287a5a0",
+  "checkedAt": "ddea0c1c4b541a778254918a4795144e4cf1f1af",
   "briefVersion": "a5255bb8e2b1",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -52,8 +52,8 @@
     },
     {
       "id": "AC10",
-      "status": "not-met",
-      "evidence": "test:sandbox passed at 4fc16a8771, all nine checks (coordinator run). The script now has eleven checks and has not run at this head; it awaits the coordinator's run."
+      "status": "met-on-branch",
+      "evidence": "test:sandbox passed at 4de63cd3c4, all eleven checks, exit 0 (coordinator run). Later commits change the stand-in, its tests and the README, not push.ts, command.ts or scripts/sandbox.ts."
     }
   ]
 }
