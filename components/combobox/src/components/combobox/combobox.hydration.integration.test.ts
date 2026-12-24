@@ -26,10 +26,8 @@ const fruitProps = { id: 'fruit', label: 'Fruit', options: fruits };
 const fruitHtml = await renderSvelteOnServer(sourcePath, fruitProps);
 const chosenProps = { ...fruitProps, name: 'fruit', value: 'banana' };
 const customProps = { ...chosenProps, customValueAllowed: true as const };
-const [chosenHtml, customHtml] = await Promise.all([
-  renderSvelteOnServer(sourcePath, chosenProps),
-  renderSvelteOnServer(sourcePath, { ...chosenProps, customValueAllowed: true }),
-]);
+const chosenHtml = await renderSvelteOnServer(sourcePath, chosenProps);
+const customHtml = await renderSvelteOnServer(sourcePath, customProps);
 
 /** Hydrates `html` in a form after replacing the input's text, as a person typing would. */
 async function hydrateTyped(

@@ -38,18 +38,14 @@ const toolsProps = {
 };
 const tagProps = { id: 'tags', name: 'tag', value: ['svelte'], 'aria-label': 'Topics' };
 
-// Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
 const generatedIdProps = { name: 'tag', 'aria-label': 'Topics' };
-const [toolsHtml, tagHtml, generatedIdHtml] = await Promise.all([
-  renderSvelteOnServer(source('multi-select/src/components/multi-select/multi-select.svelte'), {
-    ...toolsProps,
-  }),
-  renderSvelteOnServer(source('tag-input/src/components/tag-input/tag-input.svelte'), tagProps),
-  renderSvelteOnServer(
-    source('tag-input/src/components/tag-input/tag-input.svelte'),
-    generatedIdProps,
-  ),
-]);
+const toolsSource = source('multi-select/src/components/multi-select/multi-select.svelte');
+const tagSource = source('tag-input/src/components/tag-input/tag-input.svelte');
+
+// Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
+const toolsHtml = await renderSvelteOnServer(toolsSource, { ...toolsProps });
+const tagHtml = await renderSvelteOnServer(tagSource, tagProps);
+const generatedIdHtml = await renderSvelteOnServer(tagSource, generatedIdProps);
 
 let cleanups: (() => Promise<void>)[] = [];
 
