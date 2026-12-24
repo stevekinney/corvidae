@@ -21,7 +21,7 @@ const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { createRawSnippet } = await import('svelte');
 const { default: LineChart } = await import('./line-chart.svelte');
 const { default: AreaChart } = await import('../area-chart/area-chart.svelte');
-const { default: BoundChart } = await import('../../test/fixtures/bound-selection.svelte');
+const { default: BoundChart } = await import('../../test/fixtures/bound-selection.fixture.svelte');
 
 afterEach(() => cleanup());
 

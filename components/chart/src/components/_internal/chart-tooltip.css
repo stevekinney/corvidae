@@ -47,7 +47,7 @@
     white-space: nowrap;
   }
 
-  .cinder-chart-tooltip__entry i {
+  .cinder-chart-tooltip__swatch {
     display: inline-block;
     inline-size: 0.625rem;
     block-size: 0.625rem;

@@ -142,7 +142,11 @@
           <strong>{readout.xLabel}</strong>
           {#each readout.entries as entry (entry.seriesId)}
             <span class="cinder-chart-tooltip__entry" data-cinder-series={entry.seriesId}>
-              <i style:background={entry.color} aria-hidden="true"></i><em
+              <i
+                class="cinder-chart-tooltip__swatch"
+                style:background={entry.color}
+                aria-hidden="true"
+              ></i><em
                 >{entry.label}:
                 <b>{entry.valueText}</b></em
               >
