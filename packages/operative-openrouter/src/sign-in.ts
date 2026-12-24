@@ -241,7 +241,8 @@ export function createOpenRouterSignIn(options: OpenRouterSignInOptions): OpenRo
       // The write may still have landed: revoke below.
     }
     try {
-      if ((await credentials.revoke(scope)).ok) return failure('save-failed');
+      const revoked = await credentials.revoke(scope);
+      if (revoked.ok) return failure('save-failed');
     } catch {
       // Reported below.
     }

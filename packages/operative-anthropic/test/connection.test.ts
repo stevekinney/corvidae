@@ -272,9 +272,7 @@ describe('an API-key connection', () => {
     const { sent, fetch } = recording();
     await bind(hostFor(), fetch).generate(MODEL)(context());
 
-    expect(sent[0]!.headers['anthropic-version']).toBe(
-      clean.sent[0]!.headers['anthropic-version']!,
-    );
+    expect(sent[0]!.headers['anthropic-version']).toBe(clean.sent[0]!.headers['anthropic-version']);
   });
 
   it('streams text and usage', async () => {
