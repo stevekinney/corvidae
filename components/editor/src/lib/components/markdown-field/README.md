@@ -49,6 +49,7 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 | `readonly` | `boolean` | no | — | Makes the surface read-only. The formatting toolbar is hidden with it. |
 | `required` | `boolean` | no | — | Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. |
 | `rows` | `number` | no | — | Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `4`. |
+| `suppressRemoteImages` | `boolean` | no | — | Show a note in place of each remote image instead of requesting it, as the Markdown renderer's `suppressRemoteImages` does. The value keeps the image. Defaults to `false`. |
 | `toolbarButtons` | (`"undo"` \| `"redo"` \| `"block-type"` \| `"bold"` \| `"italic"` \| `"code"` \| `"strikethrough"` \| `"link"` \| `"bullet-list"` \| `"ordered-list"` \| `"blockquote"`)[] | no | — | The formatting buttons to show, in order. All of them stay in view, wrapping in a narrow field. An empty list draws no toolbar. Keyboard shortcuts work whether or not their button shows. Defaults to the whole toolbar. |
 | `toolbarLabel` | `string` | no | — | The toolbar's accessible name. Defaults to `"Formatting toolbar"`. |
 | `toolbarVisible` | `boolean` | no | — | Whether the formatting toolbar shows. Bindable. Defaults to `true`. |
@@ -102,3 +103,10 @@ The names are `undo`, `redo`, `block-type`, `bold`, `italic`, `code`, `strikethr
 
 The list limits what is drawn, not what can be typed. Keyboard shortcuts such as Command or Control with B, Markdown typed or pasted into the surface, and undo and redo keep working when their buttons are left out.
 
+## Remote images
+
+A remote image is fetched from its own site as soon as it is drawn, which tells that site who is reading. `suppressRemoteImages` stops the field from requesting any: typed, pasted, dropped or already in `value`. It follows the Markdown renderer's [`suppressRemoteImages`](https://www.npmjs.com/package/@lostgradient/markdown) option, so an HTTP, HTTPS or protocol-relative image is held back, and a relative or `data:` image still shows. In its place the field shows "Remote image not loaded" with the image's alternative text. Only the display changes: `value` keeps the image as written.
+
+```svelte
+<MarkdownField id="capture" label="Capture" suppressRemoteImages />
+```

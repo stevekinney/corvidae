@@ -3,8 +3,14 @@
   import { MarkdownField } from '@lostgradient/editor';
 
   const SOURCE = '## Title\n\n- first\n- second';
-  // `assertion` is the fields the specs drive; `states` is every state at rest in one viewport.
-  const showsStates = new URLSearchParams(globalThis.location.search).get('fixture') === 'states';
+  // `assertion` is the fields the specs drive; `states` is every state at rest in one viewport;
+  // `suppressed` and `loading` are the toolbar and image options, with remote images held back or not.
+  const fixture = new URLSearchParams(globalThis.location.search).get('fixture');
+  const showsStates = fixture === 'states';
+  const showsOptions = fixture === 'suppressed' || fixture === 'loading';
+
+  let initialImage = $state('Before ![A cat](https://images.example/value.png) after.');
+  let receivedImages = $state('');
 
   let requiredForm = $state<HTMLFormElement>();
 
@@ -48,7 +54,31 @@
   }
 </script>
 
-{#if showsStates}
+{#if showsOptions}
+  <div class="fixture-markdown-field-options">
+    <MarkdownField
+      id="held"
+      label="Capture"
+      bind:value={initialImage}
+      toolbarButtons={['bold', 'italic', 'link', 'bullet-list']}
+      toolbarLabel="Formatting"
+      suppressRemoteImages={fixture === 'suppressed'}
+    />
+    <button
+      type="button"
+      onclick={() => (initialImage = '![Later](https://images.example/later.png)')}
+    >
+      Set later
+    </button>
+    <MarkdownField
+      id="received"
+      label="Received"
+      bind:value={receivedImages}
+      suppressRemoteImages={fixture === 'suppressed'}
+    />
+    <output data-testid="received-value">{receivedImages}</output>
+  </div>
+{:else if showsStates}
   <div class="fixture-markdown-field-states">
     <form bind:this={requiredForm} onsubmit={(event) => event.preventDefault()}>
       <MarkdownField id="state-required" name="notes" label="Required" required rows={1} />

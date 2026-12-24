@@ -558,6 +558,7 @@
     debounceMs: DEFAULT_DEBOUNCE_MS,
     getPlugins: () => plugins,
     ...(documentEditListener === undefined ? {} : { ondocumentedit: documentEditListener }),
+    ...(fieldOptions && { suppressRemoteImages: fieldOptions.suppressRemoteImages }),
     getReferenceSchemes: () => referenceSchemes,
     // Read through the prop on every call, so a host can replace either callback.
     oncaretcontextchange: (context) => onCaretContextChange?.(context),

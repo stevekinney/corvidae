@@ -22,10 +22,12 @@
     placeholder,
     toolbarButtons,
     toolbarLabel,
+    suppressRemoteImages,
   }: {
     placeholder?: string;
     toolbarButtons?: readonly MarkdownToolbarButton[];
     toolbarLabel?: string;
+    suppressRemoteImages?: boolean;
     initialValue?: string;
     label?: string;
     description?: string;
@@ -73,6 +75,7 @@
     {...placeholder ? { placeholder } : {}}
     {...toolbarButtons ? { toolbarButtons } : {}}
     {...toolbarLabel ? { toolbarLabel } : {}}
+    {...suppressRemoteImages === undefined ? {} : { suppressRemoteImages }}
     bind:value
     bind:toolbarVisible
   />

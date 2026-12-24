@@ -22,6 +22,7 @@ When a form refuses an empty required field, a message appears under the editor 
 - The focus ring is drawn around the whole frame while the surface has focus. A focused toolbar button draws its own ring, and the frame draws none.
 - The toolbar's commands and their shortcuts (bold, italic, link, list) act on the selection in the surface.
 - `toolbarButtons` chooses which buttons the toolbar draws, and `toolbarLabel` renames it. Every shortcut keeps working for a button that is left out. An empty list draws neither the toolbar nor the toggle.
+- With `suppressRemoteImages`, a held-back image is a line of text, "Remote image not loaded" followed by its alternative text, so it is read in place of the image.
 - The toggle button is a normal button: Enter or Space hides or shows the toolbar. Hiding it while focus is on the toggle leaves focus on the toggle.
 
 ## Names, roles, and state

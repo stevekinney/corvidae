@@ -44,6 +44,11 @@ export type MarkdownFieldProps = Omit<
   toolbarButtons?: readonly MarkdownToolbarButton[] | undefined;
   /** The toolbar's accessible name. Defaults to `"Formatting toolbar"`. */
   toolbarLabel?: string | undefined;
+  /**
+   * Show a note in place of each remote image instead of requesting it, as the Markdown renderer's
+   * `suppressRemoteImages` does. The value keeps the image. Defaults to `false`.
+   */
+  suppressRemoteImages?: boolean | undefined;
   /** Extra class names merged with `.cinder-markdown-field`. */
   class?: string | undefined;
   /** Called with the Markdown after each rich-text edit settles. */

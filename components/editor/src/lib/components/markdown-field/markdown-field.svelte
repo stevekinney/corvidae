@@ -36,6 +36,7 @@
     toolbarVisible = $bindable(true),
     toolbarButtons,
     toolbarLabel = 'Formatting toolbar',
+    suppressRemoteImages = false,
     class: customClassName,
     onValueChange,
     'aria-describedby': consumerDescribedBy,
@@ -96,6 +97,7 @@
   setMarkdownFieldEditorOptions({
     toolbarButtons: () => shownButtons,
     toolbarLabel: () => toolbarLabel,
+    suppressRemoteImages: () => suppressRemoteImages,
   });
 
   // The editor's own props accept no explicit `undefined`, so this is passed only when it is set.

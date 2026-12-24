@@ -11,6 +11,7 @@ export type MarkdownFieldEditorOptions = {
   toolbarButtons: () => readonly MarkdownToolbarButton[] | undefined;
   /** The toolbar's accessible name. */
   toolbarLabel: () => string;
+  suppressRemoteImages: () => boolean;
 };
 
 const [getStrict, setRaw, hasOptions] = createContext<MarkdownFieldEditorOptions>();
