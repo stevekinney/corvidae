@@ -22,11 +22,14 @@ type ShadowNode = {
   shadowRoots?: ShadowNode[];
 };
 
-/** The node of the user-agent part named `-webkit-slider-thumb`. */
+/**
+ * The node `::-webkit-slider-thumb` styles. Chromium marks it `id="thumb"` in the input's
+ * user-agent shadow tree and gives it no `pseudo` attribute.
+ */
 function findThumb(node: ShadowNode): ShadowNode | undefined {
-  const attributes = node.attributes ?? [];
   // Attributes arrive as name, value, name, value.
-  if (attributes.includes('-webkit-slider-thumb')) return node;
+  const attributes = node.attributes ?? [];
+  if (attributes[attributes.indexOf('id') + 1] === 'thumb') return node;
   for (const child of [...(node.shadowRoots ?? []), ...(node.children ?? [])]) {
     const found = findThumb(child);
     if (found) return found;
