@@ -12,8 +12,8 @@ import WorkerQueueTasks from './worker-queue-tasks.svelte';
 const task = (id: string, status: 'failed' | 'waiting'): QueueTask => ({
   operationId: id,
   status,
-  workflowId: undefined,
-  workflowType: undefined,
+  workflowId: 'run-1',
+  workflowType: 'release-notes',
   activityName: `task-${id}`,
   attempt: 3,
   at: Date.UTC(2026, 9, 30, 20, 0),
@@ -93,7 +93,9 @@ function renderTasks() {
     );
   async function update(next: Partial<typeof props>) {
     await view.rerender(next);
-    for (let turn = 0; turn < 4; turn += 1) await tick();
+    // One turn for the list to restore focus, one for a row's own component to go before it.
+    await tick();
+    await tick();
   }
   function focusRetry() {
     const button = [...(row('a')?.querySelectorAll('button') ?? [])].find(
