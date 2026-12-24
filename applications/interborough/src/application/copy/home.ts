@@ -132,11 +132,11 @@ export const HOME_COPY = {
      * event no plugin words is titled by its kind in plain words.
      */
     agentEvents: {
-      'steering.accepted': 'Change to a chat accepted',
-      'steering.applied': 'Change to a chat applied',
-      'steering.rejected': 'Change to a chat refused',
-      'steering.superseded': 'Change to a chat replaced by a newer one',
-      'steering.failed': 'Change to a chat couldn’t be applied',
+      'steering.accepted': 'Chat change accepted',
+      'steering.applied': 'Chat change applied',
+      'steering.rejected': 'Chat change refused',
+      'steering.superseded': 'Chat change replaced by a newer one',
+      'steering.failed': 'Chat change couldn’t be applied',
       'memory.governance': 'Memories updated',
       'run.registered': 'Run started',
       'run.settled': 'Run ended',

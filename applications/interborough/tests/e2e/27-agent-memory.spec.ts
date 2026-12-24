@@ -125,6 +125,8 @@ test.describe('the memory page /agents/:agent/memory', () => {
       expect(box.x).toBeGreaterThanOrEqual(end);
       expect(box.y).toBeCloseTo(searchBox.y - fieldBorder, 0);
       expect(box.height).toBeCloseTo(searchBox.height + 2 * fieldBorder, 0);
+      // A phone's controls are drawn compact and reach a finger's size through their hit area.
+      expect(box.height).toBeLessThanOrEqual(36);
       end = box.x + box.width;
     }
     // Nothing stands between that row and the first memory.

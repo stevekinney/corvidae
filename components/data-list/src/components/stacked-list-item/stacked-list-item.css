@@ -175,11 +175,13 @@
     row-gap: var(--cinder-space-1);
   }
 
-  /* The mark is one badge or several side by side (a run's states): the gap spaces them. */
+  /* The mark is one badge or several side by side (a run's states): the gap spaces them. A status
+   * word takes the title's line height, so a row with one is no taller than a row without. */
   .cinder-stacked-list-item__badge {
     display: inline-flex;
     flex: none;
     gap: var(--cinder-space-1);
+    line-height: var(--cinder-leading-snug);
     white-space: nowrap;
   }
 

@@ -697,7 +697,7 @@
             data-changes
             variant="secondary"
             {...phone.current
-              ? { size: 'md' as const, iconOnly: true as const, touchFace: true as const }
+              ? { size: 'md' as const, iconOnly: true as const }
               : { size: 'sm' as const }}
             aria-label={exporting
               ? MEMORY_COPY.govern.export.exporting
@@ -718,7 +718,6 @@
               mutating
               variant="secondary"
               size={phone.current ? 'md' : 'sm'}
-              touchFace={phone.current}
               iconOnly
               aria-label={MEMORY_COPY.add.action}
               aria-disabled={readOnly ? 'true' : undefined}
@@ -909,6 +908,7 @@
               <div class="ib-memory__search">
                 <SearchField
                   id="ib-memory-search"
+                  compactTouch={phone.current}
                   aria-label={MEMORY_COPY.searchLabel}
                   placeholder={phone.current
                     ? MEMORY_COPY.searchPlaceholderShort
@@ -925,7 +925,6 @@
                     {#snippet trigger()}
                       <Button
                         variant="secondary"
-                        touchFace
                         iconOnly
                         aria-label={MEMORY_COPY.filter.open(filtersOn)}
                         onclick={() => (filtersOpen = !filtersOpen)}
@@ -1085,6 +1084,14 @@
     gap: var(--cinder-space-2);
     align-items: center;
     min-inline-size: 0;
+  }
+
+  /* The buttons are drawn 32px and tapped at 44px, so on a touch screen they stand 12px apart. */
+  @media (any-pointer: coarse) {
+    .ib-memory__search,
+    .ib-memory__list-actions {
+      gap: var(--cinder-space-3);
+    }
   }
 
   .ib-memory__list-actions:empty {

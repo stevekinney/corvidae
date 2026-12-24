@@ -128,7 +128,7 @@ describe('a Bureau event', () => {
 
   test('an unclaimed kind named for Interborough’s own parts is titled in words a newcomer knows', () => {
     const titleOf = (kind: string) => bureauEntry(envelope({ kind }), null).title;
-    expect(titleOf('steering.applied')).toBe('Change to a chat applied');
+    expect(titleOf('steering.applied')).toBe('Chat change applied');
     expect(titleOf('memory.governance')).toBe('Memories updated');
     for (const title of Object.values(HOME_COPY.activity.agentEvents)) {
       expect(title).not.toMatch(/steering|governance|settled|taint|multiagent|registered/i);
