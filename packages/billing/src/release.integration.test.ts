@@ -38,7 +38,8 @@ test('packs billing with Storage as a dependency and not copied inside', async (
     directory,
   ]);
   const archive = join(directory, `lostgradient-billing-${version}.tgz`);
-  const files = (await run(['tar', '-tzf', archive])).split('\n');
+  const listed = await run(['tar', '-tzf', archive]);
+  const files = listed.split('\n');
   expect(files).toContain('package/dist/index.d.ts');
   expect(files.filter((file) => file.includes('internal/'))).toEqual([]);
   const manifest = JSON.parse(await run(['tar', '-xzOf', archive, 'package/package.json'])) as {
