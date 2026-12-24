@@ -165,8 +165,8 @@ describe('the plugins that hold agents back', () => {
   });
 });
 
-describe('the status column', () => {
-  test('says nothing for an agent that can run, Waiting on you for one with a chat that waits, and Unavailable for a held-back one', () => {
+describe('a row’s status', () => {
+  test('says nothing for an agent that can run or a held-back one, and Waiting on you for one with a chat that waits', () => {
     expect(rowStatus(availableRow(summary('assistant'), undefined))).toBeUndefined();
     expect(rowStatus(availableRow(summary('assistant'), used(NOW, 2, 0)))).toBeUndefined();
     expect(rowStatus(availableRow(summary('assistant'), used(NOW, 2, 1)))).toBe('waiting');
@@ -177,6 +177,6 @@ describe('the status column', () => {
           undefined,
         ),
       ),
-    ).toBe('unavailable');
+    ).toBeUndefined();
   });
 });

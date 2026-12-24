@@ -49,7 +49,7 @@
     ChevronLeft,
     ChevronRight,
     Download,
-    ListFilter,
+    Funnel,
     Plus,
     ShieldAlert,
   } from '@lucide/svelte';
@@ -691,52 +691,54 @@
         onUndone={closed}
       />
 
+      {#snippet listActions()}
+        {#if loaded > 0 && !quarantinedView}
+          <Button
+            data-changes
+            variant="secondary"
+            {...phone.current
+              ? { size: 'md' as const, iconOnly: true as const }
+              : { size: 'sm' as const }}
+            aria-label={exporting
+              ? MEMORY_COPY.govern.export.exporting
+              : MEMORY_COPY.govern.export.action}
+            disabled={governancePending}
+            onclick={() => governance?.exportAll()}
+          >
+            <Download aria-hidden="true" size={phone.current ? 16 : 14} />
+            {#if !phone.current}
+              {exporting ? MEMORY_COPY.govern.export.exporting : MEMORY_COPY.govern.export.action}
+            {/if}
+          </Button>
+        {/if}
+        {#if !firstUse && !quarantinedView}
+          <Tooltip text={MEMORY_COPY.add.action}>
+            <Button
+              data-changes
+              mutating
+              variant="secondary"
+              size={phone.current ? 'md' : 'sm'}
+              iconOnly
+              aria-label={MEMORY_COPY.add.action}
+              aria-disabled={readOnly ? 'true' : undefined}
+              aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+              onclick={() => {
+                if (!readOnly) adding?.ask();
+              }}
+            >
+              <Plus aria-hidden="true" size={16} />
+            </Button>
+          </Tooltip>
+        {/if}
+      {/snippet}
+
+      <!-- On a phone the title leaves the buttons no room, so they stand in the search row instead. -->
       <SectionHeading
         level={2}
         title={MEMORY_COPY.heading.title(agentName)}
         description={MEMORY_COPY.heading.description}
-      >
-        {#snippet actions()}
-          {#if loaded > 0 && !quarantinedView}
-            <Button
-              data-changes
-              variant="secondary"
-              {...phone.current
-                ? { size: 'md' as const, iconOnly: true as const }
-                : { size: 'sm' as const }}
-              aria-label={exporting
-                ? MEMORY_COPY.govern.export.exporting
-                : MEMORY_COPY.govern.export.action}
-              disabled={governancePending}
-              onclick={() => governance?.exportAll()}
-            >
-              <Download aria-hidden="true" size={phone.current ? 16 : 14} />
-              {#if !phone.current}
-                {exporting ? MEMORY_COPY.govern.export.exporting : MEMORY_COPY.govern.export.action}
-              {/if}
-            </Button>
-          {/if}
-          {#if !firstUse && !quarantinedView}
-            <Tooltip text={MEMORY_COPY.add.action}>
-              <Button
-                data-changes
-                mutating
-                variant="secondary"
-                size={phone.current ? 'md' : 'sm'}
-                iconOnly
-                aria-label={MEMORY_COPY.add.action}
-                aria-disabled={readOnly ? 'true' : undefined}
-                aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
-                onclick={() => {
-                  if (!readOnly) adding?.ask();
-                }}
-              >
-                <Plus aria-hidden="true" size={16} />
-              </Button>
-            </Tooltip>
-          {/if}
-        {/snippet}
-      </SectionHeading>
+        {...phone.current ? {} : { actions: listActions }}
+      />
 
       <!-- A filter that hides the search hits is not "no match": the hits are there. -->
       {#snippet emptiness()}
@@ -906,7 +908,9 @@
                 <SearchField
                   id="ib-memory-search"
                   aria-label={MEMORY_COPY.searchLabel}
-                  placeholder={MEMORY_COPY.searchPlaceholder}
+                  placeholder={phone.current
+                    ? MEMORY_COPY.searchPlaceholderShort
+                    : MEMORY_COPY.searchPlaceholder}
                   bind:value={typed}
                   onClear={() => (typed = '')}
                 />
@@ -923,11 +927,12 @@
                         aria-label={MEMORY_COPY.filter.open(filtersOn)}
                         onclick={() => (filtersOpen = !filtersOpen)}
                       >
-                        <ListFilter aria-hidden="true" size={16} />
+                        <Funnel aria-hidden="true" size={16} />
                       </Button>
                     {/snippet}
                     <div class="ib-memory__filters" data-stacked>{@render filters()}</div>
                   </Popover>
+                  <div class="ib-memory__list-actions">{@render listActions()}</div>
                 {/if}
               </div>
               {#if !phone.current}
@@ -1071,12 +1076,25 @@
     font-weight: 600;
   }
 
-  /* The field takes the row; on a phone the Filter button stands at its end. */
-  .ib-memory__search {
+  /* The field takes the row; on a phone Filter, Export and Add stand at its end. */
+  .ib-memory__search,
+  .ib-memory__list-actions {
     display: flex;
     gap: var(--cinder-space-2);
     align-items: center;
     min-inline-size: 0;
+  }
+
+  .ib-memory__list-actions:empty {
+    display: none;
+  }
+
+  /* Cinder spreads neighbouring icon buttons for a finger; Filter opens a popover, so it is not one,
+     and takes the same step here. */
+  @media (any-pointer: coarse) {
+    .ib-memory__search {
+      gap: var(--cinder-space-5);
+    }
   }
 
   .ib-memory__search > :global(:first-child) {

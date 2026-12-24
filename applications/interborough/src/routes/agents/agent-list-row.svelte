@@ -1,13 +1,13 @@
 <script lang="ts">
   /**
-   * One agent of the list as Cinder's status-first row (board PageAgents, "Agents, /agents" and
+   * One agent of the list as Cinder's two-line row (board PageAgents, "Agents, /agents" and
    * "Phone, list"), the same parts in the same places on every row (owner, 2026-12-23). Line one is
    * the bold human name and, at the right, when the agent was last used; one never used says "No
    * chats yet" on line two and nothing here. The identifier follows the name only when it says
    * something the name does not, as on Workflows. Line two is the description on one line, then the
-   * chat count at the right. The status column is empty for an agent that can run, says "Waiting on
-   * you" for one with a chat that waits on the person, and says "Unavailable" in neutral for one its
-   * plugin holds back. No avatar is drawn.
+   * chat count at the right. Most agents have no status, so no column is kept for one: "Waiting on
+   * you" follows the name of an agent with a chat that waits on the person. A held-back agent says
+   * nothing either, since its group is headed Unavailable. No avatar is drawn.
    *
    * The whole row is the link to the agent's page (a held-back agent has no page to open yet, so
    * its row is not a link). At the right a fixed slot holds the icon buttons, Memory, New chat and,
@@ -50,7 +50,7 @@
   const time = $derived(row.usage?.lastChatAt == null ? undefined : activity);
   /** A name that only spells the identifier out ("Tool runner" for tool-runner) says it all. */
   const nameSaysIdentifier = $derived(sameWords(row.title, row.id.slice(row.id.indexOf(':') + 1)));
-  const status = $derived(countsKnown || row.state === 'unavailable' ? rowStatus(row) : undefined);
+  const status = $derived(countsKnown ? rowStatus(row) : undefined);
   const count = $derived(
     row.state === 'unavailable' && row.usage === undefined
       ? undefined
@@ -64,12 +64,10 @@
 {#snippet statusWord()}
   {#if status === 'waiting'}
     <span data-testid="agent-needs-you"><StatusDot word="Waiting on you" size="sm" /></span>
-  {:else if status === 'disabled'}
+  {:else}
     <span data-testid="agent-disabled"
       ><StatusDot status="neutral" label={AGENTS_COPY.row.disabled} size="sm" /></span
     >
-  {:else}
-    <StatusDot word="Unavailable" size="sm" />
   {/if}
 {/snippet}
 
@@ -176,11 +174,11 @@
      row is not a link, and the only way on is its group's Enable and restart. -->
 {#if row.state === 'unavailable'}
   <StackedListItem
+    lines
     tooltip={row.title}
     wrapMeta={phone}
     data-agent={row.id}
     data-state={row.state}
-    {...status === undefined || phone ? {} : { status: statusWord }}
     {...time === undefined ? {} : { time: timeText }}
   >
     {#snippet title()}{@render titleLine()}{/snippet}
@@ -188,12 +186,13 @@
   </StackedListItem>
 {:else}
   <StackedListItem
+    lines
     href={router.href(agentPath(row.id))}
     tooltip={row.title}
     wrapMeta={phone}
     data-agent={row.id}
     data-state={row.state}
-    {...status === undefined ? {} : { status: statusWord }}
+    {...status === undefined ? {} : phone ? { status: statusWord } : { badge: statusWord }}
     {...time === undefined ? {} : { time: timeText }}
     {...phone ? {} : { trailing: actionSlot }}
     {...phone && count !== undefined && row.description ? { detail: description } : {}}

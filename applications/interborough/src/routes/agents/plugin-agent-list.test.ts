@@ -162,7 +162,9 @@ describe('the agents a disabled plugin holds back', () => {
       expect(held?.getAttribute('data-state')).toBe('unavailable');
       expect(held?.querySelector('.ib-agent-name')?.textContent).toBe(title);
       expect(held?.querySelector('[data-testid="agent-identifier"]')).toBeNull();
-      expect(held?.textContent).toContain('Unavailable');
+      // The group's heading says it once, so no row says it again.
+      expect(held?.textContent).not.toContain('Unavailable');
+      expect(held?.querySelector('[data-cinder-status]')).toBeNull();
       expect(held?.querySelector('[data-testid="agent-description"]')?.textContent).toBe(
         description,
       );
@@ -172,7 +174,6 @@ describe('the agents a disabled plugin holds back', () => {
       // Its address is not an agent the Bureau lists, so the row opens nothing.
       expect(held?.querySelector('a[href]')).toBeNull();
       expect(held?.querySelector('[data-testid="agent-new-chat"]')).toBeNull();
-      expect(held?.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
     }
     // The agents that can run stay in the first card, and the held-back ones are not among them.
     const available = container.querySelector('[data-testid="agents-available"]');

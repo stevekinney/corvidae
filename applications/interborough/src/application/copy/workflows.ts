@@ -1020,7 +1020,8 @@ export const WORKFLOW_COPY = {
     compatible: 'Compatible',
     incompatible: 'Breaking',
     noCurrent: 'No current revision',
-    noComparison: 'No compatibility comparison',
+    /** The oldest version, which has none before it to compare with. */
+    noComparison: 'First version',
     noCurrentDescription: 'There is no current revision to compare with.',
     /** Why a revision is not compatible with the current one. */
     reason: (reason: string): string => {

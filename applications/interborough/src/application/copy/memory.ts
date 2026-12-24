@@ -17,12 +17,14 @@ export const MEMORY_COPY = {
   /** The link on an agent's page that opens its memory. */
   link: 'Memory',
   heading: {
-    title: (agent: string): string => `What ${agent} has learned and been told`,
+    title: (agent: string): string => `What ${agent} knows`,
     description: 'It reads these in every chat.',
   },
   listLabel: 'What this agent remembers',
   searchLabel: 'Search memories',
   searchPlaceholder: 'Search memories',
+  /** On a phone the field shares its row with three buttons, and keeps its whole name for a reader. */
+  searchPlaceholderShort: 'Search',
   clearSearch: 'Clear search',
   loadMore: 'Load more',
   loading: 'Loading memories',

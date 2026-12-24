@@ -11,6 +11,7 @@
     Button,
     CopyButton,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     Skeleton,
     StackedListItem,
@@ -90,48 +91,53 @@
       description={copy.emptyDescription}
     />
   {:else}
-    <DataList
-      items={[...revisions.data]}
-      key={(revision: SavedWorkflowVersion) => revision.version}
-      aria-label={copy.caption}
-    >
-      {#snippet children(revision: SavedWorkflowVersion)}
-        <StackedListItem data-version={revision.workflowVersion} wrapMeta trailingGlyph>
-          {#snippet title()}
-            <span data-testid="workflow-revision-title">{copy.versionTitle(revision.version)}</span>
-          {/snippet}
-          {#snippet badge()}
-            {#if revision.current}<Badge size="sm" variant="neutral">{copy.current}</Badge>{/if}
-          {/snippet}
-          {#snippet time()}
-            <time datetime={revision.savedAt}
-              >{dayAndTime(Date.parse(revision.savedAt), Date.now())}</time
-            >
-          {/snippet}
-          {#snippet meta()}
-            {#snippet verdict()}
-              <span data-testid="workflow-revision-verdict">
-                {#if revision.compatibility === 'compatible'}
-                  {copy.compatible}
-                {:else if revision.compatibility === 'breaking'}
-                  <StatusDot size="sm" status="warning" label={copy.incompatible} />
-                {:else}
-                  {copy.noComparison}
-                {/if}
-              </span>
+    <!-- The rows bleed into the page's gutter, so their text starts on the line the header's does. -->
+    <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-records__bounded-list">
+      <DataList
+        items={[...revisions.data]}
+        key={(revision: SavedWorkflowVersion) => revision.version}
+        aria-label={copy.caption}
+      >
+        {#snippet children(revision: SavedWorkflowVersion)}
+          <StackedListItem data-version={revision.workflowVersion} wrapMeta trailingGlyph>
+            {#snippet title()}
+              <span data-testid="workflow-revision-title"
+                >{copy.versionTitle(revision.version)}</span
+              >
             {/snippet}
-            <RowFacts first={verdict} facts={versionFacts(revision)} />
-          {/snippet}
-          {#snippet trailing()}
-            <CopyButton
-              appearance="inline"
-              value={revision.hash}
-              label={copy.copyVersion(revision.version)}
-            />
-          {/snippet}
-        </StackedListItem>
-      {/snippet}
-    </DataList>
+            {#snippet badge()}
+              {#if revision.current}<Badge size="sm" variant="neutral">{copy.current}</Badge>{/if}
+            {/snippet}
+            {#snippet time()}
+              <time datetime={revision.savedAt}
+                >{dayAndTime(Date.parse(revision.savedAt), Date.now())}</time
+              >
+            {/snippet}
+            {#snippet meta()}
+              {#snippet verdict()}
+                <span data-testid="workflow-revision-verdict">
+                  {#if revision.compatibility === 'compatible'}
+                    {copy.compatible}
+                  {:else if revision.compatibility === 'breaking'}
+                    <StatusDot size="sm" status="warning" label={copy.incompatible} />
+                  {:else}
+                    {copy.noComparison}
+                  {/if}
+                </span>
+              {/snippet}
+              <RowFacts first={verdict} facts={versionFacts(revision)} />
+            {/snippet}
+            {#snippet trailing()}
+              <CopyButton
+                appearance="inline"
+                value={revision.hash}
+                label={copy.copyVersion(revision.version)}
+              />
+            {/snippet}
+          </StackedListItem>
+        {/snippet}
+      </DataList>
+    </EdgeToEdgeList>
     <p class="weft-workflow-revisions__footnote" data-testid="workflow-revisions-footnote">
       {copy.footnote}
     </p>
