@@ -384,7 +384,7 @@ describe('a tool source', () => {
     const tested = '2026-11-11T09:00:00.000Z';
     expect(
       sourceStatusFacts({ kind: 'openapi', credentials: ['key'], lastTested: tested }, now),
-    ).toEqual(['API key', 'last tested 1 h ago', 'OpenAPI spec']);
+    ).toEqual(['API key', 'Last tested 1 h ago', 'OpenAPI spec']);
     // The credential's name says which kind it is; one this form did not store is only "stored".
     expect(sourceStatusFacts({ kind: 'mcp', credentials: ['token'] }, now)).toEqual([
       'Bearer token',

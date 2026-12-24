@@ -82,7 +82,7 @@
     {#if origin.scheduleId !== null && origin.schedulePath !== null}
       {@const schedulePath = origin.schedulePath}
       <a href={router.href(schedulePath)}><code class="ib-identifier">{origin.scheduleId}</code></a>
-      ({TASK_COPY.schedule})
+      <span>({TASK_COPY.schedule})</span>
       {#if origin.manual}<span class="ib-run-origin__fact">{TASK_COPY.firedByHand}</span>{/if}
     {/if}
     <!-- A run only the engine holds ran in no session, so there is nothing to link to. -->
@@ -98,7 +98,7 @@
   {:else if origin.kind === 'agent'}
     {@render link(origin.href)} ({TASK_COPY.agent})
   {:else if origin.kind === 'agent-run'}
-    An agent's tool call
+    <span>An agent's tool call</span>
     <span class="ib-run-origin__fact">{origin.agentName}</span>
     <a class="ib-run-origin__fact" href={router.href(origin.href)}>Calling run</a>
   {:else if origin.kind === 'goal'}

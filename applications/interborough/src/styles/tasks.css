@@ -377,11 +377,15 @@
 }
 
 /* What follows the name of the thing that started a run: its own piece, set apart by space and never
- * a comma, with a capital like every other fact. */
+ * a comma, with a capital like every other fact. The space ends the piece before, so a fact that
+ * wraps starts on the line's own edge. */
 .ib-run-origin__fact {
   display: inline-block;
   max-inline-size: 100%;
-  margin-inline-start: var(--cinder-space-1-5);
+}
+
+:has(+ .ib-run-origin__fact) {
+  margin-inline-end: var(--cinder-space-1-5);
 }
 
 .ib-run-origin__fact::first-letter {

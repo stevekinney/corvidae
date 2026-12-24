@@ -76,18 +76,18 @@ export const WORKFLOW_COPY = {
     runsToday: (count: number): string => `${String(count)} ${count === 1 ? 'run' : 'runs'} today`,
     runningRuns: (count: number): string => `${String(count)} running`,
     /** When an engine-defined workflow last ran, which its row says after its counts. */
-    lastRan: (when: string): string => `last ${when}`,
+    lastRan: (when: string): string => `Last ran ${when}`,
     runningStep: (step: number | null, totalSteps: number | null): string =>
       step === null || totalSteps === null
         ? 'Running'
         : `Running, step ${String(step)} of ${String(totalSteps)}`,
     waitingOnYou: 'Waiting on you',
     waiting: 'Waiting',
-    lastRunDone: 'last run done',
+    lastRunDone: 'Last run done',
     /** Said beside the Failed status word, so it names only where the run stopped. */
-    lastRunFailedAtStep: (step: number): string => `stopped at step ${String(step)}`,
-    lastRunCanceled: 'last run canceled',
-    lastRunTimedOut: 'last run timed out',
+    lastRunFailedAtStep: (step: number): string => `Stopped at step ${String(step)}`,
+    lastRunCanceled: 'Last run canceled',
+    lastRunTimedOut: 'Last run timed out',
     /** A file the Bureau cannot use, named by its file. */
     fileName: (id: string): string => `${id}.json`,
     schedules: (count: number): string => `${String(count)} schedules`,

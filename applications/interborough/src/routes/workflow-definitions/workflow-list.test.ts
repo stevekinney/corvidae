@@ -256,7 +256,7 @@ describe('the list of workflows', () => {
     const code = row(container, 'order-processing');
     await waitFor(() => expect(partsOf(code)).toHaveLength(3));
     expect(partsOf(code).slice(0, 2)).toEqual(['1 run today', '1 running']);
-    expect(partsOf(code)[2]).toMatch(/^last (?:just now|\d+s ago|0m ago)$/);
+    expect(partsOf(code)[2]).toMatch(/^Last ran (?:just now|\d+s ago|0m ago)$/);
     expect(testId(code, 'workflow-last-run')).toBeNull();
     const asked = stub?.callsTo('weft.workflows.list').map((call) => call.params['type']);
     // The engine is asked for the code type, and for the file the Bureau cannot count, and for no

@@ -402,10 +402,10 @@ export const RUN_DETAIL_COPY = {
     priority: (priority: number): string =>
       Math.abs(priority) >= 1_000_000_000
         ? priority < 0
-          ? 'runs last'
-          : 'runs first'
-        : `priority ${String(priority)}`,
-    replay: { safe: 'no side effects', effectful: 'has side effects' },
+          ? 'Runs last'
+          : 'Runs first'
+        : `Priority ${String(priority)}`,
+    replay: { safe: 'No side effects', effectful: 'Has side effects' },
     /** Who registered a hook, for the sources that are not a plugin or the run’s agent. */
     sources: { bureau: 'Interborough', direct: 'This run' },
     /** The hook points, in the person’s words. A point this table does not know is shown as its name, in code. */

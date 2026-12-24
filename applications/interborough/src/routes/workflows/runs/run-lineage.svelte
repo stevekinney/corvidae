@@ -171,7 +171,7 @@
 {#if origin.kind === 'person' && task === undefined && startedRun !== undefined}
   <li class="ib-run-lineage__item" data-depth="2" data-started-run>
     <span class="ib-run-origin__kind">{RUN_DETAIL_COPY.lineage.run}</span>
-    {startedRun.title}
+    <span>{startedRun.title}</span>
     <span class="ib-run-origin__fact">{dayStamp(startedRun.startedAt, viewerTimeZone())}</span>
   </li>
 {/if}
