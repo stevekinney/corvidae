@@ -112,7 +112,7 @@ function paintText(context: Painter, node: Text, parent: Element, offset: Offset
   }
 }
 
-function paintElement(context: Painter, element: Element, offset: Offset, scrolled: Offset): void {
+function paintElement(context: Painter, element: Element, offset: Offset): void {
   if (element.matches(LEFT_OUT)) return;
   const style = getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return;
@@ -122,7 +122,12 @@ function paintElement(context: Painter, element: Element, offset: Offset, scroll
     return;
   }
   context.fillStyle = style.backgroundColor;
-  context.fillRect(box.left + offset.x, box.top + offset.y, box.width, box.height);
+  // Whole canvas pixels: two boxes that meet on a fraction of one would show a seam between them.
+  const { a: scale } = context.getTransform();
+  const snap = (value: number): number => Math.round(value * scale) / scale;
+  const left = snap(box.left + offset.x);
+  const top = snap(box.top + offset.y);
+  context.fillRect(left, top, snap(box.right + offset.x) - left, snap(box.bottom + offset.y) - top);
   if (element.matches('.cinder-code-block__line')) {
     paintLineNumber(context, element, box, offset);
   }
@@ -139,7 +144,7 @@ function paintElement(context: Painter, element: Element, offset: Offset, scroll
     context.clip(clip);
   }
   for (const child of element.childNodes) {
-    if (child instanceof Element) paintElement(context, child, inner, scrolled);
+    if (child instanceof Element) paintElement(context, child, inner);
     else if (child instanceof Text) paintText(context, child, element, inner);
   }
   context.restore();
@@ -187,7 +192,7 @@ export async function drawCodeBlock(block: Element): Promise<Blob> {
   context.clip(outline);
   context.fillStyle = style.backgroundColor;
   context.fillRect(0, 0, width, height);
-  paintElement(context, block, { x: -box.left, y: -box.top }, scrolled);
+  paintElement(context, block, { x: -box.left, y: -box.top });
   // The block's hairline, which it draws as an inset shadow over its content.
   const edge = /^(?:rgb|rgba|color|oklab|oklch|lab|lch|hsl)\([^)]*\)/.exec(
     getComputedStyle(block, '::after').boxShadow,

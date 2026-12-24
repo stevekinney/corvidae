@@ -44,6 +44,9 @@ const blocks: FixtureBlock[] = [
   { code: sample, drawn: 'highlightedHtml' },
   { code: 'bun add @lostgradient/cinder', wrap: true },
   { code: 'const a = 1;', lineNumbers: true, annotate: true },
+  // No header, so Copy floats over the code's first line.
+  { code: 'bun test', language: false },
+  { code: `run ${'--flag value '.repeat(40)}`, wrap: true, language: false },
 ];
 const props = { blocks, tables: true };
 /** Copy and the image copy on each block, and Copy on the visible table. */
@@ -162,7 +165,9 @@ const codePositions = (page: Page) =>
       range.setStart(node!, 0);
       range.setEnd(node!, 1);
       const box = range.getBoundingClientRect();
-      return [Math.round(box.left), Math.round(box.top + window.scrollY)];
+      // The height catches a line that wraps differently, which leaves its first character alone.
+      const height = Math.round(code.getBoundingClientRect().height);
+      return [Math.round(box.left), Math.round(box.top + window.scrollY), height];
     }),
   );
 

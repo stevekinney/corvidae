@@ -12,6 +12,8 @@
     annotate?: boolean;
     highlightLine?: boolean;
     copyable?: boolean;
+    /** `false` leaves the language out, so the block has no header and Copy floats. */
+    language?: false;
   };
 </script>
 
@@ -29,15 +31,17 @@
 
   const escape = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
-  function propsOf({ drawn = 'plain', annotate, highlightLine, ...block }: FixtureBlock) {
+  function propsOf({ drawn = 'plain', annotate, highlightLine, language, ...block }: FixtureBlock) {
     return {
       copyable: true,
       ...block,
-      language: 'typescript',
+      ...(language === false ? {} : { language: 'typescript' }),
       ...(annotate ? { annotations: [{ line: 1, message: 'A note' }] } : {}),
       ...(highlightLine ? { highlightedLines: [1] } : {}),
       // `highlight` takes a theme second, where CodeBlock passes a language.
-      ...(drawn === 'highlighter' ? { highlighter: (code: string) => highlight(code) } : {}),
+      ...(drawn === 'highlighter'
+        ? { highlighter: (code: string) => highlight(code, 'dual') }
+        : {}),
       ...(drawn === 'highlightedHtml' ? { highlightedHtml: highlight(block.code) } : {}),
       ...(drawn === 'no-lines'
         ? { highlightedHtml: `<pre class="shiki"><code>${escape(block.code)}</code></pre>` }
