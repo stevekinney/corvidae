@@ -103,8 +103,8 @@ const LISTED: Readonly<Record<string, { readonly count: number; readonly why: st
     why: 'creating or retargeting a schedule: find(), refused',
   },
   'bureau-seams/session-forks.ts': {
-    count: 4,
-    why: 'a fork of a chat: find(), refused; looking up an external runner’s fork capability also uses find() and cannot branch a disabled agent',
+    count: 2,
+    why: 'the agent a model switch, a fork’s carried model and the context window are judged by: find() in agentSeenBy(), which starts nothing; looking up an external runner’s fork capability also uses find() and cannot branch a disabled agent',
   },
   'bureau-seams/approved-tool-scan.ts': { count: 1, why: 'reads tools, starts nothing' },
   'http/create-bureau-handler.ts': {

@@ -28,6 +28,21 @@
  * `bureau-run-contributors:v1:goal:<encoded goal id>`, which no run's key can be. A goal is never
  * removed, so neither is that record.
  *
+ * Who shaped a chat (COR-3235) is kept under `bureau-run-contributors:v1:context:<encoded chat id>`,
+ * since a request made for one run carries the earlier messages of others. It is one of:
+ *
+ * - `{"version":1,"state":"complete","people":[…],"generation":0,"incarnation":"…"}`, answered only
+ *   for that incarnation of the chat, so a chat made again under one id starts over;
+ * - `{"version":1,"state":"pending","people":[…],"generation":0}`: a chat being made, whose
+ *   incarnation the store has not given yet. It reads as not fully known;
+ * - `{"version":1,"state":"unknown","generation":0}`.
+ *
+ * Everyone on a run's record joins its chat's before their words can be in its history, and a run
+ * that is not fully known leaves the chat so. A record is complete only when the save that made the
+ * chat was recorded, or a fork copied a complete one: a chat with words and no record, as one made
+ * before these records or imported, is left unknown. Nobody is ever taken off, and the record goes
+ * when the chat is deleted. A subagent's answer adds nobody to its parent's chat.
+ *
  * What is not counted: content a run reads back. A parent's record does not name the editors of a
  * subagent whose output returns to it, and a workflow step's does not name the agents of earlier
  * steps; the child or step is judged on its own full set. A review decision (who approves a step)
@@ -218,6 +233,142 @@ function parseRunContributors(text: string): StoredRunContributors | undefined {
   return recordOf(people, generation, ancestors, instance as number | undefined);
 }
 
+type StoredChatContributors =
+  | {
+      readonly state: 'complete';
+      readonly people: readonly string[];
+      readonly generation: number;
+      readonly incarnation: string;
+    }
+  | { readonly state: 'pending'; readonly people: readonly string[]; readonly generation: number }
+  | { readonly state: 'unknown'; readonly generation: number };
+
+function encodeChatContributors(record: StoredChatContributors): string {
+  const { state, generation } = record;
+  if (record.state === 'unknown') return JSON.stringify({ version: 1, state, generation });
+  return JSON.stringify({
+    version: 1,
+    state,
+    people: record.people,
+    generation,
+    ...(record.state === 'complete' ? { incarnation: record.incarnation } : {}),
+  });
+}
+
+/** A stored chat record, or `undefined` when `text` is not one this release reads. */
+function parseChatContributors(text: string): StoredChatContributors | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const record = exactRecord(value, ['version', 'state', 'people', 'generation', 'incarnation']);
+  if (record === undefined || record.get('version') !== 1) return undefined;
+  const state = record.get('state');
+  const generation = record.get('generation');
+  if (!isGeneration(generation)) return undefined;
+  if (state === 'unknown') {
+    return record.has('people') || record.has('incarnation') ? undefined : { state, generation };
+  }
+  const people = record.get('people');
+  if (!isPeople(people)) return undefined;
+  if (state === 'pending') {
+    return record.has('incarnation') ? undefined : { state, people, generation };
+  }
+  const incarnation = record.get('incarnation');
+  if (state !== 'complete' || typeof incarnation !== 'string' || incarnation === '') {
+    return undefined;
+  }
+  return { state, people, generation, incarnation };
+}
+
+/** `current` with `people` added, or `undefined` when nothing would change. */
+function addingToChat(
+  current: Exclude<StoredChatContributors, { state: 'unknown' }>,
+  people: Contribution,
+): StoredChatContributors | undefined {
+  const union = combineContributions(current.people, people);
+  if (union === undefined) return { state: 'unknown', generation: current.generation + 1 };
+  if (union.length === current.people.length) return undefined;
+  return { ...current, people: union, generation: current.generation + 1 };
+}
+
+/** The record of a chat that is being made and has no words yet. */
+function openingChat(people: Contribution, generation: number): StoredChatContributors {
+  return people === undefined
+    ? { state: 'unknown', generation }
+    : { state: 'pending', people, generation };
+}
+
+/** A chat with words and no record: left not known, which no later write undoes. */
+const UNRECORDED_CHAT: StoredChatContributors = { state: 'unknown', generation: 0 };
+
+/** The incarnation the chat has now, or `undefined` when there is no such chat. */
+type ChatIncarnation = () => Promise<string | undefined>;
+
+/** Reads the incarnation of chat `chatId` from `sessions`, which a host may not have. */
+export function chatIncarnationFrom(
+  sessions:
+    | {
+        load(id: string): Promise<{ readonly incarnation?: string | undefined } | null | undefined>;
+      }
+    | undefined,
+  chatId: string,
+): ChatIncarnation {
+  return async () => {
+    const session = await sessions?.load(chatId);
+    return session?.incarnation;
+  };
+}
+
+/** A chat as a run that is about to write in it read it. */
+interface ChatBeforeRun {
+  readonly incarnation?: string | undefined;
+  readonly conversationHistory: { readonly ids: readonly unknown[] };
+}
+
+/**
+ * Everyone who shaped each chat (COR-3235). Someone is added before anything of theirs is in the
+ * chat's history, and nobody is ever taken off. Every write here rejects when the chat could be left
+ * reading as complete without whom it adds.
+ */
+interface ChatContributorStore {
+  /** Before the first words of a chat that has none. */
+  open(chatId: string, people: Contribution, current: ChatIncarnation): Promise<void>;
+  /** After the save that made the chat: its opened record is now that incarnation's. */
+  seal(chatId: string, incarnation: string): Promise<void>;
+  /**
+   * Before words reach a chat that has some. A chat with no record is left one that is not known.
+   * `writer` is the incarnation the words are for; a later body of the same id is left alone.
+   */
+  add(
+    chatId: string,
+    people: Contribution,
+    writer: string | undefined,
+    current: ChatIncarnation,
+  ): Promise<void>;
+  /**
+   * After a fork: the copy takes the people of its source, read after the history was copied. A
+   * source whose record is not complete for the incarnation forked leaves the copy not known.
+   */
+  copy(
+    source: { readonly chatId: string; readonly incarnation: string },
+    copy: { readonly chatId: string; readonly incarnation: string },
+  ): Promise<void>;
+  /** Everyone who shaped the chat of that incarnation, or that they are not fully known. */
+  contributorsOf(chatId: string, incarnation: string): Promise<RunContributors>;
+  /**
+   * Whether the chat was opened by {@link open} for first words it does not hold yet, by people
+   * who are all known: it has not been sealed by a save.
+   */
+  opened(chatId: string): Promise<boolean>;
+  /** As {@link contributorsOf}, or `undefined` for a chat that nothing was ever recorded for. */
+  recorded(chatId: string, incarnation: string): Promise<RunContributors | undefined>;
+  /** Removes the record with the chat it describes. Never rejects. */
+  forget(chatId: string, incarnation: string): Promise<void>;
+}
+
 /** A complete record of `people`, or the unknown one when they are not all known. */
 function recordOf(
   people: Contribution,
@@ -259,6 +410,12 @@ function adding(
 
 /** The contributor records of one Bureau. Every write is conditional on what it read. */
 export interface RunContributorStore {
+  readonly chats: ChatContributorStore;
+  /**
+   * What run `runId`'s record holds now, read without waiting for a write under way: each writer
+   * passes its own addition on once it has made it.
+   */
+  recordedContribution(runId: string): Promise<Contribution>;
   /** Everyone who shaped run `runId`, or that they are not fully known. Never rejects. */
   contributorsOf(runId: string): Promise<RunContributors>;
   /**
@@ -327,6 +484,18 @@ export interface RunContributorStore {
   changeContribution(actor: string | undefined, runId: string): Promise<Contribution>;
   /** Removes the record with the run it describes. Never rejects. */
   forget(runId: string): Promise<void>;
+  /**
+   * Puts run `runId` and chat `chatId` on each other's records, before the run's words are saved
+   * there: the run's people join the chat, and the chat's join the run, which is sent what they
+   * wrote. `before` is the chat as read, and one with no words yet is opened, to be sealed once
+   * saved. Rejects when the chat could be left reading as complete without whom it should hold.
+   */
+  joinChat(
+    runId: string,
+    chatId: string,
+    before: ChatBeforeRun | null | undefined,
+    current: ChatIncarnation,
+  ): Promise<void>;
   /**
    * Removes the records of runs that are gone. One is removed only when `exists` has answered no
    * on two passes at least `graceMilliseconds` apart, so no run still being started is taken, it is
@@ -407,12 +576,22 @@ export function createRunContributorStore(
       current: StoredRunContributors | null | undefined,
     ) => StoredRunContributors | null | undefined,
   ): Promise<void> {
+    await changeText(key, async (text) => {
+      const record = next(text === null ? null : parseRunContributors(text));
+      if (record === undefined) return undefined;
+      return record === null ? null : encodeRunContributors(record);
+    });
+  }
+
+  /** `next` answers the text to store, `null` to delete, `undefined` to leave the key alone. */
+  async function changeText(
+    key: string,
+    next: (text: string | null) => Promise<string | null | undefined>,
+  ): Promise<void> {
     for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
       const text = await store.get(key);
-      const record = next(text === null ? null : parseRunContributors(text));
-      if (record === undefined) return;
-      const value = record === null ? null : encodeRunContributors(record);
-      if (value === text) return;
+      const value = await next(text);
+      if (value === undefined || value === text) return;
       const committed = await store.conditionalBatch(
         [{ key, expectedValue: text }],
         [value === null ? { type: 'delete', key } : { type: 'set', key, value }],
@@ -556,8 +735,155 @@ export function createRunContributorStore(
     return candidates;
   }
 
+  // No run's or goal's key is this: `encodeURIComponent` leaves no `:`.
+  const chatKeyOf = (chatId: string): string =>
+    `${RUN_CONTRIBUTORS_KEY_PREFIX}context:${encodeURIComponent(chatId)}`;
+
+  /** Changes the record of a chat: `null` none yet, `undefined` one this release cannot read. */
+  async function changeChat(
+    chatId: string,
+    next: (
+      current: StoredChatContributors | null | undefined,
+    ) => Promise<StoredChatContributors | null | undefined>,
+  ): Promise<void> {
+    const key = chatKeyOf(chatId);
+    await recording(key, () =>
+      changeText(key, async (text) => {
+        const record = await next(text === null ? null : parseChatContributors(text));
+        if (record === undefined) return undefined;
+        return record === null ? null : encodeChatContributors(record);
+      }),
+    );
+  }
+
+  /**
+   * As {@link changeChat}, rejecting when the record could be left short of whom it should hold:
+   * one that is, or can still be sealed, complete, and could not be marked not known. With no such
+   * record the chat reads as not known whatever becomes of this process.
+   */
+  async function mustChangeChat(...change: Parameters<typeof changeChat>): Promise<void> {
+    await changeChat(...change);
+    const key = chatKeyOf(change[0]);
+    if (!unwritten.has(key)) return;
+    const text = await store.get(key);
+    const left = text === null ? undefined : parseChatContributors(text);
+    if (left !== undefined && left.state !== 'unknown') {
+      throw new Error('Who shaped the chat could not be recorded.');
+    }
+  }
+
+  const chats: ChatContributorStore = {
+    open(chatId, people, current) {
+      const added = people === undefined ? undefined : [...people];
+      return mustChangeChat(chatId, async (record) => {
+        if (record === null) return openingChat(added, 0);
+        if (record === undefined || record.state === 'unknown') return undefined;
+        if (record.state === 'pending' || record.incarnation === (await current())) {
+          return addingToChat(record, added);
+        }
+        // What a body of this id that is gone left behind.
+        return openingChat(added, record.generation + 1);
+      });
+    },
+    seal(chatId, incarnation) {
+      return mustChangeChat(chatId, async (record) =>
+        record?.state === 'pending' && incarnation !== ''
+          ? { ...record, state: 'complete', incarnation }
+          : undefined,
+      );
+    },
+    add(chatId, people, writer, current) {
+      const added = people === undefined ? undefined : [...people];
+      return mustChangeChat(chatId, async (record) => {
+        if (record === null) {
+          const now = await current();
+          if (now === undefined || (writer !== undefined && now !== writer)) return undefined;
+          return UNRECORDED_CHAT;
+        }
+        if (record === undefined || record.state === 'unknown') return undefined;
+        if (record.state === 'complete' && writer !== undefined && record.incarnation !== writer) {
+          return undefined;
+        }
+        return addingToChat(record, added);
+      });
+    },
+    async copy(source, { chatId, incarnation }) {
+      const taken = await chats.contributorsOf(source.chatId, source.incarnation);
+      const added = taken.known ? taken.people : undefined;
+      await mustChangeChat(chatId, async (record) => {
+        if (record === null) {
+          return added === undefined
+            ? UNRECORDED_CHAT
+            : { state: 'complete', people: added, generation: 0, incarnation };
+        }
+        if (record === undefined || record.state === 'unknown') return undefined;
+        return record.state === 'complete' && record.incarnation === incarnation
+          ? addingToChat(record, added)
+          : { state: 'unknown', generation: record.generation + 1 };
+      });
+    },
+    async contributorsOf(chatId, incarnation) {
+      try {
+        if (await behind(chatKeyOf(chatId))) return NOT_KNOWN;
+        const text = await store.get(chatKeyOf(chatId));
+        const record = text === null ? undefined : parseChatContributors(text);
+        return record?.state === 'complete' && record.incarnation === incarnation
+          ? { known: true, people: record.people }
+          : NOT_KNOWN;
+      } catch (error) {
+        report('Could not read who shaped a chat; it reads as not fully known.', error);
+        return NOT_KNOWN;
+      }
+    },
+    async opened(chatId) {
+      try {
+        if (await behind(chatKeyOf(chatId))) return false;
+        const text = await store.get(chatKeyOf(chatId));
+        return text !== null && parseChatContributors(text)?.state === 'pending';
+      } catch (error) {
+        report('Could not read who shaped a chat; it reads as not fully known.', error);
+        return false;
+      }
+    },
+    async recorded(chatId, incarnation) {
+      try {
+        const none =
+          !(await behind(chatKeyOf(chatId))) && (await store.get(chatKeyOf(chatId))) === null;
+        if (none) return undefined;
+      } catch (error) {
+        report('Could not read who shaped a chat; it reads as not fully known.', error);
+        return NOT_KNOWN;
+      }
+      return chats.contributorsOf(chatId, incarnation);
+    },
+    forget(chatId, incarnation) {
+      return changeChat(chatId, async (record) =>
+        record === undefined ||
+        record?.state === 'unknown' ||
+        (record?.state === 'complete' && record.incarnation === incarnation)
+          ? null
+          : undefined,
+      );
+    },
+  };
+
   return {
+    chats,
+    async recordedContribution(runId) {
+      const answer = await stored(runId);
+      return answer.known ? answer.people : undefined;
+    },
     contributorsOf,
+    async joinChat(runId, chatId, before, current) {
+      const people = await this.recordedContribution(runId);
+      if (before === null || before === undefined || before.conversationHistory.ids.length === 0) {
+        await chats.open(chatId, people, current);
+        return;
+      }
+      await chats.add(chatId, people, before.incarnation, current);
+      const written = await chats.contributorsOf(chatId, before.incarnation ?? '');
+      await this.join(runId, written.known ? written.people : undefined);
+    },
     begin(runId, people, parentRunId) {
       // Read before the first await: the caller owns it.
       const own = people === undefined || people instanceof Promise ? people : [...people];
@@ -681,9 +1007,11 @@ export function createRunContributorStore(
       return editor.runId === runId ? [] : contributionOf(editor.runId);
     },
     async reconcile(input) {
-      const goals = `${RUN_CONTRIBUTORS_KEY_PREFIX}goal:`;
+      // A goal's or a chat's record has a `:` past the prefix, which no run's key does.
       const listed = await store.list(RUN_CONTRIBUTORS_KEY_PREFIX);
-      const keys = listed.filter((key) => !key.startsWith(goals));
+      const keys = listed.filter(
+        (key) => !key.slice(RUN_CONTRIBUTORS_KEY_PREFIX.length).includes(':'),
+      );
       for (const [runId, text] of await removable(keys, input)) {
         const key = keyOf(runId);
         await store.conditionalBatch([{ key, expectedValue: text }], [{ type: 'delete', key }]);

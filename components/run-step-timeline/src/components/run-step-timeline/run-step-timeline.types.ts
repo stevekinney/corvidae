@@ -43,7 +43,7 @@ type RunStepDetailBase = {
   /** Controlled initial/current disclosure state. */
   open?: boolean | undefined;
   /** Fired when this detail panel is toggled. */
-  onToggle?: ((open: boolean) => void) | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 };
 
 /**

@@ -26,6 +26,7 @@
     destructive = false,
     flush = false,
     open = $bindable(false),
+    onOpenChange,
     onConfirm,
     onCancel,
     class: className,
@@ -145,12 +146,18 @@
     trigger = null;
   }
 
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
+
   function cancel(): void {
-    open = false;
+    setOpen(false);
     onCancel?.();
   }
   function confirm(): void {
-    open = false;
+    setOpen(false);
     onConfirm?.();
   }
 

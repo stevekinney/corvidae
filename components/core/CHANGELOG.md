@@ -1,7 +1,26 @@
 # Cinder changelog
 
-## Unreleased
+## 0.40.0
 
+- Breaking: callbacks are named one way across Cinder. A callback that reports a bindable prop is `on<Prop>Change`, `on<Prop>ChangeRequest` can refuse the change, `onDismiss` means the person closed it, `onExitComplete` means the closing animation finished, and a lowercase name is always the DOM's own event. The old names are gone:
+  - `Checkbox` and `Toggle`: `onValueChange` is `onCheckedChange`, and `onValueChangeRequest` is `onCheckedChangeRequest`.
+  - `Collapsible`, and the detail of a `RunStepTimeline` step: `onToggle` is `onOpenChange`.
+  - `Carousel`: `onSlideChange` is `onActiveIndexChange`.
+  - `KeyValueEditor`: `onValueChange` is `onEntriesChange`.
+  - `Citation`: `onCloseComplete` is `onExitComplete`. `CommandPalette`: `onClose` is `onExitComplete`.
+  - `SelectionPopover`: `onClose` is `onDismiss`.
+  - `DataTable`: `onReachEnd` is `onEndReached`.
+  - `DropZone`: `onFiles` is `onFilesAccepted`.
+  - `StackedListItem`: `onRetryClick` is `onRetry`. `TerminalFrame`: `onReloadRequest` is `onReload`.
+  - `Image`: `onLoad` and `onError` are `onload` and `onerror`.
+- More components say when they change a bindable prop, so a page can listen without binding. Each callback runs only when the component makes the change, never when the page does or when a form resets.
+  - `onOpenChange`: `AlertDialog`, `CommandMenu`, `CommandPalette`, `ConfirmDialog`, `Drawer`, `Dropdown`, `InlineConfirm`, `Modal`, `Popover`, `SpeedDial`, `ToolCallPanel`, `ToolCallRail` and `ToolPicker`. `NavigationBar` has `onMobileMenuOpenChange`.
+  - `onExpandedChange`: `SideNavigationGroup`, `StackedListItem` and `Text`. `Accordion` and `Tree` have `onExpandedIdsChange`, and `Sidebar` has `onCollapsedChange`.
+  - Selection: `ChoiceGrid` has `onValueChange` and `onValuesChange`, `DataTable` has `onSelectedRowIdsChange`, `MultiSelect` and `Tree` have `onSelectedIdsChange`, `RadioGroup` has `onValueChange`, and `ToolPicker` has `onSelectedChange`.
+  - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.
+- `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
+- `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
+- `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.
 - A `FeatureList` item accepts `titleHref`, which links its title, and `links`, a row of `{ label, href }` links under its description (`FeatureListLink`). The title's font, size, weight, letter spacing and line height can be set with custom properties such as `--cinder-feature-list-title-font-family`.
 - `ArticleCard` accepts `layout="plain"`, with no box and the date in a column of its own, and custom properties for the title's font, size, weight, letter spacing and line height, such as `--cinder-article-card-title-font-size`.
 - `Hero` and `ArticleHeader` titles can be set at display sizes with custom properties for the font, size, weight, letter spacing, line height and widest width, such as `--cinder-hero-title-font-size` and `--cinder-hero-title-max-inline-size`. Unset, they look as before.
@@ -9,9 +28,6 @@
 
 ## 0.39.0
 
-- `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
-- `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
-- `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.
 - A named subpath import such as `import { Button } from '@lostgradient/cinder/button'` keeps its component's styles in a production build. Vite drops a stylesheet that only the subpath's entry imports, so each component file now imports its own.
 - The base stylesheet, Table's and Button's are much smaller. Themed tokens are declared once instead of three times, and a light section nested in a dark one, or the reverse, now resolves every token for its own theme.
 - The base stylesheet no longer carries the styles only Cinder's components use, such as input frames and option rows. Each component brings what it needs. `_control-item.css` is gone.

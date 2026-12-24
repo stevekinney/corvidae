@@ -11,6 +11,7 @@
   setContext(navigationStateContextKey, () => applicationState);
 
   const nodes = $derived(applicationState.page.branch);
+  const metadata = $derived(applicationState.page.metadata);
   let mounted = $state(false);
   let navigated = $state(false);
   let title = $state("");
@@ -24,6 +25,21 @@
     }
   });
 </script>
+
+<svelte:head>
+  {#if metadata}
+    {#if metadata.title !== undefined}<title>{metadata.title}</title>{/if}
+    {#each metadata.tags as { name, property, content } (property ?? name)}
+      <meta {name} {property} {content} />
+    {/each}
+    {#if metadata.canonical !== undefined}
+      <link rel="canonical" href={metadata.canonical} />
+    {/if}
+    {#if metadata.structuredData !== undefined}
+      {@html metadata.structuredData}
+    {/if}
+  {/if}
+</svelte:head>
 
 {#snippet branch(node: RenderNode | undefined, index: number)}
   {#if node}

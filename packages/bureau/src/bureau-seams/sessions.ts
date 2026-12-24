@@ -1223,6 +1223,8 @@ export function createSessions<D extends AgentDefinitions>(
       }
       onStoreDeletionCommitted();
       if (!removedLiveRecord) await core.chatContentPurge.forget(deletedChat);
+      // COR-3235 — who shaped the chat goes with it.
+      if (removedLiveRecord) await core.runContributors.chats.forget(id, session.incarnation);
       // COR-1915 — the deleted chat's spend records go with it. A record left behind is ignored
       // anyway, since a chat recreated under the id has another incarnation, so a failure here is
       // diagnosed and never keeps the deletion from finishing.

@@ -25,10 +25,16 @@ import {
 } from '@lostgradient/operative';
 import type { Tool } from 'armorer';
 
-import { AgentFileError, type AgentFileDefinitionInput } from './agent-file';
+import { AgentFileError, type AgentFileDefinitionInput, type AgentFileProblem } from './agent-file';
 import type { AgentIdRenameRecord } from './agent-id-rename-store';
 import { agentSkillNames } from './agent-skills';
-import { type AgentModels, describeAgentModels } from './agent-models';
+import {
+  type AgentModels,
+  describeAgentModels,
+  describeAgentModelsFor,
+  type HiddenModel,
+  withholdsOwnModel,
+} from './agent-models';
 import { modelPolicyDenialOf, type BureauModelPolicyOptions } from './model-policy';
 import type {
   AgentCatalogChange,
@@ -274,7 +280,13 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * `undefined` when no agent has that name. A file agent is selectable within its `models` list;
    * a code-defined agent reports what its generation profile says.
    */
-  models(name: string): AgentModels | undefined;
+  models(name: string, hides?: HiddenModel): AgentModels | undefined;
+  /**
+   * COR-3235 — the agents a caller from whom `hides` withholds rows may not start: a code agent
+   * whose own model is withheld (no problem), and a file agent that is not ready over the rows
+   * that caller reads, with what is wrong with it.
+   */
+  withheld(hides: HiddenModel): ReadonlyMap<string, AgentFileProblem | undefined>;
   /** The tools an agent file may name: the deployment's tool catalog, by name. */
   tools(): readonly AgentToolDescription[];
   /**
@@ -884,12 +896,24 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     isDisabled(id) {
       return gate.isDisabled(id);
     },
-    models(name) {
+    withheld(hides) {
+      const withheld = new Map<string, AgentFileProblem | undefined>(files?.problemsSeenBy(hides));
+      for (const [name, { agent }] of byName) {
+        if (withholdsOwnModel(hides, effectiveOf(name, agent), descriptors())) {
+          withheld.set(name, undefined);
+        }
+      }
+      return withheld;
+    },
+    models(name, hides) {
       const code = byName.get(name);
       const agent = code === undefined ? files?.find(name) : effectiveOf(name, code.agent);
-      return agent === undefined
-        ? undefined
-        : describeAgentModels(agent, descriptors(), modelPolicy(), true);
+      if (agent === undefined) return undefined;
+      if (hides === undefined)
+        return describeAgentModels(agent, descriptors(), modelPolicy(), true);
+      // COR-3235: an agent that is withheld from this caller is not found.
+      if (catalog.withheld(hides).has(name)) return undefined;
+      return describeAgentModelsFor(hides, agent, descriptors(), modelPolicy(), true);
     },
     tools() {
       // A code-defined agent that names a catalog tool uses it too. Its `toolNames` come from

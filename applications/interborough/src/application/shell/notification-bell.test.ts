@@ -95,6 +95,22 @@ describe('NotificationBell', () => {
     expect(document.body.querySelector('.weft-notification-panel__group-label')).toBeNull();
   });
 
+  test('sets the agent who asks apart from the words around it, and leaves the sentence whole', async () => {
+    const store = memoryStore();
+    store.setActivity([
+      entry({ detail: 'Waiting for your approval from Tool runner', agent: 'Tool runner' }),
+    ]);
+    const { getByRole } = render(NotificationBell, { props: { store } });
+
+    await fireEvent.click(getByRole('button', { name: 'Notifications: 1 unread' }));
+
+    const detail = document.body.querySelector('.weft-notification-panel__item-detail');
+    expect(detail?.textContent).toBe('Waiting for your approval from Tool runner');
+    expect(detail?.querySelector('.weft-notification-panel__item-agent')?.textContent).toBe(
+      'Tool runner',
+    );
+  });
+
   test('is titled with the unread count, and has no alerts link', async () => {
     const store = memoryStore();
     store.setActivity([entry()]);
@@ -199,7 +215,7 @@ describe('NotificationBell', () => {
         kind: 'missed',
         icon: 'calendar-x',
         title: 'Daily summary missed its 3:00 AM run',
-        detail: '4 missed since Oct 30, Assistant',
+        detail: '4 missed since Oct 30 for Assistant',
         href: '/schedules/s-1',
       }),
     ]);

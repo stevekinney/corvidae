@@ -20,6 +20,7 @@
     collapsible = true,
     labelVisibility = 'visible',
     expanded = $bindable(true),
+    onExpandedChange,
     disabled = false,
     disabledReason,
     icon,
@@ -49,16 +50,22 @@
   const reasonText = $derived(disabledReason?.trim() || undefined);
   const sidebar = getSidebarContext();
 
+  function setExpanded(nextExpanded: boolean): void {
+    if (expanded === nextExpanded) return;
+    expanded = nextExpanded;
+    onExpandedChange?.(nextExpanded);
+  }
+
   function toggle(): void {
     if (disabled || !collapsible) return;
     // On the icon rail the group's items have no room to show, so the header opens the sidebar and
     // the group together instead of toggling a panel nobody can see.
     if (sidebar?.collapsed) {
       sidebar.expand();
-      expanded = true;
+      setExpanded(true);
       return;
     }
-    expanded = !expanded;
+    setExpanded(!expanded);
   }
 
   // Bubble active state from descendant items up to the trigger. The group is

@@ -21,6 +21,7 @@
   let {
     id: sidebarId,
     collapsed = $bindable(false),
+    onCollapsedChange,
     label = 'Sidebar',
     mobileBreakpoint = SIDEBAR_MOBILE_BREAKPOINT,
     drawerQuery,
@@ -109,12 +110,18 @@
     usesSsrResponsiveFallback && validatedMobileBreakpoint !== SIDEBAR_MOBILE_BREAKPOINT,
   );
 
+  function setCollapsed(nextCollapsed: boolean): void {
+    if (collapsed === nextCollapsed) return;
+    collapsed = nextCollapsed;
+    onCollapsedChange?.(nextCollapsed);
+  }
+
   const context: SidebarContextValue = {
     get collapsed() {
       return collapsed;
     },
     expand() {
-      collapsed = false;
+      setCollapsed(false);
     },
   };
   setSidebarContext(context);
@@ -149,7 +156,7 @@
     bind:open={
       () => !collapsed,
       (value: boolean) => {
-        collapsed = !value;
+        setCollapsed(!value);
       }
     }
     placement="left"

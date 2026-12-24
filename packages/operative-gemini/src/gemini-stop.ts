@@ -72,7 +72,7 @@ export function assertGeminiStop(options: {
   }
   assertProviderStop({
     provider: 'gemini',
-    stop: classifyGeminiFinishReason(candidate?.finishReason),
+    stop: classifyGeminiFinishReason(candidate?.finishReason ?? undefined),
     // The wire can say `null`, which is no value of the provider's.
     rawStop: candidate?.finishReason ?? undefined,
     usage,

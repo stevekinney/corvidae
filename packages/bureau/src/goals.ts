@@ -82,6 +82,7 @@ export interface BureauGoalsDependencies extends GoalControlDependencies {
   /** `undefined` when the catalog has no agent by this name, or a person disabled it (COR-2429). */
   readonly planAgent: (
     agentName: string,
+    principal?: string,
   ) =>
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
@@ -398,7 +399,7 @@ export function createBureauGoals<TName extends string = string>(
     if (typeof request.agentName !== 'string') {
       return rejected('invalid-configuration', 'The goal agent name must be text.');
     }
-    const plan = await planAgent(request.agentName);
+    const plan = await planAgent(request.agentName, request.principal);
     if (plan === undefined) {
       return rejected('agent-not-found', `Unknown agent "${request.agentName}".`);
     }

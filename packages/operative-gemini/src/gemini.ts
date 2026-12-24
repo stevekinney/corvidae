@@ -1094,8 +1094,10 @@ export function createGeminiProviderStream(
             if (context.signal?.aborted) break;
             const candidates = chunk.candidates ?? [];
             const parts = candidates[0]?.content?.parts ?? [];
-            if (candidates[0]?.finishReason !== undefined) terminal = candidates[0];
-            if (chunk.promptFeedback !== undefined) promptFeedback = chunk.promptFeedback;
+            // A later chunk that states nothing keeps what an earlier one said: the wire can say
+            // `null`, and a chunk after the stop can carry no reason at all.
+            if (candidates[0]?.finishReason != null) terminal = candidates[0];
+            if (chunk.promptFeedback?.blockReason != null) promptFeedback = chunk.promptFeedback;
 
             for (const part of parts) {
               mapper.push(part, position);

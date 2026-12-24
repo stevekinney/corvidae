@@ -331,7 +331,7 @@
           {label}
           checked={draft === true}
           disabled={inert}
-          onValueChange={(next) => {
+          onCheckedChange={(next) => {
             change(next);
             leave();
           }}
@@ -342,7 +342,7 @@
           {label}
           checked={switchedOn}
           disabled={inert}
-          onValueChange={(next) => {
+          onCheckedChange={(next) => {
             autosave.clear(name);
             onEdit?.();
             form.setSwitch(name, next);

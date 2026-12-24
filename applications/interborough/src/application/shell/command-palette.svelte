@@ -40,6 +40,7 @@
   import type { Snippet } from 'svelte';
 
   import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import IdentifierText from '~/src/lib/identifier-text.svelte';
   import { agentPath } from '~/src/lib/agent-paths.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
@@ -288,12 +289,12 @@
           {@const agent = run.agentName === null ? undefined : agentLabel(run.agentName)}
           <CommandItem
             value={`run-${run.id}`}
-            accessibleLabel={`${run.title}, ${runMeta(run, agent)}`}
+            accessibleLabel={[run.title, ...runMeta(run, agent)].join(', ')}
             onSelect={() => goTo(workflowDetailPath(run.id))}
           >
             {run.title}
             {#snippet leading()}<Play />{/snippet}
-            {#snippet meta()}{runMeta(run, agent)}{/snippet}
+            {#snippet meta()}<RowFacts facts={runMeta(run, agent)} prose />{/snippet}
           </CommandItem>
         {/each}
         {#each shown.workflows as workflow (workflow.id)}
@@ -324,8 +325,14 @@
           >
             {label}
             {#snippet leading()}<Bot />{/snippet}
-            {#snippet meta()}{#if named}<code class="ib-identifier">{agent.name}</code
-                >{', '}{/if}{PALETTE_COPY.agentKind}{/snippet}
+            {#snippet meta()}
+              {#snippet identifier()}<code class="ib-identifier">{agent.name}</code>{/snippet}
+              <RowFacts
+                first={named ? identifier : undefined}
+                facts={[PALETTE_COPY.agentKind]}
+                prose
+              />
+            {/snippet}
           </CommandItem>
         {/each}
         {#each shown.tools as tool (tool.name)}
@@ -343,10 +350,14 @@
           >
             {tool.title ?? tool.name}
             {#snippet leading()}<Wrench />{/snippet}
-            {#snippet meta()}{#if named}<code class="ib-identifier">{tool.name}</code
-                >{', '}{/if}{PALETTE_COPY.toolKind}{#if users.length > 0}{', '}{users.join(
-                  ', ',
-                )}{/if}{/snippet}
+            {#snippet meta()}
+              {#snippet identifier()}<code class="ib-identifier">{tool.name}</code>{/snippet}
+              <RowFacts
+                first={named ? identifier : undefined}
+                facts={[PALETTE_COPY.toolKind, ...(users.length === 0 ? [] : [users.join(', ')])]}
+                prose
+              />
+            {/snippet}
           </CommandItem>
         {/each}
       {/snippet}

@@ -60,10 +60,8 @@
 </script>
 
 <svelte:head>
-  <link rel="stylesheet" href="/package-components/chat/chat/chat.css" />
-  <meta name="robots" content="noindex, nofollow" />
-  <title>Theme preview — Cinder</title>
-</svelte:head>
+  <link rel="stylesheet" href="/package-components/chat/chat/chat.css" /></svelte:head
+>
 
 <div
   id="theme-preview-root"

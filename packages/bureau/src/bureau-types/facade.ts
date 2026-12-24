@@ -23,6 +23,7 @@ import type {
 import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import type { TaskRegistry } from '../task-registry';
 import type { InteractiveSurfaces } from '../interactive-surface/store';
+import type { HiddenModel } from '../agent-models';
 import type { BureauAttention } from '../attention-feed';
 import type { ConditionalTextValueStore } from '@lostgradient/storage';
 import type { RegistryAgnosticEngine } from '@lostgradient/weft';
@@ -516,7 +517,7 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * adds, as one list, most recent first, with the same items counted by area as its checks.
    * Reviews waiting on a person are never on it. See {@link BureauAttention}.
    */
-  attention(): Promise<BureauAttention>;
+  attention(hides?: HiddenModel): Promise<BureauAttention>;
   /**
    * COR-1876 — an event as a person reads it: a contributed formatter's sentence for its kind, or
    * the raw kind and the run link for an event no formatter claims. Pure; it never throws for a
@@ -620,9 +621,22 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    *
    * Some changes are not recorded, so a caller must cover them before it relies on `known: true`:
    * steering a session (`contexts.steer`), and calls a host relays straight to Weft (signal, bulk
-   * signal, start-or-signal, update). A review decision is not counted.
+   * signal, start-or-signal, update). Whoever decides a review is counted, and so is everyone who
+   * wrote the earlier messages the run is sent.
    */
   contributorsOf(runId: string): Promise<RunContributors>;
+
+  /**
+   * Everyone who shaped the earlier messages of the chat run `runId` sends (COR-3235): everyone
+   * recorded on every run that has written in it, kept when a run is removed or the history is
+   * compacted. A run Bureau knows to have no chat answers with nobody, which `contributorsOf` for the
+   * run itself must cover. For the host's own use; no transport carries it.
+   *
+   * It answers `{ known: false }` when it cannot be sure: a chat with words and no record, one
+   * imported or made before these records, a run it cannot place, or anything `contributorsOf` would
+   * not answer for one of its runs.
+   */
+  contributorsOfContext(runId: string): Promise<RunContributors>;
 
   /**
    * The durable Weft engine this bureau composed, or `undefined` when none is composed. It is the

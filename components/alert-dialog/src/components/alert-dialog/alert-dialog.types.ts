@@ -13,6 +13,8 @@ export type AlertDialogProps = Omit<DialogCancelProps, 'cancelLabel'> & {
   cancelLabel?: string;
   /** Controls whether the alert dialog is open; bindable for controlled usage. */
   open: boolean;
+  /** Called with the new state when the dialog closes itself, before `onAcknowledge` or `onCancel`. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /** Text rendered as the dialog's visible heading and accessible label. */
   title: string;
   /** Explanatory paragraph displayed in the dialog body and wired to the dialog via aria-describedby. */
