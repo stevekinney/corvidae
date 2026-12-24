@@ -1113,6 +1113,7 @@
             <RunActivity
               task={task.data}
               documentWorkflow={record !== undefined}
+              timelineNames={instance.timelineNames}
               threadId={goalTask ? attemptThreadId : undefined}
               {taskEvents}
               note={activityNote}

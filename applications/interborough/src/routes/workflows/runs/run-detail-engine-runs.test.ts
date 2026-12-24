@@ -607,6 +607,37 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     await waitFor(() => expect(retried).toBe(true));
   });
 
+  test('that ran agent steps lists and opens each by its title, and never says the engine’s name for it', async () => {
+    const ran = (step: number, status: string) => ({
+      step,
+      documentStep: step,
+      operationType: 'activity',
+      operationLabel: 'agent',
+      inputSummary: '{}',
+      timestamp: 2_000 + step,
+      duration: 600,
+      status,
+    });
+    serveFailedReleaseNotes([ran(0, 'completed'), ran(1, 'failed')]);
+
+    const view = mount('release-run');
+
+    const trigger = await findDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading);
+    if (!isDisclosureOpen(trigger)) await fireEvent.click(trigger);
+    const steps = await view.findByTestId('run-steps');
+    await waitFor(() =>
+      expect(
+        [...steps.querySelectorAll('.ib-step-row__name')].map((name) => name.textContent),
+      ).toEqual(['Find the release', 'Collect merged changes']),
+    );
+    expect(steps.querySelector('.ib-step-row__raw')).toBeNull();
+
+    await fireEvent.click(steps.querySelector('[data-step-row="1"]') as HTMLElement);
+    const opened = await within(steps).findByRole('article', { name: 'Collect merged changes' });
+    expect(within(opened).getByRole('heading', { name: 'Collect merged changes' })).not.toBeNull();
+    expect(opened.querySelector('.ib-step-detail__status')?.textContent).not.toContain('agent');
+  });
+
   test('COR-2543: a failed instance mounts a panel placed on a failed run in its Inspector tab, and a completed one does not', async () => {
     const panels = {
       apps: [
