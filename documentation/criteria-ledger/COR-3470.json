@@ -1,0 +1,94 @@
+{
+  "issue": "COR-3470",
+  "branch": "steve/cinder-code-block-server-highlighting",
+  "checkedAt": "3f61fed5f33595be3ad797ec86c687b2429b0cb3",
+  "briefVersion": "9b252beeeaf0",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "code-block.ssr.integration.test.ts (exit 0); types and README"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "check-token-contrast-code-block-theme.test.ts (exit 0), marked lines included"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "examples code-block.test.ts (exit 0); bundle-boundary integration test run in the first round, CI covers it now"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC1",
+      "status": "met-on-branch",
+      "evidence": "code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC2",
+      "status": "met-on-branch",
+      "evidence": "code-block-header.test.ts (exit 0); widths in the Playwright spec, CI only"
+    },
+    {
+      "id": "COR-3481-AC3",
+      "status": "met-on-branch",
+      "evidence": "code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC4",
+      "status": "met-on-branch",
+      "evidence": "code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC5",
+      "status": "met-on-branch",
+      "evidence": "code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC6",
+      "status": "met-on-branch",
+      "evidence": "code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC7",
+      "status": "met-on-branch",
+      "evidence": "code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC8",
+      "status": "met-on-branch",
+      "evidence": "48 server renders byte-identical before and after the COR-3481 work at 51b3ed82e9 (manual, not repeated for the correction round)"
+    },
+    {
+      "id": "COR-3481-AC9",
+      "status": "met-on-branch",
+      "evidence": "README sections and the filename and highlighted-lines examples"
+    }
+  ]
+}
