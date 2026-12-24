@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3280",
+  "branch": "steve/cor-3270-provider-connections",
+  "checkedAt": "8b3c5cfe28",
+  "briefVersion": "fd9711f4cde8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "operative-openrouter/test/sign-in.test.ts one request billed to the stored key; connection.test.ts usage without cost"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "sign-in.test.ts: wrong owner, wrong redirect, expired, denied, duplicate, racing, malformed"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "sign-in.test.ts failed write and disconnect rows; existing output-limit tests pass"
+    }
+  ]
+}
