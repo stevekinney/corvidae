@@ -83,7 +83,7 @@
             />{:else}{text}{/if}</span
         >
       {/snippet}
-      <RowFacts facts={model.line.map((entry) => entry.text)} fact={part} prose />
+      <RowFacts facts={model.line.map((entry) => entry.text)} fact={part} prose kindFirst={false} />
     {/if}
   {/snippet}
 </StackedListItem>

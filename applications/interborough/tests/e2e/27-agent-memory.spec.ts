@@ -117,12 +117,14 @@ test.describe('the memory page /agents/:agent/memory', () => {
       addBox: page.getByRole('button', { name: MEMORY_COPY.add.action, exact: true }),
       rowBox: rows.first(),
     });
-    // One row of controls: the buttons stand at the end of the search, and the first memory follows.
+    // One row of controls: the buttons stand at the end of the search, on its middle line and as tall
+    // as it, and the first memory follows. The box read is the input's, inside the field's border.
+    const fieldBorder = 1;
     let end = searchBox.x + searchBox.width;
     for (const box of [filterBox, exportBox, addBox]) {
       expect(box.x).toBeGreaterThanOrEqual(end);
-      expect(box.y).toBeGreaterThanOrEqual(searchBox.y);
-      expect(box.y + box.height).toBeLessThanOrEqual(searchBox.y + searchBox.height);
+      expect(box.y).toBeCloseTo(searchBox.y - fieldBorder, 0);
+      expect(box.height).toBeCloseTo(searchBox.height + 2 * fieldBorder, 0);
       end = box.x + box.width;
     }
     // Nothing stands between that row and the first memory.

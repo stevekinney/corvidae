@@ -293,6 +293,8 @@ describe('the History tab', () => {
     expect(rows[0]?.textContent).toContain(WORKFLOW_COPY.revisions.compatible);
     expect(rows[0]?.textContent).toContain('Edited in the builder: reworded step 2');
     expect(rows[1]?.textContent).toContain(WORKFLOW_COPY.revisions.incompatible);
+    // Neither verdict draws a dot, so both words start on the row's edge.
+    expect(testId(root, 'workflow-revisions')?.querySelector('.cinder-status-dot')).toBeNull();
     expect(rows[1]?.textContent).toContain(WORKFLOW_COPY.revisions.runsOnVersion(1));
   });
 

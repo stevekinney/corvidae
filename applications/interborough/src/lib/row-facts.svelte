@@ -24,6 +24,11 @@
      * name broken after the first would read as two facts.
      */
     prose?: boolean;
+    /**
+     * Whether the first fact says what kind of thing the row is, and so is one step stronger. A line
+     * whose facts are all of one sort ("4 steps", "1 run") says `false`, so none stands out.
+     */
+    kindFirst?: boolean;
   }
 
   let {
@@ -32,10 +37,14 @@
     first = undefined,
     last = undefined,
     prose = false,
+    kindFirst = true,
   }: Props = $props();
 </script>
 
-<span class="ib-row-facts" data-prose={prose ? '' : undefined}
+<span
+  class="ib-row-facts"
+  data-prose={prose ? '' : undefined}
+  data-kind-first={kindFirst ? '' : undefined}
   >{#if first !== undefined}<span class="ib-row-facts__fact">{@render first()}</span
     >{/if}{#each facts as text, index (index)}{#if index > 0 || first !== undefined}{' '}{/if}<span
       class="ib-row-facts__fact"
@@ -63,7 +72,7 @@
     margin-inline-end: var(--cinder-space-2-5);
   }
 
-  .ib-row-facts__fact:first-child:not(:last-child) {
+  .ib-row-facts[data-kind-first] .ib-row-facts__fact:first-child:not(:last-child) {
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-medium);
   }

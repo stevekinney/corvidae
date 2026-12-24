@@ -15,7 +15,6 @@
     EmptyState,
     Skeleton,
     StackedListItem,
-    StatusDot,
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
@@ -119,7 +118,9 @@
                   {#if revision.compatibility === 'compatible'}
                     {copy.compatible}
                   {:else if revision.compatibility === 'breaking'}
-                    <StatusDot size="sm" status="warning" label={copy.incompatible} />
+                    <!-- The word alone, in amber: a dot here and none by "Compatible" would start the
+                         two verdicts on different lines down the list. -->
+                    <span class="weft-workflow-revisions__breaking">{copy.incompatible}</span>
                   {:else}
                     {copy.noComparison}
                   {/if}
@@ -153,6 +154,10 @@
 
   .weft-workflow-revisions__failure {
     margin: 0 0 var(--cinder-space-2);
+  }
+
+  .weft-workflow-revisions__breaking {
+    color: var(--cinder-status-warning-text);
   }
 
   .weft-workflow-revisions__footnote {

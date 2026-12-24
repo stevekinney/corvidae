@@ -3,7 +3,7 @@
    * One agent of the list as Cinder's two-line row (board PageAgents, "Agents, /agents" and
    * "Phone, list"), the same parts in the same places on every row (owner, 2026-12-23). Line one is
    * the bold human name and, at the right, when the agent was last used; one never used says "No
-   * chats yet" on line two and nothing here. The identifier follows the name only when it says
+   * chats yet" there, so the end of line one is never empty above a count. The identifier follows the name only when it says
    * something the name does not, as on Workflows. Line two is the description on one line, then the
    * chat count at the right. Most agents have no status, so no column is kept for one: "Waiting on
    * you" follows the name of an agent with a chat that waits on the person. A held-back agent says
@@ -56,6 +56,8 @@
         ? chatCountText(row.usage)
         : undefined,
   );
+  /** An agent never used has no date, so on a desktop its count ("No chats yet") stands in its place. */
+  const countLeads = $derived(!phone && time === undefined && count !== undefined);
   const reasonId = $derived(`${row.id}-new-chat-reason`);
 </script>
 
@@ -80,7 +82,11 @@
 {/snippet}
 
 {#snippet timeText()}
-  <span data-testid="agent-last-chat">{time}</span>
+  {#if countLeads}
+    <span data-testid="agent-chat-count">{count}</span>
+  {:else}
+    <span data-testid="agent-last-chat">{time}</span>
+  {/if}
 {/snippet}
 
 {#snippet description()}
@@ -94,7 +100,7 @@
 {#snippet lineTwo()}
   <span class="ib-agent-row__line-two">
     {#if !phone || count === undefined}{@render description()}{/if}
-    {#if count !== undefined}
+    {#if count !== undefined && !countLeads}
       <span class="ib-agent-row__count" data-testid="agent-chat-count">{count}</span>
     {/if}
     {#if !phone && row.codex}<span class="ib-agent-row__count">Codex</span>{/if}
@@ -178,7 +184,7 @@
     wrapMeta={phone}
     data-agent={row.id}
     data-state={row.state}
-    {...time === undefined ? {} : { time: timeText }}
+    {...time === undefined && !countLeads ? {} : { time: timeText }}
   >
     {#snippet title()}{@render titleLine()}{/snippet}
     {#snippet meta()}{@render lineTwo()}{/snippet}
@@ -192,7 +198,7 @@
     data-agent={row.id}
     data-state={row.state}
     {...status === undefined ? {} : phone ? { status: statusWord } : { badge: statusWord }}
-    {...time === undefined ? {} : { time: timeText }}
+    {...time === undefined && !countLeads ? {} : { time: timeText }}
     {...phone ? {} : { trailing: actionSlot }}
     {...phone && count !== undefined && row.description ? { detail: description } : {}}
   >

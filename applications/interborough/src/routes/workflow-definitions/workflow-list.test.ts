@@ -217,6 +217,8 @@ describe('the list of workflows', () => {
     // A run is going, so the edge says when it began.
     expect(testId(digest, 'workflow-last-run')?.textContent).toMatch(/^Started /);
     expect(partsOf(digest)).toEqual(['Running, step 2 of 2', '2 steps', '12 runs']);
+    // No fact here is the row's kind, so none is drawn stronger than the rest.
+    expect(digest.querySelector('.ib-row-facts')?.hasAttribute('data-kind-first')).toBe(false);
     // A run does not give the workflow a status word of its own.
     expect(digest.dataset['status']).toBeUndefined();
     expect(digest.textContent).not.toContain('last ran');

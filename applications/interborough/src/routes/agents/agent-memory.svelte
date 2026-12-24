@@ -697,7 +697,7 @@
             data-changes
             variant="secondary"
             {...phone.current
-              ? { size: 'md' as const, iconOnly: true as const }
+              ? { size: 'md' as const, iconOnly: true as const, touchFace: true as const }
               : { size: 'sm' as const }}
             aria-label={exporting
               ? MEMORY_COPY.govern.export.exporting
@@ -718,6 +718,7 @@
               mutating
               variant="secondary"
               size={phone.current ? 'md' : 'sm'}
+              touchFace={phone.current}
               iconOnly
               aria-label={MEMORY_COPY.add.action}
               aria-disabled={readOnly ? 'true' : undefined}
@@ -847,6 +848,7 @@
           onLoadingCancel={cancelFirstRead}
           flushList={phone.current}
           flushDetail={phone.current}
+          compactActions={!phone.current}
           {...showEntry ? { listFooter: quarantinedEntry } : {}}
           key={(row: ListRow) => row.id}
           label={MEMORY_COPY.listLabel}
@@ -923,6 +925,7 @@
                     {#snippet trigger()}
                       <Button
                         variant="secondary"
+                        touchFace
                         iconOnly
                         aria-label={MEMORY_COPY.filter.open(filtersOn)}
                         onclick={() => (filtersOpen = !filtersOpen)}
@@ -1075,7 +1078,7 @@
     font-weight: 600;
   }
 
-  /* The field takes the row; on a phone Filter, Export and Add stand at its end. */
+  /* The field takes the row; on a phone Filter, Export and Add stand at its end, as tall as it. */
   .ib-memory__search,
   .ib-memory__list-actions {
     display: flex;
@@ -1086,14 +1089,6 @@
 
   .ib-memory__list-actions:empty {
     display: none;
-  }
-
-  /* Cinder spreads neighbouring icon buttons for a finger; Filter opens a popover, so it is not one,
-     and takes the same step here. */
-  @media (any-pointer: coarse) {
-    .ib-memory__search {
-      gap: var(--cinder-space-5);
-    }
   }
 
   .ib-memory__search > :global(:first-child) {

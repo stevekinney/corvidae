@@ -236,7 +236,7 @@ describe('the list of agents', () => {
     expect(container.querySelector('[class*="avatar"]')).toBeNull();
 
     // Line one: the human name, which says its own identifier, and when the agent was last used. One
-    // never used says so on line two and nothing here.
+    // never used says so in the date's place, so no count stands alone under an empty line.
     expect(rows('assistant')?.querySelector('.ib-agent-name')?.textContent).toBe('Assistant');
     expect(part('assistant', 'agent-identifier')).toBeNull();
     expect(rows('internal')?.querySelector('.ib-agent-name')?.textContent).toBe('Internal');
@@ -250,6 +250,10 @@ describe('the list of agents', () => {
     expect(part('assistant', 'agent-description')?.textContent).toBe('Answers every message.');
     expect(part('researcher', 'agent-chat-count')?.textContent).toBe('1 chat');
     expect(part('internal', 'agent-chat-count')?.textContent).toBe('No chats yet');
+    const inTimePlace = (agent: string) =>
+      part(agent, 'agent-chat-count')?.closest('.cinder-stacked-list-item__time') != null;
+    expect(inTimePlace('internal')).toBe(true);
+    expect(inTimePlace('researcher')).toBe(false);
 
     // An agent with a chat that waits on the person says so in the status column, in words.
     expect(part('assistant', 'agent-needs-you')?.textContent).toContain('Waiting on you');
