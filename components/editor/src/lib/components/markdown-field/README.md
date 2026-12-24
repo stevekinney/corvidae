@@ -49,6 +49,9 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 | `readonly` | `boolean` | no | — | Makes the surface read-only. The formatting toolbar is hidden with it. |
 | `required` | `boolean` | no | — | Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. |
 | `rows` | `number` | no | — | Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `4`. |
+| `suppressRemoteImages` | `boolean` | no | — | Hold back the images the Markdown renderer's `suppressRemoteImages` holds back, so none is requested. In place of each, the field shows a note: "Remote image blocked" and the image's alternative text. The value keeps the image. Defaults to `false`. |
+| `toolbarButtons` | (`"undo"` \| `"redo"` \| `"block-type"` \| `"bold"` \| `"italic"` \| `"code"` \| `"strikethrough"` \| `"link"` \| `"bullet-list"` \| `"ordered-list"` \| `"blockquote"`)[] | no | — | The formatting buttons to show, in order. All of them stay in view, wrapping in a narrow field. An empty list draws no toolbar. Keyboard shortcuts work whether or not their button shows. Defaults to the whole toolbar. |
+| `toolbarLabel` | `string` | no | — | The toolbar's accessible name. Defaults to `"Formatting toolbar"`. |
 | `toolbarVisible` | `boolean` | no | — | Whether the formatting toolbar shows. Bindable. Defaults to `true`. |
 | `value` | `string` | no | — | Bound Markdown source. Rich-text edits write Markdown here, and setting it renders it formatted. |
 | `onValueChange` | `(opaque)` | no | — | Called with the Markdown after each rich-text edit settles. Not expressible in JSON Schema; see the component types for the signature. |
@@ -82,3 +85,28 @@ The field draws the frame other Cinder text fields draw: the control edge, one f
 ## The formatting toolbar
 
 The toolbar offers bold, italic, link and list commands, with keyboard shortcuts, and acts on the selection in the surface. In a narrow field the commands that do not fit move behind "More formatting". A toggle button on the label's row hides the toolbar ("Hide formatting") and shows it again ("Show formatting"); it exposes `aria-pressed`. Inside a `FormField`, or with no `label`, the toggle sits on its own row above the editor. On the label's row it adds no height, except with a coarse pointer: the row is taller there to hold a 44px touch target. `toolbarVisible` sets the initial state (`true` by default) and is bindable. A `readonly` or `disabled` field shows neither the toolbar nor the toggle.
+
+### Choosing the buttons
+
+`toolbarButtons` names the buttons to show, in the order given, and `toolbarLabel` names the toolbar for assistive technology (`Formatting toolbar` by default).
+
+```svelte
+<MarkdownField
+  id="capture"
+  label="Capture"
+  toolbarButtons={['bold', 'italic', 'link', 'bullet-list']}
+  toolbarLabel="Formatting"
+/>
+```
+
+The names are `undo`, `redo`, `block-type`, `bold`, `italic`, `code`, `strikethrough`, `link`, `bullet-list`, `ordered-list` and `blockquote`. A list you give stays in view: in a narrow field it wraps onto a second line instead of moving buttons behind "More formatting". An empty list draws no toolbar and no "Hide formatting" toggle. A repeated name shows once, and a name no button has is skipped with a development warning.
+
+The list limits what is drawn, not what can be typed. Keyboard shortcuts such as Command or Control with B, Markdown typed or pasted into the surface, and undo and redo keep working when their buttons are left out.
+
+## Remote images
+
+A remote image is fetched from its own site as soon as it is drawn, which tells that site who is reading. `suppressRemoteImages` stops the field from requesting any: typed, pasted, dropped or already in `value`. It follows the Markdown renderer's [`suppressRemoteImages`](https://www.npmjs.com/package/@lostgradient/markdown) option, so an HTTP, HTTPS or protocol-relative image is held back, and a relative or `data:` image still shows. In its place the field shows its own note, "Remote image blocked", followed by the image's alternative text when it has any. Only the display changes: `value` keeps the image as written.
+
+```svelte
+<MarkdownField id="capture" label="Capture" suppressRemoteImages />
+```

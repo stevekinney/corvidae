@@ -137,8 +137,8 @@
 {/snippet}
 
 {#if note.kind === 'child-run'}
-  {@const review = note.review}
-  {@const reviewHref = safeHref(review?.href)}
+  {const review = $derived(note.review)}
+  {const reviewHref = $derived(safeHref(review?.href))}
   <div class="chat-note chat-note--card" data-kind="child-run" data-status={note.status}>
     <span class="chat-note__label">{note.agentName}</span>
     {#if note.agentName === 'Codex'}

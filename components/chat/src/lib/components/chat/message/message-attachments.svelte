@@ -129,9 +129,9 @@
   {...rest}
 >
   {#each validImages as { image, url, dimensions }, loopIndex (`${url}-${loopIndex}-${retryCounts.get(url) ?? 0}`)}
-    {@const displayIndex = loopIndex + 1}
-    {@const alt = getAltText(image, displayIndex)}
-    {@const unavailable = failedUrls.includes(url)}
+    {const displayIndex = $derived(loopIndex + 1)}
+    {const alt = $derived(getAltText(image, displayIndex))}
+    {const unavailable = $derived(failedUrls.includes(url))}
     {#snippet unavailableFallback()}
       <div class="message-attachment-unavailable">
         <ImageOff class="message-attachment-unavailable-icon cinder-icon-sm" aria-hidden="true" />

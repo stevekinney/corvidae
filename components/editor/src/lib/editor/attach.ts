@@ -14,6 +14,7 @@ import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { watchReactiveValue } from './attach-reactive-watch.svelte.ts';
 import type { DocumentEditHook } from './document-edit-hook.ts';
+import type { RemoteImageOption } from './remote-images.ts';
 import type { EditorAttachmentOptions, EditorConfig, EditorState } from './types.js';
 import { DEFAULT_DEBOUNCE_MS } from './types.js';
 
@@ -55,7 +56,9 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     oncaretcontextchange,
     onbeforekeydown,
   } = options;
-  const { ondocumentedit } = options as EditorAttachmentOptions & DocumentEditHook;
+  const { ondocumentedit, suppressRemoteImages } = options as EditorAttachmentOptions &
+    DocumentEditHook &
+    RemoteImageOption;
 
   return (element: HTMLElement) => {
     let editorState: EditorState | null = null;
@@ -73,7 +76,8 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     const referenceSchemes = untrack(() => getReferenceSchemes?.());
     let latestPlaceholders = placeholders;
 
-    const editorConfiguration: EditorConfig & DocumentEditHook = {
+    const editorConfiguration: EditorConfig & DocumentEditHook & RemoteImageOption = {
+      ...(suppressRemoteImages && { suppressRemoteImages }),
       initialContent,
       readonly,
       ariaLabel,
@@ -99,6 +103,14 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
       ? watchReactiveValue(getPlaceholderConfiguration, (next) => {
           latestPlaceholders = next;
           editorState?.setPlaceholderConfiguration(next);
+        })
+      : () => {};
+
+    // The images already drawn are drawn again when the answer changes. A change made while the
+    // editor initializes needs nothing: the node view reads it as it draws.
+    const stopWatchingImages = suppressRemoteImages
+      ? watchReactiveValue(suppressRemoteImages, () => {
+          if (editorState) editorRuntime?.redrawImages(editorState.view, suppressRemoteImages);
         })
       : () => {};
 
@@ -134,6 +146,7 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     return () => {
       destroyed = true;
       stopWatchingPlaceholders();
+      stopWatchingImages();
       // An editor state exists only after the runtime loaded, so the runtime
       // that created it is the one that destroys it.
       if (editorState && editorRuntime) {

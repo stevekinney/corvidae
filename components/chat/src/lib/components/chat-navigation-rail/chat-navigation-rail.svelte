@@ -276,8 +276,7 @@
 
 <nav
   bind:this={rail}
-  class="chat-navigation-rail"
-  class:chat-navigation-rail-scrubbing={scrubbing}
+  class={['chat-navigation-rail', { 'chat-navigation-rail-scrubbing': scrubbing }]}
   aria-label={label}
   onpointerdown={startScrub}
   onpointermove={handlePointerMove}
@@ -285,7 +284,7 @@
   onpointercancel={cancelScrub}
 >
   {#each userMessages as target, index (target.message.id)}
-    {@const message = target.message}
+    {const message = $derived(target.message)}
     <button
       class="chat-navigation-rail-row"
       data-scrub-target={targetIndex === index ? '' : undefined}
@@ -321,9 +320,9 @@
 {/each}
 
 {#if previewMessageId}
-  {@const activePreview = userMessages.find(
-    ({ message }) => message.id === previewMessageId,
-  )?.message}
+  {const activePreview = $derived(
+    userMessages.find(({ message }) => message.id === previewMessageId)?.message,
+  )}
   {#if activePreview}
     <span
       bind:this={previewElement}

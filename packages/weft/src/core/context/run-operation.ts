@@ -1,3 +1,4 @@
+import { AsyncActivityCancelledError } from '../engine/async-activity-cancellation.ts';
 import { calculateBackoff } from '../scheduler.ts';
 import {
   DEFAULT_RETRY_POLICY,
@@ -246,6 +247,8 @@ export function shouldRetryActivityError(
   return (
     policy !== undefined &&
     attempt < policy.maxAttempts &&
+    // Whatever the policy says: whoever cancels a task does not expect it to run again.
+    !(error instanceof AsyncActivityCancelledError) &&
     !isNonRetryableActivityError(error, policy)
   );
 }
