@@ -449,7 +449,7 @@
               : `${followers.length} other values follow`}
             these steps without being written.
           </p>
-          <Collapsible variant="flat" trigger="Which values follow">
+          <Collapsible lazy variant="flat" trigger="Which values follow">
             {#snippet children()}<p class="muted">{followers.join(', ')}</p>{/snippet}
           </Collapsible>
         </div>
@@ -461,7 +461,7 @@
               ? '1 value is left as it is.'
               : `${leftAlone.length} values are left as they are.`}
           </p>
-          <Collapsible variant="flat" trigger="Which values are left">
+          <Collapsible lazy variant="flat" trigger="Which values are left">
             {#snippet children()}
               <p class="muted">{leftAlone.map((entry) => entry.path).join(', ')}</p>
             {/snippet}

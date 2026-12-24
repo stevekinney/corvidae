@@ -222,7 +222,7 @@ export async function openAdvanced(view: {
   readonly findByTestId: (id: string) => Promise<HTMLElement>;
 }): Promise<void> {
   const advanced = await view.findByTestId('workers-advanced');
-  const trigger = advanced.querySelector<HTMLElement>('button');
+  const trigger = advanced.querySelector('summary');
   if (trigger === null) throw new Error('Advanced has no trigger');
-  if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
+  if (trigger.closest('details')?.open !== true) trigger.click();
 }

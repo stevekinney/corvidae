@@ -232,9 +232,9 @@ describe('the editor', () => {
     await fireEvent.click(save);
 
     await waitFor(() => expect(footer(container)).toBe(WORKFLOW_COPY.builder.json.fixLine(1)));
-    expect(tabNamed(container, WORKFLOW_COPY.builder.builderTab).hasAttribute('disabled')).toBe(
-      true,
-    );
+    expect(
+      tabNamed(container, WORKFLOW_COPY.builder.builderTab).getAttribute('aria-disabled'),
+    ).toBe('true');
     expect(stub?.callsTo('bureau.workflows.update')).toEqual([]);
     expect(router.pathname).toBe('/workflows/digest/edit');
   });
@@ -619,9 +619,9 @@ describe('an invalid file', () => {
         'true',
       ),
     );
-    expect(tabNamed(container, WORKFLOW_COPY.builder.builderTab).hasAttribute('disabled')).toBe(
-      true,
-    );
+    expect(
+      tabNamed(container, WORKFLOW_COPY.builder.builderTab).getAttribute('aria-disabled'),
+    ).toBe('true');
     // The comma is missing at the end of line 3; the parser stops at line 4.
     expect(footer(container)).toBe(WORKFLOW_COPY.builder.json.fixLine(3));
     // The editor offers no Format, and marks the text Invalid JSON.

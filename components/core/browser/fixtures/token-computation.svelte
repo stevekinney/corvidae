@@ -49,7 +49,7 @@
   <Textarea id="token-textarea" label="Token textarea" value="Uses the control frame" />
 
   <Accordion bind:expandedIds>
-    <AccordionItem id="token-accordion" title="Token accordion">
+    <AccordionItem lazy id="token-accordion" title="Token accordion">
       <p>Accordion content</p>
     </AccordionItem>
   </Accordion>

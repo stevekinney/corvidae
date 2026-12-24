@@ -137,6 +137,7 @@ Public tokens use the `--cinder-` prefix. Internal implementation variables use 
 See:
 
 - [Design tokens](./docs/tokens.md)
+- [Type roles on a page](/typography)
 - [Theming and dark mode](./docs/theming.md)
 - [Focus ring policy](./docs/focus-ring-policy.md)
 - [Packaging contract](./docs/packaging.md)

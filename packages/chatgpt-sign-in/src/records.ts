@@ -1,5 +1,5 @@
 import { ChatgptSignInError } from './errors.ts';
-import type { CredentialRecord, HostRecord, StoredTokens } from './types.ts';
+import type { CredentialRecord, HostRecord, RenewalClaim, StoredTokens } from './types.ts';
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -77,6 +77,30 @@ export function parseCredentialRecord(value: unknown): CredentialRecord {
   return record;
 }
 
+function isClaim(value: unknown): value is RenewalClaim {
+  return (
+    isObject(value) &&
+    text(value['holder']) &&
+    Array.isArray(value['tokens']) &&
+    value['tokens'].every(text) &&
+    typeof value['until'] === 'number' &&
+    Number.isFinite(value['until']) &&
+    (value['spent'] === undefined || typeof value['spent'] === 'boolean')
+  );
+}
+
+/**
+ * The claims that can be read. One that cannot is left out rather than refused: replacing the host
+ * record over it would change the host identifier.
+ */
+function parseRenewals(value: unknown): Record<string, RenewalClaim> | undefined {
+  if (!isObject(value)) return undefined;
+  const claims = Object.entries(value).filter((entry): entry is [string, RenewalClaim] =>
+    isClaim(entry[1]),
+  );
+  return claims.length === 0 ? undefined : Object.fromEntries(claims);
+}
+
 export function parseHostRecord(value: unknown): HostRecord {
   if (!isObject(value)) throw malformed();
   if (value['version'] !== 1)
@@ -85,5 +109,7 @@ export function parseHostRecord(value: unknown): HostRecord {
   if (!text(value['hostId']) || (unclaimed !== undefined && !text(unclaimed))) throw malformed();
   const record: HostRecord = { version: 1, hostId: value['hostId'] };
   if (unclaimed !== undefined) record.unclaimedClientId = unclaimed;
+  const renewals = parseRenewals(value['renewals']);
+  if (renewals !== undefined) record.renewals = renewals;
   return record;
 }

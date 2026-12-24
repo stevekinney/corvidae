@@ -19,6 +19,8 @@
     children,
   }: AccordionProps = $props();
 
+  const instanceId = $props.id();
+
   function setExpandedIds(next: string[]): void {
     expandedIds = next;
     onExpandedIdsChange?.(next);
@@ -43,6 +45,11 @@
     },
     get expandedIds() {
       return expandedIds;
+    },
+    // A caller may seed two ids into a single-open accordion. A shared name would make the browser
+    // close one of them, so the group has a name only while at most one is open.
+    get groupName() {
+      return !multiple && expandedIds.length <= 1 ? `${instanceId}-group` : undefined;
     },
     toggle,
   });

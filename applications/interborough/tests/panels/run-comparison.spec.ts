@@ -120,8 +120,8 @@ test.describe('the run comparison MCP App', () => {
       app.getByRole('heading', { level: 1, name: 'Compared with the source run' }),
     ).toBeVisible();
     // The step before the fork point is the same, and collapsed until it is asked for.
-    const shared = app.getByRole('button', { name: '1 step the same as the source' });
-    await expect(shared).toHaveAttribute('aria-expanded', 'false');
+    const shared = app.locator('summary').filter({ hasText: '1 step the same as the source' });
+    await expect(shared.locator('..')).toHaveJSProperty('open', false);
     await expect(app.locator('[data-shared-step]')).toHaveCount(0);
 
     const changed = app.locator('[data-compared-step="1"]');
