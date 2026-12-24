@@ -62,12 +62,14 @@ export type WebSocketSubscriptionOptions = {
 /** How one attempt at a subscription ended. */
 type Ending = 'done' | 'retry';
 
+/** How long an attempt lasts before the next wait starts over. */
+const STEADY_MILLISECONDS = 60_000;
+
 /** What a subscription keeps from one attempt to the next. */
 type Progress = {
   cursor: string | undefined;
+  /** Attempts that ended with no event since, and without staying up. */
   failures: number;
-  /** Times the server has ended it for now since the last event. */
-  strained: number;
   caughtUp: boolean;
 };
 
@@ -109,6 +111,8 @@ async function* hand(
   progress: Progress,
 ): AsyncGenerator<SubscriptionMessage<unknown>> {
   if (message.type !== 'replay-complete') {
+    // An event getting through, not a mere answer, is what starts the wait again.
+    if (message.type === 'event') progress.failures = 0;
     yield message;
     progress.cursor = message.id;
     return;
@@ -178,8 +182,6 @@ function acknowledged(
   }
   const cursor = isFields(result) ? result['cursor'] : undefined;
   if (typeof cursor === 'string') progress.cursor ??= cursor;
-  // A server that answers is one to reconnect to promptly.
-  progress.failures = 0;
   return undefined;
 }
 
@@ -190,13 +192,9 @@ async function* take(
 ): AsyncGenerator<SubscriptionMessage<unknown>, Ending | undefined> {
   if (item.kind === 'closed') return 'retry';
   if (item.kind === 'reply') return acknowledged(call, item);
-  call.progress.failures = 0;
   const message = messageOf(call.operationName, item.method, item.params);
-  // The server answered, so count these separately: the wait grows until an event gets through.
-  if (message === 'retry') call.progress.failures = call.progress.strained++;
   if (typeof message !== 'object') return message;
   yield* hand(message, call.progress);
-  if (message.type === 'event') call.progress.strained = 0;
   return undefined;
 }
 
@@ -227,7 +225,6 @@ async function* overFallback(fallback: SubscriptionTransport, call: Call): Messa
   try {
     const messages = fallback(call.operationName, call.input, fallbackOptions(call));
     for await (const message of messages) {
-      call.progress.failures = 0;
       yield* hand(message, call.progress);
     }
   } catch (error) {
@@ -338,7 +335,15 @@ export function webSocketSubscriptionTransport(
   async function* subscription(call: Call): AsyncGenerator<SubscriptionMessage<unknown>> {
     const { progress, signal } = call;
     while (!isAborted(signal)) {
-      if ((yield* attempt(call)) === 'done') return;
+      // A quiet feed sends no event, so an attempt that lasts starts the wait again too.
+      const forget = settings.schedule(() => {
+        progress.failures = 0;
+      }, STEADY_MILLISECONDS);
+      try {
+        if ((yield* attempt(call)) === 'done') return;
+      } finally {
+        forget();
+      }
       if (isAborted(signal)) return;
       await pause(progress.failures, signal);
       progress.failures += 1;
@@ -352,6 +357,6 @@ export function webSocketSubscriptionTransport(
       input: structuredClone(input),
       signal: callOptions?.signal,
       fetch: callOptions?.fetch,
-      progress: { cursor: callOptions?.lastEventId, failures: 0, strained: 0, caughtUp: false },
+      progress: { cursor: callOptions?.lastEventId, failures: 0, caughtUp: false },
     });
 }

@@ -125,6 +125,7 @@ function client(overrides: Partial<WebSocketSubscriptionOptions> = {}) {
 const isBackoff = (milliseconds: number) => milliseconds < 10_000;
 const isOpenTimeout = (milliseconds: number) => milliseconds === 10_000;
 const isPing = (milliseconds: number) => milliseconds === 30_000;
+const isSteady = (milliseconds: number) => milliseconds === 60_000;
 
 /** Reads a subscription in the background so the test can drive the socket. */
 function read(
@@ -243,7 +244,35 @@ describe('over the socket', () => {
     expect(run.sockets).toHaveLength(1);
   });
 
-  it('waits longer, with jitter, after each failure and starts again after a message', async () => {
+  it('waits longer each time a socket closes just after acknowledging, until it stays up', async () => {
+    const run = client({ backoff: { initialMilliseconds: 100 } });
+    const reading = read(run.transport);
+    const waits: number[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const socket = await run.socket(index);
+      socket.open();
+      await socket.acknowledge(`sub_${index}`, '7');
+      socket.notify(LIVE_FEED_METHODS.REPLAY_COMPLETE, {
+        subscriptionId: `sub_${index}`,
+        cursor: '7',
+      });
+      socket.drop();
+      waits.push(await run.fire(isBackoff));
+    }
+    // A quiet feed sends no event, so staying connected is what shows it is healthy.
+    const steady = await run.socket(3);
+    steady.open();
+    await steady.acknowledge('sub_3', '7');
+    await run.fire(isSteady);
+    steady.drop();
+    waits.push(await run.fire(isBackoff));
+
+    expect(waits).toEqual([50, 100, 200, 50]);
+    reading.controller.abort();
+    await reading.done;
+  });
+
+  it('waits longer, with jitter, after each failure and starts again after an event', async () => {
     const run = client({ backoff: { initialMilliseconds: 100, maxMilliseconds: 300 } });
     const reading = read(run.transport);
     const waits: number[] = [];
@@ -255,6 +284,8 @@ describe('over the socket', () => {
     const socket = await run.socket(4);
     socket.open();
     await socket.acknowledge('sub_1', '-1');
+    socket.event('sub_1', 1);
+    await reading.until(1);
     socket.drop();
     waits.push(await run.fire(isBackoff));
 
@@ -420,6 +451,26 @@ describe('when a socket cannot open', () => {
     await reading.until(1);
 
     expect(reading.labels()).toEqual([5]);
+    reading.controller.abort();
+    await reading.done;
+  });
+
+  it('waits longer each time the fallback ends after saying it is caught up', async () => {
+    const run = client({
+      backoff: { initialMilliseconds: 100 },
+      async *fallback() {
+        yield { type: 'replay-complete', cursor: '5' };
+      },
+    });
+    const reading = read(run.transport);
+    const waits: number[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const refused = await run.socket(index);
+      refused.drop();
+      waits.push(await run.fire(isBackoff));
+    }
+
+    expect(waits).toEqual([50, 100, 200]);
     reading.controller.abort();
     await reading.done;
   });
