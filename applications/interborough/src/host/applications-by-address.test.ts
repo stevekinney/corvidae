@@ -1,3 +1,4 @@
+import { yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
 import { createApplication } from '@lostgradient/velveteen/server';
 import { expect, test } from 'bun:test';
 
@@ -79,6 +80,44 @@ test('opens only its own address in hosted mode', async () => {
   } finally {
     await applications.dispose();
   }
+});
+
+/** An application that counts what is asked of it, and does nothing that takes a turn. */
+function counted() {
+  const calls = { refreshes: 0, disposals: 0 };
+  return {
+    calls,
+    open: async () => ({
+      fetch: async () => new Response('page'),
+      refresh: async () => void (calls.refreshes += 1),
+      dispose: async () => void (calls.disposals += 1),
+    }),
+  };
+}
+
+test('refreshes a hosted application, before and after it listens', async () => {
+  const { calls, open: openCounted } = counted();
+  const applications = await openAtAddresses(openCounted, {
+    hosted: 'https://interborough.example',
+  });
+  let settled = 0;
+  void applications.refresh().then(() => (settled += 1));
+  await applications.listen(7234);
+  void applications.refresh().then(() => (settled += 1));
+  // Both refreshes are promise chains, so one turn of the event loop finishes them.
+  await yieldEventLoopTurn();
+  expect({ settled, ...calls }).toEqual({ settled: 2, refreshes: 2, disposals: 0 });
+  await applications.dispose();
+  expect(calls.disposals).toBe(1);
+});
+
+test('disposes a hosted application that was never refreshed or listened', async () => {
+  const { calls, open: openCounted } = counted();
+  const applications = await openAtAddresses(openCounted, {
+    hosted: 'https://interborough.example',
+  });
+  await applications.dispose();
+  expect(calls).toEqual({ refreshes: 0, disposals: 1 });
 });
 
 test('disposes a host that stops before it listens', async () => {

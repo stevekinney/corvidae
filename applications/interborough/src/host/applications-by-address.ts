@@ -32,6 +32,8 @@ export async function openAtAddresses<Application extends Opened>(
   // The loopback port is known only once the listener is bound, so this one opens afterwards.
   const loopback = Promise.withResolvers<Application | undefined>();
   loopback.promise.catch(() => {});
+  // Hosted mode never opens one, so `refresh` and `dispose` have nothing to wait for.
+  if (hosted !== undefined) loopback.resolve(undefined);
   const opened = async () => {
     const local = await loopback.promise.catch(() => undefined);
     return [external, local].filter((application) => application !== undefined);
