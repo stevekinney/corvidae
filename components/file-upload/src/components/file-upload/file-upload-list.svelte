@@ -5,6 +5,7 @@
 
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Progress from '@lostgradient/progress/components/progress/progress.svelte';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
   import { fileTypeIcon, fileUploadEntryName } from './file-upload-utilities.ts';
   import type { FileUploadEntry } from './file-upload.types.ts';
@@ -123,6 +124,15 @@
   }
 </script>
 
+{#snippet fileName(entry: FileUploadEntry)}
+  <!-- A name truncates. A path wraps, or every file of one folder would read the same. -->
+  <span
+    class={classNames('cinder-file-upload__file-name', !entry.path && 'cinder-_truncate')}
+    data-cinder-path={entry.path ? '' : undefined}
+    title={fileUploadEntryName(entry)}>{fileUploadEntryName(entry)}</span
+  >
+{/snippet}
+
 {#snippet compactRowError(entry: FileUploadEntry, errorId: string | undefined)}
   {#if entry.error || (entry.status === 'error' && entry.rejectionReason === undefined && onFileRetry)}
     <div class="cinder-file-upload__error-row">
@@ -153,10 +163,7 @@
         {#each settledEntries as entry (entry.id)}
           {const errorId = $derived(entry.error ? `${generatedId}-${entry.id}-error` : undefined)}
           <li class="cinder-file-upload__compact-row" aria-describedby={errorId}>
-            <span
-              class="cinder-file-upload__file-name cinder-_truncate"
-              title={fileUploadEntryName(entry)}>{fileUploadEntryName(entry)}</span
-            >
+            {@render fileName(entry)}
             {#if entry.file}
               <span class="cinder-file-upload__file-size">{formatBytes(entry.file.size)}</span>
             {/if}
@@ -183,10 +190,7 @@
       <ul class="cinder-file-upload__compact-uploads">
         {#each uploadingEntries as entry (entry.id)}
           <li class="cinder-file-upload__upload-row">
-            <span
-              class="cinder-file-upload__file-name cinder-_truncate"
-              title={fileUploadEntryName(entry)}>{fileUploadEntryName(entry)}</span
-            >
+            {@render fileName(entry)}
             <span class="cinder-file-upload__upload-bar">
               <Progress
                 size="sm"
@@ -223,10 +227,7 @@
           <div class="cinder-file-upload__file-details">
             <FileTypeIcon class="cinder-file-upload__file-icon" aria-hidden="true" />
             <div class="cinder-file-upload__file-meta">
-              <span
-                class="cinder-file-upload__file-name cinder-_truncate"
-                title={fileUploadEntryName(entry)}>{fileUploadEntryName(entry)}</span
-              >
+              {@render fileName(entry)}
               {#if entry.file}
                 <span class="cinder-file-upload__file-size">{formatBytes(entry.file.size)}</span>
               {/if}

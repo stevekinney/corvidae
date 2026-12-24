@@ -80,6 +80,13 @@ describe('FileUpload with foldersAllowed', () => {
     ]);
     expect(onFilesAccepted.mock.calls[0]![0]).toHaveLength(2);
     expect(rows()).toEqual(['skill/run.ts', 'skill/docs/deep/a.md']);
+    // A path wraps: cut off at the end, every file of a long-named folder reads the same.
+    const names = [...document.querySelectorAll('.cinder-file-upload__file-name')];
+    expect(names.map((name) => name.classList.contains('cinder-_truncate'))).toEqual([
+      false,
+      false,
+    ]);
+    expect(names.map((name) => name.hasAttribute('data-cinder-path'))).toEqual([true, true]);
   });
 
   test('delivers a loose file and a folder of two as three files', async () => {

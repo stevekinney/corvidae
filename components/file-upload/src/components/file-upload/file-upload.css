@@ -133,6 +133,7 @@
 
   .cinder-file-upload__actions > .cinder-file-upload__folder {
     min-block-size: 2.75rem;
+    border-radius: var(--cinder-radius-md);
   }
 
   .cinder-file-upload__button {
@@ -228,6 +229,11 @@
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-file-upload__file-name[data-cinder-path] {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .cinder-file-upload__file-size {
