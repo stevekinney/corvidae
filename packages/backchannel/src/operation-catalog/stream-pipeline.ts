@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SubscriptionCaughtUp, SubscriptionReload } from '../client/live-feed-wire.ts';
 import {
   closeAbandonedSubscription,
   isAsyncIterable,
@@ -79,6 +80,10 @@ export async function executeSubscription(
      * validating wrapper around `iterable` cannot carry it.
      */
     replayComplete?: Promise<void>;
+    /** The operation's own iterable, before validation wraps it. */
+    source: AsyncIterable<unknown>;
+    /** The schema every element must satisfy. */
+    eventSchema: z.ZodType;
   }>
 > {
   const prepared = await prepareLongLivedOperation(
@@ -111,6 +116,8 @@ export async function executeSubscription(
       envelope: envelope.value,
       iterable: validateElements(invocation.iterable, eventSchema),
       close: invocation.close,
+      source: invocation.iterable,
+      eventSchema,
       ...replayCompleteOf(invocation.iterable),
     },
   };
@@ -171,6 +178,11 @@ async function* validateElements(
   eventSchema: z.ZodType,
 ): AsyncIterable<unknown> {
   for await (const element of iterable) {
+    // A live feed's markers are not events. The transport turns each into its own message.
+    if (element instanceof SubscriptionReload || element instanceof SubscriptionCaughtUp) {
+      yield element;
+      continue;
+    }
     let parsed: ReturnType<typeof eventSchema.safeParse>;
     try {
       parsed = eventSchema.safeParse(element);

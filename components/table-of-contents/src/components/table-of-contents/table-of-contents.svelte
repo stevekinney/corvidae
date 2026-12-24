@@ -22,6 +22,9 @@
     target,
     headingSelector = 'h2, h3, h4',
     observeRootMargin = '0% 0% -70% 0%',
+    collapsible = false,
+    open = $bindable(true),
+    onOpenChange,
     'aria-label': _ariaLabelAttribute,
     'aria-labelledby': _ariaLabelledbyAttribute,
     ...rest
@@ -85,6 +88,14 @@
 
   $effect(() => tracker.sync(normalizedItems, observeRootMargin));
 
+  /** A parent's write reaches `details` too and fires `toggle`; only the person's is reported. */
+  function handleToggle(event: Event & { currentTarget: HTMLDetailsElement }) {
+    const next = event.currentTarget.open;
+    if (next === open) return;
+    open = next;
+    onOpenChange?.(next);
+  }
+
   function handleItemClick(event: MouseEvent, id: string) {
     const element = document.getElementById(id);
     if (element === null) {
@@ -115,40 +126,52 @@
   }
 </script>
 
-{#if normalizedItems.length > 0}
+{#snippet renderItems(entries: TableOfContentsItem[], nested = false)}
+  <ul
+    class={classNames(
+      'cinder-table-of-contents__list',
+      nested && 'cinder-table-of-contents__list--nested',
+    )}
+  >
+    {#each entries as entry (entry.id)}
+      <li class="cinder-table-of-contents__item" data-level={entry.level}>
+        <a
+          class={classNames(
+            'cinder-table-of-contents__link',
+            tracker.activeId === entry.id && 'cinder-table-of-contents__link--active',
+          )}
+          href={'#' + entry.id}
+          aria-current={tracker.activeId === entry.id ? 'location' : undefined}
+          onclick={(event) => handleItemClick(event, entry.id)}
+        >
+          {entry.label}
+        </a>
+        {#if (entry.children?.length ?? 0) > 0}
+          {@render renderItems(entry.children ?? [], true)}
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+<!-- The plain form stays the first branch, so its server HTML carries the same markers as ever. -->
+{#if normalizedItems.length > 0 && !collapsible}
   <nav
     class={classNames('cinder-table-of-contents', className)}
     aria-label={validatedAriaLabel}
     {...rest}
   >
-    {#snippet renderItems(entries: TableOfContentsItem[], nested = false)}
-      <ul
-        class={classNames(
-          'cinder-table-of-contents__list',
-          nested && 'cinder-table-of-contents__list--nested',
-        )}
-      >
-        {#each entries as entry (entry.id)}
-          <li class="cinder-table-of-contents__item" data-level={entry.level}>
-            <a
-              class={classNames(
-                'cinder-table-of-contents__link',
-                tracker.activeId === entry.id && 'cinder-table-of-contents__link--active',
-              )}
-              href={'#' + entry.id}
-              aria-current={tracker.activeId === entry.id ? 'location' : undefined}
-              onclick={(event) => handleItemClick(event, entry.id)}
-            >
-              {entry.label}
-            </a>
-            {#if (entry.children?.length ?? 0) > 0}
-              {@render renderItems(entry.children ?? [], true)}
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/snippet}
-
     {@render renderItems(normalizedItems)}
+  </nav>
+{:else if normalizedItems.length > 0}
+  <nav
+    class={classNames('cinder-table-of-contents', className)}
+    aria-label={validatedAriaLabel}
+    {...rest}
+  >
+    <details class="cinder-table-of-contents__disclosure" {open} ontoggle={handleToggle}>
+      <summary class="cinder-table-of-contents__summary">{validatedAriaLabel}</summary>
+      {@render renderItems(normalizedItems)}
+    </details>
   </nav>
 {/if}

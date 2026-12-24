@@ -6,6 +6,8 @@
 
   .cinder-form-section {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-form-section;
     display: block;
     border: none;

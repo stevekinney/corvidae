@@ -37,7 +37,8 @@
     "image-sources.playwright.ts": "@lostgradient/image",
     "unhydrated-code-editor.playwright.ts": "@lostgradient/cinder",
     "unhydrated-image.playwright.ts": "@lostgradient/cinder",
-    "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder"
+    "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {
     "keyboard-scroll.playwright.ts": [

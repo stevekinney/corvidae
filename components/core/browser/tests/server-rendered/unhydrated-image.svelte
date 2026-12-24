@@ -25,6 +25,13 @@
     image={{ src: picture, alt: 'Mountains beneath a sun' }}
   />
 </section>
+<section data-testid="article-card-horizontal">
+  <ArticleCard
+    title="A card with its picture at the side"
+    layout="horizontal"
+    image={{ src: picture, alt: 'Mountains beneath a sun' }}
+  />
+</section>
 <section data-testid="person-card">
   <PersonCard name="Ada Quill" role="Founder" media="portrait" avatarSrc={picture} />
 </section>
