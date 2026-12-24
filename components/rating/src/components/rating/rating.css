@@ -153,9 +153,134 @@
     background: color-mix(in oklab, var(--_cinder-rating-color) 28%, transparent);
   }
 
-  /* The stars are filled by script. Until it runs, the pick the person made is tinted instead. */
-  .cinder-rating[data-cinder-unhydrated] .cinder-rating__option:checked:not(:default) {
-    background: color-mix(in oklab, var(--_cinder-rating-color) 28%, transparent);
+  /* Script writes each star's fill. Until it runs, the fill follows the checked radio instead: the
+     radio says how many stars are picked, each star knows which one it is (`count` is at most 10),
+     and the difference, held between none and all, is how full it is. */
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='0.5']:checked) {
+    --_cinder-rating-picked: 0.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='1']:checked) {
+    --_cinder-rating-picked: 1;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='1.5']:checked) {
+    --_cinder-rating-picked: 1.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='2']:checked) {
+    --_cinder-rating-picked: 2;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='2.5']:checked) {
+    --_cinder-rating-picked: 2.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='3']:checked) {
+    --_cinder-rating-picked: 3;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='3.5']:checked) {
+    --_cinder-rating-picked: 3.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='4']:checked) {
+    --_cinder-rating-picked: 4;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='4.5']:checked) {
+    --_cinder-rating-picked: 4.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='5']:checked) {
+    --_cinder-rating-picked: 5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='5.5']:checked) {
+    --_cinder-rating-picked: 5.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='6']:checked) {
+    --_cinder-rating-picked: 6;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='6.5']:checked) {
+    --_cinder-rating-picked: 6.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='7']:checked) {
+    --_cinder-rating-picked: 7;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='7.5']:checked) {
+    --_cinder-rating-picked: 7.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='8']:checked) {
+    --_cinder-rating-picked: 8;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='8.5']:checked) {
+    --_cinder-rating-picked: 8.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='9']:checked) {
+    --_cinder-rating-picked: 9;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='9.5']:checked) {
+    --_cinder-rating-picked: 9.5;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option[value='10']:checked) {
+    --_cinder-rating-picked: 10;
+  }
+
+  .cinder-rating__star:nth-child(1) {
+    --_cinder-rating-slot: 1;
+  }
+
+  .cinder-rating__star:nth-child(2) {
+    --_cinder-rating-slot: 2;
+  }
+
+  .cinder-rating__star:nth-child(3) {
+    --_cinder-rating-slot: 3;
+  }
+
+  .cinder-rating__star:nth-child(4) {
+    --_cinder-rating-slot: 4;
+  }
+
+  .cinder-rating__star:nth-child(5) {
+    --_cinder-rating-slot: 5;
+  }
+
+  .cinder-rating__star:nth-child(6) {
+    --_cinder-rating-slot: 6;
+  }
+
+  .cinder-rating__star:nth-child(7) {
+    --_cinder-rating-slot: 7;
+  }
+
+  .cinder-rating__star:nth-child(8) {
+    --_cinder-rating-slot: 8;
+  }
+
+  .cinder-rating__star:nth-child(9) {
+    --_cinder-rating-slot: 9;
+  }
+
+  .cinder-rating__star:nth-child(10) {
+    --_cinder-rating-slot: 10;
+  }
+
+  .cinder-rating[data-cinder-unhydrated]:has(.cinder-rating__option:checked)
+    .cinder-rating__star-fill {
+    inline-size: calc(
+      clamp(0, var(--_cinder-rating-picked) - var(--_cinder-rating-slot) + 1, 1) * 100%
+    );
   }
 
   .cinder-rating__option:focus-visible {

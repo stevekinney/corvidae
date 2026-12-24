@@ -369,6 +369,12 @@ describe('a value entered before hydration survives it', () => {
     await start('rating', form);
 
     expect(submitted(form)).toEqual([['r', '5']]);
+    // Once mounted the CSS that followed the radio lets go, so script must already draw five.
+    await tick();
+    const fills = [...form.querySelectorAll<HTMLElement>('.cinder-rating__star-fill')];
+    expect(fills.map((fill) => fill.style.getPropertyValue('--_cinder-rating-fill'))).toEqual(
+      Array.from({ length: 5 }, () => '100%'),
+    );
   });
 
   test('Toggle keeps the flipped state', async () => {

@@ -13,6 +13,10 @@ Star rating control with bindable numeric value, optional half-star precision, a
 <Rating id="rating" bind:value={score} label="Quality" />
 ```
 
+## Without script
+
+Server HTML that is never hydrated still picks and submits, and the stars fill up to the checked radio, half steps included. A stylesheet rule draws that until the script takes over.
+
 ## Props
 
 <!-- generated:props:start -->

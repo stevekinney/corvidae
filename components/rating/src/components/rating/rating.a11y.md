@@ -8,6 +8,8 @@
 - `description` and `error` ids compose into a single `aria-describedby` on the group so supporting text follows focus. `error` also sets `aria-invalid="true"` on the group.
 - `required` is set on the radios and announced with `aria-required="true"` on the group, so an unrated required rating blocks native form submission.
 
+Before the script runs, the stars follow the checked radio through CSS alone, so the drawn rating matches what the form would submit.
+
 ## Readonly Display
 
 When `readonly={true}`, the component renders a non-interactive star display with a visually-hidden text equivalent such as `3.5 stars out of 5`. The readonly mode is keyboard-unreachable and removes the `radiogroup` role entirely so it does not appear as a form control to assistive technology.

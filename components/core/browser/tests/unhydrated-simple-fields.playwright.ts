@@ -102,6 +102,21 @@ const expectedAfterEditing = (): [string, string][] =>
     ['alerts', 'yes'],
   ]);
 
+/** How much of each star of a rating is painted, from none to all of it. */
+const starsOf = (page: Page, name: string): Promise<number[]> =>
+  page
+    .getByRole('radiogroup', { name, exact: true })
+    .locator('.cinder-rating__star')
+    .evaluateAll((stars) =>
+      stars.map((star) => {
+        const painted = star.firstElementChild!.getBoundingClientRect().width;
+        return Math.round((painted / star.getBoundingClientRect().width) * 100) / 100;
+      }),
+    );
+
+const sliderOf = (page: Page, thumb: string | RegExp) =>
+  page.locator('.cinder-slider', { has: page.getByRole('slider', { name: thumb }) });
+
 for (const javaScriptEnabled of [false, true]) {
   test.describe(`unhydrated, with JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
     test.use({ javaScriptEnabled });
@@ -117,6 +132,60 @@ for (const javaScriptEnabled of [false, true]) {
     test('a value changed by keyboard is what posts', async ({ page }) => {
       await editByKeyboard(page);
       expect(await submit(page)).toEqual(expectedAfterEditing());
+    });
+
+    test('the stars drawn are the stars picked', async ({ page }) => {
+      expect(await starsOf(page, 'Score')).toEqual([1, 1, 1, 0, 0]);
+      expect(await starsOf(page, 'Half score')).toEqual([1, 0.5, 0, 0, 0]);
+      expect(await starsOf(page, 'Unrated')).toEqual([0, 0, 0, 0, 0]);
+      expect(await starsOf(page, 'Closed')).toEqual([1, 1, 0, 0, 0]);
+
+      const score = page.locator('input[type="radio"][name="score"]:checked');
+      await score.press('ArrowLeft');
+      await score.press('ArrowLeft');
+      await page.locator('input[type="radio"][name="half"]:checked').press('ArrowRight');
+      await page.locator('input[type="radio"][name="half"]:checked').press('ArrowRight');
+      await page.locator('input[type="radio"][name="half"]:checked').press('ArrowRight');
+      await page.getByRole('radiogroup', { name: 'Unrated' }).getByRole('radio').last().check();
+
+      expect(await starsOf(page, 'Score')).toEqual([1, 0, 0, 0, 0]);
+      expect(await starsOf(page, 'Half score')).toEqual([1, 1, 1, 0, 0]);
+      expect(await starsOf(page, 'Unrated')).toEqual([1, 1, 1, 1, 1]);
+    });
+
+    test('a half star picked right to left fills from the right, in forced colors too', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.locator('html').evaluate((element) => element.setAttribute('dir', 'rtl'));
+      await page.getByRole('radio', { name: '3.5 stars of 5' }).check();
+
+      expect(await starsOf(page, 'Half score')).toEqual([1, 1, 1, 0.5, 0]);
+      const halfFilled = page
+        .getByRole('radiogroup', { name: 'Half score' })
+        .locator('.cinder-rating__star')
+        .nth(3);
+      const star = (await halfFilled.boundingBox())!;
+      const fill = (await halfFilled.locator('.cinder-rating__star-fill').boundingBox())!;
+      expect(fill.x + fill.width).toBeCloseTo(star.x + star.width, 0);
+    });
+
+    test('a slider draws no fill or number that script would have to keep true', async ({
+      page,
+    }) => {
+      await page.getByRole('slider', { name: 'Volume' }).press('End');
+      await page.getByRole('slider', { name: /Price.*minimum/ }).press('ArrowRight');
+
+      for (const slider of [sliderOf(page, 'Volume'), sliderOf(page, /Price.*minimum/)]) {
+        // Without script nothing redraws them. A page still waiting for its script keeps them.
+        for (const drawn of ['.cinder-slider__range', '.cinder-slider__value']) {
+          await expect(slider.locator(drawn)).toBeVisible({ visible: javaScriptEnabled });
+        }
+        await expect(slider.locator('.cinder-slider__track')).toBeVisible();
+      }
+      // A disabled slider cannot move, so what it was served with stays true.
+      await expect(sliderOf(page, 'Muted').locator('.cinder-slider__value')).toBeVisible();
+      await expect(sliderOf(page, 'Muted').locator('.cinder-slider__range')).toBeVisible();
     });
 
     test('a locked switch and a read-only time zone cannot be changed', async ({ page }) => {
@@ -145,6 +214,13 @@ test.describe('hydrated', () => {
   test('a value changed by keyboard is what posts', async ({ page }) => {
     await editByKeyboard(page);
     expect(await submit(page)).toEqual(expectedAfterEditing());
+  });
+
+  test('draws the stars and the sliders the server HTML drew', async ({ page }) => {
+    expect(await starsOf(page, 'Score')).toEqual([1, 1, 1, 0, 0]);
+    expect(await starsOf(page, 'Half score')).toEqual([1, 0.5, 0, 0, 0]);
+    await expect(sliderOf(page, 'Volume').locator('.cinder-slider__value')).toHaveText('30');
+    await expect(sliderOf(page, 'Volume').locator('.cinder-slider__range')).toBeVisible();
   });
 
   test('read-only and pending switches keep focus and refuse a press', async ({ page }) => {

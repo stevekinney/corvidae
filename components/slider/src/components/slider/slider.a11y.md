@@ -66,7 +66,7 @@ The tick marks are decorative (`aria-hidden="true"`); they exist as a visual aff
 
 When `name` is set, the thumb itself submits it; a range slider submits `name.min` and `name.max`. A disabled slider submits nothing, and a form `reset` restores the value the slider started with.
 
-In server HTML that is never hydrated, the thumbs move and submit without script. That value may fall between steps or ticks, because the thumb's native step is `any` and the script snaps, and two range thumbs may cross.
+In server HTML that is never hydrated, the thumbs move and submit without script. That value may fall between steps or ticks, because the thumb's native step is `any` and the script snaps, and two range thumbs may cross. With scripting off (`@media (scripting: none)`), an enabled slider draws a plain track and hides its value text, because nothing could redraw either; `aria-valuetext`, set with `valueText` or `unit`, stays as served.
 
 ## Content Guidance
 

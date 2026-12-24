@@ -68,7 +68,7 @@ A `ticks` array marks values along the track. By default it also limits the slid
 
 ## Without script
 
-Server HTML that is never hydrated still moves and submits. Each thumb's native step is `any`, and the script does the snapping, so that value may fall between steps or ticks, and two range thumbs may cross.
+Server HTML that is never hydrated still moves and submits. Each thumb's native step is `any`, and the script does the snapping, so that value may fall between steps or ticks, and two range thumbs may cross. With scripting off (`@media (scripting: none)`), an enabled slider draws a plain track and hides its value text, because nothing could redraw either; `aria-valuetext`, set with `valueText` or `unit`, stays as served.
 
 ## Props
 

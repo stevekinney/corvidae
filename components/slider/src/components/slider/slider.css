@@ -145,6 +145,19 @@
       );
   }
 
+  /* Script redraws the fill and the number as a thumb moves. With none, both would go on showing the
+     served value beside a thumb that moved, so neither is drawn. A page still waiting for its script
+     keeps them, and a disabled slider cannot move. */
+  @media (scripting: none) {
+    .cinder-slider:not([data-cinder-disabled]) .cinder-slider__range {
+      display: none;
+    }
+
+    .cinder-slider:not([data-cinder-disabled]) .cinder-slider__value {
+      visibility: hidden;
+    }
+  }
+
   .cinder-slider__ticks {
     position: absolute;
     inset: 0;
