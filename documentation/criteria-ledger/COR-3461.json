@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3461",
+  "branch": "steve/cor-3461-date-and-folder-fields",
+  "checkedAt": "11d9372cec2e073c68f292fe021b543252da5071",
+  "briefVersion": "26af39e9825a",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "date-picker-form.test.ts test.each by granularity; date-picker tests exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "date-range-field-form.test.ts test.each name.start and name.end; exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "unhydrated-date-fields.playwright.ts written, not yet run"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "form tests: date from calendar, range from calendar, preset over a malformed draft; exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "form tests for clamping and form reset in both components; exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "form tests: empty submits empty string, disabled submits nothing; exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "form tests: required reaches the visible inputs and blocks an empty form; exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "date-picker.ssr.integration.test.ts and date-range-field.ssr.integration.test.ts; exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "not-met",
+      "evidence": "unhydrated-date-fields.playwright.ts written, not yet run here or against main"
+    }
+  ]
+}
