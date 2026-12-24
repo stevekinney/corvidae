@@ -241,8 +241,10 @@ test.describe('a first visit', () => {
     await openBuilder(page, { width: 844, height: 390 });
     await expect(page.getByTestId('theme-preview-frame')).toBeInViewport();
     const field = colorText(page);
-    await field.scrollIntoViewIfNeeded();
-    await expect(field).toBeInViewport({ ratio: 1 });
+    // The whole field: the input inside it is clipped by a pixel all round.
+    const whole = page.locator('.cinder-input-group').filter({ has: field });
+    await whole.scrollIntoViewIfNeeded();
+    await expect(whole).toBeInViewport({ ratio: 1 });
     await field.click();
     await expect(field).toBeFocused();
     await changeBrandColor(page, 'oklch(0.6 0.2 30)');

@@ -184,12 +184,15 @@
   /* The field and all three controls fit the phone's half-height sheet, as in the color editor. */
   .inline-picker :global(.theme-color-field__picker .cinder-color-picker__gradient) {
     aspect-ratio: 3 / 1;
+    block-size: auto;
   }
   :global(.theme-color-field__picker.cinder-color-picker) {
     inline-size: 100%;
   }
-  /* Shorter than Cinder's own, so the popup covers less of the layer it belongs to. */
+  /* A set height, not a share of the width: on a tablet the field is 680px wide, and the popup
+     grew past the 28rem a floating panel may have, so its color codes spilled onto the page. */
   :global(.theme-color-field__picker .cinder-color-picker__gradient) {
-    aspect-ratio: 2 / 1;
+    aspect-ratio: auto;
+    block-size: 9rem;
   }
 </style>

@@ -126,6 +126,42 @@ test('Export is centered in its button', async ({ page }) => {
   expect(Math.abs(offset)).toBeLessThan(1);
 });
 
+// The popup grew with its wide field past the height a floating panel may have, and spilled.
+test('on a tablet the shadow color popup holds all of its picker', async ({ page }) => {
+  await openBuilder(page, { width: 1024, height: 768 });
+  await page.getByText('Foundations', { exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+  await page.getByTestId('color-swatch').first().tap();
+  const popup = page.locator('.cinder-popover').filter({ has: page.getByLabel('Hue') });
+  await expect(popup).toBeInViewport({ ratio: 1 });
+  const [panel, picker] = [
+    (await popup.boundingBox())!,
+    (await popup.locator('.theme-color-field__picker').boundingBox())!,
+  ];
+  expect(picker.y).toBeGreaterThanOrEqual(panel.y);
+  expect(picker.y + picker.height).toBeLessThanOrEqual(panel.y + panel.height);
+});
+
+// An iPhone's decimal keypad has no minus key, so a shadow could not be moved up or left.
+test('a shadow length that may be negative asks for a keyboard with a minus key', async ({
+  page,
+}) => {
+  await openBuilder(page, PHONE);
+  await page.getByText('Foundations', { exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+  const layer = page.getByTestId('editor-slot');
+  await expect(layer.getByLabel('Spread', { exact: true }).first()).toHaveAttribute(
+    'inputmode',
+    'text',
+  );
+  await expect(layer.getByLabel('Blur', { exact: true }).first()).toHaveAttribute(
+    'inputmode',
+    'decimal',
+  );
+});
+
 // The page never said it was being tapped, so Safari ringed the whole body of the second sheet.
 // The opacity slider's touch area lay over the hue slider, so a finger on hue changed the opacity.
 test('a finger anywhere on the hue slider changes the hue, never the opacity', async ({ page }) => {
@@ -139,11 +175,12 @@ test('a finger anywhere on the hue slider changes the hue, never the opacity', a
   await expect(alpha).toHaveAttribute('aria-valuenow', '100');
   const box = (await hue.boundingBox())!;
   for (const [share, y] of [
-    [0.25, box.y + 1],
-    [0.75, box.y + box.height - 1],
+    [0.25, 1],
+    [0.75, box.height - 1],
   ] as const) {
     const before = await hue.getAttribute('aria-valuenow');
-    await page.touchscreen.tap(box.x + box.width * share, y);
+    // From the slider itself, which waits for the sheet to stop moving.
+    await hue.tap({ position: { x: box.width * share, y } });
     await expect(hue).not.toHaveAttribute('aria-valuenow', before!);
     await expect(alpha).toHaveAttribute('aria-valuenow', '100');
   }

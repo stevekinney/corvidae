@@ -53,6 +53,16 @@ describe('Stepper buttons and keyboard', () => {
     expect(getInput(container).value).toBe('4');
   });
 
+  // An iPhone's decimal keypad has no minus key.
+  test('a range that reaches below zero asks for a keyboard with a minus key', async () => {
+    const { container, rerender } = render(NumberInput, {
+      props: { id: 'n', value: 0, min: -10, locale: 'en-US' },
+    });
+    expect(getInput(container).getAttribute('inputmode')).toBe('text');
+    await rerender({ min: 0 });
+    expect(getInput(container).getAttribute('inputmode')).toBe('decimal');
+  });
+
   test('Increment disabled at max', () => {
     const { container } = render(NumberInput, {
       props: { id: 'n', value: 10, max: 10, locale: 'en-US' },

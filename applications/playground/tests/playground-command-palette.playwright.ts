@@ -472,6 +472,8 @@ test.describe('1440px viewport', () => {
       // The top-left corner is outside the centered palette: a backdrop click.
       else await page.mouse.click(10, 10);
       await expect(palette(page)).toBeHidden();
+      // The dialog is hidden just before it gives back the page's scrolling and its listeners.
+      await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
     };
 
     // The first cycle loads and mounts the palette; it is the baseline.

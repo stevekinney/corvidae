@@ -436,6 +436,10 @@
       flex-basis: 5rem;
       min-width: 5rem;
     }
+    /* No room for both words here, and squeezed together each broke in its middle. */
+    .app-bar__save-detail {
+      display: none;
+    }
   }
   /*
    * A phone keeps the bar to one row: the theme menu on the start side, the save state, Checks,

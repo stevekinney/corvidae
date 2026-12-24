@@ -638,6 +638,12 @@
   .editing--compact :global(.cinder-color-picker__gradient) {
     aspect-ratio: 3 / 1;
   }
+  /* The same in a short window, where the pinned Apply row takes the height the sliders need. */
+  @media (max-height: 680px) {
+    .editing :global(.cinder-color-picker__gradient) {
+      aspect-ratio: 3 / 1;
+    }
+  }
   .values > div {
     display: grid;
     /* The same columns as the token's path at the head of the editor. */

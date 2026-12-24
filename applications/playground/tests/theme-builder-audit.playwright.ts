@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   chooseCategory,
@@ -227,6 +227,10 @@ async function valueFieldClear(page: Page, path = 'accent.solid'): Promise<boole
   return field.y >= 0 && field.y + field.height <= Math.min(actions.y, height);
 }
 
+/** A field with something at its end, whole: the input inside is clipped by a pixel all round. */
+const wholeField = (page: Page, input: Locator): Locator =>
+  page.locator('.cinder-input-group').filter({ has: input });
+
 test('enlarged text leaves the focused value clear of the pinned actions in a short window', async ({
   page,
 }) => {
@@ -236,15 +240,19 @@ test('enlarged text leaves the focused value clear of the pinned actions in a sh
   await value.focus();
   await expect(value).toBeFocused();
   await expect.poll(() => valueFieldClear(page)).toBe(true);
-  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(wholeField(page, value)).toBeInViewport({ ratio: 1 });
+  // The picker is under the value it edits, and "Apply to" after it.
   await value.press('Tab');
-  await expect(page.getByLabel('Apply to', { exact: true })).toBeFocused();
+  await expect(page.getByLabel(/^Color saturation/)).toBeFocused();
+  await page.getByLabel('Apply to', { exact: true }).focus();
   await expect(page.getByLabel('Apply to', { exact: true })).toBeInViewport({ ratio: 1 });
+  await value.focus();
+  await value.press('Tab');
   await resizeAndSettle(page, { width: 768, height: 450 });
   await page.keyboard.press('Shift+Tab');
   await expect(value).toBeFocused();
   await expect.poll(() => valueFieldClear(page)).toBe(true);
-  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(wholeField(page, value)).toBeInViewport({ ratio: 1 });
 });
 
 for (const width of [768, 800]) {
@@ -273,13 +281,19 @@ for (const width of [768, 800]) {
     const listBox = (await list.boundingBox())!;
     expect(rowBox.x).toBe(listBox.x);
     expect(Math.round(rowBox.width)).toBe(await list.evaluate((node) => node.clientWidth));
-    await expect(value).toBeInViewport({ ratio: 1 });
-    await expect(scope).toBeInViewport({ ratio: 1 });
+    await expect(wholeField(page, value)).toBeInViewport({ ratio: 1 });
+    // The hue slider is in view above the pinned Apply row, not behind it.
+    const hue = page.getByTestId('editor-slot').getByRole('slider', { name: 'Hue' });
+    await expect(hue).toBeInViewport({ ratio: 1 });
     await expect(apply).toBeInViewport({ ratio: 1 });
+    const hueBox = (await hue.boundingBox())!;
+    expect(hueBox.y + hueBox.height).toBeLessThan((await apply.boundingBox())!.y);
     expect(await valueFieldClear(page)).toBe(true);
     const save = (await page.getByTestId('save-state').boundingBox())!;
     const menu = (await page.getByTestId('theme-name').boundingBox())!;
     expect(save.y).toBeLessThan(menu.y + menu.height);
+    // One line: "Saved locally" once broke inside both words here.
+    expect(save.height).toBeLessThan(24);
 
     await scope.selectOption('color-mode');
     const color = 'oklch(0.45 0.2 20)';
@@ -393,6 +407,8 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
       .filter((element) => {
         const style = getComputedStyle(element);
         return (
+          // A text field with something at its end draws its own edge on a wrapper.
+          !element.matches('.cinder-input-group') &&
           element.getBoundingClientRect().width > 60 &&
           (['Top', 'Right', 'Bottom', 'Left'] as const).every(
             (side) =>
