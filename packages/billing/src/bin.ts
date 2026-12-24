@@ -2,9 +2,10 @@
 // The `billing` command of this process.
 import { createInterface } from 'node:readline/promises';
 import { runBillingCommand } from './command.ts';
+import { stripeEnvironment } from './environment-configuration.ts';
 
 process.exitCode = await runBillingCommand(process.argv.slice(2), {
-  environment: process.env,
+  environment: stripeEnvironment(),
   isTerminal: process.stdin.isTTY && process.stdout.isTTY,
   async confirm(question) {
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
