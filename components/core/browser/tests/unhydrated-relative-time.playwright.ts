@@ -6,8 +6,8 @@
  */
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
 import { expect, test } from '@playwright/test';
-import { resolve } from 'node:path';
 import {
   openServerRenderedPage,
   renderServerPage,
@@ -17,8 +17,6 @@ import {
 const SOURCE = new URL('./server-rendered/unhydrated-relative-time.svelte', import.meta.url)
   .pathname;
 const PATH = '/server-rendered/unhydrated-relative-time';
-const images =
-  'components/examples/browser/fixture-support/test-results/fixture-screenshots/unhydrated-relative-time';
 
 let rendered: ServerRenderedPage;
 
@@ -40,9 +38,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.evaluate(async () => {
         await document.fonts.ready;
       });
-      // `rootDir` is the repository: the config's `testDir`.
       const name = `unhydrated-${theme}-${width}`;
-      const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+      const path = reviewPicturePath('unhydrated-relative-time', name);
       await page.screenshot({ path, fullPage: true, animations: 'disabled' });
       await testInfo.attach(name, { path, contentType: 'image/png' });
     });

@@ -75,7 +75,7 @@ function renderLiveStatus(
 
 test('defaults to polling without opening the shared fleet connection', () => {
   const view = renderLiveStatus();
-  expect(view.getByRole('switch', { name: 'Live' })).toHaveAttribute('aria-checked', 'false');
+  expect(view.getByRole('switch', { name: 'Live' })).toHaveProperty('checked', false);
   expect(view.getByText('Updated every 30s')).toBeVisible();
   expect(view.events.requests).toBe(0);
 });
@@ -85,7 +85,7 @@ test('requires events:read before enabling the live subscription', async () => {
   const toggle = view.getByRole('switch', { name: 'Live' });
   expect(toggle).toBeDisabled();
   await fireEvent.click(toggle);
-  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(toggle).toHaveProperty('checked', false);
   expect(view.events.requests).toBe(0);
 });
 

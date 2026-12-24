@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * One step in the list: what it is called in words and in code, how long it took, and a waterfall
-   * bar that shows where in the run it ran. The bar sits on a track as wide as the run, so the
-   * rows read as one chart. A step with no start time kept has a track and no bar.
+   * One step in the list: what it is called (its title in a workflow file, else its name in words
+   * and in code), how long it took, and a waterfall bar that shows where in the run it ran. The bar
+   * sits on a track as wide as the run, so the rows read as one chart. A step with no start time kept has a track and no bar.
    */
   import { SelectableRow, StatusDot, type ListDetailRowContext } from '@lostgradient/cinder';
   import type { WorkflowTimelineEntry } from '@lostgradient/weft';
@@ -14,15 +14,17 @@
 
   interface StepRowProps {
     readonly entry: WorkflowTimelineEntry;
+    /** The step's title in the workflow file it belongs to, which is then its only name. */
+    readonly title?: string | undefined;
     readonly bar: WaterfallBar | undefined;
     /** Whether the run is still in this step; false for a `running` entry it has left. */
     readonly open: boolean;
     readonly row: ListDetailRowContext;
   }
 
-  let { entry, bar, open, row }: StepRowProps = $props();
+  let { entry, title: stepTitle, bar, open, row }: StepRowProps = $props();
 
-  const name = $derived(stepName(entry));
+  const name = $derived(stepName(entry, stepTitle));
   const status = $derived(stepStatus(entry.status, open));
   const duration = $derived(
     bar?.open === true
@@ -87,7 +89,7 @@
   /* As wide as "Succeeded", so names and bars start on one line down the list. */
   .ib-step-row__status {
     display: inline-flex;
-    min-inline-size: 5.25rem;
+    min-inline-size: 5.75rem;
   }
 
   .ib-step-row__name,
@@ -95,6 +97,16 @@
     display: block;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* A step its file gives no title is named by the whole question it asks: the row keeps three
+   * lines of it, and the open step's heading has it all. */
+  .ib-step-row__name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 
   .ib-step-row__raw {

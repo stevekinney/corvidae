@@ -1790,13 +1790,13 @@ test.describe('Agent shared FormActions', () => {
             );
           }),
         ).toBe(true);
-        const checked = await a2a.getAttribute('aria-checked');
+        const checked = await a2a.isChecked();
         await a2a.focus();
         await expect(a2a).toBeFocused();
         await page.keyboard.press('Space');
-        await expect(a2a).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+        await expect(a2a).toBeChecked({ checked: !checked });
         await page.keyboard.press('Space');
-        await expect(a2a).toHaveAttribute('aria-checked', checked ?? 'false');
+        await expect(a2a).toBeChecked({ checked });
         await expect(actions.getByRole('button')).toHaveText([
           editorCopy.cancelAction,
           editorCopy.saveAction,

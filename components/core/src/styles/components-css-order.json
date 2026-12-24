@@ -15,6 +15,7 @@
   "../components/card/card.css",
   "../components/copy-button/copy-button.css",
   "../components/code-block/code-block.css",
+  "../components/code-editor/code-editor.css",
   "../components/link/link.css",
   "../components/spinner/spinner.css",
   "../components/inline-loading/inline-loading.css",

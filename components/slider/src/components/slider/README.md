@@ -66,6 +66,10 @@ A `ticks` array marks values along the track. By default it also limits the slid
 
 **Composing with FormField.** Slider already has an automatic mechanism for this: rendered inside `<FormField>`, it detects the field's label via context and omits its own label span, letting `<FormField>` own the label through `aria-labelledby` instead (see [Accessible name](./slider.a11y.md#accessible-name)). `headerVisible` doesn't replace that mechanism — it composes with it. The label renders only when both are true: `headerVisible` is `true` (the default) _and_ the Slider isn't inside a `FormField`. Set `headerVisible={false}` for a compact standalone Slider; inside a `FormField` it's redundant (the label is already suppressed) but harmless, and the value span keeps rendering either way.
 
+## Without script
+
+Server HTML that is never hydrated still moves and submits. Each thumb's native step is `any`, and the script does the snapping, so that value may fall between steps or ticks, and two range thumbs may cross. With scripting off (`@media (scripting: none)`), an enabled slider draws a plain track and hides its value text, because nothing could redraw either; `aria-valuetext`, set with `valueText` or `unit`, stays as served.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -80,7 +84,7 @@ A `ticks` array marks values along the track. By default it also limits the slid
 | `max` | `number` | no | — | Maximum value. Default `100`. |
 | `min` | `number` | no | — | Minimum value. Default `0`. |
 | `mode` | `"single"` \| `"range"` | no | — | Slider mode. `"single"` renders one thumb and emits a scalar value; `"range"` renders two thumbs and emits a `[low, high]` tuple. Default `"single"`. |
-| `name` | `string` | no | — | Form field name. Renders hidden inputs for form submission. |
+| `name` | `string` | no | — | Form field name. The thumb itself submits it; a range slider submits `name.min` and `name.max`. |
 | `pageStep` | `number` | no | — | Step increment for Page Up/Down. Default `step * 10`. |
 | `rangeVisible` | `boolean` | no | — | Whether the track is filled up to the thumb, or between the thumbs in range mode. Default `true`. Turn it off when the value is a position, such as a tuner or a timeline, where a fill suggests an amount that isn't there. |
 | `snapToTicks` | `boolean` | no | — | Whether a `ticks` array limits input to its values. Default `true`. When `false` the array only draws marks, and input follows `step`, `pageStep` and `fineStep`. No effect without an array. |
