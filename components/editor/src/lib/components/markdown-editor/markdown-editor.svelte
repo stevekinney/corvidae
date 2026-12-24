@@ -48,6 +48,7 @@
     planPreviewFill,
   } from './markdown-editor-preview.svelte.ts';
   import { getDocumentEditListener } from './document-edit-context.ts';
+  import { getMarkdownFieldEditorOptions } from './field-options-context.ts';
   import { buildToolbarContext } from './markdown-editor-toolbar-context.ts';
   import { resolveLinkPopoverAnchor } from './link-popover-anchor.ts';
   import { highlightMarkdownSource } from './source-highlighting.ts';
@@ -546,6 +547,7 @@
   }
 
   const documentEditListener = getDocumentEditListener();
+  const fieldOptions = getMarkdownFieldEditorOptions();
 
   // Create the editor attachment
   const editorAttachment = createEditorAttachment({
@@ -869,6 +871,8 @@
               onLinkClick={toolbarContext.onLinkClick}
               onUndo={toolbarContext.onUndo}
               onRedo={toolbarContext.onRedo}
+              buttons={fieldOptions?.toolbarButtons()}
+              label={fieldOptions?.toolbarLabel()}
             />
           {/if}
 
@@ -1045,6 +1049,12 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: thin;
+  }
+
+  /* A list of chosen buttons stays in view, wrapping where the whole toolbar would overflow. */
+  .editor-toolbar-wrapper :global(.editor-toolbar.editor-toolbar--listed) {
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
 
   .toolbar-mode-toggle {

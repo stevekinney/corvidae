@@ -1,4 +1,7 @@
 import type { HTMLAttributes } from 'svelte/elements';
+import type { MarkdownToolbarButton } from '../markdown-editor/editor-toolbar/toolbar-button-names.ts';
+
+export type { MarkdownToolbarButton };
 
 /** Props for the rich-text Markdown form field: a labelled editing surface whose value is Markdown. */
 export type MarkdownFieldProps = Omit<
@@ -33,6 +36,14 @@ export type MarkdownFieldProps = Omit<
   disabled?: boolean | undefined;
   /** Whether the formatting toolbar shows. Bindable. Defaults to `true`. */
   toolbarVisible?: boolean | undefined;
+  /**
+   * The formatting buttons to show, in order. All of them stay in view, wrapping in a narrow field.
+   * An empty list draws no toolbar. Keyboard shortcuts work whether or not their button shows.
+   * Defaults to the whole toolbar.
+   */
+  toolbarButtons?: readonly MarkdownToolbarButton[] | undefined;
+  /** The toolbar's accessible name. Defaults to `"Formatting toolbar"`. */
+  toolbarLabel?: string | undefined;
   /** Extra class names merged with `.cinder-markdown-field`. */
   class?: string | undefined;
   /** Called with the Markdown after each rich-text edit settles. */

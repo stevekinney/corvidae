@@ -14,6 +14,8 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { untrack } from 'svelte';
   import { setDocumentEditListener } from '../markdown-editor/document-edit-context.ts';
+  import { knownToolbarButtons } from '../markdown-editor/editor-toolbar/toolbar-button-names.ts';
+  import { setMarkdownFieldEditorOptions } from '../markdown-editor/field-options-context.ts';
   import MarkdownEditor from '../markdown-editor/markdown-editor.svelte';
   import type { MarkdownFieldProps } from './markdown-field.types.ts';
 
@@ -32,6 +34,8 @@
     readonly = false,
     disabled,
     toolbarVisible = $bindable(true),
+    toolbarButtons,
+    toolbarLabel = 'Formatting toolbar',
     class: customClassName,
     onValueChange,
     'aria-describedby': consumerDescribedBy,
@@ -82,6 +86,17 @@
   // The toggle sits on the label's row. Inside a surrounding FormField, or with no label, the
   // frame draws no label here, so it takes a row of its own.
   const onLabelRow = $derived(!!label && !context?.labelId);
+
+  const shownButtons = $derived(
+    toolbarButtons === undefined ? undefined : knownToolbarButtons(toolbarButtons),
+  );
+  // A list that names no button asks for no toolbar, so there is nothing to show or hide.
+  const hasToolbar = $derived(shownButtons?.length !== 0);
+
+  setMarkdownFieldEditorOptions({
+    toolbarButtons: () => shownButtons,
+    toolbarLabel: () => toolbarLabel,
+  });
 
   // The editor's own props accept no explicit `undefined`, so this is passed only when it is set.
   const optionalProps = $derived(
@@ -224,7 +239,7 @@
     data-cinder-disabled={disabledHere || undefined}
     style:--_cinder-markdown-field-rows={rows}
   >
-    {#if editable && !onLabelRow}
+    {#if editable && hasToolbar && !onLabelRow}
       <div class="cinder-markdown-field__bar">{@render toolbarToggle()}</div>
     {/if}
     <MarkdownEditor
@@ -236,7 +251,7 @@
       }}
       label={label ?? 'Markdown editor'}
       readonly={!editable}
-      toolbarEnabled={toolbarVisible && editable}
+      toolbarEnabled={toolbarVisible && editable && hasToolbar}
       onReady={() => (ready = true)}
       placeholder={placeholder ?? ''}
       {...optionalProps}
@@ -275,7 +290,7 @@
   errorClass="cinder-markdown-field-error"
   descriptionId={context ? field.ownDescriptionId : undefined}
   errorId={field.ownErrorId ?? requiredErrorId}
-  labelSuffix={editable && onLabelRow ? toolbarToggle : undefined}
+  labelSuffix={editable && hasToolbar && onLabelRow ? toolbarToggle : undefined}
   control={editorControl}
 />
 

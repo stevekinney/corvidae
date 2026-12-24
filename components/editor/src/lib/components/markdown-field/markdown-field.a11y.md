@@ -21,6 +21,7 @@ When a form refuses an empty required field, a message appears under the editor 
 - Tab moves from the toggle button to the toolbar (a single Tab stop), then to the `MarkdownEditor` host and then into the editing surface. The host (`role="application"`, `tabindex="0"`) and the surface (`role="textbox"`) carry the same name, so the editor is two consecutive Tab stops. That is `MarkdownEditor`'s markup, shared with every host of it.
 - The focus ring is drawn around the whole frame while the surface has focus. A focused toolbar button draws its own ring, and the frame draws none.
 - The toolbar's commands and their shortcuts (bold, italic, link, list) act on the selection in the surface.
+- `toolbarButtons` chooses which buttons the toolbar draws, and `toolbarLabel` renames it. Every shortcut keeps working for a button that is left out. An empty list draws neither the toolbar nor the toggle.
 - The toggle button is a normal button: Enter or Space hides or shows the toolbar. Hiding it while focus is on the toggle leaves focus on the toggle.
 
 ## Names, roles, and state
