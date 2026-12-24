@@ -23,6 +23,7 @@ import storageD1 from '../packages/storage-d1/package.json';
 import storagePostgres from '../packages/storage-postgres/package.json';
 import storage from '../packages/storage/package.json';
 import velveteen from '../packages/velveteen/package.json';
+import webPush from '../packages/web-push/package.json';
 import workerdTesting from '../testing/workerd/package.json';
 
 export const libraryManifests = {
@@ -51,6 +52,7 @@ export const libraryManifests = {
   'storage-d1': storageD1,
   'storage-postgres': storagePostgres,
   velveteen,
+  'web-push': webPush,
   'workerd-testing': workerdTesting,
 };
 
@@ -73,6 +75,7 @@ export const releaseEntries = {
   'workerd-testing': workerdTesting.exports,
   credentials: credentials.exports,
   cryptography: cryptography.exports,
+  'web-push': webPush.exports,
   // `./testing` stays in the workspace: it imports bun:test and the private testing workspace.
   // `./worker-testing` imports neither, so a consumer can run it against its own host.
   backchannel: {

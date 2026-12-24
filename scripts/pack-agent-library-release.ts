@@ -66,6 +66,7 @@ const library = z
     'storage-d1',
     'storage-postgres',
     'velveteen',
+    'web-push',
     'workerd-testing',
   ])
   .parse(values.package);
@@ -252,7 +253,11 @@ const declaredDependencies = new Map(
   }),
 );
 const externalDependencies = new Set<string>();
-const pending = new Set(entries.values());
+// A command the package installs ships with its entries, though none of them imports it.
+const commands = Object.entries(
+  ('bin' in workspaceManifest ? workspaceManifest.bin : {}) as Record<string, string>,
+).map(([name, path]) => [name, resolve(workspace, path)] as const);
+const pending = new Set([...entries.values(), ...commands.map(([, source]) => source)]);
 const catalogVersions = new Map(Object.entries(catalog));
 
 function releasePath(source: string): string {
@@ -613,6 +618,13 @@ if (library === 'velveteen') {
                     bun: '>=1.4.0',
                   },
           ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
+          ...(commands.length > 0
+            ? {
+                bin: Object.fromEntries(
+                  commands.map(([name, source]) => [name, releasePath(source) + '.js']),
+                ),
+              }
+            : {}),
           exports,
           dependencies,
           peerDependencies,

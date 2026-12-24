@@ -87,11 +87,3 @@ Counts are whole decimal strings or `bigint`, and amounts are decimal strings wi
 A bar is drawn only for a stated share, or when what was used or what remains has the same unit and currency as a limit above zero and no stated figure disagrees; where one of two disagreeing figures is an estimate, the reported one draws it. "Limit reached" is said when nothing remains in the limit’s own unit, or when what was used meets the limit and nothing says some remains, and never beside a bar that shows otherwise.
 
 `status` is `loading` or `empty`, which take no figures, or `delayed` or `failed`, which may keep the figures the host still has. With no status and no figures, nothing was recorded. Above kept figures the default words say they are from earlier. Times are in the viewer's zone, and UTC until the page is mounted; pass `timeZone` to fix one. A replaced value is not announced; the host owns any live region.
-
-## Commands
-
-```bash
-bun run lint
-bun run typecheck
-bun run test
-```

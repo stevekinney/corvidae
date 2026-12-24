@@ -48,12 +48,14 @@ const MIXED_RUN = /(?<![A-Za-z0-9])(?=[A-Za-z0-9]{6})(?:[A-Za-z]+\d|\d+[A-Za-z])
 const TOKEN_RUN = /[A-Za-z0-9_-]+/g;
 /** A path after other text, at the start of a word or after punctuation that opens a value. */
 const EMBEDDED_PATH =
-  /(?<=[\s=:,;|([{<"'`])(?:~(?:[A-Za-z_][\w.-]*)?\/|\.{1,2}\/|[A-Za-z]:\/)|(?<=[\s=,;|([{<"'`])\/(?=[^\s/])/;
+  /(?<=[\s=:,;|([{<"'`])(?:~(?:[A-Za-z_][\w.-]*)?\/|\.{1,2}\/|[A-Za-z]:\/)|(?<=[\s=,;|([{<>"'`])\/(?=[^\s/])/;
 /**
- * A home directory after any separator, or after a one-letter flag (`-C/Users/alice`). A name
- * before the `/` is a longer path or a Task Queue name (`team/home/alerts`).
+ * A home directory after any separator, or after a flag (`-C/Users/alice`, `--cwd/Users/alice`). A
+ * name before the `/` is a longer path or a Task Queue name (`team/home/alerts`). The bound on a
+ * long flag's name keeps a long run of hyphens linear.
  */
-const EMBEDDED_HOME = /(?:^|[^A-Za-z0-9._-]|(?<![A-Za-z0-9])-[A-Za-z])\/(?:Users|home)\/(?=[^\s/])/;
+const EMBEDDED_HOME =
+  /(?:^|[^A-Za-z0-9._-]|(?<![A-Za-z0-9])(?:-[A-Za-z]|--[A-Za-z][A-Za-z-]{0,31}))\/(?:Users|home)\/(?=[^\s/])/;
 /** What follows `sk`, `pk` or `rk` in a key its vendor marked. */
 const VENDOR_MARKER = /ant-|proj-|svcacct-|admin-|or-v1-|live_|test_/y;
 

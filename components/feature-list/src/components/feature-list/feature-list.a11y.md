@@ -20,14 +20,14 @@ A novel interaction model includes a new disclosure or keyboard pattern, enterin
 
 ### Focus management
 
-FeatureList takes no focus and moves none. The only tab stops are the optional links, in source order.
+FeatureList takes no focus and moves none. The only tab stops are the optional links, in source order: for each item, the title when it has `titleHref`, then its `links` in the order given, or else its one link.
 
 ### Keyboard matrix
 
-| Key or gesture | Context         | Expected behavior                                   |
-| -------------- | --------------- | --------------------------------------------------- |
-| Tab            | Inside the list | Moves between the learn-more links in source order. |
+| Key or gesture | Context         | Expected behavior                                       |
+| -------------- | --------------- | ------------------------------------------------------- |
+| Tab            | Inside the list | Moves between the title and item links in source order. |
 
 ### Assistive-technology announcements
 
-The features are a `ul`, so a screen reader announces the item count. Each title is a heading, in both presentations, so the features can be reached by heading. Icons are `aria-hidden`. Each link's accessible name is its label plus "about" and the feature's title, so the visible label is contained in the name.
+The features are a `ul`, so a screen reader announces the item count. Each title is a heading, in both presentations, so the features can be reached by heading. Icons are `aria-hidden`. A linked title is a link inside the heading, and its accessible name is the title. Each link under a description, whether from `links` (a nested `ul`) or `href`, is named by its label plus "about" and the feature's title, such as "GitHub about Cinder", so the visible label is contained in the name.

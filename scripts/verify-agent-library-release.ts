@@ -62,6 +62,7 @@ const library = z
     'storage-d1',
     'storage-postgres',
     'velveteen',
+    'web-push',
     'workerd-testing',
   ])
   .parse(positionals[0]);
@@ -1830,6 +1831,52 @@ try {
     await $`node ${join(consumer, 'node_modules/typescript/bin/tsc')} -p tsconfig.json`.cwd(
       consumer,
     );
+  } else if (library === 'web-push') {
+    // The installed command prints a key pair, and the installed sender signs and encrypts with it,
+    // on Node and on Bun, without the network.
+    const keys = await $`${join(consumer, 'node_modules/.bin/generate-vapid-keys')}`.text();
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import { createECDH, randomBytes } from 'node:crypto';
+      import { sendWebPush } from '@lostgradient/web-push';
+
+      // The keys arrive on standard input, so no file holds the private one.
+      let input = '';
+      for await (const chunk of process.stdin) input += chunk;
+      let length = 0;
+      const result = await sendWebPush(
+        {
+          endpoint: 'https://push.example.net/release-smoke',
+          keys: {
+            p256dh: createECDH('prime256v1').generateKeys('base64url'),
+            auth: randomBytes(16).toString('base64url'),
+          },
+        },
+        'release smoke',
+        {
+          vapid: { ...JSON.parse(input), subject: 'mailto:release@example.com' },
+          fetch: async (url, init) => {
+            length = init.body.length;
+            return new Response(null, { status: 201 });
+          },
+        },
+      );
+      strictEqual(result.outcome, 'delivered');
+      strictEqual(length, 86 + 'release smoke'.length + 17);
+    `,
+    );
+    await $`node ${verificationFile} < ${Buffer.from(keys)}`.cwd(consumer);
+    await $`bun ${verificationFile} < ${Buffer.from(keys)}`.cwd(consumer);
+    // The sender runs on Web Crypto alone, so the root entry bundles for a Worker.
+    const browserEntry = join(consumer, 'browser.js');
+    await Bun.write(browserEntry, `export * from ${JSON.stringify(packageName)};`);
+    const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    if (!browser.success || browser.logs.length > 0) {
+      throw new Error(browser.logs.map((log) => log.message).join('\n'));
+    }
   } else if (library === 'cryptography') {
     // The installed package seals a value and opens it under the exported, re-imported key, and its
     // synchronous hash finds `node:crypto`, on Node and on Bun.
@@ -1937,7 +1984,8 @@ try {
     library === 'operative' ||
     library === 'operative-anthropic' ||
     library === 'operative-openai' ||
-    library === 'operative-openrouter'
+    library === 'operative-openrouter' ||
+    library === 'web-push'
   ) {
     await typeCheckEntryPoints(consumer, packageName);
   }
