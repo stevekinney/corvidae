@@ -748,6 +748,7 @@
       {/if}
 
       <Collapsible
+        lazy
         open={advancedOpen}
         onOpenChange={(next) => (advancedOpen = next)}
         chevron="start"
@@ -796,7 +797,7 @@
                 {/each}
               </TabList>
 
-              <TabPanel value="queues">
+              <TabPanel lazy value="queues">
                 {#if queuesError}
                   <QueryFaultBanner
                     error={queuesError}
@@ -838,7 +839,7 @@
                 {/if}
               </TabPanel>
 
-              <TabPanel value="diagnostics">
+              <TabPanel lazy value="diagnostics">
                 {#if !selectedTaskId}
                   <DiagnosticsFilterBar
                     filters={provenanceFilters}
@@ -915,11 +916,11 @@
                 {/if}
               </TabPanel>
 
-              <TabPanel value="deployments">
+              <TabPanel lazy value="deployments">
                 <DeploymentsPanel workers={workersQuery.data?.items ?? []} />
               </TabPanel>
 
-              <TabPanel value="conformance">
+              <TabPanel lazy value="conformance">
                 <ConformancePanel />
               </TabPanel>
             </Tabs>

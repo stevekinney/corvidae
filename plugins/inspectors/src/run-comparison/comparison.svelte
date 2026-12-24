@@ -66,6 +66,7 @@
 
     {#if model.shared.length > 0}
       <Collapsible
+        lazy
         variant="flat"
         trigger={model.shared.length === 1
           ? '1 step the same as the source'

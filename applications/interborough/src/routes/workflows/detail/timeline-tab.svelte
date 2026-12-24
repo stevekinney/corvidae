@@ -394,6 +394,7 @@
     {#if linesBeforeFirstStep.length > 0}
       <section data-section="logs-before-first-step">
         <Collapsible
+          lazy
           bind:open={beforeFirstOpen}
           trigger={RUN_STEPS_COPY.logsBeforeFirst(linesBeforeFirstStep.length)}
         >

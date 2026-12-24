@@ -123,6 +123,15 @@
       margin-block: 0;
     }
 
+    /* A description is not a control, so the row's lower edge may lie over it: without this the
+       description starts 12px further down than its label's own line does, and reads as the start of
+       something else. The row stays on top, so all 44px still answer a press. */
+    .cinder-checkbox-field:has(> .cinder-form-field__label):has(> .cinder-form-field__description)
+      > .cinder-checkbox-row {
+      z-index: 1;
+      margin-block-end: calc((var(--_cinder-checkbox-line) - var(--_cinder-checkbox-hit)) / 2);
+    }
+
     /* Space alone is not enough. Chromium moves a tap near an edge to the nearest thing it counts as
        tappable, and it does not count the row's padding. The hit area behind the box does count,
        because it listens for clicks itself. */

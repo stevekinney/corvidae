@@ -148,11 +148,11 @@
         >{@render tabName(copy.tabs.sources, 'sources', sourceCount)}</Tabs.Trigger
       >
     </Tabs.List>
-    <Tabs.Panel value="tools" class="ib-capabilities__tab">
+    <Tabs.Panel lazy value="tools" class="ib-capabilities__tab">
       <ToolsPanel onConnect={openConnect} {locked} />
     </Tabs.Panel>
-    <Tabs.Panel value="skills" class="ib-capabilities__tab"><SkillsPanel /></Tabs.Panel>
-    <Tabs.Panel value="sources" class="ib-capabilities__tab">
+    <Tabs.Panel lazy value="skills" class="ib-capabilities__tab"><SkillsPanel /></Tabs.Panel>
+    <Tabs.Panel lazy value="sources" class="ib-capabilities__tab">
       <SourcesPanel onConnect={openConnect} />
     </Tabs.Panel>
   </Tabs>

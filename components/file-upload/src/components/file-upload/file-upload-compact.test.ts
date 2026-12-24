@@ -51,8 +51,8 @@ const arriving: FileUploadEntry = {
   progress: 60,
 };
 
-const documentWords = ({ file, maxSize }: FileUploadRejection) =>
-  `${file.name} is 12 MB; documents can be up to ${(maxSize ?? 0) / MEGABYTE} MB. Nothing was added.`;
+const documentWords = ({ path, maxSize }: FileUploadRejection) =>
+  `${path} is 12 MB; documents can be up to ${(maxSize ?? 0) / MEGABYTE} MB. Nothing was added.`;
 
 describe('FileUpload compact variant: uploading (row 43b)', () => {
   const props: FileUploadProps = {

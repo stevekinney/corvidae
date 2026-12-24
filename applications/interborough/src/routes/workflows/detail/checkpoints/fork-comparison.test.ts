@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
+import { getDisclosure } from '../../../../lib/disclosure.test-support.ts';
 
 import { rejectionOf } from '@lostgradient/testing';
 import { HttpClient, HttpClientError } from '@lostgradient/weft';
@@ -61,7 +62,7 @@ function client(
 
 describe('ForkComparison', () => {
   test('shows the shared steps collapsed and the steps the fork ran again, marked by kind', async () => {
-    const { getByText, getByRole, container, queryByText } = render(ForkComparisonHarness, {
+    const { getByText, container, queryByText } = render(ForkComparisonHarness, {
       props: { client: client(async () => comparisonPage()), workflowId: 'wf-fork' },
     });
 
@@ -72,7 +73,7 @@ describe('ForkComparison', () => {
     // The shared step is behind the collapsed disclosure, not among the steps the fork ran again.
     expect(container.querySelector('[data-compared-step="0"]')).toBeNull();
     expect(queryByText('Step 1, reserveStock')).toBeNull();
-    await fireEvent.click(getByRole('button', { name: '1 step the same as the source' }));
+    await fireEvent.click(getDisclosure(container, '1 step the same as the source'));
     expect(getByText('Step 1, reserveStock')).not.toBeNull();
     // One word for "nothing differs", on a kept step and on a step that ran again the same.
     expect(container.querySelector('[data-shared-step="0"]')?.textContent).toContain('Same');

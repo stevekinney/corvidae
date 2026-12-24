@@ -120,9 +120,9 @@ describe('StepDetail', () => {
     expect(input.getByRole('radio', { name: 'JSON' }).getAttribute('aria-checked')).toBe('true');
     expect(input.getByText(/\[REDACTED\]/)).not.toBeNull();
     expect(error.getByRole('radio', { name: 'Fields' }).getAttribute('aria-checked')).toBe('true');
-    const logs = container.querySelector('[data-section="step-logs"] button');
+    const logs = container.querySelector('[data-section="step-logs"] summary');
     expect(logs?.textContent?.trim()).toBe('Logs');
-    expect(logs?.getAttribute('aria-expanded')).toBe('true');
+    expect(logs?.closest('details')?.open).toBe(true);
     expect(container.querySelector('.ib-step-detail__fields--failed')).not.toBeNull();
   });
 

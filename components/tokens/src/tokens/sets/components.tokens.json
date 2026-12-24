@@ -778,7 +778,7 @@
     "background": {
       "$type": "color",
       "$value": "{surface.inset}",
-      "$description": "Code surface background: the recessed inset well in both themes (owner, 2026-11-16), so a code block inside a white card or panel reads as sunk into it rather than as a second white box. Shiki's github-light colors that fall under AA on the light inset are lifted to Cinder text roles in code-block.css; see check-token-contrast-code-block.test.ts.",
+      "$description": "Code surface background: the recessed inset well in both themes, so a code block inside a white card or panel reads as sunk into it rather than as a second white box. Owner decision, 2026-11-16. Shiki's github-light colors that fall under AA on the light inset are lifted to Cinder text roles in code-block.css; see check-token-contrast-code-block.test.ts.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-code-block-background",

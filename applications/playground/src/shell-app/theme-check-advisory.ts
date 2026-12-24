@@ -21,7 +21,7 @@ import {
   type StackLayer,
 } from '@lostgradient/cinder/tokens/runtime';
 
-import { ruleById } from './theme-check-rules.ts';
+import { ruleById, sentenceStart } from './theme-check-rules.ts';
 import type { ReportRecord, SceneReference } from './theme-check-types.ts';
 import type { ThemeContextId } from './theme-draft-types.ts';
 
@@ -118,7 +118,8 @@ export function pairingAdvisories(
       advisoryRecord(context, 'apca-lightness-contrast', pairing.id, {
         ...shared,
         outcome: lc >= APCA_BODY_LC ? 'pass' : 'fail',
-        message: `APCA Lc ${lc.toFixed(1)} for ${pairing.description}; advisory floor ${APCA_BODY_LC}.`,
+        // The number and its target are under Details; the headline says what a person sees.
+        message: `${sentenceStart(pairing.description)} ${lc >= APCA_BODY_LC ? 'reads clearly' : 'is hard to read'}.`,
         measured: lc,
         required: APCA_BODY_LC,
         unit: 'lc',

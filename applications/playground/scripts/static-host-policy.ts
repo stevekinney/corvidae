@@ -121,12 +121,21 @@ export function substitute(destination: string, match: RegExpExecArray): string 
   });
 }
 
-export function headersFor(configuration: StaticHostConfiguration, pathname: string): Headers {
+/**
+ * The configured headers for an answer. An error is never stored: while a deploy rolls out, an asset
+ * can be missing for a moment, and its path's year-long caching would keep that 404 in the browser.
+ */
+export function headersFor(
+  configuration: StaticHostConfiguration,
+  pathname: string,
+  status: number,
+): Headers {
   const headers = new Headers();
   for (const rule of configuration.headers) {
     if (!compileRouteSource(rule.source).test(pathname)) continue;
     for (const { key, value } of rule.headers) headers.set(key, value);
   }
+  if (status >= 400) headers.set('Cache-Control', 'no-store');
   return headers;
 }
 
@@ -144,7 +153,7 @@ export function assetHeadersFile(
   configuration: StaticHostConfiguration,
   assetDirectory: string,
 ): string {
-  const everyAsset = headersFor(configuration, '/assets/file');
+  const everyAsset = headersFor(configuration, '/assets/file', 200);
   const cacheControl = everyAsset.get('Cache-Control');
   everyAsset.delete('Cache-Control');
   const lines = ['/assets/*', ...[...everyAsset].map(([name, value]) => `  ${name}: ${value}`)];
@@ -162,7 +171,7 @@ export function staticRedirect(
   for (const redirect of configuration.redirects) {
     const match = compileRouteSource(redirect.source).exec(url.pathname);
     if (match === null) continue;
-    const headers = headersFor(configuration, url.pathname);
+    const headers = headersFor(configuration, url.pathname, redirect.statusCode);
     headers.set('Location', `${substitute(redirect.destination, match)}${url.search}`);
     return new Response(null, { status: redirect.statusCode, headers });
   }

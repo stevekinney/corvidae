@@ -257,7 +257,7 @@ function headerFailures(
   response: Response,
 ): string[] {
   const failures: string[] = [];
-  for (const [key, value] of headersFor(configuration, pathname)) {
+  for (const [key, value] of headersFor(configuration, pathname, response.status)) {
     if (response.headers.get(key) !== value) {
       failures.push(`${pathname} header ${key} is ${String(response.headers.get(key))}`);
     }

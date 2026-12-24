@@ -102,6 +102,21 @@
     align-self: stretch;
   }
 
+  /* A `links` bar is a list: the list's own indent goes, and each item is its link's size. */
+  ul.cinder-tab-list {
+    list-style: none;
+    margin: 0;
+    padding-inline-start: 0;
+  }
+
+  .cinder-tab-list__item {
+    /* The foundation gives every list item a bottom margin for running text (`:where(li)`), which
+       would lift the active underline off the bar's rule, as it did a crumb (COR-2438). */
+    margin: 0;
+    display: flex;
+    flex-shrink: 0;
+  }
+
   /* ----------------------------------------
  * Tab button
  * ---------------------------------------- */
@@ -110,6 +125,10 @@
     appearance: none;
     background: none;
     border: none;
+    box-sizing: border-box;
+    text-decoration: none;
+    /* A tab is a link, which starts its content at the edge; a stretched vertical tab centres it. */
+    justify-content: center;
     padding: var(--cinder-space-2) var(--cinder-space-3);
     font: inherit;
     font-size: var(--cinder-text-sm);
@@ -290,6 +309,12 @@
     .cinder-tabs > .cinder-tab-panel {
       padding-block-start: 0;
     }
+  }
+
+  /* A panel hidden until found still has a box, so it leaves the layout and its gaps. */
+  .cinder-tab-panel[hidden='until-found'] {
+    position: absolute;
+    padding: 0;
   }
 
   .cinder-tab-panel:focus-visible {

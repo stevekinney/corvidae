@@ -30,18 +30,24 @@ Accessible file picker and drag-and-drop surface that validates dropped files, a
 </FormField>
 ```
 
-Use `browseLabel` when the picker action needs more specific text, such as directory or import flows. Native input attributes still pass through to the real file input, so directory selection can use `webkitdirectory`:
+## Folders
+
+Set `foldersAllowed` to take folders. A dropped folder gives every file inside it, at any depth, and a "Choose folder" button opens a folder picker. It implies `multiple`. `onFilesWithPaths` receives each accepted file with its `path`, such as `skill/docs/a.md`; `onFilesAccepted` receives the same files without paths.
 
 ```svelte
-<FileUpload id="history" browseLabel="Choose directory" multiple webkitdirectory />
+<FileUpload id="skill" foldersAllowed onFilesWithPaths={(files) => save(files)} />
 ```
+
+`accept` and `maxSize` apply to every file in a folder. Only accepted files count toward `maxFiles`, and the first file past it stops the reading with one `too-many` rejection. A file or folder the browser cannot read is rejected as `unreadable`, and the rest are delivered. While a folder is read the drop zone carries `aria-busy="true"`; a new drop or choice, a form reset or removing the component abandons the read, and nothing from it is reported.
+
+Without `foldersAllowed`, a dropped folder is rejected as `folder`. A native form submits the files under `name`, without their paths.
 
 ## Upload queue and retry
 
 `FileUpload` owns local validation, not network upload. Each picker selection or drop is validated as one batch before callbacks run:
 
 - `onFilesAccepted` receives the accepted native `File[]` so you can enqueue uploads.
-- `onReject` receives rejected files with `too-large`, `wrong-type`, or `too-many` reasons.
+- `onReject` receives what was refused, each with a `path`, a `message` and a `too-large`, `wrong-type`, `too-many`, `folder` or `unreadable` reason. A folder or an unreadable entry has no `file`.
 - `onFilesChange` receives the full locally resolved queue. Accepted rows start as `pending`; rejected rows start as `error` with a visible message and `rejectionReason`.
 
 The default file list includes a remove button for every row. In uncontrolled use, removing a row immediately updates the local queue and frees a `maxFiles` slot. In controlled use, removal reports the next queue through `onFilesChange`; update `files` with that value to reflect the change. Resetting an associated native form clears the uncontrolled queue and reports an empty list through `onFilesChange`.
@@ -91,6 +97,7 @@ The default dropzone keeps a rejection as a row that names the file. File sizes 
 | `description` | `string` | no | — | Visible description below the title. Defaults to a summary derived from `accept`. |
 | `disabled` | `boolean` | no | — | Disables the file picker and drag-and-drop surface. |
 | `draggingLabel` | `string` | no | `"Drop to add"` | Visible label shown while files are dragged over the dropzone. |
+| `foldersAllowed` | `boolean` | no | `false` | Takes folders: a dropped folder gives every file inside it, and a "Choose folder" button opens a folder picker. Implies `multiple`. The first file past `maxFiles` stops the reading with one `too-many` rejection. A dropped folder is rejected as `folder` when this is off. |
 | `id` | `string` | no | — | Stable id for the native file input. Required when composing with `FormField`. |
 | `maxFiles` | `number` | no | — | Maximum number of files allowed. Files beyond this limit are rejected. |
 | `maxSize` | `number` | no | — | Maximum allowed file size in bytes. |
@@ -107,6 +114,7 @@ The default dropzone keeps a rejection as a row that names the file. File sizes 
 | `onFileRetry` | `(opaque)` | no | — | Called when the retry button is activated for a failed file. Not expressible in JSON Schema; see the component types for the signature. |
 | `onFilesAccepted` | `(opaque)` | no | — | Fires with accepted files after local validation passes. Not expressible in JSON Schema; see the component types for the signature. |
 | `onFilesChange` | `(opaque)` | no | — | Fires with the full resolved entry list after local validation changes it. Not expressible in JSON Schema; see the component types for the signature. |
+| `onFilesWithPaths` | `(opaque)` | no | — | Fires with the same accepted files as `onFilesAccepted`, each with its `path`: the path from a dropped or chosen folder, such as `skill/run.ts`, or the file's name. Not expressible in JSON Schema; see the component types for the signature. |
 | `onReject` | `(opaque)` | no | — | Fires with rejected files and reasons after local validation runs. Not expressible in JSON Schema; see the component types for the signature. |
 | `rejectionMessage` | `(opaque)` | no | — | Words for a local validation failure. Receives the file, the reason and the limits, and returns the sentence shown for it, so a page can say "documents" instead of "files" and add what happened to the rest of the batch. Defaults to a generic sentence naming the file and the limit. Not expressible in JSON Schema; see the component types for the signature. |
 

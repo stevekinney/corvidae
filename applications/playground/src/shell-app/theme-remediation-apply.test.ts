@@ -280,10 +280,10 @@ group('restore fallbacks', () => {
       const result = await proposeForFinding(requestFor(controller, grayRecord));
       expect(result.ok).toBe(false);
       if (result.ok) return;
-      expect(result.message).toContain('no single color on the search grid passes all of them');
+      expect(result.message).toContain('One color has to work in all of these places');
       expect(result.blockers.length).toBeGreaterThan(0);
       expect(result.restore?.action).toBe('restore-overrides');
-      expect(result.restore?.label).toBe('Restore affected overrides');
+      expect(result.restore?.label).toBe('Go back to Cinder’s values');
       expect(result.restore?.state.overrides.light).toEqual({});
 
       const before = snapshot(controller);

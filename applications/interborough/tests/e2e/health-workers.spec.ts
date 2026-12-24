@@ -74,7 +74,10 @@ test('the counts are one line under the list, and a worker opens beside it', asy
 
   // The worker's technical details are behind Advanced, closed until it is opened.
   const advanced = page.getByTestId('workers-advanced');
-  await advanced.getByRole('button', { name: /Advanced/ }).click();
+  await advanced
+    .locator('summary')
+    .filter({ hasText: /Advanced/ })
+    .click();
   await expect(page.getByRole('region', { name: 'Worker diagnostics' })).toBeVisible();
 });
 

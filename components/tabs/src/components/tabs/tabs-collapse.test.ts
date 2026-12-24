@@ -100,7 +100,7 @@ describe('Tabs narrow collapse', () => {
     const list = container.querySelector('[role="tablist"]');
     expect(list?.hasAttribute('hidden')).toBe(true);
     expect(container.querySelectorAll('[role="tab"]')).toHaveLength(4);
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     const labelledBy = panel?.getAttribute('aria-labelledby');
     expect(labelledBy).toBeTruthy();
     expect(container.ownerDocument.getElementById(labelledBy ?? '')?.textContent?.trim()).toBe(

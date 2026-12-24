@@ -47,7 +47,7 @@ export function markCardCells(table: HTMLTableElement): void {
  */
 export function holdSortButtonsOutOfTabOrder(table: HTMLTableElement): () => void {
   const held = Array.from(
-    table.querySelectorAll<HTMLButtonElement>(
+    table.querySelectorAll<HTMLElement>(
       ':scope > thead > tr:first-child > th .cinder-table__sort-button',
     ),
   );

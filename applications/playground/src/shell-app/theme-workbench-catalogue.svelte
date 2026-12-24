@@ -18,12 +18,16 @@
   } from '@lostgradient/cinder';
   import Sparkles from '@lucide/svelte/icons/sparkles';
 
+  import { showIcon } from './theme-action-icons.svelte';
+
   import {
     CATALOGUE_GROUPS,
     catalogueRowByPath,
+    catalogueRows,
     describeValue,
     filterRows,
     filterRowsBy,
+    NO_FILTERS,
     rowsForView,
     rowsInGroup,
     sectionsOf,
@@ -67,6 +71,36 @@
       workbench.filters.alias ||
       workbench.filters.recipe,
   );
+  /** Only the search narrows the list, so that is all there is to clear. */
+  const onlySearching = $derived(
+    !workbench.filters.changed && !workbench.filters.alias && !workbench.filters.recipe,
+  );
+
+  let searchLabel = $state<HTMLElement | null>(null);
+
+  /**
+   * On a phone the box moves to the top of the screen as it is tapped: Safari's floating bar and
+   * the keyboard covered it, with no room left to see what it found.
+   */
+  function revealSearch(): void {
+    if (layout === 'mobile') searchLabel?.scrollIntoView({ block: 'start' });
+  }
+
+  /*
+   * A filter that would empty the list is not offered. A pressed one stays usable, so it can
+   * always be turned off again. A search also lists other categories, so it counts them too.
+   */
+  const filterPool = $derived(
+    filterRows(
+      workbench.filter.trim() === '' || workbench.filters.color
+        ? rowsForView(workbench.groupId, workbench.filters)
+        : catalogueRows,
+      workbench.filter,
+    ),
+  );
+  const offers = (id: (typeof FILTERS)[number]['id']): boolean =>
+    workbench.filters[id] ||
+    filterRowsBy(filterPool, { ...NO_FILTERS, [id]: true }, changed).length > 0;
 
   /*
    * Until the evaluator answers, a row shows Cinder's own value, built into the page, so the
@@ -143,10 +177,17 @@
     const properties = shownRows
       .filter((row) => row.type === 'color')
       .map((row) => row.cssProperty);
+    const colorScheme = workbench.context.colorMode;
     // Batch the initial computed-style reads with the list's first layout. A newer
     // draft or filter cancels the old measurement before it can replace the swatches.
     const frame = requestAnimationFrame(() => {
-      derivedColors = resolveDerivedColors(host, values, properties);
+      // Each read gets an element that has never had a style: Safari kept answering for a
+      // restyled one with the colors it computed before the accent changed. Its color scheme is
+      // the preview's, so a `light-dark()` value reads in the mode on screen.
+      const scratch = host.ownerDocument.createElement('div');
+      host.style.colorScheme = colorScheme;
+      host.replaceChildren(scratch);
+      derivedColors = resolveDerivedColors(scratch, values, properties);
     });
     return () => cancelAnimationFrame(frame);
   });
@@ -181,7 +222,7 @@
     workbench.setFilter('');
     workbench.selectGroup(START.group);
     workbench.selectToken(START.path);
-    workbench.openEditorSheet({ takeFocus: true });
+    workbench.openEditorSheet();
   }
 
   /** Select a row; one from another category also opens that category, search and all. */
@@ -308,8 +349,9 @@
     <!-- A phone shows the list before any editor, so it says where to begin until the first
          change. Wider screens open the editor on the brand color with the same words, so a media
          query hides it there: the server does not know the width, and renders it for a phone, so
-         loading moves nothing. -->
-    {#if START.path !== null && (workbench.openedRevision === null || workbench.revision === workbench.openedRevision)}
+         loading moves nothing. It stays until the theme has a brand color of its own, which the
+         stored draft says, so a reload does not bring it back. -->
+    {#if START.path !== null && !changed.has(START.path)}
       <div class="tokens__start" data-testid="start-brand-color">
         <p>
           Start with your brand color: it is on primary buttons, checked boxes and selected tabs.
@@ -318,6 +360,7 @@
           variant="secondary"
           size="sm"
           label="Edit the brand color"
+          leadingIcon={showIcon}
           disabled={controller === undefined}
           onclick={startHere}
         />
@@ -340,6 +383,7 @@
       </SegmentedControl>
     {/if}
     <label
+      bind:this={searchLabel}
       id="theme-builder-token-filter-label"
       class="tokens__search-label"
       for="theme-builder-token-filter">Search tokens</label
@@ -349,8 +393,13 @@
       aria-labelledby="theme-builder-token-filter-label"
       placeholder="Name or CSS property"
       size="sm"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      spellcheck={false}
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}
+      onfocus={revealSearch}
     />
     <!-- Colors only comes last, beside the count it narrows, so a narrow column wraps the pair
          together instead of stranding one filter beside the count. -->
@@ -360,6 +409,7 @@
           mode="toggle"
           label={filter.label}
           pressed={workbench.filters[filter.id]}
+          disabled={!offers(filter.id)}
           onPressedChange={(pressed) =>
             workbench.setFilters({ ...workbench.filters, [filter.id]: pressed })}
         />
@@ -386,14 +436,14 @@
         disabled={controller === undefined}
         aria-expanded={workbench.paletteOpen}
         onclick={() => {
-          if (workbench.paletteOpen) {
-            workbench.paletteOpen = false;
-            return;
-          }
-          workbench.openPalette();
-          if (layout === 'mobile') workbench.openEditorSheet();
+          // On a phone this button is out of reach while the palette is open, so it only opens.
+          if (layout === 'mobile') {
+            workbench.openPalette();
+            workbench.openEditorSheet();
+          } else if (workbench.paletteOpen) workbench.paletteOpen = false;
+          else workbench.openPalette();
         }}
-        label={workbench.paletteOpen ? 'Close palette' : 'Create palette'}
+        label={workbench.paletteOpen && layout !== 'mobile' ? 'Close palette' : 'Create palette'}
       >
         {#snippet leadingIcon()}
           <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -408,8 +458,11 @@
         <EmptyState
           kind="filtered"
           title="No tokens match"
-          description="Try another name, or clear the search and filters."
+          description={onlySearching
+            ? 'Try another name, or clear the search.'
+            : 'Try another name, or clear the search and filters.'}
           onClearFilters={clearFilters}
+          {...onlySearching ? { clearFiltersLabel: 'Clear search' } : {}}
         />
       {:else}
         <EmptyState
@@ -474,7 +527,13 @@
                     <!-- A derived color names the tokens it comes from; the editor shows the
                          full expression. -->
                     <span class="row__text" data-testid="row-value"
-                      >{value === undefined ? '…' : describeValue(value)}</span
+                      >{#if row.type === 'shadow' && value !== undefined}{#each describeValue(value).split(/(?<=,)\s+(?![^(]*\))/) as layer, at (at)}{at ===
+                          0
+                            ? ''
+                            : ' '}<span class="row__layer">{layer}</span>{/each}{:else}{value ===
+                        undefined
+                          ? '…'
+                          : describeValue(value)}{/if}</span
                     >
                     {#if rowChanged && shippedOf(row) !== undefined && shippedOf(row) !== value}
                       <span class="sr-only">, shipped value {shippedOf(row)}</span>
@@ -493,8 +552,13 @@
 </section>
 
 <style>
+  /* Rendered, though never seen: an element taken out of rendering may keep stale styles. */
   .resolver {
-    display: none;
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
   .tokens {
     display: grid;
@@ -507,7 +571,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    padding: 12px;
+    padding: 12px var(--theme-edge, 12px);
     border-block-end: 1px solid var(--cinder-border);
   }
   .tokens__controls > :global(*) {
@@ -556,7 +620,7 @@
   }
   .tokens__none {
     margin: 0;
-    padding: 10px 12px 0;
+    padding: 10px var(--theme-edge, 12px) 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }
@@ -566,7 +630,7 @@
     align-content: start;
     justify-items: center;
     gap: 8px;
-    padding: 16px 12px;
+    padding: 16px var(--theme-edge, 12px);
   }
   /*
    * The list positions its visually hidden text. Without a containing block of its own, each
@@ -581,13 +645,23 @@
   }
   /* On the layout module's phone breakpoint, so the server-rendered first paint is already right. */
   @media (max-width: 767.98px) {
+    /* With one match left the page must still be tall enough to hold the search box at the top. */
+    .tokens {
+      min-block-size: 100svh;
+    }
+    .tokens__search-label {
+      scroll-margin-block-start: calc(var(--theme-pinned-preview, 0px) + 12px);
+    }
     /* A phone scrolls the page, not a box inside it. */
     .tokens .tokens__list {
       overflow: visible;
     }
-    /* There the preview strip is the sticky element, so family headings scroll with the list. */
+    /* There the preview strip is pinned, so family headings stick under it. */
     .tokens .family h3 {
-      position: static;
+      inset-block-start: var(--theme-pinned-preview, 0px);
+    }
+    .tokens .row {
+      scroll-margin-block-start: calc(var(--theme-pinned-preview, 0px) + 2.5rem);
     }
   }
   .family h3 {
@@ -595,7 +669,7 @@
     inset-block-start: 0;
     z-index: 1;
     margin: 0;
-    padding: 10px 12px 4px;
+    padding: 10px var(--theme-edge, 12px) 4px;
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
@@ -622,7 +696,7 @@
     min-height: 2rem;
     /* Room for the sticky family heading, so a row scrolled to the top is not hidden under it. */
     scroll-margin-block-start: 2.5rem;
-    padding: 4px 12px;
+    padding: 4px var(--theme-edge, 12px);
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -637,11 +711,9 @@
       background: var(--cinder-surface-hover);
     }
   }
-  /* The selected row carries a start bar and a weight as well as a fill, so it never relies on color. */
+  /* The selected row carries a weight as well as a fill, so it never relies on color. */
   .row[aria-current='true'] {
     background: var(--cinder-surface-inset);
-    border-inline-start: 3px solid var(--cinder-accent-solid);
-    padding-inline-start: 9px;
     font-weight: var(--cinder-font-semibold);
   }
   .row:focus-visible {
@@ -686,6 +758,10 @@
   .row__text {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  /* One shadow layer to a line, so no layer's numbers run into the next one's. */
+  .row__layer {
+    display: block;
   }
   /*
    * A color's value is short words or one literal, and cutting it drops the part that tells
@@ -742,8 +818,14 @@
     .row:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
     }
+    /* The fill collapses to Canvas here, as it does on Cinder's own selected rows. */
     .row[aria-current='true'] {
-      border-inline-start-color: Highlight;
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+    }
+    .row[aria-current='true'] * {
+      color: inherit;
     }
   }
 </style>

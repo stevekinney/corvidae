@@ -83,9 +83,7 @@ test('Overview shows its four counts, Needs attention, Recent activity and the m
   await expect(activity).toBeVisible();
   expect(await activity.locator('[data-activity]').count()).toBeLessThanOrEqual(9);
   await expect(page.getByTestId('metric-cards')).toBeVisible();
-  await expect(
-    page.getByTestId('advanced-diagnostics').locator('button[aria-expanded]'),
-  ).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('advanced-diagnostics')).toHaveJSProperty('open', false);
 
   await activity.getByRole('link', { name: /audit log/ }).click();
   await expectAuditSettled(page);

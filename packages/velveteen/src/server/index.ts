@@ -1,5 +1,5 @@
 import { runAction } from "../actions/server.ts";
-import { resolvePageOptions } from "./page-options.ts";
+import { resolvePageOptions, servedPathname } from "./page-options.ts";
 import { dispatchRemote } from "../remote/server.ts";
 import { runRemoteForm } from "../remote/forms.ts";
 import { matchRoute } from "../routing/match.ts";
@@ -55,7 +55,11 @@ export { dataMediaType } from "../data/contract.ts";
 export { staticPageDataPath } from "../data/static-page-data.ts";
 export { getRequestEvent } from "./context.ts";
 export { robots, sitemap } from "./site-files.ts";
-export type { RobotsOptions, SitemapOptions } from "./site-files.ts";
+export type {
+  RobotsOptions,
+  SitemapEntry,
+  SitemapOptions,
+} from "./site-files.ts";
 export { error, redirect } from "../data/errors.ts";
 export { fail } from "../actions/server.ts";
 export type { ActionFailure } from "../actions/server.ts";
@@ -466,14 +470,11 @@ async function createGeneration(
         const route = matched.route;
         const routeOptions = await resolvePageOptions(registry, route);
         const pathname = event.url.pathname;
-        const canonical =
-          routeOptions.trailingSlash === "always" && !pathname.endsWith("/")
-            ? `${pathname}/`
-            : routeOptions.trailingSlash === "never" &&
-                pathname.endsWith("/") &&
-                pathname !== `${base}/`
-              ? pathname.slice(0, -1)
-              : pathname;
+        const canonical = servedPathname(
+          pathname,
+          routeOptions.trailingSlash,
+          base,
+        );
         if (canonical !== pathname) {
           const destination = new URL(event.url);
           destination.pathname = canonical;

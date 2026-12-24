@@ -1,6 +1,12 @@
 .git
 **/node_modules
 **/.env*
+**/local.env
+**/*.pem
 **/.velveteen
 **/dist
 tmp
+# A local build of the Interborough browser application, which its image builds for itself, and a
+# local Cloudflare Worker's secrets.
+applications/interborough/build
+**/.dev.vars*

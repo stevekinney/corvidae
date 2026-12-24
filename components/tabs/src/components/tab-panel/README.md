@@ -14,6 +14,7 @@ Content region associated with a tab trigger; shown when its tab is active.
 | --- | --- | --- | --- | --- |
 | `ariaLabelledby` | `string` | no | — | Override the `aria-labelledby` target. By default the panel points at the context-derived Tab id (`${baseId}-tab-${value}`). Supply this only when you have overridden the paired Tab's `id` prop — pass that same custom id here so the ARIA tab→panel relationship stays wired to a real element. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-tab-panel`. |
+| `lazy` | `boolean` | no | `false` | Mount the content only while this panel's tab is active. Otherwise every panel is in the page, the inactive ones hidden until found, so a page without script and find-in-page can reach them. |
 | `value` | `string` | yes | — | Identifier — matches the value of the corresponding Tab. |
 | `children` | `(opaque)` | yes | — | Panel content. Not expressible in JSON Schema; see the component types for the signature. |
 

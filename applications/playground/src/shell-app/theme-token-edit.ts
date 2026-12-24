@@ -20,12 +20,13 @@ import {
   type JsonObject,
   type JsonValue,
   type OverrideScope,
+  type ThemeContextId,
   type ThemeEnvelope,
 } from './theme-draft-types.ts';
-import type { DraftEdit, ResetScope } from './theme-draft.ts';
+import { contextsReachedBy, type DraftEdit, type ResetScope } from './theme-draft.ts';
 import { getNode } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
-import { trustedThemeSources } from './theme-recipe-trust.ts';
+import { cssRecipeOf, trustedThemeSources } from './theme-recipe-trust.ts';
 
 export type EditScope = 'palette' | 'shared' | 'color-mode' | 'motion-mode';
 
@@ -51,6 +52,30 @@ export function overrideScopeFor(
   if (scope === 'color-mode' || scope === 'palette') return context.colorMode;
   if (context.motion === 'reduced') return 'reduced';
   return context.motion === 'forced-reduced-motion' ? 'forcedReduced' : null;
+}
+
+/**
+ * Every context a CSS value written for an edit scope must reach, and what to call them. CSS values
+ * are stored per context, so a color mode is all of its motion settings and a motion setting is
+ * both color modes: the same contexts the scope's Reset clears.
+ */
+export function cssOverrideReach(
+  scope: EditScope,
+  context: ThemePreviewContext,
+): { contexts: readonly ThemeContextId[]; label: string } {
+  if (scope === 'shared' || scope === 'palette') {
+    return { contexts: contextsReachedBy(['shared']), label: 'all modes' };
+  }
+  const document = overrideScopeFor(scope, context);
+  if (document === null)
+    return { contexts: [contextId(context)], label: `${contextId(context)} only` };
+  return {
+    contexts: contextsReachedBy([document]),
+    label:
+      scope === 'color-mode'
+        ? `${context.colorMode} mode, at every motion setting`
+        : `${document === 'reduced' ? 'reduced motion' : 'forced reduced motion'}, in light and dark mode`,
+  };
 }
 
 const RESET_REACH: Record<OverrideScope, string> = {
@@ -99,6 +124,35 @@ export function scopeOptions(
     { value: 'motion-mode', label: motionLabel, disabled: context.motion === 'default' },
   ];
 }
+
+/**
+ * The first sentence of a token's description. What follows it in the catalogue is maintainers'
+ * notes, which are not for the person editing a theme. A period ends a sentence only before a
+ * space or the end, and outside backticks and parentheses.
+ */
+export function firstSentence(description: string): string {
+  let depth = 0;
+  let code = false;
+  for (let index = 0; index < description.length; index += 1) {
+    const character = description[index];
+    if (character === '`') code = !code;
+    if (code) continue;
+    if (character === '(') depth += 1;
+    else if (character === ')') depth = Math.max(0, depth - 1);
+    else if (character === '.' && depth === 0 && /^(\s|$)/.test(description.slice(index + 1))) {
+      return description.slice(0, index + 1);
+    }
+  }
+  return description;
+}
+
+/** Spread on every field a value is typed into: a phone keyboard must not rewrite it. */
+export const VERBATIM_FIELD = {
+  autocomplete: 'off',
+  autocapitalize: 'off',
+  autocorrect: 'off',
+  spellcheck: false,
+} as const;
 
 // --- value text -------------------------------------------------------------------------
 
@@ -206,21 +260,43 @@ function collectLayerDocuments(
   return refs.flatMap((ref) => (documents[ref] === undefined ? [] : [documents[ref]]));
 }
 
+/** The node of a token's winning layer in a context: its value, and any formula beside it. */
+function authoredNodeOf(
+  envelope: ThemeEnvelope,
+  context: ThemePreviewContext,
+  path: string,
+): JsonObject | undefined {
+  const sourcePath = sourcePathOf(envelope, path);
+  let winner: JsonObject | undefined;
+  for (const document of layerDocuments(envelope, context)) {
+    const node = getNode(document, sourcePath);
+    if (typeof node === 'object' && node !== null && !Array.isArray(node) && '$value' in node) {
+      winner = node;
+    }
+  }
+  return winner;
+}
+
 /** The `$value` a token's winning layer declares in a context, without following aliases. */
 export function authoredValueOf(
   envelope: ThemeEnvelope,
   context: ThemePreviewContext,
   path: string,
 ): JsonValue | undefined {
-  const sourcePath = sourcePathOf(envelope, path);
-  let value: JsonValue | undefined;
-  for (const document of layerDocuments(envelope, context)) {
-    const node = getNode(document, sourcePath);
-    if (typeof node === 'object' && node !== null && !Array.isArray(node) && '$value' in node) {
-      value = node['$value'];
-    }
-  }
-  return value;
+  return authoredNodeOf(envelope, context, path)?.['$value'];
+}
+
+/**
+ * Whether a CSS formula generates the token in a context. Its `$value` is then only a fallback,
+ * and a literal with the same value is still a change: it is what turns the formula off.
+ */
+export function followsFormula(
+  envelope: ThemeEnvelope,
+  context: ThemePreviewContext,
+  path: string,
+): boolean {
+  const node = authoredNodeOf(envelope, context, path);
+  return node !== undefined && cssRecipeOf(node) !== undefined;
 }
 
 /**
@@ -343,7 +419,9 @@ export function usageViolation(row: CatalogueRow, value: JsonValue): string | un
       : value;
   if (typeof part !== 'number' && typeof part !== 'string') return undefined;
   const problem = profileRangeViolation(row.profile, part);
-  return problem === undefined ? undefined : `${row.path} ${problem}.`;
+  return problem === undefined
+    ? undefined
+    : `This value ${problem.replace('>=', 'at least').replace('<=', 'at most').replace('>', 'more than')}.`;
 }
 
 const profileByProperty = new Map(
@@ -408,4 +486,16 @@ export function buildEdit(
     $value: parsed.value,
   };
   return { ok: true, edit: { kind: 'set-override', scope, path: sourcePath, node } };
+}
+
+/**
+ * A refused commit, in words. A sentence never starts with a token path, so when another token is
+ * the one at fault it is named after the reason.
+ */
+export function refusalMessage(
+  outcome: { message: string; path?: string | null | undefined },
+  own: string,
+): string {
+  const { message, path } = outcome;
+  return path === undefined || path === null || path === own ? message : `${message} (${path})`;
 }

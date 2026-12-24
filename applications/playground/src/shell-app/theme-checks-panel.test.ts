@@ -110,7 +110,10 @@ async function open(
   return { controller, workbench, panel };
 }
 
-const buttons = (root: ParentNode = target) => [...root.querySelectorAll('button')];
+// A disclosure's trigger is its `summary`, and is pressed like the buttons around it.
+const buttons = (root: ParentNode = target) => [
+  ...root.querySelectorAll<HTMLElement>('button, summary'),
+];
 const buttonNamed = (name: RegExp | string, root: ParentNode = target) =>
   buttons(root).find((button) => {
     const text = `${button.getAttribute('aria-label') ?? ''} ${button.textContent ?? ''}`;
@@ -129,18 +132,11 @@ async function review(finding: HTMLElement): Promise<void> {
   await tick();
 }
 
-group('navigating from the summary', () => {
+group('navigating from a finding', () => {
   scenario(
-    'a severity count moves focus to its first finding, and Show in editor reports the state',
+    'Show in editor opens the editor state it names, reports it, and keeps focus',
     async () => {
       const { workbench } = await open();
-      const link = buttonNamed('Go to the first finding in Too faint to read')!;
-      link.focus();
-      link.click();
-      await until(() => document.activeElement === firstError());
-      expect(document.activeElement?.getAttribute('data-finding-id')).toBe(
-        firstError().dataset['findingId'] ?? null,
-      );
       const show = buttonNamed('Show in editor', firstError())!;
       show.focus();
       show.click();
@@ -170,6 +166,14 @@ group('the proposal', () => {
     expect(document.activeElement === proposal.querySelector('h4')).toBe(true);
     expect(proposal.textContent).toContain('text.default');
     expect(proposal.textContent).toContain('oklch(0.93 0.01 245)');
+    // The edited color stands alone; the tokens that only follow it are counted and folded.
+    const editedRows = [
+      ...proposal.querySelectorAll('.proposal__table:not([data-testid]) tbody th'),
+    ].map((cell) => cell.textContent?.trim());
+    expect(new Set(editedRows)).toEqual(new Set(['text.default']));
+    buttonNamed('Tokens that follow it', proposal)!.click();
+    buttonNamed('How this fix works', proposal)!.click();
+    await tick();
     expect(proposal.textContent).toContain('Output gamut: sRGB');
     expect(proposal.textContent).toContain('foreground-oklch-remediation/2');
     // A change that is the same in every motion setting is one row naming all of them, not one
@@ -271,11 +275,11 @@ group('when no fix is safe', () => {
     buttonNamed('Review a fix', finding)!.click();
     await until(() => target.querySelector('[data-testid="remediation-blocked"]') !== null);
     expect(target.querySelector('[data-testid="remediation-reason"]')?.textContent).toContain(
-      'no single color on the search grid passes all of them',
+      'One color has to work in all of these places',
     );
     const restore = target.querySelector<HTMLElement>('[data-testid="remediation-proposal"]')!;
     expect(restore.dataset['action']).toBe('restore-overrides');
-    expect(restore.textContent).toContain('Restore affected overrides');
+    expect(restore.textContent).toContain('Go back to Cinder’s values');
     buttonNamed('Apply fix', restore)!.click();
     await until(() => controller.history!.entries.at(-1)?.kind === 'remediation');
     expect(controller.draft!.envelope.overrides.light).toEqual({});

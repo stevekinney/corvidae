@@ -234,8 +234,16 @@ export const PROFILE_RULES: readonly ProfileRule[] = [
   { category: 'layout', path: /(^|[.-])(width|slide-size)(\.|$)/, profile: 'width' },
   { category: 'layout', path: /aspect-ratio$/, profile: 'aspect-ratio' },
   { category: 'typography', path: /(^|[.-])font[.-]size(\.|$)/, profile: 'font-size' },
-  { category: 'typography', path: /^type-role\./, profile: 'font-size' },
-  { category: 'typography', path: /^tracking\./, profile: 'letter-spacing' },
+  // A reading role carries a size, line height, weight and letter spacing, each named by its
+  // last segment, so only the application roles are sizes by virtue of their group.
+  {
+    category: 'typography',
+    path: /^type-role\./,
+    unless: /^type-role\.reading\./,
+    profile: 'font-size',
+  },
+  { category: 'typography', path: /^tracking\.|\.letter-spacing$/, profile: 'letter-spacing' },
+  { category: 'layout', path: /^type-role\.reading\.measure$/, profile: 'width' },
   { category: 'typography', path: /^leading\.|(^|\.)line-height$/, profile: 'line-height' },
   { category: 'typography', path: /tab-size$/, profile: 'tab-size' },
 ];

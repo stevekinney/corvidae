@@ -76,8 +76,8 @@ async function settle(): Promise<void> {
 
 /** The Apply inside the revision-bound impact list, not the editor's own Apply. */
 const impactApply = () =>
-  [...target.querySelectorAll('[data-testid="impact-list"] button')].find(
-    (candidate) => candidate.textContent?.trim() === 'Apply',
+  [...target.querySelectorAll('[data-testid="impact-list"] button')].find((candidate) =>
+    /^Apply( to \d+ tokens?)?$/.test(candidate.textContent?.trim() ?? ''),
   ) as HTMLButtonElement | undefined;
 
 async function applyImpact(): Promise<void> {
@@ -100,7 +100,7 @@ describe('the generic value editor', () => {
     await open('radius.medium');
     const input = field();
     const label = target.querySelector(`label[for="${input.id}"]`);
-    expect(label?.textContent).toContain('Value ($value)');
+    expect(label?.textContent?.trim()).toBe('Value');
     expect(target.querySelector('[data-testid="shipped-value"]')?.textContent).toBe('0.5rem');
     expect(target.querySelector('[data-testid="draft-value"]')?.textContent).toBe('0.5rem');
     const labels = [...target.querySelectorAll('dt')].map((node) => node.textContent);
@@ -118,8 +118,21 @@ describe('the generic value editor', () => {
     await click('Apply');
     expect(field().getAttribute('aria-invalid')).toBe('true');
     expect(field().value).toBe('{"value": 4');
-    expect(target.textContent).toContain('radius.medium');
+    // The field says why, without starting on the token's path.
+    const described = field().getAttribute('aria-describedby')!.split(' ');
+    const reason = described.map((id) => document.getElementById(id)?.textContent).join(' ');
+    expect(reason).not.toContain('radius.medium:');
+    expect(reason.trim()).not.toBe('');
+    expect(button('Apply')!.disabled).toBe(true);
     expect(controller.history!.entries).toHaveLength(0);
+    for (const [name, value] of [
+      ['autocomplete', 'off'],
+      ['autocorrect', 'off'],
+      ['autocapitalize', 'off'],
+      ['spellcheck', 'false'],
+    ] as const) {
+      expect(field().getAttribute(name)).toBe(value);
+    }
     expect(workbench.previewIsLastValid).toBe(true);
     expect(controller.draft!.inputBuffer['radius.medium@source']?.text).toBe('{"value": 4');
   });
@@ -143,7 +156,7 @@ describe('the generic value editor', () => {
     expect(workbench.properties[0]?.value).toBe('4px');
     expect(field().getAttribute('aria-invalid')).toBeNull();
 
-    await click('Reset to Cinder’s value');
+    await click('Reset');
     expect(controller.history!.entries).toHaveLength(2);
     expect(controller.draft!.envelope.overrides.shared).toEqual({});
     await controller.undo();
@@ -169,7 +182,7 @@ describe('the generic value editor', () => {
     const { controller } = await open(alias.path);
     expect(target.querySelector('[data-testid="alias-note"]')).not.toBeNull();
     expect(target.querySelector('input')).toBeNull();
-    await click('Replace with literal');
+    await click('Unlink');
     // Pressing it only proposes: the impact is listed and nothing has changed yet.
     expect(controller.history!.entries).toHaveLength(0);
     expect(target.querySelector('[data-testid="impact-list"]')).not.toBeNull();
@@ -183,7 +196,7 @@ describe('the generic value editor', () => {
       (row) => row.aliases.length > 0 && row.edit === 'supported' && row.type === 'dimension',
     )!;
     const { controller } = await open(alias.path);
-    await click('Replace with literal');
+    await click('Unlink');
     expect(impactApply()!.disabled).toBe(false);
     await controller.commit({
       kind: 'edit',
@@ -224,10 +237,11 @@ describe('the generic value editor', () => {
   });
 });
 
-/** A value the CSS-only grammar accepts for each of the four CSS-only tokens. */
+/** A value the CSS-only grammar accepts for a CSS-only token, chosen by its usage profile. */
 function validCssOnly(row: { type: string; profile?: { id: string } | undefined }): string {
   if (row.profile?.id === 'aspect-ratio') return '4 / 3';
   if (row.type === 'color') return 'currentColor';
+  if (row.profile?.id === 'letter-spacing') return '-0.03em';
   return row.profile?.id === 'height' ? '12rem' : '80%';
 }
 
@@ -278,7 +292,7 @@ describe('the editing rules', () => {
         node: { $type: 'dimension', $value: { value: 5, unit: 'px' } },
       },
     });
-    expect(usageViolation(row, { value: -1, unit: 'px' })).toContain('radius.medium');
+    expect(usageViolation(row, { value: -1, unit: 'px' })).toBe('This value must be at least 0.');
     expect(buildEdit(row, envelope, context, null, '1')).toMatchObject({ ok: false });
   });
 

@@ -162,7 +162,8 @@ test('installed public entries support personal connected app management', async
       );
     });
     expect(reachesTouchTarget).toBe(true);
-    await disclosure.click();
+    // Its summary takes the pointer; Playwright retargets a label to a button, not to a summary.
+    await original.locator('summary').filter({ hasText: 'Connection details' }).click();
     expect(await original.getByText('https://resource.test').count()).toBe(1);
     expect(
       await original
