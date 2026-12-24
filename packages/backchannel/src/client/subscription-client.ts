@@ -28,7 +28,7 @@ import type { CatalogCallOptions } from './catalog-client.ts';
  */
 export type SubscriptionMessage<Event> =
   | { readonly type: 'event'; readonly id: string; readonly data: Event }
-  | { readonly type: 'replay-complete' }
+  | { readonly type: 'replay-complete'; readonly cursor?: string }
   | { readonly type: 'reload'; readonly id: string };
 
 /**

@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
 
-import { SubscriptionReload } from './live-feed-wire.ts';
+import { SubscriptionCaughtUp, SubscriptionReload } from './client/live-feed-wire.ts';
 import {
   createSqliteReplayLog,
   planReplay,
@@ -104,6 +104,26 @@ describe('createSqliteReplayLog', () => {
     await followed.close();
 
     expect(first.value).toEqual(new SubscriptionReload('2'));
+  });
+
+  it('says where a follower caught up', async () => {
+    const { log } = open();
+    log.append('jobs', event(4));
+    const followed = log.follow('jobs');
+    const iterator = followed[Symbol.asyncIterator]();
+
+    expect((await iterator.next()).value).toEqual(event(4));
+    expect((await iterator.next()).value).toEqual(new SubscriptionCaughtUp('4'));
+    await followed.close();
+  });
+
+  it('refuses a sequence past the safe integers and a reserved event kind', () => {
+    const { log } = open();
+
+    expect(() => log.append('jobs', event(2 ** 53))).toThrow(RangeError);
+    expect(() => log.append('jobs', { ...event(1), kind: 'backchannel:reload' } as Event)).toThrow(
+      RangeError,
+    );
   });
 
   it('keeps feeds apart', () => {

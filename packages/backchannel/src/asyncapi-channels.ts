@@ -226,6 +226,8 @@ export function buildSseMessages(
             // Present, and always `true`, on the one ping a subscription sends
             // after the replay of already-recorded events has been delivered.
             replayComplete: { const: true, type: 'boolean' },
+            // On that ping, from a feed that names where its replay ended.
+            cursor: { type: 'string' },
           },
           required: ['emittedAtMs'],
           type: 'object',
@@ -237,7 +239,7 @@ export function buildSseMessages(
           },
         },
         'x-weft-sse-frame':
-          'event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true]}\\n\\n',
+          '[id: <cursor>\\n]event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true,"cursor":"<cursor>"]}\\n\\n',
       },
       [eventNames.errorEvent]: {
         name: eventNames.errorEvent,

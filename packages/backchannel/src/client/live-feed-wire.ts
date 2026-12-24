@@ -5,7 +5,7 @@
  * @module live-feed-wire
  */
 
-import type { Cursor } from './sequence-cursor.ts';
+import type { Cursor } from '../sequence-cursor.ts';
 
 /** The JSON-RPC notifications a live feed adds to the subscription protocol. */
 export const LIVE_FEED_METHODS = {
@@ -37,6 +37,21 @@ export const LIVE_FEED_CLOSE_CODES = {
   /** The server cannot continue this socket: connect again and resume from your cursor. */
   RESUBSCRIBE: 1012,
 } as const;
+
+/** The tag every socket of a live feed carries, so the object's other sockets are left alone. */
+export const LIVE_FEED_SOCKET_TAG = 'backchannel';
+
+/** The prefix reserved for this package's event kinds and socket tags. */
+export const LIVE_FEED_RESERVED_PREFIX = 'backchannel:';
+
+/** What a subscription's iterable yields after its replay: all up to `cursor` has been sent. */
+export class SubscriptionCaughtUp {
+  /** Creates a marker for a replay that reached `cursor`. */
+  constructor(
+    /** The cursor the replay reached. */
+    readonly cursor: Cursor,
+  ) {}
+}
 
 /** What a subscription's iterable yields, in place of an event, when its cursor cannot resume. */
 export class SubscriptionReload {

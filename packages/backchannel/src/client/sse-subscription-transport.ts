@@ -1,4 +1,5 @@
 import { CatalogClientError, type CatalogFetch } from './catalog-client.ts';
+import { LIVE_FEED_RELOAD_EVENT } from './live-feed-wire.ts';
 import {
   parseServerSentEventChunk,
   type ServerSentEventFrame,
@@ -227,11 +228,15 @@ function interpret(
 ): SubscriptionMessage<unknown> | undefined {
   if (frame.event === 'error') throw streamError(operationName, frame.data);
   if (frame.event === 'ping') {
-    if (state.replayCompleteSeen || !isReplayComplete(frame.data)) return undefined;
+    if (state.replayCompleteSeen) return undefined;
+    const ping = tryParse(frame.data);
+    if (!isRecord(ping) || ping['replayComplete'] !== true) return undefined;
     state.replayCompleteSeen = true;
-    return { type: 'replay-complete' };
+    const { cursor } = ping;
+    return { type: 'replay-complete', ...(typeof cursor === 'string' ? { cursor } : {}) };
   }
   if (frame.id === undefined) return undefined;
+  if (frame.event === LIVE_FEED_RELOAD_EVENT) return { type: 'reload', id: frame.id };
   return { type: 'event', id: frame.id, data: parseEventData(operationName, frame.data) };
 }
 
@@ -244,11 +249,6 @@ function parseEventData(operationName: string, data: string): unknown {
       message: `${operationName} sent an event whose data is not JSON`,
     });
   }
-}
-
-function isReplayComplete(data: string): boolean {
-  const parsed = tryParse(data);
-  return isRecord(parsed) && parsed['replayComplete'] === true;
 }
 
 function streamError(operationName: string, data: string): CatalogClientError {
