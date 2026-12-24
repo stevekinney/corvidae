@@ -26,8 +26,8 @@ function megaMenuNav(): HTMLElement {
   return requiredInstance(document.body.querySelector('nav[aria-label="Products"]'), HTMLElement);
 }
 
-function productsTrigger(): HTMLButtonElement {
-  return requiredInstance(megaMenuNav().querySelector('button'), HTMLButtonElement);
+function productsTrigger(): HTMLElement {
+  return requiredInstance(megaMenuNav().querySelector('summary'), HTMLElement);
 }
 
 describe('NavigationBar hosting a MegaMenu', () => {

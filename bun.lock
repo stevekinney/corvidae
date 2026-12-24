@@ -3146,6 +3146,7 @@
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
         "@lucide/svelte": "catalog:",
+        "esm-env": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {

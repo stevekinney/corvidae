@@ -34,6 +34,13 @@
     font-weight: var(--cinder-font-medium);
     line-height: 1.5385;
     cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+
+  .cinder-mega-menu__trigger::-webkit-details-marker,
+  .cinder-mega-menu__submenu-trigger::-webkit-details-marker {
+    display: none;
   }
 
   .cinder-mega-menu__chevron {
@@ -43,12 +50,15 @@
     transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  /* `details[open]` carries the state before hydration, when the trigger has no `aria-expanded`. */
+  .cinder-mega-menu__disclosure[open] > .cinder-mega-menu__trigger,
   .cinder-mega-menu__trigger[aria-expanded='true'] {
     background: var(--cinder-surface-hover);
     border-color: var(--cinder-border-muted);
     color: var(--cinder-text-default);
   }
 
+  .cinder-mega-menu__disclosure[open] > .cinder-mega-menu__trigger .cinder-mega-menu__chevron,
   .cinder-mega-menu__trigger[aria-expanded='true'] .cinder-mega-menu__chevron {
     transform: rotate(180deg);
   }
@@ -81,6 +91,9 @@
    */
   .cinder-mega-menu__indicator-track {
     position: relative;
+    /* Its own line, under the triggers and above the open panel. */
+    order: 1;
+    flex-basis: 100%;
     height: 2px;
     /* The same hairline tone as the bar a navigation item sits on: the track is quiet until the
        accent indicator runs along it, so the resting bar is not a heavy dark rule. */
@@ -240,11 +253,6 @@
     flex: 1 1 10rem;
   }
 
-  .cinder-mega-menu__sub > .cinder-mega-menu__submenu-panel {
-    flex: 999 1 12rem;
-    min-inline-size: 0;
-  }
-
   .cinder-mega-menu__submenu-trigger {
     appearance: none;
     display: inline-flex;
@@ -293,6 +301,111 @@
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: var(--cinder-ring-width);
       box-shadow: none;
+    }
+  }
+
+  .cinder-mega-menu__submenu-disclosure[open] > .cinder-mega-menu__submenu-trigger {
+    border-color: transparent;
+    background: var(--cinder-selected-background);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /*
+   * One wrapping row of triggers with one shared place for the open panel under it: the list items
+   * and their `<details>` add no box, and the open section's content takes a later line. A browser
+   * without `::details-content` draws each panel under its own trigger.
+   */
+  @supports selector(::details-content) {
+    .cinder-mega-menu__item,
+    .cinder-mega-menu__disclosure,
+    .cinder-mega-menu__submenu-list,
+    .cinder-mega-menu__submenu-list > li,
+    .cinder-mega-menu__submenu-disclosure {
+      display: contents;
+    }
+
+    /* A closed section takes no room in the row. */
+    .cinder-mega-menu__disclosure:not([open])::details-content,
+    .cinder-mega-menu__submenu-disclosure:not([open])::details-content {
+      position: absolute;
+    }
+
+    .cinder-mega-menu__disclosure[open]::details-content {
+      order: 2;
+      flex-basis: 100%;
+      min-inline-size: 0;
+    }
+
+    /* Overlay: the content covers the nav's box and takes no line; the panel hangs under it. */
+    .cinder-mega-menu__disclosure--overlay[open]::details-content {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: min(48rem, calc(100vw - 2 * var(--cinder-space-4)));
+      pointer-events: none;
+      z-index: var(--cinder-z-dropdown);
+    }
+
+    .cinder-mega-menu__disclosure--overlay .cinder-mega-menu__frame {
+      block-size: 100%;
+    }
+
+    .cinder-mega-menu__frame > * {
+      pointer-events: auto;
+    }
+
+    /* The frame's width comes from the nav, never from the panel, so the submenu can be asked
+     * whether it has room beside its list. */
+    .cinder-mega-menu__frame {
+      container: cinder-mega-menu-frame / inline-size;
+    }
+
+    /* The submenu entries stack in one column and the open one's panel is beneath them, or beside
+     * them where the panel has room for both. */
+    .cinder-mega-menu__sub {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      column-gap: var(--cinder-space-4);
+      row-gap: 0;
+    }
+
+    .cinder-mega-menu__submenu-trigger {
+      grid-column: 1;
+      /* The rows are pulled back by their own inline padding, as the list they stand in for was. */
+      margin-inline: calc(-1 * var(--cinder-space-3));
+      inline-size: auto;
+    }
+
+    .cinder-mega-menu__submenu-list > li + li .cinder-mega-menu__submenu-trigger {
+      margin-block-start: var(--cinder-space-2);
+    }
+
+    .cinder-mega-menu__submenu-disclosure[open]::details-content {
+      order: 1;
+      min-inline-size: 0;
+    }
+
+    .cinder-mega-menu__submenu-panel {
+      margin-block-start: var(--cinder-space-4);
+    }
+
+    /* 10rem of list, the gap and 12rem of panel, inside the viewport's padding and border. */
+    @container cinder-mega-menu-frame (inline-size >= 23.625rem) {
+      .cinder-mega-menu__sub {
+        grid-template-columns:
+          minmax(calc(10rem - 2 * var(--cinder-space-3)), min-content)
+          minmax(0, 1fr);
+        grid-template-rows: repeat(var(--_cinder-mega-menu-submenu-count), auto) 1fr;
+      }
+
+      .cinder-mega-menu__submenu-disclosure[open]::details-content {
+        grid-column: 2;
+        grid-row: 1 / -1;
+      }
+
+      .cinder-mega-menu__submenu-panel {
+        margin-block-start: 0;
+      }
     }
   }
 

@@ -12,7 +12,12 @@
 
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import { BROWSER } from 'esm-env';
   import { tick } from 'svelte';
+  import {
+    nativeDisclosure,
+    servedDisclosureAttributes,
+  } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
   import {
     elementDirectionStyleOverride,
@@ -140,7 +145,6 @@
     }),
   );
 
-  const openItem = $derived(items.find((item) => item.id === openItemId) ?? null);
   const openIndex = $derived(openItemId ? items.findIndex((item) => item.id === openItemId) : -1);
   const motionDirection = $derived.by(() => {
     if (openIndex < 0 || previousOpenIndex === null || previousOpenIndex === openIndex)
@@ -229,9 +233,7 @@
       indicatorStyle = '';
       return;
     }
-    const trigger = navElement.querySelector<HTMLButtonElement>(
-      `#${CSS.escape(triggerId(openItemId))}`,
-    );
+    const trigger = navElement.querySelector<HTMLElement>(`#${CSS.escape(triggerId(openItemId))}`);
     if (!trigger) {
       indicatorStyle = '';
       return;
@@ -293,6 +295,17 @@
     openItemByIndex(index);
   }
 
+  // The browser opens one too: a press before hydration, or find-in-page.
+  function disclosureFor(itemId: () => string) {
+    return nativeDisclosure({
+      open: () => openItemId === itemId(),
+      onBrowserToggle: (open) => {
+        if (open) openItemByIndex(items.findIndex((item) => item.id === itemId()));
+        else if (openItemId === itemId()) closeMenu();
+      },
+    });
+  }
+
   function onTriggerEnter(index: number) {
     if (!openOnHover) return;
     const target = items[index];
@@ -307,7 +320,7 @@
     const panel = elementById(contentId(itemId));
     if (!(panel instanceof HTMLElement)) return;
     const firstFocusable = panel.querySelector<HTMLElement>(
-      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
     );
     if (firstFocusable) {
       firstFocusable.focus();
@@ -477,51 +490,70 @@
   onfocusout={onRootFocusOut}
   onpointerdowncapture={onRootPointerDown}
 >
+  <!-- Every section is in the server HTML, one `<details>` each under a shared name, so it opens
+       with no script and opening one closes the other. The stylesheet lays the triggers in one
+       wrapping row and the open panel under them. -->
   <ul class="cinder-mega-menu__list">
     {#each items as item, index (item.id)}
-      <li>
-        <button
-          id={triggerId(item.id)}
-          type="button"
-          class="cinder-mega-menu__trigger"
-          aria-controls={openItemId === item.id ? contentId(item.id) : undefined}
-          aria-expanded={openItemId === item.id ? 'true' : 'false'}
-          onmouseenter={() => onTriggerEnter(index)}
-          onclick={() => onTriggerClick(index)}
-          onkeydown={(event) => onTriggerKeydown(event, index)}
+      {@const open = openItemId === item.id}
+      <li class="cinder-mega-menu__item">
+        <details
+          class={classNames(
+            'cinder-mega-menu__disclosure',
+            viewportPlacement === 'overlay' && 'cinder-mega-menu__disclosure--overlay',
+          )}
+          name={`cinder-mega-menu-${instanceId}`}
+          {...servedDisclosureAttributes(open)}
+          {@attach disclosureFor(() => item.id)}
         >
-          {item.label}
-          <ChevronDown class="cinder-mega-menu__chevron" aria-hidden="true" />
-        </button>
+          <summary
+            id={triggerId(item.id)}
+            class="cinder-mega-menu__trigger"
+            aria-controls={open ? contentId(item.id) : undefined}
+            aria-expanded={BROWSER ? (open ? 'true' : 'false') : undefined}
+            onmouseenter={() => onTriggerEnter(index)}
+            onclickcapture={(event) => {
+              // The state drives the element, so the browser's own toggle never runs here.
+              event.preventDefault();
+              onTriggerClick(index);
+            }}
+            onkeydown={(event) => onTriggerKeydown(event, index)}
+          >
+            {item.label}
+            <ChevronDown class="cinder-mega-menu__chevron" aria-hidden="true" />
+          </summary>
+
+          <div class="cinder-mega-menu__frame">
+            <div
+              class={viewportVisible ? 'cinder-mega-menu__viewport' : undefined}
+              data-cinder-viewport-placement={viewportPlacement === 'overlay'
+                ? 'overlay'
+                : undefined}
+            >
+              <MegaMenuContent
+                {item}
+                {open}
+                motionDirection={open ? motionDirection : 'none'}
+                {resolvedDirection}
+                {contentId}
+                {triggerId}
+                {submenuTriggerId}
+                {submenuPanelId}
+                submenuGroupName={`cinder-mega-menu-${instanceId}-sub-${stableHash(item.id)}`}
+                {elementById}
+                {focusElementById}
+                {closeMenu}
+              />
+            </div>
+          </div>
+        </details>
       </li>
     {/each}
+
+    {#if indicatorVisible}
+      <li class="cinder-mega-menu__indicator-track" aria-hidden="true">
+        <div class="cinder-mega-menu__indicator" style={indicatorStyle}></div>
+      </li>
+    {/if}
   </ul>
-
-  {#if indicatorVisible}
-    <div class="cinder-mega-menu__indicator-track" aria-hidden="true">
-      <div class="cinder-mega-menu__indicator" style={indicatorStyle}></div>
-    </div>
-  {/if}
-
-  {#if openItem}
-    <div
-      class={viewportVisible ? 'cinder-mega-menu__viewport' : undefined}
-      data-cinder-viewport-placement={viewportPlacement === 'overlay' ? 'overlay' : undefined}
-    >
-      {#key openItem.id}
-        <MegaMenuContent
-          item={openItem}
-          {motionDirection}
-          {resolvedDirection}
-          {contentId}
-          {triggerId}
-          {submenuTriggerId}
-          {submenuPanelId}
-          {elementById}
-          {focusElementById}
-          {closeMenu}
-        />
-      {/key}
-    </div>
-  {/if}
 </nav>

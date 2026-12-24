@@ -1,11 +1,20 @@
 <script lang="ts">
+  import { BROWSER } from 'esm-env';
   import { tick } from 'svelte';
+  import {
+    nativeDisclosure,
+    servedDisclosureAttributes,
+  } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import type { MegaMenuItem } from './mega-menu.types.ts';
 
   interface Props {
     item: MegaMenuItem;
+    /** Whether this section is the open one. */
+    open: boolean;
+    /** The `<details name>` the submenu entries share. */
+    submenuGroupName: string;
     motionDirection: 'none' | 'from-start' | 'from-end';
     resolvedDirection: 'ltr' | 'rtl' | undefined;
     contentId: (itemId: string) => string;
@@ -19,6 +28,8 @@
 
   let {
     item,
+    open,
+    submenuGroupName,
     motionDirection,
     resolvedDirection,
     contentId,
@@ -35,6 +46,20 @@
     if (!item.submenu?.length || !openSubmenuId) return item.submenu?.[0] ?? null;
     return item.submenu.find((entry) => entry.id === openSubmenuId) ?? item.submenu[0] ?? null;
   });
+
+  // A section opens on its first submenu entry every time.
+  $effect(() => {
+    if (!open) openSubmenuId = null;
+  });
+
+  function submenuDisclosure(submenuId: () => string) {
+    return nativeDisclosure({
+      open: () => openSubmenu?.id === submenuId(),
+      onBrowserToggle: (next) => {
+        if (next) openSubmenuId = submenuId();
+      },
+    });
+  }
 
   function sections(menuItem: MegaMenuItem | null) {
     return menuItem?.sections ?? [];
@@ -193,67 +218,82 @@
   </div>
 
   {#if item.submenu && item.submenu.length > 0}
-    <section class="cinder-mega-menu__sub" aria-label={`${item.label} submenu`}>
+    <section
+      class="cinder-mega-menu__sub"
+      aria-label={`${item.label} submenu`}
+      style:--_cinder-mega-menu-submenu-count={item.submenu.length}
+    >
       <ul class="cinder-mega-menu__submenu-list">
         {#each item.submenu as sub, subIndex (sub.id)}
+          {@const active = openSubmenu?.id === sub.id}
           <li>
-            <button
-              id={submenuTriggerId(item.id, sub.id)}
-              type="button"
-              class="cinder-mega-menu__submenu-trigger"
-              aria-controls={openSubmenu?.id === sub.id
-                ? submenuPanelId(item.id, sub.id)
-                : undefined}
-              aria-expanded={openSubmenu?.id === sub.id ? 'true' : 'false'}
-              data-active={openSubmenu?.id === sub.id ? 'true' : 'false'}
-              onmouseenter={() => onSubmenuChange(sub.id)}
-              onclick={() => onSubmenuChange(sub.id)}
-              onfocus={() => onSubmenuChange(sub.id)}
-              onkeydown={(event) => onSubmenuTriggerKeydown(event, subIndex)}
+            <details
+              class="cinder-mega-menu__submenu-disclosure"
+              name={submenuGroupName}
+              {...servedDisclosureAttributes(active)}
+              {@attach submenuDisclosure(() => sub.id)}
             >
-              {sub.label}
-              {#if resolvedDirection === 'rtl'}
-                <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
-              {:else}
-                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
-              {/if}
-            </button>
+              <summary
+                id={submenuTriggerId(item.id, sub.id)}
+                class="cinder-mega-menu__submenu-trigger"
+                aria-controls={active ? submenuPanelId(item.id, sub.id) : undefined}
+                aria-expanded={BROWSER ? (active ? 'true' : 'false') : undefined}
+                data-active={BROWSER ? (active ? 'true' : 'false') : undefined}
+                onmouseenter={() => onSubmenuChange(sub.id)}
+                onclickcapture={(event) => {
+                  event.preventDefault();
+                  onSubmenuChange(sub.id);
+                }}
+                onfocus={() => onSubmenuChange(sub.id)}
+                onkeydown={(event) => onSubmenuTriggerKeydown(event, subIndex)}
+              >
+                {sub.label}
+                {#if resolvedDirection === 'rtl'}
+                  <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
+                {:else}
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+                {/if}
+              </summary>
+
+              <!-- Keyboard events are delegated from links, with tabindex as the empty-panel
+                   fallback. -->
+              <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+              <div
+                id={submenuPanelId(item.id, sub.id)}
+                class="cinder-mega-menu__sections cinder-mega-menu__submenu-panel"
+                role="group"
+                aria-labelledby={submenuTriggerId(item.id, sub.id)}
+                tabindex="-1"
+                onkeydown={onSubmenuPanelKeydown}
+              >
+                {#each sections(sub) as section (section.id)}
+                  <section>
+                    {#if section.title && section.title !== sub.label}
+                      <h4 class="cinder-mega-menu__section-title cinder-group-label">
+                        {section.title}
+                      </h4>
+                    {/if}
+                    <ul class="cinder-mega-menu__links">
+                      {#each section.links as link (link.id)}
+                        <li>
+                          <a class="cinder-mega-menu__link" href={link.href}>
+                            <span>{link.label}</span>
+                            {#if link.description}
+                              <span class="cinder-mega-menu__link-description"
+                                >{link.description}</span
+                              >
+                            {/if}
+                          </a>
+                        </li>
+                      {/each}
+                    </ul>
+                  </section>
+                {/each}
+              </div>
+            </details>
           </li>
         {/each}
       </ul>
-
-      {#if openSubmenu}
-        <!-- Keyboard events are delegated from links, with tabindex as the empty-panel fallback. -->
-        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <div
-          id={submenuPanelId(item.id, openSubmenu.id)}
-          class="cinder-mega-menu__sections cinder-mega-menu__submenu-panel"
-          role="group"
-          aria-labelledby={submenuTriggerId(item.id, openSubmenu.id)}
-          tabindex="-1"
-          onkeydown={onSubmenuPanelKeydown}
-        >
-          {#each sections(openSubmenu) as section (section.id)}
-            <section>
-              {#if section.title && section.title !== openSubmenu.label}
-                <h4 class="cinder-mega-menu__section-title cinder-group-label">{section.title}</h4>
-              {/if}
-              <ul class="cinder-mega-menu__links">
-                {#each section.links as link (link.id)}
-                  <li>
-                    <a class="cinder-mega-menu__link" href={link.href}>
-                      <span>{link.label}</span>
-                      {#if link.description}
-                        <span class="cinder-mega-menu__link-description">{link.description}</span>
-                      {/if}
-                    </a>
-                  </li>
-                {/each}
-              </ul>
-            </section>
-          {/each}
-        </div>
-      {/if}
     </section>
   {/if}
 </section>
