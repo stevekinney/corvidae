@@ -149,7 +149,9 @@ async function scenario(
   const lifetime = await priceFor(stripe, `${application}.pack.lifetime`);
   check(resold.active && lifetime.id !== pack.id, 'the retired product sells again', write);
   // Whether Stripe kept the archived default, for the push to move, or had cleared it.
-  write(`note: the default price of the pack is now ${String(resold.default_price)}`);
+  write(
+    `note: the default price of the pack is now ${JSON.stringify(resold.default_price ?? null)}`,
+  );
   check(resold.default_price !== pack.id, 'its default price is not the archived one', write);
 
   const again = await push(1500, false);
