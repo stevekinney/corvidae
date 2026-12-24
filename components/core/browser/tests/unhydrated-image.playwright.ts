@@ -18,7 +18,13 @@ import {
 
 const SOURCE = new URL('./server-rendered/unhydrated-image.svelte', import.meta.url).pathname;
 const PATH = '/server-rendered/unhydrated-image';
-const PLACES = ['image', 'article-header', 'article-card', 'person-card'] as const;
+const PLACES = [
+  'image',
+  'article-header',
+  'article-card',
+  'article-card-horizontal',
+  'person-card',
+] as const;
 const images =
   'components/examples/browser/fixture-support/test-results/fixture-screenshots/unhydrated-image';
 
@@ -110,6 +116,35 @@ for (const frame of FRAMES) {
       );
     if (!('radius' in frame)) expect(radii.frame[0]).not.toBe('0px');
     expect(radii.overlay).toEqual(radii.frame);
+  });
+}
+
+// The card clips its picture to its own corners, so the picture and its hairline take the inner
+// radius at each one they meet: the top two stacked, the start two with the picture at the side.
+const CARD_PICTURES = [
+  { place: 'article-card', rounded: [true, true, false, false] },
+  { place: 'article-card-horizontal', rounded: [true, false, false, true] },
+] as const;
+
+for (const card of CARD_PICTURES) {
+  test(`the hairline follows the corners of an ${card.place}`, async ({ page }) => {
+    await openLoadedPage(page, 1280, 'light');
+    const radii = await page
+      .getByTestId(card.place)
+      .locator('.cinder-image')
+      .evaluate((image: HTMLElement) => {
+        const corners = (style: CSSStyleDeclaration) => [
+          style.borderTopLeftRadius,
+          style.borderTopRightRadius,
+          style.borderBottomRightRadius,
+          style.borderBottomLeftRadius,
+        ];
+        const article = image.closest('article')!;
+        const outer = getComputedStyle(article);
+        const inner = parseFloat(outer.borderTopLeftRadius) - parseFloat(outer.borderTopWidth);
+        return { inner: `${inner}px`, overlay: corners(getComputedStyle(image, '::after')) };
+      });
+    expect(radii.overlay).toEqual(card.rounded.map((rounded) => (rounded ? radii.inner : '0px')));
   });
 }
 
