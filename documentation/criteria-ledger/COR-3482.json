@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3482",
+  "branch": "steve/cor-3482-enhance",
+  "checkedAt": "0a4c3b958709edfdc29ef0110d76939eaf599532",
+  "briefVersion": "f41b67c08c9a",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "Not started; stopped on AC5 before implementing."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Not started."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Not started."
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "Not started."
+    },
+    {
+      "id": "AC5",
+      "status": "needs-decision",
+      "evidence": "components/copy-button/src/components/copy-button/copy-button.svelte handleClick: a failed write calls devWarn and onError, and the live region only ever holds the success label."
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Not started."
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "Not started."
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "evidence": "Not started."
+    },
+    {
+      "id": "AC9",
+      "status": "not-met",
+      "evidence": "Not started."
+    }
+  ]
+}
