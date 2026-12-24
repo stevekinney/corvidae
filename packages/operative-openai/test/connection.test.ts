@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { createTool, createToolbox } from 'armorer';
 import { Conversation } from 'conversationalist';
+import { VERSION } from 'openai/version';
 import { z } from 'zod';
 
 import {
@@ -132,6 +133,19 @@ afterEach(() => {
   for (const spy of spies.splice(0)) spy.mockRestore();
 });
 
+/** Sets each variable, `undefined` removing it, and returns what puts them all back. */
+function setEnvironment(values: Record<string, string | undefined>): () => void {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
+  const apply = (next: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(next)) {
+      if (value === undefined) delete Bun.env[name];
+      else Bun.env[name] = value;
+    }
+  };
+  apply(values);
+  return () => apply(saved);
+}
+
 describe('AC1: the selected payer takes its own endpoint with a fresh token', () => {
   it('sends a plan connection to the plan endpoint, with the token read for each request', async () => {
     const world = createWorld();
@@ -229,6 +243,52 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
       },
     ]);
   });
+
+  it.each(['plan', 'api-key'] as const)(
+    'on a %s connection takes no header or log level from the environment',
+    async (mode) => {
+      const ambient = {
+        // Both spellings, so no casing of a custom header wins over the connection's own.
+        OPENAI_CUSTOM_HEADERS:
+          'OpenAI-Organization: org-ambient\nx-ambient: leaked\naccept: text/ambient\nAccept: text/ambient-two\nUser-Agent: ambient\nuser-agent: ambient-two',
+        OPENAI_LOG: 'debug',
+        OPENAI_ADMIN_KEY: 'sk-admin-ambient',
+        OPENAI_WEBHOOK_SECRET: 'ambient-webhook',
+      };
+      const restoreEnvironment = setEnvironment(ambient);
+      const spies = (['debug', 'log', 'info', 'warn', 'error', 'trace'] as const).map((method) =>
+        spyOn(console, method).mockImplementation(() => {}),
+      );
+      const world = createWorld();
+      const base = mode === 'plan' ? PLAN_BASE_URL : KEY_BASE_URL;
+      world.serve(base, [{ text: 'ok' }]);
+      const sent: Record<string, string>[] = [];
+      let written = '';
+      try {
+        const connection = open(createHost({ mode }), world, {
+          hostFetch: (url, init) => {
+            sent.push(Object.fromEntries(new Headers(init?.headers)));
+            return world.fetch(url, init);
+          },
+        });
+        await connection.stream({ model: 'gpt-4o' })(streamingContext());
+      } finally {
+        written = Bun.inspect(spies.flatMap((spy) => spy.mock.calls));
+        for (const spy of spies) spy.mockRestore();
+        restoreEnvironment();
+      }
+
+      expect(sent).toEqual([
+        {
+          accept: 'application/json',
+          authorization: `Bearer ${mode === 'plan' ? PLAN_TOKEN : KEY_TOKEN}`,
+          'content-type': 'application/json',
+          'user-agent': `OpenAI/JS ${VERSION}`,
+        },
+      ]);
+      expect(written).toBe('[]');
+    },
+  );
 
   it('sends nothing for mixed credentials: a plan billed to a key, a key billed to a plan, or no inference purpose', () => {
     const world = createWorld();
@@ -1246,7 +1306,7 @@ describe('AC3: no token leaves the host, and the entry stands alone', () => {
     expect(seen.size).toBeGreaterThan(3);
     for (const name of externals) {
       expect(name, name).toMatch(
-        /^(openai|armorer|conversationalist|@lostgradient\/operative(\/provider-kit)?)$/,
+        /^(openai(\/version)?|armorer|conversationalist|@lostgradient\/operative(\/provider-kit)?)$/,
       );
     }
     const entry: Record<string, unknown> =
