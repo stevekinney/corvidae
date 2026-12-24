@@ -1,6 +1,8 @@
 .git
 **/node_modules
 **/.env*
+**/local.env
+**/*.pem
 **/.velveteen
 **/dist
 tmp
