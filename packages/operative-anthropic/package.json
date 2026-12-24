@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./connection": "./src/connection.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
@@ -33,6 +34,7 @@
     "@anthropic-ai/sdk": "catalog:operative-anthropic",
     "@lostgradient/workerd-testing": "workspace:*",
     "@lostgradient/lifecycle": "workspace:*",
+    "@lostgradient/model-connections": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",

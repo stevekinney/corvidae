@@ -10,6 +10,12 @@
       "path": "../lifecycle/tsconfig.source.json"
     },
     {
+      "path": "../credentials/tsconfig.source.json"
+    },
+    {
+      "path": "../model-connections/tsconfig.source.json"
+    },
+    {
       "path": "../operative/tsconfig.source.json"
     },
     {

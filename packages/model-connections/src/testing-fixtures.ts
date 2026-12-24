@@ -1,9 +1,11 @@
-import type {
-  AdmissionAuthority,
-  AdmissionRequest,
-  AdmissionSnapshot,
-  DispatchFailureReport,
-  FailureRecorder,
+import {
+  createProviderAdmission,
+  type AdmissionAuthority,
+  type AdmissionRequest,
+  type AdmissionSnapshot,
+  type DispatchFailureReport,
+  type FailureRecorder,
+  type ProviderAdmission,
 } from './admission.ts';
 import type { BillingSelection, ProviderCapability } from './capability.ts';
 import type { ModelConnection } from './descriptor.ts';
@@ -267,6 +269,91 @@ export function exampleConnection(
   } as ModelConnection & { reference?: string | undefined };
   if (merged.reference === undefined) delete merged.reference;
   return merged;
+}
+
+/** A real admission over the fake host records, for a test that drives a provider's connection. */
+export interface ExampleConnectionHost {
+  readonly admission: ProviderAdmission;
+  /** The descriptor a caller holds now. */
+  connection(): ModelConnection;
+  /** The admission claim that matches the descriptor. */
+  request(): AdmissionRequest;
+  /** The failures the admission reported to the host. */
+  readonly failures: DispatchFailureReport[];
+  /** The credential references the host's reader was asked for. */
+  readonly reads: readonly string[];
+  /** The principal stops being a member of the workspace. */
+  revoke(): void;
+  /** The credential can no longer be read, as after it expires. */
+  expire(): void;
+  /**
+   * An authorized replacement on another account: a new revision, credential and selection. It
+   * also restores membership.
+   */
+  rebind(credential: string | undefined): void;
+}
+
+/** Plays the host for one connection: it owns the account, the membership and the credential. */
+export function createExampleConnectionHost(
+  overrides: Parameters<typeof exampleConnection>[0],
+  credential?: string,
+): ExampleConnectionHost {
+  let generation = 1;
+  let member = true;
+  let secret = credential;
+  let connection = exampleConnection(overrides);
+  const authority = createFakeAuthority({});
+  const admissions = createFakeAdmissionAuthority({});
+  const failures = createFakeFailureRecorder(generation);
+  const reads: string[] = [];
+  const publish = (): void => {
+    authority.set(connection.id, {
+      memberOfWorkspace: member,
+      grantedOrganizations: [],
+      connection,
+    });
+    const accountId = `account-${generation}`;
+    admissions.set(
+      connection.id,
+      exampleAdmissionSnapshot(connection, {
+        accountId,
+        generation,
+        selection: exampleSelection(connection, { accountId, generation }),
+        blockedThroughGeneration: failures.blockedThrough('user-1', connection.workspace),
+      }),
+    );
+  };
+  publish();
+  return {
+    admission: createProviderAdmission({
+      authority: authority.port,
+      admission: admissions.port,
+      failures: failures.recorder,
+      readCredential: async (reference) => {
+        reads.push(reference);
+        return secret ?? null;
+      },
+    }),
+    connection: () => connection,
+    request: () => exampleAdmissionRequest(connection),
+    failures: failures.reports,
+    reads,
+    revoke: () => {
+      member = false;
+      publish();
+    },
+    expire: () => {
+      secret = undefined;
+    },
+    rebind: (next) => {
+      generation += 1;
+      member = true;
+      secret = next;
+      failures.advance(generation);
+      connection = { ...connection, revision: connection.revision + 1 };
+      publish();
+    },
+  };
 }
 
 /** A credential reader that counts every call, so a test can assert that a refusal read nothing. */
