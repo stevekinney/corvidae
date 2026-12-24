@@ -311,7 +311,9 @@ test.describe('the picture of a block', () => {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [320, 1280] as const) {
-    test(`is kept for review unenhanced and enhanced, ${theme} at ${width}`, async ({ page }) => {
+    test(`is kept for review as served, enhanced and hydrated, ${theme} at ${width}`, async ({
+      page,
+    }) => {
       await resizeAndSettle(page, { width, height: 900 });
       await open(page, { theme, strict: false });
       await mkdir(images, { recursive: true });
@@ -328,6 +330,19 @@ for (const theme of ['light', 'dark'] as const) {
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       expect(overflow).toBeLessThanOrEqual(0);
+
+      // The same server HTML again, hydrated instead.
+      await open(page, { theme, strict: false });
+      await page.addScriptTag({ url: `${FIXTURE_ORIGIN}/enhance/hydrate.js`, type: 'module' });
+      await page.waitForFunction(() => 'hydrateFixture' in window);
+      await page.evaluate((fixtureProps) => {
+        (window as unknown as Harness).hydrateFixture(fixtureProps);
+      }, props);
+      await expect(page.locator('.cinder-code-block__copy-slot button')).toHaveCount(blocks.length);
+      await page.screenshot({
+        path: join(images, `page-hydrated-${theme}-${width}.png`),
+        fullPage: true,
+      });
     });
   }
 }

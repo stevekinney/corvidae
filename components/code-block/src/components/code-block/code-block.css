@@ -936,6 +936,11 @@
       var(--_cinder-code-block-float-target-size),
       var(--_cinder-code-block-float-meta-width, 0px)
     );
+    /* The rail with two buttons in it, their centres a 44px touch target apart. */
+    --_cinder-code-block-float-pair-size: calc(
+      2 * var(--_cinder-code-block-float-size) + var(--cinder-space-5) + 2 *
+        var(--_cinder-code-block-float-inset)
+    );
     /* The distance from the block's top to the middle of the first line: the block's padding plus
      * half a line box. The button is centred on it and, in a wrapping block, so is the end of the
      * rail's reservation. */
@@ -951,12 +956,21 @@
     background: var(--cinder-code-block-background);
   }
 
-  /* A second floating button (`@lostgradient/cinder/enhance`) takes its width and gap too. A
-   * hydrated block measures its row instead, and has one button. */
+  /* A second floating button (`@lostgradient/cinder/enhance`) takes its width and gap too. */
   .cinder-code-block--floating-meta:has([data-cinder-enhance='image']) {
-    --_cinder-code-block-float-meta-width: calc(
-      2 * var(--_cinder-code-block-float-size) + var(--cinder-space-5) + 2 *
-        var(--_cinder-code-block-float-inset)
+    --_cinder-code-block-float-meta-width: var(--_cinder-code-block-float-pair-size);
+  }
+
+  /* A wrapped line that the rail shortened would break elsewhere when the rail grew, so a copyable
+   * wrapped block with no header keeps the room for both buttons from the start: in the server's
+   * HTML, hydrated, and enhanced. A block that scrolls only narrows its scrollport, which moves no
+   * code. */
+  .cinder-code-block--floating-meta.cinder-code-block--wrap[data-cinder-copy]:not(
+      :has(> .cinder-code-block__meta > .cinder-code-block__language)
+    ) {
+    --_cinder-code-block-float-reserve: max(
+      var(--_cinder-code-block-float-pair-size),
+      var(--_cinder-code-block-float-meta-width, 0px)
     );
   }
 
