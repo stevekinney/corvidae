@@ -123,39 +123,17 @@
     }));
   }
 
-  // Whether any plan is featured, so every table header reserves the badge row.
-  const hasFeatured = $derived(renderableTiers.some((tier) => tier.featured));
+  // The table header has a row for each part of a plan, so a part that wraps in one plan moves that
+  // row and those below it in every plan alike. A part no plan has gets no row.
+  const hasDescription = $derived(renderableTiers.some((tier) => tier.description));
   const hasAction = $derived(renderableTiers.some((tier) => tier.callToAction !== undefined));
+  const headerRows = $derived(2 + Number(Boolean(hasDescription)) + Number(hasAction));
 </script>
 
 {#snippet featuredBadge(tier: PricingComparisonTier)}
   {#if tier.featured}
     <Badge variant="accent" size="sm" class="cinder-pricing-comparison__featured-badge"
       >{featuredLabel}</Badge
-    >
-  {/if}
-{/snippet}
-
-{#snippet headerBadge(tier: PricingComparisonTier)}
-  {#if tier.featured}
-    {@render featuredBadge(tier)}
-  {:else if hasFeatured}
-    <!-- An invisible copy of the badge, so every plan's name, price and button share a baseline. -->
-    <span aria-hidden="true" class="cinder-pricing-comparison__badge-spacer"
-      ><Badge variant="accent" size="sm">{' '}</Badge></span
-    >
-  {/if}
-{/snippet}
-
-{#snippet headerAction(tier: PricingComparisonTier)}
-  {#if tier.callToAction}
-    {@render tierAction(tier)}
-  {:else if hasAction}
-    <!-- An invisible copy of a button's box, so a plan without an action keeps its price on the
-         others' line. -->
-    <span aria-hidden="true" class="cinder-pricing-comparison__action-spacer"
-      ><span class="cinder-button button-size-medium" data-cinder-hit-target="44">&nbsp;</span
-      ></span
     >
   {/if}
 {/snippet}
@@ -215,24 +193,49 @@
       >
       <thead>
         <tr>
-          <td class="cinder-pricing-comparison__corner"
+          <td class="cinder-pricing-comparison__corner" rowspan={headerRows}
             ><VisuallyHidden>{featuresLabel}</VisuallyHidden></td
           >
           {#each renderableTiers as tier (tier.id)}
             <th scope="col" data-cinder-featured={tier.featured ? '' : undefined}>
               <div class="cinder-pricing-comparison__header">
-                {@render headerBadge(tier)}
+                {@render featuredBadge(tier)}
                 <span class="cinder-pricing-comparison__name">{tier.name}</span>
-                {@render tierPrice(tier)}
-                {#if tier.description}
-                  <span class="cinder-pricing-comparison__tier-description">{tier.description}</span
-                  >
-                {/if}
-                {@render headerAction(tier)}
               </div>
             </th>
           {/each}
         </tr>
+        <tr>
+          {#each renderableTiers as tier (tier.id)}
+            <th scope="col" data-cinder-featured={tier.featured ? '' : undefined}>
+              <div class="cinder-pricing-comparison__header">{@render tierPrice(tier)}</div>
+            </th>
+          {/each}
+        </tr>
+        {#if hasDescription}
+          <tr>
+            {#each renderableTiers as tier (tier.id)}
+              <td data-cinder-featured={tier.featured ? '' : undefined}>
+                {#if tier.description}
+                  <div class="cinder-pricing-comparison__header">
+                    <span class="cinder-pricing-comparison__tier-description"
+                      >{tier.description}</span
+                    >
+                  </div>
+                {/if}
+              </td>
+            {/each}
+          </tr>
+        {/if}
+        {#if hasAction}
+          <tr>
+            {#each renderableTiers as tier (tier.id)}
+              <td data-cinder-featured={tier.featured ? '' : undefined}>
+                <div class="cinder-pricing-comparison__header">{@render tierAction(tier)}</div>
+              </td>
+            {/each}
+          </tr>
+        {/if}
       </thead>
       {#each renderableGroups as group (group.id)}
         <tbody>

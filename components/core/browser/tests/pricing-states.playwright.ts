@@ -33,6 +33,7 @@ const STATES = [
   'prompt-pending-long',
   'card-grid',
   'comparison-uneven',
+  'comparison-uneven-text',
   'long-names',
   'long-labels',
   'prompt-block-link',
@@ -101,12 +102,23 @@ async function expectAlignedPlans(page: Page, width: number): Promise<void> {
 
   const uneven = '[data-state="comparison-uneven"]';
   if (width === 1280) {
-    const prices = await boxes(page, `${uneven} thead .cinder-pricing-comparison__price`);
-    expect(prices).toHaveLength(3);
-    expect(spread(prices.map((box) => box.y))).toBeLessThanOrEqual(0.5);
-    const rows = await boxes(page, `${uneven} thead .cinder-button`);
-    expect(rows).toHaveLength(3);
-    expect(spread(rows.map((box) => box.y))).toBeLessThanOrEqual(0.5);
+    // A wrapped name, description or label in one plan moves no other plan off the shared rows.
+    for (const [state, actionCount] of [
+      [uneven, 2],
+      ['[data-state="comparison-uneven-text"]', 3],
+    ] as const) {
+      const prices = await boxes(page, `${state} thead .cinder-pricing-comparison__price`);
+      expect(prices).toHaveLength(3);
+      expect(spread(prices.map((box) => box.y))).toBeLessThanOrEqual(0.5);
+      const rows = await boxes(page, `${state} thead .cinder-button`);
+      expect(rows).toHaveLength(actionCount);
+      expect(spread(rows.map((box) => box.y))).toBeLessThanOrEqual(0.5);
+    }
+    // The header's own rules beat the base cell rule in the bundled stylesheet.
+    await expect(page.locator(`${uneven} thead`)).toHaveCSS('position', 'sticky');
+    await expect(
+      page.locator(`${uneven} .cinder-pricing-comparison__group-row th`).first(),
+    ).toHaveCSS('text-align', 'start');
     return;
   }
 
