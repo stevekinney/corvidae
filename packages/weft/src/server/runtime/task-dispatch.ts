@@ -27,7 +27,10 @@ import type { RoutingOptions } from '../../worker/registry.ts';
 import type { ServeOptions, TaskDispatch } from '../index.ts';
 import { evictOldestAffinityEntries } from '../runtime-helpers.ts';
 import type { ServerContext } from './context.ts';
-import { buildTerminalResolutionWrites } from './remote-activity-result-bridge.ts';
+import {
+  buildTerminalResolutionWrites,
+  tellParkedWorkflow,
+} from './remote-activity-result-bridge.ts';
 import {
   assertFreshDispatchOperationIdAdmissible,
   awaitTaskLedgerRecoveryReady,
@@ -621,32 +624,17 @@ export async function cancelTask(
     1,
     [],
     // Acceptance criterion 6: a queued-origin cancellation resolves straight
-    // to terminal (no attempt ever existed) — co-commit the durable
-    // async-activity resolution record here too, same reasoning as every
-    // other terminal-producing transition. A leased-origin cancellation
-    // lands in `cancelling` here (not terminal), so `nextRecord.state ===
-    // 'terminal'` gates this to the queued-origin case only; the
-    // leased-origin case resolves later through `commitCancellation`/
-    // `commitUncertainCancellation`, which already carry this write.
-    async (_record, nextRecord) =>
-      nextRecord.state === 'terminal'
-        ? buildTerminalResolutionWrites(
-            nextRecord.workflowId,
-            nextRecord.operationId,
-            {
-              status: 'failed',
-              error: nextRecord.cancellationReason,
-              failureCategory: 'cancellation',
-            },
-            nextRecord.workflowExecutionToken,
-          )
-        : [],
+    // to terminal (no attempt ever existed), so its resolution record is
+    // co-committed here. A leased-origin cancellation lands in `cancelling`,
+    // which writes none yet.
+    async (_record, nextRecord) => buildTerminalResolutionWrites(nextRecord),
   );
   if (!result.ok) return false;
 
   if (result.record.state === 'terminal') {
-    // Queued-origin (criterion 9): resolved directly, no worker ever held
-    // this attempt, so there is nothing to notify.
+    // Queued-origin (criterion 9): no worker ever held this attempt, so none is notified.
+    context.taskQueue.release(operationId);
+    await tellParkedWorkflow(options.engine, result.record);
     return true;
   }
 

@@ -629,7 +629,6 @@
     ". LongPollWorker.inFlight",
     ". LongPollWorker.ready",
     ". LongPollWorker.running",
-    ". LongPollWorker.start",
     ". LongPollWorker.stop",
     ". LongPollWorker.unacknowledgedResultCount",
     ". LongPollWorkerOptions.artifactDigest",
