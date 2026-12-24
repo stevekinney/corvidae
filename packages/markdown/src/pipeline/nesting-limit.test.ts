@@ -14,6 +14,7 @@ import { type Plugin, unified } from 'unified';
 import { renderMarkdown } from '../rendering/render.js';
 import { roundTrip } from './index.js';
 import { remarkNestingLimit } from './nesting-limit.js';
+import { workToParse } from './nesting-limit.test-support.js';
 
 function gfm() {
   return unified().use(remarkParse).use(remarkGfm);
@@ -132,6 +133,27 @@ describe('the work the nesting limit does', () => {
 
     expect(first).toBeGreaterThan(0);
     expect(searches()).toBe(first);
+  });
+
+  // The full set of openers is in `nesting-limit.slow.test.ts`.
+  it('grows with the input when the openers are more than the limit', () => {
+    const inputs: readonly ((size: number) => string)[] = [
+      (size) => '[a'.repeat(size / 2),
+      (size) => '[^a'.repeat(size / 3),
+      (size) => '![^a\n'.repeat(size / 5),
+      (size) => '[a '.repeat(size / 3),
+      (size) => `${'['.repeat(size / 4)}${'] a'.repeat(size / 4)}`,
+      (size) => `${'['.repeat(size / 5)}m${'](u)'.repeat(size / 5)}`,
+    ];
+    for (const input of inputs) {
+      const source = input(1000).slice(0, 20);
+      const small = workToParse(input(1000), true);
+
+      expect({ source, grown: workToParse(input(8000), true) / small < 10 }).toEqual({
+        source,
+        grown: true,
+      });
+    }
   });
 
   it('does not search for an opener when none is waiting', () => {

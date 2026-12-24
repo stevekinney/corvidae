@@ -26,6 +26,7 @@ import {
   labelStartLink,
   list,
 } from 'micromark-core-commonmark';
+import { gfmAutolinkLiteral } from 'micromark-extension-gfm-autolink-literal';
 import { gfmFootnote } from 'micromark-extension-gfm-footnote';
 import { gfmStrikethrough } from 'micromark-extension-gfm-strikethrough';
 import type {
@@ -42,7 +43,8 @@ import type { Plugin } from 'unified';
 /**
  * The most that can be open at once: block quotes, lists and footnote
  * definitions around a line; `*` and `_` characters waiting for a closer;
- * `~` runs waiting for a closer; and `[` or `![` waiting for a `]`.
+ * `~` runs waiting for a closer; and `[` or `![` waiting for a `]`. The last is
+ * applied at the `]`, to a `[` or `![` with that many waiting before it.
  *
  * The deepest of 2,113 real Markdown documents nests six containers and two
  * inline marks, so the limit is several times what writing needs.
@@ -124,11 +126,22 @@ function boundedContainer(construct: Construct): Construct {
   };
 }
 
-/** The `[` and `![` of each text that are still waiting for their `]`. */
-const openLabels = new WeakMap<TokenizeContext, Token[]>();
+/**
+ * Every `[` and `![` of each text that may not have met a `]` yet, in order,
+ * and those of them that can still make a link or image. One that has met its
+ * `]` is dropped when it is next at the end.
+ */
+const unmatchedLabels = new WeakMap<TokenizeContext, Token[]>();
+const usableLabels = new WeakMap<TokenizeContext, Token[]>();
 
-function isUsable(label: Token): boolean {
-  return !label._balanced && !label._inactive;
+/** The latest opener in `labels` still waiting for its `]`. */
+function latestLabel(
+  labels: WeakMap<TokenizeContext, Token[]>,
+  context: TokenizeContext,
+): Token | undefined {
+  const waiting = labels.get(context);
+  while (waiting?.at(-1)?._balanced) waiting.pop();
+  return waiting?.at(-1);
 }
 
 /** The texts whose latest opener is a `![` not yet tried as a footnote call. */
@@ -153,41 +166,21 @@ function boundedFootnoteCall(construct: Construct): Construct {
 }
 
 /**
- * Every `[` and `![` of each text that may not have met a `]` yet, in order.
- * One that has is dropped when it is next at the end.
+ * A link or image opener that is counted as it is read.
+ *
+ * Every opener stays the token the parser expects, however many there are:
+ * GFM's autolink search walks back to the nearest one at each word, so leaving
+ * one out sends every word on a walk over the whole run. The limit is applied
+ * to the `]` instead.
  */
-const unmatchedLabels = new WeakMap<TokenizeContext, Token[]>();
-
-function hasUnmatchedLabel(context: TokenizeContext): boolean {
-  const labels = unmatchedLabels.get(context);
-  while (labels?.at(-1)?._balanced) labels.pop();
-  return labels !== undefined && labels.length > 0;
-}
-
-/** The texts that have refused an opener. */
-const refusedLabels = new WeakSet<TokenizeContext>();
-
-/** A link or image opener that is plain text once too many are waiting. */
-function boundedLabelStart(construct: Construct): Construct {
+function countedLabelStart(construct: Construct): Construct {
   return {
     ...construct,
     name: `bounded:${construct.name}`,
-    tokenize(effects, ok, nok) {
-      const waiting = openLabels.get(this);
-      if (waiting !== undefined && waiting.length >= MAXIMUM_NESTING_DEPTH) {
-        const usable = waiting.filter(isUsable);
-        openLabels.set(this, usable);
-        if (usable.length >= MAXIMUM_NESTING_DEPTH) {
-          refusedLabels.add(this);
-          return nok;
-        }
-      }
-      return construct.tokenize.call(this, effects, ok, nok);
-    },
     resolve(events, context) {
       const opener = events[0]?.[1];
       if (opener !== undefined) {
-        for (const labels of [openLabels, unmatchedLabels]) {
+        for (const labels of [usableLabels, unmatchedLabels]) {
           const waiting = labels.get(context);
           if (waiting === undefined) labels.set(context, [opener]);
           else waiting.push(opener);
@@ -200,29 +193,73 @@ function boundedLabelStart(construct: Construct): Construct {
   };
 }
 
+/**
+ * GFM's email, web and `www.` addresses, which are not read while a `[` or
+ * `![` is waiting. GFM finds that out by searching back through the text at
+ * each word, past every `]` since the opener, so it is asked only when nothing
+ * is waiting. That search stops where an earlier one left off.
+ */
+function addressConstructs(): NonNullable<Extension['text']> {
+  const bounded = new Map<Construct, Construct>();
+  const bound = (construct: Construct): Construct => {
+    let found = bounded.get(construct);
+    if (found === undefined) {
+      found = {
+        ...construct,
+        name: `bounded:${construct.name}`,
+        tokenize(effects, ok, nok) {
+          if (latestLabel(unmatchedLabels, this) !== undefined) return nok;
+          return construct.tokenize.call(this, effects, ok, nok);
+        },
+      };
+      bounded.set(construct, found);
+    }
+    return found;
+  };
+  return Object.fromEntries(
+    Object.entries(gfmAutolinkLiteral().text ?? {}).map(([code, listed]) => [
+      code,
+      [listed].flat().flatMap((construct) => (construct ? [bound(construct)] : [])),
+    ]),
+  );
+}
+
 const boundedLabelEnd: Construct = {
   ...labelEnd,
   name: 'bounded:labelEnd',
   tokenize(effects, ok, nok) {
-    // A `]` with nothing to close is answered at once: core's search back
-    // through the whole text for each one is quadratic. Past the limit, so is
-    // one with only retired openers before it.
-    if (!hasUnmatchedLabel(this)) return nok;
-    if (refusedLabels.has(this) && !openLabels.get(this)?.some(isUsable)) return nok;
-    return labelEnd.tokenize.call(this, effects, ok, nok);
+    // Core searches back through the text for the opener at every `]`, so the
+    // cases that are plain text whatever follows are answered here, without the
+    // search: nothing to close, an opener a link has made inactive, and one
+    // with too many openers around it.
+    const opener = latestLabel(unmatchedLabels, this);
+    if (opener === undefined) return nok;
+    // Drops those that have met their `]`, so what is left can be counted.
+    latestLabel(usableLabels, this);
+    const around = usableLabels.get(this)?.length ?? 0;
+    if (!opener._inactive && around <= MAXIMUM_NESTING_DEPTH) {
+      return labelEnd.tokenize.call(this, effects, ok, nok);
+    }
+    return (code) => {
+      opener._balanced = true;
+      return nok(code);
+    };
   },
   resolveTo(events, context) {
     // A link or image formed, so its opener, the latest usable one, is spent.
-    const waiting = openLabels.get(context);
-    if (waiting !== undefined) {
-      while (waiting.at(-1)?._balanced) waiting.pop();
-      waiting.pop();
-    }
+    latestLabel(usableLabels, context);
+    usableLabels.get(context)?.pop();
+    latestLabel(unmatchedLabels, context);
+    unmatchedLabels.get(context)?.pop();
     const resolved = labelEnd.resolveTo?.(events, context) ?? events;
-    // Past the limit, retire the openers this link has made inactive. GFM's
-    // autolink search stops at any that look open, once per word.
-    if (refusedLabels.has(context)) {
-      for (const label of waiting ?? []) if (label._inactive) label._balanced = true;
+    // Drop the openers the link has made inactive. No more than the limit were
+    // waiting, or it could not have formed.
+    const usable = usableLabels.get(context);
+    if (usable !== undefined) {
+      usableLabels.set(
+        context,
+        usable.filter((label) => !label._inactive),
+      );
     }
     return resolved;
   },
@@ -359,6 +396,9 @@ function createNestingLimitExtension(): Extension {
         'gfmPotentialFootnoteCall',
         'attention',
         'strikethrough',
+        'emailAutolink',
+        'protocolAutolink',
+        'wwwAutolink',
       ],
     },
     document: {
@@ -367,10 +407,10 @@ function createNestingLimitExtension(): Extension {
       91: boundedContainer(only(gfmFootnote().document?.[91])),
     },
     text: {
-      33: boundedLabelStart(labelStartImage),
+      33: countedLabelStart(labelStartImage),
       42: boundedAttention,
       // After the footnote call, which also starts with `[`.
-      91: { ...boundedLabelStart(labelStartLink), add: 'after' },
+      91: { ...countedLabelStart(labelStartLink), add: 'after' },
       // In core's order: the label end, then the footnote call.
       93: [
         boundedLabelEnd,
@@ -391,9 +431,11 @@ function createNestingLimitExtension(): Extension {
 }
 
 const nestingLimit = createNestingLimitExtension();
+// Apart, because `_` starts both an address and emphasis.
+const addresses: Extension = { text: addressConstructs() };
 
 /** The remark plugin that applies the limit; use it after `remark-gfm`. */
 export const remarkNestingLimit: Plugin<[], Root> = function () {
   const data = this.data();
-  (data.micromarkExtensions ??= []).push(nestingLimit);
+  (data.micromarkExtensions ??= []).push(nestingLimit, addresses);
 };

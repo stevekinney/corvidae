@@ -27,11 +27,11 @@ The CommonMark parser's cost grows with the square of the nesting depth or worse
 - block quotes, list levels and footnote definitions around a line, counted together;
 - `*` and `_` characters waiting for their closer (`**` counts as two);
 - `~` runs waiting for their closer;
-- `[` and `![` waiting for their `]`.
+- `[` and `![` waiting for their `]`. The limit is applied at the `]`: one whose `[` or `![` has 32 others still waiting before it is text.
 
 A marker past the limit is ordinary text, so no words are lost. A document inside the limit parses as it would without it; the deepest of 2,113 real Markdown documents nests six containers and two inline marks. Serializing a document past the limit escapes the extra markers once, and a second round trip leaves it unchanged. A run of more than 32 `*` or `_` characters never opens emphasis. Diffs compare source text and do not parse Markdown.
 
-The limit bounds nesting, not document size: cost still grows with the length of the input, and a long run of marks that close nothing can still grow faster than that.
+The limit bounds nesting, not document size: cost still grows with the length of the input, and some inputs, such as `a*` repeated, still grow with the square of it.
 
 ## Render HTML
 
@@ -78,6 +78,7 @@ console.log(renderMarkdown('<div>Buy milk</div>', { keepRawHtmlText: true }).htm
 | Attributes, including `alt`, `title` and `href` | Dropped. |
 | Comments, doctypes, CDATA sections and processing instructions | Dropped, with their content. |
 | The content of `<script>` and `<style>` in a block of HTML | Dropped, up to the first matching closing tag. In a sentence, what sits between the two tags is Markdown text, shown escaped as it is by default. |
+| A `<script>` inside a `<div>` with a blank line in its body | The blank line ends the block of HTML, as CommonMark reads it, so the rest of the script's code is Markdown and shows as text, with the option off as well. |
 | Character references such as `&amp;` and `&lt;` | Those that end in `;` are decoded once, as in Markdown, then escaped again, so decoded markup shows as characters. |
 | An element that is never closed | Its words. A `<script>` or `<style>` that is never closed drops everything after it. |
 | Markup that never ends: a tag without its `>`, a comment without `-->`, a CDATA section without `]]>`, a processing instruction without `?>` | Shown as written, along with everything after it in the same piece of HTML, so no words are lost. |
