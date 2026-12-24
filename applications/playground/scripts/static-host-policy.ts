@@ -153,7 +153,7 @@ export function assetHeadersFile(
   configuration: StaticHostConfiguration,
   assetDirectory: string,
 ): string {
-  const everyAsset = headersFor(configuration, '/assets/file');
+  const everyAsset = headersFor(configuration, '/assets/file', 200);
   const cacheControl = everyAsset.get('Cache-Control');
   everyAsset.delete('Cache-Control');
   const lines = ['/assets/*', ...[...everyAsset].map(([name, value]) => `  ${name}: ${value}`)];
