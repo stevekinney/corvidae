@@ -91,9 +91,7 @@ type View = Awaited<ReturnType<typeof open>>['view'];
 
 /** The number the Memory tab carries. */
 function count(view: Pick<View, 'queryAllByRole'>): string | undefined {
-  const tab = view
-    .queryAllByRole('tab')
-    .find((entry) => entry.textContent?.includes('Memory') === true);
+  const tab = view.queryAllByRole('tab').find((entry) => entry.textContent?.includes('Memory'));
   return tab?.querySelector('.ib-agent-tabs__count')?.textContent?.trim();
 }
 

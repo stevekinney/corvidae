@@ -198,23 +198,30 @@
     });
   }
 
+  /**
+   * The forget sent as the page goes, kept alive past the page's end. A page restored from the back
+   * and forward cache still holds the list, so a forget that did not complete puts its memory back.
+   */
+  async function sendAsPageGoes(entry: Waiting): Promise<void> {
+    try {
+      const result = await forgetMemory(entry.agentId, entry.id, {
+        fetch: (input, init) => fetch(input, { ...init, keepalive: true }),
+      });
+      if (result.deletion !== 'completed') hidden.delete(entry.id);
+    } catch {
+      hidden.delete(entry.id);
+    }
+  }
+
   // Closing the tab or the window takes the toast with it, and no component is destroyed then: the
-  // forget is sent as the page goes, kept alive past the page's end.
+  // forget is sent as the page goes.
   $effect(() => {
     const pageHidden = (): void => {
       const entry = waiting;
       if (readOnly || entry === undefined || entry.undone || entry.sent) return;
       entry.sent = true;
       waiting = undefined;
-      // A page restored from the back and forward cache still holds the list: a forget that did
-      // not complete puts its memory back.
-      void forgetMemory(entry.agentId, entry.id, {
-        fetch: (input, init) => fetch(input, { ...init, keepalive: true }),
-      })
-        .then((result) => {
-          if (result.deletion !== 'completed') hidden.delete(entry.id);
-        })
-        .catch(() => hidden.delete(entry.id));
+      void sendAsPageGoes(entry);
     };
     window.addEventListener('pagehide', pageHidden);
     return () => window.removeEventListener('pagehide', pageHidden);
