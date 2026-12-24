@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3457",
+  "branch": "steve/cor-3457-keyed-actions",
+  "checkedAt": "0be0d8b5cbe91f31bda588dea593b5a30c70b4a2",
+  "briefVersion": "51e29ec7bd32",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The four *-action-keys.test.ts files failed on unchanged source (16/19, 14/16, 7/8, 7/8 failing) and pass with the fix; Enter and Space fire no other action."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "key on StackedListItemAction, PageHeaderOverflowAction, AppBarAction and EmptyStateAction; move, arrival and unkeyed label-change tests in the same files pass."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Keys on the worker task, chats, agent chats and list-page-create actions; the pull request's table lists every caller. list-page-empty-action-keys.test.ts failed without the create key."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Focus goes to the open menu, the menu button or the component; asserted in the same test files."
+    }
+  ]
+}
