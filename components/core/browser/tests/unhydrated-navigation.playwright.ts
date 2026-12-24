@@ -498,37 +498,42 @@ test.describe('the open menu', () => {
     expect(hydrating.errors).toEqual([]);
   });
 
-  test('keeps focus and stays drawn while it hydrates', async ({ page }) => {
-    const hydrating = await openHydrating(page, 'light', 'default');
-    await sceneToggle(page).click();
-    const pricing = scene(page).getByRole('link', { name: 'Pricing' });
-    await pricing.focus();
-    await page.evaluate(() => {
-      const seen = window as Window & { lost?: string[] };
-      seen.lost = [];
-      const read = (): void => {
-        const links = document.querySelectorAll('nav[aria-label="Scene"] a');
-        for (const element of links) {
-          if (!element.checkVisibility({ visibilityProperty: true })) seen.lost!.push('hidden');
-        }
-        if (document.activeElement === document.body) seen.lost!.push('focus');
+  for (const anchored of [true, false]) {
+    test(`keeps focus and stays drawn while it hydrates, ${anchored ? 'with' : 'without'} anchor positioning`, async ({
+      page,
+    }) => {
+      if (!anchored) await withoutAnchorPositioning(page);
+      const hydrating = await openHydrating(page, 'light', 'default');
+      await sceneToggle(page).click();
+      const pricing = scene(page).getByRole('link', { name: 'Pricing' });
+      await pricing.focus();
+      await page.evaluate(() => {
+        const seen = window as Window & { lost?: string[] };
+        seen.lost = [];
+        const read = (): void => {
+          const links = document.querySelectorAll('nav[aria-label="Scene"] a');
+          for (const element of links) {
+            if (!element.checkVisibility({ visibilityProperty: true })) seen.lost!.push('hidden');
+          }
+          if (document.activeElement === document.body) seen.lost!.push('focus');
+          requestAnimationFrame(read);
+        };
         requestAnimationFrame(read);
-      };
-      requestAnimationFrame(read);
-    });
-    await page.evaluate(() => {
-      document.addEventListener('focusout', (event) => {
-        const next = event.relatedTarget;
-        if (!next) (window as Window & { lost?: string[] }).lost!.push('focusout');
       });
-    });
+      await page.evaluate(() => {
+        document.addEventListener('focusout', (event) => {
+          const next = event.relatedTarget;
+          if (!next) (window as Window & { lost?: string[] }).lost!.push('focusout');
+        });
+      });
 
-    await hydrating.hydrate();
-    await expect(scenePanel(page)).toHaveAttribute('data-cinder-position-ready', 'true');
-    await expect(pricing).toBeFocused();
-    expect(await page.evaluate(() => (window as Window & { lost?: string[] }).lost)).toEqual([]);
-    expect(hydrating.errors).toEqual([]);
-  });
+      await hydrating.hydrate();
+      await expect(scenePanel(page)).toHaveAttribute('data-cinder-position-ready', 'true');
+      await expect(pricing).toBeFocused();
+      expect(await page.evaluate(() => (window as Window & { lost?: string[] }).lost)).toEqual([]);
+      expect(hydrating.errors).toEqual([]);
+    });
+  }
 
   for (const { name, item } of [
     { name: 'More', item: 'Settings' },

@@ -326,6 +326,7 @@
   @supports (top: anchor(bottom)) and (position-area: bottom span-all) {
     .cinder-navigation__items:popover-open {
       position-area: bottom span-all;
+      --_cinder-navigation-unplaced-visibility: visible;
       /* An area centres its box at the content's width unless told to fill it. */
       justify-self: stretch;
       align-self: start;
@@ -379,6 +380,15 @@
   .cinder-navigation__items[data-cinder-mobile-panel][data-open='true'] {
     transform: none;
     opacity: 1;
+  }
+
+  /* A menu the script opens is not drawn until the script has placed it, except where the
+     stylesheet's own placement is the same one (anchor positioning). A menu already open when the
+     page hydrated stays drawn: hiding it would drop the focus inside it. */
+  .cinder-navigation__items[data-cinder-mobile-panel][data-open='true']:not(
+      [data-cinder-position-ready]
+    ):not([data-cinder-adopted]) {
+    visibility: var(--_cinder-navigation-unplaced-visibility, hidden);
   }
 
   /* Removed from focus/AT trees only once the exit transition below has

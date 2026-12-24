@@ -276,6 +276,12 @@
   }
 
   let adoptedEarlyOpen = false;
+  // True while the open menu is one the browser opened before hydration.
+  let openSinceBeforeHydration = $state(false);
+
+  $effect(() => {
+    if (!mobileMenuOpen) openSinceBeforeHydration = false;
+  });
 
   function updateMobileLayout(width: number): void {
     if (!Number.isFinite(width) || width <= 0) {
@@ -286,7 +292,10 @@
     // measurement, before anything can render the panel as closed.
     if (!adoptedEarlyOpen) {
       adoptedEarlyOpen = true;
-      if (collapsed && isPanelShown()) untrack(() => setMobileMenuOpen(true));
+      if (collapsed && isPanelShown()) {
+        openSinceBeforeHydration = true;
+        untrack(() => setMobileMenuOpen(true));
+      }
     }
     isMobileLayout = collapsed;
     layoutMeasured = true;
@@ -894,6 +903,7 @@
     data-open={mobileMenuOpen ? 'true' : 'false'}
     data-cinder-mobile-panel={isMobileLayout || undefined}
     data-cinder-position-ready={anchoredItems.positionReady || undefined}
+    data-cinder-adopted={openSinceBeforeHydration || undefined}
     data-cinder-visible={exitState.renderPanel ? '' : undefined}
     data-cinder-closing={exitState.isClosing ? '' : undefined}
     style={isCollapsible
