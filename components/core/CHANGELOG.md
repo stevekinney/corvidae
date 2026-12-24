@@ -23,10 +23,16 @@
 - `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
 - `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. Its swatch, and `ColorField`'s, show a see-through color solid on one half.
 - `ColorPicker`: black, white and gray keep the hue chosen for them when the page hands the same color back.
+- `Slider` accepts `rangeVisible`, to hide the filled part of the track for a position rather than an amount, and `snapToTicks`, so a `ticks` array can mark values without limiting input to them.
+- `Knob` accepts `icon`, drawn above the dial and before the label. Its keyboard focus ring now takes `--cinder-ring-color` instead of the accent.
+- A `ColorSwatch` accepts `secondaryColor`, splitting the swatch diagonally, and `value`, its identity for selection, duplicate removal and `onValueChange` in place of `color`.
 - A `FeatureList` item accepts `titleHref`, which links its title, and `links`, a row of `{ label, href }` links under its description (`FeatureListLink`). The title's font, size, weight, letter spacing and line height can be set with custom properties such as `--cinder-feature-list-title-font-family`.
 - `ArticleCard` accepts `layout="plain"`, with no box and the date in a column of its own, and custom properties for the title's font, size, weight, letter spacing and line height, such as `--cinder-article-card-title-font-size`.
 - `Hero` and `ArticleHeader` titles can be set at display sizes with custom properties for the font, size, weight, letter spacing, line height and widest width, such as `--cinder-hero-title-font-size` and `--cinder-hero-title-max-inline-size`. Unset, they look as before.
 - A word too long for a `Hero` title, an `ArticleCard` title or a `FeatureList` item now wraps instead of running out of its box.
+- `NewsletterSignup` accepts `action`, `method`, `emailName` and `hiddenFields`, and the quick-add row of `GroupedList` accepts `action`, `method`, `name` and `hiddenFields`, so both submit natively, including in server HTML that is never hydrated. Both forms post by default, so a form with no `action` no longer puts the address in the URL.
+- The `GroupedList` quick-add button is always in the row, and the input is `required`, instead of the button appearing once there is text.
+- `Pagination` renders real links: `buildHref` with `totalPages` links previous, next and every page number, and `previousHref` and `nextHref` link previous and next for a caller with cursors. They work in server HTML that is never hydrated. The types reject mixing them with each other or with the button and callback props.
 - `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
 - `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
 - `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.

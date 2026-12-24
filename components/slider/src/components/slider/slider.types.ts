@@ -19,8 +19,16 @@ type SliderBaseProps = {
   valueText?: (value: number) => string;
   /** Optional unit displayed with the current value, such as `%` or `ms`. */
   unit?: string;
-  /** Optional tick marks. `true` renders one per `step`; an array snaps to those values. */
+  /**
+   * Optional tick marks. `true` renders one per `step`. An array marks those values and, unless
+   * `snapToTicks` is off, limits pointer and keyboard input to them.
+   */
   ticks?: boolean | number[];
+  /**
+   * Whether a `ticks` array limits input to its values. Default `true`. When `false` the array only
+   * draws marks, and input follows `step`, `pageStep` and `fineStep`. No effect without an array.
+   */
+  snapToTicks?: boolean;
   /** Disables interaction. */
   disabled?: boolean;
   /** Form field name. Renders hidden inputs for form submission. */
@@ -41,6 +49,12 @@ type SliderBaseProps = {
    * but still governs the value span the same way it does standalone.
    */
   headerVisible?: boolean;
+  /**
+   * Whether the track is filled up to the thumb, or between the thumbs in range mode.
+   * Default `true`. Turn it off when the value is a position, such as a tuner or a timeline,
+   * where a fill suggests an amount that isn't there.
+   */
+  rangeVisible?: boolean;
 };
 /**
  * Props for the single-thumb slider. `value` is a scalar and `onValueChange`
