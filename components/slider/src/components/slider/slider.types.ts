@@ -41,6 +41,12 @@ type SliderBaseProps = {
    * but still governs the value span the same way it does standalone.
    */
   headerVisible?: boolean;
+  /**
+   * Whether the track is filled up to the thumb, or between the thumbs in range mode.
+   * Default `true`. Turn it off when the value is a position, such as a tuner or a timeline,
+   * where a fill suggests an amount that isn't there.
+   */
+  rangeVisible?: boolean;
 };
 /**
  * Props for the single-thumb slider. `value` is a scalar and `onValueChange`

@@ -52,6 +52,7 @@
     onValueCommit,
     onValueCancel,
     headerVisible = true,
+    rangeVisible = true,
     displayValue,
   }: SliderProps = $props();
 
@@ -410,12 +411,14 @@
     onpointerdown={handleTrackPointerDown}
     role="presentation"
   >
-    <div
-      class="cinder-slider__range"
-      style:--_cinder-slider-low={fractionOf(lowValue, min, max)}
-      style:--_cinder-slider-high={fractionOf(isRange ? highValue : lowValue, min, max)}
-      aria-hidden="true"
-    ></div>
+    {#if rangeVisible}
+      <div
+        class="cinder-slider__range"
+        style:--_cinder-slider-low={fractionOf(lowValue, min, max)}
+        style:--_cinder-slider-high={fractionOf(isRange ? highValue : lowValue, min, max)}
+        aria-hidden="true"
+      ></div>
+    {/if}
 
     {#if tickMarks.length > 0}
       <div class="cinder-slider__ticks" aria-hidden="true">
