@@ -10,10 +10,17 @@
   import { untrack } from 'svelte';
 
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
-  import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
+  import {
+    getLocaleContext,
+    resolveLocale,
+  } from '@lostgradient/foundation/_internal/locale-context.ts';
+  import { isEdited, serverField } from '@lostgradient/foundation/_internal/server-field.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
-  import { parseLocaleNumber } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
+  import {
+    parseLocaleNumber,
+    type ParseLocaleNumberResult,
+  } from '@lostgradient/foundation/utilities/parse-locale-number.ts';
   import {
     createStepController,
     attachInputNode,
@@ -60,6 +67,7 @@
     ...rest
   }: NumberInputProps = $props();
 
+  const fieldKey = $props.id();
   const context = getFormFieldContext();
   const localeContext = getLocaleContext();
 
@@ -70,6 +78,9 @@
 
   $effect(() => {
     hasMounted = true;
+    untrack(() => {
+      if (malformedError) inputElement?.setCustomValidity('Please enter a valid number.');
+    });
   });
   // Two-part internal-invalid surface: malformed (parse failure) and
   // required-empty (no value when the field demands one). Both drive
@@ -79,21 +90,8 @@
 
   const resetTarget = untrack(() => value);
 
-  function isValidLocale(tag: string | undefined): tag is string {
-    if (tag === undefined) return false;
-    try {
-      return Intl.getCanonicalLocales(tag).length > 0;
-    } catch {
-      return false;
-    }
-  }
-
-  // An invalid tag would make every Intl formatter throw while rendering, so
-  // the first valid candidate wins.
   const resolvedLocale = $derived(
-    [locale, localeContext?.locale, hasMounted ? navigator.language : undefined].find(
-      isValidLocale,
-    ) ?? 'en-US',
+    resolveLocale(locale, localeContext?.locale, hasMounted ? navigator.language : undefined),
   );
 
   const resolvedMin = $derived(typeof min === 'number' && Number.isFinite(min) ? min : -Infinity);
@@ -104,6 +102,68 @@
 
   const resolvedRequired = $derived(required ?? context?.required ?? false);
   const resolvedDisabled = $derived(disabled ?? context?.disabled ?? false);
+
+  // Text typed into the server's HTML before this hydrated stays, and becomes the value. A named
+  // field showed the plain number there, so it is read as one, whatever the locale or format. Nobody
+  // committed anything, so `onValueChange` is not called. A field that still has focus is still being
+  // typed in: its text stays character for character, and `draftLocale` says to go on reading it as
+  // the server's HTML showed it until the field is left.
+  let draftLocale: string | null = $state(null);
+  const served = serverField(fieldKey)?.querySelector<HTMLInputElement>(
+    'input.cinder-number-input__input',
+  );
+  if (served) {
+    const text = served.value;
+    const focused = document.activeElement === served;
+    const servedLocale = untrack(() => resolvedLocale);
+    if (focused) {
+      isFocused = true;
+      editorBuffer = text;
+      draftLocale = servedLocale;
+    }
+    if (isEdited(served)) {
+      const number =
+        text.trim() === '' ? null : untrack(() => readServedNumber(text.trim(), servedLocale));
+      value = number ?? null;
+      if (!focused && number === undefined) {
+        editorBuffer = text;
+        malformedError = true;
+      }
+    }
+  }
+
+  /** `undefined` when the text is not a number. */
+  function readServedNumber(text: string, shownIn: string): number | undefined {
+    if (name) {
+      const plain = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text);
+      return plain && Number.isFinite(Number(text)) ? Number(text) : undefined;
+    }
+    const result = parseLocaleNumber(text, shownIn, format);
+    if (result.status !== 'valid') return undefined;
+    return format?.style === 'percent' ? roundToPrecision(result.value / 100, 12) : result.value;
+  }
+
+  /** The number the field's text stands for, in the units `value` holds. */
+  function readText(text: string): ParseLocaleNumberResult {
+    if (draftLocale !== null) {
+      if (text.trim() === '') return { value: null, status: 'empty' };
+      const number = readServedNumber(text.trim(), draftLocale);
+      return number === undefined
+        ? { value: null, status: 'malformed' }
+        : { value: number, status: 'valid' };
+    }
+    const result = parseLocaleNumber(text, resolvedLocale, format);
+    if (result.status !== 'valid' || format?.style !== 'percent') return result;
+    const precision = Math.max(2, fractionalDigits(result.value) + 2);
+    return { value: roundToPrecision(result.value / 100, precision), status: 'valid' };
+  }
+
+  /** Ends a draft taken over at hydration: the text is this field's own from here on. */
+  function endDraft(): void {
+    if (draftLocale === null) return;
+    draftLocale = null;
+    if (isFocused && value !== null && value !== undefined) editorBuffer = buildEditDisplay(value);
+  }
 
   // Three commit sources — that's the smallest set that captures the actually-
   // distinct behaviors:
@@ -169,15 +229,11 @@
    * canonical numeric value through `commitFromNumber`.
    */
   function commitFromText(source: CommitSource, text: string): number | null {
-    const result = parseLocaleNumber(text, resolvedLocale, format);
+    const result = readText(text);
     if (result.status !== 'valid') {
       return commit(null, result.status, true);
     }
-    const canonical =
-      format?.style === 'percent'
-        ? roundToPrecision(result.value / 100, Math.max(2, fractionalDigits(result.value) + 2))
-        : result.value;
-    return commitFromNumber(source, canonical, 'valid');
+    return commitFromNumber(source, result.value, 'valid');
   }
 
   // Track value changes initiated from within the component so the "parent
@@ -200,7 +256,10 @@
         ? editorBuffer
         : value === null || value === undefined
           ? ''
-          : formatNumber(value, resolvedLocale, format),
+          : // A named field's server HTML submits this text itself, so it holds the plain number.
+            name && !hasMounted
+            ? String(value)
+            : formatNumber(value, resolvedLocale, format),
   );
 
   // Parent always wins: when `value` changes from outside while focused,
@@ -216,12 +275,19 @@
   $effect(() => {
     const signature = parentValueSignature;
     if (signature === lastSeenParentSignature) return;
+    const valueChanged = signature.split('|')[0] !== lastSeenParentSignature.split('|')[0];
+    // With no value before or after, only the locale or format changed: nothing to redraw, and text
+    // still being typed stays.
+    const stillEmpty = lastSeenParentSignature.startsWith('|') && signature.startsWith('|');
     lastSeenParentSignature = signature;
+    if (stillEmpty) return;
     if (isInternalValueChange) {
       isInternalValueChange = false;
       return;
     }
-    if (!isFocused) return;
+    // A locale learned on mount leaves a draft alone; a new value replaces it.
+    if (!isFocused || (draftLocale !== null && !valueChanged)) return;
+    draftLocale = null;
     editorBuffer = value === null || value === undefined ? '' : buildEditDisplay(value);
   });
 
@@ -269,9 +335,12 @@
   }
 
   function ariaValueNowFromText(text: string): number | undefined {
-    const result = parseLocaleNumber(text, resolvedLocale, format);
-    if (result.status !== 'valid') return undefined;
-    return Number.isFinite(result.value) ? result.value : undefined;
+    const result = readText(text);
+    if (result.status !== 'valid' || result.value === null) return undefined;
+    // `value` holds a percent as a fraction; the field shows it as a percentage.
+    const shown =
+      format?.style === 'percent' ? roundToPrecision(result.value * 100, 12) : result.value;
+    return Number.isFinite(shown) ? shown : undefined;
   }
 
   const resolvedAriaValueNow = $derived(
@@ -324,10 +393,8 @@
    * number) is committed.
    */
   function commitLeftText(text: string): void {
-    if (commitWhileTyping && parseLocaleNumber(text, resolvedLocale, format).status === 'valid') {
-      return;
-    }
-    commitFromText('typed', text);
+    if (!(commitWhileTyping && readText(text).status === 'valid')) commitFromText('typed', text);
+    endDraft();
   }
 
   function onBlur(event: FocusEvent & { currentTarget: EventTarget & HTMLInputElement }) {
@@ -348,22 +415,19 @@
     }
     // Text that is not a number yet is left for the blur to judge, so typing `-` or a lone
     // separator never flags the field or reports a value. Anything else commits as a blur would.
-    if (
-      commitWhileTyping &&
-      parseLocaleNumber(editorBuffer, resolvedLocale, format).status !== 'malformed'
-    ) {
+    if (commitWhileTyping && readText(editorBuffer).status !== 'malformed') {
       commitFromText('typed', editorBuffer);
     }
   }
 
   const stepController = createStepController({
     getValue: () => value,
-    getEditorBuffer: () => editorBuffer,
+    readEditor: () => readText(editorBuffer),
     setEditorBuffer: (next) => {
+      draftLocale = null;
       editorBuffer = next;
     },
     getFocused: () => isFocused,
-    getLocale: () => resolvedLocale,
     getFormat: () => format,
     getMin: () => resolvedMin,
     getMax: () => resolvedMax,
@@ -409,7 +473,10 @@
         enterKeyFlushed = false;
       },
       flushSubmit: () => commitLeftText(editorBuffer),
-      reset: () => commitFromNumber('reset', resetTarget, resetTarget === null ? 'empty' : 'valid'),
+      reset: () => {
+        commitFromNumber('reset', resetTarget, resetTarget === null ? 'empty' : 'valid');
+        endDraft();
+      },
     });
   });
 
@@ -498,6 +565,7 @@
 <!-- The placeholder's words are on the wrapper as well, where CSS can read them: a parent that
      sizes the number to its content (DurationField) measures the slot's floor from them. -->
 <div
+  data-cinder-adopt={fieldKey}
   class={classNames('cinder-input-field cinder-number-input-field', className)}
   data-cinder-full-width
   data-cinder-placeholder-text={rest.placeholder ? rest.placeholder : undefined}
@@ -515,6 +583,7 @@
     groupClassName="cinder-number-input"
     {...quietBorder === undefined ? {} : { quietBorder }}
     {...rest}
+    name={hasMounted ? undefined : name}
     type="text"
     role="spinbutton"
     inputmode={min !== undefined && min < 0 ? 'text' : 'decimal'}
@@ -541,7 +610,7 @@
   {#if showHiddenInput}
     <input
       type="hidden"
-      {name}
+      name={hasMounted ? name : undefined}
       value={value === null || value === undefined ? '' : String(value)}
     />
   {/if}

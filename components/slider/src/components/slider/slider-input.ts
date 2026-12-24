@@ -161,6 +161,13 @@ export function keyboardValue(
   return next;
 }
 
+/** A thumb's input spans the track and is as tall as the thumb it draws, which is round. */
+function thumbSizeOf(track: HTMLElement): number {
+  return (
+    track.querySelector<HTMLElement>('.cinder-slider__thumb')?.getBoundingClientRect().height ?? 0
+  );
+}
+
 /** Match the CSS travel interval, inset by half the rendered thumb width (COR-291). */
 export function pointerValue(
   track: HTMLElement | undefined,
@@ -172,9 +179,7 @@ export function pointerValue(
   if (!track) return min;
   const rect = track.getBoundingClientRect();
   if (rect.width === 0) return min;
-  const thumbWidth =
-    track.querySelector<HTMLElement>('.cinder-slider__thumb')?.getBoundingClientRect().width ?? 0;
-  const thumbSize = Math.min(thumbWidth, rect.width);
+  const thumbSize = Math.min(thumbSizeOf(track), rect.width);
   const travelWidth = rect.width - thumbSize;
   const travelStart = rect.left + thumbSize / 2;
   const physicalRatio =
@@ -206,9 +211,7 @@ export function finePointerValue(
   isRightToLeft: boolean,
 ): number {
   const width = track.getBoundingClientRect().width;
-  const thumbWidth =
-    track.querySelector<HTMLElement>('.cinder-slider__thumb')?.getBoundingClientRect().width ?? 0;
-  const travel = width - Math.min(width, thumbWidth);
+  const travel = width - Math.min(width, thumbSizeOf(track));
   const delta = travel > 0 ? (event.clientX - previous.clientX) / travel : 0;
   return clampToBounds(
     previous.raw + (delta * (max - min) * (isRightToLeft ? -1 : 1)) / (event.shiftKey ? 10 : 1),

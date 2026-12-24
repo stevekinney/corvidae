@@ -175,16 +175,16 @@ test.describe('the seeded agent run', () => {
     const id = await seededScheduleId(request);
     try {
       await page.goto(`/schedules/${id}`);
-      await expect(activeSwitch(page)).toHaveAttribute('aria-checked', 'true');
+      await expect(activeSwitch(page)).toBeChecked();
 
       await activeSwitch(page).click();
-      await expect(activeSwitch(page)).toHaveAttribute('aria-checked', 'false');
+      await expect(activeSwitch(page)).not.toBeChecked();
       await page.goto('/schedules');
       await expect(row(page, id)).toHaveAttribute('data-status', 'paused');
 
       await page.goto(`/schedules/${id}`);
       await activeSwitch(page).click();
-      await expect(activeSwitch(page)).toHaveAttribute('aria-checked', 'true');
+      await expect(activeSwitch(page)).toBeChecked();
       await page.goto('/schedules');
       await expect(row(page, id)).toHaveAttribute('data-status', 'active');
     } finally {
@@ -262,9 +262,9 @@ test.describe('a workflow file’s schedule', () => {
     await file.getByRole('link').first().click();
 
     await activeSwitch(page).click();
-    await expect(activeSwitch(page)).toHaveAttribute('aria-checked', 'false');
+    await expect(activeSwitch(page)).not.toBeChecked();
     await activeSwitch(page).click();
-    await expect(activeSwitch(page)).toHaveAttribute('aria-checked', 'true');
+    await expect(activeSwitch(page)).toBeChecked();
 
     // Its cadence is the trigger in its file, so Edit is a link into the workflow's editor and not
     // the form that edits a schedule.

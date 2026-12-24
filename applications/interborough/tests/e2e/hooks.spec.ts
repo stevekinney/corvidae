@@ -373,14 +373,11 @@ test('lists a failing hook first, reads each hook as a sentence, and turns one o
   );
 
   const toggle = goodRow.getByRole('switch');
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toBeChecked();
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(toggle).not.toBeChecked();
   await page.reload();
-  await expect(page.locator(`li[data-hook="${good.id}"]`).getByRole('switch')).toHaveAttribute(
-    'aria-checked',
-    'false',
-  );
+  await expect(page.locator(`li[data-hook="${good.id}"]`).getByRole('switch')).not.toBeChecked();
 });
 
 for (const width of WIDTHS) {
@@ -792,12 +789,12 @@ for (const width of WIDTHS) {
     // A hook that is off says Off once, on its switch: its status column is empty.
     for (const id of ['default-off', 'default-withdrawn']) {
       await expect(row(id).locator('.cinder-status-dot')).toHaveCount(0);
-      await expect(row(id).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+      await expect(row(id).getByRole('switch')).not.toBeChecked();
     }
 
     // R10-03: a hook its plugin withdrew shows Off with its switch held, and the tooltip says why.
     const held = row('default-withdrawn').getByRole('switch');
-    await expect(held).toHaveAttribute('aria-checked', 'false');
+    await expect(held).not.toBeChecked();
     await expect(held).toBeDisabled();
     await row('default-withdrawn').locator('.cinder-tooltip-wrapper').hover();
     await expect(
@@ -1050,7 +1047,7 @@ test('[default-hooks] a default hook’s switch turns it on and off through upda
     'bureau.hooks.update': (params) => ({ ...DEFAULT_ON, enabled: params['enabled'] }),
   });
   const toggle = page.locator('li[data-hook="default-on"]').getByRole('switch');
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toBeChecked();
   await toggle.click();
   await expect.poll(() => calls.some((call) => call.method === 'bureau.hooks.update')).toBe(true);
   const update = calls.find((call) => call.method === 'bureau.hooks.update');
@@ -1072,7 +1069,7 @@ test('[default-hook-toggle-failed] /hooks: a switch the Bureau refuses says so i
   await toggle.click();
   // R10-24
   await expect(page.locator('.cinder-toast', { hasText: HOOKS_COPY.toggleFailed })).toBeVisible();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toBeChecked();
   // Captured once the toast says so and the switch is back, not while the list is still loading.
   await captureForDesignReview(page, {
     route: '/hooks',
@@ -1113,7 +1110,7 @@ test('[hook-editor-switch-undo] /hooks/:hook: the On switch saves immediately, k
   const toast = page.locator('.cinder-toast', { hasText: copy.toggled.off(hook.name) });
   await expect(toast).toBeVisible();
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(toggle).not.toBeChecked();
   // Undo is an action, not a short-lived notification: ordinary toast time must not remove it.
   await page.clock.runFor(60_000);
   await expect(toast).toBeVisible();
@@ -1131,7 +1128,7 @@ test('[hook-editor-switch-undo] /hooks/:hook: the On switch saves immediately, k
   });
 
   await toast.getByRole('button', { name: 'Undo' }).click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toBeChecked();
   await expect(name).toHaveValue('A draft that must stay unsaved');
   expect(calls.filter((call) => call.method === 'bureau.hooks.update')).toHaveLength(2);
   expect(calls.filter((call) => call.method === 'bureau.hooks.update')[1]?.params).toEqual({
@@ -1151,10 +1148,7 @@ test('[hook-editor-switch-undo] /hooks/:hook: the On switch saves immediately, k
   await expect(page).toHaveURL(/\/hooks$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Hooks' })).toBeVisible();
   await expect(toast).toHaveCount(0);
-  await expect(page.locator('li[data-hook="on-call"]').getByRole('switch')).toHaveAttribute(
-    'aria-checked',
-    'false',
-  );
+  await expect(page.locator('li[data-hook="on-call"]').getByRole('switch')).not.toBeChecked();
   await captureForDesignReview(page, {
     route: '/hooks',
     state: 'hook-editor-switch-undo',
@@ -1198,9 +1192,9 @@ test('[hook-editor-switch-leave-late-success] /hooks/:hook: a switch write that 
     .click();
   await expect(page).toHaveURL(/\/hooks$/);
   const listSwitch = page.locator('li[data-hook="late-switch"]').getByRole('switch');
-  await expect(listSwitch).toHaveAttribute('aria-checked', 'true');
+  await expect(listSwitch).toBeChecked();
   release();
-  await expect(listSwitch).toHaveAttribute('aria-checked', 'false');
+  await expect(listSwitch).not.toBeChecked();
   await expect(page.locator('.cinder-toast')).toHaveCount(0);
 });
 
@@ -1411,7 +1405,7 @@ test('[default-hook-off] /hooks/:hook: a hook the owner turned off says so after
   // Off is said once, by the switch: no status dot repeats it beside the sentence.
   await expect(head.getByTestId('hook-standing-sentence')).toHaveText(standing.ownerOff);
   await expect(head.locator('[data-status-word="Off"]')).toHaveCount(0);
-  await expect(head.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(head.getByRole('switch')).not.toBeChecked();
   await captureForDesignReview(page, {
     route: '/hooks/:hook',
     state: 'default-hook-off',
@@ -1425,7 +1419,7 @@ test('[default-hook-withdrawn] /hooks/:hook: a hook its plugin withdrew stays of
   await openHooks(page, '/hooks/default-withdrawn', [DEFAULT_WITHDRAWN]);
   const head = page.getByTestId('hook-header');
   await expect(head.getByRole('switch')).toBeDisabled();
-  await expect(head.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(head.getByRole('switch')).not.toBeChecked();
   await expect(head.locator('[data-status-word="Off"]')).toHaveCount(0);
   await expect(page.getByTestId('hook-provenance')).toContainText(
     `Slack${defaults.provenance.withdrawn}`,
@@ -1522,10 +1516,7 @@ test('[default-hook-duplicated] /hooks/:hook: Duplicate makes an off copy named 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Post settled runs copy' }),
   ).toBeVisible();
-  await expect(page.getByTestId('hook-header').getByRole('switch')).toHaveAttribute(
-    'aria-checked',
-    'false',
-  );
+  await expect(page.getByTestId('hook-header').getByRole('switch')).not.toBeChecked();
   await captureForDesignReview(page, {
     route: '/hooks/:hook',
     state: 'default-hook-duplicated',

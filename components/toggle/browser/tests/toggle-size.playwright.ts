@@ -14,7 +14,8 @@ import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 
-const TOGGLE = 'button.cinder-toggle';
+// The wrapper is the painted box; the native switch inside it fills it.
+const TOGGLE = '.cinder-toggle';
 const TRACK = { width: 32, height: 18 };
 const THUMB = 14;
 const TRAVEL = 14;
@@ -107,7 +108,7 @@ async function expectRoundedToggle(
 ): Promise<void> {
   const button = await openToggle(page, fixtureName);
   await button.evaluate((element, isDisabled) => {
-    (element as HTMLButtonElement).disabled = isDisabled;
+    element.querySelector('input')!.disabled = isDisabled;
   }, disabled);
   await expectRoundedCorners(button);
 }
@@ -130,13 +131,13 @@ function expectTrack(painted: { width: number; height: number }): void {
 test.describe('Toggle size', () => {
   test('the visible track is 32×18 when off', async ({ page }) => {
     const button = await openToggle(page, 'assertion');
-    await expect(button).toHaveAttribute('aria-checked', 'false');
+    await expect(button.getByRole('switch')).not.toBeChecked();
     expectTrack(await paintedTrack(page, button));
   });
 
   test('the visible track is 32×18 when on', async ({ page }) => {
     const button = await openToggle(page, 'on');
-    await expect(button).toHaveAttribute('aria-checked', 'true');
+    await expect(button.getByRole('switch')).toBeChecked();
     expectTrack(await paintedTrack(page, button));
   });
 
@@ -225,7 +226,7 @@ test.describe('Toggle size', () => {
         const button = await openToggle(page, fixtureName);
         // A dark edge, so whatever draws it is over the paint threshold wherever it lands.
         await button.evaluate((element) => {
-          (element as HTMLButtonElement).disabled = true;
+          element.querySelector('input')!.disabled = true;
           (element as HTMLElement).style.setProperty('--cinder-control-border-disabled', 'black');
         });
         expectTrack(await paintedTrack(page, button));

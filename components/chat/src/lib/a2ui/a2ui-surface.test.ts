@@ -1060,7 +1060,7 @@ describe('control fixes', () => {
     });
     await flush();
     const slider = screen.getByRole('slider', { name: /Opacity/ });
-    expect(slider.getAttribute('aria-valuenow')).toBe('0.5');
+    expect(slider).toHaveProperty('value', '0.5');
 
     await fireEvent.keyDown(slider, { key: 'ArrowRight' });
     await flush();
