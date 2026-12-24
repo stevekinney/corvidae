@@ -620,6 +620,7 @@ export type {
   FileUploadRejectionReason,
   FileUploadStatus,
   FileUploadVariant,
+  FileWithPath,
   RejectedFile,
 } from '@lostgradient/file-upload/components/file-upload/index.ts';
 

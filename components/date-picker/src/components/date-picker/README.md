@@ -16,6 +16,19 @@ DatePicker owns the picker UI (decision B): it uses a text input and Cinder's Ca
 <DatePicker id="event-date" bind:value label="Event date" />
 ```
 
+## Forms
+
+Pass `name` and the field submits its visible text in a native form, such as `2026-06-29`, or `2026-06-29T09:30` when `granularity` is `'minute'`. That holds in server HTML that is never hydrated, where the text input is the way in and the calendar does not open. `required` makes the browser block an empty submission. An empty field submits an empty string, and a disabled one submits nothing.
+
+The text is submitted as it stands, so validate it on the server: unhydrated, text that is not a date arrives as typed, as it would from any text input.
+
+```svelte
+<form method="post">
+  <DatePicker id="due" name="due" label="Due date" required />
+  <button type="submit">Save</button>
+</form>
+```
+
 ## Props
 
 <!-- generated:props:start -->
@@ -32,7 +45,9 @@ DatePicker owns the picker UI (decision B): it uses a text input and Cinder's Ca
 | `labelVisible` | `boolean` | no | `true` | Whether the label is visibly rendered. Set `false` to visually hide it while keeping it available to assistive technology. |
 | `max` | `string` | no | — | Maximum allowed value (same format as `value`). |
 | `min` | `string` | no | — | Minimum allowed value (same format as `value`). |
+| `name` | `string` | no | — | Submits the visible text under this name in a native form, including server HTML that never hydrates. The text is the value, such as `2026-06-29`, or what the person typed when that is not a date, so validate it on the server. |
 | `placeholder` | `string` | no | — | Placeholder shown when empty. |
+| `required` | `boolean` | no | — | Marks the field required, so the browser blocks an empty submission. |
 | `value` | `string` | no | — | Controlled value as local ISO string. Bindable. |
 | `onValueChange` | `(opaque)` | no | — | Called when the value changes. Not expressible in JSON Schema; see the component types for the signature. |
 

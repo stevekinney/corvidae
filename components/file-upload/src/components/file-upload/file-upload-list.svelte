@@ -5,8 +5,9 @@
 
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Progress from '@lostgradient/progress/components/progress/progress.svelte';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
-  import { fileTypeIcon } from './file-upload-utilities.ts';
+  import { fileTypeIcon, fileUploadEntryName } from './file-upload-utilities.ts';
   import type { FileUploadEntry } from './file-upload.types.ts';
 
   let {
@@ -123,6 +124,17 @@
   }
 </script>
 
+{#snippet fileName(entry: FileUploadEntry)}
+  <!-- A name truncates. A path wraps, or every file of one folder would read the same. -->
+  <span
+    class={classNames('cinder-file-upload__file-name', !entry.path && 'cinder-_truncate')}
+    data-cinder-path={entry.path ? '' : undefined}
+    title={fileUploadEntryName(entry)}
+    >{#each fileUploadEntryName(entry).split('/') as part, index (index)}{#if index > 0}/<wbr
+        />{/if}{part}{/each}</span
+  >
+{/snippet}
+
 {#snippet compactRowError(entry: FileUploadEntry, errorId: string | undefined)}
   {#if entry.error || (entry.status === 'error' && entry.rejectionReason === undefined && onFileRetry)}
     <div class="cinder-file-upload__error-row">
@@ -134,7 +146,7 @@
           type="button"
           class="cinder-file-upload__retry"
           {disabled}
-          aria-label={`Retry ${entry.file.name}`}
+          aria-label={`Retry ${fileUploadEntryName(entry)}`}
           aria-describedby={errorId}
           onclick={(event) => handleRetry(entry, event.currentTarget)}
         >
@@ -153,10 +165,10 @@
         {#each settledEntries as entry (entry.id)}
           {const errorId = $derived(entry.error ? `${generatedId}-${entry.id}-error` : undefined)}
           <li class="cinder-file-upload__compact-row" aria-describedby={errorId}>
-            <span class="cinder-file-upload__file-name cinder-_truncate" title={entry.file.name}
-              >{entry.file.name}</span
-            >
-            <span class="cinder-file-upload__file-size">{formatBytes(entry.file.size)}</span>
+            {@render fileName(entry)}
+            {#if entry.file}
+              <span class="cinder-file-upload__file-size">{formatBytes(entry.file.size)}</span>
+            {/if}
             {#if removable}
               <Button
                 type="button"
@@ -165,7 +177,7 @@
                 iconOnly
                 class="cinder-file-upload__row-action"
                 {disabled}
-                aria-label={`Remove ${entry.file.name}`}
+                aria-label={`Remove ${fileUploadEntryName(entry)}`}
                 onclick={(event) => handleRemove(entry, event.currentTarget)}
               >
                 <XIcon aria-hidden="true" />
@@ -180,14 +192,12 @@
       <ul class="cinder-file-upload__compact-uploads">
         {#each uploadingEntries as entry (entry.id)}
           <li class="cinder-file-upload__upload-row">
-            <span class="cinder-file-upload__file-name cinder-_truncate" title={entry.file.name}
-              >{entry.file.name}</span
-            >
+            {@render fileName(entry)}
             <span class="cinder-file-upload__upload-bar">
               <Progress
                 size="sm"
                 value={progressValue(entry.progress)}
-                ariaLabel={`Uploading ${entry.file.name}`}
+                ariaLabel={`Uploading ${fileUploadEntryName(entry)}`}
               />
             </span>
             <span class="cinder-file-upload__file-size">{progressValue(entry.progress)}%</span>
@@ -198,7 +208,7 @@
                 size="sm"
                 class="cinder-file-upload__row-action"
                 {disabled}
-                aria-label={`${cancelLabel}: ${entry.file.name}`}
+                aria-label={`${cancelLabel}: ${fileUploadEntryName(entry)}`}
                 onclick={(event) => handleRemove(entry, event.currentTarget, onFileCancel)}
               >
                 {cancelLabel}
@@ -213,16 +223,16 @@
   <ul bind:this={listElement} class="cinder-file-upload__list">
     {#each entries as entry, index (entry.id)}
       {const errorId = $derived(entry.error ? `${generatedId}-${index}-error` : undefined)}
-      {const FileTypeIcon = $derived(fileTypeIcon(entry.file.type))}
+      {const FileTypeIcon = $derived(fileTypeIcon(entry.file?.type ?? ''))}
       <li class="cinder-file-upload__row" aria-describedby={errorId}>
         <div class="cinder-file-upload__row-main">
           <div class="cinder-file-upload__file-details">
             <FileTypeIcon class="cinder-file-upload__file-icon" aria-hidden="true" />
             <div class="cinder-file-upload__file-meta">
-              <span class="cinder-file-upload__file-name cinder-_truncate" title={entry.file.name}
-                >{entry.file.name}</span
-              >
-              <span class="cinder-file-upload__file-size">{formatBytes(entry.file.size)}</span>
+              {@render fileName(entry)}
+              {#if entry.file}
+                <span class="cinder-file-upload__file-size">{formatBytes(entry.file.size)}</span>
+              {/if}
             </div>
           </div>
 
@@ -275,7 +285,7 @@
                 type="button"
                 class="cinder-file-upload__remove"
                 {disabled}
-                aria-label={`Remove ${entry.file.name}`}
+                aria-label={`Remove ${fileUploadEntryName(entry)}`}
                 onclick={(event) => handleRemove(entry, event.currentTarget)}
               >
                 <XIcon aria-hidden="true" />
@@ -289,7 +299,7 @@
           <div
             class="cinder-file-upload__progress"
             role="progressbar"
-            aria-label={`Uploading ${entry.file.name}`}
+            aria-label={`Uploading ${fileUploadEntryName(entry)}`}
             aria-valuemin="0"
             aria-valuemax="100"
             aria-valuenow={value}
@@ -311,7 +321,7 @@
                 type="button"
                 class="cinder-file-upload__retry"
                 {disabled}
-                aria-label={`Retry ${entry.file.name}`}
+                aria-label={`Retry ${fileUploadEntryName(entry)}`}
                 aria-describedby={errorId}
                 onclick={(event) => handleRetry(entry, event.currentTarget)}
               >
