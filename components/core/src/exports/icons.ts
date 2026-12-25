@@ -51,7 +51,6 @@ export {
   ListOrdered,
   MapIcon,
   MapPin,
-  Martini,
   Maximize2,
   MessageCircle,
   MessageSquare,

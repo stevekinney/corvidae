@@ -173,7 +173,6 @@ MapLegend
 MapMarker
 MapPin
 Marquee
-Martini
 Masonry
 MatrixChart
 Maximize2

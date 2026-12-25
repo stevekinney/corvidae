@@ -54,7 +54,6 @@ export { default as ListChecks } from '@lucide/svelte/icons/list-checks';
 export { default as ListOrdered } from '@lucide/svelte/icons/list-ordered';
 export { default as MapIcon } from '@lucide/svelte/icons/map';
 export { default as MapPin } from '@lucide/svelte/icons/map-pin';
-export { default as Martini } from '@lucide/svelte/icons/martini';
 export { default as Maximize2 } from '@lucide/svelte/icons/maximize-2';
 export { default as MessageCircle } from '@lucide/svelte/icons/message-circle';
 export { default as MessageSquare } from '@lucide/svelte/icons/message-square';

@@ -78,21 +78,6 @@ describe('icons/index', () => {
     }
   });
 
-  it('exports Martini, a drinking glass, from the package root and the icon set', async () => {
-    const root = (await import('@lostgradient/cinder')) as unknown as Record<string, unknown>;
-    const icon = (icons as unknown as Record<string, IconComponent | undefined>)['Martini'];
-    if (icon === undefined) throw new Error('Martini is not exported from the icon set.');
-    expect(root['Martini']).toBe(icon);
-    const result = render(icon, { 'aria-hidden': 'true' });
-    try {
-      expect(result.container.querySelector('svg')?.classList.contains('lucide-martini')).toBe(
-        true,
-      );
-    } finally {
-      cleanup();
-    }
-  });
-
   it('exports the navigation glyphs ListChecks, Folder, Users and Library, from the package root and the icon set', async () => {
     const root = (await import('@lostgradient/cinder')) as unknown as Record<string, unknown>;
     const exported = icons as unknown as Record<string, IconComponent | undefined>;

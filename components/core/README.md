@@ -215,8 +215,6 @@ Cinder exports a curated product icon vocabulary from `@lostgradient/cinder`, dr
 | States | clock `Clock`, check `Check`, warning `TriangleAlert`, offline `WifiOff` |
 | Actions | share `Share`, directions `Navigation`, more `MoreHorizontal`, add `Plus`, filter `Funnel` |
 
-Outside the vocabulary, `Martini` is the set's drinking glass. The set carries no brand marks: a logo belongs to the application that shows it.
-
 `CalendarIcon` and `MapIcon` carry the suffix so they never shadow the `Calendar` component or the global `Map`. The directions icon, `Navigation`, shares its name with a component, so it comes only from `@lostgradient/cinder/icons`.
 
 Size an icon with `cinder-icon-sm`, `cinder-icon-md` or `cinder-icon-lg` (16, 20 and 24px). Each class also sets the stroke for its size (2, 1.75 and 1.5), so the glyph keeps the visual weight of the text beside it. An icon is decorative by default and is hidden from assistive technology; give it an `aria-label` only when it stands alone without text.
