@@ -17,7 +17,7 @@
         "$TURBO_ROOT$/scripts/environment-configuration.ts",
         "$TURBO_ROOT$/bun.lock",
         "!$TURBO_ROOT$/components/*/browser/.playwright/**",
-        "!$TURBO_ROOT$/components/*/browser/test-results/**",
+        "!$TURBO_ROOT$/components/*/browser/**/test-results/**",
         "!$TURBO_ROOT$/packages/backchannel-svelte/browser/.playwright/**",
         "!$TURBO_ROOT$/packages/backchannel-svelte/browser/test-results/**",
         "!$TURBO_ROOT$/components/tokens/src/styles/tokens-base.css",

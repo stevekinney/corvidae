@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3482",
+  "branch": "steve/cor-3482-enhance",
+  "checkedAt": "9fb71854a87d5013c3d03031f3bbc39708bccf51",
+  "briefVersion": "f41b67c08c9a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "enhance.integration.test.ts, table-copy.test.ts and the Sprite clipboard test in enhance-server-markup.playwright.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "enhance.bundle.integration.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "enhance.integration.test.ts: each control once, cleanup restores the markup, cleanup before load"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "enhance.integration.test.ts source matrix and the Sprite test 'copies every source exactly from markup a browser parsed'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "copy-button.test.ts and the announcement tests in enhance.integration.test.ts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Sprite test 'adds its controls without Svelte and under the policy'"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Sprite tests 'enhance moves no code', 'hydration fills each place' and the right-to-left placement cases at 320, 600 and 1280"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Pull request 2009 description: entry 1845 bytes minified, 1025 gzipped; with every chunk 16781 and 8138."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "enhance-server-markup.playwright.ts serves server HTML and the built modules with no Svelte runtime"
+    }
+  ]
+}
