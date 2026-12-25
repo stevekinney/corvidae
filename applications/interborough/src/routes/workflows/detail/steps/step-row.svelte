@@ -59,10 +59,8 @@
   data-step-row={entry.step}
 >
   {#snippet leading()}
-    <span class="ib-step-row__status">
-      <!-- hidden-label-allowed: every step but one that succeeded says its status at the row's end -->
-      <StatusDot status={status.dot} label={status.label} labelVisible={false} live={false} />
-    </span>
+    <!-- hidden-label-allowed: every step but one that succeeded says its status at the row's end -->
+    <StatusDot status={status.dot} label={status.label} labelVisible={false} live={false} />
   {/snippet}
   {#snippet title()}
     <span class="ib-step-row__title">
@@ -87,7 +85,7 @@
               data-status={entry.status}
               data-open={bar.open ? '' : undefined}
               data-instant={bar.instant ? '' : undefined}
-              style={`inset-inline-start: ${barStart}%; inline-size: ${bar.width + bar.offset - barStart}%`}
+              style={`--start: ${barStart}%; inline-size: ${bar.width + bar.offset - barStart}%`}
             ></span>
           {/if}
         </span>
@@ -100,14 +98,6 @@
 </SelectableRow>
 
 <style>
-  /* On the name's first line, whatever the name wraps to. */
-  .ib-step-row__status {
-    display: inline-flex;
-    align-items: center;
-    align-self: start;
-    block-size: 1lh;
-  }
-
   .ib-step-row__title {
     display: flex;
     align-items: baseline;
@@ -165,9 +155,12 @@
     overflow: hidden;
   }
 
+  /* The shortest step is still a mark as wide as it is tall, wherever in the run it falls. */
   .ib-step-row__bar {
     position: absolute;
     inset-block: 0;
+    inset-inline-start: min(var(--start), 100% - var(--cinder-space-1-5));
+    min-inline-size: var(--cinder-space-1-5);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-status-success-solid);
   }

@@ -172,9 +172,9 @@ describe('TimelineTab', () => {
     const [first, second] = [...container.querySelectorAll('.ib-step-row__bar')].map((bar) =>
       bar.getAttribute('style'),
     );
-    expect(first).toContain('inset-inline-start: 0%');
+    expect(first).toContain('--start: 0%');
     expect(first).toContain('inline-size: 25%');
-    expect(second).toContain('inset-inline-start: 25%');
+    expect(second).toContain('--start: 25%');
     expect(second).toContain('inline-size: 75%');
   });
 

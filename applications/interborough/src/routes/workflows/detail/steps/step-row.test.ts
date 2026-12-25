@@ -59,7 +59,7 @@ describe('StepRow', () => {
       props: { entry: entry(), bar, open: true, row: row() },
     });
     const drawn = container.querySelector<HTMLElement>('.ib-step-row__bar');
-    expect(drawn?.getAttribute('style')).toContain('inset-inline-start: 25%');
+    expect(drawn?.getAttribute('style')).toContain('--start: 25%');
     expect(drawn?.getAttribute('style')).toContain('inline-size: 50%');
     expect(drawn?.getAttribute('data-status')).toBe('completed');
     const track = container.querySelector('[data-waterfall]');
@@ -71,7 +71,7 @@ describe('StepRow', () => {
       props: { entry: entry(), bar: { ...bar, offset: 2, width: 40 }, open: true, row: row() },
     });
     const drawn = container.querySelector('.ib-step-row__bar');
-    expect(drawn?.getAttribute('style')).toContain('inset-inline-start: 0%');
+    expect(drawn?.getAttribute('style')).toContain('--start: 0%');
     expect(drawn?.getAttribute('style')).toContain('inline-size: 42%');
   });
 
