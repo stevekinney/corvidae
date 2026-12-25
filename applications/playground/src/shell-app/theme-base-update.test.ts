@@ -14,7 +14,7 @@ import { planExports } from './theme-export-plan.ts';
 import { takeExportSnapshot } from './theme-export-snapshot.ts';
 import ThemeInterchange from './theme-interchange.svelte';
 import { paletteDraftState } from './theme-palette-from-color.ts';
-import { memoEvaluator } from './theme-remediation-test-support.ts';
+import { memoEvaluator, oklchColor } from './theme-remediation-test-support.ts';
 
 setupHappyDom();
 
@@ -32,7 +32,10 @@ async function olderBase(): Promise<ThemeBase> {
 const px = (value: number) => ({ $type: 'dimension', $value: { value, unit: 'px' } });
 
 /** Save a theme made with the older Cinder, then open the builder on it as a new visit does. */
-async function reopen(edit: (envelope: ThemeEnvelope) => ThemeEnvelope) {
+async function reopen(
+  edit: (envelope: ThemeEnvelope) => ThemeEnvelope,
+  other?: (envelope: ThemeEnvelope) => ThemeEnvelope,
+) {
   const store = memoryThemeStore();
   const first = tab(store, null, memoEvaluator);
   await first.controller.start();
@@ -40,6 +43,10 @@ async function reopen(edit: (envelope: ThemeEnvelope) => ThemeEnvelope) {
   const [id, record] = [...store.data.themes][0]! as [string, { envelope: ThemeEnvelope }];
   const envelope = edit({ ...record.envelope, base: await olderBase() });
   store.seed('themes', id, { ...record, envelope });
+  if (other !== undefined) {
+    const second = other({ ...envelope, id: 'second', name: 'Second' });
+    store.seed('themes', 'second', { ...record, id: 'second', envelope: second });
+  }
   first.controller.stop();
   const { controller } = tab(store, null, memoEvaluator);
   await controller.start();
@@ -121,6 +128,57 @@ describe('opening a theme made with an older Cinder', () => {
     expect(isShippedBase(controller.draft!.envelope.base)).toBe(true);
     expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { medium: px(7) } });
     expect(controller.draftValues.get('--cinder-radius-md')).toBe('7px');
+  });
+
+  test('removing a change at a group’s own token keeps the changes beneath it', async () => {
+    const strong = oklchColor(0.4, 0.2, 272);
+    const { controller } = await reopen((old) => ({
+      ...old,
+      overrides: {
+        ...old.overrides,
+        shared: { accent: { solid: { $root: px(3), hover: strong } } },
+      },
+    }));
+    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['accent.solid'] });
+    await controller.dropUnfitChanges();
+    expect(controller.baseNotice?.kind).toBe('updated');
+    expect(controller.draft!.envelope.overrides.shared).toEqual({
+      accent: { solid: { hover: strong } },
+    });
+  });
+
+  test('a change that points at a token Cinder dropped is the one named and removed', async () => {
+    const { controller } = await reopen((old) => ({
+      ...old,
+      overrides: {
+        ...old.overrides,
+        shared: {
+          radius: { medium: { $type: 'dimension', $value: '{radius.retired}' }, small: px(2) },
+        },
+      },
+    }));
+    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['radius.medium'] });
+    await controller.dropUnfitChanges();
+    expect(controller.baseNotice?.kind).toBe('updated');
+    expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { small: px(2) } });
+  });
+
+  test('a removal asked for in one theme never reaches the theme opened next', async () => {
+    const solid = { $type: 'color', $value: '{accent.text}' };
+    const withSolid = (node: JsonObject) => (old: ThemeEnvelope) => ({
+      ...old,
+      overrides: { ...old.overrides, shared: { accent: { solid: { $root: node } } } },
+    });
+    const { controller, id } = await reopen(withSolid(px(3)), withSolid(solid));
+    expect(controller.library.activeId).toBe(id);
+    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['accent.solid'] });
+    const removal = controller.dropUnfitChanges();
+    await controller.switchTheme('second');
+    await removal;
+    expect(controller.draft!.envelope.id).toBe('second');
+    expect(controller.draft!.envelope.overrides.shared).toEqual({
+      accent: { solid: { $root: solid } },
+    });
   });
 
   test('Export is off while the theme can’t be exported, and on again once it can', async () => {

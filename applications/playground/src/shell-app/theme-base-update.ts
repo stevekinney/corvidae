@@ -51,15 +51,24 @@ function retypedTokens(envelope: ThemeEnvelope): string[] {
   );
 }
 
+/**
+ * Where a tree holds the change to the token at `path`. A token that is also a group keeps its
+ * value in `$root`, and removing the group would take the changes beneath it too.
+ */
+function changedNodePath(tree: JsonObject, path: string): string | undefined {
+  const node = getNode(tree, path);
+  if (node === undefined) return undefined;
+  return isObject(node) && Object.hasOwn(node, '$root') ? `${path}.$root` : path;
+}
+
 /** The changes of `state` without the ones at `paths`. */
 export function withoutChanges(state: EditableState, paths: readonly string[]): EditableState {
   const gone = new Set(paths);
   const overrides = { ...state.overrides };
   for (const scope of OVERRIDE_SCOPES) {
     for (const path of paths) {
-      if (getNode(overrides[scope], path) !== undefined) {
-        overrides[scope] = removeNode(overrides[scope], path);
-      }
+      const changed = changedNodePath(overrides[scope], path);
+      if (changed !== undefined) overrides[scope] = removeNode(overrides[scope], changed);
     }
   }
   const cssOverrides = Object.fromEntries(
@@ -68,19 +77,53 @@ export function withoutChanges(state: EditableState, paths: readonly string[]): 
   return { ...state, overrides, cssOverrides };
 }
 
+/**
+ * The changes the runtime refuses. Its diagnostics name a reference, a document or the whole
+ * input as often as the change at fault, so each change is judged by whether the theme still
+ * evaluates with it, a half at a time.
+ */
+async function refusedChanges(
+  envelope: ThemeEnvelope,
+  evaluates: (candidate: ThemeEnvelope) => Promise<boolean>,
+): Promise<string[]> {
+  const refused: string[] = [];
+  const judge = async (group: readonly string[], waiting: readonly string[]): Promise<void> => {
+    if (await evaluates({ ...envelope, ...withoutChanges(envelope, [...refused, ...waiting]) })) {
+      return;
+    }
+    if (group.length === 1) {
+      refused.push(...group);
+      return;
+    }
+    const half = Math.ceil(group.length / 2);
+    const later = group.slice(half);
+    await judge(group.slice(0, half), [...later, ...waiting]);
+    await judge(later, waiting);
+  };
+  const changes = [...overriddenPaths(envelope)];
+  if (changes.length > 0) await judge(changes, []);
+  return refused;
+}
+
 /** `envelope`'s changes on this build's Cinder, checked in every context, or what does not fit. */
 export async function updateToShippedBase(
   envelope: ThemeEnvelope,
   revision: number,
   evaluator: ThemeEvaluator,
 ): Promise<BaseUpdate> {
-  const paths = new Set([...droppedTokens(envelope), ...retypedTokens(envelope)]);
-  if (paths.size > 0) return { ok: false, paths: [...paths].toSorted() };
-  const candidate: ThemeEnvelope = { ...envelope, base: cinderThemeBase() };
-  const evaluations = await Promise.all(
-    THEME_CONTEXT_IDS.map((context) => evaluator.evaluate(candidate, revision, context)),
-  );
-  const refused = evaluations.flatMap((each) => (each.ok ? [] : each.diagnostics));
-  if (refused.length === 0) return { ok: true, envelope: candidate };
-  return { ok: false, paths: [...new Set(refused.map(({ path }) => path))].toSorted() };
+  const evaluates = async (candidate: ThemeEnvelope) => {
+    const evaluations = await Promise.all(
+      THEME_CONTEXT_IDS.map((context) => evaluator.evaluate(candidate, revision, context)),
+    );
+    return evaluations.every(({ ok }) => ok);
+  };
+  const unfit = [...new Set([...droppedTokens(envelope), ...retypedTokens(envelope)])];
+  const candidate: ThemeEnvelope = {
+    ...envelope,
+    ...withoutChanges(envelope, unfit),
+    base: cinderThemeBase(),
+  };
+  unfit.push(...(await refusedChanges(candidate, evaluates)));
+  if (unfit.length === 0) return { ok: true, envelope: candidate };
+  return { ok: false, paths: unfit.toSorted() };
 }

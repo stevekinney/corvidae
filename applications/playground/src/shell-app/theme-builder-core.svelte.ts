@@ -611,7 +611,9 @@ export class ThemeBuilderCore {
     if (opened === null || isShippedBase(opened.draft.envelope.base)) return;
     await this.#serialized(async () => {
       const entry = this.active;
-      if (entry === null || isShippedBase(entry.draft.envelope.base)) return;
+      // Another theme opened while this waited: it has its own update, and `dropping` is not its.
+      if (entry?.draft.envelope.id !== opened.draft.envelope.id) return;
+      if (isShippedBase(entry.draft.envelope.base)) return;
       const previous = entry.draft.envelope;
       const state = withoutChanges(editableState(previous), dropping);
       const update = await updateToShippedBase(
