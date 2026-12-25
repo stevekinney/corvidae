@@ -46,6 +46,26 @@
   color: var(--cinder-text-subtle);
 }
 
+/* The view switch shares the conditions' first line, and stands above them where they need the
+ * whole width. */
+.weft-query-builder {
+  display: flex;
+  flex-wrap: wrap;
+  /* A touch screen draws the switch shorter than a condition, so their words line up, not their tops. */
+  align-items: baseline;
+  gap: var(--cinder-space-2) var(--cinder-space-4);
+}
+
+.weft-query-builder__conditions {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+
+/* The raw view starts level with the switch, so choosing it never moves the switch. */
+.weft-query-builder__conditions[data-view='raw'] {
+  align-self: flex-start;
+}
+
 /* With room to spare, a name such as "Chat with an agent" keeps to one line. */
 @container cinder-table (min-width: 56rem) {
   .weft-workflows-table__run-name {

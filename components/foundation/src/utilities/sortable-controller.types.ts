@@ -31,6 +31,11 @@ export type SortableItemContext = {
    * `both`. The first row has no Move up, the last no Move down, and a lone row has neither.
    */
   moveButtons?: Snippet | undefined;
+  /**
+   * This row's drag handle, a snippet to render where it belongs in the row. Present only when the
+   * list's `handlePlacement` is `content` and its `reorderMode` draws a handle.
+   */
+  handleButton?: Snippet | undefined;
 };
 
 /** Shape of the command bag passed through context from SortableList to SortableItem. */

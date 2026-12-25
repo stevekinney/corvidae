@@ -19,7 +19,6 @@
   import type { AttributeFilter, AttributeScalar } from '~/src/lib/attribute-filters.ts';
   import {
     attributeFiltersToInvocationConditions,
-    createEmptyQueryConditionRow,
     invocationConditionsToAttributeFilters,
     invocationConditionsToFailureFilters,
     invocationConditionsToRawPreview,
@@ -86,28 +85,21 @@
     ...QUERY_FAILURE_FIELD_OPTIONS,
   ]);
 
-  const blankCondition = (): InvocationRuleCondition => {
-    const row = createEmptyQueryConditionRow();
-    return { id: row.id, field: row.key, operator: row.operator, value: row.value };
-  };
-
   let conditions = $state<InvocationRuleCondition[]>(
-    untrack(() => {
-      const seeded = attributeFiltersToInvocationConditions(attributes, {
+    untrack(() =>
+      attributeFiltersToInvocationConditions(attributes, {
         ...(failedStep === undefined ? {} : { failedStep }),
         ...(retrying === undefined ? {} : { retrying }),
-      });
-      return seeded.length > 0 ? seeded : [blankCondition()];
-    }),
+      }),
+    ),
   );
   let mode = $state<'visual' | 'raw'>('visual');
 
   const rawPreview = $derived(invocationConditionsToRawPreview(conditions));
 
   function handleConditionsChange(nextConditions: InvocationRuleCondition[]): void {
-    // Keep one editable placeholder visible after the last condition is
-    // removed, while blank rows remain excluded from URL serialization.
-    conditions = nextConditions.length > 0 ? nextConditions : [blankCondition()];
+    // A condition with no value yet stays here and out of the address.
+    conditions = nextConditions;
     onAttributesChange(
       invocationConditionsToAttributeFilters(nextConditions),
       invocationConditionsToFailureFilters(nextConditions),
@@ -116,29 +108,28 @@
 </script>
 
 <div class="weft-query-builder">
-  <div class="weft-query-builder__mode-toggle">
-    <SegmentedControl
-      id="weft-query-builder-mode"
-      label="View"
-      labelVisible={false}
-      density="toolbar"
-      value={mode}
-      onValueChange={(value) => (mode = value)}
-    >
-      <Segment value="visual">Visual</Segment>
-      <Segment value="raw">Raw</Segment>
-    </SegmentedControl>
-  </div>
+  <SegmentedControl
+    id="weft-query-builder-mode"
+    label="View"
+    labelVisible={false}
+    value={mode}
+    onValueChange={(value) => (mode = value)}
+  >
+    <Segment value="visual">Visual</Segment>
+    <Segment value="raw">Raw</Segment>
+  </SegmentedControl>
 
-  {#if mode === 'visual'}
-    <InvocationRuleBuilder
-      mode="flat-conditions"
-      {conditions}
-      {fieldOptions}
-      label="Workflow filters"
-      onValueChange={handleConditionsChange}
-    />
-  {:else}
-    <JsonViewer value={rawPreview} initialDepth={6} />
-  {/if}
+  <div class="weft-query-builder__conditions" data-view={mode}>
+    {#if mode === 'visual'}
+      <InvocationRuleBuilder
+        mode="flat-conditions"
+        {conditions}
+        {fieldOptions}
+        label="Workflow filters"
+        onValueChange={handleConditionsChange}
+      />
+    {:else}
+      <JsonViewer value={rawPreview} initialDepth={6} />
+    {/if}
+  </div>
 </div>

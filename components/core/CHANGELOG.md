@@ -12,7 +12,12 @@
 - `ShareCard` puts copy and share beside the value as icon buttons. A copy that fails still says "Copy failed". A page's own `actions` keep their labels.
 - `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
 - `VideoPlayer` keeps its buttons on one row on a 390px phone, where the full-screen button dropped to a line of its own.
-- `InvocationRuleBuilder`'s selects are as tall on a touch screen as the text fields and buttons beside them.
+- `InvocationRuleBuilder` is redrawn: each rule reads as a sentence, and pressing a condition or an action opens a small editor, or a sheet on a phone. The `label` is now shown as a heading. Rules can be dragged, a rule that holds anything asks before it is removed, and a yes-or-no value is chosen with Yes and No. The fixed operators read "is", "is more than", "is less than", "is at least" and "is at most". The props, the data and the change descriptors are the same.
+- Breaking: `InvocationRuleBuilder` drops the class names of its old rows, such as `cinder-invocation-rule-builder__condition`, `__icon-btn` and `__add-btn`, and the `data-irb-add-condition`, `data-irb-condition-remove` and matching action attributes.
+- `Popover` accepts `closeButtonVisible`. With `closeButtonVisible={false}` its phone sheet draws no X, for content that ends in its own Done button.
+- `SortableList` accepts `handlePlacement`. With `handlePlacement="content"` a row places its own drag handle through the `handleButton` snippet in its context.
+- A `Combobox` whose value is longer than its field ends it with an ellipsis.
+- The grabber on a `Dropdown` phone sheet is one even bar. Its ends were drawn darker than its middle.
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
 - `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
 - The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
