@@ -73,7 +73,7 @@ function normalBlock(
   acknowledgeable: number,
 ): Block {
   if (!snapshot.baseIsCurrent) {
-    return 'This theme was written against a different Cinder base than this build ships, so it cannot be evaluated here. Download its source instead.';
+    return 'This theme was made with an older version of Cinder, and some of its changes don’t fit this one. Update it from the notice above the preview, or download its source.';
   }
   if (!snapshot.sourceIsValid)
     return 'The theme source is invalid. Fix it, or download the unvalidated source.';
