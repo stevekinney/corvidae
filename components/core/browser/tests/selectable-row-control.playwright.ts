@@ -69,8 +69,8 @@ test('a tinted selection draws no bar, and keeps a system-color border under for
   const fill = (indicator: string) =>
     row(indicator).evaluate((element) => getComputedStyle(element).backgroundColor);
 
-  await expect(paint('bar', '::before')).resolves.toMatchObject({ content: '""' });
-  await expect(paint('tint', '::before')).resolves.toMatchObject({ content: 'none' });
+  expect(await paint('bar', '::before')).toMatchObject({ content: '""' });
+  expect(await paint('tint', '::before')).toMatchObject({ content: 'none' });
   const tinted = await fill('tint');
   expect(tinted).toBe(await fill('bar'));
   // Without a bar, the tint is what tells the row apart, so hover leaves it.
@@ -80,5 +80,5 @@ test('a tinted selection draws no bar, and keeps a system-color border under for
 
   await page.emulateMedia({ forcedColors: 'active' });
   expect(await paint('tint', '::after')).toEqual({ content: '""', border: '2px' });
-  await expect(paint('bar', '::after')).resolves.toMatchObject({ content: 'none' });
+  expect(await paint('bar', '::after')).toMatchObject({ content: 'none' });
 });
