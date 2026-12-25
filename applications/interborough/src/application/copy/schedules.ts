@@ -270,7 +270,6 @@ export const SCHEDULE_COPY = {
         'Scheduled runs start on the latest version of the workflow. A run that is already going keeps the version it started on.',
       revisionInfoPinned:
         'Every scheduled run starts on the version this schedule was pinned to. A run that is already going keeps the version it started on.',
-      runningNow: 'Running now',
       queued: 'Queued',
       created: (date: string): string => `Created ${date}`,
     },

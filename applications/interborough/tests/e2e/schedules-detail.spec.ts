@@ -1224,6 +1224,8 @@ for (const width of [375, 1280]) {
     await expect(runsList(page).getByRole('button', { name: /Hide/ })).toBeVisible();
     await expect(runsList(page).getByRole('button', { name: 'Run once now' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'A run is going' })).toHaveCount(1);
+    // The Runs list links to the run that is going, so the card does not name it again.
+    await expect(page.getByTestId('schedule-details')).not.toContainText('Running now');
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',
       state: 'missed runs opened while a run is going',

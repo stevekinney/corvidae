@@ -267,6 +267,29 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
     expect(started).toBe(1);
   });
 
+  test('hand the keyboard to Hide when the run Run once now started takes it away', async () => {
+    const props = {
+      client: client({ missed: MISSED }),
+      schedule: schedule(),
+      row: ACTIVE,
+      now: NOW,
+      runOnce: { reason: null, disabled: false, onRun: () => undefined },
+    };
+    const { container, findByRole, queryByRole, rerender } = render(ScheduleRunsHarness, { props });
+
+    await fireEvent.click(await findByRole('button', { name: /Show each/ }));
+    const button = await findByRole('button', { name: 'Run once now' });
+    button.focus();
+    await fireEvent.click(button);
+    // A browser takes the focus off the button while it is disabled for the write.
+    button.blur();
+    await rerender({ runOnce: null });
+
+    expect(queryByRole('button', { name: 'Run once now' })).toBeNull();
+    const band = within(rows(container, 'band')[0] as HTMLElement);
+    expect(document.activeElement).toBe(band.getByRole('button', { name: /Hide/ }));
+  });
+
   test('keep Run once now off, with its reason, while Run now is', async () => {
     const { container, findByRole } = render(ScheduleRunsHarness, {
       props: {

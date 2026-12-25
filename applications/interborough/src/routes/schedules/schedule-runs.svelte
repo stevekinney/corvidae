@@ -255,6 +255,24 @@
   function skipTarget(entry: TimelineEntry): UpcomingRow | undefined {
     return upcomingById.get(entry.id);
   }
+
+  let misses = $state<HTMLElement>();
+  /** Run once now was pressed. It is disabled while it starts the run, which drops its focus. */
+  let pressed = false;
+
+  // The run it started can take Run once now away. The keyboard then goes to the control that closes
+  // the band, before the button leaves, unless the person has moved on.
+  $effect.pre(() => {
+    if (runOnce !== null) return;
+    const focused = document.activeElement;
+    const lost = pressed && focused === document.body;
+    pressed = false;
+    if (misses === undefined || !(lost || misses.contains(focused))) return;
+    misses
+      .closest('li')
+      ?.querySelector<HTMLElement>('button[aria-expanded]')
+      ?.focus({ preventScroll: true });
+  });
 </script>
 
 <!-- While the server does not answer the shell says so once, and the runs already read stay on the page. -->
@@ -283,7 +301,7 @@
   >
     {#snippet children(entry)}
       {#if entry.kind === 'band'}
-        <div class="ib-schedule__misses" data-testid="schedule-misses">
+        <div class="ib-schedule__misses" data-testid="schedule-misses" bind:this={misses}>
           {#if runOnce !== null}
             <Button
               data-changes
@@ -294,7 +312,9 @@
               disabled={runOnce.reason === null && runOnce.disabled}
               {...runOnce.reason === null ? {} : { 'aria-disabled': 'true', title: runOnce.reason }}
               onclick={() => {
-                if (runOnce.reason === null) runOnce.onRun();
+                if (runOnce.reason !== null) return;
+                pressed = true;
+                runOnce.onRun();
               }}>{copy.runOnce}</Button
             >
           {/if}
