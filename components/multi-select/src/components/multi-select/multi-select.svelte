@@ -19,6 +19,10 @@
   } from '@lostgradient/foundation/components/_internal/group-options.ts';
   import { createAnchoredOverlay } from '@lostgradient/foundation/_internal/anchored-overlay.svelte.ts';
   import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import {
     PHONE_VIEWPORT_BREAKPOINT,
@@ -44,7 +48,9 @@
 
   let {
     id,
-    items,
+    // Required by the type. Server markup reads it at once, so an untyped mount without it gets
+    // an empty list, as it did when only an open panel read it.
+    items = [],
     selectedIds = $bindable([] as NoInfer<T>[]),
     onSelectedIdsChange,
     name,
@@ -96,6 +102,7 @@
   );
 
   const listboxId = $derived(`${id}-listbox`);
+  const panelId = $derived(`${id}-popover`);
   const filterId = $derived(`${id}-filter`);
   const filterLabelHintId = $derived(`${id}-filter-label-hint`);
   const labelId = $derived(label ? `${id}-label` : undefined);
@@ -114,6 +121,14 @@
   const selectedSet = $derived(new Set(uniqueSelectedIds));
   const selectedCount = $derived(uniqueSelectedIds.length);
   let open = $state(false);
+  // False in server HTML and until mount: the options are native checkboxes in a native popover,
+  // so a form with no script submits what was checked. At mount they lose their `name`.
+  let mounted = $state(false);
+  // One panel serves both pages where the browser has popovers. Without them it is kept only
+  // while open, as an overlay portaled out of the field.
+  const nativePopover = $derived(mounted && 'showPopover' in HTMLElement.prototype);
+  // What a person checked in server HTML, read before the template writes over it.
+  const checkedBeforeHydration = untrack(() => readServerChecks());
   let query = $state('');
   let reorderAfterReopen = $state(false);
   let openedAtLeastOnce = $state(false);
@@ -154,7 +169,7 @@
     // native <dialog> or open [popover] ancestor's top layer, since regular DOM
     // content can never out-stack the top layer regardless of z-index. Prefer the
     // nearest enclosing open top-layer container (matching Popover/SpeedDial/
-    // NavigationBar) and fall back to document.body only when there isn't one.
+    // Navigation) and fall back to document.body only when there isn't one.
     target: () => {
       if (!triggerElement) return document.body;
       try {
@@ -200,6 +215,58 @@
   const emptyStatusId = $derived(`${id}-empty-status`);
   const initialSelectedIds = untrack(() => [...selectedIds]);
   const commandList = createCommandListState(() => listboxId);
+
+  function readServerChecks(): { checked: Set<string>; offered: Set<string> } | undefined {
+    if (!unhydratedElement(id, 'button')) return undefined;
+    const boxes = document
+      .getElementById(`${id}-popover`)
+      ?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    if (!boxes) return undefined;
+    const checked = new Set<string>();
+    const offered = new Set<string>();
+    for (const box of boxes) {
+      offered.add(box.value);
+      if (box.checked) checked.add(box.value);
+    }
+    return { checked, offered };
+  }
+
+  /** Keeps the order already selected, then adds what was newly checked in option order. */
+  function adoptServerChecks(entry: { checked: Set<string>; offered: Set<string> }): void {
+    const kept = uniqueSelectedIds.filter(
+      (selectedId) => !entry.offered.has(selectedId) || entry.checked.has(selectedId),
+    );
+    const added = items
+      .map((item) => item.id)
+      .filter((itemId) => entry.checked.has(itemId) && !selectedSet.has(itemId));
+    if (added.length === 0 && kept.length === uniqueSelectedIds.length) return;
+    setSelectedIds([...kept, ...added]);
+  }
+
+  $effect(() => {
+    // A panel a person had open keeps its place: it is reopened by the script below.
+    // Asked only where popovers exist: elsewhere `:popover-open` is a selector that throws.
+    const wasOpen = untrack(
+      () =>
+        'showPopover' in HTMLElement.prototype &&
+        (panelElement?.matches('[popover]:popover-open') ?? false),
+    );
+    mounted = true;
+    untrack(() => {
+      if (checkedBeforeHydration) adoptServerChecks(checkedBeforeHydration);
+      if (wasOpen) openMenu();
+    });
+  });
+
+  // The popover's `manual` mode is set in the same update that `open` reaches the DOM, and this
+  // runs after it, so the script is the only thing that shows or hides a mounted panel.
+  $effect(() => {
+    const panel = panelElement;
+    if (!nativePopover || !panel) return;
+    const shown = panel.matches(':popover-open');
+    if (open && !shown) panel.showPopover();
+    else if (!open && shown) panel.hidePopover();
+  });
 
   const defaultFilter = (item: MultiSelectItem<T>, nextQuery: string): boolean => {
     if (!nextQuery) return true;
@@ -456,11 +523,15 @@
 </script>
 
 {#snippet itemRow(item: MultiSelectItem<T>, index: number)}
+  {const selected = $derived(selectedSet.has(item.id))}
+  <!-- A disabled option that is already selected, and a read-only field, still submit with no
+       script: their checkboxes are inert rather than disabled. -->
+  {const locked = $derived(readonly || !!item.disabled)}
   <li
     id="{id}-option-{index}"
-    role="option"
+    role={mounted ? 'option' : undefined}
     class="cinder-_option-row cinder-multi-select__option"
-    aria-selected={selectedSet.has(item.id)}
+    aria-selected={mounted ? selected : undefined}
     aria-disabled={item.disabled || undefined}
     data-cinder-active={activeIndex === index || undefined}
     onmousedown={(event) => {
@@ -473,23 +544,36 @@
       if (item.disabled) return;
       commandList.setActiveById(`${id}-option-${index}`);
     }}
+    onclick={(event) => {
+      // Mounted, the row's own press toggles it, so its label must not toggle the box again.
+      if (mounted) event.preventDefault();
+    }}
   >
-    <CheckboxIndicatorShell class="cinder-multi-select__checkbox-indicator">
-      {#snippet control()}
-        <span
-          class="cinder-checkbox cinder-checkbox--indicator cinder-multi-select__checkbox-box"
-          data-cinder-checked={selectedSet.has(item.id) || undefined}
-          data-cinder-disabled={field.disabled || readonly || item.disabled || undefined}
-          aria-hidden="true"
-        ></span>
-      {/snippet}
-    </CheckboxIndicatorShell>
-    <span class="cinder-multi-select__option-text">
-      <span class="cinder-multi-select__option-label">{item.label}</span>
-      {#if item.description}
-        <span class="cinder-multi-select__option-description">{item.description}</span>
-      {/if}
-    </span>
+    <label class="cinder-multi-select__option-content">
+      <CheckboxIndicatorShell class="cinder-multi-select__checkbox-indicator">
+        {#snippet control()}
+          <input
+            type="checkbox"
+            class="cinder-checkbox cinder-checkbox--indicator cinder-multi-select__checkbox-box"
+            name={mounted ? undefined : name}
+            value={item.id}
+            checked={selected}
+            disabled={field.disabled || (!!item.disabled && !selected)}
+            inert={mounted || locked}
+            aria-hidden={mounted ? 'true' : undefined}
+            tabindex={mounted || locked ? -1 : undefined}
+            data-cinder-checked={(mounted && selected) || undefined}
+            data-cinder-disabled={field.disabled || locked || undefined}
+          />
+        {/snippet}
+      </CheckboxIndicatorShell>
+      <span class="cinder-multi-select__option-text">
+        <span class="cinder-multi-select__option-label">{item.label}</span>
+        {#if item.description}
+          <span class="cinder-multi-select__option-description">{item.description}</span>
+        {/if}
+      </span>
+    </label>
   </li>
 {/snippet}
 
@@ -500,14 +584,16 @@
       bind:this={triggerElement}
       type="button"
       {id}
+      {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
+      popovertarget={mounted ? undefined : panelId}
       class="cinder-_input-frame cinder-multi-select__trigger"
       data-cinder-size={size}
       data-cinder-appearance={appearance}
       disabled={field.disabled}
       aria-invalid={triggerAriaInvalid}
       aria-describedby={triggerDescribedBy}
-      aria-haspopup="listbox"
-      aria-expanded={open}
+      aria-haspopup={mounted ? 'listbox' : undefined}
+      aria-expanded={mounted ? open : undefined}
       aria-controls={listboxId}
       data-cinder-invalid={triggerAriaInvalid ? 'true' : undefined}
       data-cinder-open={open || undefined}
@@ -541,18 +627,19 @@
       <Tooltip text={CLEAR_LABEL} describe={false} triggerRef={clearElement} />
     {/if}
 
-    {#if open}
+    {#if !mounted || nativePopover || open}
       <div
         bind:this={panelElement}
-        {@attach panelPortalAttachment}
-        id={`${id}-popover`}
+        {@attach mounted && !nativePopover ? panelPortalAttachment : undefined}
+        id={panelId}
+        popover={!mounted ? 'auto' : nativePopover ? 'manual' : undefined}
         class="cinder-_floating-surface cinder-multi-select__panel"
         data-cinder-direction={direction}
-        data-cinder-placement={anchoredOverlay.resolvedPlacement}
-        data-cinder-position-ready={anchoredOverlay.positionReady}
+        data-cinder-placement={open ? anchoredOverlay.resolvedPlacement : undefined}
+        data-cinder-position-ready={open ? anchoredOverlay.positionReady : undefined}
         data-cinder-sheet={sheet ? 'docked' : undefined}
-        style={sheet ? undefined : anchoredOverlay.positionStyle}
-        data-cinder-open
+        style={sheet || !open ? undefined : anchoredOverlay.positionStyle}
+        data-cinder-open={open || undefined}
       >
         <!-- Once the list has left its trigger, the field's label heads it so the person can tell
              which control it belongs to. Hidden from assistive technology: the listbox already
@@ -572,7 +659,7 @@
             >
           </div>
         {/if}
-        {#if filterable}
+        {#if filterable && mounted}
           <input
             bind:this={filterElement}
             id={filterId}
@@ -593,19 +680,20 @@
             onkeydown={handleFilterKeydown}
           />
         {/if}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex (it has a tabindex only once mounted, when it is a listbox) -->
         <ul
           bind:this={listboxElement}
           id={listboxId}
-          role="listbox"
+          role={mounted ? 'listbox' : undefined}
           class="cinder-multi-select__listbox"
-          aria-multiselectable="true"
+          aria-multiselectable={mounted ? 'true' : undefined}
           aria-labelledby={listboxLabelledBy}
           aria-label={listboxLabelledBy ? undefined : 'Options'}
-          aria-required={field.required || undefined}
-          aria-readonly={readonly || undefined}
+          aria-required={(mounted && field.required) || undefined}
+          aria-readonly={(mounted && readonly) || undefined}
           aria-activedescendant={filterable ? undefined : activeOptionId}
           aria-describedby={visibleItems.length === 0 ? emptyStatusId : undefined}
-          tabindex={filterable ? -1 : 0}
+          tabindex={mounted ? (filterable ? -1 : 0) : undefined}
           onkeydown={handleListNavigationKeydown}
         >
           {#each itemSections as section (section.group ?? '')}
@@ -656,19 +744,21 @@
     <span id={filterLabelHintId} class="cinder-multi-select__sr-status">Filter options</span>
   {/if}
 
-  <input
-    bind:this={validityProxyElement}
-    type="text"
-    tabindex="-1"
-    aria-hidden="true"
-    class="cinder-multi-select__validation-proxy"
-    value={selectedCount > 0 ? 'selected' : ''}
-    required={field.required}
-    disabled={field.disabled}
-    oninvalid={handleProxyInvalid}
-  />
+  {#if mounted}
+    <input
+      bind:this={validityProxyElement}
+      type="text"
+      tabindex="-1"
+      aria-hidden="true"
+      class="cinder-multi-select__validation-proxy"
+      value={selectedCount > 0 ? 'selected' : ''}
+      required={field.required}
+      disabled={field.disabled}
+      oninvalid={handleProxyInvalid}
+    />
+  {/if}
 
-  {#if name}
+  {#if name && mounted}
     {#each uniqueSelectedIds as selectedId (selectedId)}
       <input type="hidden" {name} value={selectedId} disabled={field.disabled} />
     {/each}

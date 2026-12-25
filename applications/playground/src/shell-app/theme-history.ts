@@ -92,6 +92,15 @@ export function beginGesture(
   return { ...history, gesture: { kind, label, pushed: false } };
 }
 
+/** The gesture to keep once a checked transaction lands: one begun or ended meanwhile wins. */
+export function gestureAfter(
+  before: ThemeHistory,
+  committed: ThemeHistory,
+  current: ThemeHistory,
+): ThemeHistory['gesture'] {
+  return current.gesture === before.gesture ? committed.gesture : current.gesture;
+}
+
 export function endGesture(history: ThemeHistory): ThemeHistory {
   return history.gesture === null ? history : { ...history, gesture: null };
 }

@@ -14,15 +14,16 @@
     justify-content: center;
     flex-shrink: 0;
     gap: var(--cinder-space-1);
-    padding: var(--cinder-space-1) var(--cinder-space-3);
+    /* A circle the size of its neighbours in every state, so playing, buffering and ending never
+       move the controls beside it. */
+    padding: var(--cinder-space-1);
     /* Transparent at rest; forced-colors mode paints it as ButtonBorder. */
     border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-full, 9999px);
     background-color: var(--cinder-accent-solid);
     color: var(--cinder-accent-contrast);
     cursor: pointer;
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-medium);
+    font-size: var(--cinder-text-base);
     line-height: 1;
     transition: background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
     min-width: 2rem;
@@ -53,12 +54,11 @@
     }
   }
 
-  /* Disabled and unavailable read as plain text with an icon, never a grey chip. */
+  /* Disabled and unavailable read as a plain icon, never a grey chip. */
   .cinder-media-controls__button[aria-disabled='true']:not([data-cinder-state='loading']) {
     cursor: not-allowed;
     background-color: transparent;
     color: var(--cinder-text-muted);
-    padding-inline: 0;
   }
 
   .cinder-media-controls__button[data-cinder-state='loading'] {
@@ -77,7 +77,10 @@
     height: 1em;
   }
 
-  .cinder-media-controls__svg--loading {
+  /* The glyph's strokes turn inside a still svg: a turning box reaches past itself by its corners,
+     which made the icon's slot scroll. */
+  .cinder-media-controls__svg--loading > * {
+    transform-origin: center;
     animation: cinder-media-controls-spin 1s linear infinite;
   }
 
@@ -92,18 +95,10 @@
 
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
-      .cinder-media-controls__svg--loading {
+      .cinder-media-controls__svg--loading
+      > * {
       animation: none;
     }
-  }
-
-  .cinder-media-controls__label {
-    white-space: nowrap;
-  }
-
-  /* Compact (icon-only) layout */
-  .cinder-media-controls[data-cinder-layout='compact'] .cinder-media-controls__button {
-    padding: var(--cinder-space-1);
   }
 
   /* Progress bar */
@@ -259,8 +254,10 @@
       margin-block: calc((var(--cinder-space-6) - var(--cinder-touch-target-min)) / 2);
     }
 
+    /* Side by side the narrowest face is a 32px button, so 12px is enough there, and a phone keeps
+       every button on one row. */
     .cinder-media-controls__row {
-      gap: var(--cinder-space-4);
+      gap: var(--cinder-space-4) var(--cinder-space-3);
     }
 
     .cinder-media-controls__row > .cinder-media-controls__button,

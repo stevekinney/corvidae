@@ -2,7 +2,7 @@ import { waitForTransitionCompletion } from './transition-completion.ts';
 
 /**
  * Shared exit-transition lifecycle for the anchored-overlay family (Popover,
- * Tooltip, HoverCard, Selection Popover, NavigationBar's mobile panel,
+ * Tooltip, HoverCard, Selection Popover, Navigation's mobile panel,
  * MultiSelect, DropdownMenu, ContextMenu, CommandMenu, SpeedDial, ...).
  *
  * Models the same contract as `SlidingDialogState`

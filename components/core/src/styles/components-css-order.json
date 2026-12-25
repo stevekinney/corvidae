@@ -174,7 +174,7 @@
   "../components/matrix-chart/matrix-chart.css",
   "../components/masonry/masonry.css",
   "../components/multi-select/multi-select.css",
-  "../components/navigation-bar/navigation-bar.css",
+  "../components/navigation/navigation.css",
   "../components/navigation-item/navigation-item.css",
   "../components/newsletter-signup/newsletter-signup.css",
   "../components/pagination/pagination.css",
@@ -252,5 +252,7 @@
   "../components/terminal-frame/terminal-frame.css",
   "../components/terminal-output/terminal-output.css",
   "../components/testimonial/testimonial.css",
-  "../components/zoom-pan-viewer/zoom-pan-viewer.css"
+  "../components/zoom-pan-viewer/zoom-pan-viewer.css",
+  "../components/dot-plot/dot-plot.css",
+  "../components/gantt-chart/gantt-chart.css"
 ]

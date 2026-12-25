@@ -4,6 +4,7 @@
   const showEmptySlot = new URLSearchParams(globalThis.location.search).has('emptySlot');
   const showCondensed = new URLSearchParams(globalThis.location.search).has('condensed');
   const showNarrow = new URLSearchParams(globalThis.location.search).has('narrow');
+  const showTint = new URLSearchParams(globalThis.location.search).has('tint');
   const densities = ['condensed', 'comfortable'] as const;
   const showConditionalBadge = false;
   let showMeta = $state(false);
@@ -57,6 +58,14 @@
       </li>
     {/each}
   </ul>
+{:else if showTint}
+  {#each ['bar', 'tint'] as const as selectedIndicator (selectedIndicator)}
+    <div data-testid={`selected-${selectedIndicator}`}>
+      <SelectableRow selected {selectedIndicator} selectedState="current">
+        {#snippet title()}Nightly backup{/snippet}
+      </SelectableRow>
+    </div>
+  {/each}
 {:else if showNarrow}
   <!-- A review list's row. The test gives it the width of the pane it has beside its detail. -->
   <div data-testid="narrow-pane">

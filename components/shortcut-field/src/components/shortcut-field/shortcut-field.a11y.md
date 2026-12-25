@@ -9,8 +9,8 @@ ShortcutField presents a focusable `role="textbox"` with `aria-readonly="true"`.
 - The textbox is keyboard-focusable when enabled and is removed from the tab order when disabled.
 - Focus on the textbox arms capture. Pointer activation also arms capture.
 - Capture ends on a successful recording, `Escape`, or blur. Focus stays on the textbox after a successful recording or cancellation, so a user can immediately try again.
-- The clear button is a separate, labelled tab stop. Activating it clears the value and leaves focus on the button; it is not rendered when there is no value or when the field is disabled.
-- The component does not move focus automatically and does not trap focus.
+- The clear button is a separate, labelled tab stop. It is drawn inside the end of the field but sits beside the textbox in the markup, because a textbox holds no other control. Activating it clears the value and moves focus to the textbox, which arms capture; the button is not rendered when there is no value or when the field is disabled.
+- The component moves focus only after a clear, and does not trap focus.
 
 ## Keyboard matrix
 

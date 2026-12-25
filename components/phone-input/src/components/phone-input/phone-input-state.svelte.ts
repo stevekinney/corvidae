@@ -52,7 +52,11 @@ export function createPhoneInputState(options: StateOptions) {
   function handleNationalInput(event: Event): void {
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) return;
-    const rawValue = target.value;
+    enterNational(target.value);
+  }
+
+  /** Takes the text of the number field, as typed. */
+  function enterNational(rawValue: string): void {
     const trimmed = rawValue.trim();
     if (trimmed.startsWith('+')) {
       const parsed = parseE164Value(trimmed);
@@ -94,7 +98,11 @@ export function createPhoneInputState(options: StateOptions) {
   function handleCountryChange(event: Event): void {
     const target = event.target;
     if (!(target instanceof HTMLSelectElement)) return;
-    const rawCode = target.value;
+    chooseCountry(target.value);
+  }
+
+  /** Takes the country chosen in the select. */
+  function chooseCountry(rawCode: string): void {
     if (!options.isCountryCode(rawCode)) {
       return;
     }
@@ -132,7 +140,13 @@ export function createPhoneInputState(options: StateOptions) {
     );
   }
 
-  return { handleCountryChange, handleFormReset, handleNationalInput };
+  return {
+    chooseCountry,
+    enterNational,
+    handleCountryChange,
+    handleFormReset,
+    handleNationalInput,
+  };
 }
 
 function hasExternalReset(

@@ -43,7 +43,27 @@ describe('SpeedDial vertical rows', () => {
 });
 
 describe('SpeedDial open surface and disabled rows', () => {
-  test('the actions surface pads its contents a step inside its edge', () => {
+  test('no box is drawn behind the open actions, and each label carries its own fill', () => {
+    const actions = declarationsFor(css, '.cinder-speed-dial__actions');
+    for (const property of ['background', 'border', 'box-shadow']) {
+      expect(actions.has(property)).toBe(false);
+    }
+    expect(declarationsFor(css, '.cinder-speed-dial-action__label').get('background')).toBe(
+      'var(--cinder-surface-raised)',
+    );
+  });
+
+  test('the empty space beside the actions takes no press', () => {
+    expect(declarationsFor(css, '.cinder-speed-dial__actions').get('pointer-events')).toBe('none');
+    expect(
+      declarationsFor(
+        css,
+        '.cinder-speed-dial__actions[data-cinder-open] .cinder-speed-dial-action > *',
+      ).get('pointer-events'),
+    ).toBe('auto');
+  });
+
+  test('the actions pad their scroller, so it never cuts a focus ring', () => {
     expect(declarationsFor(css, '.cinder-speed-dial__actions').get('padding')).toBe(
       'var(--cinder-space-2)',
     );

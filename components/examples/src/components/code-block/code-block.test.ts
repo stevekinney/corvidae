@@ -539,7 +539,10 @@ describe('CodeBlock — static structure', () => {
       new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
     ).text();
     const css = source.replace(/\s+/g, ' ');
-    expect(css).not.toMatch(/@media \((?:any-)?pointer: coarse\)/);
+    // The one coarse rule spreads the two buttons `enhance` leaves apart; it sizes neither.
+    expect(css.match(/@media \((?:any-)?pointer: coarse\) \{[^}]*\}/g)).toEqual([
+      '@media (any-pointer: coarse) { .cinder-code-block { --_cinder-code-block-copy-gap: var(--cinder-space-5); }',
+    ]);
     expect(css).not.toContain('--_cinder-code-block-float-size: var(--cinder-touch-target-min)');
   });
 

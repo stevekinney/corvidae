@@ -323,7 +323,7 @@ async function createGeneration(
       version: 1,
       url: url.href,
       basePath: base,
-      stylesheets: [],
+      stylesheets: generation.manifest.unmatchedStylesheets ?? [],
       routeId: null,
       params: {},
       status: 404,
@@ -474,6 +474,7 @@ async function createGeneration(
           ...payload,
           status: 500,
           error: { message: "Internal Error" },
+          stylesheets: [],
           nodes: [],
           branch: [{ node: null, role: "error" }],
         };
@@ -601,7 +602,7 @@ async function createGeneration(
           route,
           event,
           base,
-          generation.manifest.routes[route.id]?.stylesheets ?? [],
+          generation.manifest.routes[route.id],
         );
         payload = prepared.payload;
         if (options.prerendering) payload.prerendered = true;

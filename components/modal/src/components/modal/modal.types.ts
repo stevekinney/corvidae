@@ -20,6 +20,12 @@ type ModalBaseProps = {
    * @default "760px"
    */
   sheetBelow?: string | false;
+  /**
+   * Draws a rule under the header and over the footer while the body scrolls. Set `false` for a
+   * modal with none, where content that scrolls behind the header fades out under it instead.
+   * @default true
+   */
+  divided?: boolean;
   /** Additional class names merged with the component's root class. */
   class?: string;
   children: Snippet;

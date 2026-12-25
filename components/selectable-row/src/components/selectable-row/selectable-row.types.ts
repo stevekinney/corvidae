@@ -78,6 +78,8 @@ export type SelectableRowProps = SharedHtmlAttributes &
     clampDescription?: boolean;
     /** Whether the primary action represents the selected or current row. @default false */
     selected?: boolean;
+    /** How a selected row is drawn: `bar` is the tint with an accent bar at the inline start, `tint` is the tint alone, with a system-color border under forced colors. @default "bar" */
+    selectedIndicator?: 'bar' | 'tint';
     /** Leading visual such as an icon, avatar, marker, or status dot. */
     leading?: Snippet;
     /** Primary row label. Required so the native action has visible text and an accessible name. */
@@ -108,6 +110,8 @@ export interface SelectableRowSchemaProps {
   clampDescription?: boolean;
   /** Whether the primary action represents the selected or current row. @default false */
   selected?: boolean;
+  /** How a selected row is drawn: `bar` is the tint with an accent bar at the inline start, `tint` is the tint alone, with a system-color border under forced colors. @default "bar" */
+  selectedIndicator?: 'bar' | 'tint';
   /** Accessible state mapping for selected button rows. Links always use `aria-current`. @default "pressed" */
   selectedState?: SelectableRowSelectedState;
   /** Destination that renders the primary action as a native anchor. */

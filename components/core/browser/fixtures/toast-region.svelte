@@ -2,7 +2,7 @@
   import {
     Button,
     DockedActionBar,
-    NavigationBar,
+    Navigation,
     NavigationItem,
     ToastRegion,
     dockedToBottom,
@@ -29,14 +29,14 @@
 </script>
 
 {#snippet tabBar()}
-  <NavigationBar placement="bottom" label="Tabs">
+  <Navigation placement="bottom" label="Tabs">
     {#snippet items({ variant })}
       <NavigationItem {variant} href="#home" active>Home</NavigationItem>
       <NavigationItem {variant} href="#chat">Chat</NavigationItem>
       <NavigationItem {variant} href="#runs">Runs</NavigationItem>
       <NavigationItem {variant} href="#more">More</NavigationItem>
     {/snippet}
-  </NavigationBar>
+  </Navigation>
 {/snippet}
 
 <ToastRegion>

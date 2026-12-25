@@ -478,13 +478,10 @@ describe('SpeedDial', () => {
       /\.cinder-speed-dial__actions:not\(\[data-cinder-open\]\)\s*\{([^}]*)\}/s,
     )?.[1];
     expect(closedActionsRule).toBeDefined();
-    expect(closedActionsRule).toMatch(/background\s*:\s*transparent\s*;/);
-    expect(closedActionsRule).toMatch(/border-color\s*:\s*transparent\s*;/);
-    expect(closedActionsRule).toMatch(/box-shadow\s*:\s*none\s*;/);
     expect(closedActionsRule).toMatch(/overflow-y\s*:\s*hidden\s*;/);
 
     const openActionsRule = speedDialStyles.match(
-      /\.cinder-speed-dial__actions\[data-cinder-open\]\s*\{([^}]*)\}/s,
+      /\.cinder-speed-dial__actions\[data-cinder-open\]\s+\.cinder-speed-dial-action\s*>\s*\*\s*\{([^}]*)\}/s,
     )?.[1];
     expect(openActionsRule).toBeDefined();
     expect(openActionsRule).toMatch(/pointer-events\s*:\s*auto\s*;/);
@@ -1331,7 +1328,7 @@ describe('SpeedDial', () => {
     expect(speedDialSource).toContain('class="cinder-speed-dial__spacing-probe"');
     expect(speedDialSource).toContain('spacingProbeElement?.getBoundingClientRect().width');
     expect(speedDialSource).toContain('pixels >= 0');
-    expect(speedDialSource).toContain('cinder-_floating-surface cinder-speed-dial__actions');
+    expect(speedDialSource).not.toContain('cinder-_floating-surface');
     expect(speedDialSource).toContain('new ResizeObserver(() => spacingVersion++)');
     expect(speedDialSource).toContain(
       "classNames('cinder-speed-dial__portal-scope', 'cinder-speed-dial', customClassName)",
@@ -1587,7 +1584,7 @@ describe('getFocusTargetBeforeSpeedDial', () => {
     // of `rootElement` can ever appear in a `direction: 'before'` search
     // anchored at `rootElement` itself, since the composed-tree walk always
     // visits a parent before its children (see the analogous
-    // navigation-bar-focus.test.ts coverage for `findFocusTargetAfterNavigationItems`,
+    // navigation-focus.test.ts coverage for `findFocusTargetAfterNavigationItems`,
     // "excludes an internal shadow-root descendant that still belongs to
     // the navigation bar").
     const wrapper = document.createElement('div');

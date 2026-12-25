@@ -257,10 +257,10 @@ describe('Region placement (rows 04w, 06x, 15g)', () => {
       /\.cinder-toast-region\[data-cinder-phone\]\[data-cinder-position\]\s*\{[^}]*inset-inline:/,
     );
     expect(cssText).toMatch(
-      /\.cinder-toast-region\[data-cinder-phone\] \.cinder-toast__action::before\s*\{[^}]*block-size: var\(--cinder-touch-target-min\)/,
+      /\.cinder-toast-region\[data-cinder-phone\] \.cinder-toast__action::before\s*\{[^}]*inline-size: max\(100%, var\(--cinder-touch-target-min\)\);\s*block-size: max\(100%, var\(--cinder-touch-target-min\)\)/,
     );
     expect(cssText).toMatch(
-      /@media \(any-pointer: coarse\)\s*\{[\s\S]*?\.cinder-toast__action::before\s*\{[^}]*block-size: var\(--cinder-touch-target-min\)/,
+      /@media \(any-pointer: coarse\)\s*\{[\s\S]*?\.cinder-toast__action::before\s*\{[^}]*inline-size: max\(100%, var\(--cinder-touch-target-min\)\);\s*block-size: max\(100%, var\(--cinder-touch-target-min\)\)/,
     );
   });
 
@@ -288,12 +288,13 @@ describe('toast tones and actions', () => {
     }
   });
 
-  test('the action is one style on every tone: inverse text, underlined', () => {
+  test('the action is one style on every tone: inverse text on a tint of itself, no underline', () => {
     expect(cssText).not.toMatch(
-      /\.cinder-toast\[data-cinder-variant='danger'\] \.cinder-toast__action/,
+      /\.cinder-toast\[data-cinder-variant='[a-z]+'\] \.cinder-toast__action/,
     );
     expect(cssText).toMatch(
-      /\.cinder-toast__action \{[^}]*color: var\(--cinder-text-inverse\);\s*text-decoration: underline;/,
+      /\.cinder-toast__action \{[^}]*color: var\(--cinder-text-inverse\);\s*background: color-mix\(in oklch, currentColor 14%, transparent\);/,
     );
+    expect(cssText).not.toMatch(/\.cinder-toast__action[^{]*\{[^}]*text-decoration/);
   });
 });

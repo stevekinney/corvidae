@@ -171,7 +171,7 @@
   }}
 >
   {#if view.snapshot !== undefined}
-    {@const shown = view.snapshot}
+    {const shown = $derived(view.snapshot)}
     <div role="status" aria-atomic="true">
       {#each notices as notice (notice)}
         <p>{notice}</p>

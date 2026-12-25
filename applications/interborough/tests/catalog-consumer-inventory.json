@@ -802,7 +802,7 @@
       "transport": "POST /jsonrpc with keepalive fetch",
       "owner": "Bureau catalog client",
       "reason": "The page supplies a fetch override to the generated forget call.",
-      "expressions": ["pageHidden fetch(input, { ...init, keepalive: true })"]
+      "expressions": ["sendAsPageGoes fetch(input, { ...init, keepalive: true })"]
     },
     {
       "path": "routes/chat/run-wiring.ts",

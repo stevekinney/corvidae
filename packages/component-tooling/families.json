@@ -107,7 +107,7 @@
       "key-facts",
       "keyboard-shortcuts",
       "map-legend",
-      "navigation-bar",
+      "navigation",
       "preview-panel",
       "quota-meter",
       "selection-popover",
@@ -460,6 +460,8 @@
         "area-chart",
         "bar-chart",
         "donut-chart",
+        "dot-plot",
+        "gantt-chart",
         "line-chart",
         "matrix-chart",
         "radar-chart",
@@ -511,6 +513,10 @@
         "src/_internal/chart/chart-utilities.test.ts",
         "src/_internal/chart/chart-utilities.ts",
         "src/_internal/chart/chart-x-value.ts",
+        "src/_internal/chart/dot-plot-model.ts",
+        "src/_internal/chart/gantt-axis.ts",
+        "src/_internal/chart/gantt-model.test.ts",
+        "src/_internal/chart/gantt-model.ts",
         "src/_internal/chart/heatmap-utilities.test.ts",
         "src/_internal/chart/heatmap-utilities.ts",
         "src/components/_internal/chart-annotations.css",
@@ -845,7 +851,7 @@
         "modal",
         "modal-region",
         "multi-select",
-        "navigation-bar",
+        "navigation",
         "navigation-item",
         "newsletter-signup",
         "number-input",
@@ -1358,6 +1364,7 @@
         "src/_internal/reduced-motion-fade.test.ts",
         "src/_internal/reduced-motion-fade.ts",
         "src/_internal/required-marker.svelte",
+        "src/_internal/server-field.ts",
         "src/_internal/stale-region-context.ts",
         "src/_internal/strict-stable-context-keys.slow.test.ts",
         "src/_internal/strict-stable-context.ts",
@@ -1958,10 +1965,10 @@
       "dependencies": ["button", "foundation", "portal", "tooltip"],
       "modules": []
     },
-    "navigation-bar": {
+    "navigation": {
       "kind": "family",
       "layer": 2,
-      "components": ["navigation-bar"],
+      "components": ["navigation"],
       "dependencies": ["foundation", "mega-menu", "portal"],
       "modules": []
     },
@@ -2317,7 +2324,7 @@
       "kind": "family",
       "layer": 4,
       "components": ["shortcut-field"],
-      "dependencies": ["button", "form-field", "foundation", "kbd"],
+      "dependencies": ["form-field", "foundation", "kbd"],
       "modules": []
     },
     "shortcut-hint": {

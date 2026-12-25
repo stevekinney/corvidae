@@ -424,6 +424,68 @@ export const CONTRACT: Record<string, ComponentContract> = {
     },
   },
 
+  'description-list': {
+    kind: 'intersection',
+    html_attrs: 'HTMLDListElement',
+    props: {
+      items: { optional: false, type_kind: 'TSArrayType', default: REQUIRED },
+      variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
+      stack: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      sideBySide: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      density: { optional: true, type_kind: 'TSUnionType', default: L('comfortable') },
+      framed: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
+    },
+    snippets: {
+      actions: sp(1, true),
+    },
+  },
+
+  footer: {
+    kind: 'intersection',
+    html_attrs: 'HTMLElement',
+    props: {
+      brand: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      description: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      groups: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      legalLinks: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      copyright: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      label: { optional: true, type_kind: 'TSStringKeyword', default: L('Footer') },
+      social: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      layout: { optional: true, type_kind: 'TSTypeReference', default: L('columns') },
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
+    },
+    snippets: {
+      logo: s0(true),
+      aside: s0(true),
+    },
+  },
+
+  'grouped-list': {
+    kind: 'intersection',
+    html_attrs: 'HTMLUListElement',
+    props: {
+      header: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      footer: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      more: { optional: true, type_kind: 'TSTypeLiteral', default: NO_DEFAULT },
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      // COR-3589: the group with no line around it, tinted in light.
+      edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      onItemAdd: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
+      method: { optional: true, type_kind: 'TSUnionType', default: L('post') },
+      hiddenFields: { optional: true, type_kind: 'TSTypeReference', default: L({}) },
+      addLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Add an item') },
+      addPlaceholder: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      addSubmitLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Add') },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
+    },
+    snippets: {
+      children: s0(true),
+    },
+  },
+
   'grouped-list-item': {
     kind: 'intersection',
     html_attrs: 'HTMLLiAttributes',
@@ -654,6 +716,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
           },
           dismissOnEscape: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
           closeButtonVisible: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+          divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
           class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
           role: { optional: true, type_kind: 'TSLiteralType', default: L('dialog') },
           describedById: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
@@ -675,6 +738,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
           },
           dismissOnEscape: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
           closeButtonVisible: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+          divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
           class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
           role: { optional: false, type_kind: 'TSLiteralType', default: REQUIRED },
           describedById: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
@@ -700,11 +764,12 @@ export const CONTRACT: Record<string, ComponentContract> = {
     snippets: {},
   },
 
-  'navigation-bar': {
+  navigation: {
     kind: 'intersection',
     html_attrs: 'HTMLAttributes',
     props: {
       placement: { optional: true, type_kind: 'TSTypeReference', default: L('top') },
+      overflow: { optional: true, type_kind: 'TSUnionType', default: L('nowrap') },
       divided: { optional: true, type_kind: 'TSBooleanKeyword', default: B(true) },
       labelsVisible: { optional: true, type_kind: 'TSTypeReference', default: L('always') },
       menuTogglePlacement: {

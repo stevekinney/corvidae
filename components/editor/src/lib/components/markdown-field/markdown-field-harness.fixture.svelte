@@ -4,6 +4,7 @@
    * `render()` passes props one way only.
    */
   import MarkdownField from './markdown-field.svelte';
+  import type { MarkdownToolbarButton } from './markdown-field.types.ts';
 
   let {
     initialValue = '',
@@ -19,8 +20,14 @@
     initialToolbarVisible = true,
     onValueChange,
     placeholder,
+    toolbarButtons,
+    toolbarLabel,
+    suppressRemoteImages,
   }: {
     placeholder?: string;
+    toolbarButtons?: readonly MarkdownToolbarButton[];
+    toolbarLabel?: string;
+    suppressRemoteImages?: boolean;
     initialValue?: string;
     label?: string;
     description?: string;
@@ -66,6 +73,9 @@
     {disabled}
     {...onValueChange ? { onValueChange } : {}}
     {...placeholder ? { placeholder } : {}}
+    {...toolbarButtons ? { toolbarButtons } : {}}
+    {...toolbarLabel ? { toolbarLabel } : {}}
+    {...suppressRemoteImages === undefined ? {} : { suppressRemoteImages }}
     bind:value
     bind:toolbarVisible
   />

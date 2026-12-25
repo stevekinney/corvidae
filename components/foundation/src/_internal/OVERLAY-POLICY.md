@@ -1,6 +1,6 @@
 # Cinder Overlay Policy
 
-This document defines the cross-cutting behavior every Cinder overlay component (Modal, Drawer, Alert Dialog, Confirm Dialog, Command Palette, Popover, Selection Popover, Tooltip, HoverCard, the Combobox and Autocomplete listboxes, MultiSelect, Dropdown, Dropdown Menu, Context Menu, Command Menu, Speed Dial, the NavigationBar mobile panel, Toast) must follow. It exists so each component's own `.a11y.md` doesn't have to re-derive these answers, and so the policy stays consistent as new overlay components are added in later phases.
+This document defines the cross-cutting behavior every Cinder overlay component (Modal, Drawer, Alert Dialog, Confirm Dialog, Command Palette, Popover, Selection Popover, Tooltip, HoverCard, the Combobox and Autocomplete listboxes, MultiSelect, Dropdown, Dropdown Menu, Context Menu, Command Menu, Speed Dial, the Navigation mobile panel, Toast) must follow. It exists so each component's own `.a11y.md` doesn't have to re-derive these answers, and so the policy stays consistent as new overlay components are added in later phases.
 
 The runtime helpers backing this policy live in `src/_internal/overlay.ts` and `src/_internal/anchored-overlay.svelte.ts`.
 
@@ -25,11 +25,11 @@ Cinder deliberately declines Radix-style item-aligned Select positioning. Aligni
 - Components may accept a `portalTarget` prop to override (deferred until a real consumer needs it).
 - All overlays render into the portal **after hydration**. SSR markup is empty.
 
-Dialog-owned anchored surfaces use the open native `<dialog>` as their portal boundary. The dialog must keep those surfaces paintable in the top layer; its content panel remains the clipping boundary for ordinary modal content. This preserves modal scrolling and rounded content clipping without allowing a nested Popover, SpeedDial, or NavigationBar surface to be truncated.
+Dialog-owned anchored surfaces use the open native `<dialog>` as their portal boundary. The dialog must keep those surfaces paintable in the top layer; its content panel remains the clipping boundary for ordinary modal content. This preserves modal scrolling and rounded content clipping without allowing a nested Popover or SpeedDial surface to be truncated. Navigation's mobile panel is not portaled: it is a native popover that stays in the bar.
 
 ## SSR rule (hard constraint)
 
-This rule governs the overlay _surface_ — the floating panel, listbox, or dialog — not the host component around it. Composite components (Combobox, Autocomplete, MultiSelect, NavigationBar) SSR their normal control or `<nav>` markup; only their popup surface renders nothing on the server, regardless of its initial `open` state. The standard idiom in a [Svelte 5](https://svelte.dev/docs/svelte/overview) component:
+This rule governs the overlay _surface_ — the floating panel, listbox, or dialog — not the host component around it. Composite components (Combobox, Autocomplete, MultiSelect) SSR their normal control markup; only their popup surface renders nothing on the server, regardless of its initial `open` state. Navigation is the exception: its links are page navigation, so the server HTML holds them in a closed native popover that the toggle opens with no script. The standard idiom in a [Svelte 5](https://svelte.dev/docs/svelte/overview) component:
 
 ```svelte
 <script>
@@ -45,6 +45,8 @@ This rule governs the overlay _surface_ — the floating panel, listbox, or dial
 ```
 
 `$effect` only runs on the client, so `hydrated` stays `false` through SSR. The conditional block keeps the server output empty whether `open` is `true` or `false`. The trade-off is a one-frame render delay on the client when an overlay starts open; the gain is a single, predictable hydration model with no `open={true}` server/client mismatch.
+
+MultiSelect is the exception (COR-3460). Its options are native checkboxes that submit a form nothing has hydrated, so its panel is in the server HTML as a native popover the trigger opens with `popovertarget`. Mounted, the same element is shown with `popover="manual"` in the top layer; without popover support it is mounted only while open and portaled, as before.
 
 A development-mode warning is logged if `open={true}` is detected during SSR (Phase 3 components). Production silently renders empty.
 
@@ -124,7 +126,7 @@ Toast sits **above** Modal so confirmation and error toasts reach users even whe
 
 ## Transition lifecycle
 
-This section defines how an overlay _leaves_ the screen. The canonical implementation for modal-class overlays is `SlidingDialogState` (`src/components/_internal/create-sliding-dialog-state.svelte.ts`), shared today by Modal and Drawer (and by Alert Dialog and Confirm Dialog through their composition of Modal). CIN-376 extended the same contract across the anchored-overlay (non-modal) family through a sibling helper, `AnchoredOverlayExitState` (`src/_internal/anchored-overlay-exit.svelte.ts`), used by Popover, Selection Popover, Tooltip, HoverCard, and NavigationBar's mobile panel. Speed Dial conforms to the same contract through a thinner wrapper, `waitForSpeedDialExit` (`speed-dial/speed-dial-exit.ts`), which fans the shared single-element `waitForTransitionCompletion` primitive out across its several independently-transitioning action elements rather than using `AnchoredOverlayExitState` directly (there is no single panel element for it to await). New overlays and migrations conform to this contract.
+This section defines how an overlay _leaves_ the screen. The canonical implementation for modal-class overlays is `SlidingDialogState` (`src/components/_internal/create-sliding-dialog-state.svelte.ts`), shared today by Modal and Drawer (and by Alert Dialog and Confirm Dialog through their composition of Modal). CIN-376 extended the same contract across the anchored-overlay (non-modal) family through a sibling helper, `AnchoredOverlayExitState` (`src/_internal/anchored-overlay-exit.svelte.ts`), used by Popover, Selection Popover, Tooltip, HoverCard, and Navigation's mobile panel. Speed Dial conforms to the same contract through a thinner wrapper, `waitForSpeedDialExit` (`speed-dial/speed-dial-exit.ts`), which fans the shared single-element `waitForTransitionCompletion` primitive out across its several independently-transitioning action elements rather than using `AnchoredOverlayExitState` directly (there is no single panel element for it to await). New overlays and migrations conform to this contract.
 
 ### The contract
 
@@ -148,14 +150,14 @@ Overlays claiming this exception are listed here with a stated reason. Current e
 
 - **Command Menu** — has no enter motion today (`command-menu.css` and the shared `_floating-surface.css` apply no transition or animation to its panel), so destroying on close is symmetric. CIN-376 evaluated adding symmetric enter/exit motion here and chose to keep the exception instead — see MIGRATION-NOTES in the CIN-376 pull request for the reasoning.
 - **Dropdown Menu and Context Menu (compound panels)** — the modern `.cinder-dropdown-menu` panel has no enter transition or animation (only the legacy `.cinder-dropdown__menu` plays `cinder-dropdown-enter`), and Context Menu renders that same panel, so destroying on close is symmetric for both. Same CIN-376 disposition as Command Menu.
-- **MultiSelect** — a direct anchored-overlay consumer whose `{#if open}` panel has no enter motion (its transitions are on inner controls, not the panel). Same CIN-376 disposition as Command Menu.
+- **MultiSelect** — a direct anchored-overlay consumer whose panel has no enter motion (its transitions are on inner controls, not the panel). Same CIN-376 disposition as Command Menu. Where popovers are supported the panel now stays in the DOM, hidden, between openings (COR-3460); elsewhere it is destroyed on close.
 
 ### Modal vs. non-modal guarantees
 
 | Class | Components | Owes |
 | --- | --- | --- |
 | Modal | Modal, Drawer, Alert Dialog, Confirm Dialog, Command Palette | Scroll lock (counted `lockBodyScroll`), focus trap, `aria-modal`, escape-stack registration |
-| Non-modal | Popover, Selection Popover, Tooltip, HoverCard, Combobox listbox, Autocomplete listbox, MultiSelect, Dropdown, Dropdown Menu, Context Menu, Command Menu, Speed Dial, NavigationBar mobile panel, Toast | Escape-stack registration only — no scroll lock, no focus trap, no `aria-modal`, since they don't block interaction with the rest of the page |
+| Non-modal | Popover, Selection Popover, Tooltip, HoverCard, Combobox listbox, Autocomplete listbox, MultiSelect, Dropdown, Dropdown Menu, Context Menu, Command Menu, Speed Dial, Navigation mobile panel, Toast | Escape-stack registration only — no scroll lock, no focus trap, no `aria-modal`, since they don't block interaction with the rest of the page |
 
 ### Census
 
@@ -171,7 +173,7 @@ Every overlay-shaped component in the repo today, and where it stands against th
 | HoverCard | Non-modal | Conforms — `AnchoredOverlayExitState` (reopen defect fixed by this migration) |
 | Toast | Non-modal | Conforms — awaits `waitForTransitionCompletion` and renders `data-cinder-closing`; its exit CSS still keys off the pre-existing `data-cinder-presence='exiting'` attribute rather than the canonical one (an accepted, additive naming difference, not a lifecycle gap) |
 | Speed Dial | Non-modal | Conforms — `waitForSpeedDialExit` now delegates per-action waits to the shared `waitForTransitionCompletion` |
-| NavigationBar mobile panel | Non-modal | Conforms — `AnchoredOverlayExitState` (previous `visibility: hidden` snap fixed by this migration) |
+| Navigation mobile panel | Non-modal | Conforms — `AnchoredOverlayExitState` (previous `visibility: hidden` snap fixed by this migration) |
 | Popover | Non-modal | Conforms — `AnchoredOverlayExitState` |
 | Selection Popover | Non-modal | Conforms — `AnchoredOverlayExitState` |
 | Tooltip | Non-modal | Conforms — `AnchoredOverlayExitState` |
@@ -180,7 +182,7 @@ Every overlay-shaped component in the repo today, and where it stands against th
 | Dropdown (legacy) | Non-modal | Conforms (split) — non-popover-API fallback branch via `AnchoredOverlayExitState`; native Popover-API branch via the platform-native `@starting-style`/`allow-discrete` equivalent (see below) |
 | Dropdown Menu | Non-modal | Destroy-on-close exception — modern `.cinder-dropdown-menu` panel has no enter motion; CIN-376 evaluated adding symmetric motion and kept the exception (see exception list) |
 | Context Menu | Non-modal | Destroy-on-close exception — renders the same motionless DropdownMenu panel; same CIN-376 disposition |
-| MultiSelect | Non-modal | Destroy-on-close exception — direct anchored-overlay consumer, panel has no enter motion; same CIN-376 disposition |
+| MultiSelect | Non-modal | No exit motion — direct anchored-overlay consumer, panel has no enter motion; same CIN-376 disposition |
 | Command Menu | Non-modal | Destroy-on-close exception — no enter motion; same CIN-376 disposition |
 | Backdrop | Primitive (scrim) | Conforms — symmetric via Svelte `transition:fade` outro with reduced-motion-collapsed duration |
 

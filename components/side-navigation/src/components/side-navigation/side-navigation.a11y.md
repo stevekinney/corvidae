@@ -4,7 +4,7 @@
 
 `SideNavigation` renders a `<nav aria-label="…">` landmark. The `ariaLabel` prop is required and validated at runtime — an empty string throws during render so a blank label never reaches the DOM.
 
-The label must be distinct from every other `<nav>` on the page. When a `NavigationBar` is present (which uses `"Main navigation"`), use a different label for the sidebar: `"Sections"`, `"Workspace"`, `"Project"`, or similar. Screen readers expose multiple nav landmarks in the landmark rotor; identical labels collapse them, making navigation ambiguous for assistive technology users.
+The label must be distinct from every other `<nav>` on the page. When a `Navigation` is present (which uses `"Main navigation"`), use a different label for the sidebar: `"Sections"`, `"Workspace"`, `"Project"`, or similar. Screen readers expose multiple nav landmarks in the landmark rotor; identical labels collapse them, making navigation ambiguous for assistive technology users.
 
 ## Section header role decision
 

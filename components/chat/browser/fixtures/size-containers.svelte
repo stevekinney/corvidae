@@ -39,7 +39,7 @@
     JsonViewer,
     KanbanBoard,
     LogoCloud,
-    NavigationBar,
+    Navigation,
     NavigationItem,
     PageHeader,
     Pagination,
@@ -193,10 +193,10 @@
   />
 {/snippet}
 {#snippet markdownEditor()}<MarkdownEditor id="sizes-markdown" value="Words" />{/snippet}
-{#snippet navigationBar()}
-  <NavigationBar>
+{#snippet navigation()}
+  <Navigation>
     {#snippet items()}<NavigationItem href="#">Home</NavigationItem>{/snippet}
-  </NavigationBar>
+  </Navigation>
 {/snippet}
 {#snippet pageHeader()}<PageHeader title="Barnegat" description="A short line." />{/snippet}
 {#snippet pagination()}<Pagination currentPage={1} totalPages={3} />{/snippet}
@@ -290,7 +290,7 @@
   {@render row('kanban-board', kanbanBoard)}
   {@render row('logo-cloud', logoCloud)}
   {@render row('markdown-editor', markdownEditor)}
-  {@render row('navigation-bar', navigationBar)}
+  {@render row('navigation', navigation)}
   {@render row('page-header', pageHeader)}
   {@render row('pagination', pagination)}
   {@render row('person-card', personCard)}

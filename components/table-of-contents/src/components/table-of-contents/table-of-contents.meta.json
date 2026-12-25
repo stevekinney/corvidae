@@ -10,7 +10,7 @@
   ],
   "avoidWhen": [
     {
-      "reason": "Navigating between routes or top-level app areas — use navigation-bar or side-navigation."
+      "reason": "Navigating between routes or top-level app areas — use navigation or side-navigation."
     },
     { "reason": "The page has too few headings to justify a secondary navigation rail." },
     {

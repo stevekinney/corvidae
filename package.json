@@ -254,6 +254,7 @@
     "shiki": "catalog:",
     "svelte": "catalog:",
     "svelte-check": "catalog:",
+    "svelte-newest": "npm:svelte@5.63.0",
     "turbo": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:"

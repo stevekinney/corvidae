@@ -8,6 +8,11 @@
       "svelte": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./enhance": {
+      "types": "./.types/src/enhance/index.d.ts",
+      "svelte": "./src/enhance/index.ts",
+      "default": "./src/enhance/index.ts"
+    },
     "./panel": {
       "types": "./.types/src/panel/index.d.ts",
       "svelte": "./src/panel/index.ts",
@@ -188,7 +193,7 @@
     "@lostgradient/modal": "workspace:*",
     "@lostgradient/modal-region": "workspace:*",
     "@lostgradient/multi-select": "workspace:*",
-    "@lostgradient/navigation-bar": "workspace:*",
+    "@lostgradient/navigation": "workspace:*",
     "@lostgradient/navigation-item": "workspace:*",
     "@lostgradient/newsletter-signup": "workspace:*",
     "@lostgradient/number-input": "workspace:*",
@@ -286,6 +291,7 @@
   "devDependencies": {
     "@lostgradient/component-tooling": "workspace:*",
     "@lostgradient/environmentalist": "catalog:",
+    "@lostgradient/markdown": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@playwright/test": "catalog:",

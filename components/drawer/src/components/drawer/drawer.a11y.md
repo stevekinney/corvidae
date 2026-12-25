@@ -20,6 +20,10 @@ A snippet `title` must emit phrasing content and requires `titleText`. The plain
 
 **Consumer guideline**: If your custom `header` snippet renders its own visible heading, pass `ariaLabelledby` pointing to that heading's `id`. This ensures the accessible name matches what sighted users see and prevents a hidden duplicate being announced.
 
+## Rules under the header and over the footer
+
+The rules are decoration and carry no meaning for assistive technology. `divided={false}` removes them in every mode, forced colors included, where the body's start fade is not drawn either. The heading still names the dialog and a body that scrolls stays a tab stop with its focus ring.
+
 ## Keyboard interactions
 
 | Key | Action |
