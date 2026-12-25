@@ -135,7 +135,8 @@
       phone && filter.tags && filter.tags.length > 0
         ? { key: 'tags', value: filter.tags.join(', '), label: 'Tags' }
         : null,
-      phone && activeConditionCount > 0
+      // While the builder is open it shows the conditions themselves.
+      phone && activeConditionCount > 0 && !queryBuilderOpen
         ? { key: 'attributes', value: conditionLabel, label: 'Search attributes' }
         : null,
       filter.type && !lockType ? { key: 'type', value: filter.type, label: 'Type' } : null,

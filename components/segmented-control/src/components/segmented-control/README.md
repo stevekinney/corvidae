@@ -22,6 +22,22 @@ A SegmentedControl is as wide as its options and no wider: it never stretches to
 
 The selected (or pressed) segment is a raised pill with a 1px ring in the control tier (`--cinder-border-control`), so the selection clears 3:1 against the track in both themes; the `segmented-control:selected-indicator:*` contrast pairings hold it there. A horizontal control follows the painted height of a Button of the same size. Under a coarse pointer, each horizontal option's 44px hit area stays inside the scroll box and takes no layout space. The selected tab in a tablist draws its indicator in place of the extended hit area. A stacked control's rows keep a list row's minimum.
 
+## Lines between options
+
+An attached control draws a short line between two unchosen neighbours. `divided={false}` draws none, in any state, size or direction, and leaves the track, the options' size and place, their padding and their touch targets as they are. Forced colors then draws one outline around the group instead of one on each option, and fills the chosen option. A detached control has no line either way: each option is its own outlined button.
+
+```svelte
+<script lang="ts">
+  import { Segment, SegmentedControl } from '@lostgradient/cinder';
+</script>
+
+<SegmentedControl id="view" label="View" value="list" divided={false}>
+  <Segment value="list">List</Segment>
+  <Segment value="map">Map</Segment>
+  <Segment value="week">Week</Segment>
+</SegmentedControl>
+```
+
 ## Compact spacing
 
 An attached horizontal option pads 12px inline at `sm` and `md`, which keeps a label off the separator between options. `spacing="compact"` pads `--cinder-space-2` (8px) instead, so a few short labels fit one row on a phone, such as the six tabs of a run page in a `variant="navigation"` control with `density="toolbar"`. It is an explicit prop and never something the control decides from its width, so a page can predict where its labels sit. Detached, vertical and `lg` options keep their own padding, and the resolved value is carried as `data-cinder-spacing` (`default` or `compact`). Compact only narrows the padding: a control still scrolls sideways when its options do not fit even at 8px.
@@ -93,6 +109,7 @@ A `Segment` takes a `count`, drawn after its label in a muted, tabular figure ("
 | `description` | `string` | no | — | Helper text under the control, wired into the group's `aria-describedby`. |
 | `detached` | `boolean` | no | — | Render segments as detached individual buttons instead of a unified strip. |
 | `disabled` | `boolean` | no | — | Disable the whole control. |
+| `divided` | `boolean` | no | `true` | Draws a short line between two unchosen neighbours of an attached control. Set `false` for no line between options in any state, size or direction; the options keep their size and place, and forced colors draws one outline around the group in place of one on each option. A detached control draws no such line either way. |
 | `error` | `string` | no | — | Validation error under the control, with a warning glyph; sets `aria-invalid="true"` on the group. |
 | `fullWidth` | `boolean` | no | — | Stretch the control to fill available width. |
 | `id` | `string` | yes | — | Unique identifier for the control. |

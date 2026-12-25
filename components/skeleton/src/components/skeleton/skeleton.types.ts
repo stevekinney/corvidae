@@ -94,6 +94,13 @@ export type SkeletonProps = {
    */
   divided?: boolean;
   /**
+   * With `false` and `variant` `'grouped'`, draw no edge around the rows and take the
+   * `--cinder-surface-inset` tint, as a `GroupedList` set to `edged={false}` does. Forced colors
+   * still draws a border. Ignored by other variants.
+   * @default true
+   */
+  edged?: boolean;
+  /**
    * Draw each row as a `GroupedListItem`'s time-led row when `variant` is `'grouped'`: a window bar
    * over a caption bar in the lead column, then the name, trailing (with `trailing`) and subtitle
    * bars, in the real row's own layout. `chevronColumn` keeps a linked row's chevron column;

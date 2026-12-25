@@ -327,7 +327,7 @@ describe('WorkflowList', () => {
       limit: 50,
     });
 
-    const { findAllByText, getByDisplayValue, getByRole } = render(WorkflowListHarness, {
+    const { findAllByText, getByRole } = render(WorkflowListHarness, {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
@@ -338,7 +338,8 @@ describe('WorkflowList', () => {
       status: 'failed',
     });
     // The builder opens on the two conditions, and its toggle counts them.
-    expect(getByDisplayValue('charge-card')).not.toBeNull();
+    expect(getByRole('button', { name: 'Failed at step is charge-card' })).not.toBeNull();
+    expect(getByRole('button', { name: 'Retrying is no' })).not.toBeNull();
     expect(getByRole('button', { name: /Search attributes\s*2/ })).not.toBeNull();
   });
 

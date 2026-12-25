@@ -1,21 +1,22 @@
 <script lang="ts">
   /**
    * One schedule (`/schedules/:schedule`; COR-2018, the heading, its actions and the details card
-   * of `ScheduleDetail`): named by what it does ("Daily summary"), with the Active switch and its
-   * one status word ("Missed runs" with a muted 4, "Paused") beside the name, and the sentence that says what
-   * it runs and when ("Runs Chat with an agent with Assistant every day at 3:00 AM (9:00 AM
-   * UTC)."), then the line that says when it runs next and when it last ran. Under them are its
-   * runs, and beside them the details card: what runs, its input, when, and how it behaves.
+   * of `ScheduleDetail`): named by what it does ("Daily summary"), with the Active switch and, when
+   * the switch does not say it all, one status word ("Missed runs", "Paused") beside the name, and
+   * the sentence that says what it runs and when ("Runs Chat with an agent with Assistant every day
+   * at 3:00 AM (9:00 AM UTC)."). Under the header are its runs, which alone say when it runs next,
+   * what is running now and how earlier runs ended, and beside them the details card: what runs, its
+   * input, when, and how it behaves.
    *
    * The heading's actions are Edit, Run now and a menu that holds Delete schedule. A schedule that
    * is the trigger in a workflow file whose values it fixes is changed in the file, so it offers
-   * Open file and Run now and nothing else, with a chip under the sentence that names the file. Run now is off, with its reason as its description,
-   * while the workflow cannot load or a model agent has no provider; Pause and resume are the
-   * Active switch's alone.
+   * Open file and Run now and nothing else, and its sentence says the file sets it. Run now is off,
+   * with its reason as its description, while the workflow cannot load or a model agent has no
+   * provider; Pause and resume are the Active switch's alone.
    *
-   * While a run of the schedule is going the status reads Running, the summary line leads with
-   * "Running now: started 38 seconds ago" and a link to the run, and Run now says beside it that it
-   * would start a second one; the schedule itself is still Active.
+   * While a run of the schedule is going, Run now is named for what it does to that run: "Start a
+   * second run", "Queue a run" or "Replace the current run". On a schedule that skips an overlapping
+   * run it is off, and reads "A run is going", until that run ends.
    *
    * The page refreshes the moment a `schedule:fired` or `schedule:missed-fire` event arrives. Every
    * write is made against the revision (or file hash) the page read, and one that was refused for
@@ -24,7 +25,6 @@
   import {
     Button,
     ConfirmDialog,
-    Divider,
     Dropdown,
     EmptyState,
     ErrorState,
@@ -51,7 +51,6 @@
   import { agentPath } from '~/src/lib/agent-paths.ts';
   import { getClient } from '~/src/lib/client.ts';
   import { faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
-  import { workflowRelativePath } from '~/src/lib/host-paths.ts';
   import IdentifierText from '~/src/lib/identifier-text.svelte';
   import {
     router,
@@ -72,19 +71,18 @@
   import { useScheduleOverlay } from './overlay-query.svelte.ts';
   import { createScheduleActions } from './schedule-actions.svelte.ts';
   import ScheduleDetailsCard from './schedule-details-card.svelte';
-  import ScheduleFileChip from './schedule-file-chip.svelte';
   import {
+    hasNoNextRun,
     isFileDefined,
-    nextSummary,
-    startedAgo,
     jsonProblemLine,
     problemLocation,
+    runNowLabel,
     runNowOffReason,
     scheduleInput,
     sentenceCadence,
+    waitsForRun,
   } from './schedule-detail-model.ts';
   import ScheduleBlockers from './schedule-blockers.svelte';
-  import ScheduleLastFire from './schedule-last-fire.svelte';
   import ScheduleNotice from './schedule-notice.svelte';
   import ScheduleRuns from './schedule-runs.svelte';
   import { cadenceIdentifiers, scheduleNameIdentifiers } from './schedule-presentation.ts';
@@ -147,8 +145,8 @@
   const overlay = useScheduleOverlay(client, connection);
 
   const schedule = $derived(detailQuery.data ?? null);
-  // The runs the schedule launched, which the Runs list and the last-run words read from the same
-  // cache entry: the newest one that is going says so in the heading and the summary line.
+  // The runs the schedule launched, which the Runs list reads from the same cache entry: while one of
+  // them is going, Run now says what it does to that run.
   const runHistory = createQuery(() => ({
     queryKey: [...scheduleRunHistoryQueryKey(id), principalQueryScope(principal.principal)],
     queryFn: () => fetchScheduleRunHistory(client, id),
@@ -282,18 +280,16 @@
     {@const input = scheduleInput(schedule, overlay.data?.inputs?.get(schedule.id), file)}
     {@const switchWritable = !fileDefined && (allowed.pause || allowed.resume)}
     {@const switchable = switchWritable || kind.kind === 'workflow-file'}
-    {@const runNowReason = runNowOffReason(row)}
-    {@const going = row.statusKey === 'active' ? goingRun : undefined}
+    {@const blockedReason = runNowOffReason(row)}
+    {@const waiting =
+      blockedReason === null && waitsForRun(schedule, kind.kind, runHistory.data?.items ?? [])}
+    {@const runNowHeld = blockedReason !== null || waiting}
     <!-- A schedule that will not start is held, whatever the Bureau last saw: its switch would claim
          it is on, so the status says what it needs, as the list's row does, and the switch is gone. -->
-    {@const held = going === undefined && row.statusKey === 'active' && row.blockers.length > 0}
-    {@const statusWord =
-      going !== undefined ? 'Running' : held ? 'Needs attention' : row.statusWord}
+    {@const held = row.statusKey === 'active' && row.blockers.length > 0}
+    {@const statusWord = held ? 'Needs attention' : row.statusWord}
     {@const workflowPaused = row.status === 'paused' && file?.paused === true}
-    {@const fileDefinition =
-      fileDefined && kind.kind === 'workflow-file'
-        ? `${copy.definedIn} ${workflowRelativePath(kind.file.id)}`
-        : undefined}
+    {@const fileDefinition = fileDefined ? copy.setInFileSwitch : undefined}
     {@const switchDescription =
       fileDefinition === undefined
         ? workflowPaused
@@ -302,12 +298,6 @@
         : workflowPaused
           ? `${fileDefinition} ${copy.pausedWorkflowSwitch(row.workflowLabel)}`
           : fileDefinition}
-    {@const nextParts = nextSummary(
-      schedule,
-      row,
-      now,
-      connection.unreachable || going !== undefined,
-    )}
     {@const writable = !writeGate.disabled && !actions.busy}
     {@const agentNames = fileDefined ? [] : row.agentIds}
     {@const problems = new Map(
@@ -360,19 +350,10 @@
         </span>
       {/if}
       {#if !(switchable && !held && statusWord === 'Active')}
-        {#if switchable && !held}
-          <Divider orientation="vertical" decorative class="ib-schedule__status-divider" />
-        {/if}
         <!-- The switch, labeled Active while it is on, already says Active. Once it is off its label is
              hidden (its name stays), so the one word for the state is Paused here, never "Active" beside
              an off switch. -->
-        <StatusDot
-          word={statusWord}
-          {...going === undefined && row.statusKey === 'missed'
-            ? { qualifier: row.missedCount }
-            : {}}
-          data-status-word={statusWord}
-        />
+        <StatusDot word={statusWord} data-status-word={statusWord} />
       {/if}
     {/snippet}
     {#snippet headerActions()}
@@ -411,25 +392,32 @@
             </Button>
           {/if}
           {#if allowed.runNow}
-            <!-- A reason it is off keeps the button in the tab order, so the reason is read where it is felt. -->
+            <!-- A reason it is off keeps the button in the tab order, so the reason is read where it is felt.
+                 What blocks the schedule is described; a run it waits for is the button's own label, which
+                 a phone shows too. -->
             <Button
               data-changes
               variant="secondary"
               size="sm"
-              disabled={runNowReason === null && !writable}
-              title={writeGate.title}
-              {...runNowReason === null
+              disabled={!runNowHeld && !writable}
+              title={blockedReason ?? writeGate.title}
+              {...runNowHeld ? { 'aria-disabled': 'true' } : {}}
+              {...blockedReason === null
                 ? {}
-                : { 'aria-disabled': 'true', 'aria-describedby': 'ib-schedule-run-now-reason' }}
+                : { 'aria-describedby': 'ib-schedule-run-now-reason' }}
               onclick={() => {
-                if (runNowReason === null) actions.runNow.mutate(target);
+                if (!runNowHeld) actions.runNow.mutate(target);
               }}
             >
-              <Play aria-hidden="true" size={14} />
-              {copy.runNow}
+              {#if waiting}
+                {copy.runNowWhileGoing.wait}
+              {:else}
+                <Play aria-hidden="true" size={14} />
+                {runNowLabel(schedule.overlap, kind.kind, !runNowHeld && goingRun !== undefined)}
+              {/if}
             </Button>
-            {#if runNowReason !== null}
-              <VisuallyHidden id="ib-schedule-run-now-reason">{runNowReason}</VisuallyHidden>
+            {#if blockedReason !== null}
+              <VisuallyHidden id="ib-schedule-run-now-reason">{blockedReason}</VisuallyHidden>
             {/if}
           {/if}
           {#if !fileDefined && kind.kind !== 'unknown'}
@@ -459,41 +447,37 @@
       </div>
     {/snippet}
 
+    {#snippet description()}
+      <span data-testid="schedule-status-line">
+        {copy.sentence.runs}
+        <Link underline="always" href={router.href(workflowPath)}>{row.workflowLabel}</Link>
+        {#if agentNames.length > 0}
+          {copy.sentence.with}
+          {#each agentNames as agent, index (agent)}
+            {#if index > 0}{index === agentNames.length - 1 ? ' and ' : ', '}{/if}<Link
+              underline="always"
+              href={router.href(agentPath(agent))}>{agentLabel(agent, rowQueries.agents)}</Link
+            >
+          {/each}
+        {/if}
+        <IdentifierText
+          text={sentenceCadence(schedule, now)}
+          identifiers={cadenceIdentifiers(schedule)}
+        />{fileDefined ? copy.sentence.setInFile : ''}.
+        {#if hasNoNextRun(schedule, row)}{copy.sentence.noNextRun}{/if}
+      </span>
+    {/snippet}
+
     <PageHeader
       headingLevel={1}
       title={heading}
       titleText={name}
+      {description}
       {status}
       statusPlacement="inline"
       actions={headerActions}
     />
 
-    <p class="ib-schedule__sentence" data-testid="schedule-status-line">
-      {copy.sentence.runs}
-      <Link underline="always" href={router.href(workflowPath)}>{row.workflowLabel}</Link>
-      {#if agentNames.length > 0}
-        {copy.sentence.with}
-        {#each agentNames as agent, index (agent)}
-          {#if index > 0}{index === agentNames.length - 1 ? ' and ' : ', '}{/if}<Link
-            underline="always"
-            href={router.href(agentPath(agent))}>{agentLabel(agent, rowQueries.agents)}</Link
-          >
-        {/each}
-      {/if}
-      <IdentifierText
-        text={sentenceCadence(schedule, now)}
-        identifiers={cadenceIdentifiers(schedule)}
-      />.
-    </p>
-    <!-- A note on Run now is a line of the status, under the sentence, and not among the actions. -->
-    {#if going !== undefined && allowed.runNow}
-      <p class="ib-records__muted ib-schedule__action-note" data-testid="schedule-run-now-second">
-        {copy.runNowSecond}
-      </p>
-    {/if}
-    {#if fileDefined && kind.kind === 'workflow-file'}
-      <ScheduleFileChip id={kind.file.id} />
-    {/if}
     {#if workflowPaused && file !== undefined}
       <p class="ib-schedule__sentence" data-testid="schedule-workflow-paused">
         {copy.workflowPaused.text(row.workflowLabel)}
@@ -515,26 +499,6 @@
     {#if row.allBlockers.length > 0}
       <ScheduleBlockers blockers={row.allBlockers} {problems} id="ib-schedule-blockers" />
     {/if}
-    <p class="ib-schedule__summary ib-fact-line" data-testid="schedule-summary">
-      {#if going !== undefined}
-        <span
-          ><span
-            class="ib-schedule__summary-part"
-            data-tone="info"
-            data-testid="schedule-running-now">{copy.summary.runningNow}</span
-          >{copy.summary.startedAgo(startedAgo(going.createdAt, now))}</span
-        >{' '}<Link underline="always" href={router.href(workflowDetailPath(going.id))}
-          >{copy.openRun}</Link
-        >
-      {/if}
-      {#each nextParts as part (part.text)}
-        {' '}<span class="ib-schedule__summary-part" data-tone={part.tone}>{part.text}</span>
-      {/each}{' '}<ScheduleLastFire
-        scheduleId={schedule.id}
-        lastFireAt={schedule.lastFireAt}
-        summary
-      />
-    </p>
 
     <div class="ib-schedule__layout">
       <section class="ib-schedule__main" aria-labelledby="ib-schedule-runs-heading">
@@ -552,9 +516,9 @@
           busy={actions.busy}
           onSkip={(occurrence) => actions.skip.mutate({ target, occurrence })}
           onUnskip={(occurrence) => actions.unskip.mutate({ target, occurrence })}
-          runOnce={allowed.runNow
+          runOnce={allowed.runNow && !waiting
             ? {
-                reason: runNowReason,
+                reason: blockedReason,
                 disabled: !writable,
                 onRun: () => actions.runNow.mutate(target),
               }
@@ -567,6 +531,7 @@
         {input}
         agents={rowQueries.agents}
         editPath={allowed.edit ? scheduleEditPath(schedule.id) : undefined}
+        setInFile={kind.kind === 'workflow-file'}
         {now}
       />
     </div>

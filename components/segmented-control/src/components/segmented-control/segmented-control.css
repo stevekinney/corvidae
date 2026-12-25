@@ -392,6 +392,13 @@
     opacity: 0;
   }
 
+  /* divided={false}: no line between options. One attribute more than the rules that draw it, so it
+     also wins over a host that sets the separator hook back. */
+  .cinder-segmented-control[data-cinder-divided='false']:not([data-cinder-detached])
+    .cinder-segmented-control-option:not(:first-child)::before {
+    content: none;
+  }
+
   /* Several options can be pressed at once, and a pressed one hides the separators beside it, so two
      pressed neighbours would sit edge to edge and fuse into one outlined block. A 2px gap keeps
      each pressed option a pill of its own. */
@@ -775,6 +782,29 @@
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: 1px;
       box-shadow: none;
+    }
+  }
+
+  /* divided={false} under forced colors: two neighbours' outlines read as a line between them, so
+     the group takes one outline and an unchosen option none. A focus ring keeps its own. */
+  @media (forced-colors: active) {
+    .cinder-segmented-control[data-cinder-divided='false']:not([data-cinder-detached]):not(
+        [data-cinder-variant='tablist']
+      ) {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+    }
+
+    .cinder-segmented-control[data-cinder-divided='false']:not([data-cinder-detached]):not(
+        [data-cinder-variant='tablist']
+      )
+      .cinder-segmented-control-option:not(
+        [data-cinder-selected],
+        [data-cinder-pressed],
+        [data-cinder-current],
+        :focus-visible
+      ) {
+      outline: none;
     }
   }
 

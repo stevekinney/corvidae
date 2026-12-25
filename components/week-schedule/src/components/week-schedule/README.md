@@ -21,7 +21,7 @@ One row per day: the day, the window it runs and what happens in it. A day with 
 
 <!-- generated:a11y-record:required -->
 
-`WeekSchedule` displays a recurring week as one row per day: a 56px day column, a time range and a description. Today's row carries a tonal fill and a stronger day name and is announced as the current date. A live window carries an inverted "On now" pill, with no accent colour. A time range never breaks across lines, and a window that ends after midnight says "next day" after its end time.
+`WeekSchedule` displays a recurring week as one row per day: a 56px day column, a time range and a description. Today's row carries a tonal fill and a stronger day name and is announced as the current date. A live window carries an inverted "On now" pill directly after its time range, with no accent colour; where the two do not fit on one line, the pill drops under the range. A time range never breaks across lines, and a window that ends after midnight says "next day" after its end time.
 
 It only displays a schedule. To edit one, use `ScheduleBuilder`.
 

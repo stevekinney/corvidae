@@ -2,13 +2,22 @@
 
 ## 0.43.0
 
+- A link in the `facts` of a hero `PageHeader`, such as a `KeyFacts` value with an `href`, is white on the accent and night bands, where it was too faint to read.
+- `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.
+- `WeekSchedule` puts the "On now" pill directly after its window's time range, not in front of the description, so a live row's description starts and wraps where the others do. The pill drops under the range where the two do not fit. Each range and its pill now sit in a new `cinder-week-schedule__when` element.
+- `Skeleton variant="grouped"` accepts `edged`: with `edged={false}` the placeholder draws no edge and takes the `--cinder-surface-inset` tint, as a `GroupedList` with `edged={false}` does.
 - `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
 - The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
 - An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
 - `ShareCard` puts copy and share beside the value as icon buttons. A copy that fails still says "Copy failed". A page's own `actions` keep their labels.
 - `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
 - `VideoPlayer` keeps its buttons on one row on a 390px phone, where the full-screen button dropped to a line of its own.
-- `InvocationRuleBuilder`'s selects are as tall on a touch screen as the text fields and buttons beside them.
+- `InvocationRuleBuilder` is redrawn: each rule reads as a sentence, and pressing a condition or an action opens a small editor, or a sheet on a phone. The `label` is now shown as a heading. Rules can be dragged, a rule that holds anything asks before it is removed, and a yes-or-no value is chosen with Yes and No. The fixed operators read "is", "is more than", "is less than", "is at least" and "is at most". The props, the data and the change descriptors are the same.
+- Breaking: `InvocationRuleBuilder` drops the class names of its old rows, such as `cinder-invocation-rule-builder__condition`, `__icon-btn` and `__add-btn`, and the `data-irb-add-condition`, `data-irb-condition-remove` and matching action attributes.
+- `Popover` accepts `closeButtonVisible`. With `closeButtonVisible={false}` its phone sheet draws no X, for content that ends in its own Done button.
+- `SortableList` accepts `handlePlacement`. With `handlePlacement="content"` a row places its own drag handle through the `handleButton` snippet in its context.
+- A `Combobox` whose value is longer than its field ends it with an ellipsis.
+- The grabber on a `Dropdown` phone sheet is one even bar. Its ends were drawn darker than its middle.
 - A `Callout` with `actionLayout="beside"` keeps a one-word button whole on a phone, and its message wraps instead, with each line starting under the first. The button's word broke into pieces.
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
 - `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.

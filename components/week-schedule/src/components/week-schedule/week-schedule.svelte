@@ -30,9 +30,20 @@
   >
 {/snippet}
 
+<!-- The range and, beside it, the pill: read in that order, and the range alone never breaks. -->
+{#snippet when(window: Partial<WeekScheduleWindow>, closed: boolean)}
+  <span class="cinder-week-schedule__when">
+    {#if closed}
+      <span class="cinder-week-schedule__times cinder-week-schedule__closed">{closedLabel}</span>
+    {:else}
+      {@render times(window)}
+    {/if}
+    {#if window.live}<span class="cinder-week-schedule__live">{liveLabel}</span>{/if}
+  </span>
+{/snippet}
+
 {#snippet description(window: Partial<WeekScheduleWindow>)}
   <span class="cinder-week-schedule__description">
-    {#if window.live}<span class="cinder-week-schedule__live">{liveLabel}</span>{/if}
     {#if window.description}{window.description}{/if}
   </span>
 {/snippet}
@@ -46,17 +57,17 @@
     >
       <span class="cinder-week-schedule__day">{entry.day}</span>
       {#if entry.closed}
-        <span class="cinder-week-schedule__times cinder-week-schedule__closed">{closedLabel}</span>
+        {@render when(entry, true)}
         {@render description(entry)}
       {:else if entry.windows?.length}
         {#each entry.windows as window, position (position)}
           <span class="cinder-week-schedule__window">
-            {@render times(window)}
+            {@render when(window, false)}
             {@render description(window)}
           </span>
         {/each}
       {:else}
-        {@render times(entry)}
+        {@render when(entry, false)}
         {@render description(entry)}
       {/if}
     </li>

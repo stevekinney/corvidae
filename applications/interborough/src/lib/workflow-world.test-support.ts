@@ -104,6 +104,8 @@ export type ScheduleFixture = {
   nextFireAt: number | null;
   /** The fires a person asked to skip, set by the Bureau's skip and unskip, soonest first. */
   skippedOccurrences?: number[];
+  /** The run the schedule waits for, unless its overlap policy is `allow`. */
+  currentWorkflowId?: string;
   queuedRuns: unknown[];
 };
 

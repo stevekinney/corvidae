@@ -45,6 +45,7 @@
     label,
     ariaLabelledby,
     titleVisible = true,
+    closeButtonVisible = true,
     triggerRef = null,
     trigger,
     children,
@@ -624,6 +625,7 @@
     {...ariaLabelledby === undefined ? {} : { ariaLabelledby }}
     triggerRef={resolvedAnchorElement}
     dragHandleVisible
+    {closeButtonVisible}
     class="cinder-popover__sheet"
     onExitComplete={() => onExitComplete?.()}
   >
@@ -672,7 +674,7 @@
     style={sheetForm === 'docked' ? undefined : resolvedPositionStyle}
     tabindex="-1"
   >
-    {#if sheetForm === 'docked' && role !== 'listbox'}
+    {#if sheetForm === 'docked' && role !== 'listbox' && closeButtonVisible}
       <!-- A docked sheet has left its trigger and has no scrim to press, so it draws its own way out.
            A listbox surface may hold only options, so it keeps Escape and the outside press. -->
       <button
