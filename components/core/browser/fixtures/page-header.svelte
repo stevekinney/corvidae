@@ -61,6 +61,8 @@
             {#each days as day, index (day)}
               <Segment href={`#${tone}-${day}`} current={index === 0}>{day}</Segment>
             {/each}
+            <!-- At the inline end, where the accent band's dot pattern is strongest. -->
+            <Segment href={`#${tone}-later`} disabled>Later</Segment>
           </SegmentedControl>
           <SegmentedControl
             id={`segmented-${tone}-radio`}
@@ -101,6 +103,7 @@
           >
             <Segment value="food">Food</Segment>
             <Segment value="drink">Drink</Segment>
+            <Segment value="bar" disabled>Bar</Segment>
           </SegmentedControl>
           <SegmentedControl
             id={`segmented-${tone}-off`}

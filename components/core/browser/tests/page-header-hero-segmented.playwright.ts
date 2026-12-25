@@ -122,7 +122,7 @@ for (const width of WIDTHS) {
         contentType: 'application/json',
       });
       console.log(`contrast ${tone} ${width} ${JSON.stringify(readings)}`);
-      expect(Object.keys(readings)).toHaveLength(18);
+      expect(Object.keys(readings)).toHaveLength(20);
       expect(Object.entries(readings).filter(([, ratio]) => ratio < TEXT_CONTRAST)).toStrictEqual(
         [],
       );
@@ -190,33 +190,34 @@ for (const tone of TONES) {
     }
   });
 
-  test(`hover, press and focus read on the ${tone} hero`, async ({ page }) => {
+  for (const width of WIDTHS) {
+    test(`hover and press read on the ${tone} hero at ${width}px`, async ({ page }) => {
+      await open(page, width);
+      const days = page.getByTestId(`segmented-${tone}`).locator(`#segmented-${tone}-days`);
+      // The last day that can be pressed, at the inline end, and the chosen pill.
+      for (const option of [days.getByRole('link', { name: 'Sun' }), days.locator(CHOSEN)]) {
+        await option.scrollIntoViewIfNeeded();
+        const resting = await paint(option);
+        await option.hover();
+        const hovered = await paint(option);
+        expect(hovered.background).not.toBe(resting.background);
+        expect(await labelContrast(page, option)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+        await option.hover();
+        await page.mouse.down();
+        await expect(option).not.toHaveCSS('background-image', 'none');
+        expect(await labelContrast(page, option)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+        // Released away from the option, so nothing is chosen.
+        await page.mouse.move(0, 0);
+        await page.mouse.up();
+      }
+    });
+  }
+
+  test(`the focus ring reads on the ${tone} hero`, async ({ page }) => {
     await open(page, 1280);
-    const section = page.getByTestId(`segmented-${tone}`);
-    const days = section.locator(`#segmented-${tone}-days`);
+    const days = page.getByTestId(`segmented-${tone}`).locator(`#segmented-${tone}-days`);
     const idle = days.getByRole('link', { name: 'Sun' });
-    const resting = await paint(idle);
-
-    await idle.hover();
-    const hovered = await paint(idle);
-    expect(hovered.background).not.toBe(resting.background);
-    expect(await labelContrast(page, idle)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
-
-    await idle.hover();
-    await page.mouse.down();
-    await expect(idle).not.toHaveCSS('background-image', 'none');
-    expect(await labelContrast(page, idle)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
-    await page.mouse.move(0, 0);
-    await page.mouse.up();
-
     const chosen = days.locator(CHOSEN);
-    await chosen.hover();
-    expect(await labelContrast(page, chosen)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
-    await page.mouse.down();
-    await expect(chosen).not.toHaveCSS('background-image', 'none');
-    expect(await labelContrast(page, chosen)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
-    await page.mouse.move(0, 0);
-    await page.mouse.up();
 
     // The white ring, on the chosen pill and on an idle option.
     await page.keyboard.press('Tab');

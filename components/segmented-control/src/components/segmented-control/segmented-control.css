@@ -909,6 +909,7 @@
   .cinder-segmented-control .cinder-segmented-control-option[aria-disabled='true'],
   .cinder-segmented-control[aria-disabled='true'] .cinder-segmented-control-option {
     color: var(--_cinder-segmented-control-disabled-label, var(--cinder-text-disabled));
+    font-weight: var(--_cinder-segmented-control-disabled-weight, var(--cinder-font-medium));
   }
 
   /* No more specific than the rules above, so the forced-colors rules still outrank it. */

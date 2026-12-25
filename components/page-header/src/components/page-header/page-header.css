@@ -877,6 +877,8 @@
         var(--_cinder-hero-ring);
     /* cinder-allow-raw-color: structural-pattern — the indigo label on a white fill */
     --_cinder-hero-on-white: oklch(42% 0.2 272);
+    /* cinder-allow-raw-color: structural-pattern — a dimmed label, 4.5:1 on either band and track */
+    --_cinder-hero-disabled-label: oklch(100% 0 0 / 0.88);
   }
 
   :is(.cinder-page-header[data-cinder-tone='accent'], .cinder-page-header[data-cinder-tone='night'])
@@ -1009,18 +1011,18 @@
       )
       .cinder-segmented-control:not([data-cinder-variant='tablist']) {
       /* cinder-allow-raw-color: structural-pattern — the translucent segmented-control track */
-      --_cinder-segmented-control-track: oklch(100% 0 0 / 0.14);
+      --_cinder-segmented-control-track: oklch(100% 0 0 / 0.1);
       --_cinder-segmented-control-track-shadow: none;
       --_cinder-segmented-control-separator: none;
       --_cinder-segmented-control-option-edge: transparent;
       /* cinder-allow-raw-color: structural-pattern — a white label on the track */
-      --_cinder-segmented-control-label: oklch(100% 0 0 / 0.92);
+      --_cinder-segmented-control-label: oklch(100% 0 0);
       /* cinder-allow-raw-color: structural-pattern — the label under the pointer */
       --_cinder-segmented-control-label-hover: oklch(100% 0 0);
       /* cinder-allow-raw-color: structural-pattern — the hover fill on the track */
-      --_cinder-segmented-control-hover: oklch(100% 0 0 / 0.1);
-      /* cinder-allow-raw-color: structural-pattern — the press wash over the hover fill */
-      --_cinder-hero-press: oklch(100% 0 0 / 0.06);
+      --_cinder-segmented-control-hover: oklch(100% 0 0 / 0.08);
+      /* Darkens, so a pressed label never loses contrast. */
+      --_cinder-hero-press: color-mix(in oklch, var(--_cinder-hero-on-white), transparent 70%);
       --_cinder-segmented-control-press: linear-gradient(
         var(--_cinder-hero-press),
         var(--_cinder-hero-press)
@@ -1037,8 +1039,9 @@
         var(--_cinder-hero-pill-press),
         var(--_cinder-hero-pill-press)
       );
-      /* cinder-allow-raw-color: structural-pattern — a dimmed label, still 4.5:1 on the track */
-      --_cinder-segmented-control-disabled-label: oklch(100% 0 0 / 0.72);
+      --_cinder-segmented-control-disabled-label: var(--_cinder-hero-disabled-label);
+      /* The dimming is slight, to stay readable, so the weight marks it too. */
+      --_cinder-segmented-control-disabled-weight: var(--cinder-font-normal);
       /* cinder-allow-raw-color: structural-pattern — the chosen option's pill, dimmed */
       --_cinder-segmented-control-disabled-pill: oklch(100% 0 0 / 0.7);
       --_cinder-segmented-control-disabled-pill-label: var(--_cinder-hero-on-white);
@@ -1054,6 +1057,8 @@
       /* cinder-allow-raw-color: structural-pattern — the chosen tab's white label */
       --_cinder-segmented-control-tab-label: oklch(100% 0 0);
       --_cinder-segmented-control-tab-indicator: var(--_cinder-hero-ring);
+      --_cinder-segmented-control-disabled-label: var(--_cinder-hero-disabled-label);
+      --_cinder-segmented-control-disabled-weight: var(--cinder-font-normal);
     }
   }
 }
