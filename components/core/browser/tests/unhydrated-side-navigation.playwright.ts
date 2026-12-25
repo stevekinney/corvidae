@@ -372,7 +372,9 @@ test.describe('the sidebar through hydration', () => {
 async function midway(sidebar: Locator, control: string) {
   return sidebar.evaluate(async (element, selector) => {
     document.querySelector<HTMLElement>(selector)!.click();
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    // A microtask, not a frame: the component has applied the press, and a late first frame on a
+    // busy machine cannot have finished the slide already. Reading the animations starts them.
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
     const animations = element.getAnimations({ subtree: true });
     for (const animation of animations) {
       animation.pause();
@@ -457,6 +459,7 @@ test.describe('the drawer while it moves', () => {
     await sidebar.locator('.cinder-sidebar__close').click();
     await expect(sidebar).toBeHidden();
     await expect(sidebar).not.toHaveAttribute('data-cinder-closing');
+    await expect(sidebar).toHaveAttribute('data-closed-at', /\d/u);
     expect(Number(await sidebar.getAttribute('data-closed-at'))).toBeLessThan(1);
     // The page takes a press again.
     await opener.click();
