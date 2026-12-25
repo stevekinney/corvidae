@@ -1,9 +1,9 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
-  /* One shape for every state: hover, focus and selected all paint this whole box with the same
-   * four corners, the small radius Cinder's other selectable rows (side navigation, menu items)
-   * use. A list that holds rows insets them from its edges (ListDetail does), so a rounded corner
-   * never meets a pane edge or a heading's rule. */
+  /* One box for every state: hover, focus and selected all paint this whole box with the small
+   * radius Cinder's other selectable rows (side navigation, menu items) use. Selected squares the
+   * two corners its bar touches (below). A list that holds rows insets them from its edges
+   * (ListDetail does), so a corner never meets a pane edge or a heading's rule. */
   .cinder-selectable-row {
     display: grid;
     min-inline-size: 0;
