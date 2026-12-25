@@ -163,6 +163,24 @@ describe('opening a theme made with an older Cinder', () => {
     expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { small: px(2) } });
   });
 
+  // Cinder's button radius points at `radius.full`, so `full` alone would be a loop.
+  test('a change that only works beside another one is kept with it', async () => {
+    const alias = (path: string) => ({ $type: 'dimension', $value: `{${path}}` });
+    const full = alias('button.radius.xs');
+    const button = { radius: { xs: px(5) } };
+    const { controller } = await reopen((old) => ({
+      ...old,
+      overrides: {
+        ...old.overrides,
+        shared: { radius: { full, small: alias('radius.retired') }, button },
+      },
+    }));
+    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['radius.small'] });
+    await controller.dropUnfitChanges();
+    expect(controller.baseNotice?.kind).toBe('updated');
+    expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { full }, button });
+  });
+
   test('a removal asked for in one theme never reaches the theme opened next', async () => {
     const solid = { $type: 'color', $value: '{accent.text}' };
     const withSolid = (node: JsonObject) => (old: ThemeEnvelope) => ({

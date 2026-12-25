@@ -80,7 +80,8 @@ export function withoutChanges(state: EditableState, paths: readonly string[]): 
 /**
  * The changes the runtime refuses. Its diagnostics name a reference, a document or the whole
  * input as often as the change at fault, so each change is judged by whether the theme still
- * evaluates with it, a half at a time.
+ * evaluates with it, a half at a time. The search sets changes aside, which can fail one that only
+ * works beside another, so every change it refuses is then tried again with the good ones back.
  */
 async function refusedChanges(
   envelope: ThemeEnvelope,
@@ -102,6 +103,16 @@ async function refusedChanges(
   };
   const changes = [...overriddenPaths(envelope)];
   if (changes.length > 0) await judge(changes, []);
+  // One restored change can be what another was waiting for, so go round until none comes back.
+  for (let before = -1; before !== refused.length;) {
+    before = refused.length;
+    for (const path of refused.slice()) {
+      const others = refused.filter((other) => other !== path);
+      if (await evaluates({ ...envelope, ...withoutChanges(envelope, others) })) {
+        refused.splice(refused.indexOf(path), 1);
+      }
+    }
+  }
   return refused;
 }
 
