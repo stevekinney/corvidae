@@ -1,9 +1,9 @@
 {
   "issue": "COR-3258",
   "branch": "steve/cor-3258-weft-worker-adapter",
-  "checkedAt": "4b0d2ecd395a060acf411ec1698275025aac0665",
+  "checkedAt": "4e54d44eb3c7de48067585f10ffc8fa34bf5e96a",
   "briefVersion": "bec41adad9d5",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "AC4 table test; the over-8-KiB case rewrites the wire on WebSocket, because Weft records no header over 4096 bytes"
+      "evidence": "malformed claim table; a claim of 4,096 bytes runs and one of 4,097 is refused, both transports"
     },
     {
       "id": "AC5",
@@ -53,17 +53,17 @@
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "AC10 tests"
+      "evidence": "AC10 tests; 'a model call that is stopped'; the AC13 cancel rows assert the cancelled disposition"
     },
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "AC11, both transports"
+      "evidence": "AC11 tests; 'a drain with a result still to send', both transports"
     },
     {
       "id": "AC12",
-      "status": "needs-decision",
-      "evidence": "Every other row is tested on both transports; the refused-registration row's rejection record exists only for a refused register message, not for an auth refusal"
+      "status": "met-on-branch",
+      "evidence": "AC12 rows on both transports; 'a retry that lists every exported failure'"
     },
     {
       "id": "AC13",
@@ -73,7 +73,7 @@
     {
       "id": "AC14",
       "status": "met-on-branch",
-      "evidence": "AC14 canary test"
+      "evidence": "AC14 canary test, both transports"
     },
     {
       "id": "AC15",
