@@ -243,7 +243,7 @@
         <div>
           <div class="cinder-gantt-chart__ticks" aria-hidden="true">
             {#each model.ticks as tick, index (tick.value)}
-              {@const last = model.ticks.length - 1}
+              {const last = $derived(model.ticks.length - 1)}
               <!-- The label is isolated so a right-to-left page does not write "2 min" as
                    "min 2". -->
               <span

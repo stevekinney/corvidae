@@ -52,6 +52,8 @@ export type PagePayload = {
   url: string;
   basePath: string;
   stylesheets: string[];
+  /** Parallel to the route's `errors`, so the server and the browser can restyle for a failure. */
+  errorStylesheets?: Array<string[] | null> | undefined;
   routeId: string | null;
   params: Record<string, RouteParameterValue>;
   status: number;

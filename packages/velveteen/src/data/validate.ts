@@ -15,6 +15,11 @@ export function assertPayload(value: unknown): asserts value is PagePayload {
     typeof value.url !== "string" ||
     typeof value.basePath !== "string" ||
     !strings(value.stylesheets) ||
+    !(
+      value.errorStylesheets === undefined ||
+      (Array.isArray(value.errorStylesheets) &&
+        value.errorStylesheets.every((urls) => urls === null || strings(urls)))
+    ) ||
     !(value.routeId === null || typeof value.routeId === "string") ||
     (value.form !== undefined && value.form !== null && !record(value.form)) ||
     !record(value.params) ||
