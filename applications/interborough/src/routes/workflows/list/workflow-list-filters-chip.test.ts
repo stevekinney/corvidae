@@ -3,7 +3,7 @@
  * overview's Failed in 24h), so the bar must name it and let the person drop it.
  */
 import { fireEvent, render } from '@testing-library/svelte';
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { WorkflowListQuery } from '~/src/lib/filters.ts';
 import WorkflowListFilters from './workflow-list-filters.svelte';
@@ -44,5 +44,43 @@ describe('the workflow list filters, with an updated window', () => {
 
     const { container } = mountWith({ updatedAt: { gte: 1, lte: 2 } });
     expect(container.textContent).toContain('Custom range');
+  });
+});
+
+describe('the workflow list filters on a phone', () => {
+  const original = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  test('count the attribute search on Filter while its builder is open, and draw no second copy', () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(width < 640px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const mountOpen = (queryBuilderOpen: boolean) =>
+      render(WorkflowListFilters, {
+        props: {
+          filter: { failedStep: 'charge-card', retrying: true },
+          onFilterChange: () => {},
+          queryBuilderOpen,
+          onQueryBuilderOpenChange: () => {},
+          activeConditionCount: 2,
+        },
+      });
+    const chip = /remove filter: search attributes/i;
+
+    const open = mountOpen(true);
+    expect(open.getByRole('button', { name: 'Filter, 1 applied' })).toBeDefined();
+    expect(open.queryByRole('button', { name: chip })).toBeNull();
+    open.unmount();
+
+    const closed = mountOpen(false);
+    expect(closed.getByRole('button', { name: 'Filter, 1 applied' })).toBeDefined();
+    expect(closed.getByRole('button', { name: chip })).toBeDefined();
   });
 });

@@ -182,12 +182,6 @@
 
   let bareComponentModule = $state(untrack(() => bareComponentModuleProp));
 
-  // Height of the sticky top bar, in pixels — used for scroll-spy activation
-  // and smooth-scroll offset so anchored sections clear the bar.
-  // The sticky top bar was removed; its height stays as a named zero so the
-  // scroll-spy and smooth-scroll offsets keep reading as deliberate.
-  const TOP_BAR_HEIGHT = 0;
-
   function readExamples(): CinderExampleDescriptor[] {
     if (typeof window === 'undefined') return [];
     const raw = (window as CinderWindow)['__CINDER_EXAMPLES__'];
@@ -847,6 +841,9 @@
   });
 
   let activeSection = $state('overview');
+  // The section a pressed tab names, until the reader scrolls. A short section near the end of the
+  // page cannot reach the top of the screen, so where the page stops does not say which was asked for.
+  let chosenSection: string | null = null;
 
   function prefersReducedMotion(): boolean {
     return (
@@ -859,6 +856,8 @@
       event.preventDefault();
       const element = document.getElementById(id);
       if (element === null) return;
+      chosenSection = id;
+      activeSection = id;
       // The section's `scroll-margin-block-start` keeps it clear of the sticky index.
       // `behavior: 'smooth'` is JS-driven, so the CSS reduced-motion rule does
       // not gate it — honor the preference explicitly with an instant jump.
@@ -880,6 +879,10 @@
     const compute = (): void => {
       ticking = false;
       rafHandle = undefined;
+      if (chosenSection !== null && ids.includes(chosenSection)) {
+        activeSection = chosenSection;
+        return;
+      }
       const offsets: SectionOffset[] = [];
       for (const id of ids) {
         const element = document.getElementById(id);
@@ -891,7 +894,6 @@
         window.scrollY,
         window.innerHeight,
         document.body.scrollHeight,
-        TOP_BAR_HEIGHT + 96,
       );
       if (next !== null) activeSection = next;
     };
@@ -902,10 +904,18 @@
       rafHandle = requestAnimationFrame(compute);
     };
 
+    // The reader takes over from the tab they pressed by any of the ways a page is scrolled.
+    const release = (): void => {
+      chosenSection = null;
+    };
+    const releases = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+
     compute();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    for (const type of releases) window.addEventListener(type, release, { passive: true });
     return () => {
+      for (const type of releases) window.removeEventListener(type, release);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       // Cancel any frame still queued so a stale `compute` from this (now
@@ -2289,10 +2299,25 @@
   }
 
   @media (forced-colors: active) {
+    /* Forced colors drop the tint and the dot, so the page you are on takes the system's
+       selection colors. */
+    .dx-nav__link[aria-current='page'],
+    .dx-nav__action[aria-current='page'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .dx-nav__link[aria-current='page']::after {
+      background: HighlightText;
+    }
     .dx-nav__link:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
       box-shadow: none;
+    }
+    .dx-nav__link[aria-current='page']:focus-visible,
+    .dx-nav__action[aria-current='page']:focus-visible {
+      outline-color: HighlightText;
     }
   }
 
@@ -2841,6 +2866,13 @@
     box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
   @media (forced-colors: active) {
+    /* Forced colors paint a transparent border, which underlined every tab. */
+    .dx-toc__link {
+      border-block-end-color: Canvas;
+    }
+    .dx-toc__link[data-active] {
+      border-block-end-color: Highlight;
+    }
     .dx-toc__link:focus-visible {
       outline: var(--cinder-ring-width) solid LinkText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
@@ -3073,6 +3105,8 @@
 
   /* ===== Preview stage ===== */
   .dx-stage {
+    /* What stands on the stage, and "Show code" under it, share this inset. */
+    --dx-stage-inset: clamp(1rem, 2.5vw, 1.75rem);
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface);
@@ -3107,12 +3141,14 @@
     font-weight: var(--cinder-font-semibold);
   }
   .dx-stage__canvas {
-    padding: clamp(1rem, 2.5vw, 1.75rem);
+    padding: var(--dx-stage-inset);
   }
   /* "Show code" is the stage card's footer, not a second card inside it: the
      stage already draws the border, radius and shadow, so the Accordion keeps
      only a divider above it. */
   .dx-stage :global(.cinder-accordion.dx-stage__source) {
+    --cinder-accordion-item-trigger-padding-inline: var(--dx-stage-inset);
+    --cinder-accordion-item-panel-inner-padding-inline: var(--dx-stage-inset);
     border: 0;
     border-block-start: 1px solid var(--cinder-border-muted);
     border-radius: 0;
@@ -3120,7 +3156,7 @@
   .dx-stage__note {
     margin: 0;
     /* The canvas's own inset, so the caption starts where the component above it does. */
-    padding: var(--cinder-space-2) clamp(1rem, 2.5vw, 1.75rem);
+    padding: var(--cinder-space-2) var(--dx-stage-inset);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
   }
@@ -3165,7 +3201,7 @@
   }
   .example-preview:global([data-example-preview-inline]) {
     /* Centered in what is on screen, so a stage wider than the card doesn't cut it off. */
-    max-inline-size: calc(var(--dx-stage-room, 100%) - 2 * clamp(1rem, 2.5vw, 1.75rem));
+    max-inline-size: calc(var(--dx-stage-room, 100%) - 2 * var(--dx-stage-inset));
     display: flex;
     flex-wrap: wrap;
     align-items: center;

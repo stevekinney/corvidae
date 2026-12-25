@@ -224,7 +224,7 @@ test('share-card: the copy button is level with the value and beside it', async 
   expect(button.y).toBeCloseTo(value.y, 0);
 });
 
-test('invocation-rule-builder: under touch every control in a line and in its editor is one height', async ({
+test('invocation-rule-builder: under touch a line is compact and still takes a 44px press, and its editor is one height', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -247,7 +247,21 @@ test('invocation-rule-builder: under touch every control in a line and in its ed
           controls,
         );
     const line = await heightsIn('[data-irb-clause="action"]', 'button');
-    expect(line).toEqual([44, 44]);
+    expect(line).toEqual([32, 32]);
+
+    // What a press just inside 44px reaches, measured from each part's middle.
+    const reached = await page.locator('[data-irb-part]').evaluateAll((parts) =>
+      parts.map((part) => {
+        part.scrollIntoView({ block: 'center' });
+        const box = part.getBoundingClientRect();
+        const middle = box.top + box.height / 2;
+        return [middle - 21, middle + 21].every(
+          (y) => document.elementFromPoint(box.left + box.width / 2, y)?.closest('button') === part,
+        );
+      }),
+    );
+    expect(reached.length).toBeGreaterThan(1);
+    expect(reached).not.toContain(false);
 
     await page.locator('[data-irb-part]').first().click();
     await expect(page.getByRole('dialog')).toBeVisible();

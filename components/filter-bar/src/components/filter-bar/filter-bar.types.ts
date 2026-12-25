@@ -146,6 +146,13 @@ export type AppliedFilter = {
    * an option's own value might contain. When present it wins over `value`.
    */
   values?: readonly string[];
+  /**
+   * Whether the narrow bar draws this filter as a chip under its controls. Set it to `false` while
+   * the page shows the filter itself, such as in an open query builder. The Filter button still
+   * counts it and the menu still holds it.
+   * @default true
+   */
+  chipVisible?: boolean;
 };
 
 /** One status segment in the bar's leading control, such as "Waiting on you 2". */

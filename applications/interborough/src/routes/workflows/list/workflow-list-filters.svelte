@@ -35,6 +35,7 @@
   import type { WorkflowListQuery } from '~/src/lib/filters.ts';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { workflowStatusBadge, WORKFLOW_STATUS_ORDER } from './workflow-status-badge.ts';
+  import WorkflowStatusIcon from './workflow-status-icon.svelte';
   import {
     CREATED_DATE_PRESET_LABEL,
     createdDatePresetToTimeRange,
@@ -59,10 +60,10 @@
     /** The address names the type, so the list offers no filter for it. */
     lockType?: boolean;
     /**
-     * Controls that sit at the inline end of the filter row, such as the live toggle. In the phone's
-     * Filter sheet the row names the control, so it is drawn with its own label hidden.
+     * The live switch, for the phone's Filter sheet. The sheet's row names it, so it is drawn with
+     * its own label hidden. On a wide screen the list's header holds it.
      */
-    actions?: Snippet<[{ labelVisible: boolean }]>;
+    liveSwitch?: Snippet;
     /** Whether live updates are on, which the phone's Live updates row says as On or Off. */
     liveUpdatesOn?: boolean;
   }
@@ -74,7 +75,7 @@
     onQueryBuilderOpenChange,
     activeConditionCount,
     lockType = false,
-    actions,
+    liveSwitch,
     liveUpdatesOn = false,
   }: WorkflowListFiltersProps = $props();
 
@@ -135,9 +136,14 @@
       phone && filter.tags && filter.tags.length > 0
         ? { key: 'tags', value: filter.tags.join(', '), label: 'Tags' }
         : null,
-      // While the builder is open it shows the conditions themselves.
-      phone && activeConditionCount > 0 && !queryBuilderOpen
-        ? { key: 'attributes', value: conditionLabel, label: 'Search attributes' }
+      // While the builder is open it shows the conditions themselves, so Filter only counts them.
+      phone && activeConditionCount > 0
+        ? {
+            key: 'attributes',
+            value: conditionLabel,
+            label: 'Search attributes',
+            chipVisible: !queryBuilderOpen,
+          }
         : null,
       filter.type && !lockType ? { key: 'type', value: filter.type, label: 'Type' } : null,
       createdPreset !== 'all' ? { key: 'created', value: createdPreset, label: 'Created' } : null,
@@ -232,7 +238,7 @@
             label: 'Search attributes',
             control: attributesControl,
           },
-          ...(actions === undefined
+          ...(liveSwitch === undefined
             ? []
             : [
                 {
@@ -258,7 +264,11 @@
             density="toolbar"
             {pressed}
             onPressedChange={() => toggleStatus(status)}
+            {...pressed ? {} : { leadingIcon: statusIcon }}
           />
+          <!-- Only while it is not pressed: the check a pressed chip draws takes the icon's place,
+               so choosing a status never moves the ones after it. -->
+          {#snippet statusIcon()}<WorkflowStatusIcon icon={badge.icon} />{/snippet}
         {/each}
       </div>
     {/if}
@@ -297,7 +307,6 @@
                 >{activeConditionCount}</span
               >{/if}
           </button>
-          {@render actions?.({ labelVisible: true })}
         </div>
       </div>
     {/if}
@@ -318,7 +327,7 @@
 
 {#snippet liveControl()}
   <!-- hidden-label-allowed: the Filter sheet's Live updates row names this switch above it -->
-  <div class="weft-workflow-filters__actions">{@render actions?.({ labelVisible: false })}</div>
+  <div class="weft-workflow-filters__actions">{@render liveSwitch?.()}</div>
 {/snippet}
 
 {#snippet typeControl({ onValueChange }: { value: string; onValueChange: (value: string) => void })}

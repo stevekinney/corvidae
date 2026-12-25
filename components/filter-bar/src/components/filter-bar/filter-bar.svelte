@@ -339,6 +339,9 @@
     appliedFilters.filter((filter) => menuOnlyFacets.some((facet) => facet.key === filter.key)),
   );
 
+  // The narrow bar's line of chips, without the filters the page already shows.
+  const narrowChips = $derived(appliedFilters.filter((filter) => filter.chipVisible !== false));
+
   const activeSummaries = $derived([
     ...facets.flatMap((facet) => {
       const summary = facetSummary(facet);
@@ -998,9 +1001,9 @@
   <!-- A phone folds every facet into the Filter menu, which would leave an applied filter named
        only by a count. The applied filters stay on screen, each removable, on a line of their own
        under the controls. -->
-  {#if layout === 'narrow' && appliedFilters.length > 0}
+  {#if layout === 'narrow' && narrowChips.length > 0}
     <div class="cinder-filter-bar__applied" role="group" aria-label="Applied filters">
-      {#each appliedFilters as filter (filter.key)}
+      {#each narrowChips as filter (filter.key)}
         {@render appliedChip(filter)}
       {/each}
     </div>

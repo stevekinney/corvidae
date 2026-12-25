@@ -16,6 +16,8 @@
 - Breaking: `InvocationRuleBuilder` drops the class names of its old rows, such as `cinder-invocation-rule-builder__condition`, `__icon-btn` and `__add-btn`, and the `data-irb-add-condition`, `data-irb-condition-remove` and matching action attributes.
 - `Popover` accepts `closeButtonVisible`. With `closeButtonVisible={false}` its phone sheet draws no X, for content that ends in its own Done button.
 - `SortableList` accepts `handlePlacement`. With `handlePlacement="content"` a row places its own drag handle through the `handleButton` snippet in its context.
+- On a touch screen the parts of an `InvocationRuleBuilder` sentence are drawn 32px tall, as the buttons beside them are, and still take a 44px press.
+- An `AppliedFilter` accepts `chipVisible`. With `chipVisible: false` a narrow `FilterBar` draws no chip for a filter the page already shows, and its Filter button still counts it.
 - A `Combobox` whose value is longer than its field ends it with an ellipsis.
 - The grabber on a `Dropdown` phone sheet is one even bar. Its ends were drawn darker than its middle.
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.

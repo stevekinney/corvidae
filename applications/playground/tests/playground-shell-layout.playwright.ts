@@ -292,3 +292,70 @@ test('a preview’s caption is one line, and starts where the component above it
   });
   expect(lines).toBeLessThan(1.5);
 });
+
+test.describe('section tabs', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('a pressed tab stays marked where its section cannot reach the top', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openDocumentation(page, '/page/callout');
+    const tabs = page.locator('.dx-toc__link');
+    const current = page.locator('.dx-toc__link[aria-current="location"]');
+    for (const tab of await tabs.all()) {
+      await tab.click();
+      await expect(current).toHaveText((await tab.textContent())!);
+      // The mark is still right once the page has settled where the tab sent it.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      await expect(current).toHaveText((await tab.textContent())!);
+    }
+    // Scrolling by hand takes over from the pressed tab.
+    await page.mouse.move(640, 450);
+    await page.mouse.wheel(0, -20_000);
+    await expect(current).toHaveText('Overview');
+  });
+
+  test('high contrast underlines one tab and marks one page', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await openDocumentation(page, '/page/button');
+    const colors = await page.evaluate(() => {
+      const probe = document.createElement('i');
+      const resolve = (name: string) => {
+        probe.style.color = name;
+        document.body.append(probe);
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      };
+      const highlight = resolve('Highlight');
+      return {
+        tabs: [...document.querySelectorAll('.dx-toc__link')]
+          .filter((tab) => getComputedStyle(tab).borderBlockEndColor !== resolve('Canvas'))
+          .map((tab) => tab.textContent?.trim()),
+        pages: [...document.querySelectorAll('.dx-nav__link')]
+          .filter((link) => getComputedStyle(link).backgroundColor === highlight)
+          .map((link) => link.textContent?.trim()),
+      };
+    });
+    expect(colors).toEqual({ tabs: ['Overview'], pages: ['Button'] });
+  });
+});
+
+for (const width of [390, 1280]) {
+  test(`Show code starts where the example above it does at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDocumentation(page, '/page/button');
+    const stage = page.locator('.dx-example .dx-stage').first();
+    const starts = await stage.evaluate((element) => {
+      const text = document.createRange();
+      const title = element.querySelector('.cinder-accordion-item__title')!;
+      text.selectNodeContents(title);
+      return {
+        example: element.querySelector('.example-preview')!.getBoundingClientRect().left,
+        code: text.getBoundingClientRect().left,
+      };
+    });
+    expect(Math.abs(starts.code - starts.example)).toBeLessThan(1);
+  });
+}
