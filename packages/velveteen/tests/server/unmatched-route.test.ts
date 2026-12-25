@@ -1,4 +1,5 @@
 /** An address no route matches renders inside the root layout, with the root layout's loads. */
+import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import {
   afterAll,
   beforeAll,
@@ -311,13 +312,15 @@ describe("an address no route matches", () => {
 
   test("is never published by prerendering", async () => {
     const output = join(directory, "static");
-    await expect(
-      prerender({
-        generation: generations.get("complete")!,
-        outputDirectory: output,
-        entries: ["/no-such-page"],
-      }),
-    ).rejects.toThrow("does not match a route");
+    expect(
+      await throwingRejectionOf(
+        prerender({
+          generation: generations.get("complete")!,
+          outputDirectory: output,
+          entries: ["/no-such-page"],
+        }),
+      ),
+    ).toThrow("does not match a route");
     expect(await Bun.file(join(output, "current.json")).exists()).toBe(false);
     expect(runs()).toBe(0);
   });
