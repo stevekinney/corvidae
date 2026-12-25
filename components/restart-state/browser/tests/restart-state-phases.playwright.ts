@@ -9,6 +9,7 @@
 
 import { THEME_STORAGE_KEY } from '@lostgradient/testing';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { turningReach } from '@lostgradient/testing/playwright/turning-geometry';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const TOLERANCE = 0.5;
@@ -84,3 +85,14 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('restarting: the turning mark stays whole all through its turn', async ({ browser }) => {
+  const page = await openPhase(browser, 'restarting', 'light');
+  try {
+    const icon = page.locator('.cinder-restart-state__icon svg');
+    await expect(icon).toBeVisible();
+    expect(await turningReach(icon)).toBeLessThanOrEqual(1);
+  } finally {
+    await page.context().close();
+  }
+});

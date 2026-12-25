@@ -3,6 +3,8 @@ import type { Source } from '@lostgradient/environmentalist/types';
 import { z } from 'zod';
 
 const schema = z.object({
+  // What the execution controls' clean consumer installs: a version on npm or a tarball's path.
+  agentControlsPackage: z.string().optional().meta({ env: 'CORVIDAE_AGENT_CONTROLS_PACKAGE' }),
   browserFixtureManifest: z.string().optional().meta({ env: 'BROWSER_FIXTURE_MANIFEST' }),
   // The fixture host's origin, which a browser suite's Playwright configuration sets.
   browserFixtureUrl: z.string().optional().meta({ env: 'BROWSER_FIXTURE_URL' }),
@@ -49,6 +51,7 @@ function loadEnvironment() {
     CINDER_UPDATE_SNAPSHOTS: 'cinderUpdateSnapshots',
     CINDER_VISUAL_CAPTURE_DIRECTORY: 'cinderVisualCaptureDirectory',
     CINDER_VISUAL_DIFF: 'cinderVisualDiff',
+    CORVIDAE_AGENT_CONTROLS_PACKAGE: 'agentControlsPackage',
     CORVIDAE_NODE_BINARY: 'corvidaeNodeBinary',
     NODE_ENV: 'nodeEnv',
     PATH: 'path',

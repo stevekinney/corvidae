@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button, Container, Stack, Text } from '@lostgradient/cinder';
-  import { UsageBreakdown, type UsageRecord } from '@lostgradient/model-connection-picker/usage';
+  import { UsageBreakdown, type UsageRecord } from '@lostgradient/execution-controls/usage';
 
   import { fromLocalReply, type LocalReply } from './usage-local-reply-adapter.ts';
 

@@ -1,9 +1,6 @@
 <script lang="ts">
   import { Button, Container } from '@lostgradient/cinder';
-  import {
-    WorkerList,
-    type WorkerPresentation,
-  } from '@lostgradient/model-connection-picker/workers';
+  import { WorkerList, type WorkerPresentation } from '@lostgradient/execution-controls/workers';
 
   // The installed health view: a person looking after their own Workers, who may change them.
   // Every Worker here is made up. Four rows, so one capture holds a chosen Worker, two of one
