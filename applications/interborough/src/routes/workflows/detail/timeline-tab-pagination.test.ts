@@ -102,14 +102,14 @@ describe('TimelineTab pagination', () => {
   test('renders no pagination landmark at or below the threshold', async () => {
     const { getByText, queryByRole } = renderTimeline('wf-unpaginated', entries(3));
 
-    await waitFor(() => expect(getByText('step-3')).not.toBeNull());
+    await waitFor(() => expect(getByText('Step 3')).not.toBeNull());
     expect(queryByRole('navigation', { name: 'Steps pagination' })).toBeNull();
   });
 
   test('supports Previous, Next, and jump-to-step beyond the threshold', async () => {
     const { getByText, getByRole, queryByText } = renderTimeline('wf-paginated', entries(501));
 
-    await waitFor(() => expect(getByText('step-1')).not.toBeNull());
+    await waitFor(() => expect(getByText('Step 1')).not.toBeNull());
     expect(getByText('Page 1 of 3')).not.toBeNull();
     expect(
       paginationControls(getByRole)
@@ -120,11 +120,11 @@ describe('TimelineTab pagination', () => {
     await fireEvent.click(paginationControls(getByRole).getByRole('button', { name: 'Next' }));
     flushSync();
     expect(getByText('Page 2 of 3')).not.toBeNull();
-    expect(queryByText('step-1')?.outerHTML ?? null).toBeNull();
-    expect(getByText('step-201')).not.toBeNull();
+    expect(queryByText('Step 1')?.outerHTML ?? null).toBeNull();
+    expect(getByText('Step 201')).not.toBeNull();
 
     await fireEvent.click(paginationControls(getByRole).getByRole('button', { name: 'Previous' }));
-    await waitFor(() => expect(getByText('step-1')).not.toBeNull());
+    await waitFor(() => expect(getByText('Step 1')).not.toBeNull());
 
     const jumpInput = paginationControls(getByRole).getByRole('textbox', { name: 'Jump to step' });
     await fireEvent.input(jumpInput, { target: { value: '450' } });
@@ -132,8 +132,27 @@ describe('TimelineTab pagination', () => {
 
     await waitFor(() => {
       expect(getByText('Page 3 of 3')).not.toBeNull();
-      expect(getByText('step-450')).not.toBeNull();
+      expect(getByText('Step 450')).not.toBeNull();
     });
+  });
+
+  test('jumps to a step by the number its row shows', async () => {
+    // The first step took two durable steps, so every number after it is one more than the key.
+    const timeline = entries(501).map((entry) => ({
+      ...entry,
+      stepIndex: entry.step === 1 ? 0 : entry.step,
+    }));
+    const { getByText, getByRole } = renderTimeline('wf-jump-number', timeline);
+    await waitFor(() => expect(getByText('Step 1')).not.toBeNull());
+
+    const jumpInput = paginationControls(getByRole).getByRole('textbox', { name: 'Jump to step' });
+    await fireEvent.input(jumpInput, { target: { value: '201' } });
+    await fireEvent.keyDown(jumpInput, { key: 'Enter' });
+    // Number 201 is the entry keyed 200, the last on the first page.
+    expect(getByText('Page 1 of 3')).not.toBeNull();
+    await fireEvent.input(jumpInput, { target: { value: '202' } });
+    await fireEvent.keyDown(jumpInput, { key: 'Enter' });
+    await waitFor(() => expect(getByText('Page 2 of 3')).not.toBeNull());
   });
 
   test('a narrowing quick filter resets an out-of-range page', async () => {
@@ -156,14 +175,14 @@ describe('TimelineTab pagination', () => {
 
     await waitFor(() => {
       expect(getByText('Page 1 of 3')).not.toBeNull();
-      expect(getByText('step-1')).not.toBeNull();
+      expect(getByText('Step 1')).not.toBeNull();
     });
   });
 
   test('an invalid jump-to-step value is a no-op', async () => {
     const { getByText, getByRole } = renderTimeline('wf-paginated-invalid', entries(501));
 
-    await waitFor(() => expect(getByText('step-1')).not.toBeNull());
+    await waitFor(() => expect(getByText('Step 1')).not.toBeNull());
     const jumpInput = paginationControls(getByRole).getByRole('textbox', { name: 'Jump to step' });
     await fireEvent.input(jumpInput, { target: { value: 'not-a-number' } });
     await fireEvent.keyDown(jumpInput, { key: 'Enter' });

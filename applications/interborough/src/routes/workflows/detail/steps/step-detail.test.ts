@@ -34,9 +34,18 @@ describe('StepDetail', () => {
     expect(getByRole('heading', { level: 3, name: 'Charge card' })).not.toBeNull();
     const status = container.querySelector('.ib-step-detail__status')?.textContent ?? '';
     expect(status).toContain('Succeeded');
-    expect(status).toContain('started +5ms');
+    expect(status).toContain('started with the run');
     expect(status).toContain('took 18ms');
     expect(status).toContain('chargeCard');
+  });
+
+  test('says when a later step began, counted from the run’s start', () => {
+    const { container } = render(StepDetail, {
+      props: { entry: entry(), bar: { ...bar, startedAfter: 1_000 }, open: true },
+    });
+    expect(container.querySelector('.ib-step-detail__status')?.textContent).toContain(
+      'started 1s into the run',
+    );
   });
 
   test('shows an ordinary step’s output and then its input, one under the other', () => {
@@ -206,10 +215,11 @@ describe('StepDetail', () => {
         entry: entry({ status: 'running', outputSummary: undefined, duration: undefined }),
         bar: { ...bar, open: true },
         open: true,
+        elapsed: 190_000,
       },
     });
     expect(getByText('Appears when the step finishes.')).not.toBeNull();
-    expect(getByText('still going')).not.toBeNull();
+    expect(getByText('3m 10s so far')).not.toBeNull();
     const ended = render(StepDetail, {
       props: { entry: entry({ outputSummary: undefined }), bar, open: false },
     });

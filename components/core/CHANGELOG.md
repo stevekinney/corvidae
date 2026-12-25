@@ -5,6 +5,7 @@
 - `Section` accepts `size="large"`: a 24px title, and 20px when the section is narrower than 30rem, as on a phone. Its actions keep their size, centred on the title's line.
 - `Card` accepts `edged`: with `edged={false}` a `card` or `well` card is one fill with no line or shadow. A linked or clickable one deepens its fill on hover and press, and forced colors keeps an edge. A muted region there takes no tint or extra space.
 - `AppBar`: the focus ring of a link in the `title` snippet is no longer cut off.
+- `SelectableRow` accepts `opensDetail`. While its `ListDetail` shows one pane at a time, as on a phone, the row ends in an arrow that says pressing it opens the item.
 - A link in the `facts` of a hero `PageHeader`, such as a `KeyFacts` value with an `href`, is white on the accent and night bands, where it was too faint to read.
 - `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.
 - `WeekSchedule` puts the "On now" pill directly after its window's time range, not in front of the description, so a live row's description starts and wraps where the others do. The pill drops under the range where the two do not fit. Each range and its pill now sit in a new `cinder-week-schedule__when` element.
@@ -31,6 +32,8 @@
 - `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.
 - `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
 - `MarkdownEditor` and `MarkdownField` no longer delete what was selected, such as a picture just dropped, when a key pressed right after a click runs before the browser has reported where the click put the caret, as it can on a busy page.
+- A `Tabs` bar collapsed into a select shows only the open tab's name, where it read "Tab: Access". `collapseLabel` is still the select's accessible name and is no longer drawn.
+- `ListDetail` draws no rule under its header or its way back, and rows that scroll behind the header fade out under it. A list drawn by `listBody` doesn't fade.
 
 ## 0.42.0
 

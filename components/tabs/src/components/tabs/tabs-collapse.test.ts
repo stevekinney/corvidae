@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * COR-2011 (B03, row 39z): below 640px a horizontal tab bar collapses to one full-width select
- * reading "Tab: <name>". The tabs stay mounted, hidden, so they still register and name panels.
+ * reading the open tab's name. The tabs stay mounted, hidden, so they still register and name panels.
  */
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -70,7 +70,7 @@ describe('Tabs narrow collapse', () => {
     );
   });
 
-  test('below the breakpoint the bar becomes one "Tab: <name>" select', async () => {
+  test('below the breakpoint the bar becomes one select reading the open tab’s name', async () => {
     setPhone(true);
     const { container } = render(TabsHarness, { props: { active: 'access' } });
     flushSync();
@@ -78,7 +78,7 @@ describe('Tabs narrow collapse', () => {
     const select = trigger(container);
     expect(select.hasAttribute('data-cinder-compact-touch')).toBe(false);
     expect(select.getAttribute('aria-label') ?? select.textContent).toContain('Access');
-    expect(container.querySelector('.cinder-select__prefix')?.textContent?.trim()).toBe('Tab:');
+    expect(container.querySelector('.cinder-select__prefix')).toBeNull();
     expect(container.querySelector('.cinder-select__value')?.textContent?.trim()).toBe('Access');
     expect(container.querySelector('.cinder-tabs')?.hasAttribute('data-cinder-collapsed')).toBe(
       true,
@@ -225,14 +225,15 @@ describe('Tabs narrow collapse', () => {
     );
   });
 
-  test('collapseLabel names the select and prefixes its value', () => {
+  test('collapseLabel names the select and is not drawn', () => {
     setPhone(true);
-    const { container } = render(TabsHarness, {
+    const { container, getByRole } = render(TabsHarness, {
       props: { active: 'access', collapseLabel: 'Section' },
     });
     flushSync();
 
-    expect(container.querySelector('.cinder-select__prefix')?.textContent?.trim()).toBe('Section:');
+    expect(getByRole('combobox', { name: 'Section' })).not.toBeNull();
+    expect(container.querySelector('.cinder-select__prefix')).toBeNull();
   });
 
   test('collapseBelow={false} always shows the tab bar', () => {

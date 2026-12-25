@@ -201,6 +201,42 @@
     white-space: nowrap;
   }
 
+  /* An arrow says the row opens something, and only where pressing it replaces the list: beside an
+     open detail the tinted row says it already. The arrow is part of the primary action, in a column
+     of its own, centred on the row's height. */
+  .cinder-selectable-row__arrow {
+    display: none;
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked'] .cinder-selectable-row__arrow {
+    display: inline-flex;
+    grid-area: arrow;
+    align-self: center;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked']
+    .cinder-selectable-row--opens-detail
+    > .cinder-selectable-row__primary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'body arrow';
+    column-gap: var(--cinder-selectable-row-leading-gap, var(--cinder-space-3));
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked']
+    .cinder-selectable-row--opens-detail.cinder-selectable-row--has-leading
+    > .cinder-selectable-row__primary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'leading body arrow';
+  }
+
+  .cinder-selectable-row:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-selectable-row__arrow {
+    transform: scaleX(-1);
+  }
+
   /* A person can narrow a split pane below the page's phone breakpoint. Use the same compact
      reading order there rather than compressing a title to a few letters. */
   @container cinder-selectable-row (inline-size < 28rem) {

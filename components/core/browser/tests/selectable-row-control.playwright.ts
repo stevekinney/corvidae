@@ -1,4 +1,5 @@
 import { loadManifest } from '@lostgradient/testing';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 const manifest = loadManifest();
 const route = (slug: string) => {
@@ -81,4 +82,33 @@ test('a tinted selection draws no bar, and keeps a system-color border under for
   await page.emulateMedia({ forcedColors: 'active' });
   expect(await paint('tint', '::after')).toEqual({ content: '""', border: '2px' });
   expect(await paint('bar', '::after')).toMatchObject({ content: 'none' });
+});
+
+test('a row that opens its item ends in an arrow only while the list and the item take turns', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  await page.goto(`${route('selectable-row')}&opens=1`, { waitUntil: 'load' });
+  const button = page.getByRole('button', { name: /Nightly backup/ });
+  const arrow = button.locator('.cinder-selectable-row__arrow');
+  await expect(arrow).toBeVisible();
+  const [row, mark, words] = await Promise.all(
+    [button, arrow, button.locator('.cinder-selectable-row__body')].map(async (part) =>
+      part.evaluate((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return { left, right, middle: (top + bottom) / 2 };
+      }),
+    ),
+  );
+  expect(mark!.left).toBeGreaterThanOrEqual(words!.right);
+  expect(mark!.right).toBeLessThanOrEqual(row!.right);
+  expect(Math.abs(mark!.middle - row!.middle)).toBeLessThanOrEqual(1);
+
+  // The arrow is part of the button, so pressing it opens the item.
+  await arrow.click();
+  await expect(page.locator('p', { hasText: 'Nightly backup' })).toBeVisible();
+
+  await resizeAndSettle(page, { width: 1280, height: 800 });
+  await expect(button).toBeVisible();
+  await expect(arrow).toBeHidden();
 });
