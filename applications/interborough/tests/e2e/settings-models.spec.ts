@@ -1687,11 +1687,30 @@ test.describe('model connections', () => {
     for (const width of [320, 1280] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await captureForDesignReview(page, { route, state, source: SOURCE });
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow, `${state} at ${String(width)}`).toBeLessThanOrEqual(0);
+      expect(await sidewaysOverflow(page), `${state} at ${String(width)}`).toEqual([]);
     }
+  }
+
+  /**
+   * What scrolls or reaches sideways: the document, the shell's outlet (which is what scrolls), and
+   * anything on a provider's row that reaches past the row.
+   */
+  function sidewaysOverflow(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+      const outlet = document.querySelector('main.weft-shell-outlet');
+      const found = [document.documentElement, ...(outlet === null ? [] : [outlet])]
+        .filter((box) => box.scrollWidth > box.clientWidth + 1)
+        .map((box) => `${box.tagName} scrolls`);
+      for (const row of document.querySelectorAll('[data-provider]')) {
+        const edge = row.getBoundingClientRect().right + 1;
+        for (const inner of row.querySelectorAll('*')) {
+          if (inner.getBoundingClientRect().right > edge) {
+            found.push(`${inner.tagName} reaches past its row`);
+          }
+        }
+      }
+      return found;
+    });
   }
 
   test('shows an API key alone as connected', async ({ page }) => {
@@ -1723,9 +1742,22 @@ test.describe('model connections', () => {
     await connect(page, { plan: SIGNED_OUT, key: true, local: true });
     await openConnections(page);
     const table = page.getByRole('table', { name: MODELS_COPY.models.tableLabel });
+    await expect(table).toBeVisible();
+    await pictured(page, 'models-local-provider-sharing-a-model');
     await expect(table.locator('[data-model="ollama/gpt-5"]')).toContainText('ollama');
     await expect(table.locator('[data-model="openai/gpt-5"]')).toContainText('OpenAI');
-    await pictured(page, 'models-local-provider-sharing-a-model');
+  });
+
+  test('keeps a usage limit’s words when the plan is denied too', async ({ page }) => {
+    await connect(page, { plan: { ...REFUSED, issue: 'usage-limit', denied: 'selection' } });
+    const row = await openConnections(page);
+    await pictured(page, 'chatgpt-limit-denied');
+    await expect(row).toContainText('Plan limit reached');
+    await expect(row.getByRole('button')).toHaveText([
+      'Use an API key',
+      'Sign out',
+      'Sign in again',
+    ]);
   });
 
   test('says an unknown account could not be checked and reads it again on Retry', async ({
@@ -1846,4 +1878,16 @@ test.describe('model connections', () => {
       await focusedAction(row);
     });
   }
+
+  test('leaves focus where the person moved it when the attempt fails', async ({ page }) => {
+    const fake = await connect(page, { plan: SIGNED_OUT });
+    const row = await openConnections(page);
+    await row.getByRole('button', { name: 'Continue with ChatGPT' }).press('Enter');
+    await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    const elsewhere = providerRow(page, 'anthropic').getByRole('button').first();
+    await elsewhere.focus();
+    fake.plan = { ...SIGNED_OUT, attempt: { id: 'attempt', outcome: 'failed' } };
+    await expect(row).toContainText('ChatGPT sign-in didn’t finish.');
+    await expect(elsewhere).toBeFocused();
+  });
 });
