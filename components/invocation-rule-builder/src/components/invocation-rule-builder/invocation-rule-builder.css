@@ -7,6 +7,12 @@
     gap: var(--cinder-space-4);
   }
 
+  /* A Select here shares a row or a column with text fields and icon buttons, so it keeps their
+     height on a coarse pointer instead of the smaller painted height a Select has on its own. */
+  .cinder-invocation-rule-builder .cinder-select-field {
+    --_cinder-painted-height-sm: var(--cinder-control-height-sm);
+  }
+
   /* ---- Rule card ---- */
 
   .cinder-invocation-rule-builder__rule {

@@ -254,8 +254,10 @@
       margin-block: calc((var(--cinder-space-6) - var(--cinder-touch-target-min)) / 2);
     }
 
+    /* Side by side the narrowest face is a 32px button, so 12px is enough there, and a phone keeps
+       every button on one row. */
     .cinder-media-controls__row {
-      gap: var(--cinder-space-4);
+      gap: var(--cinder-space-4) var(--cinder-space-3);
     }
 
     .cinder-media-controls__row > .cinder-media-controls__button,

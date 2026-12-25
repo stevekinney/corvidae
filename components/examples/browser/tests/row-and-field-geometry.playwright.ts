@@ -223,3 +223,28 @@ test('share-card: the copy button is level with the value and beside it', async 
   expect(button.x).toBeGreaterThanOrEqual(value.x + value.width);
   expect(button.y).toBeCloseTo(value.y, 0);
 });
+
+test('invocation-rule-builder: under touch every control in a condition is one height', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const page = await context.newPage();
+    await openFixture(page, 'invocation-rule-builder');
+    const heights = await page
+      .locator('.cinder-invocation-rule-builder__condition')
+      .first()
+      .evaluate((condition) =>
+        [...condition.querySelectorAll('.cinder-select, input, button')].map((control) =>
+          Math.round(control.getBoundingClientRect().height),
+        ),
+      );
+    expect(heights).toEqual([44, 44, 44, 44]);
+  } finally {
+    await context.close();
+  }
+});
