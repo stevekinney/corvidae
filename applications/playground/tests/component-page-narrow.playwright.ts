@@ -16,6 +16,35 @@ async function expectScrollableThroughout(page: Page): Promise<void> {
   await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
 }
 
+test('the speed dial opens every action inside its preview', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/page/speed-dial');
+  const canvas = page.locator('.dx-playground .dx-stage__canvas');
+  await canvas.getByRole('button', { name: 'Quick actions' }).click();
+  const actions = page.locator('.cinder-speed-dial__actions[data-cinder-open] button');
+  await expect(actions).toHaveCount(3);
+  const top = await canvas.evaluate((element) => element.getBoundingClientRect().top);
+  for (const action of await actions.all()) {
+    expect((await action.boundingBox())!.y).toBeGreaterThanOrEqual(top);
+  }
+});
+
+test('two toolbar groups stand further apart than one group’s own controls', async ({ page }) => {
+  await page.goto('/page/toolbar');
+  const groups = page.locator('.dx-playground .cinder-toolbar__group');
+  await expect(groups).toHaveCount(2);
+  const gaps = await groups.evaluateAll((all) => {
+    const [first, second] = all.map((group) =>
+      [...group.querySelectorAll('button')].map((button) => button.getBoundingClientRect()),
+    );
+    return {
+      inside: first![1]!.left - first![0]!.right,
+      between: second![0]!.left - first!.at(-1)!.right,
+    };
+  });
+  expect(gaps.between).toBeGreaterThanOrEqual(gaps.inside * 1.5);
+});
+
 test('the component navigation stays within reach at the bottom edge', async ({ page }) => {
   await page.goto('/page/action-row');
   const navigation = page.getByRole('navigation', { name: 'Components' });
@@ -162,6 +191,75 @@ test('the preview controls fit at 320px and open and exit the expanded stage', a
     'aria-pressed',
     'false',
   );
+});
+
+test('the preview controls keep to one row on a 390px phone, at any chosen width', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 390, height: 844 });
+  await page.goto('/page/button');
+  await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+  const controls = page.getByRole('group', { name: 'Preview controls' });
+  for (const width of ['Full', 'Mobile']) {
+    await controls.getByText(width, { exact: true }).click();
+    const widths = (await controls.getByRole('radiogroup').boundingBox())!;
+    const expand = (await controls.getByRole('button', { name: 'Expand' }).boundingBox())!;
+    expect(expand.y, width).toBeLessThan(widths.y + widths.height);
+    expect(expand.x, width).toBeGreaterThanOrEqual(widths.x + widths.width);
+    // The icon sits in the middle of its button, with no room kept for the hidden word.
+    const icon = (await controls.locator('.dx-viewport__expand svg').boundingBox())!;
+    expect(icon.x + icon.width / 2, width).toBeCloseTo(expand.x + expand.width / 2, 0);
+  }
+});
+
+test('the code under a preview draws no edge inside the card’s own border', async ({ page }) => {
+  await page.goto('/page/button');
+  await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+  const edge = await page
+    .locator('.dx-playground__snippet .cinder-code-block')
+    .evaluate((block) => getComputedStyle(block, '::after').boxShadow);
+  expect(edge).toMatch(/^(none|rgba\(0, 0, 0, 0\).*)$/);
+});
+
+for (const width of [375, 1280]) {
+  test(`the preview’s controls, component, caption and code start on one line at ${width}px`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 844 });
+    await page.goto('/page/audio-player');
+    await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+    await expect(page.locator('.dx-playground__snippet .shiki .line').first()).toBeVisible();
+    const starts = await page
+      .locator('.dx-playground__stage')
+      .evaluate((card) =>
+        [
+          '.dx-viewport [role="radiogroup"]',
+          '.dx-stage__canvas .example-preview',
+          '.dx-stage__label',
+          '.dx-playground__snippet .shiki .line',
+        ].map((selector) => Math.round(card.querySelector(selector)!.getBoundingClientRect().left)),
+      );
+    expect(Math.max(...starts) - Math.min(...starts), starts.join(', ')).toBeLessThanOrEqual(1);
+  });
+}
+
+test('section tabs fade only at an edge they run past', async ({ page }) => {
+  const fades = () =>
+    page.locator('.dx-toc__list').evaluate((strip) => {
+      const style = getComputedStyle(strip);
+      return ['start', 'end'].map((edge) =>
+        Number.parseFloat(style.getPropertyValue(`--dx-toc-fade-${edge}`)),
+      );
+    });
+  await page.goto('/page/action-row');
+  await expect.poll(fades).toEqual([0, 40]);
+  await page.locator('.dx-toc__list').evaluate((strip) => strip.scrollTo(strip.scrollWidth, 0));
+  await expect.poll(fades).toEqual([40, 0]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(fades).toEqual([0, 0]);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await resizeAndSettle(page, { width: 1280, height: 812 });
+  await expect.poll(fades).toEqual([0, 0]);
 });
 
 test('wide documentation keeps paragraphs readable and code samples use the available width', async ({

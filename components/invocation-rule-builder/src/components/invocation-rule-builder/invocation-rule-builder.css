@@ -7,6 +7,12 @@
     gap: var(--cinder-space-4);
   }
 
+  /* A Select here shares a row or a column with text fields and icon buttons, so it keeps their
+     height on a coarse pointer instead of the smaller painted height a Select has on its own. */
+  .cinder-invocation-rule-builder .cinder-select-field {
+    --_cinder-painted-height-sm: var(--cinder-control-height-sm);
+  }
+
   /* ---- Rule card ---- */
 
   .cinder-invocation-rule-builder__rule {
@@ -74,7 +80,11 @@
     resize: none;
     overflow-wrap: anywhere;
     min-block-size: var(--cinder-control-height-sm, 1.75rem);
-    padding-block: var(--cinder-space-1);
+    /* Text in a textarea starts at its top, so the padding is what centers a one-line name. */
+    padding-block: max(
+      var(--cinder-space-1),
+      (var(--cinder-control-height-sm) - 1lh) / 2 - var(--cinder-border-width)
+    );
     padding-inline: var(--cinder-space-2);
     border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);

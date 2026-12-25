@@ -67,6 +67,12 @@ type DrawerComponentProps = {
   surface?: 'inset' | 'default';
   /** Plain text for a snippet title. Names the drawer and is shown in the hidden heading and sheet peek bar. */
   titleText?: string;
+  /**
+   * Draws a rule under the header and over the footer while the body scrolls. Set `false` for a
+   * drawer with none, where content that scrolls behind the header fades out under it instead.
+   * @default true
+   */
+  divided?: boolean;
   /** Additional class names merged with `.cinder-drawer`. */
   class?: string;
   /**

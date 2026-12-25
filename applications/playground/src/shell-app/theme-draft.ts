@@ -277,6 +277,41 @@ export function commitInput(draft: ThemeDraft, key: string, edit: DraftEdit): Ed
   return { ...result, draft: clearInput(result.draft, key) };
 }
 
+/**
+ * `applied` was built from `before` and then checked, which takes time. This lands it on
+ * `current`, the draft as it is now: text typed or cleared during the check, a new name and
+ * a finished save all stay. When another tab's saved version replaced the draft meanwhile,
+ * `applied` lands as it was built, on the revision it was built from, so saving it reports the
+ * conflict instead of overwriting that tab's work.
+ */
+export function landApplied(
+  before: ThemeDraft,
+  applied: ThemeDraft,
+  current: ThemeDraft,
+): ThemeDraft {
+  const replaced =
+    current.envelope.overrides !== before.envelope.overrides ||
+    current.envelope.cssOverrides !== before.envelope.cssOverrides;
+  if (current === before || replaced) return applied;
+  const inputBuffer = { ...applied.inputBuffer };
+  for (const key of new Set([
+    ...Object.keys(before.inputBuffer),
+    ...Object.keys(current.inputBuffer),
+  ])) {
+    const now = current.inputBuffer[key];
+    if (now === before.inputBuffer[key]) continue;
+    if (now === undefined) delete inputBuffer[key];
+    else inputBuffer[key] = now;
+  }
+  return {
+    envelope: { ...applied.envelope, name: current.envelope.name },
+    revision: applied.revision + (current.revision - before.revision),
+    savedRevision: current.savedRevision,
+    inputBuffer,
+    unsavedInput: applied.unsavedInput || current.unsavedInput,
+  };
+}
+
 // --- rename and save bookkeeping -----------------------------------------------------
 
 export function renameDraft(draft: ThemeDraft, name: string): ThemeDraft {

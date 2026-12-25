@@ -49,6 +49,12 @@
     background: var(--cinder-accent-solid);
   }
 
+  /* The bar marks a value somebody changed. Beside an inherited one it said nothing, so it keeps
+     its place, and nothing moves when the value changes, but it isn't drawn. */
+  .cinder-parameter-field:not([data-cinder-overridden]) .cinder-parameter-field__rail {
+    visibility: hidden;
+  }
+
   .cinder-parameter-field__editor {
     display: flex;
     min-width: 0;

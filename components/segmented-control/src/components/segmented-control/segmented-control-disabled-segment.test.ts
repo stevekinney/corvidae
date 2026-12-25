@@ -22,7 +22,9 @@ describe('SegmentedControl disabled chosen segment', () => {
   test('a disabled chosen segment is flat: the disabled fill and the disabled edge', () => {
     expect(css).toContain(selector);
     const rule = declarationsFor(css, selector.replace(/\s+/g, ' '));
-    expect(rule.get('background')).toBe('var(--cinder-fill-disabled)');
+    expect(rule.get('background')).toBe(
+      'var(--_cinder-segmented-control-disabled-pill, var(--cinder-fill-disabled))',
+    );
     // The flat edge is drawn only while the segment is not keyboard focused: a focused segment
     // shows the focus ring instead, so a disabled choice that can take focus still shows where it is.
     const edge = `${selector}:not(:focus-visible)`;
@@ -34,7 +36,8 @@ describe('SegmentedControl disabled chosen segment', () => {
 
   test('the disabled edge shares the track perimeter, and stays inside where there is no track', () => {
     const edge = '--_cinder-segmented-control-disabled-edge';
-    const line = '0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled)';
+    const line =
+      '0 0 0 var(--cinder-border-width) var(--_cinder-segmented-control-disabled-edge-color, var(--cinder-control-border-disabled))';
     const values = [...css.matchAll(new RegExp(`([^{}]+)\\{\\s*${edge}: ([^;]+);`, 'g'))].map(
       ([, scope, value]) => [
         scope!.replace(/\/\*[\s\S]*?\*\//g, '').trim(),

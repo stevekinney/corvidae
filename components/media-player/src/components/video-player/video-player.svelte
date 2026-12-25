@@ -239,7 +239,6 @@
   {/if}
   <MediaControls
     class="cinder-video-player__controls"
-    layout="expanded"
     seekAbove
     playing={player.playing}
     replay={player.ended}

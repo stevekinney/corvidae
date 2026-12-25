@@ -16,7 +16,10 @@
     useViewportBelow,
   } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
-  import { overflowFade } from '@lostgradient/foundation/utilities/attachments.ts';
+  import {
+    overflowFade,
+    overflowFadeEdges,
+  } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { createFocusTrap } from '@lostgradient/focus-trap/components/focus-trap/index.ts';
@@ -56,6 +59,7 @@
     dismissOnEscape = true,
     closeButtonVisible = true,
     sheetBelow = DIALOG_SHEET_BREAKPOINT,
+    divided = true,
     class: className,
     children,
     footer,
@@ -118,6 +122,19 @@
   // The body joins the tab order only while it scrolls, so text-only modal content remains
   // reachable by keyboard after a person tabs past the close control.
   const bodyOverflowFade = overflowFade({ keyboardScrollable: true, markScrollable: true });
+  // With no rule under the header, the body fades at its start as well once scrolled from it. A
+  // chromeless modal has no header to fade under.
+  const startFaded = $derived(!divided && !isChromeless);
+  // The attachment adds the recipe's class, so a divided modal's markup stays as it was.
+  const measureStartFade = overflowFadeEdges('block');
+  function bodyStartFade(body: HTMLElement): () => void {
+    body.classList.add('cinder-_scroll-fade-start');
+    const stop = measureStartFade(body);
+    return () => {
+      stop?.();
+      body.classList.remove('cinder-_scroll-fade-start');
+    };
+  }
   // Owns focus capture/restore, body scroll lock, escape-stack participation
   // (a no-op handler — Modal handles Escape via the native <dialog> `cancel`
   // event, but still needs a stack entry so non-dialog overlays above it
@@ -337,6 +354,7 @@
       <div
         bind:this={panelElement}
         class="cinder-modal__panel"
+        data-cinder-divided={divided ? undefined : 'false'}
         data-cinder-chrome={isChromeless ? 'none' : undefined}
         data-cinder-closing={dialogState.isClosing ? '' : undefined}
         inert={dialogState.isClosing}
@@ -377,6 +395,7 @@
           data-cinder-chrome={isChromeless ? 'none' : undefined}
           tabindex="-1"
           {@attach bodyOverflowFade}
+          {@attach startFaded ? bodyStartFade : undefined}
         >
           {@render children()}
         </div>

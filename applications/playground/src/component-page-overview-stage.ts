@@ -19,8 +19,9 @@ export type OverviewExampleDescriptor = {
 };
 
 /**
- * Pick the example the Overview previews: the first explicitly featured one, or
- * the first example overall. Undefined when there are no examples, and in
+ * Pick the example the Overview previews: the first explicitly featured one, then
+ * `basic`, then the first example overall. Examples arrive in file-name order, so
+ * without the middle step `action-button` leads ahead of `basic`. Undefined when there are no examples, and in
  * snapshot mode, where the Examples section already mounts each scenario once
  * and a second mount would break single-instance assertions.
  */
@@ -29,7 +30,11 @@ export function selectOverviewExample<Example extends OverviewExampleDescriptor>
   snapshotMode: boolean,
 ): Example | undefined {
   if (snapshotMode) return undefined;
-  return examples.find((example) => example.featured === true) ?? examples[0];
+  return (
+    examples.find((example) => example.featured === true) ??
+    examples.find((example) => example.scenario === 'basic') ??
+    examples[0]
+  );
 }
 
 /** Everything the Overview stage renders, derived from one descriptor. */

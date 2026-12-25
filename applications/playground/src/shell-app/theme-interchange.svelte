@@ -25,6 +25,11 @@
 
   let exporting = $state(false);
   const hasTheme = $derived((controller?.draft ?? null) !== null);
+  // An older theme that can't update can't be exported either; the notice says why and what to do.
+  const exportBlocked = $derived(
+    controller?.baseNotice?.kind === 'blocked' &&
+      controller.baseNotice.themeId === controller.library.activeId,
+  );
 </script>
 
 {#snippet importIcon()}
@@ -50,7 +55,7 @@
     leadingIcon={exportIcon}
     variant="primary"
     size="sm"
-    disabled={!hasTheme}
+    disabled={!hasTheme || exportBlocked}
     onclick={() => (exporting = true)}
     data-testid="open-export"
   />
