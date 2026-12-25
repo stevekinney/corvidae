@@ -174,8 +174,14 @@
    */
   function slideOut(node: HTMLElement): () => void {
     node.setAttribute('data-cinder-closing', '');
-    // Asking for the animations applies the new style, so the slide is already among them.
-    const moving = node.getAnimations?.({ subtree: true }) ?? [];
+    // Asking for the animations applies the new style, so the slide is already among them. Only
+    // the drawer's own count: what it holds, a `Spinner` say, may animate for ever. The backdrop's
+    // animation names the popover as its target.
+    const panel = node.querySelector(':scope > .cinder-sidebar__panel');
+    const moving = (node.getAnimations?.({ subtree: true }) ?? []).filter((animation) => {
+      const { target } = animation.effect as KeyframeEffect;
+      return target === node || target === panel;
+    });
     let calledOff = false;
     const close = () => {
       if (calledOff || !isPopoverOpen(node)) return;

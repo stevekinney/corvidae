@@ -399,8 +399,8 @@ test.describe('the drawer while it moves', () => {
   test.use({ viewport: PHONE });
   const opener = '[data-testid="opener"]';
 
-  async function openFixture(page: Page, direction: 'ltr' | 'rtl') {
-    await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
+  async function openFixture(page: Page, direction: 'ltr' | 'rtl', view = '') {
+    await page.goto(`${fixtureRoute('sidebar')}${view}`, { waitUntil: 'load' });
     const button = page.getByRole('button', { name: 'Expand sidebar' });
     await expect(button).toBeVisible();
     await button.evaluate((element, dir) => {
@@ -433,6 +433,35 @@ test.describe('the drawer while it moves', () => {
       await expect(sidebar).toBeHidden();
     });
   }
+
+  test('slides out and closes around a spinner that never stops', async ({ page }) => {
+    const sidebar = await openFixture(page, 'ltr', '&view=spinner');
+    const opener = page.getByRole('button', { name: 'Expand sidebar' });
+    await opener.click();
+    await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
+    const endless = await sidebar.evaluate(
+      (element) =>
+        element
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.effect?.getTiming().iterations === Infinity).length,
+    );
+    expect(endless).toBeGreaterThan(0);
+    // Where the panel's far edge is at the moment the popover closes.
+    await sidebar.evaluate((element) => {
+      element.addEventListener('beforetoggle', () => {
+        const panel = element.querySelector('.cinder-sidebar__panel')!;
+        element.setAttribute('data-closed-at', String(panel.getBoundingClientRect().right));
+      });
+    });
+
+    await page.locator('.cinder-sidebar__close').click();
+    await expect(sidebar).toBeHidden();
+    await expect(sidebar).not.toHaveAttribute('data-cinder-closing');
+    expect(Number(await sidebar.getAttribute('data-closed-at'))).toBeLessThan(1);
+    // The page takes a press again.
+    await opener.click();
+    await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
+  });
 
   test('opens and closes at once with reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
