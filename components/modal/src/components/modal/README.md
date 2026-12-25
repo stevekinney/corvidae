@@ -8,6 +8,10 @@ See the [dialog preset boundary](https://github.com/stevekinney/cinder/blob/main
 
 `sheetBelow` (a CSS length; `"760px"` by default, as for ConfirmDialog, so every dialog takes one narrow-screen presentation; `false` keeps the centred card) makes the modal dock to the bottom edge below that viewport width. It reads the viewport, not a container: a dialog opens in the top layer, where the viewport is the only container it has. Docked, it has a 20px top radius with a square bottom edge, a grabber, an upward shadow, 32px of padding under the last row (more where the device reports a bottom safe area), a height capped so the body scrolls inside the sheet, and a lift above the on-screen keyboard. Footer actions wrap as needed; secondary actions keep their intrinsic width while the final confirmation fills available space and can wrap its label instead of overflowing. DOM order is unchanged, so the first action keeps initial focus. Under reduced motion the sheet cross-fades instead of sliding.
 
+## Rules under the header and over the footer
+
+A modal whose body scrolls draws a rule under its header and over its footer. `divided={false}` draws neither, centred or docked as a sheet, and whether or not the body scrolls. Content that scrolls behind the header fades out under it instead, as it already does at the body's end. Forced colors draws no fade under the header, so there the header is set apart by its own space, as the rows of a `GroupedList` with `divided={false}` are.
+
 ## Choosing this component
 
 - Presenting rich or structured content (forms, multi-step wizards, detail views) inside a blocking overlay.
@@ -110,6 +114,7 @@ This conditional requirement is expressed in the generated JSON Schema below via
 | `description` | `string` | no | — | A line under the title that says what the dialog is for or what state it is in, such as "Paste an API key, then test it." Drawn muted in the header and wired to `aria-describedby` unless `describedById` names something else. Keep it to one short sentence. |
 | `dismissOnBackdropClick` | `boolean` | no | — | When true, clicking the backdrop outside the modal panel dismisses it. Default `true`. |
 | `dismissOnEscape` | `boolean` | no | — | When true, pressing Escape dismisses the modal. Default `true`. |
+| `divided` | `boolean` | no | `true` | Draws a rule under the header and over the footer while the body scrolls. Set `false` for a modal with none, where content that scrolls behind the header fades out under it instead. |
 | `open` | `boolean` | yes | — | Controls whether the modal is open; bindable for controlled usage. |
 | `role` | `"dialog"` \| `"alertdialog"` | no | — | ARIA role applied to the underlying dialog element. Default `dialog`. |
 | `sheetBelow` | `string` \| `false` | no | `"760px"` | Viewport width below which the modal opens as a bottom sheet instead of a centred card: it docks to the bottom edge with rounded top corners and, when a backdrop press can dismiss it, a grabber (an alertdialog draws none, since the handle would promise a gesture), its footer actions stack at full width, drawn at the button's painted height with the 44px reached through its hit area, with the last action (the confirmation) first, and it rides above the on-screen keyboard and the bottom safe area. A CSS length such as `"760px"`, or `false` for the centred card at every width. Ignored for `chrome="none"`. |

@@ -25,6 +25,7 @@
     social = [],
     aside,
     layout = 'columns',
+    divided = true,
     class: className,
     ...rest
   }: FooterProps = $props();
@@ -70,6 +71,7 @@
   class={classNames('cinder-footer', className)}
   aria-label={label}
   data-cinder-layout={layout === 'centered' ? 'centered' : undefined}
+  data-cinder-divided={divided ? undefined : 'false'}
 >
   {#if layout === 'centered'}
     <div class="cinder-footer__centered">

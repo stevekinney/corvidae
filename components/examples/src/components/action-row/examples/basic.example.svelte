@@ -17,7 +17,7 @@
 </script>
 
 <!-- A gap between rows keeps one row's focus ring clear of the next row's tinted face. -->
-<div style="display: grid; gap: var(--cinder-space-2); max-inline-size: 28rem;">
+<div style="display: grid; gap: var(--cinder-space-2); max-inline-size: 36rem;">
   {#each runs as run (run.id)}
     <ActionRow
       selected={selectedRun === run.id}

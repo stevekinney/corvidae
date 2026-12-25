@@ -1,4 +1,5 @@
 import type { Middleware, Placement, ReferenceElement } from '@floating-ui/dom';
+import { tick } from 'svelte';
 
 export type AnchoredOverlayWidthMode = 'content' | 'match-anchor' | 'menu' | 'none';
 
@@ -154,6 +155,14 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       stopAutoUpdate = autoUpdate(anchor, panel, async () => {
         if (cancelled) return;
         const currentGeneration = ++generation;
+        // The width goes on before the panel is measured. Measured at its own width and widened
+        // afterwards, a panel near the edge of a phone painted its first frame off-screen.
+        const widthStyle = getAnchoredOverlayWidthStyle(widthMode, anchor.getBoundingClientRect());
+        if (!positionReady && widthStyle !== '') {
+          positionStyle = `position: fixed; ${widthStyle}`;
+          await tick();
+          if (cancelled || currentGeneration !== generation) return;
+        }
         let result: Awaited<ReturnType<typeof computePosition>>;
         try {
           result = await computePosition(anchor, panel, {
@@ -171,7 +180,6 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         }
         if (cancelled || currentGeneration !== generation) return;
 
-        const widthStyle = getAnchoredOverlayWidthStyle(widthMode, anchor.getBoundingClientRect());
         positionStyle = [
           'position: fixed;',
           `left: ${result.x}px;`,

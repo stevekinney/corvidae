@@ -10,6 +10,10 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 - **Keyboard and height**: while a bottom drawer is open it rides above the on-screen keyboard (`--_cinder-keyboard-inset`, published only while it is open) and its 90dvh cap shrinks by the keyboard, so on a short viewport the body scrolls inside the sheet instead of the sheet outgrowing the screen.
 - **Reduced motion**: the drawer and every sheet cross-fade instead of sliding when the person asked for less motion. The fade is played from script, because `foundation.css` forces every CSS transition and animation to 0s under reduced motion.
 
+## Rules under the header and over the footer
+
+A drawer whose body scrolls draws a rule under its header and, on a side drawer, over its footer. `divided={false}` draws neither, at every width and whether or not the body scrolls. Content that scrolls behind the header fades out under it instead, as it already does at the body's end. Forced colors draws no fade under the header, so there the header is set apart by its own space, as the rows of a `GroupedList` with `divided={false}` are.
+
 ## Detents
 
 `detents` (a list of `DrawerDetent`: `peek`, `medium` and `large`) makes a bottom sheet rest at fixed heights, and `bind:detent` reads and sets the current one. A sheet with no `detents` is as tall as its content up to the 90dvh cap.
@@ -104,6 +108,7 @@ Pass a string or a snippet to `title`. The default header renders it in an `<h2>
 | `count` | `string` | no | — | A live count the collapsed `peek` bar shows beside the title, such as "12 results". It is a polite live region, so screen readers announce it as it changes. Only the peek bar draws it. |
 | `detent` | `"peek"` \| `"medium"` \| `"large"` | no | — | The detent the sheet rests at, one of `detents`. Bindable via `bind:detent`. Left out, or not one of `detents`, the sheet rests at the smallest detent. |
 | `detents` | (`"peek"` \| `"medium"` \| `"large"`)[] | no | — | The heights a `placement="bottom"` drawer can rest at, from `peek`, `medium` and `large`. Listed in any order, they are used smallest first. With two or more, the grabber becomes a resize control: drag it, press ArrowUp and ArrowDown on it, or tap it, and the sheet snaps to the nearest detent. A single detent fixes the sheet at that height. Left out, the sheet is as tall as its content up to 90% of the viewport. Ignored for `left`/`right` placements. |
+| `divided` | `boolean` | no | `true` | Draws a rule under the header and over the footer while the body scrolls. Set `false` for a drawer with none, where content that scrolls behind the header fades out under it instead. |
 | `dragHandleVisible` | `boolean` | no | `true` | Whether a `placement="bottom"` drawer shows the grabber, the small pill above the header that marks it as a sheet. Swipe-to-close is not implemented, so the pill is a visual affordance only, unless the drawer has `detents`: then the grabber is the resize control and always shows. Ignored for `left`/`right` placements. Named `dragHandleVisible` (not `draggable`) to avoid colliding with the native HTML `draggable` attribute on the underlying `<dialog>`. |
 | `fitContent` | `boolean` | no | `false` | Size the body to its content so the footer follows short content. A long body still scrolls above the footer. |
 | `focusOnOpen` | `boolean` | no | `false` | Whether a non-modal drawer moves focus into itself when it opens: to an autofocused child, or else its body. Set it for a drawer a button opens as a dialog, so the keyboard lands where the opened content is; leave it off for a panel that opens beside work in progress. Modal drawers always take focus and ignore this prop. |

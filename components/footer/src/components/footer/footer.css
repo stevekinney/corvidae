@@ -191,6 +191,14 @@
     border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
+  /* `divided={false}`: no line across the top or above the legal row; the footer's own padding and
+   * the gap between its parts set them apart. The edges have no width rather than a transparent
+   * colour, so forced colours draws none either. */
+  .cinder-footer[data-cinder-divided='false'],
+  .cinder-footer[data-cinder-divided='false'] > .cinder-footer__main + .cinder-footer__legal {
+    border-block-start-width: 0;
+  }
+
   .cinder-footer__legal-links {
     list-style: none;
     margin: 0;

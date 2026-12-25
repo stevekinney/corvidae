@@ -172,7 +172,7 @@ describe('gating', () => {
     const plan = planExports(snap, true);
     expect(snap.baseIsCurrent).toBe(false);
     expect(artifact(plan, 'source').caveat).toBe('Has errors');
-    expect(artifact(plan, 'css').blockedReason).toContain('different Cinder base');
+    expect(artifact(plan, 'css').blockedReason).toContain('older version of Cinder');
     expect(artifact(plan, 'tailwind').blockedReason).toBe(artifact(plan, 'css').blockedReason);
     expect(artifact(plan, 'report').files[0]!.text).toContain('"matchesThisBuild": false');
   });

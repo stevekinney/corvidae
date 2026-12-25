@@ -2338,7 +2338,7 @@
       "kind": "family",
       "layer": 4,
       "components": ["shortcut-field"],
-      "dependencies": ["button", "form-field", "foundation", "kbd"],
+      "dependencies": ["form-field", "foundation", "kbd"],
       "modules": []
     },
     "shortcut-hint": {
