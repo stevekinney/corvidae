@@ -50,8 +50,8 @@
   const selectedId = $derived(open ? 'send-email' : undefined);
 </script>
 
-<div style="display: flex; gap: 1rem; align-items: flex-start;">
-  <div style="flex: 1; min-inline-size: 0;">
+<div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start;">
+  <div style="flex: 1 1 18rem; min-inline-size: 0;">
     <ToolCallRail
       bind:this={rail}
       {calls}

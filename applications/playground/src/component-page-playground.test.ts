@@ -2,8 +2,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { toMountProps } from './component-page-live-preview.ts';
 import { buildPlaygroundModel, buildSnippet } from './component-page-playground.ts';
+import { previewContentFor } from './component-page-preview-content.ts';
 import { previewRecipeFor } from './component-page-preview-recipes.ts';
-import type { ComponentManifest, ObjectShape, PropManifest } from './types.ts';
+import type { ComponentManifest, PropManifest } from './types.ts';
 
 function manifest(props: PropManifest[]): ComponentManifest {
   return { name: 'Demo', kebabName: 'demo', file: 'demo.svelte', importPath: 'demo', props };
@@ -39,6 +40,24 @@ describe('buildPlaygroundModel', () => {
     );
     expect(toMountProps(model.controls, {})).toMatchObject({ label: 'Notes' });
   });
+  test('a choice whose documented default is not one of its options starts unset', () => {
+    const model = buildPlaygroundModel(
+      manifest([
+        {
+          name: 'underline',
+          control: { kind: 'select', options: ['always', 'hover'] },
+          bindable: false,
+          optional: true,
+          defaultValue: '"always" ("hover" for `more`)',
+        },
+      ]),
+    );
+    expect(model.controls).toEqual([
+      expect.objectContaining({ name: 'underline', value: '', hasDefault: false, required: false }),
+    ]);
+    expect(toMountProps(model.controls, {})).toEqual({});
+  });
+
   test('classifies boolean/select/text/number props into controls', () => {
     const model = buildPlaygroundModel(
       manifest([
@@ -163,27 +182,24 @@ describe('buildPlaygroundModel', () => {
       ]),
     );
     expect(model.hasUnsatisfiedRequired).toBe(false);
-    // `children` is synthesized into an editable text control (not skipped) so
-    // the live preview renders a labelled instance instead of an empty shell.
+    // Plain `children` get an editable text control rather than a "not adjustable" note.
     expect(model.controls.map((control) => control.name)).toEqual(['multiple', 'children']);
     expect(model.skipped).toEqual([]);
   });
 
-  test('the synthesized children control is a text control seeded with the component name', () => {
-    const model = buildPlaygroundModel(
-      manifest([
-        { name: 'children', control: { kind: 'snippet' }, bindable: false, optional: false },
-      ]),
-    );
-    const childrenControl = model.controls.find((control) => control.name === 'children');
-    expect(childrenControl).toEqual({
+  test('the children control starts with the text written for the component, or with nothing', () => {
+    const children: PropManifest = {
       name: 'children',
-      hasDefault: false,
-      required: true,
-      kind: 'text',
-      isChildren: true,
-      value: 'Demo',
-    });
+      control: { kind: 'snippet' },
+      bindable: false,
+      optional: false,
+    };
+    const startsWith = (kebabName: string) =>
+      buildPlaygroundModel({ ...manifest([children]), kebabName }).controls.find(
+        (control) => control.kind === 'text' && control.isChildren === true,
+      )?.value;
+    expect(startsWith('demo')).toBe('');
+    expect(startsWith('button')).toBe(previewContentFor('button')?.children);
   });
 
   test('a compound component does NOT synthesize a text children control', () => {
@@ -396,23 +412,23 @@ describe('buildPlaygroundModel', () => {
   });
 
   test.each([
-    ['Autocomplete', 'autocomplete', '@lostgradient/cinder', 'behavior'],
-    ['Spectrogram', 'spectrogram', '@lostgradient/cinder', 'behavior'],
-    ['Backdrop', 'backdrop', '@lostgradient/cinder', 'behavior'],
-    ['Alert dialog', 'alert-dialog', '@lostgradient/cinder', 'behavior'],
-    ['Confirm dialog', 'confirm-dialog', '@lostgradient/cinder', 'behavior'],
-    ['Command menu', 'command-menu', '@lostgradient/cinder', 'behavior'],
-    ['Button group', 'button-group', '@lostgradient/cinder', 'structured-children'],
-    ['Checkbox group', 'checkbox-group', '@lostgradient/cinder', 'structured-children'],
-    ['Form field', 'form-field', '@lostgradient/cinder', 'structured-children'],
-    ['Form section', 'form-section', '@lostgradient/cinder', 'structured-children'],
-    ['Scroll area', 'scroll-area', '@lostgradient/cinder', 'structured-children'],
-    ['Segmented control', 'segmented-control', '@lostgradient/cinder', 'structured-children'],
-    ['Side navigation', 'side-navigation', '@lostgradient/cinder', 'structured-children'],
-    ['Sidebar', 'sidebar', '@lostgradient/cinder', 'structured-children'],
+    ['Autocomplete', 'autocomplete', '@lostgradient/cinder'],
+    ['Spectrogram', 'spectrogram', '@lostgradient/cinder'],
+    ['Backdrop', 'backdrop', '@lostgradient/cinder'],
+    ['Alert dialog', 'alert-dialog', '@lostgradient/cinder'],
+    ['Confirm dialog', 'confirm-dialog', '@lostgradient/cinder'],
+    ['Command menu', 'command-menu', '@lostgradient/cinder'],
+    ['Button group', 'button-group', '@lostgradient/cinder'],
+    ['Checkbox group', 'checkbox-group', '@lostgradient/cinder'],
+    ['Form field', 'form-field', '@lostgradient/cinder'],
+    ['Form section', 'form-section', '@lostgradient/cinder'],
+    ['Scroll area', 'scroll-area', '@lostgradient/cinder'],
+    ['Segmented control', 'segmented-control', '@lostgradient/cinder'],
+    ['Side navigation', 'side-navigation', '@lostgradient/cinder'],
+    ['Sidebar', 'sidebar', '@lostgradient/cinder'],
   ] as const)(
     'marks %s as example-only when authored examples are required',
-    (name, kebabName, importPath, examplePlaygroundReason) => {
+    (name, kebabName, importPath) => {
       const model = buildPlaygroundModel({
         name,
         kebabName,
@@ -430,43 +446,46 @@ describe('buildPlaygroundModel', () => {
       });
       expect(model.controls.map((control) => control.name)).toEqual(['value']);
       expect(model.requiresExamplePlayground).toBe(true);
-      expect(model.examplePlaygroundReason).toBe(examplePlaygroundReason);
     },
   );
 
-  test('a select with no defaultValue seeds its value to the first option', () => {
-    const model = buildPlaygroundModel(
+  test('an optional choice with no default stays unset, and out of the code', () => {
+    const choice = (name: string, extra: Partial<PropManifest> = {}): PropManifest => ({
+      name,
+      control: { kind: 'select', options: ['icon', 'large'] },
+      bindable: false,
+      optional: true,
+      ...extra,
+    });
+    const { controls } = buildPlaygroundModel(
       manifest([
-        {
-          name: 'variant',
-          control: { kind: 'select', options: ['primary', 'secondary'] },
-          bindable: false,
-          optional: true,
-        },
+        choice('size'),
+        choice('fit', { defaultValue: 'large' }),
+        choice('kind', { optional: false }),
       ]),
     );
-    expect(model.controls[0]).toEqual({
-      name: 'variant',
-      hasDefault: false,
-      required: false,
-      kind: 'select',
-      options: ['primary', 'secondary'],
-      value: 'primary',
-    });
+    expect(controls.map(({ value }) => value)).toEqual(['', 'large', 'icon']);
+    expect(buildSnippet('Demo', controls, {})).toBe('<Demo kind="icon" />');
   });
 
-  test('required text controls seed readable defaults', () => {
+  test('a required value nobody wrote is reported, never invented', () => {
     const model = buildPlaygroundModel(
       manifest([
         { name: 'id', control: { kind: 'text' }, bindable: false, optional: false },
         { name: 'label', control: { kind: 'text' }, bindable: false, optional: false },
+        { name: 'count', control: { kind: 'number' }, bindable: false, optional: false },
+        {
+          name: 'items',
+          control: { kind: 'array', rawType: 'string[]', element: { kind: 'string' } },
+          bindable: false,
+          optional: false,
+        },
       ]),
     );
-    expect(model.hasUnsatisfiedRequired).toBe(false);
-    expect(model.controls).toEqual([
-      { name: 'id', hasDefault: false, required: true, kind: 'text', value: 'demo-example' },
-      { name: 'label', hasDefault: false, required: true, kind: 'text', value: 'Demo' },
-    ]);
+    // Nobody reads an id, so that one is derived.
+    expect(model.unsatisfiedRequired).toEqual(['label', 'count', 'items']);
+    expect(model.controls.map(({ value }) => value)).toEqual(['demo-example', '', 0]);
+    expect(model.seeds).toEqual([]);
   });
 });
 
@@ -506,185 +525,44 @@ describe('image seeds', () => {
 });
 
 describe('structural seeds', () => {
-  test('satisfies a required array-of-object prop instead of blocking on it', () => {
-    // The motivating case: a required `items: Item[]` used to be `unknown`, which
-    // counted as unsynthesizable and deleted the component's whole Playground
-    // section. It is now satisfied by a synthesized placeholder.
-    const model = buildPlaygroundModel(
-      manifest([
-        {
-          name: 'items',
-          control: {
-            kind: 'array',
-            rawType: 'Item[]',
-            element: {
-              fields: [
-                { name: 'id', shape: { kind: 'string' } },
-                { name: 'label', shape: { kind: 'string' } },
-              ],
-              degenerate: false,
-            },
-          },
-          bindable: false,
-          optional: false,
-        },
-      ]),
-    );
-    expect(model.hasUnsatisfiedRequired).toBe(false);
-    expect(model.unsatisfiedRequired).toEqual([]);
-    expect(model.skipped).toEqual([]);
-    // Three elements, so a list renders as a real multi-item instance.
-    expect(model.seeds).toHaveLength(1);
-    expect(model.seeds[0]?.value).toEqual([
-      { id: 'one', label: 'Label one' },
-      { id: 'two', label: 'Label two' },
-      { id: 'three', label: 'Label three' },
-    ]);
+  const list = (name: string, extra: Partial<PropManifest> = {}): PropManifest => ({
+    name,
+    control: { kind: 'array', rawType: 'string[]', element: { kind: 'string' } },
+    bindable: false,
+    optional: false,
+    ...extra,
   });
 
-  test('synthesizes a NESTED array as an array, not as its own internals', () => {
-    // Arrays are objects to the type checker, so a nested `shortcuts: Entry[]`
-    // used to fall through to the object branch and serialize the ARRAY's own
-    // members as if they were data — `shortcuts: { length: 10, '__@unscopables@38': {} }`
-    // reached the copyable snippet for KeyboardShortcuts.
+  test('leaves an optional or defaulted list alone when nothing was written for it', () => {
+    // Supplying a value the component did not ask for overwrites its own: `PhoneInput.countries`
+    // once had its full list replaced by three invented ones.
     const model = buildPlaygroundModel(
       manifest([
-        {
-          name: 'groups',
-          control: {
-            kind: 'array',
-            rawType: 'Group[]',
-            element: {
-              fields: [
-                { name: 'label', shape: { kind: 'string' } },
-                {
-                  name: 'shortcuts',
-                  shape: {
-                    kind: 'array',
-                    element: {
-                      fields: [{ name: 'action', shape: { kind: 'string' } }],
-                      degenerate: false,
-                    },
-                  },
-                },
-              ],
-              degenerate: false,
-            },
-          },
-          bindable: false,
-          optional: false,
-        },
+        list('optionalItems', { optional: true }),
+        list('defaultedItems', { defaultValue: [] }),
       ]),
     );
-    const seeded = model.seeds[0]?.value as Array<Record<string, unknown>> | undefined;
-    const first = seeded?.[0];
-    expect(Array.isArray(first?.['shortcuts'])).toBe(true);
-    expect(first?.['shortcuts']).toEqual([{ action: 'Action one' }, { action: 'Action two' }]);
-    expect(model.seeds[0]?.source).toContain("shortcuts: [{ action: 'Action one' }");
-  });
-
-  test('never seeds an optional or defaulted structural prop', () => {
-    // `buildSnippet` always emits seeds and `toMountProps` always passes them,
-    // so seeding a prop the component did not require OVERWRITES its own
-    // behavior: `ChoiceGrid.values` (optional, defaults to `[]`) got invented
-    // data, and `PhoneInput.countries` (optional) had its full 245-country list
-    // replaced by three. Same rule as the synthesized `''`/`0` control values.
-    const element: ObjectShape = {
-      fields: [{ name: 'label', shape: { kind: 'string' } }],
-      degenerate: false,
-    };
-    const model = buildPlaygroundModel(
-      manifest([
-        {
-          name: 'optionalItems',
-          control: { kind: 'array', rawType: 'Item[]', element },
-          bindable: false,
-          optional: true,
-        },
-        {
-          name: 'defaultedItems',
-          control: { kind: 'array', rawType: 'Item[]', element },
-          bindable: false,
-          optional: false,
-          defaultValue: [],
-        },
-        {
-          name: 'requiredItems',
-          control: { kind: 'array', rawType: 'Item[]', element },
-          bindable: false,
-          optional: false,
-        },
-      ]),
-    );
-    // Only the prop that would otherwise BLOCK the preview is seeded.
-    expect(model.seeds.map((seed) => seed.name)).toEqual(['requiredItems']);
-    // The other two are surfaced as non-adjustable rather than silently faked.
+    expect(model.seeds).toEqual([]);
     expect(model.skipped).toEqual(['optionalItems', 'defaultedItems']);
     expect(model.hasUnsatisfiedRequired).toBe(false);
   });
 
-  test('never invents a member for an index-signature-only record', () => {
-    // `MatrixChartDatum = Record<string, string | number>` has no named field,
-    // and the component's sibling props name KEYS of the datum — so any datum
-    // invented here would contradict them. Seed the empty array instead and let
-    // the component show its real empty state.
-    const model = buildPlaygroundModel(
-      manifest([
-        {
-          name: 'data',
-          control: {
-            kind: 'array',
-            rawType: 'Datum[]',
-            element: { fields: [], degenerate: true },
-          },
-          bindable: false,
-          optional: false,
-        },
-      ]),
-    );
-    expect(model.seeds[0]?.value).toEqual([{}, {}, {}]);
-    expect(model.seeds[0]?.source).toBe('[{}, {}, {}]');
-  });
+  test('prints written values as Svelte source, inline when short and as a preamble when long', () => {
+    const short = buildPlaygroundModel({ ...manifest([list('keys')]), kebabName: 'shortcut-hint' });
+    expect(buildSnippet('Widget', short.controls, {}, short.seeds)).toContain("keys={['");
 
-  test('emits seeds as Svelte source, inline when short and as a preamble when long', () => {
-    const shortSeed = buildPlaygroundModel(
-      manifest([
-        {
-          name: 'keys',
-          control: { kind: 'array', rawType: 'string[]', element: { kind: 'string' } },
-          bindable: false,
-          optional: false,
-        },
-      ]),
-    );
-    // Short enough to read inline as an expression attribute.
-    expect(buildSnippet('Widget', shortSeed.controls, {}, shortSeed.seeds)).toContain('keys={[');
-
-    const longSeed = buildPlaygroundModel(
-      manifest([
-        {
-          name: 'items',
-          control: {
-            kind: 'array',
-            rawType: 'Item[]',
-            element: {
-              fields: [
-                { name: 'identifier', shape: { kind: 'string' } },
-                { name: 'description', shape: { kind: 'string' } },
-              ],
-              degenerate: false,
-            },
-          },
-          bindable: false,
-          optional: false,
-        },
-      ]),
-    );
-    const snippet = buildSnippet('Widget', longSeed.controls, {}, longSeed.seeds, 'pkg/widget');
-    // A nine-field object array inline is not how anyone writes this.
+    const long = buildPlaygroundModel({
+      ...manifest([list('options', { optional: true })]),
+      kebabName: 'select',
+    });
+    const snippet = buildSnippet('Widget', long.controls, {}, long.seeds, 'pkg/widget');
     expect(snippet).toContain("import { Widget } from 'pkg/widget';");
-    expect(snippet).toContain('const items = [');
-    expect(snippet).toContain('<Widget {items} />');
+    // Annotated, so TypeScript keeps a literal like `tone: 'info'` instead of widening it to string.
+    expect(snippet).toContain("import type { ComponentProps } from 'svelte';");
+    expect(snippet).toContain(
+      "const options: ComponentProps<typeof Widget>['options'] = [{ value: ",
+    );
+    expect(snippet).toContain('<Widget {options} />');
   });
 });
 
@@ -758,6 +636,46 @@ describe('buildSnippet', () => {
         '{#snippet children()}Announcement{/snippet}',
       ),
     ).toBe('<Marquee label="Announcements">{#snippet children()}Announcement{/snippet}</Marquee>');
+  });
+
+  test.each([
+    ['floating-action', 'FloatingAction', "import Plus from '@lucide/svelte/icons/plus';"],
+    ['tooltip', 'Tooltip', "import { Button } from '@lostgradient/cinder';"],
+  ])(
+    'imports the components inside the %s recipe children',
+    (recipeName, exportName, statement) => {
+      const recipe = previewRecipeFor(recipeName);
+      const snippet = buildSnippet(
+        exportName,
+        [],
+        {},
+        [],
+        'pkg/widget',
+        recipe?.props,
+        recipe?.snippetChildren,
+        recipe?.snippetImports,
+      );
+      expect(snippet).toContain(statement);
+      expect(snippet).toContain(`import { ${exportName} } from 'pkg/widget';`);
+    },
+  );
+
+  test('every recipe imports each component its children use', () => {
+    const cwd = new URL('../../../components', import.meta.url).pathname;
+    const names = [...new Bun.Glob('*/src/components/*/*.meta.json').scanSync({ cwd })].map(
+      (file) => file.split('/').at(-2)!,
+    );
+    const checked: string[] = [];
+    for (const name of names) {
+      const recipe = previewRecipeFor(name);
+      for (const [, component] of recipe?.snippetChildren?.matchAll(/<([A-Z]\w*)/g) ?? []) {
+        checked.push(name);
+        expect(recipe?.snippetImports?.join('\n') ?? '', name).toMatch(
+          new RegExp(`\\b${component}\\b`),
+        );
+      }
+    }
+    expect(checked).toContain('tooltip');
   });
 
   test('preserves Marquee separator semantics in the generated snippet', () => {

@@ -20,6 +20,12 @@ describe('selectOverviewExample', () => {
     expect(selectOverviewExample([plain, featured], false)).toBe(featured);
   });
 
+  test('prefers the basic example over one that sorts before it', () => {
+    const basic = { scenario: 'basic', title: 'Basic' };
+    expect(selectOverviewExample([plain, basic], false)).toBe(basic);
+    expect(selectOverviewExample([basic, featured], false)).toBe(featured);
+  });
+
   test('falls back to the first example', () => {
     expect(selectOverviewExample([plain, { scenario: 'c', title: 'C' }], false)).toBe(plain);
   });

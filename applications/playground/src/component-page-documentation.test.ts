@@ -606,12 +606,11 @@ describe('component-page single-scroll layout', () => {
 
   test('withholds only the generated snippet when a required non-snippet prop has no default', async () => {
     const required = baseFixture();
-    // A required `unknown` prop with no default can't be synthesized, so the
+    // A required `unknown` prop with no default has no value to mount with, so the
     // COPYABLE SNIPPET is withheld — it would not compile if pasted. Everything
     // else the playground block offers survives, and the reader is told which
     // prop was the problem. Suppressing the whole block here is what made ~20
-    // components report "no adjustable props" when the real cause was a
-    // synthesis failure.
+    // components report "no adjustable props" when one value was missing.
     required.propsManifest.props = [
       {
         name: 'value',
@@ -637,7 +636,7 @@ describe('component-page single-scroll layout', () => {
     expect(note).not.toBeNull();
     const noteText = note?.textContent ?? '';
     expect(noteText).toContain('value');
-    expect(noteText).toContain('required prop');
+    expect(noteText).toContain('needs data');
     // The old blanket line was a lie in exactly this case.
     expect(noteText).not.toContain('no adjustable props');
 
@@ -653,8 +652,10 @@ describe('component-page single-scroll layout', () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
 
-    const note = document.querySelector('.dx-play__note');
-    expect(note?.textContent).toContain('no adjustable props');
+    const caption = document.querySelector('.dx-stage__note');
+    expect(caption?.textContent).toContain('no adjustable props');
+    // A panel holding one sentence would take a third of the page from the preview.
+    expect(document.querySelector('.dx-playground__panel')).toBeNull();
     expect(screen.getByRole('radiogroup', { name: 'Stage width' })).toBeTruthy();
 
     unmount();
@@ -702,40 +703,12 @@ describe('component-page single-scroll layout', () => {
     expect(play).not.toBeNull();
     // No generated snippet — the component is documented through its examples…
     expect(play?.querySelector('pre[data-language="svelte"]')).toBeNull();
-    // …and it says so, rather than claiming there is nothing to adjust.
-    const noteText = play?.querySelector('.dx-play__note')?.textContent ?? '';
-    expect(noteText).toContain('documented through its examples');
-    expect(noteText).not.toContain('no adjustable props');
+    expect(play?.textContent).not.toContain('no adjustable props');
     // Their controls would only mutate hidden local state: the featured example
-    // remains authoritative, so the panel does not present inert inputs.
-    expect(play?.querySelector('.dx-play__controls')).toBeNull();
+    // remains authoritative, so there is no panel, rather than one that explains itself.
+    expect(play?.querySelector('.dx-playground__panel')).toBeNull();
     // This fixture has neither a mountable preview nor any example to resize.
     expect(screen.queryByRole('radiogroup', { name: 'Stage width' })).toBeNull();
-
-    unmount();
-    await tick();
-  });
-
-  test('explains structured composition when an authored example is required', async () => {
-    const exampleOnly = baseFixture();
-    exampleOnly.component.id = 'button-group';
-    exampleOnly.component.name = 'Button group';
-    exampleOnly.component.exportName = 'ButtonGroup';
-    exampleOnly.propsManifest = {
-      name: 'ButtonGroup',
-      kebabName: 'button-group',
-      file: 'button-group.svelte',
-      importPath: '@lostgradient/cinder',
-      props: [],
-    };
-    installDocumentationDataIsland(exampleOnly);
-
-    const { unmount } = render(ComponentPage);
-    await findHeroHeading('Button group');
-
-    const noteText = document.querySelector('.dx-play__note')?.textContent ?? '';
-    expect(noteText).toMatch(/structured\s+child composition/);
-    expect(noteText).not.toContain('data, callbacks');
 
     unmount();
     await tick();
