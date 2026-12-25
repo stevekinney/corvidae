@@ -250,3 +250,19 @@ test.describe('the MCP server link in the navigation', () => {
     });
   }
 });
+
+test('a preview’s caption starts where the component above it does', async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/page/audio-player');
+    const [caption, player] = await Promise.all(
+      ['.dx-stage__label', '.cinder-audio-player'].map((selector) =>
+        page
+          .locator(`.dx-playground ${selector}`)
+          .first()
+          .evaluate((element) => element.getBoundingClientRect().left),
+      ),
+    );
+    expect(caption).toBeCloseTo(player!, 0);
+  }
+});

@@ -3083,7 +3083,8 @@
   }
   .dx-stage__note {
     margin: 0;
-    padding: var(--cinder-space-2) var(--cinder-space-4);
+    /* The canvas's own inset, so the caption starts where the component above it does. */
+    padding: var(--cinder-space-2) clamp(1rem, 2.5vw, 1.75rem);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
   }

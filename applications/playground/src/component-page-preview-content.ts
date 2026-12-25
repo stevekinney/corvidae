@@ -357,7 +357,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
       value: 'https://app.example.com/invite/abc123xyz',
     },
   },
-  'shortcut-field': { props: { label: 'Open command palette', value: ['Mod', 'K'] } },
+  'shortcut-field': { props: { label: 'Open command palette', value: ['Meta', 'K'] } },
   'shortcut-hint': {
     props: { keys: ['Meta', 'Shift', 'P'] },
     children: 'Open the command palette',
@@ -393,7 +393,9 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
       ],
     },
   },
-  'tag-input': { props: { 'aria-label': 'Tags', value: ['Design', 'Research'] } },
+  'tag-input': {
+    props: { 'aria-label': 'Tags', placeholder: 'Add a tag', value: ['Design', 'Research'] },
+  },
   'terminal-output': {
     props: { value: '$ bun run build\nbundled 214 modules in 1.8 s\nwrote dist/index.js' },
   },

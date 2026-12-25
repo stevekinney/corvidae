@@ -140,6 +140,9 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
   'featured-icon': { prefersFeaturedExample: true },
   // Its match count and buttons follow a search and callbacks a control cannot hold.
   'find-bar': { prefersFeaturedExample: true },
+  // Bare, it is a label over a number. Its job is a value that inherits a default until somebody
+  // overrides it, which takes the editor its example passes.
+  'parameter-field': { prefersFeaturedExample: true },
   footer: { prefersFeaturedExample: true },
   form: { prefersFeaturedExample: true },
   'guidance-region': { prefersFeaturedExample: true },
