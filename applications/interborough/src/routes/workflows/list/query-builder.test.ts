@@ -11,8 +11,9 @@ import {
   QUERY_FAILURE_FIELD_OPTIONS,
   queryConditionRowsToAttributeFilters,
   queryConditionRowsToRawPreview,
-  type QueryConditionRow,
 } from './query-builder.ts';
+
+type QueryConditionRow = ReturnType<typeof attributeFiltersToQueryConditionRows>[number];
 
 function row(
   key: string,

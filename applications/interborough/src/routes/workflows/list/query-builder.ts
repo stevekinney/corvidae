@@ -34,7 +34,7 @@ function isQueryConditionOperator(value: string): value is QueryConditionOperato
 }
 
 /** One condition row in the visual builder. `value` is always the raw text the operator input holds — type inference happens on export, mirroring the URL layer (`inferAttributeScalar`). */
-export interface QueryConditionRow {
+interface QueryConditionRow {
   readonly id: string;
   readonly key: string;
   readonly operator: QueryConditionOperator;
