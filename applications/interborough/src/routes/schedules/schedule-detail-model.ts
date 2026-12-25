@@ -42,8 +42,8 @@ export function hasNoNextRun(
 /**
  * What Run now is called. While a run is going it says what pressing it does to that run, which
  * follows how the schedule handles overlapping runs: it starts beside it, waits for it or replaces
- * it. A schedule that skips an overlapping run keeps "Run now", which is off until that run ends
- * ({@link runGoingReason}). A workflow's file is started directly, whatever its trigger says of
+ * it. A schedule that skips an overlapping run is still "Run now" here: the page turns the button off
+ * while it waits for that run ({@link runGoingReason}). A workflow's file is started directly, whatever its trigger says of
  * overlap.
  */
 export function runNowLabel(

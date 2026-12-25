@@ -328,9 +328,9 @@ describe('a schedule while one of its runs is going', () => {
     expect(await findByRole('button', { name: 'Queue a run' })).not.toBeNull();
   });
 
-  test('holds Run now, and says why, on a schedule that would skip the press', async () => {
+  test('is off and says a run is going, on a schedule that would skip the press', async () => {
     const going = runFixture('run-now', 'agentRun', { status: 'running' });
-    const { findByRole } = open(`/schedules/${DAILY}`, {
+    const { findByRole, queryByRole } = open(`/schedules/${DAILY}`, {
       runs: [going],
       schedules: [
         scheduleFixture(DAILY, 'agentRun', {
@@ -340,14 +340,15 @@ describe('a schedule while one of its runs is going', () => {
       ],
     });
 
-    const button = await findByRole('button', { name: 'Run now' });
-    await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'));
-    const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
-    expect(reason?.textContent).toBe('A run is still going.');
-    expect(button.getAttribute('title')).toBe('A run is still going.');
+    const button = await findByRole('button', { name: 'A run is going' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    // The label is the reason, so nothing repeats it, and the button stays in the tab order.
+    expect(button.hasAttribute('aria-describedby')).toBe(false);
+    expect(button.hasAttribute('title')).toBe(false);
     expect(button.hasAttribute('disabled')).toBe(false);
+    expect(queryByRole('button', { name: 'Run now' })).toBeNull();
     await fireEvent.click(button);
-    expect(stub?.callsTo('weft.schedules.runnow')).toHaveLength(0);
+    expect(stub?.callsTo('bureau.schedules.runnow')).toHaveLength(0);
   });
 
   test('says in the details that a file’s overlap rule is for its scheduled runs', async () => {

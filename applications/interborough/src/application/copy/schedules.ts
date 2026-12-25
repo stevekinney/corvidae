@@ -151,6 +151,8 @@ export const SCHEDULE_COPY = {
       second: 'Start a second run',
       queue: 'Queue a run',
       replace: 'Replace the current run',
+      /** Run now is off until the run ends, and this is all that says so. */
+      wait: 'A run is going',
     },
     runsHeading: 'Runs',
     runsNote: (zone: string): string => `Upcoming above, past below, times in ${zone}`,

@@ -16,7 +16,7 @@
    *
    * While a run of the schedule is going, Run now is named for what it does to that run: "Start a
    * second run", "Queue a run" or "Replace the current run". On a schedule that skips an overlapping
-   * run it is off until that run ends, with that as its reason.
+   * run it is off, and reads "A run is going", until that run ends.
    *
    * The page refreshes the moment a `schedule:fired` or `schedule:missed-fire` event arrives. Every
    * write is made against the revision (or file hash) the page read, and one that was refused for
@@ -280,8 +280,9 @@
     {@const input = scheduleInput(schedule, overlay.data?.inputs?.get(schedule.id), file)}
     {@const switchWritable = !fileDefined && (allowed.pause || allowed.resume)}
     {@const switchable = switchWritable || kind.kind === 'workflow-file'}
-    {@const runNowReason =
-      runNowOffReason(row) ?? runGoingReason(schedule, kind.kind, runHistory.data?.items ?? [])}
+    {@const blockedReason = runNowOffReason(row)}
+    {@const goingReason = runGoingReason(schedule, kind.kind, runHistory.data?.items ?? [])}
+    {@const runNowReason = blockedReason ?? goingReason}
     <!-- A schedule that will not start is held, whatever the Bureau last saw: its switch would claim
          it is on, so the status says what it needs, as the list's row does, and the switch is gone. -->
     {@const held = row.statusKey === 'active' && row.blockers.length > 0}
@@ -390,29 +391,37 @@
             </Button>
           {/if}
           {#if allowed.runNow}
-            <!-- A reason it is off keeps the button in the tab order, so the reason is read where it is felt. -->
+            {@const waiting = blockedReason === null && goingReason !== null}
+            <!-- A reason it is off keeps the button in the tab order, so the reason is read where it is felt.
+                 What blocks the schedule is described; a run it waits for is the button's own label, which
+                 a phone shows too. -->
             <Button
               data-changes
               variant="secondary"
               size="sm"
               disabled={runNowReason === null && !writable}
-              title={runNowReason ?? writeGate.title}
-              {...runNowReason === null
+              title={blockedReason ?? writeGate.title}
+              {...runNowReason === null ? {} : { 'aria-disabled': 'true' }}
+              {...blockedReason === null
                 ? {}
-                : { 'aria-disabled': 'true', 'aria-describedby': 'ib-schedule-run-now-reason' }}
+                : { 'aria-describedby': 'ib-schedule-run-now-reason' }}
               onclick={() => {
                 if (runNowReason === null) actions.runNow.mutate(target);
               }}
             >
-              <Play aria-hidden="true" size={14} />
-              {runNowLabel(
-                schedule.overlap,
-                kind.kind,
-                runNowReason === null && goingRun !== undefined,
-              )}
+              {#if waiting}
+                {copy.runNowWhileGoing.wait}
+              {:else}
+                <Play aria-hidden="true" size={14} />
+                {runNowLabel(
+                  schedule.overlap,
+                  kind.kind,
+                  runNowReason === null && goingRun !== undefined,
+                )}
+              {/if}
             </Button>
-            {#if runNowReason !== null}
-              <VisuallyHidden id="ib-schedule-run-now-reason">{runNowReason}</VisuallyHidden>
+            {#if blockedReason !== null}
+              <VisuallyHidden id="ib-schedule-run-now-reason">{blockedReason}</VisuallyHidden>
             {/if}
           {/if}
           {#if !fileDefined && kind.kind !== 'unknown'}

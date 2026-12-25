@@ -1184,7 +1184,7 @@ async function answerCurrentRun(page: Page, ended: () => boolean): Promise<void>
 }
 
 for (const width of [375, 1280]) {
-  test(`Daily summary while its run is going: Run now is off with its reason, and on again once the run ends, at ${width} pixels`, async ({
+  test(`Daily summary while its run is going: the button is off and says so, and is Run now again once the run ends, at ${width} pixels`, async ({
     page,
     checkA11y,
   }) => {
@@ -1195,9 +1195,19 @@ for (const width of [375, 1280]) {
     const header = page.locator('main .cinder-page-header');
 
     const runNow = header.getByRole('button', { name: 'Run now' });
-    await expect(runNow).toHaveAttribute('aria-disabled', 'true');
-    await expect(runNow).toHaveAccessibleDescription('A run is still going.');
+    const waiting = header.getByRole('button', { name: 'A run is going' });
+    await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+    await expect(waiting).toBeInViewport({ ratio: 1 });
+    await expect(runNow).toHaveCount(0);
     await expect(runsList(page)).toContainText('Running');
+    // The longer label keeps the actions on one row, at a phone's width too.
+    const boxes = await readBoxes(page, {
+      edit: header.getByRole('button', { name: 'Edit' }),
+      waiting,
+      more: header.getByRole('button', { name: 'More actions' }),
+    });
+    expect(Math.abs(boxes.edit.y - boxes.waiting.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(boxes.more.y - boxes.waiting.y)).toBeLessThanOrEqual(2);
 
     await page.mouse.move(0, 0);
     await captureForDesignReview(page, {
@@ -1211,7 +1221,8 @@ for (const width of [375, 1280]) {
     await page.reload();
     await expect(header).toBeVisible();
     await expect(runsList(page)).not.toContainText('Running');
-    await expect(runNow).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(runNow).toBeEnabled();
+    await expect(waiting).toHaveCount(0);
   });
 }
 
