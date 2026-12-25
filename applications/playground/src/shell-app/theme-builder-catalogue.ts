@@ -66,7 +66,8 @@ function readable(text: string): string {
     .replaceAll('\u0000', '.');
 }
 
-function friendlyName(path: string): string {
+/** A token's name in words, for a path the catalogue lists or one Cinder no longer has. */
+export function friendlyName(path: string): string {
   const words = readable(path);
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

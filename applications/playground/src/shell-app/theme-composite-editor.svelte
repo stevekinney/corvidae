@@ -109,7 +109,7 @@
   const current = $derived(
     sourceOnly
       ? 'Source only; no CSS value'
-      : (controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet'),
+      : (controller.draftValues.get(row.cssProperty) ?? controller.missingValue),
   );
 
   // The fields follow the committed value when the token, scope, context or revision changes,

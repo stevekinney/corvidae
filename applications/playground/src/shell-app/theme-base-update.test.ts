@@ -13,6 +13,7 @@ import { createEnvelope, envelopeFromValue } from './theme-envelope.ts';
 import { planExports } from './theme-export-plan.ts';
 import { takeExportSnapshot } from './theme-export-snapshot.ts';
 import ThemeInterchange from './theme-interchange.svelte';
+import ThemeOlderNotice from './theme-older-notice.svelte';
 import { paletteDraftState } from './theme-palette-from-color.ts';
 import { memoEvaluator, oklchColor } from './theme-remediation-test-support.ts';
 
@@ -48,9 +49,9 @@ async function reopen(
     store.seed('themes', 'second', { ...record, id: 'second', envelope: second });
   }
   first.controller.stop();
-  const { controller } = tab(store, null, memoEvaluator);
+  const { controller, workbench } = tab(store, null, memoEvaluator);
   await controller.start();
-  return { controller, envelope, store, id };
+  return { controller, workbench, envelope, store, id };
 }
 
 const valueOf = async (envelope: ThemeEnvelope, property: string) => {
@@ -120,7 +121,10 @@ describe('opening a theme made with an older Cinder', () => {
       ...old,
       overrides: { ...old.overrides, shared: { radius: { medium: px(7), retired: px(3) } } },
     }));
-    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['radius.retired'] });
+    expect(controller.baseNotice).toMatchObject({
+      kind: 'blocked',
+      changes: [{ path: 'radius.retired', reason: 'gone' }],
+    });
     expect(controller.draft!.envelope.base.sourceDigest).toBe(envelope.base.sourceDigest);
 
     await controller.dropUnfitChanges();
@@ -139,7 +143,10 @@ describe('opening a theme made with an older Cinder', () => {
         shared: { accent: { solid: { $root: px(3), hover: strong } } },
       },
     }));
-    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['accent.solid'] });
+    expect(controller.baseNotice).toMatchObject({
+      kind: 'blocked',
+      changes: [{ path: 'accent.solid', reason: 'value' }],
+    });
     await controller.dropUnfitChanges();
     expect(controller.baseNotice?.kind).toBe('updated');
     expect(controller.draft!.envelope.overrides.shared).toEqual({
@@ -157,7 +164,10 @@ describe('opening a theme made with an older Cinder', () => {
         },
       },
     }));
-    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['radius.medium'] });
+    expect(controller.baseNotice).toMatchObject({
+      kind: 'blocked',
+      changes: [{ path: 'radius.medium', reason: 'value' }],
+    });
     await controller.dropUnfitChanges();
     expect(controller.baseNotice?.kind).toBe('updated');
     expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { small: px(2) } });
@@ -175,7 +185,10 @@ describe('opening a theme made with an older Cinder', () => {
         shared: { radius: { full, small: alias('radius.retired') }, button },
       },
     }));
-    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['radius.small'] });
+    expect(controller.baseNotice).toMatchObject({
+      kind: 'blocked',
+      changes: [{ path: 'radius.small', reason: 'value' }],
+    });
     await controller.dropUnfitChanges();
     expect(controller.baseNotice?.kind).toBe('updated');
     expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { full }, button });
@@ -189,7 +202,10 @@ describe('opening a theme made with an older Cinder', () => {
     });
     const { controller, id } = await reopen(withSolid(px(3)), withSolid(solid));
     expect(controller.library.activeId).toBe(id);
-    expect(controller.baseNotice).toMatchObject({ kind: 'blocked', paths: ['accent.solid'] });
+    expect(controller.baseNotice).toMatchObject({
+      kind: 'blocked',
+      changes: [{ path: 'accent.solid', reason: 'value' }],
+    });
     const removal = controller.dropUnfitChanges();
     await controller.switchTheme('second');
     await removal;
@@ -228,5 +244,97 @@ describe('opening a theme made with an older Cinder', () => {
     });
     await controller.switchTheme(id);
     expect(controller.baseNotice).toBeNull();
+  });
+});
+
+describe('the notice of a theme that cannot update', () => {
+  const context = { colorMode: 'light', motion: 'default' } as const;
+  const shared = (radius: JsonObject) => (old: ThemeEnvelope) => ({
+    ...old,
+    overrides: { ...old.overrides, shared: { radius } },
+  });
+
+  /** Mount the notice for a reopened theme, and open its review. */
+  async function review(edit: (envelope: ThemeEnvelope) => ThemeEnvelope) {
+    const opened = await reopen(edit);
+    const target = document.body.appendChild(document.createElement('div'));
+    const mounted = mount(ThemeOlderNotice, {
+      target,
+      props: { controller: opened.controller, context },
+    });
+    await tick();
+    const button = (name: string) =>
+      [...document.querySelectorAll('button')].find(
+        (element) => (element.getAttribute('aria-label') ?? element.textContent?.trim()) === name,
+      );
+    return {
+      ...opened,
+      button,
+      notice: () => target.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      open: async () => {
+        button('Review')!.click();
+        await tick();
+        return document.querySelector('dialog')!.textContent.replace(/\s+/g, ' ');
+      },
+      close: async () => {
+        await unmount(mounted);
+        target.remove();
+      },
+    };
+  }
+
+  test('one change is named with its value, and nothing is said of others when there are none', async () => {
+    const page = await review(shared({ retired: px(3) }));
+    expect(page.notice()).toContain('1 change doesn’t fit today’s Cinder');
+    const text = await page.open();
+    expect(text).toContain('Radius retired');
+    expect(text).toContain('No longer in Cinder');
+    expect(text).toContain('3px');
+    expect(text).not.toContain('Your other');
+    expect(page.button('Remove it')).toBeDefined();
+    await page.close();
+  });
+
+  test('two changes are removed together, and the one that fits is said to stay', async () => {
+    const page = await review((old) => ({
+      ...old,
+      overrides: {
+        ...old.overrides,
+        shared: {
+          radius: { medium: px(7), retired: px(3) },
+          accent: { solid: { $root: px(3) } },
+        },
+      },
+    }));
+    const text = await page.open();
+    expect(text).toContain('Cinder can’t use this value now');
+    expect(text).toContain('Your other change stays.');
+    page.button('Remove both')!.click();
+    await page.controller.flush();
+    await tick();
+    expect(page.controller.baseNotice?.kind).toBe('updated');
+    expect(page.controller.changedPaths).toEqual(new Set(['radius.medium']));
+    expect(page.notice()).toContain('Updated to the current Cinder');
+    await page.close();
+  });
+
+  test('once the change is reset by hand the theme is ready to update', async () => {
+    const page = await review(shared({ medium: px(7), small: { $type: 'number', $value: 3 } }));
+    await page.controller.reset({ kind: 'field', path: 'radius.small' }, 'Reset radius.small');
+    await tick();
+    expect(page.notice()).toContain('Your theme is ready to update');
+    expect(page.button('Review')).toBeUndefined();
+    expect(page.button('Update')).toBeDefined();
+    await page.close();
+  });
+
+  test('a palette left open closes, since an older theme makes none', async () => {
+    const { controller, workbench, id } = await reopen(shared({ retired: px(3) }));
+    await controller.createTheme('Harbor');
+    expect(controller.unfitChanges).toBeNull();
+    workbench.paletteOpen = true;
+    await controller.switchTheme(id);
+    expect(controller.unfitChanges).toEqual([{ path: 'radius.retired', reason: 'gone' }]);
+    expect(workbench.paletteOpen).toBe(false);
   });
 });
