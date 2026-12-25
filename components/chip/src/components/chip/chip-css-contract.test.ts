@@ -62,8 +62,17 @@ describe('Chip surface and CSS contracts', () => {
   // sign it could be pressed, so a toggle carries the control edge and a label does not.
   test('a resting toggle chip carries the control edge and a display chip does not', () => {
     expect(chipCss).toMatch(
-      /button\.cinder-chip\[data-cinder-variant='neutral'\]:not\(\[aria-pressed='true'\], :disabled\):not\(\s*:focus-visible\s*\) \{\s*border-color: var\(--cinder-border-control\);/,
+      /button\.cinder-chip:not\(\[aria-pressed='true'\], :disabled\):not\(:focus-visible\) \{\s*border-color: var\(--cinder-border-control\);/,
     );
+  });
+
+  // The hover and press overlays are the chip's background image, which the shorthand clears.
+  test('a resting toggle chip of any variant is unfilled and leaves the hover overlay alone', () => {
+    const body = cssRuleBody(
+      "button.cinder-chip[data-cinder-variant]:not([aria-pressed='true'], :disabled)",
+    );
+    expect(body).toContain('background-color: var(--cinder-surface-raised)');
+    expect(body).not.toMatch(/background(-image)?:/);
   });
 
   test('an unselected display chip is filled with no edge (COR-2312)', () => {

@@ -343,7 +343,9 @@
 
 .weft-workflows-table__id-start {
   display: inline-block;
-  max-inline-size: calc(100% - 8ch);
+  /* Whole characters only, so no part of one is left as a gap before the end. Browsers store widths
+   * in fractions of a pixel, so a little slack on each side keeps the last character. */
+  max-inline-size: calc(round(down, 100% - 8ch + 0.25px, 1ch) + 0.5px);
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: bottom;

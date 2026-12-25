@@ -128,24 +128,16 @@
    * word for word, and nothing said it could be pressed (Loupe audit rounds two and three). The
    * edge is the shared control border, so an interactive chip is outlined where a label is only
    * filled; the chip's box is unchanged because the edge was always there, transparent. A focused
-   * chip hands the edge to the ring, and a selected or disabled one has its own. */
-  button.cinder-chip[data-cinder-variant='neutral']:not([aria-pressed='true'], :disabled):not(
-      :focus-visible
-    ) {
+   * chip hands the edge to the ring, and a selected or disabled one has its own. A status or accent
+   * chip rests the same way and keeps its hue in its label, so its tint is what says it is on. */
+  button.cinder-chip:not([aria-pressed='true'], :disabled):not(:focus-visible) {
     border-color: var(--cinder-border-control);
-    /* Unfilled, since a filled chip among its neighbours reads as the chosen one. */
-    background: var(--cinder-surface-raised);
   }
 
-  /* Pressing any toggle chip darkens it a step further than hover, so a tap or click answers. */
-  button.cinder-chip:active:not(:disabled) {
-    /* cinder-allow-raw-color: structural-pattern — neutral pressed overlay tint, not a themeable surface */
-    --_cinder-chip-hover-overlay: light-dark(oklch(0% 0 0 / 0.16), oklch(100% 0 0 / 0.2));
-
-    background-image: linear-gradient(
-      var(--_cinder-chip-hover-overlay),
-      var(--_cinder-chip-hover-overlay)
-    );
+  /* Unfilled at rest, focused or not, since a filled chip among its neighbours reads as the chosen
+   * one. Only the colour is set: the hover and press overlays are the background's image. */
+  button.cinder-chip[data-cinder-variant]:not([aria-pressed='true'], :disabled) {
+    background-color: var(--cinder-surface-raised);
   }
 
   .cinder-chip[data-cinder-variant='success'] {
@@ -231,6 +223,18 @@
         var(--_cinder-chip-hover-overlay)
       );
     }
+  }
+
+  /* Pressing any toggle chip darkens it a step further than hover, so a tap or click answers. After
+   * the hover rule, which is as specific and would win. */
+  button.cinder-chip:active:not(:disabled) {
+    /* cinder-allow-raw-color: structural-pattern — neutral pressed overlay tint, not a themeable surface */
+    --_cinder-chip-hover-overlay: light-dark(oklch(0% 0 0 / 0.16), oklch(100% 0 0 / 0.2));
+
+    background-image: linear-gradient(
+      var(--_cinder-chip-hover-overlay),
+      var(--_cinder-chip-hover-overlay)
+    );
   }
 
   /* ----------------------------------------

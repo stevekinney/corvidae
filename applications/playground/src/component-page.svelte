@@ -1710,8 +1710,8 @@
                             </Table.Cell>
                             <Table.Cell data-label="Type">
                               {@const typeMembers = splitUnionType(prop.type)}
-                              {#if typeMembers.length === 1 || isShortUnion(typeMembers)}
-                                {@const full = typeMembers.join(' | ')}
+                              {#if typeMembers.length === 1}
+                                {@const full = typeMembers[0] ?? prop.type}
                                 {#if full.length > SINGLE_TYPE_PREVIEW_CHARS}
                                   <code class="props-type"
                                     >{full.slice(0, SINGLE_TYPE_PREVIEW_CHARS)}…</code
@@ -1725,7 +1725,9 @@
                                 {/if}
                               {:else}
                                 {@const previewCount = unionPreviewCount(typeMembers.length)}
-                                {@const compact = typeMembers.every((m) => m.length <= 12)}
+                                {@const compact =
+                                  isShortUnion(typeMembers) ||
+                                  typeMembers.every((m) => m.length <= 12)}
                                 <code
                                   class={[
                                     'props-type',
