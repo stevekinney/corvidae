@@ -28,7 +28,14 @@ function paint(locator: Locator) {
       shadow: style.boxShadow,
       fill: style.backgroundColor,
       filled: !clear(style.backgroundColor),
-      page: getComputedStyle(document.body).backgroundColor,
+      // The page's own fill, read through a probe: the fixture's body may paint nothing.
+      page: (() => {
+        const probe = document.body.appendChild(document.createElement('div'));
+        probe.style.background = 'var(--cinder-surface-canvas)';
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      })(),
       parts: [...element.children]
         .filter((part) => !part.matches('.cinder-card__action, [data-cinder-tone="muted"]'))
         .map((part) => getComputedStyle(part).backgroundColor)

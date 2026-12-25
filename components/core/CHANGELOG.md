@@ -2,7 +2,7 @@
 
 ## 0.43.0
 
-- `Section` accepts `size="large"`: a 24px title, and 20px on a viewport narrower than 640px.
+- `Section` accepts `size="large"`: a 24px title, and 20px when the section is narrower than 30rem, as on a phone.
 - `Card` accepts `edged`: with `edged={false}` a `card` or `well` card is one fill with no line or shadow. A linked or clickable one deepens its fill on hover and press, and forced colors keeps an edge.
 - `AppBar`: the focus ring of a link in the `title` snippet is no longer cut off.
 - `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.

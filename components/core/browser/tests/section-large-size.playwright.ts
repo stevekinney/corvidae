@@ -1,7 +1,10 @@
 /// <reference lib="dom" />
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
+import {
+  fixtureRoute,
+  setFixtureWidth,
+} from '../../../../testing/testing/src/playwright/layout-fixture.ts';
 
 // COR-3619: `size="large"` heads a section at 24px on a wide page and 20px on a phone.
 
@@ -34,6 +37,8 @@ for (const { width, large, display } of [
     expect(await title(page, 'default')).toBe(16);
     expect(await title(page, 'default-nested')).toBe(13);
     expect(await title(page, 'display')).toBe(display);
+    const inside = page.getByTestId('inside-large').getByRole('heading', { name: 'Mornings' });
+    await expect(inside).toHaveCSS('font-size', '16px');
     // The actions sit on the title's line at least as closely as at the default size.
     for (const suffix of ['', '-nested']) {
       const usual = Math.abs(await actionOffset(page, `default${suffix}`));
@@ -42,3 +47,10 @@ for (const { width, large, display } of [
     }
   });
 }
+
+test('a large Section in a narrow column takes the phone size on a wide page', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(fixtureRoute('section-sizes'), { waitUntil: 'load' });
+  await setFixtureWidth(page.getByTestId('large'), '20rem');
+  expect(await title(page, 'large')).toBe(20);
+});

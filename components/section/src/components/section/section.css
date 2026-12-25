@@ -125,14 +125,25 @@
     margin-block: 0;
   }
 
-  /* ── Large ── a section of a wide page: 24px, and 20px on a phone, at every heading level. The
-     actions take the title's size, so they stay centred on its line. */
-  .cinder-section[data-cinder-size='large'] :is(.cinder-section__title, .cinder-section__actions) {
+  /* ── Large ── a section of a wide page. Its own title is 24px, and 20px in a column narrower than
+     30rem, such as a phone's, at every heading level; a section inside it keeps its size. The actions
+     take the title's size, so they stay centred on its line. Like `display`, it is sized by its own
+     width, so it is an inline-size container. */
+  .cinder-section[data-cinder-size='large'] {
+    container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
+  }
+
+  .cinder-section[data-cinder-size='large']
+    > .cinder-section__header
+    :is(.cinder-section__title, .cinder-section__actions) {
     font-size: var(--cinder-text-3xl);
   }
 
-  @media (width < 640px) {
+  @container (width < 30rem) {
     .cinder-section[data-cinder-size='large']
+      > .cinder-section__header
       :is(.cinder-section__title, .cinder-section__actions) {
       font-size: var(--cinder-text-2xl);
     }

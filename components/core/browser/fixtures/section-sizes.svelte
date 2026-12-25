@@ -20,6 +20,12 @@
       </Section>
     </div>
   {/each}
+  <!-- A section inside a large one keeps its own size. -->
+  <div data-testid="inside-large">
+    <Section size="large" title="Studio hours">
+      <Section title="Mornings"><p class="paragraph">Two classes.</p></Section>
+    </Section>
+  </div>
 </div>
 
 <style>
