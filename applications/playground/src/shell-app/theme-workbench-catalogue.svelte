@@ -297,7 +297,10 @@
     return () => container.removeEventListener('keydown', onKeydown);
   }
 
-  const offersStart = $derived(START.path !== null && !changed.has(START.path));
+  /** One thing at a time: the notice of an update comes first, and this once it is dismissed. */
+  const offersStart = $derived(
+    START.path !== null && !changed.has(START.path) && controller?.baseNotice?.kind !== 'updated',
+  );
 
   /**
    * Keep the selected row in view when the selection moves from elsewhere (a finding, a follow,

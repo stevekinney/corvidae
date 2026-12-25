@@ -176,7 +176,7 @@
   let pickerRegion = $state<HTMLElement | null>(null);
   const pickerUsable = $derived(binding !== null && (binding.direct || pickerEngaged));
   const shippedCss = $derived(controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet');
-  const draftCss = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
+  const draftCss = $derived(controller.draftValues.get(row.cssProperty) ?? controller.missingValue);
   const overridden = $derived(
     wholePalette
       ? familyPaths.some((path) => controller.changedPaths.has(path))

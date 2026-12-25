@@ -260,6 +260,7 @@
     font-weight: var(--cinder-font-semibold);
   }
   .review__name span {
+    text-wrap: balance;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }

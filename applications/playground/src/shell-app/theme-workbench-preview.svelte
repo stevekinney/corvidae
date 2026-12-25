@@ -743,9 +743,10 @@
       flex: none;
       gap: 8px;
     }
-    /* These settings change the preview, so the sheet that holds them leaves it in plain sight. */
+    /* These settings change the preview, so the sheet that holds them leaves it in plain sight and
+       dims only the list behind it. */
     :global(.cinder-drawer:has(.preview-settings)::backdrop) {
-      background-color: transparent;
+      background: linear-gradient(transparent 45svh, var(--cinder-overlay-backdrop) 60svh);
       backdrop-filter: none;
     }
     .preview__frame {

@@ -239,6 +239,11 @@ export class ThemeBuilderCore {
       : null;
   }
 
+  /** What an editor says for a value of the theme that Cinder has not worked out. */
+  get missingValue(): string {
+    return this.unfitChanges === null ? 'Not evaluated yet' : 'Shown after the update';
+  }
+
   /** Token paths the author locked; presets and the foundation editors leave them alone. */
   get lockedPaths(): ReadonlySet<string> {
     return new Set(this.draft?.envelope.locked ?? []);
