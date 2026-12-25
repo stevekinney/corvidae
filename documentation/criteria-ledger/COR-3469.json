@@ -1,14 +1,14 @@
 {
   "issue": "COR-3469",
   "branch": "steve/cor-3469-side-navigation",
-  "checkedAt": "dade104ea29d9cd95e67bc3696fb0743aecfd6c1",
+  "checkedAt": "ae58ea35e15ca42f60067bfc28adc028ae2428a0",
   "briefVersion": "f08411e90af5",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "unhydrated-side-navigation.playwright.ts passed on a Sprite"
+      "evidence": "unhydrated-side-navigation.playwright.ts passed on a Sprite in three engines"
     },
     {
       "id": "AC2",
@@ -23,17 +23,17 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "same spec; before is the server-rendered page and after is the client-mounted fixture"
+      "evidence": "same spec; hydrates the served document"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "same spec; combination also prototyped in Chromium, Firefox and WebKit"
+      "evidence": "same spec, portal and focus-trap tests"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "sidebar.integration.test.ts"
+      "evidence": "sidebar.integration.test.ts and sidebar-layout-change.test.ts"
     },
     {
       "id": "AC7",
@@ -43,22 +43,22 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "captures byte-identical to main; also edits Interborough sidebar.test.ts, e2e selectors and interface-lint-allowlist.json"
+      "evidence": "Interborough captures byte-identical to main; also edits shell.svelte and interface-lint-allowlist.json, both listed in the pull request"
     },
     {
       "id": "AC9",
       "status": "needs-decision",
-      "evidence": "captures and boxes identical to main except when submenu content is the widest thing in a section: main widens to fit it, the branch stays 320px stacked"
+      "evidence": "boxes and captures match main except when submenu content is the widest thing in a section: main widens, the branch stays 320px stacked; contain-intrinsic-inline-size widens short menus and does not reach main's width"
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "mega-menu, side-navigation and browser suites pass with selector edits; side-navigation-fixtures.ts also changes how its collapsed fixture is set up"
+      "evidence": "existing tests pass; edits listed in the pull request"
     },
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "both modes pass on the branch; two JavaScript-off cases fail on main"
+      "evidence": "both modes pass on the branch; JavaScript-off cases fail on main"
     }
   ]
 }
