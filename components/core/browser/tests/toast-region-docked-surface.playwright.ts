@@ -39,7 +39,7 @@ async function showToastAndRead(page: Page) {
     };
     return {
       surface: box('[data-testid="docked-surface"]'),
-      navigation: box('[data-testid="bottom-tab-bar"] nav.cinder-navigation-bar'),
+      navigation: box('[data-testid="bottom-tab-bar"] nav.cinder-navigation'),
       toast: box('.cinder-toast'),
     };
   });
@@ -53,7 +53,7 @@ test('at 375px a toast sits above a docked surface stacked on the bottom navigat
     waitUntil: 'load',
   });
   await page.locator('[data-testid="docked-surface"]').waitFor({ state: 'visible' });
-  await page.locator('[data-testid="bottom-tab-bar"] nav.cinder-navigation-bar').waitFor();
+  await page.locator('[data-testid="bottom-tab-bar"] nav.cinder-navigation').waitFor();
 
   const read = await showToastAndRead(page);
   const surface = read.surface!;

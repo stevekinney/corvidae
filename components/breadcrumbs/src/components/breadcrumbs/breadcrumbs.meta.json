@@ -12,12 +12,12 @@
   ],
   "avoidWhen": [
     {
-      "reason": "Switching between sibling sections at the same level — use navigation-bar or tabs."
+      "reason": "Switching between sibling sections at the same level — use navigation or tabs."
     },
     {
       "reason": "Showing an ordered task progression — use steps instead."
     }
   ],
-  "related": ["navigation-bar", "side-navigation", "steps"],
+  "related": ["navigation", "side-navigation", "steps"],
   "exampleOrder": ["basic", "custom-separator", "stacked-identifiers", "phone-and-popover"]
 }

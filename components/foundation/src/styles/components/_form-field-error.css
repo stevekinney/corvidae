@@ -4,7 +4,7 @@
      error is active, using the same screen-reader-only pattern as the shared
      `.cinder-sr-only` utility (styles/utilities.css) rather than
      `visibility: hidden`. `visibility: hidden` removes an element from the
-     accessibility tree immediately (see navigation-bar.a11y.md's discussion
+     accessibility tree immediately (see navigation.a11y.md's discussion
      of the same property), which would silently defeat the very fix CIN-315
      makes: a live region that isn't in the AT tree cannot announce the
      error→populated transition either. `position: absolute` takes the node

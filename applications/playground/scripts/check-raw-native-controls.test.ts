@@ -287,8 +287,8 @@ describe('toPosixPath — OS-independent path keys', () => {
 
 describe('allowlistKey — key format', () => {
   test('builds a stable file::tagName::occurrenceIndex key', () => {
-    expect(allowlistKey('navigation-bar/basic.example.svelte', 'button', 0)).toBe(
-      'navigation-bar/basic.example.svelte::button::0',
+    expect(allowlistKey('navigation/basic.example.svelte', 'button', 0)).toBe(
+      'navigation/basic.example.svelte::button::0',
     );
   });
 
@@ -305,8 +305,8 @@ describe('allowlistKey — key format', () => {
   });
 
   test('normalizes backslashes in the path component', () => {
-    expect(allowlistKey('navigation-bar\\basic.example.svelte', 'button', 0)).toBe(
-      'navigation-bar/basic.example.svelte::button::0',
+    expect(allowlistKey('navigation\\basic.example.svelte', 'button', 0)).toBe(
+      'navigation/basic.example.svelte::button::0',
     );
   });
 });
@@ -316,10 +316,10 @@ describe('allowlistKey — key format', () => {
 describe('buildAllowlistIndex — fast lookup set', () => {
   const entries: AllowlistEntry[] = [
     {
-      relativePath: 'navigation-bar/basic.example.svelte',
+      relativePath: 'navigation/basic.example.svelte',
       tagName: 'button',
       occurrenceIndex: 0,
-      reason: 'receives forwarded attrs from NavigationBar menuToggle snippet',
+      reason: 'receives forwarded attrs from Navigation menuToggle snippet',
     },
     {
       relativePath: 'popover/transformed-ancestor.example.svelte',
@@ -331,18 +331,18 @@ describe('buildAllowlistIndex — fast lookup set', () => {
 
   test('contains an entry for each allowlisted file+tag+index', () => {
     const index = buildAllowlistIndex(entries);
-    expect(index.has('navigation-bar/basic.example.svelte::button::0')).toBe(true);
+    expect(index.has('navigation/basic.example.svelte::button::0')).toBe(true);
     expect(index.has('popover/transformed-ancestor.example.svelte::button::0')).toBe(true);
   });
 
   test('does not contain a key for a different occurrenceIndex', () => {
     const index = buildAllowlistIndex(entries);
-    expect(index.has('navigation-bar/basic.example.svelte::button::1')).toBe(false);
+    expect(index.has('navigation/basic.example.svelte::button::1')).toBe(false);
   });
 
   test('does not contain a key for a different tagName', () => {
     const index = buildAllowlistIndex(entries);
-    expect(index.has('navigation-bar/basic.example.svelte::input::0')).toBe(false);
+    expect(index.has('navigation/basic.example.svelte::input::0')).toBe(false);
   });
 
   test('does not contain a key for an entirely different file', () => {

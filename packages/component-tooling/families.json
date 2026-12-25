@@ -107,7 +107,7 @@
       "key-facts",
       "keyboard-shortcuts",
       "map-legend",
-      "navigation-bar",
+      "navigation",
       "preview-panel",
       "quota-meter",
       "selection-popover",
@@ -872,7 +872,7 @@
         "modal",
         "modal-region",
         "multi-select",
-        "navigation-bar",
+        "navigation",
         "navigation-item",
         "newsletter-signup",
         "number-input",
@@ -1999,10 +1999,10 @@
       "dependencies": ["button", "foundation", "portal", "tooltip"],
       "modules": []
     },
-    "navigation-bar": {
+    "navigation": {
       "kind": "family",
       "layer": 2,
-      "components": ["navigation-bar"],
+      "components": ["navigation"],
       "dependencies": ["foundation", "mega-menu", "portal"],
       "modules": []
     },

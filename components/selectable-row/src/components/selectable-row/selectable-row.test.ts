@@ -30,6 +30,27 @@ function textSnippet(text: string) {
   }));
 }
 
+describe('SelectableRow selected indicator', () => {
+  const rowWith = (props: Record<string, unknown>) =>
+    render(SelectableRow, {
+      props: { title: textSnippet('Title'), selectedState: 'current', ...props },
+    }).container.querySelector('.cinder-selectable-row');
+
+  test('marks a selected row that asks for the tint alone, and still says it is current', () => {
+    const row = rowWith({ selected: true, selectedIndicator: 'tint' });
+
+    expect(row?.getAttribute('data-cinder-selected-indicator')).toBe('tint');
+    expect(row?.querySelector('button')?.getAttribute('aria-current')).toBe('true');
+  });
+
+  test('adds nothing to a row left at the default, or to one that is not selected', () => {
+    expect(rowWith({ selected: true })?.hasAttribute('data-cinder-selected-indicator')).toBe(false);
+    expect(
+      rowWith({ selectedIndicator: 'tint' })?.hasAttribute('data-cinder-selected-indicator'),
+    ).toBe(false);
+  });
+});
+
 describe('SelectableRow description clamp', () => {
   function descriptionOf(container: Element) {
     return container.querySelector('.cinder-selectable-row__description');
