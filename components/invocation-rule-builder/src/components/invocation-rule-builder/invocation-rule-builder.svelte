@@ -601,7 +601,7 @@
 
   function togglePart(part: Part, anchor: HTMLElement): void {
     if (editorOpen && editing?.id === part.id) {
-      editorOpen = false;
+      dismissEditor();
       return;
     }
     untouchedId = null;
@@ -1109,6 +1109,7 @@
           <Select
             id={`${baseId}-editor-action`}
             label="Action"
+            labelVisible={false}
             options={resolvedActionOptions}
             value={editedAction.target}
             onchange={(event) => {

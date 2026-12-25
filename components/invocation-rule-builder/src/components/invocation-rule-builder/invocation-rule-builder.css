@@ -244,6 +244,12 @@
     cursor: pointer;
   }
 
+  /* A condition reads in the direction of its own words, on a page of either direction. */
+  .cinder-invocation-rule-builder__part,
+  .cinder-invocation-rule-builder__words {
+    unicode-bidi: plaintext;
+  }
+
   @media (hover: hover) {
     .cinder-invocation-rule-builder__part:hover {
       background: var(--cinder-surface-raised-hover);
@@ -289,8 +295,20 @@
   .cinder-invocation-rule-builder__empty {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: var(--cinder-space-2) var(--cinder-space-3);
+  }
+
+  /* Beside a button with words, "When" and "Run" sit at the button's middle: its icon makes its
+     own baseline a pixel or two higher than theirs. */
+  .cinder-invocation-rule-builder__clause:has(> .cinder-invocation-rule-builder__empty) {
+    align-items: start;
+  }
+
+  .cinder-invocation-rule-builder__keyword:has(+ .cinder-invocation-rule-builder__empty) {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--cinder-control-height-md);
   }
 
   .cinder-invocation-rule-builder__note {
@@ -349,14 +367,15 @@
 
   .cinder-invocation-rule-builder__editor-row {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* On the narrowest phones the fields stack, so "Failed at step" is read whole. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     align-items: start;
-    gap: var(--cinder-space-2);
+    gap: var(--cinder-space-4) var(--cinder-space-2);
   }
 
   /* A number is as wide as the field above it. */
   .cinder-invocation-rule-builder__editor > .cinder-number-input-field {
-    max-inline-size: calc((100% - var(--cinder-space-2)) / 2);
+    max-inline-size: max(9rem, (100% - var(--cinder-space-2)) / 2);
   }
 
   /* Yes and No stand beside a field, so their label takes a field label's size and gap. */
@@ -395,11 +414,18 @@
 
   .cinder-invocation-rule-builder__move-panel > .cinder-button {
     justify-content: flex-start;
+    border-radius: var(--cinder-control-radius);
+  }
+
+  /* Menu ink, as in the phone's menu, so the move that is not possible is the grey one. */
+  .cinder-invocation-rule-builder__move-panel > .cinder-button:not(:disabled) {
+    color: var(--cinder-text-default);
   }
 
   @media (forced-colors: active) {
     .cinder-invocation-rule-builder__part[data-irb-open] {
       border-color: Highlight;
+      outline: 2px solid Highlight;
     }
 
     .cinder-invocation-rule-builder__part:focus-visible,

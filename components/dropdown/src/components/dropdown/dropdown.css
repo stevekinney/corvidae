@@ -794,9 +794,9 @@
           var(--cinder-border-contrast) 0.125rem,
           transparent 0.14rem
         )
-        calc(50% - 1.125rem) 50% / 0.25rem 0.3rem no-repeat,
+        calc(50% - 1.125rem) 50% / 0.25rem 0.25rem no-repeat,
       radial-gradient(circle at 0 50%, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)
-        calc(50% + 1.125rem) 50% / 0.25rem 0.3rem no-repeat,
+        calc(50% + 1.125rem) 50% / 0.25rem 0.25rem no-repeat,
       linear-gradient(var(--cinder-border-contrast) 0 0) center / 2rem 0.25rem no-repeat,
       var(--cinder-surface-raised);
   }

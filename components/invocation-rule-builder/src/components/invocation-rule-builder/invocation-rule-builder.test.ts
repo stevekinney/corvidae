@@ -1539,6 +1539,17 @@ describe('InvocationRuleBuilder', () => {
       expect(editorIsOpen(container)).toBe(false);
     });
 
+    test('pressing a condition just added backs out of it too', async () => {
+      const { container, rules } = renderKept([makeRule()]);
+      await fireEvent.click(container.querySelector('[data-irb-add="condition"]')!);
+      await waitFor(() => expect(editorIsOpen(container)).toBe(true));
+
+      await fireEvent.click(container.querySelector('[data-irb-part][aria-expanded="true"]')!);
+
+      await waitFor(() => expect(rules()[0]?.conditions).toHaveLength(1));
+      expect(editorIsOpen(container)).toBe(false);
+    });
+
     test('a condition just added stays once it is changed, or when Done is pressed', async () => {
       const { container, rules } = renderKept([makeRule()]);
       for (const [index, keep] of ['change', 'done'].entries()) {
