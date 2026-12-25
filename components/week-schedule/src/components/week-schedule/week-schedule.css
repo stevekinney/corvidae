@@ -4,16 +4,19 @@
  * WEEK SCHEDULE
  *
  * One row per day: a 56px day column, an unbroken time range and a description. Today's row carries a
- * tonal fill and a stronger day name. A live window carries an inverted "On now" pill, with no accent colour.
+ * tonal fill and a stronger day name. A live window carries an inverted "On now" pill after its range,
+ * with no accent colour.
  * ======================================== */
 
   .cinder-week-schedule {
     display: grid;
     /* The columns are the list's, so every day's times and description start at one x. The day's
        column holds 56px and the row's own start padding, which a subgrid takes out of it. */
+    /* The times' column grows to hold a live pill beside its range, up to 45% of the list; past
+       that the pill wraps under the range, so the description keeps its room. */
     grid-template-columns:
       calc(3.5rem + var(--cinder-space-3))
-      max-content
+      fit-content(45%)
       minmax(0, 1fr);
     column-gap: var(--cinder-space-3);
     margin: 0;
@@ -49,6 +52,15 @@
     color: var(--cinder-text-default);
   }
 
+  /* A window's range and, when it is live, the pill: the pill drops under the range where the two
+     do not fit on one line. */
+  .cinder-week-schedule__when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--cinder-space-1) var(--cinder-space-2);
+  }
+
   /* The range never breaks inside: it stays on one line and the row wraps around it. */
   .cinder-week-schedule__times {
     white-space: nowrap;
@@ -61,7 +73,7 @@
     display: contents;
   }
 
-  .cinder-week-schedule__window > .cinder-week-schedule__times {
+  .cinder-week-schedule__window > .cinder-week-schedule__when {
     grid-column: 2;
   }
 
@@ -85,8 +97,6 @@
   }
 
   .cinder-week-schedule__live {
-    display: inline-block;
-    margin-inline-end: var(--cinder-space-2);
     padding: 0 var(--cinder-space-2);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-surface-inverse);
@@ -98,7 +108,7 @@
 
   /* In a narrow container the description drops under the day and range instead of squeezing them. */
   @container (max-inline-size: 26rem) {
-    .cinder-week-schedule__row .cinder-week-schedule__times,
+    .cinder-week-schedule__row .cinder-week-schedule__when,
     .cinder-week-schedule__row .cinder-week-schedule__description {
       grid-column: 2 / -1;
     }

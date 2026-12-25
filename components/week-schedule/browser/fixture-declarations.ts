@@ -4,5 +4,6 @@
  */
 export const appFixtureDeclarations = {
   'week-schedule': ['assertion'],
+  'week-schedule-live-pill': ['assertion'],
   'week-schedule-windows': ['assertion'],
 } as const satisfies Record<string, readonly string[]>;
