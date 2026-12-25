@@ -90,6 +90,21 @@ function liveObservations(): WorkflowLiveObservations {
   return new WorkflowLiveObservations(new InertFleet(), inertQueryClient(), 'wf-1');
 }
 
+/** Gives every element `width` pixels, since the test browser lays nothing out. */
+function spyOnWidth(width: number): { restore: () => void } {
+  const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => width,
+  });
+  return {
+    restore: () => {
+      if (own === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+      else Object.defineProperty(HTMLElement.prototype, 'clientWidth', own);
+    },
+  };
+}
+
 describe('TimelineTab', () => {
   test('shows an empty state with no steps', async () => {
     const { getByText } = render(TimelineTabHarness, {
@@ -120,6 +135,7 @@ describe('TimelineTab', () => {
     expect(short.getByTestId('run-steps').hasAttribute('data-long')).toBe(false);
     short.unmount();
 
+    const width = spyOnWidth(600);
     const long = show(10);
     await waitFor(() => expect(long.getByText('10 steps so far')).not.toBeNull());
     expect(long.getAllByRole('radio').map((radio) => radio.textContent?.trim())).toEqual([
@@ -128,6 +144,7 @@ describe('TimelineTab', () => {
       'Running',
     ]);
     expect(long.getByTestId('run-steps').hasAttribute('data-long')).toBe(true);
+    width.restore();
   });
 
   test('lists the steps in order, each in words, under how many there are', async () => {
@@ -212,21 +229,13 @@ describe('TimelineTab', () => {
       restoreWidth = undefined;
     });
 
-    /** Shows a run whose steps have `width` pixels; the test browser lays nothing out. */
+    /** Shows a run whose steps have `width` pixels. */
     function show(
       width: number,
       state: Partial<WorkflowState> & { id: string },
       entries: WorkflowTimelineEntry[],
     ) {
-      const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
-      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-        configurable: true,
-        get: () => width,
-      });
-      restoreWidth = () => {
-        if (own === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
-        else Object.defineProperty(HTMLElement.prototype, 'clientWidth', own);
-      };
+      restoreWidth = spyOnWidth(width).restore;
       return render(TimelineTabHarness, {
         props: {
           client: baseClient(entries),
@@ -280,6 +289,24 @@ describe('TimelineTab', () => {
       await waitFor(() => expect(view.getByText('3 steps ran')).not.toBeNull());
       expect(view.queryByRole('article')).toBeNull();
     });
+  });
+
+  test('a long list has a height of its own only while the panes are side by side', async () => {
+    const width = spyOnWidth(599);
+    try {
+      const { getByTestId, getByText } = render(TimelineTabHarness, {
+        props: {
+          client: baseClient(manySteps(10)),
+          workflow: workflow({ id: 'wf-long-stacked' }),
+          liveObservations: liveObservations(),
+          finalizerStatus: null,
+        },
+      });
+      await waitFor(() => expect(getByText('Step 10')).not.toBeNull());
+      expect(getByTestId('run-steps').hasAttribute('data-long')).toBe(false);
+    } finally {
+      width.restore();
+    }
   });
 
   test('filters to Failed and to Running, and offers a way back when nothing matches', async () => {

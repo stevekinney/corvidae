@@ -473,7 +473,7 @@
     <div
       class="ib-steps-frame"
       data-phone={phone.current ? '' : undefined}
-      data-long={longList ? '' : undefined}
+      data-long={longList && frameWidth >= STEPS_PUSH_BELOW ? '' : undefined}
       data-testid="run-steps"
       bind:this={frame}
       bind:clientWidth={frameWidth}
@@ -690,7 +690,8 @@
   }
 
   /* A short run's frame is as tall as what it holds, so nothing in it scrolls and no pane is mostly
-   * empty (COR-2489). A long one's has a height, and each pane scrolls in it. */
+   * empty (COR-2489). A long one's has a height, and each pane scrolls in it, but only while the
+   * panes are side by side: one pane at a time does not scroll, so a height would cut rows off. */
   .ib-steps-frame {
     min-inline-size: 0;
   }
