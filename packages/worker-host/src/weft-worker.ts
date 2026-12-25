@@ -57,6 +57,8 @@ export const WEFT_CLAIM_HEADER = 'x-corvidae-worker-request';
 const MAXIMUM_CLAIM_BYTES = 4096;
 /** How often a drain looks again for results the server has not acknowledged. */
 const DRAIN_CHECK_MILLISECONDS = 25;
+/** The longest a drain goes between tries to reconnect, in checks: about a second. */
+const MAXIMUM_RECONNECT_CHECKS = 40;
 
 /**
  * Every refusal reason a task can fail with. `heartbeat_stale` and `no_capacity` make the task
@@ -109,10 +111,15 @@ export const WEFT_WORKER_FAILURES = Object.freeze({
   invalidResult: 'invalid_result',
   /** The Activity was invoked and then abandoned, so it may or may not have taken effect. */
   unknownOutcome: 'unknown_outcome',
+  /**
+   * Weft's own text, which it does not export, for a task its client aborted without a server
+   * cancel, as at a server shutdown. The Activity may or may not have taken effect.
+   */
+  taskCancelled: 'Task cancelled',
 });
 
 /**
- * Every message the adapter fails a task with. A workflow that lists them in a retry policy's
+ * Every message a task the adapter took can fail with. A workflow that lists them in a retry policy's
  * `nonRetryableErrors` is never dispatched again for one of them.
  */
 export const WEFT_WORKER_FAILURE_MESSAGES: readonly string[] = Object.freeze([
@@ -517,11 +524,9 @@ export function createWeftWorker(options: WeftWorkerOptions) {
           ending = await Promise.race([run.ending, delivery.superseded]);
         }
         if (ending?.kind === 'value') return ending.value;
-        // A client that gave up reports any throw as its own cancellation, so say nothing yet.
-        const abandoned = signal?.aborted === true && typeof signal.reason !== 'string';
-        if (ending?.kind === 'failed' && !(abandoned && givenUp.has(operationId))) {
-          throw new Error(ending.message);
-        }
+        // A client that gave up reports this as `taskCancelled`, which settles the task: holding
+        // it back would let another process call the provider again.
+        if (ending?.kind === 'failed') throw new Error(ending.message);
         // What a superseded delivery reports, the server refuses as stale.
         await Promise.race([cancellationOf(signal), delivery.superseded]);
         throw new Error(WEFT_WORKER_FAILURES.unknownOutcome);
@@ -580,13 +585,26 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     const stranded = () => context.signal.aborted && !client.registered();
     const busy = () => invoked > 0 || (client.unacknowledged() > 0 && !stranded());
     let reconnecting = false;
+    // Checks to let pass before the next try, doubled by each refusal.
+    let skipped = 0;
+    let wait = 1;
     function reconnect(): void {
       if (reconnecting || context.signal.aborted || client.registered()) return;
+      if (skipped > 0) {
+        skipped -= 1;
+        return;
+      }
       reconnecting = true;
       // Not awaited: the clients bound no registration, and the drain deadline must still hold.
       void client
         .connect()
-        .catch(() => undefined)
+        .then(
+          () => (wait = 1),
+          () => {
+            skipped = wait;
+            wait = Math.min(wait * 2, MAXIMUM_RECONNECT_CHECKS);
+          },
+        )
         .finally(() => (reconnecting = false));
     }
     // The client buffers a result a few turns after the delivery returns it.

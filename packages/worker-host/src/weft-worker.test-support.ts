@@ -67,6 +67,10 @@ export function createTap() {
      */
     dropAcknowledgement: false,
     dropped: 0,
+    /** New WebSockets are refused while this holds. */
+    refused: false,
+    /** How many WebSockets clients have opened or tried to. */
+    opened: 0,
     /** How many tasks have reached a client. */
     tasks: 0,
     /** Replaces fields of every task on its way to the client. */
@@ -82,7 +86,9 @@ export function createTap() {
 
   class TapSocket extends RealWebSocket {
     constructor(url: string, options?: { headers: Record<string, string> }) {
-      super(url, options as never);
+      // Port 1 is closed, so a refused client fails as it would against a server that is down.
+      super(state.refused ? 'ws://127.0.0.1:1' : url, options as never);
+      state.opened += 1;
       sockets.add(this);
     }
 
@@ -140,12 +146,6 @@ export function createTap() {
     restore(): void {
       globalThis.WebSocket = RealWebSocket;
       globalThis.fetch = realFetch;
-    },
-    /** Tells every client the server is shutting down. The server itself stays up. */
-    shutdown(): void {
-      for (const socket of sockets) {
-        socket.dispatchEvent(new MessageEvent('message', { data: '{"type":"shutdown"}' }));
-      }
     },
     /** Closes every WebSocket a client opened, as a lost network would. */
     cut(): void {

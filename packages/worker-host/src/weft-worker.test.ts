@@ -23,7 +23,11 @@ import {
   type HostRigOptions,
   type Transport,
 } from './weft-worker.test-support.ts';
-import { WEFT_CLAIM_HEADER, WEFT_WORKER_FAILURE_MESSAGES } from './weft-worker.ts';
+import {
+  WEFT_CLAIM_HEADER,
+  WEFT_WORKER_FAILURE_MESSAGES,
+  WEFT_WORKER_FAILURES,
+} from './weft-worker.ts';
 import { barrier, OWNER, SCOPE } from './worker-host.test-support.ts';
 
 const tap = createTap();
@@ -37,6 +41,7 @@ beforeEach(() => {
   tap.state.dropped = 0;
   tap.state.tasks = 0;
   tap.state.rewrite = undefined;
+  tap.state.refused = false;
   tap.install();
   logs.length = 0;
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -342,48 +347,172 @@ describe('a retry that lists every exported failure', () => {
       });
     }
   }
+});
 
-  for (const behaviour of ['honoring', 'ignoring'] as const) {
-    test(`websocket: a server shutdown under an Activity ${behaviour} its signal is an unknown outcome`, async () => {
-      const { rig, machine } = await world({
-        leaseMilliseconds: 1500,
-        nonRetryableErrors: WEFT_WORKER_FAILURE_MESSAGES,
+describe('a server shutdown during a call', () => {
+  /** Shuts the Worker down and waits until its client has given up on the call. */
+  async function shutDown(rig: EngineRig) {
+    // A host that reconnects at once would keep an unbounded wait for the disconnect going.
+    await rig.server.shutdownWorker('worker-test', { timeoutMs: 200 });
+    await waitUntil(() => logs.map(String).some((line) => line.includes('still in-flight')));
+  }
+
+  /** A call that outlasts the client's disconnect timeout and then honors the abort. */
+  async function calling(kind: 'model' | 'plain', options: EngineRigOptions) {
+    const { rig, machine } = await world(options);
+    const reconnect = barrier();
+    let registrations = 0;
+    const host = await connected('websocket', rig, machine, {
+      link: (link) => ({
+        connect: async (events) => {
+          const connection = await link.connect(events);
+          return {
+            ...connection,
+            register: async (request) => {
+              if ((registrations += 1) > 1) await reconnect.pause();
+              return connection.register(request);
+            },
+          };
+        },
+      }),
+    });
+    const activity = held();
+    host.behaviour.echo = activity.honoring;
+    machine.state.provider = (signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('aborted')));
       });
-      const host = await connected('websocket', rig, machine);
-      const activity = held();
-      host.behaviour.echo = activity[behaviour];
-      const { handle, operationId } = await startEcho(rig, machine, true);
-      await activity.entered;
+    const started =
+      kind === 'model' ? await startModel(rig, machine) : await startEcho(rig, machine);
+    started.handle.result().catch(() => {});
+    if (kind === 'model') await waitUntil(() => machine.state.providerCalls.length === 1);
+    else await activity.entered;
+    const calls = (next?: HostRig) =>
+      kind === 'model'
+        ? machine.state.providerCalls.length
+        : host.calls.length + (next?.calls.length ?? 0);
+    return { rig, machine, host, reconnect, calls, ...started };
+  }
 
-      tap.shutdown();
+  /** A fresh host instance over the same enrollment, as a restarted process would be. */
+  async function restarted(rig: EngineRig, machine: EnrolledMachine) {
+    const next = await connected('websocket', rig, machine);
+    // It takes new work, so a redelivery would have reached it too.
+    rig.claims.header = machine.claim();
+    const later = await rig.start('synthetic', { value: 2 });
+    expect(await later.result()).toEqual({ value: 2 });
+    return next;
+  }
+
+  for (const kind of ['model', 'plain'] as const) {
+    // The new host's one later task counts among the plain Activity's calls.
+    const afterRestart = kind === 'model' ? 1 : 2;
+
+    test(`websocket: a ${kind} call, shutdown then restart, reaches the provider once`, async () => {
+      // The host's own reconnect stays held, so the drain starts before it is back.
+      const { rig, machine, host, calls, handle, operationId } = await calling(kind, {
+        graceMilliseconds: 5000,
+      });
+      await shutDown(rig);
+      expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
+      await host.stop();
+      // Only the shutdown waited on the task: the later close no longer found it counted.
+      expect(logs.map(String).filter((line) => line.includes('still in-flight'))).toHaveLength(1);
+
+      const next = await restarted(rig, machine);
+      expect(await failureOf(handle)).toContain('Task cancelled');
+      expect(calls(next)).toBe(afterRestart);
+      expect(await rig.task(operationId)).toMatchObject({ state: 'terminal', attempt: 1 });
+    });
+
+    test(`websocket: a ${kind} call, drain then shutdown, reaches the provider once`, async () => {
+      const { rig, machine, host, reconnect, calls, handle, operationId } = await calling(kind, {
+        graceMilliseconds: 5000,
+      });
+      reconnect.release();
+      const drained = host.host.drain(60_000);
+      await shutDown(rig);
+      expect(await drained).toEqual({ adapter: 'drained' });
+      await host.stop();
+
+      const next = await restarted(rig, machine);
+      expect(await failureOf(handle)).toContain('Task cancelled');
+      expect(calls(next)).toBe(afterRestart);
+      expect(await rig.task(operationId)).toMatchObject({ state: 'terminal', attempt: 1 });
+    });
+
+    test(`websocket: a ${kind} call, shutdown then redelivery here, reaches the provider once`, async () => {
+      const { rig, host, reconnect, calls, handle, operationId } = await calling(kind, {
+        leaseMilliseconds: 1500,
+      });
+      await shutDown(rig);
+      await rig.until(operationId, 'queued');
+      reconnect.release();
       expect(await failureOf(handle)).toContain('unknown_outcome');
-      expect(host.calls).toHaveLength(1);
-      expect(await rig.operations()).toEqual([operationId]);
-      activity.release();
-      // Nothing is left that a drain would wait on.
+      expect(calls()).toBe(1);
+      expect(await attemptOf(rig, operationId)).toBe(2);
       expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
     });
   }
-});
 
-describe('a delivery given up on and never redelivered', () => {
-  test('websocket: a workflow cancelled after a server shutdown still drains', async () => {
-    const { rig, machine } = await world({ cancellationGraceMilliseconds: 50 });
+  test('websocket: a retry that lists the failure does not run it again', async () => {
+    const { rig, machine } = await world({
+      graceMilliseconds: 5000,
+      nonRetryableErrors: WEFT_WORKER_FAILURE_MESSAGES,
+    });
     const host = await connected('websocket', rig, machine);
     const activity = held();
     host.behaviour.echo = activity.honoring;
-    const { handle, operationId } = await startEcho(rig, machine);
+    const { handle, operationId } = await startEcho(rig, machine, true);
+    await activity.entered;
+
+    await shutDown(rig);
+    // Weft's own text: were it to change, it would be unlisted and the retry would run it again.
+    expect(await failureOf(handle)).toContain(WEFT_WORKER_FAILURES.taskCancelled);
+    expect(await rig.operations()).toEqual([operationId]);
+    expect(host.calls).toHaveLength(1);
+  });
+
+  test('websocket: an Activity ignoring its signal is not called again when redelivered', async () => {
+    const { rig, machine } = await world({ leaseMilliseconds: 1500 });
+    const host = await connected('websocket', rig, machine);
+    const activity = held();
+    host.behaviour.echo = activity.ignoring;
+    const { handle } = await startEcho(rig, machine);
+    await activity.entered;
+
+    await shutDown(rig);
+    expect(await failureOf(handle)).toContain('unknown_outcome');
+    expect(host.calls).toHaveLength(1);
+    activity.release();
+    expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
+  });
+});
+
+describe('a drain whose reconnect is refused', () => {
+  test('websocket: waits longer between tries and stops at its deadline', async () => {
+    const { rig, machine } = await world();
+    const host = await connected('websocket', rig, machine);
+    const activity = held();
+    host.behaviour.echo = activity.ignoring;
+    const { handle } = await startEcho(rig, machine);
     handle.result().catch(() => {});
     await activity.entered;
 
-    tap.shutdown();
-    await waitUntil(() => activity.seen.signal!.aborted);
-    await rig.engine.cancel(handle.id);
-    await rig.until(operationId, 'terminal');
-    await host.ready();
-
-    expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
-    expect(host.calls).toHaveLength(1);
+    const drained = host.host.drain(1500);
+    tap.state.refused = true;
+    const before = tap.state.opened;
+    tap.cut();
+    await waitUntil(() => tap.state.opened > before);
+    await quietFor(1000);
+    // A try every 25 ms would be about forty.
+    expect(tap.state.opened - before).toBeLessThanOrEqual(10);
+    await drained;
+    const atDeadline = tap.state.opened;
+    // Longer than the longest wait between tries.
+    await quietFor(1100);
+    expect(tap.state.opened).toBe(atDeadline);
+    activity.release();
   });
 });
 
