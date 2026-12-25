@@ -177,3 +177,23 @@ test.describe('the rich text composer', () => {
     await expect.poll(() => region.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   });
 });
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  const behaviour = motion === 'reduce' ? 'stays still under reduced motion' : 'turns';
+  test(`the sending spinner ${behaviour}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    // Outside snapshot mode, which stills animations by itself.
+    const route = fixtureRoute('chat-composer').replace('snapshot=1&', '');
+    await page.goto(`${route}&sending=1`, { waitUntil: 'load' });
+    const spinner = page.locator('.chat-input-send .chat-input-spinner');
+    await expect(spinner).toBeVisible();
+    const running = await spinner.evaluate(
+      (element) =>
+        element
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.playState === 'running').length,
+    );
+
+    expect(running).toBe(motion === 'reduce' ? 0 : 1);
+  });
+}

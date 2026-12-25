@@ -1256,6 +1256,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -2164,6 +2165,26 @@
         "svelte2tsx": "catalog:",
         "typescript": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "components/execution-controls": {
+      "name": "@lostgradient/execution-controls",
+      "dependencies": {
+        "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
       },
     },
     "components/faq": {
@@ -3313,26 +3334,6 @@
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
-        "@types/bun": "catalog:",
-        "oxlint": "catalog:",
-        "oxlint-tsgolint": "catalog:",
-        "svelte-check": "catalog:",
-        "typescript": "catalog:",
-      },
-    },
-    "components/model-connection-picker": {
-      "name": "@lostgradient/model-connection-picker",
-      "dependencies": {
-        "@lostgradient/cinder": "workspace:*",
-        "@lostgradient/model-connections": "workspace:*",
-        "svelte": "catalog:",
-      },
-      "devDependencies": {
-        "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
-        "@lostgradient/typescript": "workspace:*",
-        "@playwright/test": "catalog:",
-        "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
@@ -7296,6 +7297,8 @@
 
     "@lostgradient/examples": ["@lostgradient/examples@workspace:components/examples"],
 
+    "@lostgradient/execution-controls": ["@lostgradient/execution-controls@workspace:components/execution-controls"],
+
     "@lostgradient/faq": ["@lostgradient/faq@workspace:components/faq"],
 
     "@lostgradient/feature-list": ["@lostgradient/feature-list@workspace:components/feature-list"],
@@ -7425,8 +7428,6 @@
     "@lostgradient/modal": ["@lostgradient/modal@workspace:components/modal"],
 
     "@lostgradient/modal-region": ["@lostgradient/modal-region@workspace:components/modal-region"],
-
-    "@lostgradient/model-connection-picker": ["@lostgradient/model-connection-picker@workspace:components/model-connection-picker"],
 
     "@lostgradient/model-connections": ["@lostgradient/model-connections@workspace:packages/model-connections"],
 

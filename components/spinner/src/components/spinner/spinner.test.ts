@@ -125,7 +125,7 @@ describe('Spinner', () => {
   test('reduced motion stops the turn but never paints the indicator as the track, so the ring is not closed', async () => {
     const source = await Bun.file(new URL('./spinner.css', import.meta.url)).text();
     const css = source.replace(/\s+/g, ' ');
-    const still = /\.cinder-spinner \{ animation: none; \}/g;
+    const still = /\.cinder-spinner::before \{ animation: none; \}/g;
     // Once for the media query, once for the explicit data attribute.
     expect(css.match(still)?.length).toBe(2);
     expect(css).not.toMatch(
@@ -137,9 +137,10 @@ describe('Spinner', () => {
     const css = await Bun.file(new URL('./spinner.css', import.meta.url)).text();
     const width = (size: string) =>
       Number(
-        new RegExp(`data-cinder-size='${size}'\\] \\{[^}]*border-width: ([\\d.]+)px`, 'u').exec(
-          css,
-        )?.[1],
+        new RegExp(
+          `data-cinder-size='${size}'\\] \\{[^}]*--_cinder-spinner-stroke: ([\\d.]+)px`,
+          'u',
+        ).exec(css)?.[1],
       );
     expect(width('sm')).toBeGreaterThanOrEqual(2);
     expect(width('md')).toBeGreaterThan(width('sm'));
