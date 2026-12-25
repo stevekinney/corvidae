@@ -85,7 +85,9 @@ describe('icons/index', () => {
     expect(root['Martini']).toBe(icon);
     const result = render(icon, { 'aria-hidden': 'true' });
     try {
-      expect(result.container.querySelector('svg')?.classList.contains('lucide-martini')).toBe(true);
+      expect(result.container.querySelector('svg')?.classList.contains('lucide-martini')).toBe(
+        true,
+      );
     } finally {
       cleanup();
     }
