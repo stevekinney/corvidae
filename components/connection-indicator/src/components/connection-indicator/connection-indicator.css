@@ -88,19 +88,22 @@
     --_cinder-connection-indicator-dot-color: var(--cinder-status-warning-solid);
   }
 
-  /* connecting spins the icon wrapper to signal in-progress work. This
- * targets the wrapper span (not the inner svg with a :global() selector) because this file is
- * a plain CSS asset imported from index.ts — the Svelte compiler never processes it, so
- * :global() has no effect here and browsers drop the whole rule as an unknown pseudo-class.
- * Rotating the wrapper rotates its svg child identically. */
-  .cinder-connection-indicator[data-cinder-status='connecting'] .cinder-connection-indicator__icon {
+  /* connecting spins the icon to signal in-progress work. Its strokes turn inside a still svg: a
+ * turning box reaches past itself by its corners, which made the indicator scroll. */
+  .cinder-connection-indicator[data-cinder-status='connecting']
+    .cinder-connection-indicator__icon
+    svg
+    > * {
+    transform-origin: center;
     animation: cinder-connection-indicator-spin var(--cinder-duration-spin) linear infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-connection-indicator[data-cinder-status='connecting']
-      .cinder-connection-indicator__icon {
+      .cinder-connection-indicator__icon
+      svg
+      > * {
       animation: none;
     }
   }
