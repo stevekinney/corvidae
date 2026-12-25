@@ -54,7 +54,10 @@ beforeAll(async () => {
     outputDirectory: join(project, "output"),
     sharedStylesheets: ["./routes/shared.css"],
   });
-  application = await createApplication({ generation });
+  application = await createApplication({
+    publicOrigin: "https://example.test",
+    generation,
+  });
 });
 
 afterAll(async () => {

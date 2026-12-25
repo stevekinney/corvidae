@@ -1,6 +1,7 @@
 import { getControl } from "../data/errors.ts";
 import type { PublicError } from "../data/contract.ts";
 import type { RequestEvent } from "../server/types.ts";
+import { allowsWrite, writeRefusal } from "../server/public-origin.ts";
 import {
   decodeRemote,
   encodeRemote,
@@ -8,6 +9,7 @@ import {
   remoteBatchLimit,
   remoteBatchPath,
   remoteContentType,
+  remoteFailure,
   validRemoteName,
   type RemoteBatchEntry,
   type RemoteBatchFailure,
@@ -63,6 +65,11 @@ type Options = {
     cause: unknown,
     event: RequestEvent,
   ) => Promise<{ status: number; error: PublicError }>;
+  /**
+   * The request already passed the write rule, or the application made it itself. Without this,
+   * the rule runs here, with `event.url.origin` as the public origin.
+   */
+  admitted?: boolean;
 };
 type Result = RemoteBatchSuccess | RemoteBatchFailure;
 type Job = { input: unknown; indexes: number[] };
@@ -76,8 +83,7 @@ const respond = (value: unknown, status = 200) =>
       vary: "Origin",
     },
   });
-const failure = (status: number, message: string) =>
-  respond({ version: 1, ok: false, error: { message } }, status);
+const failure = remoteFailure;
 const known = (definitions: RemoteDefinitions, name: string) =>
   validRemoteName(name) && Object.hasOwn(definitions, name);
 const rejected = (name: string, message: string): RemoteBatchFailure => ({
@@ -238,8 +244,8 @@ export async function dispatchRemote(
       status: 405,
       headers: { allow: "POST" },
     });
-  if (request.headers.get("origin") !== event.url.origin)
-    return failure(403, "Forbidden");
+  if (!options.admitted && !allowsWrite(request, event.url.origin))
+    return failure(403, writeRefusal(event.url.origin));
   const marker = event.url.pathname.lastIndexOf("/_remote/");
   if (marker < 0) return failure(404, "Not Found");
   let name: string;

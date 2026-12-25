@@ -43,12 +43,16 @@ beforeAll(async () => {
     routesDirectory: join(project, "routes"),
     outputDirectory: join(project, "output"),
   });
-  application = await createApplication({ generation });
   server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch: (request) => application.fetch(request),
+    fetch: () => new Response(null, { status: 503 }),
   });
+  application = await createApplication({
+    publicOrigin: server.url.origin,
+    generation,
+  });
+  server.reload({ fetch: (request) => application.fetch(request) });
   browser = await chromium.launch({ headless: true });
 });
 
