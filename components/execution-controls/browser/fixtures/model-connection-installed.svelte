@@ -4,7 +4,7 @@
     ModelConnectionPicker,
     type ModelConnectionPresentation,
     type ModelConnectionSelected,
-  } from '@lostgradient/model-connection-picker';
+  } from '@lostgradient/execution-controls';
 
   // The installed Models page: a person on their own computer, who can connect and choose. Every
   // account and model here is made up.

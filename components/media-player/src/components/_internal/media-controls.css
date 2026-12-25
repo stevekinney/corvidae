@@ -77,7 +77,10 @@
     height: 1em;
   }
 
-  .cinder-media-controls__svg--loading {
+  /* The glyph's strokes turn inside a still svg: a turning box reaches past itself by its corners,
+     which made the icon's slot scroll. */
+  .cinder-media-controls__svg--loading > * {
+    transform-origin: center;
     animation: cinder-media-controls-spin 1s linear infinite;
   }
 
@@ -92,7 +95,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
-      .cinder-media-controls__svg--loading {
+      .cinder-media-controls__svg--loading
+      > * {
       animation: none;
     }
   }

@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import WifiOff from '@lucide/svelte/icons/wifi-off';
@@ -111,7 +112,8 @@
       <h2 class="cinder-restart-state__title">
         <span class="cinder-restart-state__icon" aria-hidden="true">
           {#if phase === 'restarting'}
-            <RotateCw size={18} />
+            <!-- It turns inside a still icon, so its strokes stay within the box's circle. -->
+            <LoaderCircle size={18} />
           {:else if phase === 'reconnecting'}
             <WifiOff size={18} />
           {:else}

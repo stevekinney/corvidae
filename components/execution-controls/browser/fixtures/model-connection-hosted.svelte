@@ -3,7 +3,7 @@
   import {
     ModelConnectionPicker,
     type ModelConnectionPresentation,
-  } from '@lostgradient/model-connection-picker';
+  } from '@lostgradient/execution-controls';
 
   // A hosted view for a member who only reads: no selection, no actions, its own words.
   const connections: ModelConnectionPresentation[] = [

@@ -2,7 +2,7 @@
  * The local consumer's own conversion from what its subscription harness reports about one reply to
  * `UsageRecord`. It imports types only: no server, provider or wire package. Everything is made up.
  */
-import type { UsageQuota, UsageRecord } from '@lostgradient/model-connection-picker/usage';
+import type { UsageQuota, UsageRecord } from '@lostgradient/execution-controls/usage';
 
 type Window = {
   readonly percentLeft: string;
