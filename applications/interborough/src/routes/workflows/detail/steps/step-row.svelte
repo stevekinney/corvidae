@@ -53,6 +53,7 @@
 >
   {#snippet leading()}
     <span class="ib-step-row__status">
+      <!-- hidden-label-allowed: every step but one that succeeded says its status at the row's end -->
       <StatusDot status={status.dot} label={status.label} labelVisible={false} live={false} />
     </span>
   {/snippet}
