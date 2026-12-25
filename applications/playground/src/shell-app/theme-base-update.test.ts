@@ -1,6 +1,9 @@
+/// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
+import { mount, tick, unmount } from 'svelte';
 
 import { computeSourceDigest } from '@lostgradient/cinder/tokens/runtime';
+import { setupHappyDom } from '@lostgradient/testing';
 
 import { cinderThemeBase, isShippedBase } from './theme-builder-base.ts';
 import { tab } from './theme-builder-test-support.ts';
@@ -9,8 +12,11 @@ import type { JsonObject, ThemeBase, ThemeEnvelope } from './theme-draft-types.t
 import { createEnvelope, envelopeFromValue } from './theme-envelope.ts';
 import { planExports } from './theme-export-plan.ts';
 import { takeExportSnapshot } from './theme-export-snapshot.ts';
+import ThemeInterchange from './theme-interchange.svelte';
 import { paletteDraftState } from './theme-palette-from-color.ts';
 import { memoEvaluator } from './theme-remediation-test-support.ts';
+
+setupHappyDom();
 
 /** Cinder as an earlier release had it: a spacing step and a token this one does not have. */
 async function olderBase(): Promise<ThemeBase> {
@@ -115,6 +121,21 @@ describe('opening a theme made with an older Cinder', () => {
     expect(isShippedBase(controller.draft!.envelope.base)).toBe(true);
     expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { medium: px(7) } });
     expect(controller.draftValues.get('--cinder-radius-md')).toBe('7px');
+  });
+
+  test('Export steps back while the theme can’t be exported, and leads again once it can', async () => {
+    const { controller } = await reopen((old) => ({
+      ...old,
+      overrides: { ...old.overrides, shared: { radius: { retired: px(3) } } },
+    }));
+    const bar = mount(ThemeInterchange, { target: document.body, props: { controller } });
+    await tick();
+    const button = document.querySelector('[data-testid="open-export"]')!;
+    expect(button.classList.contains('button-variant-primary')).toBe(false);
+    await controller.dropUnfitChanges();
+    await tick();
+    expect(button.classList.contains('button-variant-primary')).toBe(true);
+    await unmount(bar);
   });
 
   test('switching to an older theme updates it; a current one says nothing', async () => {

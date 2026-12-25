@@ -138,7 +138,7 @@
               <Button
                 label={base.paths.length === 1 ? 'Remove it and update' : 'Remove them and update'}
                 leadingIcon={applyIcon}
-                variant="secondary"
+                variant="primary"
                 size="sm"
                 onclick={() => void controller.dropUnfitChanges()}
               />
