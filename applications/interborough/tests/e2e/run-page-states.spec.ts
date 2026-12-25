@@ -55,9 +55,10 @@ const RUN_AGAIN_DESKTOP_WIDTHS = widthsFor([1280, 1920], [NIGHTLY_WIDTH]);
 const RUN_AGAIN_PHONE_WIDTHS = widthsFor([320, 375], [NIGHTLY_PHONE_WIDTH]);
 const PHONE_FAILURE_DISCLOSURE_WIDTHS = widthsFor([320, 375], [NIGHTLY_PHONE_WIDTH]);
 const STEP_INSPECTOR_WIDTHS = widthsFor(
-  [1280, 1920, 375, 320],
+  [1280, 1920, 768, 375, 320],
   [NIGHTLY_WIDTH, NIGHTLY_PHONE_WIDTH],
 );
+const RETRIED_STEPS_WIDTHS = widthsFor([1280, 768, 375], [NIGHTLY_WIDTH]);
 const SINCE_HELP =
   'Only include changes merged after this date. Leave empty to start from the last release.';
 /** The engine's message and stack sit under the failure card, never inside it. */
@@ -546,6 +547,43 @@ const FAILED_STEP_VIEWS = [
   ['Error', 'JSON'],
 ] as const;
 
+/** `entries` with the failed step tried `tries` times, a minute's pause after each but the last. */
+function triedAgain(
+  entries: readonly WorkflowTimelineEntry[],
+  tries: number,
+): WorkflowTimelineEntry[] {
+  const at = entries.findIndex((entry) => entry.status === 'failed');
+  const failed = entries[at];
+  if (failed?.stepIndex === undefined) throw new Error('The seeded run has no failed step.');
+  const { step, stepIndex, timestamp } = failed;
+  const again = Array.from({ length: tries }, (_, number): WorkflowTimelineEntry[] => {
+    const offset = number * 2;
+    const starts = timestamp + number * 90_000;
+    const attempt = {
+      ...failed,
+      step: step + offset,
+      stepIndex: stepIndex + offset,
+      timestamp: starts,
+      duration: 30_000,
+    };
+    if (number === tries - 1) return [attempt];
+    return [
+      attempt,
+      {
+        step: step + offset + 1,
+        stepIndex: stepIndex + offset + 1,
+        operationType: 'sleep',
+        operationLabel: 'sleep',
+        inputSummary: '60000',
+        timestamp: starts + 30_000,
+        duration: 60_000,
+        status: 'completed',
+      },
+    ];
+  });
+  return [...entries.slice(0, at), ...again.flat()];
+}
+
 async function tapDisclosureEdge(page: Page, disclosure: Locator): Promise<void> {
   await disclosure.scrollIntoViewIfNeeded();
   const point = await disclosure.evaluate((button) => {
@@ -614,6 +652,11 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       const why = detail.getByRole('region', { name: 'Error', exact: true });
       const prompt = detail.getByRole('region', { name: 'Prompt', exact: true });
       const raw = detail.locator('summary').filter({ hasText: /^\s*Raw payloads\s*$/ });
+      // One switch for both raw payloads.
+      const rawView = (view: 'Fields' | 'JSON') =>
+        detail
+          .getByRole('radiogroup', { name: 'Show raw payloads as' })
+          .getByRole('radio', { name: view, exact: true });
       const input = detail.getByRole('group', { name: 'Input', exact: true });
       const error = detail.getByRole('group', { name: 'Error', exact: true });
       const log = detail.getByRole('list', { name: 'Log lines' });
@@ -646,7 +689,7 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
 
       if (phone) {
         expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
-        await error.getByRole('radio', { name: 'Fields', exact: true }).click();
+        await rawView('Fields').click();
         const showAll = error.getByRole('button', { name: 'Show all', exact: true });
         await tapDisclosureEdge(page, showAll);
         const showLess = error.getByRole('button', { name: 'Show less', exact: true });
@@ -657,7 +700,7 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
 
       for (const [label, view] of FAILED_STEP_VIEWS) {
         const payload = detail.getByRole('group', { name: label, exact: true });
-        const option = payload.getByRole('radio', { name: view, exact: true });
+        const option = rawView(view);
         await option.click();
         await expect(option).toBeChecked();
         if (label === 'Input' && view === 'JSON') {
@@ -696,7 +739,7 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         );
-        if (width === 1280 || width === 375) {
+        if (width === 1280 || width === 768 || width === 375) {
           await captureForDesignReview(page, {
             route: '/runs/:run',
             state: `selected failed step ${label} ${view}`,
@@ -715,10 +758,85 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       await logs.click();
       await expect(logs.locator('..')).toHaveJSProperty('open', true);
       await expect(log).toContainText(message);
-      await error.getByRole('radio', { name: 'Fields', exact: true }).click();
-      await expect(error.getByRole('radio', { name: 'Fields', exact: true })).toBeChecked();
+      await rawView('Fields').click();
+      await expect(rawView('Fields')).toBeChecked();
       expect(calls.slice(loadedReads)).toEqual([]);
     });
+  });
+}
+
+for (const width of RETRIED_STEPS_WIDTHS) {
+  test(`/runs/:run a long list of tries opens on whole rows, with each wait under its try, at ${String(width)}px`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    // The seeded run failed at its second step once. Here that step was tried eleven times.
+    await page.route('**/jsonrpc', async (route) => {
+      const call = route.request().postDataJSON() as {
+        method?: string;
+        params?: { workflowId?: string };
+      } | null;
+      if (
+        call?.method !== 'weft.workflows.timeline.get' ||
+        call.params?.workflowId !== world.runs.failed
+      ) {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      const reply = (await response.json()) as { result: WorkflowTimelineEntry[] };
+      await route.fulfill({ response, json: { ...reply, result: triedAgain(reply.result, 11) } });
+    });
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const how = await openHowItRan(page);
+    const steps = how.getByTestId('run-steps');
+    const rows = steps.locator('[data-step-row]');
+    await expect(rows).toHaveCount(12);
+    const wait = steps.getByText('Waited 1m before trying again').first();
+    await expect(wait).toHaveCount(1);
+    await expect(steps.getByRole('button').filter({ hasText: 'before trying again' })).toHaveCount(
+      0,
+    );
+    if (width >= 768) {
+      // The last failure is open and in view, and no part of a row's words is cut off at the top.
+      await expect(steps.locator('article[data-step]')).toBeVisible();
+      await expect(rows.last()).toBeInViewport({ ratio: 1 });
+      const list = steps.locator('.cinder-list-detail__rows');
+      const cut = await list.evaluate((element) => {
+        const { top } = element.getBoundingClientRect();
+        return [...element.querySelectorAll('.ib-step-row__name, .ib-step-row__time')].filter(
+          (words) => {
+            const box = words.getBoundingClientRect();
+            return box.top < top && box.bottom > top;
+          },
+        ).length;
+      });
+      expect(cut).toBe(0);
+    }
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'long list of tries',
+      source: SOURCE,
+      ready: () => reveal(steps.getByRole('heading', { level: 3 }).first()),
+    });
+    await rows.first().click();
+    const opened = steps.locator('article[data-step]');
+    await expect(opened).toBeVisible();
+    // On a phone the way back is the only control between the section and the step's name.
+    if (width < 400) {
+      await expect(how.getByRole('combobox', { name: 'Tab', exact: true })).toHaveCount(0);
+      await expect(steps.getByRole('button', { name: 'All steps' })).toBeVisible();
+    }
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'finished step open',
+      source: SOURCE,
+      ready: () => reveal(opened.getByRole('heading', { level: 3 })),
+    });
+    if (width < 400) {
+      await steps.getByRole('button', { name: 'All steps' }).click();
+      await expect(how.getByRole('combobox', { name: 'Tab', exact: true })).toBeVisible();
+    }
   });
 }
 

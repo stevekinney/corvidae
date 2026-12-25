@@ -229,18 +229,46 @@ export function tryNumbers(
 }
 
 /**
+ * Whether the entry at `position` of a workflow file's run is the pause the engine takes after a
+ * failed try: a sleep that is no step of the file. A sleep the file asks for carries its step.
+ */
+function isPause(entries: readonly WorkflowTimelineEntry[], position: number): boolean {
+  const entry = entries[position];
+  const before = operationBefore(entries, position);
+  return (
+    entry?.operationType === 'sleep' &&
+    entry.documentStep === undefined &&
+    (before?.status === 'failed' || before?.status === 'timed-out')
+  );
+}
+
+/**
+ * The try each pause follows, both by `step`. A pause is no step: the list shows it under the try
+ * that failed. Only a workflow file's run has them.
+ */
+export function pausesAfterTries(
+  entries: readonly WorkflowTimelineEntry[],
+  ofFile: boolean,
+): ReadonlyMap<number, number> {
+  const pauses = new Map<number, number>();
+  if (!ofFile) return pauses;
+  for (const [position, entry] of entries.entries()) {
+    const before = operationBefore(entries, position);
+    if (before !== undefined && isPause(entries, position)) pauses.set(entry.step, before.step);
+  }
+  return pauses;
+}
+
+/**
  * How many steps `entries` are, counted as their `numbers` count them: every try of a step is that
- * one step, and in a workflow file's run the pause between tries is none.
+ * one step. The pauses between tries are not among them (`pausesAfterTries`).
  */
 export function countSteps(
   entries: readonly WorkflowTimelineEntry[],
   numbers: ReadonlyMap<number, number>,
-  ofFile: boolean,
 ): number {
   const numbered = new Set(entries.flatMap((entry) => numbers.get(entry.step) ?? []));
-  const others = entries.filter(
-    (entry) => !numbers.has(entry.step) && !(ofFile && entry.operationType === 'sleep'),
-  );
+  const others = entries.filter((entry) => !numbers.has(entry.step));
   return numbered.size + others.length;
 }
 
@@ -260,13 +288,7 @@ export function documentStepTitles(
   const found = documentSteps(entries, ordered, reachedAt);
   for (const [position, entry] of entries.entries()) {
     const step = found.get(entry.step);
-    const before = operationBefore(entries, position);
-    const pause =
-      step === undefined &&
-      entry.operationType === 'sleep' &&
-      before?.documentStep !== undefined &&
-      before.status === 'failed';
-    const title = pause
+    const title = isPause(entries, position)
       ? RUN_STEPS_COPY.beforeNextTry
       : step === undefined
         ? undefined

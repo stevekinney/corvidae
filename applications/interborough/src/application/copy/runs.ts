@@ -69,6 +69,19 @@ export const RUN_STEPS_COPY = {
   checkBefore: (title: string): string => `Check before “${title}”`,
   /** The pause the engine takes between two tries of a step. */
   beforeNextTry: 'Wait before the next try',
+  /** The same pause, under the try that failed: over, still going, or cut off with the run. */
+  waited: (duration: string | undefined): string =>
+    duration === undefined
+      ? 'Waited before trying again'
+      : `Waited ${duration} before trying again`,
+  waiting: (elapsed: string | undefined): string =>
+    elapsed === undefined ? 'Waiting to try again' : `Has waited ${elapsed} to try again`,
+  stoppedWaiting: 'Stopped before trying again',
+  /** Names the one switch over an open step's output and input, and the one over its raw payloads. */
+  payloadsAs: 'Show output and input as',
+  rawPayloadsAs: 'Show raw payloads as',
+  asFields: 'Fields',
+  asJson: 'JSON',
   /** The side of a wait for a signal that ends it when no signal comes. */
   timeLimit: 'Time limit',
   logs: 'Logs',

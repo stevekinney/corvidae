@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   calendarDay,
   clockTime,
+  clockTimeWithMilliseconds,
   clockTimeWithSeconds,
   dateLine,
   dayAndTime,
@@ -196,6 +197,14 @@ describe('zoneLabel and calendarDay', () => {
     // 9:30 PM on Monday in Chicago is already Tuesday in Tokyo.
     expect(calendarDay(lateEvening, ZONE)).toBe(calendarDay(NOW, ZONE));
     expect(calendarDay(lateEvening, 'Asia/Tokyo')).toBe(calendarDay(NOW, ZONE) + 1);
+  });
+});
+
+describe('clockTimeWithMilliseconds', () => {
+  test('says the millisecond a line was logged in the zone it is given', () => {
+    expect(clockTimeWithMilliseconds(Date.parse('2026-11-02T16:05:09.007-06:00'), ZONE)).toBe(
+      '4:05:09.007\u00a0PM',
+    );
   });
 });
 

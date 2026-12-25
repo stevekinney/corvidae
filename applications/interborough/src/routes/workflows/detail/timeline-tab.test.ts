@@ -284,6 +284,25 @@ describe('TimelineTab', () => {
       },
     );
 
+    test('takes the picker’s place on a phone when a person opens one', async () => {
+      const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+        configurable: true,
+        get: () => 900,
+      });
+      try {
+        const view = show(343, { id: 'wf-phone', status: 'completed' }, failed, { inTabs: true });
+        await waitFor(() => expect(view.getByText('3 steps ran')).not.toBeNull());
+        const picker = () => view.container.querySelector('.cinder-tabs__collapse');
+        await waitFor(() => expect(picker()).not.toBeNull());
+        await fireEvent.click(view.getByRole('button', { name: /Charge card/ }));
+        await waitFor(() => expect(picker()).toBeNull());
+      } finally {
+        if (own === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
+        else Object.defineProperty(HTMLElement.prototype, 'scrollWidth', own);
+      }
+    });
+
     test('is the only one of a run that is over, however it ended', async () => {
       const only = entry({ step: 1, stepIndex: 0, operationLabel: 'reserveFlight', duration: 5 });
       const view = show(900, { id: 'wf-auto-only', status: 'completed' }, [only]);
@@ -322,21 +341,58 @@ describe('TimelineTab', () => {
       );
     });
 
-    test('counts no step as none when the filter leaves only the pause between tries', async () => {
-      const tries = [...Array(5).keys()].flatMap((at) => [
+    test('shows a pause under the try it follows, and opens that try while the run waits', async () => {
+      const waiting = [
+        ...retried.slice(0, 1),
+        entry({
+          step: 2,
+          stepIndex: 1,
+          operationType: 'sleep',
+          operationLabel: 'sleep',
+          status: 'running',
+        }),
+      ];
+      const view = show(900, { id: 'wf-waiting', status: 'running' }, waiting, {
+        ...ofFile,
+        now: 41_000,
+      });
+      await waitFor(() =>
+        expect(view.container.querySelector('article[data-step="1"]')).not.toBeNull(),
+      );
+      expect(view.getByText('1 step so far')).not.toBeNull();
+      expect(view.container.querySelectorAll('[data-step-row]')).toHaveLength(1);
+      expect(view.getByText('Has waited 40s to try again')).not.toBeNull();
+    });
+
+    test('opens the try a pause follows from an address that names the pause', async () => {
+      router.navigate('/runs/wf-old-link?step=2', { replace: true });
+      try {
+        const view = show(900, { id: 'wf-old-link', status: 'completed' }, retried, ofFile);
+        await waitFor(() =>
+          expect(view.container.querySelector('article[data-step="1"]')).not.toBeNull(),
+        );
+      } finally {
+        router.navigate('/', { replace: true });
+      }
+    });
+
+    test('finds a run in a pause under Running, at the try it will make again', async () => {
+      const tries = [...Array(10).keys()].flatMap((at) => [
         entry({ step: at * 2 + 1, stepIndex: 0, documentStep: 0, status: 'failed', duration: 5 }),
         entry({
           step: at * 2 + 2,
           stepIndex: at + 1,
           operationType: 'sleep',
           operationLabel: 'sleep',
-          status: at === 4 ? 'running' : 'completed',
+          status: at === 9 ? 'running' : 'completed',
         }),
       ]);
       const view = show(900, { id: 'wf-pause-only', status: 'running' }, tries, ofFile);
       await waitFor(() => expect(view.getByText('1 step so far')).not.toBeNull());
+      expect(view.getByRole('radio', { name: /^Failed\s*, 10$/ })).not.toBeNull();
       await fireEvent.click(view.getByRole('radio', { name: 'Running' }));
       expect(view.container.querySelectorAll('[data-step-row]')).toHaveLength(1);
+      expect(view.container.querySelector('[data-step-row="19"]')).not.toBeNull();
       expect(view.getByText('1 step so far')).not.toBeNull();
     });
 
@@ -385,7 +441,7 @@ describe('TimelineTab', () => {
     });
 
     await waitFor(() => expect(getByText('Step 1')).not.toBeNull());
-    await fireEvent.click(getByRole('radio', { name: 'Failed' }));
+    await fireEvent.click(getByRole('radio', { name: /^Failed\s*, 1$/ }));
     await waitFor(() => expect(queryByText('Step 1')?.outerHTML ?? null).toBeNull());
     expect(getByText('Broken step')).not.toBeNull();
     expect(getByRole('heading', { level: 3, name: '1 of 11 steps' })).not.toBeNull();

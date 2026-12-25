@@ -49,6 +49,24 @@ describe('StepRow', () => {
     expect(numberIn(undefined).querySelector('.ib-step-row__number')?.textContent).toBe('');
   });
 
+  test.each([
+    ['completed', false, 150_000, undefined, 'Waited 2m 30s before trying again'],
+    ['running', true, undefined, 40_000, 'Has waited 40s to try again'],
+    ['running', false, undefined, undefined, 'Stopped before trying again'],
+  ] as const)(
+    'says a %s pause (open: %p) under the try it follows, as words and nothing to open',
+    (status, open, duration, elapsed, words) => {
+      const pause = { entry: entry({ operationType: 'sleep', status, duration }), open, elapsed };
+      const { getByText, getAllByRole } = render(StepRow, {
+        props: { entry: entry({ status: 'failed' }), pause, bar, open: false, row: row() },
+      });
+      expect(getByText(words).closest('button')).toBeNull();
+      // The row's own dot and bar, and none for the pause.
+      expect(getAllByRole('img')).toHaveLength(2);
+      expect(getAllByRole('button')).toHaveLength(1);
+    },
+  );
+
   test('ends in the arrow Cinder shows while the list and the step take turns', () => {
     const { getByRole } = render(StepRow, {
       props: { entry: entry(), bar, open: true, row: row() },

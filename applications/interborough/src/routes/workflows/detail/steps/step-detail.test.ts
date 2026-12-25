@@ -57,8 +57,27 @@ describe('StepDetail', () => {
     expect(within(output).getByText('ch_1')).not.toBeNull();
     expect(within(input).getByText('ord_1')).not.toBeNull();
     expect(output.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    // Each has its own JSON view, so there is nothing more to fold away.
+    // Both have a JSON view, so there is nothing more to fold away.
     expect(queryByText('Raw payloads')).toBeNull();
+  });
+
+  test('has one switch for the output and the input, and keeps the only payload’s own', async () => {
+    const both = render(StepDetail, { props: { entry: entry(), bar, open: false } });
+    const choice = both.getAllByRole('radiogroup');
+    expect(choice).toHaveLength(1);
+    await fireEvent.click(both.getByRole('radio', { name: 'JSON' }));
+    for (const name of ['Output', 'Input']) {
+      expect(within(both.getByRole('group', { name })).getByRole('tree')).not.toBeNull();
+    }
+    both.unmount();
+
+    const going = render(StepDetail, {
+      props: { entry: entry({ status: 'running', outputSummary: undefined }), bar, open: true },
+    });
+    const input = within(going.getByRole('group', { name: 'Input' }));
+    expect(going.getAllByRole('radiogroup')).toHaveLength(1);
+    await fireEvent.click(input.getByRole('radio', { name: 'JSON' }));
+    expect(input.getByRole('tree')).not.toBeNull();
   });
 
   const asked = {
@@ -93,6 +112,8 @@ describe('StepDetail', () => {
     expect(container.textContent).not.toContain('stepAddress');
     await fireEvent.click(getByText('Raw payloads'));
     await waitFor(() => expect(container.textContent).toContain('stepAddress'));
+    // One switch for the two raw payloads.
+    expect(container.querySelectorAll('[role="radiogroup"]')).toHaveLength(1);
     expect(container.textContent).toContain('finishReason');
     expect(container.textContent).not.toContain('run-id');
   });
@@ -149,7 +170,7 @@ describe('StepDetail', () => {
     });
     const shown = confirmed.getByRole('group', { name: 'Input' });
     expect(shown.textContent).toContain('user-id');
-    await fireEvent.click(within(shown).getByRole('radio', { name: 'JSON' }));
+    await fireEvent.click(confirmed.getByRole('radio', { name: 'JSON' }));
     expect(shown.textContent).not.toContain('run-id');
     confirmed.unmount();
     const ordinary = render(StepDetail, { props: { entry: value, bar, open: false } });

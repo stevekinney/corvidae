@@ -15,6 +15,14 @@
   import { stepName, stepStatus } from './step-presentation.ts';
   import type { WaterfallBar } from '@lostgradient/interborough-plugin/step-waterfall';
 
+  interface StepRowPause {
+    readonly entry: WorkflowTimelineEntry;
+    /** Whether the run is still in the pause. */
+    readonly open: boolean;
+    /** How long a pause still going has taken, in milliseconds. */
+    readonly elapsed: number | undefined;
+  }
+
   interface StepRowProps {
     readonly entry: WorkflowTimelineEntry;
     /** The step's title in the workflow file it belongs to, which is then its only name. */
@@ -28,6 +36,8 @@
     readonly open: boolean;
     /** How long a step still going has taken, in milliseconds. */
     readonly elapsed?: number | undefined;
+    /** The pause the engine took after this try failed, before the next one. */
+    readonly pause?: StepRowPause | undefined;
     readonly row: ListDetailRowContext;
   }
 
@@ -42,6 +52,7 @@
     bar,
     open,
     elapsed,
+    pause,
     row,
   }: StepRowProps = $props();
 
@@ -50,6 +61,15 @@
   const endingUnrecorded = $derived(entry.status === 'running' && !open);
   const length = $derived(elapsed ?? entry.duration);
   const barStart = $derived(bar === undefined || bar.offset < EDGE ? 0 : bar.offset);
+  const pauseWords = $derived.by((): string | undefined => {
+    if (pause === undefined) return undefined;
+    const spent = pause.open ? pause.elapsed : pause.entry.duration;
+    const duration = spent === undefined ? undefined : formatDuration(spent);
+    if (pause.open) return RUN_STEPS_COPY.waiting(duration);
+    return pause.entry.status === 'completed'
+      ? RUN_STEPS_COPY.waited(duration)
+      : RUN_STEPS_COPY.stoppedWaiting;
+  });
   const barLabel = $derived(
     bar === undefined
       ? RUN_STEPS_COPY.noStart
@@ -83,9 +103,9 @@
       {/if}
       {#if entry.status !== 'completed' && !endingUnrecorded}
         <!-- The dot already says it to a screen reader. -->
-        <span class="ib-step-row__word" data-tone={status.dot} aria-hidden="true"
-          >{status.label}</span
-        >
+        <span class="ib-step-row__word" data-tone={status.dot} aria-hidden="true">
+          {status.label}
+        </span>
       {/if}
     </span>
   {/snippet}
@@ -105,13 +125,17 @@
             ></span>
           {/if}
         </span>
-        <span class="ib-step-row__duration"
-          >{length === undefined ? '' : formatDuration(length)}</span
-        >
+        <span class="ib-step-row__duration">
+          {length === undefined ? '' : formatDuration(length)}
+        </span>
       </span>
     {/if}
   {/snippet}
 </SelectableRow>
+{#if pauseWords !== undefined}
+  <!-- No dot, number or arrow: a pause is not a step, and has nothing to open. -->
+  <p class="ib-step-row__pause"><span class="ib-step-row__pause-words">{pauseWords}</span></p>
+{/if}
 
 <style>
   .ib-step-row__title {
@@ -162,6 +186,25 @@
 
   .ib-step-row__word[data-tone='danger'] {
     color: var(--cinder-status-danger-text);
+  }
+
+  /* Under the step's name: past the row's padding, its dot (as wide as the gap), the gap and the
+   * number column, all measured in the name's own type size. */
+  .ib-step-row__pause {
+    margin: 0;
+    padding-block: var(--cinder-space-1) var(--cinder-space-2);
+    padding-inline-start: calc(
+      var(--ib-step-row-inset, var(--cinder-space-2)) + var(--cinder-space-3) +
+        var(--cinder-space-3) + var(--ib-step-number-digits, 0) * 1ch +
+        min(var(--cinder-space-2), var(--ib-step-number-digits, 0) * 1ch)
+    );
+    font-size: var(--cinder-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ib-step-row__pause-words {
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
   }
 
   .ib-step-row__time,

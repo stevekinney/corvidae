@@ -78,6 +78,12 @@ export type PayloadInspectorProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 
    */
   view?: PayloadInspectorView;
   /**
+   * Whether the header draws the Fields / JSON switch. Set `false` where one switch outside sets the
+   * `view` of several payloads read together, such as a step's output and its input.
+   * @default true
+   */
+  viewSwitch?: boolean;
+  /**
    * Returns the address a value in the Fields view leads to, so a value that
    * names something (a run, a workflow, a user) can link to it. Return
    * `undefined` to leave the value as text. The JSON view is never linked.
@@ -201,6 +207,12 @@ export type PayloadInspectorSchemaProps = {
    * @default "fields"
    */
   view?: PayloadInspectorView;
+  /**
+   * Whether the header draws the Fields / JSON switch. Set `false` where one switch outside sets the
+   * `view` of several payloads read together, such as a step's output and its input.
+   * @default true
+   */
+  viewSwitch?: boolean;
   /**
    * A heading drawn at the left of the header row, before the Fields / JSON
    * switch, such as "Input" or "Output". It also names the card for assistive
