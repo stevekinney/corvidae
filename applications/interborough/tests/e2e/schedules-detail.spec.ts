@@ -1217,17 +1217,16 @@ for (const width of [375, 1280]) {
     });
     await checkA11y(`schedule detail, Run now waits for a run, at ${width}px`);
 
-    // The missed runs' own button is off for the same run, and says so too.
+    // The missed runs offer no second button for what the header's is waiting to do.
     await runsList(page)
       .getByRole('button', { name: /Show each/ })
       .click();
-    await expect(runsList(page).getByRole('button', { name: 'A run is going' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await expect(runsList(page).getByRole('button', { name: /Hide/ })).toBeVisible();
+    await expect(runsList(page).getByRole('button', { name: 'Run once now' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'A run is going' })).toHaveCount(1);
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',
-      state: 'run once now waits for the run going',
+      state: 'missed runs opened while a run is going',
       source: SOURCE,
     });
 
@@ -1237,6 +1236,10 @@ for (const width of [375, 1280]) {
     await expect(runsList(page)).not.toContainText('Running');
     await expect(runNow).toBeEnabled();
     await expect(waiting).toHaveCount(0);
+    await runsList(page)
+      .getByRole('button', { name: /Show each/ })
+      .click();
+    await expect(runsList(page).getByRole('button', { name: 'Run once now' })).toBeEnabled();
   });
 }
 

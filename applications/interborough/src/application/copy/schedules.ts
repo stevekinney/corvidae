@@ -151,7 +151,7 @@ export const SCHEDULE_COPY = {
       second: 'Start a second run',
       queue: 'Queue a run',
       replace: 'Replace the current run',
-      /** Run now and Run once now are off until the run ends, and this label is all that says so. */
+      /** Run now is off until the run ends, and this label is all that says so. */
       wait: 'A run is going',
     },
     runsHeading: 'Runs',

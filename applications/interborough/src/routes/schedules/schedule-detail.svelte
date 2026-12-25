@@ -516,10 +516,9 @@
           busy={actions.busy}
           onSkip={(occurrence) => actions.skip.mutate({ target, occurrence })}
           onUnskip={(occurrence) => actions.unskip.mutate({ target, occurrence })}
-          runOnce={allowed.runNow
+          runOnce={allowed.runNow && !waiting
             ? {
                 reason: blockedReason,
-                waiting,
                 disabled: !writable,
                 onRun: () => actions.runNow.mutate(target),
               }
