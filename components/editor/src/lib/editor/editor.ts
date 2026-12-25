@@ -274,23 +274,50 @@ function createEditorKeymapWithCallbacks(
   });
 }
 
+/** What reads the browser's selection and changes into a view. */
+function isDomReader(value: unknown): value is { flush(): void } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'flush' in value &&
+    typeof value.flush === 'function'
+  );
+}
+
 /**
- * Offer every keydown to the host before the editor's own handling. A direct view prop is
- * consulted before any plugin's, so the host's hook runs ahead of the keymaps and of the
- * placeholder completion's keys. A key the hook takes has its default action prevented here,
+ * How to take in where the caret is now. ProseMirror hears that a click moved it only from
+ * `selectionchange`, which a busy page reports after the keys already queued behind the click, so
+ * Enter would act on the old selection and delete what it held, such as a picture just dropped.
+ * `forceFlush()` does not read it (it only runs a flush already scheduled), and `domObserver` is
+ * not in the view's public type, so an upgrade that drops it fails here as the editor is made.
+ */
+function caretReader(view: EditorState['view']): () => void {
+  const observer: unknown = Reflect.get(view, 'domObserver');
+  if (!isDomReader(observer)) throw new Error('The editor view cannot read the browser selection');
+  return () => observer.flush();
+}
+
+/**
+ * Read the caret, then offer every keydown to the host before the editor's own handling. A direct
+ * view prop is consulted before any plugin's, so the host's hook runs ahead of the keymaps and of
+ * the placeholder completion's keys. A key the hook takes has its default action prevented here,
  * because the browser would otherwise act on it (Enter inserts a line break, Tab leaves the
  * editor) with nothing left in the editor to prevent it.
  */
 function installKeyHook(
   view: EditorState['view'],
-  onbeforekeydown: NonNullable<EditorConfig['onbeforekeydown']>,
+  onbeforekeydown: EditorConfig['onbeforekeydown'],
   isDestroyed: () => boolean,
 ): void {
+  const readCaret = caretReader(view);
   view.setProps({
     handleDOMEvents: {
       ...view.props.handleDOMEvents,
-      keydown: (_editorView, event) => {
-        if (isDestroyed() || onbeforekeydown(event) !== true) return false;
+      keydown: (editorView, event) => {
+        if (isDestroyed()) return false;
+        // An input method's keys are left alone, as ProseMirror leaves them.
+        if (!editorView.composing && event.keyCode !== 229) readCaret();
+        if (onbeforekeydown?.(event) !== true) return false;
         event.preventDefault();
         return true;
       },
@@ -529,7 +556,7 @@ export async function createEditor(
 
   const view = editor.ctx.get(editorViewCtx);
   installOnePieceTextInput(view, (markdown) => editor.ctx.get(parserCtx)(markdown));
-  if (onbeforekeydown) installKeyHook(view, onbeforekeydown, () => isDestroyed);
+  installKeyHook(view, onbeforekeydown, () => isDestroyed);
 
   configureView(
     view,
