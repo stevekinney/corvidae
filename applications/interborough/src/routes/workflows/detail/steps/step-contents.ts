@@ -10,18 +10,18 @@ import { displayDocumentActivityInput } from '~/src/lib/run-diagnostic-display.t
 import { parseStepSummary } from './step-presentation.ts';
 
 /** What a step that asks an agent sent it. */
-export interface StepPrompt {
+interface StepPrompt {
   readonly agent: string;
   readonly message: string;
 }
 
 /** What an agent answered: its words, or the data it was asked to give back. */
-export type StepAnswer =
+type StepAnswer =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'data'; readonly data: unknown };
 
 /** A step's input as `PayloadInspector` takes it. */
-export interface StepInput {
+interface StepInput {
   /** The input as the engine kept it, for the JSON view. */
   readonly stored: string;
   /** What the Fields view lays out, or `undefined` for the input as kept. */
