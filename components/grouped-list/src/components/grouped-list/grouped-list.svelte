@@ -16,6 +16,7 @@
     more,
     children,
     divided = true,
+    edged = true,
     onItemAdd,
     action,
     method = 'post',
@@ -51,6 +52,7 @@
     {...rest}
     class="cinder-grouped-list__group"
     data-cinder-divided={divided ? undefined : 'false'}
+    data-cinder-edged={edged ? undefined : 'false'}
     aria-labelledby={header ? headerId : undefined}
   >
     {#if onItemAdd !== undefined || action !== undefined}
