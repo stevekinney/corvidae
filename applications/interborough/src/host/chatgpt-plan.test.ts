@@ -33,18 +33,29 @@ import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
-import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
-import { signInBindingOf } from '@lostgradient/model-connections/sign-in-store';
+import {
+  createSealedCredentialStore,
+  credentialKeyOf,
+  credentialSecretName,
+} from '@lostgradient/model-connections/credential-store';
+import { createFakeRecordStore } from '@lostgradient/model-connections/credential-store/testing';
+import {
+  createConnectionRegistry,
+  signInBindingOf,
+} from '@lostgradient/model-connections/sign-in-store';
 import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 import {
   CHATGPT_CONNECTION_ID,
   ChatgptOlderRecordError,
   createChatgptPlan,
+  type ChatgptPlanOptions,
 } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
 import { createCodexHost } from './codex-host.ts';
 import * as codexProcess from './codex-process.ts';
+import { createHostConnections } from './connection-host.ts';
 import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support.ts';
+import { PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
 
@@ -318,7 +329,7 @@ type HarnessOptions = {
   readonly wrapStore?: (store: HomeSignInStore) => HomeSignInStore;
   /** The connection gate's answer for a call, and its record of a sign-in (COR-3235). */
   readonly mayUse?: (runId: string | undefined) => Promise<boolean>;
-  readonly onSignedIn?: (attemptId: string) => Promise<void>;
+  readonly onSignedIn?: ChatgptPlanOptions['onSignedIn'];
 };
 
 async function createHarness(options: HarnessOptions = {}) {
@@ -2447,4 +2458,285 @@ describe('a call for a member (COR-3235)', () => {
     expect(await h.signedIn()).toBe(false);
     expect(h.issuer.revokedTokens).toHaveLength(1);
   });
+});
+
+type Gate = Parameters<NonNullable<ChatgptPlanOptions['onSignedIn']>>;
+
+const GATE_WORKSPACE = 'workspace-1';
+const gateMembers = ['admin', 'other-admin'].map((actorId) => ({
+  version: 1 as const,
+  workspaceId: GATE_WORKSPACE,
+  actorId,
+  actorKind: 'user' as const,
+  owner: `team:${actorId}`,
+  membershipRevision: 'revision-1',
+  capabilities: ['workspace:use' as const, 'workspace:manage' as const],
+}));
+
+/**
+ * A plan whose sign-ins are recorded by the connection gate, wired through its `onSignedIn` as
+ * `host.ts` wires it. `readBack.with` stands in for the read of the saved credential.
+ */
+async function gatedHarness(shared: boolean) {
+  const reads = readBarriers();
+  const writes = writeHooks();
+  const readBack: { with?: ((saved: Gate[1]) => ReturnType<Gate[1]>) | undefined } = {};
+  const gate: { onSignedIn?: ChatgptPlanOptions['onSignedIn'] } = {};
+  const h = await createHarness({
+    policy: {},
+    wrapStore: (inner) => writes.wrapStore(reads.wrapStore(inner)),
+    onSignedIn: (attemptId, saved) =>
+      gate.onSignedIn!(attemptId, () =>
+        readBack.with === undefined ? saved() : readBack.with(saved),
+      ),
+  });
+  // The gate's own records are bound to the home's owner, as the host's are.
+  const sharingStore = createSealedCredentialStore({
+    records: createFakeRecordStore('versioned').records,
+    keys: h.keys,
+    workspaceId: GATE_WORKSPACE,
+  });
+  const registry = createConnectionRegistry({
+    store: sharingStore,
+    workspaceId: GATE_WORKSPACE,
+    ownerId: 'anonymous:local',
+    audience: 'deployment-1',
+  });
+  await registry.ensure(PLAN_CONNECTION_SOURCE);
+  const connections = createHostConnections({
+    credentials: { registry, sharingStore },
+    workspaceId: GATE_WORKSPACE,
+    shared,
+    directory: () => ({
+      workspaceId: GATE_WORKSPACE,
+      resolveMembership: async () => null,
+      resolveOwnerMembership: async (owner) =>
+        gateMembers.find((member) => member.owner === owner) ?? null,
+    }),
+    runOwner: async () => undefined,
+    contributorsOf: async () => ({ known: false }),
+    contributorsOfContext: async () => ({ known: false }),
+    recordRunRefusal: () => undefined,
+    plan: () => h.plan,
+  });
+  gate.onSignedIn = connections.planOptions.onSignedIn;
+  const routes = connections.routes({
+    authority: {
+      authenticate: async (request) =>
+        ({
+          method: 'api-key',
+          principal: {
+            workspace: gateMembers.find(
+              (member) => member.actorId === request.headers.get('x-actor'),
+            ),
+          },
+        }) as unknown as Awaited<
+          ReturnType<Parameters<typeof connections.routes>[0]['authority']['authenticate']>
+        >,
+    },
+    signOut: () => h.plan.signOut(),
+    disconnectProvider: async () => undefined,
+    refuse: () => undefined,
+    refuseWrites: () => undefined,
+  }) as unknown as Record<string, Record<string, (request: Request) => Promise<Response>>>;
+
+  /** Asks for `actor`'s sign-in through the plan's route, and returns the page to open. */
+  async function ask(actor: string): Promise<string> {
+    const response = await routes['/host/chatgpt/sign-in']!['POST']!(
+      new Request('http://127.0.0.1/host/chatgpt/sign-in', {
+        method: 'POST',
+        headers: { 'x-actor': actor },
+      }),
+    );
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { authorizationUrl: string }).authorizationUrl;
+  }
+  /** `admin`'s sign-in, start to finish. */
+  async function signIn(): Promise<void> {
+    await h.browser(await ask('admin'));
+    await h.plan.idle();
+  }
+  const sharingKey = credentialKeyOf({
+    ownerId: 'anonymous:local',
+    workspaceId: GATE_WORKSPACE,
+    provider: 'connection-sharing',
+    connectionId: 'sharing',
+  });
+  /** The next read of the saved credential that the gate asks for fails. */
+  const unreadable = () => {
+    readBack.with = async (saved) => {
+      readBack.with = undefined;
+      const failing = reads.hold(CHATGPT_ACCOUNT_KEY);
+      const answered = saved();
+      await failing.reached;
+      failing.fail();
+      return answered;
+    };
+  };
+
+  return {
+    h,
+    reads,
+    writes,
+    readBack,
+    connections,
+    planId: registry.idOf(PLAN_CONNECTION_SOURCE),
+    ask,
+    signIn,
+    unreadable,
+    sharingStore,
+    sharingKey,
+    async record(): Promise<unknown> {
+      const stored = await sharingStore.read(sharingKey);
+      return stored?.value;
+    },
+  };
+}
+
+/** Nothing was revoked or signed out. */
+async function expectKept(h: Awaited<ReturnType<typeof createHarness>>): Promise<void> {
+  expect(h.issuer.revokedTokens).toEqual([]);
+  expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).not.toMatchObject({ signedOut: true });
+}
+
+describe('a sign-in under the connection gate (COR-3255 AC4 and AC5)', () => {
+  test('a first read of the account that fails does not stop the sign-in', async () => {
+    const { h, reads, writes, signIn } = await gatedHarness(false);
+    writes.after(CHATGPT_ACCOUNT_KEY, () => {
+      const failing = reads.hold(CHATGPT_ACCOUNT_KEY);
+      void failing.reached.then(failing.fail);
+    });
+    await signIn();
+
+    await expectKept(h);
+    expect(await h.plan.status()).toMatchObject({
+      signedIn: true,
+      attempt: { outcome: 'completed' },
+    });
+  });
+
+  test('a read-back that cannot tell revokes nothing, records nothing, and signing in again completes', async () => {
+    const { h, signIn, unreadable, record } = await gatedHarness(false);
+    unreadable();
+    await signIn();
+
+    await expectKept(h);
+    expect(await h.valueOf(ELIGIBILITY_KEY)).toBeUndefined();
+    expect(await record()).toBeUndefined();
+    // The saved account shows once it reads again.
+    expect(await h.plan.status()).toMatchObject({
+      planUse: 'granted',
+      attempt: { outcome: 'failed' },
+    });
+
+    await signIn();
+    expect(await h.plan.status()).toMatchObject({
+      signedIn: true,
+      attempt: { outcome: 'completed' },
+    });
+  });
+
+  test('with no earlier holder in a shared workspace, leaves the plan held by nobody until signed in again', async () => {
+    const g = await gatedHarness(true);
+    g.unreadable();
+    await g.signIn();
+
+    await expectKept(g.h);
+    expect(await g.record()).toBeUndefined();
+    expect(await g.h.valueOf(ELIGIBILITY_KEY)).toBeUndefined();
+    expect(await g.connections.access.mayUse(g.planId, 'team:admin')).toBe(false);
+
+    await g.signIn();
+    expect(await g.record()).toMatchObject({ owners: [{ owner: 'team:admin', ended: false }] });
+  });
+
+  test('a re-sign-in by the current holder keeps the plan theirs', async () => {
+    const g = await gatedHarness(true);
+    await g.signIn();
+    const before = { record: await g.record(), selection: await g.h.valueOf(ELIGIBILITY_KEY) };
+    g.unreadable();
+    await g.signIn();
+
+    // The one revocation is of the sign-in this one replaced.
+    expect(g.h.issuer.revokedTokens).toHaveLength(1);
+    expect(await g.h.valueOf(CHATGPT_ACCOUNT_KEY)).not.toMatchObject({ signedOut: true });
+    expect({ record: await g.record(), selection: await g.h.valueOf(ELIGIBILITY_KEY) }).toEqual(
+      before,
+    );
+    expect(await g.h.plan.status()).toMatchObject({
+      planUse: 'granted',
+      attempt: { outcome: 'failed' },
+    });
+
+    await g.signIn();
+    expect(await g.h.plan.status()).toMatchObject({
+      signedIn: true,
+      attempt: { outcome: 'completed' },
+    });
+  });
+
+  test('a read-back that two credential changes overtake is unknown, not gone', async () => {
+    const g = await gatedHarness(false);
+    const { h, reads } = g;
+    g.readBack.with = async (saved) => {
+      g.readBack.with = undefined;
+      const first = reads.hold(CHATGPT_ACCOUNT_KEY);
+      const answered = saved();
+      await first.reached;
+      await h.plan.signOut();
+      // Held once the first answer is in and is being judged, to hold the read made again.
+      const judging = reads.hold(ELIGIBILITY_KEY);
+      first.release();
+      await judging.reached;
+      const next = reads.hold(CHATGPT_ACCOUNT_KEY);
+      judging.release();
+      await next.reached;
+      // The second sign-in's own load is held too, so nothing newer answers for the first.
+      const loading = Promise.withResolvers<ReturnType<typeof reads.hold>>();
+      g.writes.after(CHATGPT_ACCOUNT_KEY, () => loading.resolve(reads.hold(CHATGPT_ACCOUNT_KEY)));
+      const started = await h.plan.startSignIn();
+      await h.browser(started.authorizationUrl);
+      const load = await loading.promise;
+      await load.reached;
+      next.release();
+      const held = await answered;
+      load.release();
+      return held;
+    };
+    await g.signIn();
+    await h.plan.idle();
+
+    // The one revocation is the sign-out's: the sign-in after it is untouched and completes.
+    expect(h.issuer.revokedTokens).toHaveLength(1);
+    expect(await h.plan.status()).toMatchObject({
+      signedIn: true,
+      attempt: { outcome: 'completed' },
+    });
+  });
+
+  test.each([
+    ['another member signed in', 'read back'],
+    ['another member signed in', 'not read back'],
+    ['the sharing record cannot be read', 'read back'],
+    ['the sharing record cannot be read', 'not read back'],
+  ])(
+    'is refused and revoked when %s since it began, with the credential %s',
+    async (change, readBack) => {
+      const g = await gatedHarness(true);
+      const page = await g.ask('admin');
+      if (change === 'another member signed in')
+        await g.connections.access.claim(g.planId, 'team:other-admin');
+      else await g.sharingStore.write(g.sharingKey, { version: 2 }, undefined);
+      const before = await g.record();
+      if (readBack === 'not read back') g.unreadable();
+      await g.h.browser(page);
+      await g.h.plan.idle();
+
+      expect(g.h.issuer.revokedTokens).toHaveLength(1);
+      expect(await g.h.valueOf(CHATGPT_ACCOUNT_KEY)).toMatchObject({ signedOut: true });
+      expect(await g.record()).toEqual(before);
+      expect(await g.h.valueOf(ELIGIBILITY_KEY)).toBeUndefined();
+      expect(await g.h.plan.status()).toMatchObject({ attempt: { outcome: 'failed' } });
+    },
+  );
 });

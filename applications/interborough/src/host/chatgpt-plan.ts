@@ -181,7 +181,7 @@ class ChatgptEligibilityError extends Error {
 }
 
 /** What `GET /host/chatgpt` answers. No field holds a token. */
-type ChatgptStatus = {
+export type ChatgptStatus = {
   /** False on a remote home, with `reason`. */
   readonly available: boolean;
   /** Why the plan is not available: a remote home is `deployment`. Absent when it is available. */
@@ -279,9 +279,14 @@ export type ChatgptPlanOptions = {
   /**
    * Records whose sign-in this attempt was, before the account is used. A rejection revokes and
    * clears the sign-in, as a selection that could not be recorded does. `saved` reads whether the
-   * credential this attempt saved is still held.
+   * credential this attempt saved is still held, and answers `undefined` when that cannot be told.
+   * `unconfirmed` says nothing was recorded for that reason: the credential is kept, no selection
+   * is made and the attempt fails.
    */
-  readonly onSignedIn?: (attemptId: string, saved: () => Promise<boolean>) => Promise<void>;
+  readonly onSignedIn?: (
+    attemptId: string,
+    saved: () => Promise<boolean | undefined>,
+  ) => Promise<'unconfirmed' | undefined>;
 };
 
 /** What the plan lends the policy: the plan's current account, revision and credential read. */
@@ -1114,11 +1119,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     // Signing in is the person's explicit choice of the plan: the host numbers it, and a
     // failure that spent an earlier choice stays spent until this one.
     try {
-      await options.onSignedIn?.(attemptId, async () => {
+      const recorded = await options.onSignedIn?.(attemptId, async () => {
         const session = await loadSession();
-        const state = session?.state;
+        if (session === undefined) return undefined;
+        const { state } = session;
         return state === 'signed-in' || state === 'plan-not-granted' || state === 'reauthorize';
       });
+      // Unknown is not gone, so nothing is revoked; unconfirmed is not saved, so nothing is chosen.
+      if (recorded === 'unconfirmed') return false;
       await policy.select(connectionId);
     } catch (error) {
       // No selection was recorded, so the credential just saved could never be used: revoke
