@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Plots individual observations, paired values and estimates with intervals across categories.",
+  "tags": ["chart", "dot-plot", "analytics", "statistics"],
+  "useWhen": [
+    "Showing every observation in each category instead of a summary.",
+    "Showing a measurement with its uncertainty, or how paired values moved between conditions."
+  ],
+  "avoidWhen": [
+    { "reason": "Comparing one total per category; use BarChart." },
+    { "reason": "Showing a trend over an ordered domain; use LineChart." }
+  ],
+  "related": ["bar-chart", "line-chart", "radar-chart", "table"],
+  "rationale": "Nearest alternative: BarChart draws one value per category and series; this draws each observation and an interval."
+}

@@ -786,6 +786,7 @@
         "@lostgradient/spinner": "workspace:*",
         "@lostgradient/table": "workspace:*",
         "@lostgradient/tokens": "workspace:*",
+        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -1568,6 +1569,7 @@
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
+        "@lostgradient/markdown": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@playwright/test": "catalog:",
