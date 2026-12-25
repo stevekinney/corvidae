@@ -15,6 +15,7 @@ import type { ModelConnection } from '@lostgradient/model-connections';
 import { waitUntil } from '@lostgradient/testing';
 import {
   activity,
+  decode,
   Engine,
   serve,
   workflow,
@@ -265,8 +266,13 @@ export async function createEngineRig(options: EngineRigOptions = {}) {
         status?: string;
         error?: string;
         attempt?: number;
-        attempts?: Readonly<{ attempt: number; dispositionReason?: string }>[];
+        attempts?: Readonly<{ attempt: number }>[];
       }>,
+    /** The record as the ledger stores it, which holds more than REST projects. */
+    async stored(operationId: string): Promise<unknown> {
+      const bytes = await engine.storage.get(`task-ledger:${encodeURIComponent(operationId)}`);
+      return bytes ? decode(bytes) : undefined;
+    },
     async stateOf(operationId: string): Promise<string> {
       const task = await this.task(operationId);
       return task.state;

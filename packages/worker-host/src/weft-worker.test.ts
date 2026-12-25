@@ -274,6 +274,21 @@ describe('AC4', () => {
   });
 });
 
+describe('a registration the contract cannot carry', () => {
+  test('more than 32 approvals is reported to the caller and never registers', async () => {
+    const { rig, machine } = await world();
+    const grant = machine.state.grants[0]!;
+    machine.state.grants = Array.from({ length: 33 }, (_, index) => ({
+      ...grant,
+      reference: { ...grant.reference, id: `connection-${index}` },
+    }));
+    const host = serve({ transport: 'websocket', rig, machine });
+    await waitUntil(() => host.failures.length >= 1);
+    expect(host.failures.join()).toContain('do not fit the Worker contract');
+    expect(host.host.status().ready).toBe(false);
+  });
+});
+
 describe('AC5', () => {
   for (const transport of TRANSPORTS) {
     test(`${transport}: a task delivered before the first accepted heartbeat waits and runs once`, async () => {
@@ -313,6 +328,8 @@ describe('AC6', () => {
         expect(await rig.stateOf(operationId)).toBe('queued');
         expect(host.calls).toHaveLength(0);
         expect(host.failures.join()).not.toContain('wk-');
+        // These are refused before a `register` message, so Weft records no rejection.
+        expect(await rig.rejections()).toHaveLength(0);
       });
     }
   }
@@ -700,12 +717,9 @@ describe('AC12', () => {
       await rig.engine.cancel(handle.id);
 
       await rig.until(operationId, 'terminal');
-      // The ledger's `uncertain` flag is not projected; the attempt's reason says the same thing.
-      expect(await rig.task(operationId)).toMatchObject({
+      expect(await rig.stored(operationId)).toMatchObject({
         disposition: 'cancelled',
-        attempts: [
-          { dispositionReason: 'cancellation deadline elapsed with no cooperative result' },
-        ],
+        uncertain: true,
       });
       activity.release();
       expect(host.calls).toHaveLength(1);
