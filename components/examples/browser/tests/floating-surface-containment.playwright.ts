@@ -105,18 +105,25 @@ test.describe('floating surfaces escape component containment', () => {
       .toEqual([0, 844, 390]);
   });
 
-  test('NavigationBar mobile panel portals outside the bar surface', async ({ page }) => {
+  test('Navigation mobile panel escapes a clipping ancestor', async ({ page }) => {
     await resizeAndSettle(page, { width: 390, height: 844 });
-    await openFixture(page, 'navigation-bar');
-    await clipComponent(page, '.cinder-navigation-bar');
+    await openFixture(page, 'navigation');
+    const clippingBounds = await clipComponent(page, '.cinder-navigation');
 
     await page.getByRole('button', { name: 'Open menu' }).first().click();
-    const panel = page
-      .locator(
-        'body > .cinder-navigation-bar__portal-scope > .cinder-navigation-bar__items[data-open="true"]',
-      )
-      .first();
+    const panel = page.locator('.cinder-navigation__items[data-open="true"]').first();
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('Docs');
+    const box = await panel.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height > clippingBounds.bottom).toBe(true);
+    // A box outside the clip can still be painted away, so ask what is under its last pixel row.
+    expect(
+      await panel.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.bottom - 2);
+        return element.contains(hit);
+      }),
+    ).toBe(true);
   });
 });

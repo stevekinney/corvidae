@@ -71,7 +71,7 @@ export const NO_TEXT_CHILDREN: ReadonlySet<string> = new Set([
   // Its child is an icon, which `component-page-preview-recipes.ts` supplies.
   'floating-action',
   'button-group',
-  'navigation-bar',
+  'navigation',
 ]);
 
 /**

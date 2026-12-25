@@ -62,7 +62,14 @@
   const segments = $derived(highlightSegments(shown?.content ?? '', query));
 </script>
 
-<SelectableRow {selected} selectedState="current" onclick={onOpen} data-memory={id}>
+<!-- The tint alone (row 45f): the open memory is also shown beside the list. -->
+<SelectableRow
+  {selected}
+  selectedIndicator="tint"
+  selectedState="current"
+  onclick={onOpen}
+  data-memory={id}
+>
   {#snippet title()}
     {#if shown !== undefined}
       <span class="ib-memory__content"

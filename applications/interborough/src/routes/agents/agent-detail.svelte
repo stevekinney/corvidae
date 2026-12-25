@@ -35,6 +35,7 @@
    * (`agent-unavailable-banner.svelte`).
    */
   import { untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
 
   import {
     Alert,
@@ -54,7 +55,11 @@
   } from '@tanstack/svelte-query';
 
   import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
-  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import {
+    AGENT_EDITOR_COPY,
+    AGENT_PAGE_COPY,
+    AGENTS_COPY,
+  } from '~/src/application/copy/agents.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
   import FaultBoundary from '~/src/application/fault-boundary.svelte';
@@ -316,6 +321,11 @@
 
   // The memory tab's own query, so the count and the tab warm each other. A failure drops the count
   // and keeps the tab: the tab itself says why it cannot show memories.
+  //
+  // A forgotten memory stays in the server's list until its Undo toast closes and the forget is
+  // answered, so the count leaves it out by identifier (row 45s). The set lives here, not in the
+  // tab, because a forget sent as the tab is left is still unanswered when the tab is gone.
+  const forgottenMemories = new SvelteSet<string>();
   const memories = createInfiniteQuery(
     () => ({
       queryKey: queryKeys.memory.list(id),
@@ -334,7 +344,7 @@
           memories.data.pages,
           (page) => page.memories,
           (memory) => memory.id,
-        ).length,
+        ).filter((memory) => !forgottenMemories.has(memory.id)).length,
   );
 
   // The Hooks tab's own query, for its count.
@@ -526,7 +536,16 @@
         {CHAT_COPY.newChat}
       </Button>
     </Tooltip>
-  {:else if !needsProvider}
+  {:else if needsProvider}
+    <!-- Held as for an unavailable agent (rows 38c and 45a); the line under the status still
+         links to the page that connects a provider. -->
+    <Tooltip text={AGENTS_COPY.row.connectToChat}>
+      <Button variant={newChatVariant} size="sm" aria-disabled="true">
+        {#snippet leadingIcon()}<Plus aria-hidden="true" size={14} />{/snippet}
+        {CHAT_COPY.newChat}
+      </Button>
+    </Tooltip>
+  {:else}
     <Button href={router.href(newChatPath(id))} variant={newChatVariant} size="sm">
       {#snippet leadingIcon()}<Plus aria-hidden="true" size={14} />{/snippet}
       {CHAT_COPY.newChat}
@@ -585,12 +604,23 @@
         {/if}
         {#if shownStatus !== undefined}
           <p class="ib-agent__status ib-fact-line" data-testid="agent-status">
-            {#if shownStatus.tone === null}
-              <span>{shownStatus.text}</span>
-            {:else}
+            {#if shownStatus.tone !== null}
               <span><StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} /></span
               >
-              {#if shownStatus.chats !== undefined}<span>{shownStatus.chats}</span>{/if}
+            {:else if shownStatus.text !== undefined}
+              <span>{shownStatus.text}</span>
+            {/if}
+            {#if shownStatus.chats !== undefined}
+              <!-- A button so it takes focus and a tap: what it counts is in its tooltip. -->
+              <span
+                ><Tooltip text={copy.header.chatsStartedNote}
+                  ><Button
+                    variant="link"
+                    class="ib-agent__chat-count"
+                    label={AGENTS_COPY.chatCount(shownStatus.chats)}
+                  /></Tooltip
+                ></span
+              >
             {/if}
           </p>
         {/if}
@@ -720,7 +750,11 @@
                 testId="agent-memory-unavailable"
               />
             {/if}
-            <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
+            <AgentMemory
+              {...unavailable ? { agentName: name } : {}}
+              readOnly={unavailable}
+              hidden={forgottenMemories}
+            />
           </FaultBoundary>
         </Tabs.Panel>
         <Tabs.Panel lazy value="settings">

@@ -13,7 +13,7 @@ Purpose: Hierarchical wayfinding trail showing the ancestor path of the current 
 
 ## Avoid when
 
-- Switching between sibling sections at the same level — use navigation-bar or tabs.
+- Switching between sibling sections at the same level — use navigation or tabs.
 - Showing an ordered task progression — use steps instead.
 
 ## Keyboard and focus
@@ -44,4 +44,4 @@ When Breadcrumbs accepts snippets or arbitrary children, the caller owns the sem
 - Inspect the accessible name, role, and state in browser accessibility tools.
 - Check forced-colors mode when the component adds borders, focus rings, selected state, or status color.
 
-Related components: `navigation-bar`, `side-navigation`, `steps`.
+Related components: `navigation`, `side-navigation`, `steps`.

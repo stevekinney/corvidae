@@ -212,7 +212,7 @@ function escapeForPattern(literal: string): string {
  *       transform 200ms ease,
  *       opacity 200ms ease;
  *
- * Two real bypasses (`navigation-bar.css`, `choice-grid-item.css`) sat behind
+ * Two real bypasses (`navigation.css`, `choice-grid-item.css`) sat behind
  * that blind spot and reported clean. `[^;{}]` rather than `[\s\S]` keeps the
  * match inside one declaration, so an unterminated value cannot run on into the
  * next rule and flag a literal that belongs to something else.

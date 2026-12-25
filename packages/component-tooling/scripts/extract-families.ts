@@ -1297,7 +1297,7 @@ function declarationRecords(
 ): { dependencies: Record<string, string>; devDependencies: Record<string, string> } {
   const { runtime, development } = imports;
   // A verification workspace (`testing/*`) is only ever a development dependency, even when a test
-  // helper not named as a test (`navigation-bar-test-helpers.ts`) is what imports it.
+  // helper not named as a test (`navigation-test-helpers.ts`) is what imports it.
   for (const name of verification) {
     if (runtime.delete(name)) development.add(name);
   }
