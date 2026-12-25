@@ -48,9 +48,11 @@ for (const theme of ['light', 'dark'] as const) {
       expect.soft(painted.fill, `${name} parts from the page`).not.toBe(painted.page);
       expect.soft(painted.parts, `${name} draws one fill`).toStrictEqual([]);
     }
-    expect((await paint(card(page, 'unedged-shadowed'))).shadow).toBe('none');
+    const shadowed = await paint(card(page, 'unedged-shadowed'));
+    expect(shadowed.shadow).toBe('none');
     for (const name of ['plain', 'plain-linked']) {
-      expect((await paint(card(page, `unedged-${name}`))).filled).toBe(false);
+      const plain = await paint(card(page, `unedged-${name}`));
+      expect(plain.filled).toBe(false);
     }
     await expect(card(page, 'edged-card')).not.toHaveAttribute('data-cinder-edged');
   });
@@ -59,19 +61,20 @@ for (const theme of ['light', 'dark'] as const) {
     await open(page, theme);
     for (const name of ['card-linked', 'well-linked', 'button']) {
       const target = card(page, `unedged-${name}`);
-      const rest = (await paint(target)).fill;
+      const { fill: rest } = await paint(target);
       await target.hover();
-      const hover = (await paint(target)).fill;
+      const { fill: hover } = await paint(target);
       expect(hover, `${name} hover`).not.toBe(rest);
       await page.mouse.down();
-      const press = (await paint(target)).fill;
+      const { fill: press } = await paint(target);
       expect(press, `${name} press`).not.toBe(hover);
       expect(press, `${name} press`).not.toBe(rest);
       await page.mouse.move(0, 0);
       await page.mouse.up();
       await page.keyboard.press('Shift');
       await (name === 'button' ? target.locator('.cinder-card__action') : target).focus();
-      expect((await paint(target)).shadow, `${name} focus ring`).not.toBe('none');
+      const { shadow } = await paint(target);
+      expect(shadow, `${name} focus ring`).not.toBe('none');
     }
   });
 }
@@ -79,7 +82,8 @@ for (const theme of ['light', 'dark'] as const) {
 test('forced colors keeps an edge on an unedged card', async ({ page }) => {
   await open(page, 'light', true);
   for (const name of ['card', 'card-linked', 'well', 'button', 'muted', 'danger']) {
-    expect((await paint(card(page, `unedged-${name}`))).line, name).toBe(true);
+    const { line } = await paint(card(page, `unedged-${name}`));
+    expect(line, name).toBe(true);
   }
   const linked = card(page, 'unedged-card-linked');
   const color = () => linked.evaluate((element) => getComputedStyle(element).borderTopColor);

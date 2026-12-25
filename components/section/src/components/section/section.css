@@ -132,7 +132,8 @@
   }
 
   @media (width < 640px) {
-    .cinder-section[data-cinder-size='large'] :is(.cinder-section__title, .cinder-section__actions) {
+    .cinder-section[data-cinder-size='large']
+      :is(.cinder-section__title, .cinder-section__actions) {
       font-size: var(--cinder-text-2xl);
     }
   }

@@ -41,7 +41,9 @@ function ring(page: Page, testId: string) {
         box.bottom + spread - clip.bottom,
       );
     }
-    const title = root.querySelector<HTMLElement>('.cinder-app-bar__title')!.getBoundingClientRect();
+    const title = root
+      .querySelector<HTMLElement>('.cinder-app-bar__title')!
+      .getBoundingClientRect();
     return {
       spread,
       cut: Math.max(0, ...past),
