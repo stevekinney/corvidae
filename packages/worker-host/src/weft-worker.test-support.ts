@@ -155,8 +155,6 @@ export function createTap() {
   };
 }
 
-export type Tap = ReturnType<typeof createTap>;
-
 type WorkflowInput = Readonly<{ args: unknown; retry?: boolean }>;
 
 export type EngineRigOptions = Readonly<{
