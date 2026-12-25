@@ -1728,7 +1728,8 @@ test.describe('model connections', () => {
   test('shows an API key alone as connected', async ({ page }) => {
     await connect(page, { plan: SIGNED_OUT, key: true });
     const row = await openConnections(page);
-    await expect(row).toContainText('Connected, GPT models');
+    // The dot's own markup puts a space before the comma in the text, which is not drawn.
+    await expect(row).toContainText(/Connected ?, GPT models/);
     await expect(row.getByRole('button')).toHaveText(['Manage', 'Continue with ChatGPT']);
     await pictured(page, 'connections-key-only');
   });
