@@ -466,6 +466,68 @@ test.describe('the drawer while it moves', () => {
     await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
   });
 
+  test('takes a press itself while the drawer slides out', async ({ page }) => {
+    const sidebar = await openFixture(page, 'ltr');
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+    await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
+    // Starts the slide, holds it at its middle, and asks what a press would hit, on the panel and
+    // beside it.
+    const hits = await sidebar.evaluate(async (element) => {
+      // A panel that has not left its edge yet has nothing to slide back.
+      await Promise.all(element.getAnimations({ subtree: true }).map((one) => one.finished));
+      element.querySelector<HTMLElement>('.cinder-sidebar__close')!.click();
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      const animations = element.getAnimations({ subtree: true });
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 100;
+      }
+      const reading = {
+        moving: animations.length,
+        hits: [100, 370].map((x) => element.contains(document.elementFromPoint(x, 40))),
+        link: element.contains(
+          document.elementFromPoint(40, element.querySelector('a')!.getBoundingClientRect().y + 8),
+        ),
+      };
+      for (const animation of animations) animation.finish();
+      return reading;
+    });
+    expect(hits.moving).toBeGreaterThan(0);
+    expect(hits.hits).toEqual([true, true]);
+    expect(hits.link).toBe(true);
+    await expect(sidebar).toBeHidden();
+  });
+
+  test('takes a press again after the page widens while the drawer slides out', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
+    const sidebar = page.locator('.cinder-sidebar').first();
+    // Keep the icon rail, open the drawer on a narrow page, then widen it as the drawer leaves.
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await page.evaluate(() => document.documentElement.removeAttribute('data-snapshot-mode'));
+    await resizeAndSettle(page, PHONE);
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+    await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
+    // Holds the slide, so that the page is sure to widen during it.
+    const moving = await sidebar.evaluate(async (element) => {
+      await Promise.all(element.getAnimations({ subtree: true }).map((one) => one.finished));
+      element.querySelector<HTMLElement>('.cinder-sidebar__close')!.click();
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      const animations = element.getAnimations({ subtree: true });
+      for (const animation of animations) animation.pause();
+      return animations.length;
+    });
+    expect(moving).toBeGreaterThan(0);
+    await resizeAndSettle(page, DESKTOP);
+
+    await expect(sidebar).not.toHaveAttribute('data-cinder-closing');
+    await expect(sidebar).toHaveCSS('pointer-events', 'auto');
+    await sidebar.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page).toHaveURL(/#dashboard$/u);
+  });
+
   test('opens and closes at once with reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const sidebar = await openFixture(page, 'ltr');

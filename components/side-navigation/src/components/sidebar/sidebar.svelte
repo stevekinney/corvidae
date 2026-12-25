@@ -184,14 +184,16 @@
     });
     let calledOff = false;
     const close = () => {
-      if (calledOff || !isPopoverOpen(node)) return;
-      node.hidePopover();
+      if (calledOff) return;
+      // A page that widened meanwhile has already closed it, by taking the `popover` attribute.
+      if (isPopoverOpen(node)) node.hidePopover();
       node.removeAttribute('data-cinder-closing');
     };
     if (moving.length === 0) close();
     else void Promise.allSettled(moving.map((animation) => animation.finished)).then(close);
     return () => {
       calledOff = true;
+      node.removeAttribute('data-cinder-closing');
     };
   }
 

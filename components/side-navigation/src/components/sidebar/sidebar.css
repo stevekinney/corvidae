@@ -173,13 +173,12 @@
       translate: 0 0;
     }
 
-    /* Sliding out, still open: the script closes the popover when the panel has arrived. */
-    .cinder-sidebar.cinder-sidebar[data-cinder-closing] {
-      pointer-events: none;
-    }
-
+    /* Sliding out, still open: the script closes the popover when the panel has arrived. The
+     * popover goes on taking presses, so a second tap does not reach the page behind; what is
+     * leaving takes none. */
     .cinder-sidebar.cinder-sidebar[data-cinder-closing] > .cinder-sidebar__panel {
       translate: var(--_cinder-sidebar-slide);
+      pointer-events: none;
     }
 
     .cinder-sidebar.cinder-sidebar[data-cinder-closing]::backdrop {
