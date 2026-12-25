@@ -250,6 +250,46 @@ for (const tone of TONES) {
   });
 }
 
+/**
+ * How light the label paints over one dark backdrop, so that an opaque grey and a translucent
+ * white can be ranked.
+ */
+async function labelBrightness(option: Locator): Promise<number> {
+  return option.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.fillStyle = 'rgb(40 30 150)';
+    context.fillRect(0, 0, 1, 1);
+    context.fillStyle = getComputedStyle(element).color;
+    context.fillRect(0, 0, 1, 1);
+    const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  });
+}
+
+for (const tone of TONES) {
+  test(`a disabled option or tab on the ${tone} hero is quieter than an enabled one`, async ({
+    page,
+  }) => {
+    await open(page, 1280);
+    const hero = page.getByTestId(`segmented-${tone}`);
+    const pairs = [
+      [`#segmented-${tone}-days`, 'Sun', 'Later'],
+      [`#segmented-${tone}-radio`, 'Map', 'Saved'],
+      [`#segmented-${tone}-tablist`, 'Drink', 'Bar'],
+    ] as const;
+    for (const [control, enabledName, disabledName] of pairs) {
+      const options = hero.locator(control).locator(OPTION);
+      const enabled = options.filter({ hasText: enabledName });
+      const disabled = options.filter({ hasText: disabledName });
+      expect(await labelBrightness(enabled)).toBeGreaterThan(await labelBrightness(disabled));
+      await expect(disabled).toHaveCSS('font-weight', '400');
+    }
+    const tab = hero.locator(`#segmented-${tone}-tablist`).getByRole('tab', { name: 'Drink' });
+    await tab.hover();
+    expect(await labelContrast(page, tab)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+  });
+}
+
 /** Narrower than the options, so a radio control falls back to its stacked radio list. */
 async function stack(control: Locator, inlineSize = 'var(--cinder-space-24)') {
   await control.evaluate((element, size) => {

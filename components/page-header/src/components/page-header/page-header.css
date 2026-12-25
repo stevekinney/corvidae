@@ -1057,7 +1057,13 @@
       /* cinder-allow-raw-color: structural-pattern — the chosen tab's white label */
       --_cinder-segmented-control-tab-label: oklch(100% 0 0);
       --_cinder-segmented-control-tab-indicator: var(--_cinder-hero-ring);
-      --_cinder-segmented-control-disabled-label: var(--_cinder-hero-disabled-label);
+      /* cinder-allow-raw-color: structural-pattern — an idle tab, just under the chosen one */
+      --_cinder-segmented-control-label: oklch(100% 0 0 / 0.94);
+      /* cinder-allow-raw-color: structural-pattern — a hovered idle tab */
+      --_cinder-segmented-control-label-hover: oklch(100% 0 0);
+      /* Tabs have no track, so a disabled one can dim further than an option and stay 4.5:1. */
+      /* cinder-allow-raw-color: structural-pattern — a disabled tab */
+      --_cinder-segmented-control-disabled-label: oklch(100% 0 0 / 0.76);
       --_cinder-segmented-control-disabled-weight: var(--cinder-font-normal);
     }
   }
