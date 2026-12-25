@@ -1800,6 +1800,7 @@ test.describe('model connections', () => {
     await connect(page, {
       plan: SIGNED_OUT,
       started: { ...SIGNED_IN, attempt: { id: 'attempt', outcome: 'failed' } },
+      planProvider: true,
     });
     const row = await openConnections(page);
     await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
