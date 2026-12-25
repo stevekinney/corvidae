@@ -9,6 +9,7 @@
 
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   openServerRenderedPage,
@@ -42,6 +43,18 @@ async function sent(page: Page, control: Locator, path: string) {
       : new URL(request.url()).searchParams;
   return { method: request.method(), entries: [...entries] };
 }
+
+const box = async (control: Locator) => (await control.boundingBox())!;
+const right = async (control: Locator) => {
+  const { x, width } = await box(control);
+  return x + width;
+};
+
+/** The two icon controls a row ends with: a passkey's remove and a session's end. */
+const rowControls = (page: Page) => [
+  page.getByTestId('passkeys').locator('summary').first(),
+  page.getByTestId('sessions').getByRole('button', { name: 'End session on Safari on iPhone' }),
+];
 
 const RETURN_TO = ['returnTo', '/dashboard'];
 const PURPOSE = ['purpose', 'sign-in'];
@@ -117,9 +130,15 @@ test.describe('unhydrated, with JavaScript off', () => {
   test('a passkey is removed from a confirmation in the page (AC11)', async ({ page }) => {
     const list = page.getByTestId('passkeys');
     await expect(list.locator('details[open]')).toHaveCount(0);
-    await list.locator('summary[aria-label="Remove passkey Work laptop"]').click();
+    const control = list.locator('summary').first();
+    await expect(control).toHaveAccessibleName('Remove passkey Work laptop');
+    await control.click();
     const confirmation = list.locator('details[open]');
     await expect(confirmation).toHaveCount(1);
+    await expect(control).toHaveAccessibleName('Close the removal confirmation for Work laptop');
+    await expect(confirmation.getByText('Remove this passkey?')).toBeVisible();
+    const red = confirmation.getByRole('button', { name: 'Remove passkey', exact: true });
+    expect(await right(red)).toBeCloseTo(await right(confirmation), 0);
     await expect(confirmation.getByRole('listitem')).toHaveText([
       'Security key',
       'ada@example.com',
@@ -151,6 +170,78 @@ test.describe('unhydrated, with JavaScript off', () => {
       method: 'POST',
       entries: [['scope', 'others'], RETURN_TO],
     });
+  });
+});
+
+test.describe('layout of the server HTML', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
+
+  test.beforeEach(async ({ page }) => {
+    await openServerRenderedPage(page, rendered, { path: PATH });
+  });
+
+  test('both row controls are drawn at one size', async ({ page }) => {
+    const [remove, end] = await Promise.all(rowControls(page).map(box));
+    expect([remove!.width, remove!.height]).toEqual([end!.width, end!.height]);
+  });
+
+  test('the code cells end on the same edge as the buttons', async ({ page }) => {
+    const form = page.getByTestId('code');
+    const cells = form.locator('[data-cinder-pin-segment]').last();
+    const button = form.getByRole('button', { name: 'Verify code' });
+    expect(await right(cells)).toBeCloseTo(await right(button), 0);
+  });
+
+  for (const [testId, row] of [
+    ['passkeys', '.cinder-passkey-list__row'],
+    ['sessions', '.cinder-session-list__row'],
+  ] as const) {
+    test(`a hairline stands between ${testId}, not after the last`, async ({ page }) => {
+      const drawn = await page
+        .getByTestId(testId)
+        .locator(row)
+        .evaluateAll((rows) =>
+          rows.map((element) => getComputedStyle(element, '::after').borderBottomStyle === 'solid'),
+        );
+      expect(drawn).toEqual([true, false]);
+    });
+  }
+
+  test('the add button does not span a phone', async ({ page }) => {
+    await resizeAndSettle(page, { width: 320, height: 900 });
+    const list = page.getByTestId('passkeys');
+    const add = list.getByRole('button', { name: 'Add a passkey' });
+    const [added, listed] = await Promise.all([box(add), box(list)]);
+    expect(added.width).toBeLessThan(listed.width);
+    expect(await right(add)).toBeCloseTo(await right(list), 0);
+  });
+});
+
+test.describe('under a coarse pointer', () => {
+  test.use({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test('both row controls take a touch across 44 pixels', async ({ page }) => {
+    await openServerRenderedPage(page, rendered, { path: PATH });
+    for (const control of rowControls(page)) {
+      await control.scrollIntoViewIfNeeded();
+      const hit = await control.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        // Just inside the edges of a 44 pixel square on the control's centre.
+        return [-21.5, 21.5].flatMap((across) =>
+          [-21.5, 21.5].map((down) =>
+            element.contains(
+              document.elementFromPoint(x + width / 2 + across, y + height / 2 + down),
+            ),
+          ),
+        );
+      });
+      expect(hit).toEqual([true, true, true, true]);
+    }
   });
 });
 

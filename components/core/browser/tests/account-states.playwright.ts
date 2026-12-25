@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 /**
  * COR-3536: every state of SignInForm, PasskeyList and SessionList at 320, 768 and 1280 pixels in
- * light and dark. Each state is captured, nothing overflows sideways or is clipped, and axe
- * reports no violation for each component.
+ * light and dark, and on a phone under a touch pointer. Each state is captured, nothing overflows
+ * sideways or is clipped, and axe reports no violation for each component.
  */
 
 import { runAxe } from '@lostgradient/testing';
@@ -79,59 +79,86 @@ function overflowing(page: Page): Promise<string[]> {
   });
 }
 
+/** Checks and captures one component's states, naming each picture `<state>-<label>-<theme>`. */
+async function checkStates(
+  page: Page,
+  component: (typeof COMPONENTS)[number],
+  theme: (typeof THEMES)[number],
+  width: (typeof WIDTHS)[number],
+  label: string = String(width),
+): Promise<void> {
+  await page.goto(fixtureRoute('account-states'), { waitUntil: 'load' });
+  await page.evaluate(
+    ({ name, prefix }) => {
+      const root = document.documentElement;
+      root.dataset['theme'] = name;
+      root.dataset['cinderTheme'] = name;
+      root.style.colorScheme = name;
+      // Only this component's states, so each result below is its own.
+      for (const region of document.querySelectorAll<HTMLElement>('[data-state]')) {
+        if (!region.dataset['state']?.startsWith(prefix)) region.remove();
+      }
+    },
+    { name: theme, prefix: component },
+  );
+  await resizeAndSettle(page, { width, height: 900 });
+  await arrange(page, component);
+  // A code step takes focus as it mounts; only the state named for it is captured focused.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  expect(await overflowing(page)).toEqual([]);
+
+  const states = await page
+    .locator('[data-state]')
+    .evaluateAll((regions) => regions.map((region) => region.getAttribute('data-state')));
+  expect(states.length).toBeGreaterThan(0);
+  for (const state of states) {
+    const region = page.locator(`[data-state="${state}"]`);
+    await expect(region).toBeVisible();
+    const box = await region.boundingBox();
+    await resizeAndSettle(page, {
+      width,
+      height: Math.max(900, Math.ceil(box?.height ?? 0) + 100),
+    });
+    // No button is captured in its hover colour.
+    await page.mouse.move(0, 0);
+    const focused = state === 'sign-in-form-focused-code';
+    const code = region.locator('input[name="code"]');
+    if (focused) await code.focus();
+    await region.screenshot({
+      path: reviewPicturePath('account-states', `${state}-${label}-${theme}`),
+    });
+    if (focused) await code.blur();
+  }
+
+  await resizeAndSettle(page, { width, height: 900 });
+  const buckets = await runAxe(page, {
+    slug: 'account-states',
+    theme,
+    viewport: VIEWPORTS[width],
+    fixture: 'assertion',
+  });
+  expect(Object.values(buckets).flat()).toEqual([]);
+}
+
 for (const component of COMPONENTS) {
   for (const theme of THEMES) {
     for (const width of WIDTHS) {
       test(`${component} states at ${width} in ${theme} (AC15, AC16)`, async ({ page }) => {
-        await page.goto(fixtureRoute('account-states'), { waitUntil: 'load' });
-        await page.evaluate(
-          ({ name, prefix }) => {
-            const root = document.documentElement;
-            root.dataset['theme'] = name;
-            root.dataset['cinderTheme'] = name;
-            root.style.colorScheme = name;
-            // Only this component's states, so each result below is its own.
-            for (const region of document.querySelectorAll<HTMLElement>('[data-state]')) {
-              if (!region.dataset['state']?.startsWith(prefix)) region.remove();
-            }
-          },
-          { name: theme, prefix: component },
-        );
-        await resizeAndSettle(page, { width, height: 900 });
-        await arrange(page, component);
-        // A code step takes focus as it mounts; no capture is of a focused field.
-        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-
-        expect(await overflowing(page)).toEqual([]);
-
-        const states = await page
-          .locator('[data-state]')
-          .evaluateAll((regions) => regions.map((region) => region.getAttribute('data-state')));
-        expect(states.length).toBeGreaterThan(0);
-        for (const state of states) {
-          const region = page.locator(`[data-state="${state}"]`);
-          await expect(region).toBeVisible();
-          const box = await region.boundingBox();
-          await resizeAndSettle(page, {
-            width,
-            height: Math.max(900, Math.ceil(box?.height ?? 0) + 100),
-          });
-          // No button is captured in its hover colour.
-          await page.mouse.move(0, 0);
-          await region.screenshot({
-            path: reviewPicturePath('account-states', `${state}-${width}-${theme}`),
-          });
-        }
-
-        await resizeAndSettle(page, { width, height: 900 });
-        const buckets = await runAxe(page, {
-          slug: 'account-states',
-          theme,
-          viewport: VIEWPORTS[width],
-          fixture: 'assertion',
-        });
-        expect(Object.values(buckets).flat()).toEqual([]);
+        await checkStates(page, component, theme, width);
       });
     }
   }
 }
+
+test.describe('under a touch pointer', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const component of COMPONENTS) {
+    for (const theme of THEMES) {
+      test(`${component} states on a phone in ${theme} (AC16)`, async ({ page }) => {
+        await checkStates(page, component, theme, 320, 'touch');
+      });
+    }
+  }
+});

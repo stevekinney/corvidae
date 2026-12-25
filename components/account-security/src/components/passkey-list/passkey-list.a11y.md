@@ -33,4 +33,4 @@ It moves no focus. The confirmation follows its control in the tab order, so Tab
 
 ### Assistive-technology announcements
 
-The list is named by `label`. Each remove control is named for its passkey and reports whether it is open. When a passkey is the only way in, its control is a disabled button described by the reason, which is also visible text. `error` is an alert and `status` is read from a status region.
+The list is named by `label`. Each remove control is named for its passkey and reports whether it is open; while open its name and its icon say it closes the confirmation. The open confirmation starts with its question. When a passkey is the only way in, its control is a disabled button described by the reason, which is also visible text. `error` is an alert and `status` is read from a status region.

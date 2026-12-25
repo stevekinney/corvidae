@@ -83,6 +83,7 @@ test('an issuer address may break after its separators, never inside a word', ()
       {
         id: 'issuer',
         method: 'oauth',
+        label: 'Tablet',
         provider,
         lastActiveAt: '2026-03-02T17:00:00Z',
         current: true,

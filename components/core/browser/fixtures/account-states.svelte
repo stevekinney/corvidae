@@ -56,6 +56,10 @@
       },
     },
     { state: 'wrong-code', methods, attempt: { ...code, error: 'invalid-code' } },
+    { state: 'expired-code', methods, attempt: { ...code, error: 'expired' } },
+    { state: 'link', methods, attempt: { ...start, purpose: 'link' } },
+    { state: 'link-code', methods, attempt: { ...code, purpose: 'link' } },
+    { state: 'focused-code', methods, attempt: code },
     ...errors.map((error) => ({
       state: `error-${error}`,
       methods,

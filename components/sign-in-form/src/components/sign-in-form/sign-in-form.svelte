@@ -161,11 +161,11 @@
   function linkAddress(href: string): string {
     if (returnTo === undefined) return href;
     const hash = href.indexOf('#');
-    const address = hash === -1 ? href : href.slice(0, hash);
+    const beforeFragment = hash === -1 ? href : href.slice(0, hash);
     const fragment = hash === -1 ? '' : href.slice(hash);
-    const mark = address.indexOf('?');
-    const path = mark === -1 ? address : address.slice(0, mark);
-    const kept = (mark === -1 ? '' : address.slice(mark + 1))
+    const mark = beforeFragment.indexOf('?');
+    const path = mark === -1 ? beforeFragment : beforeFragment.slice(0, mark);
+    const kept = (mark === -1 ? '' : beforeFragment.slice(mark + 1))
       .split('&')
       .filter((pair) => pair !== '' && !new URLSearchParams(pair).has('returnTo'));
     const query = [...kept, new URLSearchParams({ returnTo }).toString()].join('&');

@@ -299,7 +299,7 @@ describe('the divider between the email form and the other methods', () => {
     { name: 'no email form', methods: [PASSKEY, GITHUB, RECOVERY], attempt: START },
     { name: 'the code step', methods: ALL, attempt: CODE },
   ])('is not drawn with $name', ({ methods, attempt }) => {
-    const { container } = render(SignInForm, { methods, attempt });
+    const { container } = render(SignInForm, { methods: [...methods], attempt });
     expect(dividers(container)).toHaveLength(0);
   });
 });
