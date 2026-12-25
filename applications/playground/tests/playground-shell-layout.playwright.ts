@@ -306,7 +306,7 @@ test.describe('section tabs', () => {
       await expect(current).toHaveText((await tab.textContent())!);
       // The mark is still right once the page has settled where the tab sent it.
       await page.evaluate(
-        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
       );
       await expect(current).toHaveText((await tab.textContent())!);
     }

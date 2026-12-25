@@ -47,6 +47,24 @@ describe('the workflow list filters, with an updated window', () => {
   });
 });
 
+describe('the status chips', () => {
+  // The check mark takes the icon's place when a status is pressed. A narrower icon moved every chip
+  // after it.
+  test('draw each status icon at the size of the check mark that replaces it', () => {
+    const { getByRole } = render(WorkflowListFilters, {
+      props: { filter: { status: ['failed'] }, onFilterChange: () => {} },
+    });
+    const glyph = (name: string) => {
+      const glyphs = getByRole('button', { name }).querySelectorAll('svg');
+      expect(glyphs).toHaveLength(1);
+      return glyphs[0]!;
+    };
+    expect(getByRole('button', { name: 'Failed' }).getAttribute('aria-pressed')).toBe('true');
+    expect(glyph('Failed').classList.contains('cinder-icon-xs')).toBe(true);
+    expect(glyph('Running').classList.contains('cinder-icon-xs')).toBe(true);
+  });
+});
+
 describe('the workflow list filters on a phone', () => {
   const original = window.matchMedia;
   afterEach(() => {

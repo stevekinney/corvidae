@@ -268,7 +268,7 @@
           />
           <!-- Only while it is not pressed: the check a pressed chip draws takes the icon's place,
                so choosing a status never moves the ones after it. -->
-          {#snippet statusIcon()}<WorkflowStatusIcon icon={badge.icon} />{/snippet}
+          {#snippet statusIcon()}<WorkflowStatusIcon icon={badge.icon} chip />{/snippet}
         {/each}
       </div>
     {/if}
