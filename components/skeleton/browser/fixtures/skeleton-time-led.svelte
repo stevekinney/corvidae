@@ -72,6 +72,26 @@
       </GroupedList>
     </div>
   </div>
+  <!-- COR-3595: a list whose rows open nowhere, in a 358px group (a phone's page). -->
+  <div data-testid="open-358" class="width-358">
+    <div data-testid="placeholder">
+      <Skeleton variant="grouped" rows={2} timed trailing label="Loading places" />
+    </div>
+    <div data-testid="loaded">
+      <GroupedList aria-label="Open now, nothing to open">
+        <GroupedListItem timeWindow="4–6 pm" timeCaption="45 min left">
+          {#snippet title()}The Rooftop{/snippet}
+          {#snippet subtitle()}$6 frozen drinks{/snippet}
+          {#snippet trailing()}0.1 mi{/snippet}
+        </GroupedListItem>
+        <GroupedListItem timeWindow="4–7 pm" timeCaption="1 h 45 min left">
+          {#snippet title()}Two Dogs Taproom{/snippet}
+          {#snippet subtitle()}$2 off all drafts{/snippet}
+          {#snippet trailing()}0.3 mi{/snippet}
+        </GroupedListItem>
+      </GroupedList>
+    </div>
+  </div>
   <div data-testid="still-loading" class="width-350">
     <Skeleton
       variant="grouped"
@@ -93,6 +113,10 @@
 
   .width-350 {
     inline-size: calc(var(--cinder-space-4) * 21.875);
+  }
+
+  .width-358 {
+    inline-size: calc(var(--cinder-space-4) * 22.375);
   }
 
   .width-720 {

@@ -265,6 +265,146 @@
     </GroupedList>
   </div>
 
+  <!-- COR-3595: where a row's text ends, in a 358px group (a phone's page) and a wide one. -->
+  <div data-testid="edges-358" class="width-358">
+    <GroupedList aria-label="Edges, phone">
+      <GroupedListItem
+        href="/place/open"
+        chevron={false}
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-open-358"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        chevron={false}
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-open-bare-358"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        href="/place/chevron"
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-chevron-358"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        chevronColumn
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-column-358"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-action-358"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+        {#snippet action()}<span class="sample-action">…</span>{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        actions={[{ label: 'Review', href: '/review' }]}
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-actions-358"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem data-testid="edge-plain-358">
+        {#snippet title()}Workflow started{/snippet}
+        {#snippet subtitle()}09:30:12{/snippet}
+        {#snippet trailing()}10:42 AM{/snippet}
+      </GroupedListItem>
+    </GroupedList>
+  </div>
+  <div data-testid="edges-720" class="width-720">
+    <GroupedList aria-label="Edges, wide">
+      <GroupedListItem
+        href="/place/open"
+        chevron={false}
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-open-720"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        chevron={false}
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-open-bare-720"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        href="/place/chevron"
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-chevron-720"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        chevronColumn
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-column-720"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-action-720"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+        {#snippet action()}<span class="sample-action">…</span>{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        actions={[{ label: 'Review', href: '/review' }]}
+        timeWindow="2–8 pm"
+        timeCaption="2 h 45 min left"
+        data-testid="edge-actions-720"
+      >
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer until the game ends{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem data-testid="edge-plain-720">
+        {#snippet title()}Workflow started{/snippet}
+        {#snippet subtitle()}09:30:12{/snippet}
+        {#snippet trailing()}10:42 AM{/snippet}
+      </GroupedListItem>
+    </GroupedList>
+  </div>
+
   <div data-testid="lead-list" class="width-350">
     <GroupedList aria-label="Runs">
       <GroupedListItem href="/runs/1" data-testid="lead-first">
@@ -395,6 +535,10 @@
 
   .width-350 {
     inline-size: calc(var(--cinder-space-4) * 21.875);
+  }
+
+  .width-358 {
+    inline-size: calc(var(--cinder-space-4) * 22.375);
   }
 
   .width-720 {

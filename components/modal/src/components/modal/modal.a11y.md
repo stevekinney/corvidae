@@ -63,6 +63,10 @@ The following paths do **not** fire `onDismiss`:
 
 State flips to `open = false` **before** the callback is invoked. A thrown callback does not leave the dialog stuck open. Callbacks are not awaited — async/rejected-promise errors are the consumer's responsibility.
 
+## Rules under the header and over the footer
+
+The rules are decoration and carry no meaning for assistive technology. `divided={false}` removes them in every mode, forced colors included, where the body's start fade is not drawn either. The heading still names the dialog and a body that scrolls stays a tab stop with its focus ring.
+
 ## Backdrop
 
 - The browser dispatches pointer events outside the panel to the `<dialog>` element even though `::backdrop` paints the dimming color. When both the press and click target the dialog, `dismiss()` closes it and fires `onDismiss`.

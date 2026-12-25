@@ -13,6 +13,7 @@ export const appFixtureDeclarations = {
   'command-menu': ['assertion'],
   'composite-fields': ['assertion'],
   'date-fields': ['assertion'],
+  'dialog-divided': ['assertion'],
   'edge-to-edge-list': ['assertion'],
   'file-upload': ['assertion'],
   'focus-trap': ['assertion'],

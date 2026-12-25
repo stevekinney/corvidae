@@ -437,6 +437,18 @@
     );
   }
 
+  /* A time-led row with nothing at its end, no chevron, chevron column or action, ends its text as
+     far from the group's edge as it starts (COR-3595). Its placeholder takes the same rule. */
+  .cinder-grouped-list-item--timed:not(
+      .cinder-grouped-list-item--chevron,
+      .cinder-grouped-list-item--chevron-column,
+      .cinder-grouped-list-item--actions,
+      :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__action)
+    )
+    > .cinder-grouped-list-item__content {
+    padding-inline-end: var(--cinder-space-4);
+  }
+
   /* A trailing value sits on the title's first line at every width (COR-2329), so every list on a
      page places its times alike; the disclosure chevron centres on the row at every width instead
      (COR-2688, above). The one exception for the value is a row with text actions: its buttons
