@@ -244,6 +244,19 @@ test('invocation-rule-builder: under touch every control in a condition is one h
         ),
       );
     expect(heights).toEqual([44, 44, 44, 44]);
+    // The name's one line sits in the middle of its box, not at the top of it.
+    const name = await page
+      .getByRole('textbox', { name: /^Rule name for/ })
+      .last()
+      .evaluate((field) => {
+        const style = getComputedStyle(field);
+        const [top, line, edge] = [style.paddingTop, style.lineHeight, style.borderTopWidth].map(
+          Number.parseFloat,
+        ) as [number, number, number];
+        return { center: edge + top + line / 2, height: field.getBoundingClientRect().height };
+      });
+    expect(name.height).toBeCloseTo(44, 0);
+    expect(name.center).toBeCloseTo(name.height / 2, 0);
   } finally {
     await context.close();
   }

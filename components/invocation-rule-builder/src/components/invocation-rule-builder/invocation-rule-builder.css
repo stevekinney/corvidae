@@ -80,7 +80,11 @@
     resize: none;
     overflow-wrap: anywhere;
     min-block-size: var(--cinder-control-height-sm, 1.75rem);
-    padding-block: var(--cinder-space-1);
+    /* Text in a textarea starts at its top, so the padding is what centers a one-line name. */
+    padding-block: max(
+      var(--cinder-space-1),
+      (var(--cinder-control-height-sm, 1.75rem) - 1lh) / 2 - var(--cinder-border-width)
+    );
     padding-inline: var(--cinder-space-2);
     border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
