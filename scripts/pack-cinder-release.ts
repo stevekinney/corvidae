@@ -64,6 +64,7 @@ const metadataSchema = z.object({
 const cinderEntries = {
   '.': './src/index.ts',
   './native-select': './src/components/select/native.ts',
+  './enhance': './src/enhance/index.ts',
   './panel': './src/panel/index.ts',
   './icons': './src/components/icons/index.ts',
   './styles': './src/styles/index.css',

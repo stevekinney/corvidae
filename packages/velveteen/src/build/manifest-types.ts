@@ -31,13 +31,21 @@ type ServerModuleRole =
 export type BrowserNode = Partial<Record<ClientModuleRole, BrowserModule>>;
 export type ServerNode = Partial<Record<ServerModuleRole, ServerModule>>;
 
+export type RouteStylesheets = {
+  stylesheets: string[];
+  /** Parallel to the route's `errors`: what links when the error component at that level renders. */
+  errorStylesheets?: Array<string[] | null> | undefined;
+};
+
 export type ProductionManifest = {
   version: 1;
   basePath: string;
   routing: ClientRouteManifest;
   client: BrowserModule & { nodes: Record<string, BrowserNode> };
   server: ServerModule & { nodes: Record<string, ServerNode> };
-  routes: Record<string, { stylesheets: string[] }>;
+  routes: Record<string, RouteStylesheets>;
+  /** The root error component's sheets, for an address no route matches. */
+  unmatchedStylesheets?: string[] | undefined;
   assets: ProductionAsset[];
   outputs: ProductionOutput[];
 };
@@ -64,7 +72,9 @@ export type ProductionGraphOptions = {
   runtime?: ServerRuntime | undefined;
   hotUpdates?: { compileCache: CompileCache } | undefined;
   compileCache?: CompileCache | undefined;
-  observeComponentSource?: ((target: "browser" | "server", path: string, source: string) => void) | undefined;
+  observeComponentSource?:
+    | ((target: "browser" | "server", path: string, source: string) => void)
+    | undefined;
 };
 /** Where the server graph runs: Bun or Node through a Fetch host, or Cloudflare Workers. */
 export type ServerRuntime = "bun" | "workers";
