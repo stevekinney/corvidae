@@ -30,6 +30,7 @@
   import ConfirmDialog from '@lostgradient/confirm-dialog/components/confirm-dialog/confirm-dialog.svelte';
   import Dropdown from '@lostgradient/dropdown/components/dropdown/dropdown.svelte';
   import DropdownItem from '@lostgradient/dropdown/components/dropdown-item/dropdown-item.svelte';
+  import DropdownLabel from '@lostgradient/dropdown/components/dropdown-label/dropdown-label.svelte';
   import DropdownMenu from '@lostgradient/dropdown/components/dropdown-menu/dropdown-menu.svelte';
   import DropdownTrigger from '@lostgradient/dropdown/components/dropdown-trigger/dropdown-trigger.svelte';
   import Input from '@lostgradient/input/components/input/input.svelte';
@@ -996,6 +997,7 @@
               <Ellipsis size={16} aria-hidden="true" />
             </DropdownTrigger>
             <DropdownMenu>
+              <DropdownLabel>{rule.label}</DropdownLabel>
               <DropdownItem onclick={() => renameAfterMenu(rule.id)}>
                 <Pencil size={16} aria-hidden="true" />Rename
               </DropdownItem>

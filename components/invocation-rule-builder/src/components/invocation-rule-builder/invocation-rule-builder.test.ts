@@ -181,6 +181,17 @@ beforeEach(() => document.body.replaceChildren());
 afterEach(() => cleanup());
 
 describe('InvocationRuleBuilder', () => {
+  test('the menu of a narrow card names the rule it changes', async () => {
+    const { container } = renderBuilder([
+      makeRule({ id: 'first', label: 'Dependency changes' }),
+      makeRule({ id: 'second', label: 'Security review' }),
+    ]);
+    const triggers = container.querySelectorAll<HTMLElement>('[data-irb-rule-menu]');
+    await fireEvent.click(triggers[1]!);
+    const menu = document.getElementById(triggers[1]!.getAttribute('aria-controls')!)!;
+    expect(menu.textContent?.trim()).toStartWith('Security review');
+  });
+
   describe('schema', () => {
     test('schema props require the controlled state selected by mode', () => {
       const grouped = {
