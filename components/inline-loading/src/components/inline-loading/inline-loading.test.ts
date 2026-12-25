@@ -161,8 +161,10 @@ describe('InlineLoading spinner ring', () => {
   test('draws its track at 50% of the status colour, stronger than the large spinner', async () => {
     const css = await Bun.file(new URL('./inline-loading.css', import.meta.url)).text();
     const rule = css.match(/\.cinder-inline-loading__indicator \.cinder-spinner \{[^}]*\}/)?.[0];
-    expect(rule).toContain('border-color: color-mix(in oklch, currentColor 50%, transparent);');
-    // The ring shorthand would also paint the arc as track, so the arc keeps the status colour.
-    expect(rule).toContain('border-top-color: currentColor;');
+    expect(rule).toContain(
+      '--cinder-spinner-track: color-mix(in oklch, currentColor 50%, transparent);',
+    );
+    // Only the track is mixed down; the arc keeps the status colour.
+    expect(rule).toContain('--cinder-spinner-indicator: currentColor;');
   });
 });

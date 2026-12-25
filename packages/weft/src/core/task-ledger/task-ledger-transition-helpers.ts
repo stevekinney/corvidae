@@ -86,10 +86,39 @@ export type LeaseHolderFields = Readonly<{
   lastQueuedAt: number;
   startedAt: number;
   lastHeartbeatAt: number;
+  /** See `RemoteTaskCompleting.cancellationRequestedAt`'s doc comment. */
+  cancellationRequestedAt?: number;
 }>;
+
+function pickCancellationRequest(record: { cancellationRequestedAt?: number }): {
+  cancellationRequestedAt?: number;
+} {
+  return record.cancellationRequestedAt === undefined
+    ? {}
+    : { cancellationRequestedAt: record.cancellationRequestedAt };
+}
+
+/** Which attempt a resolved result came from, what it reported, and whether it was to be cancelled. */
+export function pickResolvedAttempt(
+  record: LeaseHolderFields,
+  error: string | undefined,
+): {
+  attempt: number;
+  attemptToken: string;
+  error?: string;
+  cancellationRequestedAt?: number;
+} {
+  return {
+    attempt: record.attempt,
+    attemptToken: record.attemptToken,
+    ...(error === undefined ? {} : { error }),
+    ...pickCancellationRequest(record),
+  };
+}
 
 export function pickLeaseHolderFields(record: LeaseHolderFields): LeaseHolderFields {
   return {
+    ...pickCancellationRequest(record),
     attemptToken: record.attemptToken,
     workerSessionId: record.workerSessionId,
     ...(record.executionIdentity !== undefined

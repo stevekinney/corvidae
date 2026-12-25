@@ -661,14 +661,28 @@
     font-weight: var(--cinder-font-normal);
   }
 
+  /* The box stays still and clips, and only the ring inside it turns: a turning square reaches past
+     its own box by its corners, which made the marker scroll. */
   .cinder-steps__spinner {
     inline-size: 0.875rem;
     block-size: 0.875rem;
+    position: relative;
+    overflow: clip;
+    /* Turns nothing here: the ring inherits it, so a page that stills every element's motion still
+       stills the ring, which no `*` selector reaches. */
+    animation-duration: var(--cinder-duration-spin);
+  }
+
+  .cinder-steps__spinner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
     box-sizing: border-box;
     border: 2px solid currentColor;
     border-inline-end-color: transparent;
     border-radius: var(--cinder-radius-full);
     animation: cinder-steps-spin var(--cinder-duration-spin) linear infinite;
+    animation-duration: inherit;
   }
 
   .cinder-steps__pending {

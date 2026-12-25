@@ -138,8 +138,8 @@
 
 {#if isVisible}
   {#if diff.type === 'same'}
-    {@const oldTarget = targetForSide('old')}
-    {@const newTarget = targetForSide('new')}
+    {const oldTarget = $derived(targetForSide('old'))}
+    {const newTarget = $derived(targetForSide('new'))}
     <!-- Same line: static div, not interactive for navigation, but commentable. -->
     <div class={classNames('diff-line', className)}>
       <span class="diff-gutter"></span>
@@ -152,7 +152,7 @@
     </div>
   {:else if diff.type === 'added'}
     <!-- Added line -->
-    {@const newTarget = targetForSide('new')}
+    {const newTarget = $derived(targetForSide('new'))}
     {#if isInteractive}
       <span class="diff-row">
         <button
@@ -181,8 +181,8 @@
     {/if}
   {:else if diff.type === 'removed'}
     <!-- Removed line: strikethrough only in unified view, plain text in original view -->
-    {@const showStrikethrough = viewMode === 'unified'}
-    {@const oldTarget = targetForSide('old')}
+    {const showStrikethrough = $derived(viewMode === 'unified')}
+    {const oldTarget = $derived(targetForSide('old'))}
     {#if isInteractive}
       <span class="diff-row">
         <button
@@ -231,17 +231,19 @@
     {/if}
   {:else if diff.type === 'modified'}
     <!-- Modified line: unified renders paired old/new rows; side modes render one side. -->
-    {@const lineClass =
+    {const lineClass = $derived(
       viewMode === 'unified'
         ? 'diff-line-modified'
         : viewMode === 'final'
           ? 'diff-line-modified-final'
-          : 'diff-line-modified-original'}
-    {@const displayText =
-      viewMode === 'unified' ? null : viewMode === 'final' ? diff.newText : diff.oldText}
+          : 'diff-line-modified-original',
+    )}
+    {const displayText = $derived(
+      viewMode === 'unified' ? null : viewMode === 'final' ? diff.newText : diff.oldText,
+    )}
 
-    {@const modifiedOldTarget = targetForSide('old')}
-    {@const modifiedNewTarget = targetForSide('new')}
+    {const modifiedOldTarget = $derived(targetForSide('old'))}
+    {const modifiedNewTarget = $derived(targetForSide('new'))}
     {#if viewMode === 'unified'}
       {#if isInteractive}
         <span class="diff-row">
@@ -293,8 +295,8 @@
         </div>
       {/if}
     {:else}
-      {@const activeSide = viewMode === 'final' ? 'new' : 'old'}
-      {@const activeTarget = activeSide === 'new' ? modifiedNewTarget : modifiedOldTarget}
+      {const activeSide = $derived(viewMode === 'final' ? 'new' : 'old')}
+      {const activeTarget = $derived(activeSide === 'new' ? modifiedNewTarget : modifiedOldTarget)}
       {#if isInteractive}
         <span class="diff-row">
           <button

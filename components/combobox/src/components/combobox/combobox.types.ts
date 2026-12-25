@@ -118,7 +118,7 @@ export type ComboboxProps<T extends string = string, AllowCustom extends boolean
   value?: AllowCustom extends true ? string : NoInfer<T> | '';
   /** Called when an option, or an arbitrary value when enabled, is committed. */
   onValueChange?: (value: AllowCustom extends true ? string : T) => void;
-  /** Native form field name. Renders a hidden input carrying the selected value. */
+  /** Native form field name. Submits the chosen value once mounted, and the field's text as `name.text`. */
   name?: string | undefined;
   /** Free-text input value (the text the user has typed). Bindable. */
   textInputValue?: string;

@@ -391,7 +391,7 @@ describe('Steps status variant', () => {
   });
 
   test('the spinner animation is driven by the shared spin duration, so reduced motion stops it', () => {
-    const spinner = declarationsFor(stepsCss, '.cinder-steps__spinner');
+    const spinner = declarationsFor(stepsCss, '.cinder-steps__spinner::before');
     expect(spinner.get('animation')).toBe(
       'cinder-steps-spin var(--cinder-duration-spin) linear infinite',
     );
@@ -470,8 +470,17 @@ test('the unknown ring matches the pending ring size and uses a static currentCo
     ...Object.fromEntries(pending),
     border: '1.5px dashed currentColor',
   });
-  expect(Object.fromEntries(declarationsFor(stepsCss, '.cinder-steps__spinner'))).toEqual({
-    ...Object.fromEntries(pending),
+  // The spinner's still box is the rings' size; the ring turns inside it.
+  expect(Object.fromEntries(declarationsFor(stepsCss, '.cinder-steps__spinner'))).toMatchObject({
+    'inline-size': pending.get('inline-size'),
+    'block-size': pending.get('block-size'),
+  });
+  expect(
+    Object.fromEntries(declarationsFor(stepsCss, '.cinder-steps__spinner::before')),
+  ).toMatchObject({
+    inset: '0',
+    'box-sizing': 'border-box',
+    'border-radius': 'var(--cinder-radius-full)',
     border: '2px solid currentColor',
     'border-inline-end-color': 'transparent',
     animation: 'cinder-steps-spin var(--cinder-duration-spin) linear infinite',

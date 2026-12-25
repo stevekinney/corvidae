@@ -1,0 +1,328 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-gantt-chart {
+    /* The empty and loading states sit on the page like the other charts', not on an inset fill. */
+    --_cinder-chart-background: transparent;
+    /* Their words are in full ink, as the other charts' theme sets by default. */
+    --_cinder-chart-muted: currentColor;
+
+    container: cinder-gantt-chart / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-3);
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  .cinder-gantt-chart__description {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-gantt-chart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2) var(--cinder-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-gantt-chart__legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+  }
+
+  .cinder-gantt-chart__state {
+    position: relative;
+    min-block-size: 12rem;
+  }
+
+  .cinder-gantt-chart__plot {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-2);
+  }
+
+  /* A row's label sits above its bars until the chart is wide enough for a column of labels. */
+  .cinder-gantt-chart__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: var(--cinder-space-1) var(--cinder-space-3);
+  }
+
+  .cinder-gantt-chart__row-label {
+    min-inline-size: 0;
+    font-size: var(--cinder-text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-gantt-chart__track {
+    --_cinder-gantt-lane-size: 1.75rem;
+    position: relative;
+    min-inline-size: 0;
+    block-size: calc(var(--_cinder-gantt-lanes) * var(--_cinder-gantt-lane-size));
+  }
+
+  .cinder-gantt-chart__grid-line {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 0;
+    margin-inline-start: min(var(--_cinder-gantt-start), calc(100% - var(--cinder-border-width)));
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .cinder-gantt-chart__bar,
+  .cinder-gantt-chart__swatch {
+    --_cinder-gantt-color: var(--cinder-status-neutral-background);
+    --_cinder-gantt-ink: var(--cinder-status-neutral-text);
+    background: var(--_cinder-gantt-color);
+    color: var(--_cinder-gantt-ink);
+  }
+
+  /* The neutral fill is faint, so its edge is what a narrow bar shows. */
+  :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch):is(
+    [data-cinder-status='pending'],
+    [data-cinder-status='skipped']
+  ) {
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--_cinder-gantt-ink);
+  }
+
+  :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch)[data-cinder-status='running'] {
+    --_cinder-gantt-color: var(--cinder-status-info-solid);
+    --_cinder-gantt-ink: var(--cinder-status-info-contrast);
+  }
+
+  :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch)[data-cinder-status='succeeded'] {
+    --_cinder-gantt-color: var(--cinder-status-success-solid);
+    --_cinder-gantt-ink: var(--cinder-status-success-contrast);
+  }
+
+  :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch)[data-cinder-status='failed'] {
+    --_cinder-gantt-color: var(--cinder-status-danger-solid);
+    --_cinder-gantt-ink: var(--cinder-status-danger-contrast);
+  }
+
+  /* The bar is a size container, so its icon can answer to its width before hydration. */
+  .cinder-gantt-chart__bar {
+    /* The narrowest a bar is drawn, so an instant still shows. */
+    --_cinder-gantt-minimum: 2px;
+
+    container: cinder-gantt-bar / inline-size;
+    position: absolute;
+    inset-block-start: calc(
+      var(--_cinder-gantt-lane) * var(--_cinder-gantt-lane-size) + var(--cinder-space-1) / 2
+    );
+    inset-inline: 0;
+    margin-inline: min(var(--_cinder-gantt-start), calc(100% - var(--_cinder-gantt-minimum))) auto;
+    inline-size: var(--_cinder-gantt-size);
+    min-inline-size: var(--_cinder-gantt-minimum);
+    display: grid;
+    min-block-size: calc(var(--_cinder-gantt-lane-size) - 0.25rem);
+    border-radius: min(var(--cinder-radius-sm), 0.25rem);
+  }
+
+  /* An instant may start where the next bar does; it stays on top of it. */
+  .cinder-gantt-chart__bar[data-cinder-instant] {
+    z-index: 1;
+  }
+
+  /* A skipped step that took no time is a mark of what did not run, not a line across the run. */
+  .cinder-gantt-chart__bar[data-cinder-status='skipped'][data-cinder-instant] {
+    border-inline-start: var(--_cinder-gantt-minimum) solid var(--cinder-border-control);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .cinder-gantt-chart__bar:focus-visible {
+    z-index: 2;
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: var(--cinder-ring-offset);
+  }
+
+  .cinder-gantt-chart__bar-icon {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  @container cinder-gantt-bar (min-width: 20px) {
+    .cinder-gantt-chart__bar-icon {
+      display: flex;
+    }
+  }
+
+  /* A bar too narrow for its icon shows it alongside, where its lane has room. */
+  .cinder-gantt-chart__bar[data-cinder-icon] .cinder-gantt-chart__bar-icon {
+    display: flex;
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 0;
+    inline-size: max-content;
+    color: var(--cinder-text-default);
+  }
+
+  /* One auto margin takes up the rest, which puts the icon just past one end of the bar. */
+  .cinder-gantt-chart__bar[data-cinder-icon='after'] .cinder-gantt-chart__bar-icon {
+    margin-inline: calc(100% + var(--cinder-space-1)) auto;
+  }
+
+  .cinder-gantt-chart__bar[data-cinder-icon='before'] .cinder-gantt-chart__bar-icon {
+    margin-inline: auto calc(100% + var(--cinder-space-1));
+  }
+
+  .cinder-gantt-chart .cinder-gantt-chart__icon {
+    flex: none;
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+  }
+
+  .cinder-gantt-chart__swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  .cinder-gantt-chart__ticks {
+    position: relative;
+    block-size: 3lh;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A zero-width box at the tick's place, so centring needs no direction-dependent shift. */
+  .cinder-gantt-chart__tick {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    margin-inline: var(--_cinder-gantt-start) auto;
+    display: flex;
+    justify-content: center;
+    inline-size: 0;
+  }
+
+  .cinder-gantt-chart__tick[data-cinder-edge='start'] {
+    justify-content: flex-start;
+  }
+
+  .cinder-gantt-chart__tick[data-cinder-edge='end'] {
+    justify-content: flex-end;
+  }
+
+  .cinder-gantt-chart__tick > span {
+    flex: none;
+    inline-size: max-content;
+    /* Narrow enough that a date and a time take a line each, so more labels fit side by side. */
+    max-inline-size: 4rem;
+    /* A time with seconds cannot break, and its box must still cover it to be measured. */
+    min-inline-size: min-content;
+    text-align: center;
+  }
+
+  .cinder-gantt-chart__tick[data-cinder-edge='start'] > span {
+    text-align: start;
+  }
+
+  .cinder-gantt-chart__tick[data-cinder-edge='end'] > span {
+    text-align: end;
+  }
+
+  /* A grid line is drawn only where its label is. */
+  .cinder-gantt-chart__tick[data-cinder-minor],
+  .cinder-gantt-chart__grid-line[data-cinder-minor] {
+    display: none;
+  }
+
+  /* A label that would collide with its neighbor. It keeps its box, so it can be measured again. */
+  .cinder-gantt-chart__tick[data-cinder-hidden] {
+    visibility: hidden;
+  }
+
+  .cinder-gantt-chart__grid-line[data-cinder-hidden] {
+    display: none;
+  }
+
+  .cinder-gantt-chart__axis-title {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+    text-align: center;
+  }
+
+  @container cinder-gantt-chart (min-width: 640px) {
+    .cinder-gantt-chart__row {
+      grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    }
+
+    .cinder-gantt-chart__tick > span {
+      max-inline-size: 5.5rem;
+    }
+
+    .cinder-gantt-chart__tick[data-cinder-minor] {
+      display: flex;
+    }
+
+    .cinder-gantt-chart__grid-line[data-cinder-minor] {
+      display: block;
+    }
+  }
+
+  /* Fills are replaced by system colors. A border style keeps each status apart without them. */
+  @media (forced-colors: active) {
+    .cinder-gantt-chart__bar,
+    .cinder-gantt-chart__swatch {
+      forced-color-adjust: none;
+      box-sizing: border-box;
+      border: var(--cinder-border-width) solid CanvasText;
+      background: Canvas !important;
+      box-shadow: none !important;
+      color: CanvasText !important;
+    }
+
+    :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch)[data-cinder-status='succeeded'] {
+      background: CanvasText !important;
+      color: Canvas !important;
+    }
+
+    :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch)[data-cinder-status='failed'] {
+      border: 3px double CanvasText;
+    }
+
+    :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch)[data-cinder-status='pending'] {
+      border-style: dashed;
+    }
+
+    :is(.cinder-gantt-chart__bar, .cinder-gantt-chart__swatch)[data-cinder-status='skipped'] {
+      border-style: dotted;
+    }
+
+    .cinder-gantt-chart__bar[data-cinder-status='skipped'][data-cinder-instant] {
+      border: var(--cinder-border-width) dotted CanvasText;
+    }
+
+    /* An icon beside its bar is on the page, not on the bar's fill. */
+    .cinder-gantt-chart__bar[data-cinder-icon] .cinder-gantt-chart__bar-icon {
+      color: CanvasText;
+    }
+
+    /* Lighter than a bar's edge, so the two are told apart. Opacity does it in any palette,
+     * where `GrayText` may be as strong as the text. */
+    .cinder-gantt-chart__grid-line {
+      border-inline-start-color: CanvasText;
+      opacity: 0.35;
+    }
+
+    .cinder-gantt-chart__bar:focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}

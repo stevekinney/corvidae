@@ -90,6 +90,7 @@
     formattingToolbar
     header={showsHeader ? hostHeader : undefined}
     disabled={fixtureName === 'disabled'}
+    sending={parameters.get('sending') === '1'}
     onComposerInput={keepDraft}
     onsubmit={submit}
   />

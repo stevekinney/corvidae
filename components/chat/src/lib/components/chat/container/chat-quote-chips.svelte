@@ -41,7 +41,7 @@
 <div class="chat-quote-chips">
   <ul bind:this={listElement} class="chat-quote-chip-list" aria-label="Quoted excerpts">
     {#each quotes as quote, index (quote.id)}
-      {@const preview = previewQuoteText(quote.text)}
+      {const preview = $derived(previewQuoteText(quote.text))}
       <li class="chat-quote-chip" data-quote-chip title={quote.text}>
         <Quote class="cinder-icon-xs chat-quote-chip-icon" />
         <span class="chat-quote-chip-text">{preview}</span>

@@ -1195,7 +1195,7 @@
 {#snippet failedTurnAction()}
   <span class="chat-turn-actions">
     {#if turn.kind === 'failed' && turn.recovery?.action !== undefined}
-      {@const action = turn.recovery.action}
+      {const action = $derived(turn.recovery.action)}
       {#if action.href !== undefined}
         <Button size="sm" variant="secondary" href={action.href} label={action.label} />
       {:else}

@@ -225,6 +225,8 @@ export type RemoteTaskCompleting = RemoteTaskBase &
     pendingStatus: 'completed' | 'failed';
     /** Digest of the pending result, matched by "Commit terminal result" before it is applied. */
     pendingResultDigest: string;
+    /** When cancellation was requested, if it was before this result arrived. */
+    cancellationRequestedAt?: number;
   }>;
 
 // ---------------------------------------------------------------------------
@@ -295,6 +297,11 @@ export type RemoteTaskTerminalResolved = RemoteTaskTerminalCommon &
     attemptToken: string;
     status: 'completed' | 'failed';
     error?: string;
+    /**
+     * When cancellation was requested, if it was before this result arrived. A failed result is
+     * then told to the workflow as a cancellation, with `error` as reported, and is not retried.
+     */
+    cancellationRequestedAt?: number;
   }>;
 
 export type RemoteTaskTerminalCancelled = RemoteTaskTerminalCommon &
