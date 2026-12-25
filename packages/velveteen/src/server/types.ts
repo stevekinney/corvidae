@@ -70,6 +70,11 @@ type ServerLoad = (
 export type ServerModule = { load?: ServerLoad; ssr?: boolean; csr?: boolean };
 export type ServerHooks = {
   init?(): void | Promise<void>;
+  /**
+   * Runs for every request the application routes, including one whose address it cannot route,
+   * such as broken percent-encoding. `event.route.id` is then `null`, `params` is empty, `url` is
+   * as received, so decoding its pathname can throw, and `resolve()` answers with the failure.
+   */
   handle?(input: {
     event: RequestEvent;
     resolve: (event?: RequestEvent) => Promise<Response>;

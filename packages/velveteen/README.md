@@ -235,6 +235,17 @@ An unexpected server failure answers 500 with a message that carries no detail. 
 
 A document that renders `+error.svelte` links that component's stylesheets and those of the layouts around it, not the failed page's. An address no route matches links the root layout's and root error component's. Client navigation does the same, whether the load or the render failed on the server or in the browser. Hot updates keep owning their styles.
 
+## The `handle` hook
+
+`hooks.handle` also runs for an address that cannot be routed: broken percent-encoding, a `reroute` or parameter matcher that throws, or a `reroute` to another origin.
+
+- `event.route.id` is `null`, `params` is empty, and `url` is as received. `decodeURI(event.url.pathname)` throws on broken percent-encoding, so don't assume it decodes.
+- `resolve()` answers with that failure: 400 `Malformed URL` for broken percent-encoding, the redirect or `error()` that `reroute` or a matcher threw, or otherwise a 500 with what `handleError` chooses. A document gets the bare error page. No load or mount runs.
+- That response stays `private, no-store`: a `cache-control` the hook passes to `event.setHeaders` is ignored.
+- A response the hook returns without calling `resolve`, and an error it throws, are handled as for any other request. `handleError` still receives an unexpected `reroute` or matcher failure.
+
+Some requests are answered before any hook runs: one for another host (307 or 421), a refused write (403, see [Writes](#writes)), a built asset, and any request after `dispose` or `retire` (503).
+
 ## Unmatched addresses
 
 An address no route matches is answered 404 with the root `+error.svelte` inside the root `+layout.svelte`, or the default `404: Not Found` text inside it when there is no root error component. Only the routes directory's own layout applies, not one in a `(group)` or any deeper directory. Its `+layout.server.ts` and `+layout.ts` loads run first, as they do for a page, and its `ssr` and `csr` options apply.

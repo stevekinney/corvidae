@@ -570,10 +570,18 @@ async function createGeneration(
       return respond(event);
     };
     let preparedMatch: Awaited<ReturnType<typeof findRoute>>;
+    // Why the request's own address could not be routed. `handle` still runs, and `resolve`
+    // throws it for that event. `answered` says whether it ever did.
+    let unroutable: { cause: unknown; answered: boolean } | undefined;
     const resolve = async (
       event: RequestEvent = context.event,
     ): Promise<Response> => {
       try {
+        // Ahead of the mounts, which an address that cannot be routed never reaches.
+        if (unroutable && event === context.event) {
+          unroutable.answered = true;
+          throw unroutable.cause;
+        }
         const mounted = dispatchMount(
           owner.mounts,
           base,
@@ -733,20 +741,38 @@ async function createGeneration(
       const response = await abortable(
         requestContext.run(context.event, async () => {
           try {
-            preparedMatch = context.event.url.pathname.startsWith(
-              `${base}/_remote/`,
-            )
-              ? null
-              : await findRoute(context.event);
+            try {
+              preparedMatch = context.event.url.pathname.startsWith(
+                `${base}/_remote/`,
+              )
+                ? null
+                : await findRoute(context.event);
+            } catch (cause) {
+              unroutable = { cause, answered: false };
+              // Its error page stays `private, no-store`, whatever `handle` declares.
+              context.event.setHeaders = uncached({
+                ...context.event,
+              }).setHeaders;
+            }
             if (preparedMatch) {
               context.event.params = preparedMatch.params;
               context.event.route = { id: preparedMatch.route.id };
             }
-            return await (hooks?.handle?.({
-              event: context.event,
-              resolve: (event = context.event) =>
-                requestContext.run(event, () => resolve(event)),
-            }) ?? resolve());
+            try {
+              return await (hooks?.handle?.({
+                event: context.event,
+                resolve: (event = context.event) =>
+                  requestContext.run(event, () => resolve(event)),
+              }) ?? resolve());
+            } finally {
+              // A hook that answered by itself would otherwise leave the failure unreported.
+              if (
+                unroutable &&
+                !unroutable.answered &&
+                !getControl(unroutable.cause)
+              )
+                await publicError(unroutable.cause, context.event);
+            }
           } catch (error) {
             return failed(error, context.event);
           }
