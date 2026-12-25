@@ -200,7 +200,8 @@
   // The state drives the popover.
   $effect(() => {
     const node = element;
-    if (!node || !syncedMobileMediaQuery || typeof node.showPopover !== 'function')
+    // A page that widens ends a slide at once: reading `mobile` runs the slide's teardown.
+    if (!node || !syncedMobileMediaQuery || !mobile || typeof node.showPopover !== 'function')
       return undefined;
     const open = isPopoverOpen(node);
     const shown = openOnMobile;

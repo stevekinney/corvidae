@@ -498,36 +498,6 @@ test.describe('the drawer while it moves', () => {
     await expect(sidebar).toBeHidden();
   });
 
-  test('takes a press again after the page widens while the drawer slides out', async ({
-    page,
-  }) => {
-    await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
-    await resizeAndSettle(page, DESKTOP);
-    const sidebar = page.locator('.cinder-sidebar').first();
-    // Keep the icon rail, open the drawer on a narrow page, then widen it as the drawer leaves.
-    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-    await page.evaluate(() => document.documentElement.removeAttribute('data-snapshot-mode'));
-    await resizeAndSettle(page, PHONE);
-    await page.getByRole('button', { name: 'Expand sidebar' }).click();
-    await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
-    // Holds the slide, so that the page is sure to widen during it.
-    const moving = await sidebar.evaluate(async (element) => {
-      await Promise.all(element.getAnimations({ subtree: true }).map((one) => one.finished));
-      element.querySelector<HTMLElement>('.cinder-sidebar__close')!.click();
-      await new Promise<void>((resolve) => queueMicrotask(resolve));
-      const animations = element.getAnimations({ subtree: true });
-      for (const animation of animations) animation.pause();
-      return animations.length;
-    });
-    expect(moving).toBeGreaterThan(0);
-    await resizeAndSettle(page, DESKTOP);
-
-    await expect(sidebar).not.toHaveAttribute('data-cinder-closing');
-    await expect(sidebar).toHaveCSS('pointer-events', 'auto');
-    await sidebar.getByRole('link', { name: 'Dashboard' }).click();
-    await expect(page).toHaveURL(/#dashboard$/u);
-  });
-
   test('opens and closes at once with reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const sidebar = await openFixture(page, 'ltr');
@@ -576,6 +546,33 @@ test.describe('the hydrated sidebar when wide', () => {
     await page.getByRole('button', { name: 'Menu' }).click();
     await expect(sidebar).toHaveCSS('position', 'relative');
     expect((await sidebar.boundingBox())!.width).toBe(column!.width);
+  });
+
+  test('takes a press again after it widens while the drawer slides out', async ({ page }) => {
+    await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
+    const sidebar = page.locator('.cinder-sidebar').first();
+    // Keep the icon rail, open the drawer on a narrow page, then widen it as the drawer leaves.
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await page.evaluate(() => document.documentElement.removeAttribute('data-snapshot-mode'));
+    await resizeAndSettle(page, PHONE);
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+    await expect(page.getByRole('dialog', { name: 'Workspace' })).toBeVisible();
+    // Holds the slide, so that the page is sure to widen during it.
+    const moving = await sidebar.evaluate(async (element) => {
+      await Promise.all(element.getAnimations({ subtree: true }).map((one) => one.finished));
+      element.querySelector<HTMLElement>('.cinder-sidebar__close')!.click();
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      const animations = element.getAnimations({ subtree: true });
+      for (const animation of animations) animation.pause();
+      return animations.length;
+    });
+    expect(moving).toBeGreaterThan(0);
+    await resizeAndSettle(page, DESKTOP);
+
+    await expect(sidebar).not.toHaveAttribute('data-cinder-closing');
+    await expect(sidebar).toHaveCSS('pointer-events', 'auto');
+    await sidebar.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page).toHaveURL(/#dashboard$/u);
   });
 });
 
