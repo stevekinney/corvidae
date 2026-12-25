@@ -817,9 +817,9 @@
 
     <!-- Body Content Section -->
     {#each lineDiffs as lineDiff, idx (idx)}
-      {@const isSelected = selectedLineIndex === idx}
-      {@const hunkAtLine = hunkStartMap.get(idx)}
-      {@const rowAnnotationTargets = annotationTargetsForRow(lineDiff, idx)}
+      {const isSelected = $derived(selectedLineIndex === idx)}
+      {const hunkAtLine = $derived(hunkStartMap.get(idx))}
+      {const rowAnnotationTargets = $derived(annotationTargetsForRow(lineDiff, idx))}
 
       <!-- Hunk header with revert button (shown at first change of each hunk) -->
       {#if hunkAtLine && !readonly && onRevertHunk}

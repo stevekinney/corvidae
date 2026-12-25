@@ -29,11 +29,14 @@ export function hydrateServerHtml<Props extends Record<string, unknown>>(
   component: Component<Props>,
   ssrHtml: string,
   props: Props,
+  /** Changes the server DOM before hydration, as a person typing into the page would. */
+  beforeHydrate?: (container: HTMLElement) => void,
 ): HydrateResult {
   setupHappyDom();
   const container = document.createElement('div');
   container.innerHTML = ssrHtml;
   document.body.appendChild(container);
+  beforeHydrate?.(container);
   const warnings: string[] = [];
   const warningDescriptor = Object.getOwnPropertyDescriptor(console, 'warn');
   if (!warningDescriptor) throw new Error('Missing console warning method');

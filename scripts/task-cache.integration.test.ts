@@ -948,6 +948,67 @@ test('a test task whose files read generated .metadata waits for a metadata task
   expect(missing.toSorted()).toEqual([]);
 });
 
+/** The `exports` target Node's and TypeScript's subpath rules pick: an exact key, else the longest pattern. */
+function exportTarget(exported: Record<string, unknown>, subpath: string): unknown {
+  if (Object.hasOwn(exported, subpath)) return exported[subpath];
+  const pattern = Object.keys(exported)
+    .filter((key) => {
+      const [before, after] = key.split('*');
+      return after !== undefined && subpath.startsWith(before!) && subpath.endsWith(after);
+    })
+    .toSorted(
+      (first, second) => second.indexOf('*') - first.indexOf('*') || second.length - first.length,
+    )[0];
+  return pattern === undefined ? undefined : exported[pattern];
+}
+
+test('a package that imports its own `.types` declarations waits for them before reading them', async () => {
+  // `typecheck` and type-aware `lint` resolve a self-import through the package's own `exports`,
+  // into the `.types/` its own `types` task writes. `^types` orders only dependencies, so without
+  // `types` they read declarations that task is still writing: `index.d.ts` lands before the files
+  // it re-exports, and every `export *` name goes missing.
+  const configuration = await Bun.file(join(root, 'turbo.json')).json();
+  const tasks: Record<string, { dependsOn?: string[] }> = configuration.tasks;
+  const { discoverWorkspaces, listTree } = await import('./affected-tests.ts');
+  const { analyzeSource, isCodeFile } = await import('./affected-tests-graph.ts');
+  const files = [...listTree(root).paths].filter(isCodeFile);
+  const readers: string[] = [];
+  const missing: string[] = [];
+  for (const { directory } of discoverWorkspaces(root)) {
+    const manifest = JSON.parse(readFileSync(join(root, directory, 'package.json'), 'utf8')) as {
+      name: string;
+      exports?: Record<string, unknown>;
+      scripts?: Record<string, string>;
+    };
+    const { name, exports: exported, scripts = {} } = manifest;
+    if (exported === undefined || !JSON.stringify(exported).includes('"./.types/')) continue;
+    const readsItself = files.some((file) => {
+      if (!file.startsWith(`${directory}/`)) return false;
+      const source = readFileSync(join(root, file), 'utf8');
+      if (!source.includes(name)) return false;
+      const { specifiers, typeSpecifiers } = analyzeSource(file, source);
+      return [...specifiers, ...typeSpecifiers].some((specifier) => {
+        if (specifier !== name && !specifier.startsWith(`${name}/`)) return false;
+        const target = exportTarget(exported, `.${specifier.slice(name.length)}`);
+        return (target as { types?: string } | undefined)?.types?.startsWith('./.types/') === true;
+      });
+    });
+    if (!readsItself) continue;
+    readers.push(name);
+    for (const task of ['typecheck', 'lint']) {
+      const script = scripts[task];
+      if (script === undefined || (task === 'lint' && !script.includes('--type-aware'))) continue;
+      if (!(tasks[`${name}#${task}`] ?? tasks[task])?.dependsOn?.includes('types')) {
+        missing.push(`${name}#${task}`);
+      }
+    }
+  }
+  // One reached through an exact export and one only through a pattern export.
+  expect(readers).toContain('@lostgradient/chat');
+  expect(readers).toContain('@lostgradient/button');
+  expect(missing.toSorted()).toEqual([]);
+});
+
 test('the bureau tests hash the runtime contracts guide they compare a fixture with', async () => {
   const configuration = await Bun.file(join(root, 'turbo.json')).json();
   const task = configuration.tasks['@lostgradient/bureau#test'];

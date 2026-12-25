@@ -1,0 +1,51 @@
+{
+  "name": "@lostgradient/execution-controls",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./.types/src/index.d.ts",
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./workers": {
+      "types": "./.types/src/components/worker-list/index.d.ts",
+      "svelte": "./src/components/worker-list/index.ts",
+      "default": "./src/components/worker-list/index.ts"
+    },
+    "./usage": {
+      "types": "./.types/src/components/usage-breakdown/index.d.ts",
+      "svelte": "./src/components/usage-breakdown/index.ts",
+      "default": "./src/components/usage-breakdown/index.ts"
+    }
+  },
+  "scripts": {
+    "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src browser && bun ../../scripts/check-inherited-key-reads.ts && bun ../../packages/component-tooling/scripts/check-prop-conventions.ts src/components && bun ../../packages/component-tooling/scripts/check-cross-package-reads.ts",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src browser",
+    "typecheck": "svelte-check --workspace . --tsconfig ./tsconfig.browser.json --fail-on-warnings && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test-junit.ts --conditions browser --conditions svelte --path-ignore-patterns='**/*.slow.test.ts' --path-ignore-patterns='**/*.integration.test.ts' src",
+    "test:slow": "TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test-selected.ts --conditions browser --conditions svelte .slow.test.ts .integration.test.ts",
+    "test:browser": "bun browser/harness.ts prepare && bun ../../scripts/chef/ci-replay.ts isolated -- bun --bun playwright test --config browser/playwright.config.ts --project=chromium --workers=4"
+  },
+  "dependencies": {
+    "@lostgradient/cinder": "workspace:*",
+    "@lostgradient/model-connections": "workspace:*",
+    "svelte": "catalog:"
+  },
+  "devDependencies": {
+    "@lostgradient/component-tooling": "workspace:*",
+    "@lostgradient/testing": "workspace:*",
+    "@lostgradient/typescript": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@testing-library/svelte": "catalog:",
+    "@types/bun": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}

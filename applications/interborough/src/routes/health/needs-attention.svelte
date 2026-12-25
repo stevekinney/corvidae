@@ -33,6 +33,7 @@
   } from '@lucide/svelte';
   import type { Component } from 'svelte';
 
+  import { keepFocusWhenEmptied } from '~/src/lib/keep-focus-when-emptied.svelte.ts';
   import QuietLine from '~/src/lib/quiet-line.svelte';
   import { router } from '~/src/lib/router.svelte.ts';
   import { listIsClear } from '~/src/lib/worth-showing.ts';
@@ -63,6 +64,12 @@
     looping: Repeat,
     overspending: CircleDollarSign,
   };
+
+  keepFocusWhenEmptied({
+    emptied: () => listIsClear(rows) && !failed && !forbidden,
+    holds: (focused) => focused.closest('[data-testid="needs-attention"]') !== null,
+    target: () => document.querySelector('[data-testid="needs-attention-clear"]'),
+  });
 
   function actionsOf(row: AttentionRow): StackedListItemAction[] {
     return row.actions.map((action) => ({

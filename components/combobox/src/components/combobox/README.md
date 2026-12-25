@@ -121,6 +121,17 @@ The `footer` snippet draws content under the options, outside the `role="listbox
 
 The options list stays anchored to the field at every viewport width inside an open modal dialog, including a bottom sheet.
 
+## Native forms
+
+With `name`, a submitted form carries these entries. "Unhydrated" is server HTML that no script has hydrated.
+
+| Entry       | Unhydrated            | Mounted                                                    |
+| ----------- | --------------------- | ---------------------------------------------------------- |
+| `name.text` | The text in the field | The text in the field                                      |
+| `name`      | Not sent              | The chosen option's value, or empty when nothing is chosen |
+
+A disabled field sends nothing. Unhydrated, the options are offered by a `datalist` and the server reads `name.text`, which is an option's label rather than its value. Text typed before hydration is kept: text that names an enabled option (or any text, with `customValueAllowed`) is chosen at mount, and other text stays on screen, marked invalid, with `name` empty, until it is answered: an option is picked or a custom value committed, the text changes, the form is reset, the parent sets `value`, or options arrive that name it, which chooses that option. Filtering, the option list and its descriptions, `maxVisibleOptions` and the footer need the script, and so does `presentation="picker"`, which sends nothing without it.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -144,7 +155,7 @@ The options list stays anchored to the field at every viewport width inside an o
 | `matchCountVisible` | `boolean` | no | `false` | Picker only: show "N of M" beside the search field while something is typed in it. |
 | `maxVisibleOptions` | `number` | no | — | Hard cap on visible filtered options. Default 200. |
 | `monospace` | `boolean` | no | `false` | Use when every option label is an identifier. Sets labels, field values, and placeholders in the monospace face. An option's `code` adds a separate identifier beside its label. Option rows have a 44px minimum height under a coarse pointer. |
-| `name` | `string` | no | — | Native form field name. Renders a hidden input carrying the selected value. |
+| `name` | `string` | no | — | Native form field name. Submits the chosen value once mounted, and the field's text as `name.text`. |
 | `placeholder` | `string` | no | — | Placeholder when no value is selected. |
 | `presentation` | `"input"` \| `"picker"` | no | `"input"` | `input` types into the closed field; `picker` is a button that opens a panel with its own search field. See `ComboboxPresentation`. `customValueAllowed` has no effect on a picker, which has no text of its own to commit. |
 | `required` | `boolean` | no | — | Marks the field required: renders the required marker on the label and sets `aria-required` on the input. Inherited from a wrapping FormField when unset. |

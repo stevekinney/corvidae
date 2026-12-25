@@ -32,6 +32,8 @@ Keyboard behavior follows the rendered native elements and any ARIA pattern docu
 
 Keep focus indicators visible. If you wrap or restyle EmptyState, verify the focused element remains visually apparent in default and forced-colors modes.
 
+An action in `actions` with a `key` keeps focus while its key stays, even when the actions change places. When a focused action goes away, the empty state takes focus, and is focusable only until focus leaves it, so no other action takes its place under the focus. Without a `key` a button is tied to its position, so key any list that can change.
+
 ## Names, roles, and state
 
 Use the public props and documented examples to provide accessible names, descriptions, current state, disabled state, selection state, or value text. Do not rely on color, icon shape, placeholder text, or layout position as the only way to communicate meaning.

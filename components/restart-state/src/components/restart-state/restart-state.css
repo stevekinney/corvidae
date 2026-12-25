@@ -65,7 +65,10 @@
     color: var(--cinder-status-danger-text);
   }
 
-  .cinder-restart-state__card[data-cinder-phase='restarting'] .cinder-restart-state__icon svg {
+  /* The glyph's strokes turn inside a still svg: a turning box reaches past itself by its corners,
+     which made the icon's slot scroll. */
+  .cinder-restart-state__card[data-cinder-phase='restarting'] .cinder-restart-state__icon svg > * {
+    transform-origin: center;
     animation: cinder-restart-state-spin 1.2s linear infinite;
   }
 
@@ -78,7 +81,8 @@
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-restart-state__icon
-      svg {
+      svg
+      > * {
       animation: none;
     }
   }

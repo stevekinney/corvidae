@@ -134,9 +134,9 @@
             }}
       >
         {#snippet children(summary: ConversationSummary)}
-          {@const agent = summary.agent?.name}
-          {@const text = snippetOf(summary)}
-          {@const stamp = timeOf(summary)}
+          {const agent = $derived(summary.agent?.name)}
+          {const text = $derived(snippetOf(summary))}
+          {const stamp = $derived(timeOf(summary))}
           <StackedListItem
             data-cinder-row-id={summary.id}
             data-chat={summary.id}

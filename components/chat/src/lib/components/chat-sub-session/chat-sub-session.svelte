@@ -26,7 +26,7 @@
   );
 </script>
 
-<section class="chat-sub-session" class:chat-sub-session-live={live}>
+<section class={['chat-sub-session', { 'chat-sub-session-live': live }]}>
   {#if heading}
     <p class="chat-sub-session-heading">{heading}</p>
   {/if}
@@ -42,9 +42,9 @@
       {#if row}
         {@render row(message)}
       {:else if message.role !== 'tool-result' || !message.toolResult || !pairedToolResults.has(message.toolResult)}
-        {@const toolCallPair = message.toolCall
-          ? toolCallPairsByCall.get(message.toolCall)
-          : undefined}
+        {const toolCallPair = $derived(
+          message.toolCall ? toolCallPairsByCall.get(message.toolCall) : undefined,
+        )}
         <ChatMessage
           {message}
           id={`${instanceId}-${message.id}`}

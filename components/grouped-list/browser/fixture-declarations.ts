@@ -4,5 +4,6 @@
  */
 export const appFixtureDeclarations = {
   'grouped-list-more': ['assertion'],
+  'grouped-list-settings': ['assertion'],
   'grouped-list-time-led': ['assertion'],
 } as const satisfies Record<string, readonly string[]>;

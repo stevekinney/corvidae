@@ -28,11 +28,11 @@ Each control carries the cinder focus ring on `:focus-visible`. The group uses a
 
 ## Disabled State
 
-`disabled` (or a wrapping `<FormField disabled>`) disables both controls and the hidden form input, dims the surface, and prevents user interaction. `aria-disabled="true"` lands on the group so screen readers announce the whole field as disabled.
+`disabled` (or a wrapping `<FormField disabled>`) disables both controls and the hidden form input, so nothing is submitted, dims the surface, and prevents user interaction. `aria-disabled="true"` lands on the group so screen readers announce the whole field as disabled.
 
 ## Submission Behaviour
 
-The hidden `<input type="hidden">` only carries a value when the typed phone number is valid for the selected country. Incomplete or invalid input submits an empty string so a server-side validator never receives a half-typed number that looks plausible. Consumers should surface validation failure via the `error` prop.
+The select and the number input submit themselves as `name.country` and `name.national`. The hidden `<input type="hidden">`, present once mounted, only carries a value when the typed phone number is valid for the selected country. Incomplete or invalid input submits an empty string so a server-side validator never receives a half-typed number that looks plausible. Consumers should surface validation failure via the `error` prop.
 
 ## Country Allow-List
 

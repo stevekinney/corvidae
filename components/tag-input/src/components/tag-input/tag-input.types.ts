@@ -42,7 +42,7 @@ export type TagInputProps = SupportedInputAttributes & {
   disabled?: boolean;
   /** Render the pending-tag input as read-only and make committed tags non-removable. */
   readonly?: boolean;
-  /** Hidden input name used for native form submission. */
+  /** Native form field name. Submits one entry per tag, and the draft too until mounted. */
   name?: string;
   /** On a phone (below 640px of viewport) draws the field flat on its surface: no box, one hairline under it, in the accent colour while it has focus, so a field in a card is not a box inside a box. A wider viewport keeps the box. */
   flat?: boolean;
@@ -89,7 +89,7 @@ export interface TagInputSchemaProps {
   spellcheck?: HTMLInputAttributes['spellcheck'];
   /** Disable the input and chip removal affordances. */
   disabled?: boolean;
-  /** Hidden input name used for native form submission; one hidden field is rendered per tag. */
+  /** Native form field name. Submits one entry per tag, and the draft too until mounted. */
   name?: string;
   /** On a phone (below 640px of viewport) draws the field flat on its surface: no box, one hairline under it, in the accent colour while it has focus, so a field in a card is not a box inside a box. A wider viewport keeps the box. */
   flat?: boolean;

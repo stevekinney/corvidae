@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./connection": "./src/connection.ts",
+    "./ollama-connection": "./src/ollama-connection.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {

@@ -12,6 +12,8 @@ Full-featured input for selecting a color via hue, saturation, lightness, and al
 <ColorPicker />
 ```
 
+The picker needs the script. In server HTML that is never hydrated, use `ColorField`, whose native input submits a form on its own.
+
 ## Props
 
 <!-- generated:props:start -->
