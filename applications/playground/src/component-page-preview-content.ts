@@ -677,20 +677,6 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
     },
   },
   // An icon is a component, which a seed cannot carry, so the methods draw without their tiles.
-  'contact-methods': {
-    props: {
-      items: [
-        {
-          id: 'email',
-          title: 'Email',
-          description: 'We answer within a day.',
-          value: 'hello@example.com',
-          href: 'mailto:hello@example.com',
-        },
-        { id: 'office', title: 'Office', value: '100 Market Street, Springfield' },
-      ],
-    },
-  },
   'logo-cloud': {
     props: {
       logos: ['Quillmark', 'Harborline', 'Fernwood', 'Brightloop', 'Tallyhouse'].map((name) => ({

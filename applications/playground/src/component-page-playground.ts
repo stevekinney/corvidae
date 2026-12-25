@@ -407,6 +407,7 @@ export function buildSnippet(
   importPath?: string,
   baselineProps: Readonly<Record<string, unknown>> = {},
   baselineChildren?: string,
+  baselineImports: readonly string[] = [],
 ): string {
   // The `children` text control renders as element CONTENT, not an
   // attribute, so it is partitioned out of the attribute list.
@@ -472,12 +473,20 @@ export function buildSnippet(
         ? `<${exportName}${attributePart}/>`
         : `<${exportName}${attributePart} />`;
 
-  if (preambleSeeds.length === 0) return element;
+  // Text the reader typed replaces the recipe's children, and with them the need for their imports.
+  const childImports = childrenText === '' ? baselineImports : [];
+  if (preambleSeeds.length === 0 && childImports.length === 0) return element;
 
-  const importLine =
-    importPath === undefined ? '' : `  import { ${exportName} } from '${importPath}';\n\n`;
-  const declarations = preambleSeeds
-    .map((seed) => `  const ${seed.name} = ${seed.source};`)
-    .join('\n');
-  return `<script lang="ts">\n${importLine}${declarations}\n</script>\n\n${element}`;
+  const imports = [
+    ...childImports,
+    ...(importPath === undefined ? [] : [`import { ${exportName} } from '${importPath}';`]),
+    ...(preambleSeeds.length === 0 ? [] : ["import type { ComponentProps } from 'svelte';"]),
+  ].map((statement) => `  ${statement}`);
+  // The annotation keeps literals such as `tone: 'info'`, which a bare `const` widens to string.
+  const declarations = preambleSeeds.map(
+    (seed) =>
+      `  const ${seed.name}: ComponentProps<typeof ${exportName}>['${seed.name}'] = ${seed.source};`,
+  );
+  const script = [imports, declarations].filter((lines) => lines.length > 0);
+  return `<script lang="ts">\n${script.map((lines) => lines.join('\n')).join('\n\n')}\n</script>\n\n${element}`;
 }

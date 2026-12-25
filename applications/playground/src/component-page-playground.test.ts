@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { toMountProps } from './component-page-live-preview.ts';
 import { buildPlaygroundModel, buildSnippet } from './component-page-playground.ts';
 import { previewContentFor } from './component-page-preview-content.ts';
-import { previewRecipeFor } from './component-page-preview-recipes.ts';
+import { PREVIEW_RECIPES, previewRecipeFor } from './component-page-preview-recipes.ts';
 import type { ComponentManifest, PropManifest } from './types.ts';
 
 function manifest(props: PropManifest[]): ComponentManifest {
@@ -558,7 +558,11 @@ describe('structural seeds', () => {
     });
     const snippet = buildSnippet('Widget', long.controls, {}, long.seeds, 'pkg/widget');
     expect(snippet).toContain("import { Widget } from 'pkg/widget';");
-    expect(snippet).toContain('const options = [{ value: ');
+    // Annotated, so TypeScript keeps a literal like `tone: 'info'` instead of widening it to string.
+    expect(snippet).toContain("import type { ComponentProps } from 'svelte';");
+    expect(snippet).toContain(
+      "const options: ComponentProps<typeof Widget>['options'] = [{ value: ",
+    );
     expect(snippet).toContain('<Widget {options} />');
   });
 });
@@ -633,6 +637,36 @@ describe('buildSnippet', () => {
         '{#snippet children()}Announcement{/snippet}',
       ),
     ).toBe('<Marquee label="Announcements">{#snippet children()}Announcement{/snippet}</Marquee>');
+  });
+
+  test.each([
+    ['floating-action', 'FloatingAction', "import Plus from '@lucide/svelte/icons/plus';"],
+    ['tooltip', 'Tooltip', "import { Button } from '@lostgradient/cinder';"],
+  ])(
+    'imports the components inside the %s recipe children',
+    (recipeName, exportName, statement) => {
+      const recipe = previewRecipeFor(recipeName);
+      const snippet = buildSnippet(
+        exportName,
+        [],
+        {},
+        [],
+        'pkg/widget',
+        recipe?.props,
+        recipe?.snippetChildren,
+        recipe?.snippetImports,
+      );
+      expect(snippet).toContain(statement);
+      expect(snippet).toContain(`import { ${exportName} } from 'pkg/widget';`);
+    },
+  );
+
+  test('every recipe imports each component its children use', () => {
+    for (const [name, recipe] of Object.entries(PREVIEW_RECIPES))
+      for (const [, component] of recipe.snippetChildren?.matchAll(/<([A-Z]\w*)/g) ?? [])
+        expect(recipe.snippetImports?.join('\n') ?? '', name).toMatch(
+          new RegExp(`\\b${component}\\b`),
+        );
   });
 
   test('preserves Marquee separator semantics in the generated snippet', () => {

@@ -254,8 +254,8 @@ test.describe('the MCP server link in the navigation', () => {
 test('a preview’s caption is one line, and starts where the component above it does', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/page/audio-player');
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const player = page.locator('.dx-playground .cinder-audio-player');
   await expect(player).toBeVisible();
   const label = page.locator('.dx-playground .dx-stage__label').filter({ visible: true });

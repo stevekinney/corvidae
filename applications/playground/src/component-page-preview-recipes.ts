@@ -44,6 +44,8 @@ export type PreviewRecipe = {
    * It mirrors `childrenHtml` when the component needs structured content.
    */
   snippetChildren?: string;
+  /** Import statements for the components `snippetChildren` uses, so the copied code runs. */
+  snippetImports?: readonly string[];
   /**
    * Raw HTML rendered as a SIBLING of the component inside the stage, before it.
    * Used to give a styling primitive something to be compared against.
@@ -87,13 +89,14 @@ const LAYOUT_RECIPE: PreviewRecipe = {
   snippetChildren: PLACEHOLDER_SNIPPET_CHILDREN,
 };
 
-const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
+export const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
   // An action is a symbol in a circle; its name goes to assistive technology.
   'floating-action': {
     props: { 'aria-label': 'New message' },
     childrenHtml:
       '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>',
     snippetChildren: '<Plus size={20} aria-hidden="true" />',
+    snippetImports: ["import Plus from '@lucide/svelte/icons/plus';"],
   },
   // Label has no authored example (Input and Textarea examples cover it) and a required
   // `children` snippet, so without this it had no preview at all.
@@ -160,6 +163,7 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
     childrenHtml:
       '<button type="button" class="cinder-button button-variant-secondary button-size-medium">Hover or focus me</button>',
     snippetChildren: '<Button variant="secondary" label="Hover or focus me" />',
+    snippetImports: ["import { Button } from '@lostgradient/cinder';"],
   },
   // LocaleProvider renders a bare `{@render children?.()}` and ships no example. Give it content
   // to provide a locale to, so its Playground mounts something rather than an empty reserved frame.

@@ -697,6 +697,7 @@
           documentation.propsManifest.importPath,
           previewRecipe?.props,
           previewRecipe?.snippetChildren,
+          previewRecipe?.snippetImports,
         ),
   );
   /**
