@@ -29,6 +29,8 @@ if (import.meta.main) {
       'run',
       'test:browser',
       '--concurrency=1',
+      // One package's failure doesn't hide the suites after it.
+      '--continue',
       ...packages.map((name) => `--filter=${name}`),
     ],
     {
