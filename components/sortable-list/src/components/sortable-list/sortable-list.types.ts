@@ -41,6 +41,13 @@ export type SortableListProps<Item> = {
    * @default "handle"
    */
   reorderMode?: SortableReorderMode;
+  /**
+   * Where the drag handle goes. `end` puts it after the row's content. With `content` the row's
+   * context carries a `handleButton` snippet, which the row content renders where the handle belongs,
+   * such as at the end of a card's title row.
+   * @default "end"
+   */
+  handlePlacement?: 'end' | 'content';
   /** Optional formatter for the Move up button's accessible name. Default: "Move {itemLabel} up". */
   formatMoveUpLabel?: (itemLabel: string) => string;
   /** Optional formatter for the Move down button's accessible name. Default: "Move {itemLabel} down". */

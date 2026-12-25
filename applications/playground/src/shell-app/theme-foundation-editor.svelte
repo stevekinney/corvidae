@@ -89,7 +89,7 @@
   );
 
   const shipped = $derived(controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet');
-  const current = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
+  const current = $derived(controller.draftValues.get(row.cssProperty) ?? controller.missingValue);
 
   // The fields follow the committed value when the token, scope, context or revision changes,
   // unless the buffer holds text the user has not committed (a restored draft).

@@ -1,8 +1,8 @@
 <!--
   @component
   What the preview shows of the value being edited: a proposal or a typed value previewed, a
-  value not applied yet, or what the latest edit changed. Short on a phone's strip, where it shares a line with Full
-  preview; whole sentences under the wide preview and in the phone's editor sheet.
+  value not applied yet, or what the latest edit changed. Short on a phone's strip, where it lies over the
+  strip's lower edge; whole sentences under the wide preview and in the phone's editor sheet.
 -->
 <script lang="ts">
   import { EVERYTHING_PREVIEW_ID } from './theme-preview-selection.ts';

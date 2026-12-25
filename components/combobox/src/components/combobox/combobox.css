@@ -37,6 +37,7 @@
     font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
     font-family: inherit;
     line-height: var(--cinder-leading-normal);
+    text-overflow: ellipsis;
     color: var(--cinder-text-default);
     background: var(--cinder-control-background);
     border: var(--cinder-border-width) solid var(--cinder-control-border);

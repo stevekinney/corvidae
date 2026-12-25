@@ -224,7 +224,7 @@ test('share-card: the copy button is level with the value and beside it', async 
   expect(button.y).toBeCloseTo(value.y, 0);
 });
 
-test('invocation-rule-builder: under touch every control in a condition is one height', async ({
+test('invocation-rule-builder: under touch every control in a line and in its editor is one height', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -235,28 +235,27 @@ test('invocation-rule-builder: under touch every control in a condition is one h
   try {
     const page = await context.newPage();
     await openFixture(page, 'invocation-rule-builder');
-    const heights = await page
-      .locator('.cinder-invocation-rule-builder__condition')
-      .first()
-      .evaluate((condition) =>
-        [...condition.querySelectorAll('.cinder-select, input, button')].map((control) =>
-          Math.round(control.getBoundingClientRect().height),
-        ),
-      );
-    expect(heights).toEqual([44, 44, 44, 44]);
-    // The name's one line sits in the middle of its box, not at the top of it.
-    const name = await page
-      .getByRole('textbox', { name: /^Rule name for/ })
-      .last()
-      .evaluate((field) => {
-        const style = getComputedStyle(field);
-        const [top, line, edge] = [style.paddingTop, style.lineHeight, style.borderTopWidth].map(
-          Number.parseFloat,
-        ) as [number, number, number];
-        return { center: edge + top + line / 2, height: field.getBoundingClientRect().height };
-      });
-    expect(name.height).toBeCloseTo(44, 0);
-    expect(name.center).toBeCloseTo(name.height / 2, 0);
+    const heightsIn = (selector: string, controls: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate(
+          (row, wanted) =>
+            [...row.querySelectorAll(wanted)].map((control) =>
+              Math.round(control.getBoundingClientRect().height),
+            ),
+          controls,
+        );
+    const line = await heightsIn('[data-irb-clause="action"]', 'button');
+    expect(line).toEqual([44, 44]);
+
+    await page.locator('[data-irb-part]').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    const editor = await heightsIn(
+      '.cinder-invocation-rule-builder__editor',
+      '.cinder-select, input, button',
+    );
+    expect(editor).toEqual([44, 44, 44, 44, 44]);
   } finally {
     await context.close();
   }

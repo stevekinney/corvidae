@@ -18,6 +18,7 @@ import {
   getControl,
   LoadFailure,
   rootErrorNode,
+  unmatchedRoute,
 } from "../data/errors.ts";
 import { createCapturedFetch } from "../data/fetch.ts";
 import { metadataOrigin } from "../data/metadata.ts";
@@ -140,6 +141,36 @@ const htmlRequest = (request: Request) =>
   !request.headers.has("accept") ||
   request.headers.get("accept")!.includes("text/html") ||
   request.headers.get("accept") === "*/*";
+
+/**
+ * Whether a request for an address no route matches is after a page, which the root layout's loads
+ * run for. A missing script or file, or a stray write, gets the bare error page and runs nothing.
+ */
+const pageRequest = (request: Request, url: URL, base: string) => {
+  if (request.method === "OPTIONS" || !isRead(request)) return false;
+  if (dataRequest(request)) return true;
+  if (url.pathname.startsWith(`${base}/_assets/`) || !htmlRequest(request))
+    return false;
+  const destination = request.headers.get("sec-fetch-dest");
+  return (
+    destination === null ||
+    ["document", "iframe", "frame"].includes(destination) ||
+    !!request.headers.get("accept")?.includes("text/html")
+  );
+};
+
+/** A root layout's `cache-control` is meant for pages, and must not make a 404 cacheable. */
+const uncached = (event: RequestEvent): RequestEvent => ({
+  ...event,
+  setHeaders: (headers) =>
+    event.setHeaders(
+      Object.fromEntries(
+        Object.entries(headers).filter(
+          ([name]) => name.toLowerCase() !== "cache-control",
+        ),
+      ),
+    ),
+});
 
 /** The host owns its listener and injected ModuleGraph; the application owns requests until their bodies finish. */
 export async function createApplication(options: ApplicationOptions) {
@@ -508,6 +539,36 @@ async function createGeneration(
         throw cause;
       }
     };
+    /** The root error page inside the root layout, loaded and styled as a route's page is. */
+    const unmatched = async (event: RequestEvent) => {
+      const route = {
+        id: "/",
+        pattern: "",
+        params: [],
+        node: 0,
+        ...unmatchedRoute(registry.manifest),
+      };
+      const prepared = await preparePage(registry, route, event, base, {
+        stylesheets: payload.stylesheets,
+      });
+      payload = {
+        ...prepared.payload,
+        routeId: null,
+        status: 404,
+        error: { message: "Not Found" },
+        branch: [...prepared.payload.branch, ...payload.branch],
+      };
+      if (origin !== undefined) payload.origin = origin;
+      if (isData || payload.options.ssr)
+        await runServerLoads(
+          payload,
+          prepared.modules,
+          event,
+          undefined,
+          trace?.loads("server.load", event),
+        );
+      return respond(event);
+    };
     let preparedMatch: Awaited<ReturnType<typeof findRoute>>;
     const resolve = async (
       event: RequestEvent = context.event,
@@ -534,7 +595,16 @@ async function createGeneration(
         const matched =
           event === context.event ? preparedMatch : await findRoute(event);
         if (matched === null) return new Response("Not Found", { status: 404 });
-        if (!matched) return respond(event);
+        if (!matched) {
+          if (!pageRequest(event.request, event.url, base))
+            return respond(event);
+          const restricted = uncached(event);
+          // Also what `getRequestEvent` answers in those loads.
+          event = restricted;
+          return await requestContext.run(restricted, () =>
+            unmatched(restricted),
+          );
+        }
         event.params = matched.params;
         event.route = { id: matched.route.id };
         const route = matched.route;

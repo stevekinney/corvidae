@@ -170,7 +170,6 @@
 @import '@lostgradient/tabs/components/tab-panel/tab-panel.css';
 @import '@lostgradient/tabs/components/tabs/tabs.css';
 @import '@lostgradient/json-schema-editor/components/json-schema-editor/json-schema-editor.css';
-@import '@lostgradient/invocation-rule-builder/components/invocation-rule-builder/invocation-rule-builder.css';
 @import '@lostgradient/job-listing/components/job-listing/job-listing.css';
 @import '@lostgradient/foundation/components/json-highlight.css';
 @import '@lostgradient/json-diff-viewer/components/json-diff-viewer/json-diff-viewer.css';
@@ -243,6 +242,7 @@
 @import '@lostgradient/side-navigation/components/side-navigation/side-navigation.css';
 @import '@lostgradient/side-navigation/components/sidebar/sidebar.css';
 @import '@lostgradient/sortable-list/components/sortable-list/sortable-list.css';
+@import '@lostgradient/invocation-rule-builder/components/invocation-rule-builder/invocation-rule-builder.css';
 @import '@lostgradient/stacked-sections/components/stacked-sections/stacked-sections.css';
 @import '@lostgradient/edge-to-edge-list/components/edge-to-edge-list/edge-to-edge-list.css';
 @import '@lostgradient/stack/components/stack/stack.css';

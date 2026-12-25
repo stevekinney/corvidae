@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  export const title = 'Flat AND-only conditions';
+  export const title = 'One line of filters';
   export const description =
-    'Edit one controlled conditions array directly, without rule names, ordering, actions, or a way to add another group.';
+    'One list of conditions that must all hold, with no rule names, order or actions.';
 </script>
 
 <script lang="ts">
