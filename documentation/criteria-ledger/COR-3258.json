@@ -1,7 +1,7 @@
 {
   "issue": "COR-3258",
   "branch": "steve/cor-3258-weft-worker-adapter",
-  "checkedAt": "4e54d44eb3c7de48067585f10ffc8fa34bf5e96a",
+  "checkedAt": "85975963751df4da7a0b55468aeba220246aa966",
   "briefVersion": "bec41adad9d5",
   "status": "READY",
   "criteria": [
@@ -58,12 +58,12 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "AC11 tests; 'a drain with a result still to send', both transports"
+      "evidence": "AC11 tests; 'a drain with a result still to send', both transports; a drain whose reconnect is refused"
     },
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "AC12 rows on both transports; 'a retry that lists every exported failure'"
+      "evidence": "AC12 rows on both transports; 'a retry that lists every exported failure'; a server shutdown during a call"
     },
     {
       "id": "AC13",
