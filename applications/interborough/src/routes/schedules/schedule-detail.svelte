@@ -281,7 +281,7 @@
     {@const input = scheduleInput(schedule, overlay.data?.inputs?.get(schedule.id), file)}
     {@const switchWritable = !fileDefined && (allowed.pause || allowed.resume)}
     {@const switchable = switchWritable || kind.kind === 'workflow-file'}
-    {@const blockedReason = runNowOffReason(row)}
+    {@const blockedReason = runNowOffReason(row, file?.paused === true)}
     {@const waiting =
       blockedReason === null && waitsForRun(schedule, kind.kind, runHistory.data?.items ?? [])}
     {@const runNowHeld = blockedReason !== null || waiting}
@@ -479,7 +479,8 @@
       actions={headerActions}
     />
 
-    {#if workflowPaused && file !== undefined}
+    <!-- Shown for a schedule turned back on too: a paused workflow still starts nothing. -->
+    {#if file?.paused === true}
       <div class="ib-schedule__blocker" data-testid="schedule-workflow-paused">
         <span class="ib-schedule__blocker-glyph" data-tone="muted" aria-hidden="true"
           ><CirclePause size={16} /></span

@@ -106,21 +106,37 @@ describe('waitsForRun', () => {
 
 describe('runNowOffReason', () => {
   test('is null when nothing keeps the schedule from starting', () => {
-    expect(runNowOffReason({ allBlockers: [] })).toBeNull();
+    expect(runNowOffReason({ workflowLabel: 'Triage inbox', allBlockers: [] }, false)).toBeNull();
   });
 
   test('says each reason in order: the workflow first, then the provider', () => {
     expect(
-      runNowOffReason({
-        allBlockers: [
-          { kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' },
-          { kind: 'provider' },
-        ],
-      }),
+      runNowOffReason(
+        {
+          workflowLabel: 'Order refund',
+          allBlockers: [
+            { kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' },
+            { kind: 'provider' },
+          ],
+        },
+        false,
+      ),
     ).toBe('Order refund can’t load. No model provider is connected.');
     expect(
-      runNowOffReason({ allBlockers: [{ kind: 'deleted', workflowType: 'weekly-cleanup' }] }),
+      runNowOffReason(
+        {
+          workflowLabel: 'weekly-cleanup',
+          allBlockers: [{ kind: 'deleted', workflowType: 'weekly-cleanup' }],
+        },
+        false,
+      ),
     ).toBe('weekly-cleanup was deleted.');
+  });
+
+  test('says the workflow is paused, which the Bureau starts nothing from, before the rest', () => {
+    expect(
+      runNowOffReason({ workflowLabel: 'Triage inbox', allBlockers: [{ kind: 'provider' }] }, true),
+    ).toBe('Triage inbox is paused. No model provider is connected.');
   });
 });
 
@@ -135,6 +151,11 @@ describe('the cadence in the sentence and the card', () => {
     expect(sentenceCadence({ ...cron, timeZone: 'America/Los_Angeles' }, NOW)).toBe(
       'on cron 0 9,17 * * 1-5 in Pacific time',
     );
+  });
+
+  test('names the zone of a clock time said in the schedule’s own hours, not the viewer’s', () => {
+    const named = schedule({ cronExpression: '0 9 * * MON', timeZone: 'America/Los_Angeles' });
+    expect(sentenceCadence(named, NOW)).toBe('on Mondays at 09:00 in Pacific time');
   });
 
   test('names no zone for a cadence that reads the same in every zone', () => {

@@ -554,7 +554,7 @@
     padding-inline-start: var(--_cinder-timeline-date-inset);
     align-items: center;
     grid-template-columns:
-      minmax(var(--cinder-timeline-list-date-size, 0px), max-content)
+      minmax(var(--_cinder-timeline-date-size, 0px), max-content)
       minmax(min-content, 1fr) auto;
     grid-template-areas:
       'title status trailing'
@@ -640,7 +640,7 @@
   .cinder-timeline[data-cinder-variant='list']
     .cinder-timeline-item__header
     .cinder-timeline-item__time {
-    min-inline-size: var(--cinder-timeline-list-date-size, 0px);
+    min-inline-size: var(--_cinder-timeline-date-size, 0px);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-semibold);

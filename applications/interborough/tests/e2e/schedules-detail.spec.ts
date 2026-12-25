@@ -350,9 +350,11 @@ test('Inbox triage is paused and its workflow is paused too,with the link that r
   await expect(
     main.locator('.cinder-page-header').getByRole('link', { name: 'Edit' }),
   ).toBeVisible();
-  for (const name of ['Run now', 'More actions']) {
-    await expect(main.getByRole('button', { name })).toBeVisible();
-  }
+  await expect(main.getByRole('button', { name: 'More actions' })).toBeVisible();
+  // The Bureau starts nothing from a paused workflow, so Run now is off and says why.
+  const runNow = main.getByRole('button', { name: 'Run now' });
+  await expect(runNow).toHaveAttribute('aria-disabled', 'true');
+  await expect(runNow).toHaveAccessibleDescription('Triage inbox is paused.');
 
   await captureForDesignReview(page, {
     route: '/schedules/:schedule',

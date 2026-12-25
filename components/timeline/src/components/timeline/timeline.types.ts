@@ -117,6 +117,8 @@ export type TimelineProps = Omit<
   groupHeaderLevel?: TimelineHeadingLevel | undefined;
   /** Hide the following connector when adjacent valid timestamps exceed this gap (in minutes). */
   gapThresholdMinutes?: number | undefined;
+  /** The least width of a `list` row's date, as a CSS length. Set it to the width of the longest date to start what follows every date on one line. */
+  dateSize?: string | undefined;
   /** Fallback accessible label used only when aria-label and aria-labelledby are absent. */
   label?: string | undefined;
   /** Additional class names merged with `.cinder-timeline`. */
@@ -154,6 +156,8 @@ export interface TimelineSchemaProps {
   groupHeaderLevel?: TimelineHeadingLevel | undefined;
   /** Hide the following connector when adjacent valid timestamps exceed this gap (in minutes). */
   gapThresholdMinutes?: number | undefined;
+  /** The least width of a `list` row's date, as a CSS length. Set it to the width of the longest date to start what follows every date on one line. */
+  dateSize?: string | undefined;
   /** Fallback accessible label used only when aria-label and aria-labelledby are absent. */
   label?: string | undefined;
   /** Additional class names merged with `.cinder-timeline`. */

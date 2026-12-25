@@ -252,6 +252,34 @@ describe('a schedule whose workflow is paused', () => {
     await waitFor(() => expect(stub?.callsTo('bureau.workflows.resume')).toHaveLength(1));
     expect(stub?.callsTo('bureau.workflows.resume')[0]?.params['id']).toBe('triage');
   });
+
+  test('has Run now off, because the Bureau refuses to start a paused workflow', async () => {
+    const { findByRole } = open(`/schedules/${TRIAGE}`);
+
+    const button = await findByRole('button', { name: 'Run now' });
+    await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'));
+    const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toBe('Triage inbox is paused.');
+
+    await fireEvent.click(button);
+    expect(stub?.callsTo('bureau.workflows.start')).toHaveLength(0);
+  });
+
+  test('says so for a schedule turned back on while its workflow stays paused', async () => {
+    const { findByRole, findByTestId } = open(`/schedules/${TRIAGE}`, {
+      schedules: [
+        scheduleFixture(TRIAGE, 'triage', {
+          description: 'Inbox triage',
+          cronExpression: '0 8 * * *',
+        }),
+      ],
+    });
+
+    const note = await findByTestId('schedule-workflow-paused');
+    expect(note.textContent).toContain('Triage inbox is paused, so this schedule won’t run it.');
+    const button = await findByRole('button', { name: 'Run now' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+  });
 });
 
 describe('a schedule that a file defines', () => {

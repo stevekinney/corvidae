@@ -28,7 +28,9 @@ export function sentenceCadence(schedule: ScheduleSummary, now: number): string 
   // A cadence with no single clock time is said in `describeCadence`'s words, as the sentence always has.
   if (text.full === describeCadence(schedule)) {
     const clause = cadenceClause(schedule);
-    if (cadenceIdentifiers(schedule).length === 0) return clause;
+    // "every 15 minutes" is the same in every zone; an expression or a clock time is not.
+    const readInZone = cadenceIdentifiers(schedule).length > 0 || /\d{2}:\d{2}$/.test(clause);
+    if (!readInZone) return clause;
     const zone = formatTimeZoneLabel(now, { style: 'long', timeZone: schedule.timeZone ?? 'UTC' });
     return `${clause}${SCHEDULE_COPY.detail.sentence.inZone(zone)}`;
   }
@@ -115,13 +117,20 @@ function blockerReason(blocker: RowBlocker): string {
 
 /**
  * Why Run now is off, or `null` when it is on. A run cannot start while the workflow's file cannot
- * load or was deleted, or while no model provider is connected and an agent it runs needs a model;
- * a schedule on Assistant, which is scripted, is never held by a provider. Several reasons are said
- * in the order the row says them.
+ * load, was deleted or is paused (the Bureau starts nothing from a paused file), or while no model
+ * provider is connected and an agent it runs needs a model; a schedule on Assistant, which is
+ * scripted, is never held by a provider. The pause is said first, then the rest in the order the row
+ * says them.
  */
-export function runNowOffReason(row: Pick<ScheduleRow, 'allBlockers'>): string | null {
-  if (row.allBlockers.length === 0) return null;
-  return row.allBlockers.map(blockerReason).join(' ');
+export function runNowOffReason(
+  row: Pick<ScheduleRow, 'allBlockers' | 'workflowLabel'>,
+  filePaused: boolean,
+): string | null {
+  const reasons = [
+    ...(filePaused ? [SCHEDULE_COPY.detail.runNowOff.paused(row.workflowLabel)] : []),
+    ...row.allBlockers.map(blockerReason),
+  ];
+  return reasons.length === 0 ? null : reasons.join(' ');
 }
 
 /**

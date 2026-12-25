@@ -267,10 +267,11 @@
   />
 {/if}
 {#if entries.length > 0}
+  <!-- `dateSize` fits the longest date ("Wed Nov 25, 10:00 PM"). The list a band opens inherits it. -->
   <Timeline
     {entries}
     variant="list"
-    class="ib-schedule-timeline"
+    dateSize="10rem"
     label={copy.label}
     data-testid="schedule-runs"
     onExpandedChange={(entry, open) => {
@@ -282,7 +283,6 @@
         <Timeline
           entries={missRows}
           variant="list"
-          class="ib-schedule-timeline"
           label={entry.title}
           data-testid="schedule-misses"
         />

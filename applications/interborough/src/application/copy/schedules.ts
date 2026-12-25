@@ -211,6 +211,7 @@ export const SCHEDULE_COPY = {
     },
     /** Why Run now is off, said as the description of the disabled button. */
     runNowOff: {
+      paused: (workflow: string): string => `${workflow} is paused.`,
       cannotLoad: (workflow: string): string => `${workflow} can’t load.`,
       deleted: (workflow: string): string => `${workflow} was deleted.`,
       provider: 'No model provider is connected.',
