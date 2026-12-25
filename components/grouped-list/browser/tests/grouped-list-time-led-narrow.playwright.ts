@@ -189,3 +189,71 @@ for (const testId of ['suggested-280', 'suggested-350', 'suggested-720']) {
     if (testId !== 'suggested-280') expect(Math.abs(distance.y - title.y)).toBeLessThanOrEqual(2);
   });
 }
+
+/** How far short of the group's end edge each part of one row stops, in whole pixels. */
+function endInsets(page: Page, testId: string) {
+  return page.getByTestId(testId).evaluate((row) => {
+    const group = row.closest('.cinder-grouped-list__group');
+    if (group === null) throw new Error('The row stands in no group');
+    const edge = group.getBoundingClientRect().right;
+    const inset = (name: string) => {
+      const box = row.querySelector(`.cinder-grouped-list-item__${name}`)?.getBoundingClientRect();
+      return box === undefined ? undefined : Math.round(edge - box.right);
+    };
+    return {
+      subtitle: inset('subtitle'),
+      trailing: inset('trailing'),
+      action: inset('action'),
+      actions: inset('actions'),
+    };
+  });
+}
+
+// COR-3595: a time-led row with no chevron ends its text as far from the group's edge as it starts.
+test('in a 358px group a time-led row with no chevron ends its text 16px from the edge', async ({
+  page,
+}) => {
+  await open(page);
+  expect(await endInsets(page, 'edge-open-358')).toMatchObject({ subtitle: 16, trailing: 16 });
+  expect(await endInsets(page, 'edge-open-bare-358')).toMatchObject({ subtitle: 16 });
+});
+
+test('in a wide group a time-led row with no chevron ends its text 16px from the edge', async ({
+  page,
+}) => {
+  await open(page);
+  // The subtitle's column ends before the distance, so only a row with none takes it to the end.
+  expect(await endInsets(page, 'edge-open-720')).toMatchObject({ trailing: 16 });
+  expect(await endInsets(page, 'edge-open-bare-720')).toMatchObject({ subtitle: 16 });
+});
+
+test('rows with a chevron, its column or an action, and rows not time-led, keep their edges', async ({
+  page,
+}) => {
+  await open(page);
+  for (const [width, subtitle] of [
+    [358, 36],
+    [720, 86],
+  ] as const) {
+    for (const kind of ['chevron', 'column']) {
+      expect(await endInsets(page, `edge-${kind}-${width}`), `${kind} ${width}`).toMatchObject({
+        subtitle,
+        trailing: 36,
+      });
+    }
+  }
+  expect(await endInsets(page, 'edge-action-358')).toMatchObject({
+    subtitle: 8,
+    trailing: 64,
+    action: 8,
+  });
+  expect(await endInsets(page, 'edge-action-720')).toMatchObject({ trailing: 64, action: 8 });
+  expect(await endInsets(page, 'edge-actions-358')).toMatchObject({
+    subtitle: 8,
+    trailing: 8,
+    actions: 8,
+  });
+  expect(await endInsets(page, 'edge-actions-720')).toMatchObject({ actions: 8 });
+  expect(await endInsets(page, 'edge-plain-358')).toMatchObject({ subtitle: 8, trailing: 8 });
+  expect(await endInsets(page, 'edge-plain-720')).toMatchObject({ trailing: 8 });
+});

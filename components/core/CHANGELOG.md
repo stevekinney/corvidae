@@ -2,6 +2,7 @@
 
 ## 0.42.0
 
+- A time-led `GroupedListItem` with no chevron, chevron column or action ends its subtitle and trailing value 16px from the group's edge, as it starts, where it ended 8px short of it. `Skeleton variant="grouped" timed trailing` ends its bars there too.
 - Breaking: `NavigationBar` is now `Navigation`, with no alias. Its types, the `@lostgradient/cinder/navigation-bar` subpaths, the `cinder-navigation-bar` classes and the container name are renamed the same way; `MIGRATION.md` lists each. `Navigation` from the package root is now the component, where it was the icon; `@lostgradient/cinder/icons` keeps the icon under that name.
 - `Navigation`'s collapsed menu opens with no script: it is a native popover, the toggle's attributes carry `popovertarget`, and the server HTML writes no `aria-expanded`. The open menu is no longer moved to `document.body`, so the `__portal-scope` and `__items-owner` elements are gone. A press outside the menu now closes it, and in the collapsed menu the first Escape closes an open `MegaMenu` panel before the second closes the menu.
 - `Navigation` accepts `overflow="wrap"`, so a bar with no `menuToggle` wraps its links instead of running off a narrow screen.

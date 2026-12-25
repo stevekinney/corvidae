@@ -229,6 +229,7 @@
     "skeleton-hold.playwright.ts": "skeleton",
     "skeleton-still-loading.playwright.ts": "skeleton",
     "skeleton-table.playwright.ts": "skeleton",
+    "skeleton-time-led.playwright.ts": "skeleton",
     "slider-header-and-value.playwright.ts": "core",
     "slider-layout-bounds.playwright.ts": "core",
     "smoke.spec.ts": "dropdown",
