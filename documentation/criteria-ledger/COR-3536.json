@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at 15cb870a65) AC6 tests"
+      "evidence": "components/core/browser/tests/unhydrated-account-forms.playwright.ts AC6 tests and sign-in-typed-before-hydration.playwright.ts (typed text survives hydration), Sprite at 9dfa8aa252: all pass in Chromium and WebKit; in Firefox all but \"the add button does not span a phone\", which also times out at 23911e4c92"
     },
     {
       "id": "AC7",
