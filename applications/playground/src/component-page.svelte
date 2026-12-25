@@ -2353,7 +2353,7 @@
       height: auto;
       padding: min(4px, var(--cinder-space-1)) 0;
       /* At enlarged text the wordmark stops growing before it pushes search to another row. */
-      font-size: min(1.375rem, 12vw);
+      font-size: min(1.375rem, 10vw);
     }
 
     .dx-nav :global(.dx-nav__search) {
