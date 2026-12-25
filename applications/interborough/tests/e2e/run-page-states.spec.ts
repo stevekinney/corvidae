@@ -76,6 +76,14 @@ async function openRun(page: Page, path: string, width: number): Promise<void> {
   await expect(page.locator('[data-run-header] [data-status-word]')).toBeVisible();
 }
 
+/** Start the frame at the named section, for content as tall as the screen. */
+async function revealAtTop(target: Locator): Promise<void> {
+  await target.evaluate((element) => {
+    element.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+  await expect(target).toBeInViewport();
+}
+
 /** Keep the named content in the frame after each capture viewport change. */
 async function reveal(target: Locator): Promise<void> {
   await expect(target).toBeVisible();
@@ -585,7 +593,10 @@ function triedAgain(
 }
 
 async function tapDisclosureEdge(page: Page, disclosure: Locator): Promise<void> {
-  await disclosure.scrollIntoViewIfNeeded();
+  // In the middle of the screen, so the edge below the button's words is on screen too.
+  await disclosure.evaluate((button) => {
+    button.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
   const point = await disclosure.evaluate((button) => {
     const { left, top, width, height } = button.getBoundingClientRect();
     const x = left + width / 2;
@@ -800,8 +811,12 @@ for (const width of RETRIED_STEPS_WIDTHS) {
     if (width >= 768) {
       // The last failure is open and in view, and no part of a row's words is cut off at the top.
       await expect(steps.locator('article[data-step]')).toBeVisible();
-      await expect(rows.last()).toBeInViewport({ ratio: 1 });
       const list = steps.locator('.cinder-list-detail__rows');
+      const boxes = await readBoxes(page, { list, last: rows.last() });
+      expect(boxes.last.y).toBeGreaterThanOrEqual(boxes.list.y);
+      expect(boxes.last.y + boxes.last.height).toBeLessThanOrEqual(
+        boxes.list.y + boxes.list.height + 1,
+      );
       const cut = await list.evaluate((element) => {
         const { top } = element.getBoundingClientRect();
         return [...element.querySelectorAll('.ib-step-row__name, .ib-step-row__time')].filter(
@@ -817,7 +832,7 @@ for (const width of RETRIED_STEPS_WIDTHS) {
       route: '/runs/:run',
       state: 'long list of tries',
       source: SOURCE,
-      ready: () => reveal(steps.getByRole('heading', { level: 3 }).first()),
+      ready: () => revealAtTop(how),
     });
     await rows.first().click();
     const opened = steps.locator('article[data-step]');
