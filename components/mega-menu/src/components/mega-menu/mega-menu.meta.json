@@ -15,7 +15,7 @@
       "alternative": "menu-bar"
     }
   ],
-  "related": ["navigation-bar", "menu-bar", "dropdown"],
+  "related": ["navigation", "menu-bar", "dropdown"],
   "a11y": {
     "pattern": "Navigation landmark + disclosure buttons",
     "keyboard": [

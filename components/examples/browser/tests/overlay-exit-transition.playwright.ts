@@ -71,9 +71,9 @@ async function expectClosingObserved(page: Page, sentinel: string): Promise<void
  *   read off the hovered trigger's own `aria-describedby` attribute
  *   (`tooltip.svelte` sets it to the panel's `id`), located page-globally
  *   with `page.locator(`#${describedBy}`)` — see the Tooltip test below.
- * - NavigationBar: the mobile panel toggle's accessible name changes from
+ * - Navigation: the mobile panel toggle's accessible name changes from
  *   "Open menu" to "Close menu" once expanded (see
- *   navigation-bar.examples.json's `aria-label={mobileMenuOpen ? 'Close
+ *   navigation.examples.json's `aria-label={mobileMenuOpen ? 'Close
  *   menu' : 'Open menu'}`). A Playwright locator is live and re-queries on
  *   every action, so capturing it once with `getByRole('button', { name:
  *   'Open menu' })` and calling `.click()` on it TWICE — the second time to
@@ -275,11 +275,11 @@ test('HoverCard renders data-cinder-closing during its exit transition, then unm
   await expect(instantReopenCard).not.toHaveAttribute('data-cinder-closing', '');
 });
 
-test('NavigationBar mobile panel plays its exit transition instead of snapping via visibility (CIN-376 fix)', async ({
+test('Navigation mobile panel plays its exit transition instead of snapping via visibility (CIN-376 fix)', async ({
   page,
 }) => {
   await resizeAndSettle(page, { width: 390, height: 844 });
-  await openFixture(page, 'navigation-bar', { snapshot: false });
+  await openFixture(page, 'navigation', { snapshot: false });
   const overview = page.getByRole('region', { name: 'Overview preview' });
   await expect(page.locator('#overview-mount-basic')).toHaveAttribute(
     'data-overview-preview-rendered',
@@ -292,11 +292,11 @@ test('NavigationBar mobile panel plays its exit transition instead of snapping v
   // clicking it twice hangs forever on the second click, waiting for a
   // button that no longer exists. This class-based locator stays valid
   // through both states.
-  const toggle = overview.locator('.cinder-navigation-bar__menu-toggle button').first();
+  const toggle = overview.locator('.cinder-navigation__menu-toggle button').first();
   await toggle.click();
 
   const panel = page
-    .locator('.cinder-navigation-bar__items[data-cinder-mobile-panel][data-open="true"]')
+    .locator('.cinder-navigation__items[data-cinder-mobile-panel][data-open="true"]')
     .first();
   await expect(panel).toBeVisible();
 
@@ -308,7 +308,7 @@ test('NavigationBar mobile panel plays its exit transition instead of snapping v
   // attribute lands -- so the observer is armed on the element while that
   // locator still resolves, and the assertion reads the sentinel rather
   // than re-resolving a selector the closing state itself invalidates.
-  await armClosingObserver(panel, 'data-test-navigation-bar-closing-observed');
+  await armClosingObserver(panel, 'data-test-navigation-closing-observed');
   await toggle.click();
-  await expectClosingObserved(page, 'data-test-navigation-bar-closing-observed');
+  await expectClosingObserved(page, 'data-test-navigation-closing-observed');
 });

@@ -11,11 +11,11 @@
   "avoidWhen": [
     {
       "reason": "Anchoring primary navigation across the top of the page.",
-      "alternative": "navigation-bar"
+      "alternative": "navigation"
     },
     {
       "reason": "Rendering a single flat horizontal nav row.",
-      "alternative": "navigation-bar"
+      "alternative": "navigation"
     },
     {
       "reason": "Showing an in-page heading outline.",
@@ -33,7 +33,7 @@
   "related": [
     "side-navigation-item",
     "side-navigation-group",
-    "navigation-bar",
+    "navigation",
     "table-of-contents",
     "tree",
     "sidebar"

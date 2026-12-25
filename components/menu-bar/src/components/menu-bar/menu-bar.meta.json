@@ -10,11 +10,11 @@
   ],
   "avoidWhen": [
     {
-      "reason": "Linking between routes or sections — use navigation-bar or side-navigation instead."
+      "reason": "Linking between routes or sections — use navigation or side-navigation instead."
     },
     {
       "reason": "Showing one standalone trigger with a menu — use dropdown, dropdown-menu, and dropdown-item directly."
     }
   ],
-  "related": ["navigation-bar", "dropdown", "dropdown-menu", "dropdown-item"]
+  "related": ["navigation", "dropdown", "dropdown-menu", "dropdown-item"]
 }
