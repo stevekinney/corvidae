@@ -1,7 +1,7 @@
 import type { WorkflowTimelineEntry, WorkflowTimelineOperationDetail } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { documentBranchTitle, documentStepTitles } from './document-step-titles.ts';
+import { documentBranchTitle, documentStepTitles, stepNumbers } from './document-step-titles.ts';
 
 /** In the engine's order: 0 find, 1 publish, 2 approve, 3 fan out, 4 left, 5 right, 6 each, 7 note. */
 const STEPS = [
@@ -195,6 +195,46 @@ describe('documentStepTitles', () => {
   test('names nothing for a code workflow, or before the file’s steps are known', () => {
     expect(titlesOf([entry({})])).toEqual([undefined]);
     expect(documentStepTitles([entry({ documentStep: 0 })], undefined).size).toBe(0);
+  });
+});
+
+describe('stepNumbers', () => {
+  const numbersOf = (
+    entries: readonly WorkflowTimelineEntry[],
+    ofFile: boolean,
+    reachedAt: number | null = null,
+  ) => {
+    const numbered = entries.map((value, step) => ({ ...value, step }));
+    const numbers = stepNumbers(numbered, { steps: STEPS, reachedAt }, ofFile);
+    return numbered.map((value) => numbers.get(value.step));
+  };
+
+  test('gives every try the number the run says it failed at, and a pause between tries none', () => {
+    // The fourth and fifth rows are the step the run says it failed at, the second in the file.
+    const reachedAt = 2;
+    const numbers = numbersOf(
+      [
+        entry({ stepIndex: 0, documentStep: 0, status: 'failed' }),
+        entry({ stepIndex: 1, operationType: 'sleep', operationLabel: 'sleep' }),
+        entry({ stepIndex: 0, documentStep: 0 }),
+        entry({ stepIndex: 2, documentStep: 1 }),
+        entry({
+          stepIndex: 3,
+          operationType: 'child-workflow',
+          operationLabel: 'publish',
+          status: 'failed',
+        }),
+      ],
+      true,
+      reachedAt,
+    );
+    expect(numbers).toEqual([1, undefined, 1, reachedAt, reachedAt]);
+  });
+
+  test('numbers a code workflow by its durable steps, and an entry kept without one not at all', () => {
+    expect(numbersOf([entry({ stepIndex: 0 }), entry({ stepIndex: 2 }), entry({})], false)).toEqual(
+      [1, 3, undefined],
+    );
   });
 });
 

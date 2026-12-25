@@ -281,6 +281,19 @@ describe('TimelineTab', () => {
       },
     );
 
+    test('is the only one of a run that is over, however it ended', async () => {
+      const only = entry({ step: 1, stepIndex: 0, operationLabel: 'reserveFlight', duration: 5 });
+      const view = show(900, { id: 'wf-auto-only', status: 'completed' }, [only]);
+      await waitFor(() =>
+        expect(view.getByRole('article', { name: 'Reserve flight' })).not.toBeNull(),
+      );
+      // The open step says the number its row shows.
+      expect(view.container.querySelector('.ib-step-row__number')?.textContent).toBe('1');
+      expect(
+        view.container.querySelector('.ib-step-detail__status')?.firstElementChild?.textContent,
+      ).toBe('Step 1');
+    });
+
     test.each([
       ['a run that succeeded', 900, 'completed', 'wf-auto-done'],
       ['a narrow screen, where it would hide the list', 343, 'failed', 'wf-auto-narrow'],

@@ -10,6 +10,8 @@ export const RUN_STEPS_COPY = {
     if (shown !== total) return `${String(shown)} of ${String(total)} steps`;
     return `${String(total)} ${total === 1 ? 'step' : 'steps'} ${going ? 'so far' : 'ran'}`;
   },
+  /** Which step the open one is, by the number the run's header and its retry use for it. */
+  number: (at: number): string => `Step ${String(at)}`,
   waterfallLabel: (starts: string, took: string | undefined): string =>
     took === undefined
       ? `Started ${starts} into the run`

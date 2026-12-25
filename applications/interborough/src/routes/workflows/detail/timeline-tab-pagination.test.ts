@@ -136,6 +136,25 @@ describe('TimelineTab pagination', () => {
     });
   });
 
+  test('jumps to a step by the number its row shows', async () => {
+    // The first step took two durable steps, so every number after it is one more than the key.
+    const timeline = entries(501).map((entry) => ({
+      ...entry,
+      stepIndex: entry.step === 1 ? 0 : entry.step,
+    }));
+    const { getByText, getByRole } = renderTimeline('wf-jump-number', timeline);
+    await waitFor(() => expect(getByText('Step 1')).not.toBeNull());
+
+    const jumpInput = paginationControls(getByRole).getByRole('textbox', { name: 'Jump to step' });
+    await fireEvent.input(jumpInput, { target: { value: '201' } });
+    await fireEvent.keyDown(jumpInput, { key: 'Enter' });
+    // Number 201 is the entry keyed 200, the last on the first page.
+    expect(getByText('Page 1 of 3')).not.toBeNull();
+    await fireEvent.input(jumpInput, { target: { value: '202' } });
+    await fireEvent.keyDown(jumpInput, { key: 'Enter' });
+    await waitFor(() => expect(getByText('Page 2 of 3')).not.toBeNull());
+  });
+
   test('a narrowing quick filter resets an out-of-range page', async () => {
     // Reach page 4 of 4 via jump-to-step rather than three sequential
     // `Next` clicks: Previous/Next navigation is already exercised by

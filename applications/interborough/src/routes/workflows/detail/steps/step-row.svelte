@@ -19,6 +19,8 @@
     readonly entry: WorkflowTimelineEntry;
     /** The step's title in the workflow file it belongs to, which is then its only name. */
     readonly title?: string | undefined;
+    /** Which step it is, counted from one; a pause between tries is none. */
+    readonly number?: number | undefined;
     readonly bar: WaterfallBar | undefined;
     /** Whether the run is still in this step; false for a `running` entry it has left. */
     readonly open: boolean;
@@ -30,7 +32,7 @@
   /** How far into the track, in percent, a bar still starts at its edge: a thinner sliver before it reads as a fault. */
   const EDGE = 3;
 
-  let { entry, title: stepTitle, bar, open, elapsed, row }: StepRowProps = $props();
+  let { entry, title: stepTitle, number, bar, open, elapsed, row }: StepRowProps = $props();
 
   const name = $derived(stepName(entry, stepTitle));
   const status = $derived(stepStatus(entry.status, open));
@@ -53,6 +55,7 @@
   selectedIndicator="tint"
   density="condensed"
   clampDescription={false}
+  opensDetail
   onclick={row.open}
   data-step-row={entry.step}
 >
@@ -62,6 +65,7 @@
   {/snippet}
   {#snippet title()}
     <span class="ib-step-row__title">
+      <span class="ib-step-row__number">{number ?? ''}</span>
       <span class="ib-step-row__name">{name.readable}</span>
       {#if entry.status !== 'completed' && !endingUnrecorded}
         <!-- The dot already says it to a screen reader. -->
@@ -99,8 +103,18 @@
   .ib-step-row__title {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
-    gap: var(--cinder-space-3);
+  }
+
+  /* As wide as the list's longest number, so the names share an edge; a row without one keeps the
+   * space, and a list with none has no column. */
+  .ib-step-row__number {
+    flex: none;
+    inline-size: calc(var(--ib-step-number-digits, 0) * 1ch);
+    margin-inline-end: min(var(--cinder-space-2), var(--ib-step-number-digits, 0) * 1ch);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--cinder-text-muted);
+    text-align: end;
   }
 
   /* A step its file gives no title is named by the whole question it asks: the row keeps three
@@ -117,6 +131,8 @@
 
   .ib-step-row__word {
     flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: var(--cinder-space-3);
     font-size: var(--cinder-text-xs);
     font-weight: 600;
     color: var(--cinder-text-muted);

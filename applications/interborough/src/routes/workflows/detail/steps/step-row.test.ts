@@ -40,6 +40,22 @@ describe('StepRow', () => {
     expect(container.querySelector('.ib-step-row__word')).toBeNull();
   });
 
+  test('shows its number apart from its name, and keeps the space when it has none', () => {
+    const numberIn = (number: number | undefined) =>
+      render(StepRow, { props: { entry: entry(), number, bar, open: true, row: row() } }).container;
+    const numbered = numberIn(2);
+    expect(numbered.querySelector('.ib-step-row__number')?.textContent).toBe('2');
+    expect(numbered.querySelector('.ib-step-row__name')?.textContent).toBe('Charge card');
+    expect(numberIn(undefined).querySelector('.ib-step-row__number')?.textContent).toBe('');
+  });
+
+  test('ends in the arrow Cinder shows while the list and the step take turns', () => {
+    const { getByRole } = render(StepRow, {
+      props: { entry: entry(), bar, open: true, row: row() },
+    });
+    expect(getByRole('button').querySelector('.cinder-selectable-row__arrow')).not.toBeNull();
+  });
+
   test.each([
     ['failed', 'Failed'],
     ['timed-out', 'Timed out'],

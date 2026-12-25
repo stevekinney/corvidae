@@ -38,6 +38,8 @@
     readonly entry: WorkflowTimelineEntry;
     /** The step's title in the workflow file it belongs to, which is then its only name. */
     readonly title?: string | undefined;
+    /** Which step it is, counted from one; a pause between tries is none. */
+    readonly number?: number | undefined;
     /** The steps of that file, which name the branches of a step that ran several at once. */
     readonly documentSteps?: readonly InstanceStep[] | undefined;
     readonly documentWorkflowId?: string | undefined;
@@ -55,6 +57,7 @@
   let {
     entry,
     title,
+    number,
     documentSteps,
     documentWorkflowId,
     bar,
@@ -102,6 +105,9 @@
   <header class="ib-step-detail__title">
     <h3 class="ib-step-detail__name">{name.readable}</h3>
     <p class="ib-step-detail__status">
+      {#if number !== undefined}
+        <span>{RUN_STEPS_COPY.number(number)}</span>
+      {/if}
       <StatusDot status={status.dot} label={status.label} labelVisible live={false} />
       {#if bar !== undefined}
         <span

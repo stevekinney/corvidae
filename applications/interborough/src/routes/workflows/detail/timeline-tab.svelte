@@ -77,7 +77,7 @@
   import AsyncActivityDrawer from './async-activity/async-activity-drawer.svelte';
   import ActivityWorkerProvenance from './async-activity/activity-worker-provenance.svelte';
   import RemoteTaskStep from './remote-task-step.svelte';
-  import { documentStepTitles } from './steps/document-step-titles.ts';
+  import { documentStepTitles, stepNumbers } from './steps/document-step-titles.ts';
   import StepDetail from './steps/step-detail.svelte';
   import StepRow from './steps/step-row.svelte';
   import { openStepNumbers, stepWaterfall } from '@lostgradient/interborough-plugin/step-waterfall';
@@ -166,6 +166,11 @@
 
   const entries = $derived(timelineQuery.data ?? []);
   const titles = $derived(documentStepTitles(entries, names?.steps, names?.reachedAt));
+
+  const numbers = $derived(stepNumbers(entries, names, documentWorkflow));
+  const numberDigits = $derived(
+    numbers.size === 0 ? 0 : String(Math.max(...numbers.values())).length,
+  );
 
   /** What an action on a step calls it: its title, else the engine's name for it. */
   function actionLabel(entry: WorkflowTimelineEntry): string {
@@ -268,9 +273,11 @@
   let frameWidth = $state(0);
   const leadingStep = $derived(
     isTerminalStatus(workflow.status)
-      ? workflow.status === 'completed' || workflow.status === 'cancelled'
-        ? undefined
-        : entries.findLast((entry) => entry.status === 'failed' || entry.status === 'timed-out')
+      ? entries.length === 1
+        ? entries[0]
+        : workflow.status === 'completed' || workflow.status === 'cancelled'
+          ? undefined
+          : entries.findLast((entry) => entry.status === 'failed' || entry.status === 'timed-out')
       : entries.findLast((entry) => openSteps.has(entry.step)),
   );
   // Once, and only where both panes show: a step that opened itself on a narrow screen would hide
@@ -309,7 +316,11 @@
   function jumpToStep(): void {
     const step = Number(jumpToStepText.trim());
     if (!Number.isSafeInteger(step)) return;
-    const target = timelinePageForStep(filteredEntries, step);
+    // By the number its row shows; a step kept without one is found by its key.
+    const chosen =
+      filteredEntries.find((entry) => numbers.get(entry.step) === step) ??
+      filteredEntries.find((entry) => !numbers.has(entry.step) && entry.step === step);
+    const target = chosen === undefined ? null : timelinePageForStep(filteredEntries, chosen.step);
     if (target !== null) pageIndex = target;
   }
 
@@ -472,6 +483,7 @@
     {/if}
     <div
       class="ib-steps-frame"
+      style:--ib-step-number-digits={numberDigits}
       data-phone={phone.current ? '' : undefined}
       data-long={longList && frameWidth >= STEPS_PUSH_BELOW ? '' : undefined}
       data-testid="run-steps"
@@ -556,6 +568,7 @@
           <StepRow
             {entry}
             title={titles.get(entry.step)}
+            number={numbers.get(entry.step)}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
             elapsed={elapsedOf(entry)}
@@ -584,6 +597,7 @@
           <StepDetail
             {entry}
             title={titles.get(entry.step)}
+            number={numbers.get(entry.step)}
             documentSteps={names?.steps}
             documentWorkflowId={documentWorkflow ? workflow.id : undefined}
             bar={bars.get(entry.step)}

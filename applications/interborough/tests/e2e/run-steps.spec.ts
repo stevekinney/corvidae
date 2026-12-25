@@ -106,6 +106,13 @@ test('a failed run opens on the step that failed, beside the list and level with
   const section = await openHowItRan(page);
   const opened = section.locator('article[data-step]');
   await expect(opened.locator('.ib-step-detail__status')).toContainText('Failed');
+  // Its row has the number the page says the run failed at.
+  const opener = await page.getByRole('button', { name: /^Open step \d+$/ }).textContent();
+  const failedAt = /\d+/.exec(opener ?? '')?.[0];
+  expect(failedAt).toBeDefined();
+  const chosen = section.locator('[data-step-row][aria-current]');
+  await expect(chosen.locator('.ib-step-row__number')).toHaveText(failedAt!);
+  await expect(chosen.locator('.cinder-selectable-row__arrow')).toBeHidden();
   // Nobody chose it, so the address does not name it.
   expect(new URL(page.url()).search).toBe('');
   const { list, step } = await readBoxes(page, {
@@ -119,7 +126,9 @@ test('a failed run opens on the step that failed, beside the list and level with
   await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto(address);
   const phone = await openHowItRan(page);
-  await phone.locator('[data-step-row]').last().click();
+  const last = phone.locator('[data-step-row]').last();
+  await expect(last.locator('.cinder-selectable-row__arrow')).toBeVisible();
+  await last.click();
   await phone.getByRole('button', { name: 'All steps', exact: true }).click();
   await expect(phone.locator('[data-step-row]').first()).toBeVisible();
 });
