@@ -146,7 +146,16 @@
   // in them can still be scrolled from the keyboard.
   const bodyOverflowFade = overflowFade({ keyboardScrollable: true, markScrollable: true });
   // With no rule under the header, the body fades at its start as well once scrolled from it.
-  const bodyStartFade = overflowFadeEdges('block');
+  // The attachment adds the recipe's class, so a divided drawer's markup stays as it was.
+  const measureStartFade = overflowFadeEdges('block');
+  function bodyStartFade(body: HTMLElement): () => void {
+    body.classList.add('cinder-_scroll-fade-start');
+    const stop = measureStartFade(body);
+    return () => {
+      stop?.();
+      body.classList.remove('cinder-_scroll-fade-start');
+    };
+  }
   const dialogState = createSlidingDialogState({
     getOpen: () => open,
     setOpen,
@@ -553,7 +562,6 @@
   <div
     bind:this={bodyElement}
     class="cinder-drawer__body cinder-_scroll-fade"
-    class:cinder-_scroll-fade-start={!divided}
     data-cinder-fit-content={fitContent ? '' : undefined}
     tabindex="-1"
     {@attach bodyOverflowFade}
