@@ -60,6 +60,67 @@ A connection whose authentication mode is `none` runs without a credential. Any 
 
 `summaries()` lists the approved connections this machine would call now, without reading a credential. It applies the same approval and Activity judgment as `run`, after its last read. It names connections from the shared registry, which holds plan and API-key connections only, so a connection with no credential is not listed.
 
+## Running over Weft
+
+`@lostgradient/worker-host/weft` is the engine adapter and the control link over Weft's two task clients, so a remote `ctx.run()` reaches an Activity on this machine. `@lostgradient/weft` is an optional peer: the package entry never imports it.
+
+```ts
+const worker = createWeftWorker({
+  transport: 'websocket', // or 'long-poll'
+  client: { serverUrl, queue, headers, deploymentName, buildId },
+  host: { slots, activities },
+  activities: { 'reports.render': (input, context) => render(input, context.signal) },
+  connections: { activities: connectionActivities, grants },
+  enrollment,
+  registration: { installationId, bindingId, workerId },
+  onRegistrationFailed: (message) => console.warn(message),
+  timers,
+});
+const host = createWorkerHost(
+  { slots, activities },
+  { binding, adapter: worker.adapter, link: worker.link, timers },
+);
+worker.attach(host);
+host.start();
+```
+
+Make one adapter per host, and attach before `start()`. An Activity is named `workflowType.activityName`, and only those both installed and permitted are advertised. It runs with the host's context, so its signal and authority follow this machine's cancellation, drain and revocation. It does not receive Weft's activity context.
+
+Both clients behave the same except here:
+
+|  | `websocket` | `long-poll` |
+| --- | --- | --- |
+| A queue is named | in the URL | in the registration body |
+| A dropped connection | is seen at the next heartbeat, which reconnects the same client | is retried by the client itself |
+| A held task returns | after the server's reconnect grace | when its lease expires |
+| A cancellation arrives | at once | with the next activity heartbeat |
+| `headers` | needs a runtime whose `WebSocket` accepts them | works anywhere `fetch` does |
+
+The registration answer is composed here once Weft acknowledges: the enrolled scope, the pairing generation as the registration generation, the advertised Activities, the approved connections (at most 32) and no capability grant. Set the host's `maximumHeartbeatMilliseconds` low to notice a dropped WebSocket inside the server's reconnect grace.
+
+### The claim header
+
+Every task carries `x-corvidae-worker-request`, strict JSON of at most 4,096 bytes, which this machine checks and never trusts: `version` (`1`), `principal`, `scope`, `installationId`, `expectedGeneration` (the pairing generation), and optionally `connection` (`{ reference: { scope, id }, revision }`) and `billingIntent`. The task itself supplies the operation and Activity. A connection Activity needs `connection` and a `billingIntent` of `api-key`, `plan`, `platform` or `none`, and takes `{ model, tools, input }` as its input. The claim's connection revision is not compared with the approval's, which counts something else. The header is kept in Weft's task ledger, so its shape is a wire format. The bound is Weft's, which records no longer header value: a larger one is never dispatched, and its workflow stays `running` with no failure. Weft records a registration rejection only for a `register` message it refuses; a missing, wrong or under-scoped key is refused at the upgrade and recorded nowhere.
+
+Weft holds one `deploymentName` and `buildId` to one set of Activities and refuses a registration that differs, so give a new `buildId` when the installed or permitted Activities change.
+
+### Outcomes
+
+A task this host must not take but a later one may gets no result: the client renews its lease until it closes, then the server requeues the same operation. That covers a task offered during a drain or after a stop. A task delivered before the host is ready, or with no free slot, waits and is offered again. An invoked task is never held. Every failure is one of the fixed messages in `WEFT_WORKER_FAILURE_MESSAGES`; an Activity's own message stays on this machine. An Activity still running at the drain deadline or at revocation fails as `unknown_outcome`. A connection check that refuses inside the call completes, with the `WorkerConnectionResult` as the value, but a cancellation or deadline that cuts a call short is never a completed result. A result Weft cannot carry, such as `undefined` or a `Date`, fails as `invalid_result`. If a WebSocket client gives up on an Activity it has invoked, as at a server shutdown longer than `disconnectTimeoutMs`, the task fails with Weft's own `Task cancelled`, which is in the list: the Activity may or may not have taken effect. An Activity that ignores its signal reports when it finishes; if the server redelivers the operation to the same process first, that delivery fails as `unknown_outcome` without calling it again.
+
+A drain waits for running results and their acknowledgements, then closes the client. It reconnects that client if the connection drops meanwhile, waiting longer after each refusal, up to about a second, until the drain deadline. A held task delays the close by the client's `disconnectTimeoutMs`, 30 seconds by default. If the server cannot be reached, a long-polling drain keeps resending until the process ends.
+
+### Limits
+
+- Execution is at least once. A Worker that loses its connection for longer than the server's reconnect grace (2 seconds by default) can have its task requeued, and a process exit loses buffered results, along with the memory of which operations it gave up on.
+- Held tasks use up attempts when the engine configures a ledger retry policy, and are exhausted like any other expired lease.
+- The adapter cannot stop a workflow's `retry` from re-dispatching a failure, `unknown_outcome` and `Task cancelled` included. Each new attempt passes the local checks again, but a caller who must not repeat a provider call lists `WEFT_WORKER_FAILURE_MESSAGES` in `nonRetryableErrors`.
+- Any key with `workers:write` can register any queue, so a queue name never authorizes anything.
+- No registration control plane exists, so server-side scope and capability grants are not checked. Revocation is still heard through the binding's revalidation.
+- Weft's clients have no registration timeout; the host's `acknowledgementTimeoutMilliseconds` bounds it.
+- `headers` on `RemoteWorker` needs a runtime whose `WebSocket` accepts them.
+- An approval added after registration is refused until the host registers again. A withdrawn approval is refused at once by `run`.
+
 ## The stored record
 
 One record, under `worker-host:enrollment`, is a persisted format with `version: 1`. It holds no secret, only opaque references. A record from a newer version, or one that is not the canonical encoding, is refused by every operation and never overwritten. Every write is conditional on the exact bytes that were read, and a reference is written before its secret, so an interrupted operation leaves its secret named. A writer whose put or following write fails deletes the secret unless the record still names it. A reference leaves the record only in a later operation than the one that discarded it; if another host sweeps a reference while its put is still running and that writer then stops before it can clean up, the secret is left unnamed.
