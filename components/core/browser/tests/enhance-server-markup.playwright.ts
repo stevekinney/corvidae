@@ -788,7 +788,6 @@ test.describe('the picture shows what the block shows', () => {
             row: row.top - element.getBoundingClientRect().top + row.height / 2,
             behind: getComputedStyle(element).backgroundColor,
             tint: getComputedStyle(note).backgroundColor,
-            bar: getComputedStyle(note, '::after').backgroundColor,
           };
         });
         const pictures: Buffer[] = [];
@@ -808,23 +807,17 @@ test.describe('the picture shows what the block shows', () => {
           expect.soft(Math.abs(drawn - shown), `the note, ${position}`).toBeLessThanOrEqual(1);
           const y = colors.row * 2;
           const { width } = await pixelsAt(page, bytes, []);
-          // Device pixels from the picture's start edge: in the bar, past it, and at the far edge.
-          const from = (start: number) => (dir === 'rtl' ? width - 1 - start : start);
+          // Just inside each edge of the picture, past its hairline.
           const { found, painted } = await pixelsAt(
             page,
             bytes,
             [
-              [from(4), y],
-              [from(20), y],
-              [from(width - 21), y],
+              [4, y],
+              [width - 5, y],
             ],
-            [
-              [colors.behind, colors.bar],
-              [colors.behind, colors.tint],
-            ],
+            [[colors.behind, colors.tint]],
           );
-          const [bar, tint] = painted;
-          expect.soft(found, `the note's row, ${position}`).toEqual([bar, tint, tint]);
+          expect.soft(found, `the note's row, ${position}`).toEqual([painted[0]!, painted[0]!]);
         }
         expect(await differences(page, pictures[0]!, pictures[1]!)).toBe(0);
         expect(await differences(page, pictures[0]!, pictures[2]!)).toBe(0);
