@@ -112,6 +112,18 @@
     font-weight: var(--cinder-font-bold);
   }
 
+  /* A `<summary>` takes the link colour in forced colors unless told it is a button. Last, so it
+   * also beats the contains-active color. */
+  @media (forced-colors: active) {
+    .cinder-side-navigation-group .cinder-side-navigation-group__trigger[class] {
+      color: ButtonText;
+    }
+
+    .cinder-side-navigation-group .cinder-side-navigation-group__trigger[aria-disabled='true'] {
+      color: GrayText;
+    }
+  }
+
   /* ----------------------------------------
  * Icon
  * ---------------------------------------- */

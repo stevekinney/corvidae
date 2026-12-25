@@ -198,6 +198,34 @@ for (const javaScriptEnabled of [false, true]) {
       });
     }
 
+    // A `<summary>` takes the link colour in forced colors unless the component says otherwise.
+    test('forced colors draws each trigger as a button, not a link', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      const system = (name: string) =>
+        page.evaluate((value) => {
+          const probe = document.body.appendChild(document.createElement('span'));
+          probe.style.color = value;
+          const { color } = getComputedStyle(probe);
+          probe.remove();
+          return color;
+        }, name);
+      const buttonText = await system('ButtonText');
+      const menu = page.getByTestId('inline');
+      const section = triggers(menu).filter({ hasText: 'Products' });
+      await expect(section).toHaveCSS('color', buttonText);
+      await section.click();
+      await expect(section).toHaveCSS('color', buttonText);
+      await expect(menu.locator('.cinder-mega-menu__submenu-trigger').last()).toHaveCSS(
+        'color',
+        buttonText,
+      );
+
+      const group = page.getByTestId('group').locator('summary');
+      await expect(group).toHaveCSS('color', buttonText);
+      await group.evaluate((element) => element.setAttribute('aria-disabled', 'true'));
+      await expect(group).toHaveCSS('color', await system('GrayText'));
+    });
+
     test('opening a section moves no trigger, and the triggers wrap on a phone', async ({
       page,
     }) => {
