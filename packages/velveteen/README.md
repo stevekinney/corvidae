@@ -57,8 +57,9 @@ const application = await createApplication({
 
 ## Upgrading
 
-An application now answers at one public origin and checks every write. Coming from an earlier release:
+An application now answers at one public origin, checks every write and renders unmatched addresses inside the root layout. Coming from an earlier release:
 
+- **Unmatched addresses**: [the root layout and its loads](#unmatched-addresses) now render and run for an address no route matches. A root load that reads `route.id` or a route parameter must allow for none, and one that redirects or calls `error()` applies there too.
 - **Public origin**: `createApplication` requires `publicOrigin`, exactly an HTTPS origin or an HTTP loopback origin. Use one application for each address.
 - **Other hosts**: a request for another host, or with no `Host`, is redirected (a page `GET`) or answered 421. A proxy must forward the `Host` the browser sent, and health checks must use the public host name.
 - **Writes**: [the write rule](#writes) replaces the form and remote function rules and covers WebSocket upgrades. Two requests are newly refused: one from a client that sends a cookie but no `Origin`, such as a command-line client that keeps cookies, and one with `Sec-Fetch-Site: none`, which a browser sends for a request no page made, such as some from extensions. Send a matching `Origin` from the first; drop the cookie or make the request from a page for the second. Writes from another site are refused even with a bearer token.
@@ -232,7 +233,16 @@ The build also writes a `_headers` rule at the root of the public files so that 
 
 An unexpected server failure answers 500 with a message that carries no detail. Pass `handleError` in `hooks` to record it and choose the public error. Without that hook, Velveteen writes the failure to `console.error`. Errors raised with `error()` and `redirect()` are deliberate and are not logged.
 
-A document that renders `+error.svelte` links that component's stylesheets and those of the layouts around it, not the failed page's. An address no route matches links the root error component's. Client navigation does the same, whether the load or the render failed on the server or in the browser. Hot updates keep owning their styles.
+A document that renders `+error.svelte` links that component's stylesheets and those of the layouts around it, not the failed page's. An address no route matches links the root layout's and root error component's. Client navigation does the same, whether the load or the render failed on the server or in the browser. Hot updates keep owning their styles.
+
+## Unmatched addresses
+
+An address no route matches is answered 404 with the root `+error.svelte` inside the root `+layout.svelte`, or the default `404: Not Found` text inside it when there is no root error component. Only the routes directory's own layout applies, not one in a `(group)` or any deeper directory. Its `+layout.server.ts` and `+layout.ts` loads run first, as they do for a page, and its `ssr` and `csr` options apply.
+
+- In those loads `event.route.id` is `null` and `params` is empty, although the generated `$types` declare a route id. Don't assume a route matched.
+- When a load throws, or the layout or error component fails to render, the response is the bare fallback with that failure's status. A `redirect()` redirects.
+- The response stays `private, no-store`: a `cache-control` those loads set is ignored. Their other headers and cookies are sent.
+- The loads run for a GET or HEAD that asks for a page, and for client navigation. A request that accepts neither HTML nor anything (`*/*`) is answered 406 as before. A request under `_assets/`, a browser's request for a subresource such as a script, and any other method get the bare error page, and no load runs.
 
 ## Cloudflare Workers
 

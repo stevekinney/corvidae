@@ -94,7 +94,7 @@ beforeAll(() => {
 afterAll(() => logged.mockRestore());
 
 describe("server application", () => {
-  test("renders the root +error.svelte for a URL no route matches", async () => {
+  test("renders the root +error.svelte inside the root layout for a URL no route matches", async () => {
     const routing = generation().manifest.routing;
     const withRootError = {
       ...routing,
@@ -149,13 +149,17 @@ describe("server application", () => {
           role,
           component,
         })),
-      ).toEqual([{ node: 0, role: "error", component: { name: "RootError" } }]);
+      ).toEqual([
+        // The server wraps a layout to name it when it throws.
+        { node: 0, role: "layout", component: expect.any(Function) },
+        { node: 0, role: "error", component: { name: "RootError" } },
+      ]);
     } finally {
       await app.dispose();
     }
   });
 
-  test("keeps the bare 404 fallback for a URL no route matches when there is no root +error.svelte", async () => {
+  test("renders the default 404 inside the root layout when there is no root +error.svelte", async () => {
     const rendered: unknown[] = [];
     const app = await createApplication({
       publicOrigin: "https://example.test",
@@ -180,7 +184,10 @@ describe("server application", () => {
       };
       expect(
         props.state.page.branch.map(({ node, role }) => ({ node, role })),
-      ).toEqual([{ node: null, role: "error" }]);
+      ).toEqual([
+        { node: 0, role: "layout" },
+        { node: null, role: "error" },
+      ]);
     } finally {
       await app.dispose();
     }
