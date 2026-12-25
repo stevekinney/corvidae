@@ -101,7 +101,11 @@ const worker = z.strictObject({
   responsibleActorId: z.string(),
 });
 
-/** The enrollment operations over `host`. */
+/**
+ * The enrollment operations over `host`.
+ *
+ * @internal Exported so a test asks them as a principal no real host would route to them.
+ */
 export function workerEnrollmentOperations(host: () => WorkerEnrollmentOperationsHost) {
   const answering = async <Value>(work: () => Promise<Value>): Promise<Value> => {
     try {
