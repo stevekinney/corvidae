@@ -9,7 +9,7 @@ import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test } from '@playwright/test';
 
 test('navigation items look the same when the row stylesheet loads last', async ({ page }) => {
-  await page.goto(fixtureRoute('navigation-bar'), { waitUntil: 'load' });
+  await page.goto(fixtureRoute('navigation'), { waitUntil: 'load' });
   const items = page.locator('.cinder-navigation-item');
   await expect(items.first()).toHaveAttribute('data-cinder-row-divider', '');
   // A bar sets its tabs' padding itself, so measure an item outside one as well.

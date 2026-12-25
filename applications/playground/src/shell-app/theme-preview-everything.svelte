@@ -6,7 +6,7 @@
    */
   export const EVERYTHING_EXAMPLES = {
     // The page header is composed below: each page-header example shows several headers.
-    header: ['navigation-bar/basic'],
+    header: ['navigation/basic'],
     overview: ['banner/basic', 'statistic-group/cards-variant', 'tabs/with-count'],
     activity: ['line-chart/multi-series', 'data-table/roster'],
     // The details list and the meter are composed below: the examples show a run's identifiers

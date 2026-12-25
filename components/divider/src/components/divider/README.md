@@ -2,7 +2,7 @@
 
 A 1px visual rule for separating content regions. Horizontal by default; pass `orientation="vertical"` for toolbar group separators inside a flex container.
 
-The canonical use case is **vertical dividers between toolbar groups**—for example, between action clusters in a `NavigationBar`. Because toolbars use horizontal flex layout, a vertical divider stretches to the row height automatically via `align-self: stretch`.
+The canonical use case is **vertical dividers between toolbar groups**—for example, between action clusters in a `Navigation`. Because toolbars use horizontal flex layout, a vertical divider stretches to the row height automatically via `align-self: stretch`.
 
 ## Usage
 

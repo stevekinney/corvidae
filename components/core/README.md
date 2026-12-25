@@ -166,7 +166,7 @@ Most defects in a generated page come from how the components are arranged, not 
 
 A third applies to lists: trailing row actions sit in a fixed column, so a badge never changes where an action button lands. Put the badge with the metadata in the content column of the [`StackedListItem`](../data-list/src/components/stacked-list-item/README.md).
 
-A surface of your own docked to the bottom of the page, such as a composer, takes the `dockedToBottom()` attachment, so a [`ToastRegion`](../toast-region/src/components/toast-region/README.md#where-the-region-sits) sits above it as it sits above a `DockedActionBar` or a bottom `NavigationBar`.
+A surface of your own docked to the bottom of the page, such as a composer, takes the `dockedToBottom()` attachment, so a [`ToastRegion`](../toast-region/src/components/toast-region/README.md#where-the-region-sits) sits above it as it sits above a `DockedActionBar` or a bottom `Navigation`.
 
 ## A2UI catalog (experimental)
 
@@ -215,7 +215,7 @@ Cinder exports a curated product icon vocabulary from `@lostgradient/cinder`, dr
 | States | clock `Clock`, check `Check`, warning `TriangleAlert`, offline `WifiOff` |
 | Actions | share `Share`, directions `Navigation`, more `MoreHorizontal`, add `Plus`, filter `Funnel` |
 
-`CalendarIcon` and `MapIcon` carry the suffix so they never shadow the `Calendar` component or the global `Map`.
+`CalendarIcon` and `MapIcon` carry the suffix so they never shadow the `Calendar` component or the global `Map`. The directions icon, `Navigation`, shares its name with a component, so it comes only from `@lostgradient/cinder/icons`.
 
 Size an icon with `cinder-icon-sm`, `cinder-icon-md` or `cinder-icon-lg` (16, 20 and 24px). Each class also sets the stroke for its size (2, 1.75 and 1.5), so the glyph keeps the visual weight of the text beside it. An icon is decorative by default and is hidden from assistive technology; give it an `aria-label` only when it stands alone without text.
 

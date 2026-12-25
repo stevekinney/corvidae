@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * COR-2327: a bottom NavigationBar (a phone's tab bar) publishes its height as a docked action bar
+ * COR-2327: a bottom Navigation (a phone's tab bar) publishes its height as a docked action bar
  * does, so a toast that stays until it is dismissed sits above the tabs, not over them. Measured on
  * the `toast-region` assertion fixture with `?bottom-tab-bar=1`, which adds the bar without
  * touching the default fixture's baselines. With `?docked-stack=1` a docked action bar sits on the
@@ -18,7 +18,7 @@ for (const width of [320, 375]) {
   }) => {
     await resizeAndSettle(page, { width, height: 812 });
     await page.goto(`${fixtureRoute('toast-region')}&bottom-tab-bar=1`, { waitUntil: 'load' });
-    const bar = page.locator('[data-testid="bottom-tab-bar"] nav.cinder-navigation-bar');
+    const bar = page.locator('[data-testid="bottom-tab-bar"] nav.cinder-navigation');
     const home = page.locator('[data-testid="bottom-tab-bar"] a[href="#home"]');
     const more = page.locator('[data-testid="bottom-tab-bar"] a[href="#more"]');
     await bar.waitFor({ state: 'visible' });
@@ -40,7 +40,7 @@ for (const width of [320, 375]) {
         return { top, bottom, left, right };
       };
       return {
-        bar: box('[data-testid="bottom-tab-bar"] nav.cinder-navigation-bar'),
+        bar: box('[data-testid="bottom-tab-bar"] nav.cinder-navigation'),
         toast: box('.cinder-toast'),
         home: box('[data-testid="bottom-tab-bar"] a[href="#home"]'),
         more: box('[data-testid="bottom-tab-bar"] a[href="#more"]'),
@@ -61,7 +61,7 @@ test('at 375px a toast sits above a docked action bar stacked on the bottom navi
 }) => {
   await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto(`${fixtureRoute('toast-region')}&docked-stack=1`, { waitUntil: 'load' });
-  const navigation = page.locator('[data-testid="bottom-tab-bar"] nav.cinder-navigation-bar');
+  const navigation = page.locator('[data-testid="bottom-tab-bar"] nav.cinder-navigation');
   await navigation.waitFor({ state: 'visible' });
   await page.locator('[data-testid="bottom-tab-bar"] .cinder-docked-action-bar').waitFor();
 
@@ -80,7 +80,7 @@ test('at 375px a toast sits above a docked action bar stacked on the bottom navi
       return { top, bottom, left, right };
     };
     return {
-      navigation: box('[data-testid="bottom-tab-bar"] nav.cinder-navigation-bar'),
+      navigation: box('[data-testid="bottom-tab-bar"] nav.cinder-navigation'),
       docked: box('[data-testid="bottom-tab-bar"] .cinder-docked-action-bar'),
       toast: box('.cinder-toast'),
     };

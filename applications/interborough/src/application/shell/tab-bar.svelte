@@ -4,10 +4,10 @@
    * four places a thumb goes most (Home, Chat, Reviews and Runs, `TAB_BAR_VIEWS`) and a More tab
    * that opens the navigation drawer, which has every destination. Each tab is an icon over its
    * label; the current tab is an accent-coloured icon and label with no fill, which is Cinder's
-   * bottom `NavigationBar`. It draws nothing at any other width, and nothing without the shell,
+   * bottom `Navigation`. It draws nothing at any other width, and nothing without the shell,
    * which owns the state that says which form the navigation takes (`./shell-navigation.svelte.ts`).
    */
-  import { NavigationBar, NavigationItem } from '@lostgradient/cinder';
+  import { Navigation, NavigationItem } from '@lostgradient/cinder';
   import { Ellipsis } from '@lucide/svelte';
 
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
@@ -41,7 +41,7 @@
 </script>
 
 {#if shell?.showPhoneTabs}
-  <NavigationBar placement="bottom" label={NAVIGATION_COPY.tabBar} class="weft-shell-tab-bar">
+  <Navigation placement="bottom" label={NAVIGATION_COPY.tabBar} class="weft-shell-tab-bar">
     {#snippet items({ variant })}
       {#each tabs as destination (destination.path)}
         {@const Icon = destination.icon}
@@ -66,5 +66,5 @@
         {NAVIGATION_COPY.moreTab}
       </NavigationItem>
     {/snippet}
-  </NavigationBar>
+  </Navigation>
 {/if}
