@@ -122,8 +122,6 @@ export type PlaygroundModel = {
    * by the generic prop playground.
    */
   requiresExamplePlayground: boolean;
-  /** Why the generic playground defers to an authored example. */
-  examplePlaygroundReason: 'behavior' | 'structured-children' | undefined;
 };
 
 /**
@@ -139,7 +137,7 @@ export type PlaygroundModel = {
  * example that demonstrates the real interaction, which is what the stage shows
  * instead of an empty box.
  */
-const BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
+const EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'autocomplete',
   'spectrogram',
   // These closed-by-default overlays need state, anchors, or callbacks that a
@@ -166,10 +164,7 @@ const BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'selection-popover',
   'table-of-contents',
   'tool-call-panel',
-]);
-
-/** Containers whose valid preview needs component-specific child composition. */
-const STRUCTURED_CHILDREN_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
+  // Containers whose valid preview needs component-specific child composition.
   'button-group',
   'checkbox-group',
   'form-field',
@@ -181,14 +176,6 @@ const STRUCTURED_CHILDREN_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'side-navigation',
   'sidebar',
 ]);
-
-function examplePlaygroundReasonFor(kebabName: string): PlaygroundModel['examplePlaygroundReason'] {
-  if (BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS.has(kebabName)) return 'behavior';
-  if (STRUCTURED_CHILDREN_EXAMPLE_PLAYGROUND_COMPONENTS.has(kebabName)) {
-    return 'structured-children';
-  }
-  return undefined;
-}
 
 /**
  * The value written for a prop in `component-page-preview-content.ts`. `id` is the one required prop
@@ -296,16 +283,13 @@ export function buildPlaygroundModel(manifest: ComponentManifest): PlaygroundMod
     }
   }
 
-  const examplePlaygroundReason = examplePlaygroundReasonFor(manifest.kebabName);
-
   return {
     controls,
     seeds,
     skipped,
     unsatisfiedRequired,
     hasUnsatisfiedRequired: unsatisfiedRequired.length > 0,
-    requiresExamplePlayground: examplePlaygroundReason !== undefined,
-    examplePlaygroundReason,
+    requiresExamplePlayground: EXAMPLE_PLAYGROUND_COMPONENTS.has(manifest.kebabName),
   };
 }
 

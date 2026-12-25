@@ -171,14 +171,36 @@ test.describe('component pages at phone width', () => {
   }
 });
 
-test('a Props note scrolls with the page while a long editor keeps its own scroll region', async ({
+test('a page with no props to edit gives its preview the whole row, sized to the component', async ({
   page,
 }) => {
+  await resizeAndSettle(page, { width: 1440, height: 900 });
+  await openDocumentation(page, '/page/button-group');
+  await expect(page.getByRole('region', { name: 'Preview' }).getByRole('button')).not.toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('complementary', { name: 'Props' })).toHaveCount(0);
+
+  const { row, stage, canvas } = await page.evaluate(() => {
+    const size = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (element === null) throw new Error(`${selector} is missing.`);
+      const { width, height } = element.getBoundingClientRect();
+      return { width, height };
+    };
+    return {
+      row: size('.dx-playground'),
+      stage: size('.dx-playground__stage'),
+      canvas: size('.dx-stage__canvas'),
+    };
+  });
+  expect(stage.width).toBeCloseTo(row.width, 0);
+  expect(canvas.height).toBeLessThan(160);
+});
+
+test('a long Props editor keeps its own scroll region', async ({ page }) => {
   await resizeAndSettle(page, { width: 1440, height: 600 });
   const props = page.getByRole('complementary', { name: 'Props' });
-  await openDocumentation(page, '/page/action-row');
-  await expect(props).toContainText('Shown through an example');
-  await expect(props).toHaveCSS('overflow-y', 'visible');
 
   await openDocumentation(page, '/page/button');
   await expect(props.getByRole('switch').first()).toBeVisible();

@@ -655,7 +655,6 @@
           unsatisfiedRequired: [],
           hasUnsatisfiedRequired: false,
           requiresExamplePlayground: false,
-          examplePlaygroundReason: undefined,
         }
       : buildPlaygroundModel(documentation.propsManifest),
   );
@@ -729,37 +728,29 @@
   });
 
   /**
-   * The reader-facing explanation for a missing generated preview, or `null`
-   * when there is nothing to explain. Three distinct states the old single line
-   * collapsed into one (usually untrue) sentence:
-   *
-   *  - `example-only`  — the component is documented through its examples.
-   *  - `unsatisfied`   — a required prop has no written value, so the generated
-   *                      snippet is withheld. Names the props, because "we
-   *                      couldn't" is only useful if the reader can see what.
-   *  - `no-props`      — the honest original: there really is nothing to adjust.
+   * The required props nobody wrote a value for, when no example can stand in for the preview.
+   * A page that shows an example, or links a part to its whole, needs no second explanation.
    */
-  type PlaygroundNote =
-    | { kind: 'example-only'; reason: 'behavior' | 'structured-children' }
-    | { kind: 'unsatisfied'; props: string[]; hasFallback: boolean }
-    | { kind: 'no-props' };
-
-  const playgroundNote = $derived.by<PlaygroundNote | null>(() => {
-    if (playgroundModel.requiresExamplePlayground) {
-      return {
-        kind: 'example-only',
-        reason: playgroundModel.examplePlaygroundReason ?? 'behavior',
-      };
+  const unsatisfiedWithoutExample = $derived(
+    playgroundModel.requiresExamplePlayground ||
+      overviewExample !== undefined ||
+      composesInto !== undefined
+      ? []
+      : playgroundModel.unsatisfiedRequired,
+  );
+  /** Without anything in it the Props panel is left out, and the preview takes its room. */
+  const hasPropsPanel = $derived(
+    hasGeneratedControls ||
+      (canGenerateFromProps && playgroundModel.seeds.length > 0) ||
+      unsatisfiedWithoutExample.length > 0,
+  );
+  /** What the caption under a live preview adds: how to change it, or why that is not possible. */
+  const livePreviewHint = $derived.by(() => {
+    if (hasGeneratedControls) return 'Change a value in the Props panel to update it.';
+    if (playgroundModel.skipped.length > 0) {
+      return `Not adjustable here: ${playgroundModel.skipped.join(', ')}.`;
     }
-    if (playgroundModel.unsatisfiedRequired.length > 0) {
-      return {
-        kind: 'unsatisfied',
-        props: playgroundModel.unsatisfiedRequired,
-        hasFallback: overviewExample !== undefined,
-      };
-    }
-    if (playgroundModel.controls.length === 0) return { kind: 'no-props' };
-    return null;
+    return playgroundModel.seeds.length > 0 ? '' : 'This component has no adjustable props.';
   });
 
   // The bare component constructor for the Playground section's LIVE preview
@@ -1215,9 +1206,7 @@
                     </div>
                     <p class="dx-stage__note">
                       <span class="dx-stage__label">Live preview</span>
-                      {hasGeneratedControls
-                        ? 'Change a value in the Props panel to update it.'
-                        : ''}
+                      {livePreviewHint}
                     </p>
                   </div>
                 {:else if overviewExample !== undefined && !snapshotMode}
@@ -1308,9 +1297,7 @@
                     ></div>
                     <p class="dx-stage__note">
                       <span class="dx-stage__label">Live preview</span>
-                      {hasGeneratedControls
-                        ? 'Change a value in the Props panel to update it.'
-                        : ''}
+                      {livePreviewHint}
                     </p>
                   </div>
                 {/if}
@@ -1329,7 +1316,7 @@
                 </div>
               {/if}
             </div>
-            {#if componentName !== 'chat'}
+            {#if componentName !== 'chat' && hasPropsPanel}
               <aside
                 class={[
                   'dx-playground__panel',
@@ -1340,28 +1327,14 @@
                 {#if hasGeneratedControls}
                   <div class="dx-play__controls-head">Props</div>
                 {/if}
-                {#if playgroundNote !== null}
+                {#if unsatisfiedWithoutExample.length > 0}
                   <p class="dx-play__note">
-                    {#if playgroundNote.kind === 'example-only'}
-                      {#if playgroundNote.reason === 'structured-children'}
-                        Shown through an example, because its children are components of their own.
-                      {:else}
-                        Shown through an example, because it needs data, callbacks or something to
-                        open from.
-                      {/if}
-                    {:else if playgroundNote.kind === 'unsatisfied'}
-                      {playgroundNote.hasFallback
-                        ? 'Shown through an example, because'
-                        : 'No preview:'}
-                      <code>{playgroundNote.props.join(', ')}</code>
-                      {playgroundNote.props.length === 1 ? 'needs' : 'need'} data the props panel can’t
-                      edit.
-                    {:else}
-                      This component has no adjustable props. See the examples for usage.
-                    {/if}
+                    No preview: <code>{unsatisfiedWithoutExample.join(', ')}</code>
+                    {unsatisfiedWithoutExample.length === 1 ? 'needs' : 'need'} data the props panel can’t
+                    edit.
                   </p>
                 {/if}
-                {#if canGenerateFromProps && playgroundModel.skipped.length > 0}
+                {#if hasGeneratedControls && playgroundModel.skipped.length > 0}
                   <p class="dx-play__skipped">
                     Not adjustable here: {playgroundModel.skipped.join(', ')}.
                   </p>
@@ -2663,7 +2636,7 @@
   }
   .dx-playground__stage .dx-stage__canvas {
     flex: 1;
-    min-height: 18rem;
+    min-height: 8rem;
   }
   /* The code is the card's last row, so the card's border is the only one it has. */
   .dx-playground__snippet {

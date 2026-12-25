@@ -652,8 +652,10 @@ describe('component-page single-scroll layout', () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
 
-    const note = document.querySelector('.dx-play__note');
-    expect(note?.textContent).toContain('no adjustable props');
+    const caption = document.querySelector('.dx-stage__note');
+    expect(caption?.textContent).toContain('no adjustable props');
+    // A panel holding one sentence would take a third of the page from the preview.
+    expect(document.querySelector('.dx-playground__panel')).toBeNull();
     expect(screen.getByRole('radiogroup', { name: 'Stage width' })).toBeTruthy();
 
     unmount();
@@ -701,40 +703,12 @@ describe('component-page single-scroll layout', () => {
     expect(play).not.toBeNull();
     // No generated snippet — the component is documented through its examples…
     expect(play?.querySelector('pre[data-language="svelte"]')).toBeNull();
-    // …and it says so, rather than claiming there is nothing to adjust.
-    const noteText = play?.querySelector('.dx-play__note')?.textContent ?? '';
-    expect(noteText).toContain('Shown through an example');
-    expect(noteText).not.toContain('no adjustable props');
+    expect(play?.textContent).not.toContain('no adjustable props');
     // Their controls would only mutate hidden local state: the featured example
-    // remains authoritative, so the panel does not present inert inputs.
-    expect(play?.querySelector('.dx-play__controls')).toBeNull();
+    // remains authoritative, so there is no panel, rather than one that explains itself.
+    expect(play?.querySelector('.dx-playground__panel')).toBeNull();
     // This fixture has neither a mountable preview nor any example to resize.
     expect(screen.queryByRole('radiogroup', { name: 'Stage width' })).toBeNull();
-
-    unmount();
-    await tick();
-  });
-
-  test('explains structured composition when an authored example is required', async () => {
-    const exampleOnly = baseFixture();
-    exampleOnly.component.id = 'button-group';
-    exampleOnly.component.name = 'Button group';
-    exampleOnly.component.exportName = 'ButtonGroup';
-    exampleOnly.propsManifest = {
-      name: 'ButtonGroup',
-      kebabName: 'button-group',
-      file: 'button-group.svelte',
-      importPath: '@lostgradient/cinder',
-      props: [],
-    };
-    installDocumentationDataIsland(exampleOnly);
-
-    const { unmount } = render(ComponentPage);
-    await findHeroHeading('Button group');
-
-    const noteText = document.querySelector('.dx-play__note')?.textContent ?? '';
-    expect(noteText).toContain('its children are components of their own');
-    expect(noteText).not.toContain('data, callbacks');
 
     unmount();
     await tick();

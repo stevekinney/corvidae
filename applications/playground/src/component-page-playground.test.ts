@@ -412,23 +412,23 @@ describe('buildPlaygroundModel', () => {
   });
 
   test.each([
-    ['Autocomplete', 'autocomplete', '@lostgradient/cinder', 'behavior'],
-    ['Spectrogram', 'spectrogram', '@lostgradient/cinder', 'behavior'],
-    ['Backdrop', 'backdrop', '@lostgradient/cinder', 'behavior'],
-    ['Alert dialog', 'alert-dialog', '@lostgradient/cinder', 'behavior'],
-    ['Confirm dialog', 'confirm-dialog', '@lostgradient/cinder', 'behavior'],
-    ['Command menu', 'command-menu', '@lostgradient/cinder', 'behavior'],
-    ['Button group', 'button-group', '@lostgradient/cinder', 'structured-children'],
-    ['Checkbox group', 'checkbox-group', '@lostgradient/cinder', 'structured-children'],
-    ['Form field', 'form-field', '@lostgradient/cinder', 'structured-children'],
-    ['Form section', 'form-section', '@lostgradient/cinder', 'structured-children'],
-    ['Scroll area', 'scroll-area', '@lostgradient/cinder', 'structured-children'],
-    ['Segmented control', 'segmented-control', '@lostgradient/cinder', 'structured-children'],
-    ['Side navigation', 'side-navigation', '@lostgradient/cinder', 'structured-children'],
-    ['Sidebar', 'sidebar', '@lostgradient/cinder', 'structured-children'],
+    ['Autocomplete', 'autocomplete', '@lostgradient/cinder'],
+    ['Spectrogram', 'spectrogram', '@lostgradient/cinder'],
+    ['Backdrop', 'backdrop', '@lostgradient/cinder'],
+    ['Alert dialog', 'alert-dialog', '@lostgradient/cinder'],
+    ['Confirm dialog', 'confirm-dialog', '@lostgradient/cinder'],
+    ['Command menu', 'command-menu', '@lostgradient/cinder'],
+    ['Button group', 'button-group', '@lostgradient/cinder'],
+    ['Checkbox group', 'checkbox-group', '@lostgradient/cinder'],
+    ['Form field', 'form-field', '@lostgradient/cinder'],
+    ['Form section', 'form-section', '@lostgradient/cinder'],
+    ['Scroll area', 'scroll-area', '@lostgradient/cinder'],
+    ['Segmented control', 'segmented-control', '@lostgradient/cinder'],
+    ['Side navigation', 'side-navigation', '@lostgradient/cinder'],
+    ['Sidebar', 'sidebar', '@lostgradient/cinder'],
   ] as const)(
     'marks %s as example-only when authored examples are required',
-    (name, kebabName, importPath, examplePlaygroundReason) => {
+    (name, kebabName, importPath) => {
       const model = buildPlaygroundModel({
         name,
         kebabName,
@@ -446,7 +446,6 @@ describe('buildPlaygroundModel', () => {
       });
       expect(model.controls.map((control) => control.name)).toEqual(['value']);
       expect(model.requiresExamplePlayground).toBe(true);
-      expect(model.examplePlaygroundReason).toBe(examplePlaygroundReason);
     },
   );
 
