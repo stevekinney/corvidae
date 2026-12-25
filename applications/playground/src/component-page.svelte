@@ -2670,6 +2670,7 @@
     border-block-start: 1px solid var(--cinder-border);
   }
   .dx-playground__snippet :global(.cinder-code-block) {
+    --cinder-code-block-edge: transparent;
     border: 0;
     border-radius: 0;
   }

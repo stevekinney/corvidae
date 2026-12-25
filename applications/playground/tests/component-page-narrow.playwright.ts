@@ -183,6 +183,15 @@ test('the preview controls keep to one row on a 390px phone, at any chosen width
   }
 });
 
+test('the code under a preview draws no edge inside the card’s own border', async ({ page }) => {
+  await page.goto('/page/button');
+  await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+  const edge = await page
+    .locator('.dx-playground__snippet .cinder-code-block')
+    .evaluate((block) => getComputedStyle(block, '::after').boxShadow);
+  expect(edge).toMatch(/^(none|rgba\(0, 0, 0, 0\).*)$/);
+});
+
 test('wide documentation keeps paragraphs readable and code samples use the available width', async ({
   page,
 }) => {
