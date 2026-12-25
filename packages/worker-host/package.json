@@ -4,7 +4,8 @@
   "description": "The host side of one personal Worker installation: enroll with one control plane, keep the binding across restarts and fence replaced sessions. Storage, secrets, the controller and the clock are injected.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./weft": "./src/weft-worker.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",
@@ -20,9 +21,18 @@
     "@lostgradient/storage": "workspace:*",
     "zod": "catalog:"
   },
+  "peerDependencies": {
+    "@lostgradient/weft": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@lostgradient/weft": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
+    "@lostgradient/weft": "workspace:*",
     "@types/bun": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:"
