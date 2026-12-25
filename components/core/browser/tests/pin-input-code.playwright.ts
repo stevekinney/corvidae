@@ -47,10 +47,13 @@ async function hydrateServedPage(page: Page): Promise<void> {
     }),
   );
   const served = await input(page).elementHandle();
+  await expect(input(page)).toHaveAttribute('data-cinder-unhydrated', '');
   await page.addScriptTag({ url: SCRIPT, type: 'module' });
   await page.evaluate(() => {
     (window as unknown as { hydrateFixture: (props: unknown) => void }).hydrateFixture({});
   });
+  // The field drops this once it has mounted, so hydration that did nothing fails here.
+  await expect(input(page)).not.toHaveAttribute('data-cinder-unhydrated');
   // A mismatch makes Svelte throw the server's nodes away and mount new ones.
   expect(await served.evaluate((element) => element.isConnected)).toBe(true);
 }
