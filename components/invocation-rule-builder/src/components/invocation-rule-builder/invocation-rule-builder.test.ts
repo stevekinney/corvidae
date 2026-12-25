@@ -774,9 +774,45 @@ describe('InvocationRuleBuilder', () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'retries', value: '3' })] });
       const { container } = renderConditionsOnlyBuilder([rule]);
       const { value: valueInput } = await openCondition(container);
-      expect(valueInput.tagName).toBe('INPUT');
-      expect(valueInput.type).toBe('number');
+      expect(valueInput.getAttribute('role')).toBe('spinbutton');
       expect(valueInput.value).toBe('3');
+    });
+
+    test('a number reaches the page as typed, without rounding, and leaving reports nothing more', async () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'retries', value: '3' })] });
+      const { container, onValueChange, rules } = renderKept([rule], {
+        fieldOptions: typedFieldOptions,
+        mode: 'conditions',
+      });
+      const { value: valueInput } = await openCondition(container);
+      await fireEvent.focus(valueInput);
+      await fireEvent.input(valueInput, { target: { value: '0.12345' } });
+      await fireEvent.blur(valueInput);
+      expect(rules()[0]?.conditions[0]?.value).toBe('0.12345');
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(sentence(container)).toContain('0.12345');
+    });
+
+    test('a value that is not a number shows an empty field and is not changed by a visit', async () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'retries', value: '0x10' })] });
+      const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
+      const { value: valueInput } = await openCondition(container);
+      expect(valueInput.value).toBe('');
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    test('Enter in a number keeps the number and closes the editor', async () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'retries', value: '' })] });
+      const { container, rules } = renderKept([rule], {
+        fieldOptions: typedFieldOptions,
+        mode: 'conditions',
+      });
+      const { value: valueInput } = await openCondition(container);
+      valueInput.focus();
+      await fireEvent.input(valueInput, { target: { value: '7' } });
+      await fireEvent.keyDown(valueInput, { key: 'Enter' });
+      await waitFor(() => expect(editorIsOpen(container)).toBe(false));
+      expect(rules()[0]?.conditions[0]?.value).toBe('7');
     });
 
     test('a yes-or-no field offers Yes and No, and no test to choose', async () => {
@@ -1312,18 +1348,22 @@ describe('InvocationRuleBuilder', () => {
         },
       );
 
-      test('live typing "1." into the number value input is not blanked by emitChange', async () => {
+      test('typing on from "1" to "1.5" never blanks the number on the way', async () => {
         const rule = makeRule({
           conditions: [makeCondition({ id: 'c1', field: 'retries', operator: 'is', value: '1' })],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
         const { value: valueInput } = await openCondition(container);
 
+        await fireEvent.focus(valueInput);
         await fireEvent.input(valueInput, { target: { value: '1.' } });
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(valueInput.value).toBe('1.');
 
+        await fireEvent.input(valueInput, { target: { value: '1.5' } });
         expect(onValueChange).toHaveBeenCalledTimes(1);
         const [nextRules] = onValueChange.mock.calls[0]!;
-        expect(nextRules[0].conditions[0].value).toBe('1.');
+        expect(nextRules[0].conditions[0].value).toBe('1.5');
       });
     });
   });
@@ -1616,7 +1656,7 @@ describe('InvocationRuleBuilder', () => {
       await fireEvent.click(container.querySelector('[aria-label="Remove PR Review Rule"]')!);
       expect(onValueChange).not.toHaveBeenCalled();
       const dialog = document.querySelector<HTMLElement>('[role="alertdialog"], dialog')!;
-      expect(dialog.textContent).toContain('Remove PR Review Rule?');
+      expect(dialog.textContent).toContain('Remove “PR Review Rule”?');
 
       await fireEvent.click(editorButton(dialog, 'Remove rule'));
 

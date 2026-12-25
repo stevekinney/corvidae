@@ -50,6 +50,15 @@
   function handleChange(nextRules: InvocationRule[], _change: InvocationRuleChange): void {
     rules = nextRules;
   }
+
+  let numberRules = $state<InvocationRule[]>([
+    {
+      id: 'rule-retries',
+      label: 'Many retries',
+      conditions: [{ id: 'n1', field: 'retries', operator: 'gte', value: '3' }],
+      actions: [],
+    },
+  ]);
 </script>
 
 <InvocationRuleBuilder
@@ -60,3 +69,14 @@
   {actionOptions}
   label="Pull request rules"
 />
+
+<!-- A number is edited in a NumberInput, inside the same editor. -->
+<div data-testid="number-conditions">
+  <InvocationRuleBuilder
+    rules={numberRules}
+    onValueChange={(nextRules) => (numberRules = nextRules)}
+    fieldOptions={[{ value: 'retries', label: 'Retry count', type: 'number' }]}
+    mode="conditions"
+    label="Alert conditions"
+  />
+</div>

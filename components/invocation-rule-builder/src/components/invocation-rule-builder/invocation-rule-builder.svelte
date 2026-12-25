@@ -33,6 +33,7 @@
   import DropdownMenu from '@lostgradient/dropdown/components/dropdown-menu/dropdown-menu.svelte';
   import DropdownTrigger from '@lostgradient/dropdown/components/dropdown-trigger/dropdown-trigger.svelte';
   import Input from '@lostgradient/input/components/input/input.svelte';
+  import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import Segment from '@lostgradient/segmented-control/components/segment/segment.svelte';
   import SegmentedControl from '@lostgradient/segmented-control/components/segmented-control/segmented-control.svelte';
@@ -307,6 +308,14 @@
     emitChange(nextRules, change);
     announce('Rule added.');
     renamingRuleId = ruleId;
+    void tick().then(() => revealRule(ruleId));
+  }
+
+  /** Focusing a new rule's name brings only its line into view, not the buttons under it. The last
+      button is scrolled to, not the card: a page with a fixed bar sets its scroll margin on controls. */
+  function revealRule(ruleId: string): void {
+    const adds = ruleElement(ruleId)?.querySelectorAll('[data-irb-add]');
+    adds?.item(adds.length - 1)?.scrollIntoView({ block: 'nearest' });
   }
 
   /** The rule the dialog asks about, and its name, which the closing dialog still shows. */
@@ -576,7 +585,7 @@
   let editorOpen = $state(false);
   let editorAnchor = $state.raw<HTMLElement | null>(null);
   /** A part just added and not changed yet: backing out of the editor takes it away again. */
-  let untouchedId: string | null = null;
+  let untouchedId = $state<string | null>(null);
 
   const editedRule = $derived(renderedRules.find((rule) => rule.id === editing?.ruleId));
   const editedCondition = $derived(
@@ -646,6 +655,28 @@
     ];
     void tick().then(settleFocus);
   }
+
+  /** The number a condition holds, or none when it is blank or was never a number. */
+  function numberFrom(value: string): number | null {
+    const number = Number(value);
+    return value.trim() !== '' &&
+      Number.isFinite(number) &&
+      isValueValidForFieldType(value, 'number', '')
+      ? number
+      : null;
+  }
+
+  /** Enter in the value is done with it, as Done is. The field hears the same key and keeps what was
+      typed, so it finishes before closing the editor takes its focus away. */
+  const closeOnEnter: Attachment<HTMLInputElement> = (input) => {
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      setTimeout(() => (editorOpen = false));
+    };
+    input.addEventListener('keydown', close);
+    return () => input.removeEventListener('keydown', close);
+  };
 
   /** An existing condition opens on its value, the part most often changed. On touch that would
       raise the keyboard over the sheet, so nothing is focused for it there. */
@@ -751,8 +782,11 @@
         valueIsCode(condition) && 'cinder-invocation-rule-builder__code',
       )}>{value}</span
     >
-  {:else if conditionsOnly}
-    <span class="cinder-invocation-rule-builder__test" aria-hidden="true">…</span>
+  {:else if conditionsOnly || untouchedId === condition.id}
+    <!-- A named test such as "failed" can stand without a value, so only a new one is unfinished. -->
+    <span class="cinder-invocation-rule-builder__test" data-irb-unfinished aria-hidden="true"
+      >…</span
+    >
     <span class="cinder-sr-only">no value yet</span>
   {/if}
 {/snippet}
@@ -1142,22 +1176,26 @@
                 : {}}
               onchange={(event) => updateEdited('value', event.currentTarget.value)}
             />
+          {:else if type === 'number'}
+            <NumberInput
+              id={`${baseId}-editor-value`}
+              label="Value"
+              commitWhileTyping
+              format={{ maximumFractionDigits: 20 }}
+              value={numberFrom(editedCondition.value)}
+              onValueChange={(value) => updateEdited('value', value === null ? '' : String(value))}
+              inputAttachment={closeOnEnter}
+            />
           {:else if type !== 'boolean'}
             <Input
               id={`${baseId}-editor-value`}
               label="Value"
-              type={type === 'number' ? 'number' : 'text'}
               autocomplete="off"
               autocapitalize="none"
               spellcheck={false}
               value={editedCondition.value}
               oninput={(event) => updateEdited('value', event.currentTarget.value)}
-              onkeydown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  editorOpen = false;
-                }
-              }}
+              inputAttachment={closeOnEnter}
             />
           {/if}
         {/if}
@@ -1209,7 +1247,7 @@
     onOpenChange={(open) => {
       if (!open) removingRule = null;
     }}
-    title={`Remove ${removingName}?`}
+    title={`Remove “${removingName}”?`}
     description={conditionsOnly
       ? 'Its conditions go with it.'
       : 'Its conditions and actions go with it.'}

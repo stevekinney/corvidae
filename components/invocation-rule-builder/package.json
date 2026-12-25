@@ -35,6 +35,7 @@
     "@lostgradient/dropdown": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/input": "workspace:*",
+    "@lostgradient/number-input": "workspace:*",
     "@lostgradient/popover": "workspace:*",
     "@lostgradient/segmented-control": "workspace:*",
     "@lostgradient/select": "workspace:*",

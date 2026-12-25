@@ -127,7 +127,8 @@ describe('QueryBuilder', () => {
       attributes: [{ key: 'retryCount', value: 3 }],
       knownAttributeKeys: ['retryCount'],
     });
-    expect(input(await openFirst(number.container), 'value').type).toBe('number');
+    const numberEditor = await openFirst(number.container);
+    expect(input(numberEditor, 'value').getAttribute('role')).toBe('spinbutton');
     number.unmount();
 
     const boolean = renderQueryBuilder({

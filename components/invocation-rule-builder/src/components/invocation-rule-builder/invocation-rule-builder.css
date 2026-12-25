@@ -91,11 +91,13 @@
     font-family: inherit;
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
+    text-wrap: wrap;
     overflow-wrap: anywhere;
   }
 
+  /* The size of the field below, so a name does not reflow when it is renamed. */
   .cinder-invocation-rule-builder__rule-name {
-    font-size: var(--cinder-text-base);
+    font-size: max(var(--cinder-text-base), var(--_cinder-field-text-floor));
   }
 
   /* The field is drawn around the name where it stands: its padding is taken back by its margin, so
@@ -105,6 +107,8 @@
     display: block;
     box-sizing: border-box;
     field-sizing: content;
+    /* About as wide as a long name, not the whole card. */
+    max-inline-size: 28rem;
     resize: none;
     margin-block: calc(-1 * var(--cinder-space-1) - var(--cinder-border-width));
     margin-inline-start: calc(-1 * var(--_cinder-irb-name-inset) - var(--cinder-border-width));
@@ -127,6 +131,7 @@
     flex-shrink: 0;
     align-items: center;
     gap: var(--cinder-space-2);
+    margin-inline-start: auto;
   }
 
   /* The three are one quiet set: Remove is red in its glyph, and its face answers under the pointer. */
@@ -139,6 +144,7 @@
   .cinder-invocation-rule-builder__rule-menu {
     display: none;
     flex-shrink: 0;
+    margin-inline-start: auto;
   }
 
   .cinder-invocation-rule-builder__grip {
@@ -244,6 +250,11 @@
     }
   }
 
+  /* A condition with no value yet is drawn unfinished. */
+  .cinder-invocation-rule-builder__part:has([data-irb-unfinished]) {
+    border-style: dashed;
+  }
+
   .cinder-invocation-rule-builder__part[data-irb-open] {
     border-color: var(--cinder-accent-solid);
     background: var(--cinder-accent-background);
@@ -315,6 +326,11 @@
 
     .cinder-invocation-rule-builder__item-body {
       grid-column: 2;
+    }
+
+    /* A part often takes two lines here, and they need air inside a pill. */
+    .cinder-invocation-rule-builder__part {
+      padding-block: var(--cinder-space-2);
     }
   }
 
