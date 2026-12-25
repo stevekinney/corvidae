@@ -344,7 +344,7 @@ test.describe('section tabs', () => {
 
 for (const width of [390, 1280]) {
   test(`Show code starts where the example above it does at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openDocumentation(page, '/page/button');
     const stage = page.locator('.dx-example .dx-stage').first();
     const starts = await stage.evaluate((element) => {
