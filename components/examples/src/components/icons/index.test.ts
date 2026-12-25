@@ -165,6 +165,11 @@ describe('icons/index', () => {
       expect(typeof exported[name], `${noun} (${name}) is exported from the icon set`).toBe(
         'function',
       );
+      // The root's `Navigation` is the component; its icon comes from `@lostgradient/cinder/icons`.
+      if (name === 'Navigation') {
+        expect(root[name]).not.toBe(exported[name]);
+        continue;
+      }
       expect(root[name], `${noun} (${name}) is exported from the package root`).toBe(
         exported[name],
       );

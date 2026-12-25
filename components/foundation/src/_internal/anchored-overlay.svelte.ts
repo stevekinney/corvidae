@@ -1,4 +1,4 @@
-import type { Middleware, Placement, ReferenceElement } from '@floating-ui/dom';
+import type { Middleware, Padding, Placement, ReferenceElement } from '@floating-ui/dom';
 
 export type AnchoredOverlayWidthMode = 'content' | 'match-anchor' | 'menu' | 'none';
 
@@ -9,7 +9,8 @@ export type AnchoredOverlayOptions = {
   arrow?: () => HTMLElement | null | undefined;
   placement?: () => Placement;
   offset?: () => number;
-  shiftPadding?: () => number;
+  /** The room kept between the panel and the screen's edges: every side, or each side named. */
+  shiftPadding?: () => Padding;
   shiftCrossAxis?: () => boolean;
   /**
    * Placements to try, in order, when the preferred placement does not fit. Leave unset for
@@ -82,8 +83,8 @@ export function getAnchoredOverlayWidthStyle(
  */
 export function getAnchoredOverlayCollisionOptions(
   boundary: Element | null | undefined,
-  padding: number,
-): { boundary?: Element; padding: number } {
+  padding: Padding,
+): { boundary?: Element; padding: Padding } {
   return { ...(boundary ? { boundary } : {}), padding };
 }
 

@@ -105,7 +105,7 @@ const cases = [
     act: () => fireEvent.click(document.querySelector('.cinder-tool-call-rail__summary')!),
   },
   { component: 'ToolCallPanel', ...opened, act: press(/Close/) },
-  { component: 'NavigationBar', ...closed, act: press('Menu') },
+  { component: 'Navigation', ...closed, act: press('Menu') },
   {
     component: 'RadioGroup',
     start: { text: 'a' },

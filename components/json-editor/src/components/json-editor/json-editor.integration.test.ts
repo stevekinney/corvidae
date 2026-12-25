@@ -96,7 +96,7 @@ describe('JsonEditor', () => {
       const computed = getComputedStyle(errorRegion as Element);
       // Sr-only pattern (CIN-315 review follow-up), not visibility:hidden —
       // visibility:hidden removes an element from the accessibility tree
-      // (navigation-bar.a11y.md), which would defeat the announcement fix.
+      // (navigation.a11y.md), which would defeat the announcement fix.
       expect(computed.position).toBe('absolute');
       expect(computed.visibility).not.toBe('hidden');
       expect(computed.display).not.toBe('none');

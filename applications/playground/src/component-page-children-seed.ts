@@ -70,7 +70,7 @@ export const NO_TEXT_CHILDREN: ReadonlySet<string> = new Set([
   // Hero's `children` is an extra block under the actions, so seeding the name adds a stray line.
   'hero',
   'button-group',
-  'navigation-bar',
+  'navigation',
 ]);
 
 /**
