@@ -366,6 +366,27 @@ describe('a retry that lists every exported failure', () => {
   }
 });
 
+describe('a delivery given up on and never redelivered', () => {
+  test('websocket: a workflow cancelled after a server shutdown still drains', async () => {
+    const { rig, machine } = await world({ cancellationGraceMilliseconds: 50 });
+    const host = await connected('websocket', rig, machine);
+    const activity = held();
+    host.behaviour.echo = activity.honoring;
+    const { handle, operationId } = await startEcho(rig, machine);
+    handle.result().catch(() => {});
+    await activity.entered;
+
+    tap.shutdown();
+    await waitUntil(() => activity.seen.signal!.aborted);
+    await rig.engine.cancel(handle.id);
+    await rig.until(operationId, 'terminal');
+    await host.ready();
+
+    expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
+    expect(host.calls).toHaveLength(1);
+  });
+});
+
 describe('a task redelivered while its first delivery waits', () => {
   test('long-poll: cancelling it loses no slot', async () => {
     const { rig, machine } = await world({ leaseMilliseconds: 1500 });
@@ -389,6 +410,13 @@ describe('a task redelivered while its first delivery waits', () => {
     await rig.until(operationId, 'terminal');
     gate.release();
     await host.ready();
+    // The released first delivery reports late, and the server refuses it.
+    await waitUntil(() =>
+      rig
+        .deliveries(operationId)
+        .then((found) => found.some((delivery) => delivery.outcome === 'rejected')),
+    );
+    expect(await rig.task(operationId)).toMatchObject({ disposition: 'cancelled' });
 
     const activity = held();
     host.behaviour.echo = activity.ignoring;
@@ -554,8 +582,9 @@ describe('AC9', () => {
       const { handle, operationId } = await startEcho(rig, machine);
       expect(await handle.result()).toEqual({ value: 1 });
       await waitUntil(() => tap.state.dropped === 1);
-      // A WebSocket resends on reconnect, long-polling on its own.
+      // A WebSocket resends on reconnect, long-polling on its own once it can.
       if (transport === 'websocket') tap.cut();
+      tap.state.partitioned = false;
 
       await waitUntil(() => rig.deliveries(operationId).then((found) => found.length >= 2));
       const deliveries = await rig.deliveries(operationId);
@@ -698,7 +727,8 @@ describe('a drain with a result still to send', () => {
     };
 
     test(`${transport}: a connection lost during the drain is restored and the result sent`, async () => {
-      const { rig, machine } = await world();
+      // A long reconnect grace, so the task is still this Worker's when it comes back.
+      const { rig, machine } = await world({ graceMilliseconds: 5000 });
       const host = await connected(transport, rig, machine);
       const activity = held();
       host.behaviour.echo = activity.ignoring;
@@ -730,11 +760,11 @@ describe('a drain with a result still to send', () => {
       tap.state.dropAcknowledgement = true;
       activity.release();
       await waitUntil(() => tap.state.dropped === 1);
-      if (transport === 'websocket') {
-        await quietFor(100);
-        expect(settled).toBe(false);
-        tap.cut();
-      }
+      // Nothing can resend yet, so a drain that had not waited would be over by now.
+      await quietFor(100);
+      expect(settled).toBe(false);
+      if (transport === 'websocket') tap.cut();
+      tap.state.partitioned = false;
 
       expect(await drained).toEqual({ adapter: 'drained' });
       const deliveries = await rig.deliveries(operationId);
@@ -1181,7 +1211,10 @@ describe('AC13', () => {
           }
           release();
 
-          if (event === 'cancel') await rig.until(operationId, 'terminal');
+          if (event === 'cancel') {
+            await rig.until(operationId, 'terminal');
+            expect(await rig.task(operationId)).toMatchObject({ disposition: 'cancelled' });
+          }
           // Revoked during the reads, the Activity was already invoked.
           if (event === 'revocation' && eligibility) {
             expect(await failureOf(handle)).toContain('unknown_outcome');
@@ -1224,20 +1257,25 @@ describe('AC14', () => {
       for await (const [key, value] of rig.engine.storage.scan('')) {
         records.push(key, Buffer.from(value).toString('latin1'));
       }
-      const printed = (value: unknown) =>
-        Bun.inspect(value, { depth: Number.POSITIVE_INFINITY, colors: false });
-      // A log argument is an object as often as a string, and `String` would hide its fields.
-      const seen = printed([
-        host.requests,
-        result,
-        failing,
-        message,
-        records,
-        logs,
-        host.failures,
-        await rig.task(operationId),
-      ]);
-      expect(printed(logs)).not.toContain('[object Object]');
+      // A log argument is an object or an error as often as a string, and each must show its fields.
+      console.warn({ nested: { control: new Error('log-control-sentinel') } });
+      const seen = JSON.stringify(
+        [
+          host.requests,
+          result,
+          failing,
+          message,
+          records,
+          logs,
+          host.failures,
+          await rig.task(operationId),
+        ],
+        (_key, value: unknown) =>
+          value instanceof Error
+            ? { ...value, message: value.message, stack: value.stack, cause: value.cause }
+            : value,
+      );
+      expect(seen).toContain('log-control-sentinel');
       expect(machine.state.providerCalls).toHaveLength(2);
       expect(seen).not.toContain(PROVIDER_CREDENTIAL);
       expect(seen).not.toContain(SERVER_KEY);

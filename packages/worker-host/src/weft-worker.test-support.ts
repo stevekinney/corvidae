@@ -61,7 +61,10 @@ export function createTap() {
   const state = {
     /** Every long-poll request fails while this holds. */
     partitioned: false,
-    /** The next result acknowledgement is lost after the server has applied the result. */
+    /**
+     * The next result acknowledgement is lost after the server has applied the result. Long-polling
+     * is then partitioned too, so that it cannot resend before the test has looked.
+     */
     dropAcknowledgement: false,
     dropped: 0,
     /** How many tasks have reached a client. */
@@ -111,6 +114,7 @@ export function createTap() {
     if (state.dropAcknowledgement && url.endsWith('/results')) {
       state.dropAcknowledgement = false;
       state.dropped += 1;
+      state.partitioned = true;
       throw new TypeError('the answer was lost');
     }
     if (!url.includes('/tasks?') || response.status !== 200) return response;
