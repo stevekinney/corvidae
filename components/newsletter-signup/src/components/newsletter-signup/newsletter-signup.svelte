@@ -98,6 +98,7 @@
       <Button
         type="submit"
         variant="primary"
+        touchFace
         label={submitLabel}
         loading={pending}
         loadingStatus="Subscribing…"

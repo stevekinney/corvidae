@@ -21,7 +21,8 @@
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
 - `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
 - The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
-- `NewsletterSignup` draws no required mark on its one field.
+- `NewsletterSignup` draws no required mark on its one field, and its button is as tall as the field on a touch screen.
+- `Toolbar` sets two groups further apart than the controls inside one.
 - `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.
 - `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
 
