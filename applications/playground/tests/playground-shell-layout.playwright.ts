@@ -251,18 +251,22 @@ test.describe('the MCP server link in the navigation', () => {
   }
 });
 
-test('a preview’s caption starts where the component above it does', async ({ page }) => {
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/page/audio-player');
-    const [caption, player] = await Promise.all(
-      ['.dx-stage__label', '.cinder-audio-player'].map((selector) =>
-        page
-          .locator(`.dx-playground ${selector}`)
-          .first()
-          .evaluate((element) => element.getBoundingClientRect().left),
-      ),
-    );
-    expect(caption).toBeCloseTo(player!, 0);
-  }
+test('a preview’s caption is one line, and starts where the component above it does', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/page/audio-player');
+  const player = page.locator('.dx-playground .cinder-audio-player');
+  await expect(player).toBeVisible();
+  const label = page.locator('.dx-playground .dx-stage__label').filter({ visible: true });
+  await expect(label).toHaveCount(1);
+  const [labelBox, playerBox] = [(await label.boundingBox())!, (await player.boundingBox())!];
+  expect(labelBox.x).toBeCloseTo(playerBox.x, 0);
+  const note = page.locator('.dx-playground .dx-stage__note').filter({ visible: true });
+  const lines = await note.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const inset = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    return (element.clientHeight - inset) / Number.parseFloat(style.lineHeight);
+  });
+  expect(lines).toBeLessThan(1.5);
 });

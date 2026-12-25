@@ -357,7 +357,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
       value: 'https://app.example.com/invite/abc123xyz',
     },
   },
-  'shortcut-field': { props: { label: 'Open command palette', value: ['Meta', 'K'] } },
+  'shortcut-field': { props: { label: 'Open command palette', value: ['Control', 'K'] } },
   'shortcut-hint': {
     props: { keys: ['Meta', 'Shift', 'P'] },
     children: 'Open the command palette',

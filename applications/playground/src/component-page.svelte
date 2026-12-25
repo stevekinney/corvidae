@@ -1213,7 +1213,7 @@
                     <p class="dx-stage__note">
                       <span class="dx-stage__label">Live preview</span>
                       {hasGeneratedControls
-                        ? 'Renders with the values in the Props panel. Change one to update it.'
+                        ? 'Change a value in the Props panel to update it.'
                         : ''}
                     </p>
                   </div>
@@ -1306,7 +1306,7 @@
                     <p class="dx-stage__note">
                       <span class="dx-stage__label">Live preview</span>
                       {hasGeneratedControls
-                        ? 'Renders with the values in the Props panel. Change one to update it.'
+                        ? 'Change a value in the Props panel to update it.'
                         : ''}
                     </p>
                   </div>
