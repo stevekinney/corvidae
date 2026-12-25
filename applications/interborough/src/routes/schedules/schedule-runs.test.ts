@@ -253,7 +253,7 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
         schedule: schedule(),
         row: ACTIVE,
         now: NOW,
-        runOnce: { reason: null, disabled: false, onRun: () => (started += 1) },
+        runOnce: { reason: null, waiting: false, disabled: false, onRun: () => (started += 1) },
       },
     });
 
@@ -276,6 +276,7 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
         now: NOW,
         runOnce: {
           reason: 'No model provider is connected.',
+          waiting: false,
           disabled: true,
           onRun: () => undefined,
         },
@@ -288,6 +289,28 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
     });
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.getAttribute('title')).toBe('No model provider is connected.');
+  });
+
+  test('say a run is going in place of Run once now, while Run now waits for it', async () => {
+    let started = 0;
+    const { container, findByRole } = render(ScheduleRunsHarness, {
+      props: {
+        client: client({ missed: MISSED }),
+        schedule: schedule(),
+        row: ACTIVE,
+        now: NOW,
+        runOnce: { reason: null, waiting: true, disabled: false, onRun: () => (started += 1) },
+      },
+    });
+
+    await fireEvent.click(await findByRole('button', { name: /Show each/ }));
+    const button = within(rows(container, 'band')[0] as HTMLElement).getByRole('button', {
+      name: 'A run is going',
+    });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.hasAttribute('title')).toBe(false);
+    await fireEvent.click(button);
+    expect(started).toBe(0);
   });
 
   test('offer nothing beside the misses for a schedule that offers no Run now', async () => {

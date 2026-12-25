@@ -21,6 +21,7 @@
     busy?: boolean;
     runOnce?: {
       readonly reason: string | null;
+      readonly waiting: boolean;
       readonly disabled: boolean;
       onRun: () => void;
     } | null;

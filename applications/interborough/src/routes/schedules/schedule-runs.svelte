@@ -67,11 +67,13 @@
     onUnskip: (occurrence: number) => void;
     /**
      * Starts one run now. `reason` is why that is off, said as the description of the button,
-     * which stays focusable so the reason can be found; `null` when it is on. `null` for a
+     * which stays focusable so the reason can be found; `null` when nothing blocks it.
+     * `waiting` is that it is off until the run going ends, which its label says. `null` for a
      * schedule that offers no Run now, which then lists the misses and offers nothing beside them.
      */
     runOnce: {
       readonly reason: string | null;
+      readonly waiting: boolean;
       readonly disabled: boolean;
       onRun: () => void;
     } | null;
@@ -284,17 +286,20 @@
       {#if entry.kind === 'band'}
         <div class="ib-schedule__misses" data-testid="schedule-misses">
           {#if runOnce !== null}
+            {@const held = runOnce.reason !== null || runOnce.waiting}
             <Button
               data-changes
               mutating
               class="ib-schedule__run-once"
               variant="secondary"
               size="sm"
-              disabled={runOnce.reason === null && runOnce.disabled}
-              {...runOnce.reason === null ? {} : { 'aria-disabled': 'true', title: runOnce.reason }}
+              disabled={!held && runOnce.disabled}
+              {...held ? { 'aria-disabled': 'true' } : {}}
+              title={runOnce.reason ?? undefined}
               onclick={() => {
-                if (runOnce.reason === null) runOnce.onRun();
-              }}>{copy.runOnce}</Button
+                if (!held) runOnce.onRun();
+              }}
+              >{runOnce.waiting ? SCHEDULE_COPY.detail.runNowWhileGoing.wait : copy.runOnce}</Button
             >
           {/if}
           <Timeline

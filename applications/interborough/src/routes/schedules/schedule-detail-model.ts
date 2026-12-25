@@ -42,9 +42,9 @@ export function hasNoNextRun(
 /**
  * What Run now is called. While a run is going it says what pressing it does to that run, which
  * follows how the schedule handles overlapping runs: it starts beside it, waits for it or replaces
- * it. A schedule that skips an overlapping run is still "Run now" here: the page turns the button off
- * while it waits for that run ({@link runGoingReason}). A workflow's file is started directly, whatever its trigger says of
- * overlap.
+ * it. A schedule that skips an overlapping run is still "Run now" here: the page turns the button
+ * off, with its own label, while it waits for that run ({@link waitsForRun}). A workflow's file is
+ * started directly, whatever its trigger says of overlap.
  */
 export function runNowLabel(
   overlap: ScheduleSummary['overlap'],
@@ -121,18 +121,17 @@ export function runNowOffReason(row: Pick<ScheduleRow, 'allBlockers'>): string |
 }
 
 /**
- * Why Run now is off while a run is going, or `null` when a press would start or queue one. The
- * engine skips a press only for the schedule's own current run, so another run of it that is going
- * holds nothing. The runs list says when that run ends, sooner than the schedule stops naming it.
+ * Whether Run now is off until a run ends, because the engine would skip a press. It skips one only
+ * for the schedule's own current run, so another run of it that is going holds nothing. The runs
+ * list says when that run ends, sooner than the schedule stops naming it.
  */
-export function runGoingReason(
+export function waitsForRun(
   schedule: Pick<ScheduleSummary, 'overlap' | 'currentWorkflowId'>,
   kind: ScheduleKind['kind'],
   runs: readonly Pick<WorkflowSummary, 'id' | 'status'>[],
-): string | null {
-  if (schedule.overlap !== 'skip' || kind === 'workflow-file') return null;
-  const current = runs.find((run) => run.id === schedule.currentWorkflowId);
-  return current?.status === 'running' ? SCHEDULE_COPY.detail.runNowOff.going : null;
+): boolean {
+  if (schedule.overlap !== 'skip' || kind === 'workflow-file') return false;
+  return runs.some((run) => run.id === schedule.currentWorkflowId && run.status === 'running');
 }
 
 /** The rows of the When group: Repeats, At and Time zone, as the New schedule form words them. */

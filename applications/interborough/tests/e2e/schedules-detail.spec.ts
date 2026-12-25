@@ -1217,6 +1217,20 @@ for (const width of [375, 1280]) {
     });
     await checkA11y(`schedule detail, Run now waits for a run, at ${width}px`);
 
+    // The missed runs' own button is off for the same run, and says so too.
+    await runsList(page)
+      .getByRole('button', { name: /Show each/ })
+      .click();
+    await expect(runsList(page).getByRole('button', { name: 'A run is going' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'run once now waits for the run going',
+      source: SOURCE,
+    });
+
     ended = true;
     await page.reload();
     await expect(header).toBeVisible();

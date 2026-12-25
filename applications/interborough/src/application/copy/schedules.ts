@@ -151,7 +151,7 @@ export const SCHEDULE_COPY = {
       second: 'Start a second run',
       queue: 'Queue a run',
       replace: 'Replace the current run',
-      /** Run now is off until the run ends, and this is all that says so. */
+      /** Run now and Run once now are off until the run ends, and this label is all that says so. */
       wait: 'A run is going',
     },
     runsHeading: 'Runs',
@@ -213,7 +213,6 @@ export const SCHEDULE_COPY = {
       cannotLoad: (workflow: string): string => `${workflow} can’t load.`,
       deleted: (workflow: string): string => `${workflow} was deleted.`,
       provider: 'No model provider is connected.',
-      going: 'A run is still going.',
     },
     openFile: 'Open file',
     deleteAction: 'Delete schedule',

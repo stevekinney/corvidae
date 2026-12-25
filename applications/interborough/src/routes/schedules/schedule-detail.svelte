@@ -76,11 +76,11 @@
     isFileDefined,
     jsonProblemLine,
     problemLocation,
-    runGoingReason,
     runNowLabel,
     runNowOffReason,
     scheduleInput,
     sentenceCadence,
+    waitsForRun,
   } from './schedule-detail-model.ts';
   import ScheduleBlockers from './schedule-blockers.svelte';
   import ScheduleNotice from './schedule-notice.svelte';
@@ -281,8 +281,9 @@
     {@const switchWritable = !fileDefined && (allowed.pause || allowed.resume)}
     {@const switchable = switchWritable || kind.kind === 'workflow-file'}
     {@const blockedReason = runNowOffReason(row)}
-    {@const goingReason = runGoingReason(schedule, kind.kind, runHistory.data?.items ?? [])}
-    {@const runNowReason = blockedReason ?? goingReason}
+    {@const waiting =
+      blockedReason === null && waitsForRun(schedule, kind.kind, runHistory.data?.items ?? [])}
+    {@const runNowHeld = blockedReason !== null || waiting}
     <!-- A schedule that will not start is held, whatever the Bureau last saw: its switch would claim
          it is on, so the status says what it needs, as the list's row does, and the switch is gone. -->
     {@const held = row.statusKey === 'active' && row.blockers.length > 0}
@@ -391,7 +392,6 @@
             </Button>
           {/if}
           {#if allowed.runNow}
-            {@const waiting = blockedReason === null && goingReason !== null}
             <!-- A reason it is off keeps the button in the tab order, so the reason is read where it is felt.
                  What blocks the schedule is described; a run it waits for is the button's own label, which
                  a phone shows too. -->
@@ -399,25 +399,21 @@
               data-changes
               variant="secondary"
               size="sm"
-              disabled={runNowReason === null && !writable}
+              disabled={!runNowHeld && !writable}
               title={blockedReason ?? writeGate.title}
-              {...runNowReason === null ? {} : { 'aria-disabled': 'true' }}
+              {...runNowHeld ? { 'aria-disabled': 'true' } : {}}
               {...blockedReason === null
                 ? {}
                 : { 'aria-describedby': 'ib-schedule-run-now-reason' }}
               onclick={() => {
-                if (runNowReason === null) actions.runNow.mutate(target);
+                if (!runNowHeld) actions.runNow.mutate(target);
               }}
             >
               {#if waiting}
                 {copy.runNowWhileGoing.wait}
               {:else}
                 <Play aria-hidden="true" size={14} />
-                {runNowLabel(
-                  schedule.overlap,
-                  kind.kind,
-                  runNowReason === null && goingRun !== undefined,
-                )}
+                {runNowLabel(schedule.overlap, kind.kind, !runNowHeld && goingRun !== undefined)}
               {/if}
             </Button>
             {#if blockedReason !== null}
@@ -522,7 +518,8 @@
           onUnskip={(occurrence) => actions.unskip.mutate({ target, occurrence })}
           runOnce={allowed.runNow
             ? {
-                reason: runNowReason,
+                reason: blockedReason,
+                waiting,
                 disabled: !writable,
                 onRun: () => actions.runNow.mutate(target),
               }

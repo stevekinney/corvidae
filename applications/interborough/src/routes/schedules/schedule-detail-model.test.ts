@@ -13,13 +13,13 @@ import {
   jsonProblemLine,
   lineOfParseError,
   problemLocation,
-  runGoingReason,
   runNowLabel,
   runNowOffReason,
   scheduleInput,
   sentenceCadence,
   triggerInput,
   viewerClockNote,
+  waitsForRun,
   whenRows,
 } from './schedule-detail-model.ts';
 
@@ -79,32 +79,30 @@ describe('runNowLabel', () => {
   });
 });
 
-describe('runGoingReason', () => {
+describe('waitsForRun', () => {
   const current = schedule({ currentWorkflowId: 'run-1' });
   const going = [{ id: 'run-1', status: 'running' as const }];
 
-  test('says a run is still going, for a schedule that would skip the press', () => {
-    expect(runGoingReason(current, 'agent-run', going)).toBe('A run is still going.');
-    expect(runGoingReason(current, 'code', going)).toBe('A run is still going.');
+  test('is true while the run going is one a schedule waits for, so a press would be skipped', () => {
+    expect(waitsForRun(current, 'agent-run', going)).toBe(true);
+    expect(waitsForRun(current, 'code', going)).toBe(true);
   });
 
-  test('is null for a workflow’s file and for every policy that takes the press', () => {
-    expect(runGoingReason(current, 'workflow-file', going)).toBeNull();
+  test('is false for a workflow’s file and for every policy that takes the press', () => {
+    expect(waitsForRun(current, 'workflow-file', going)).toBe(false);
     for (const overlap of ['allow', 'queue', 'cancel-running'] as const) {
-      expect(runGoingReason({ ...current, overlap }, 'code', going)).toBeNull();
+      expect(waitsForRun({ ...current, overlap }, 'code', going)).toBe(false);
     }
   });
 
-  test('is null once that run has ended, though the schedule still names it', () => {
-    expect(runGoingReason(current, 'code', [{ id: 'run-1', status: 'completed' }])).toBeNull();
-    expect(runGoingReason(current, 'code', [])).toBeNull();
+  test('is false once that run has ended, though the schedule still names it', () => {
+    expect(waitsForRun(current, 'code', [{ id: 'run-1', status: 'completed' }])).toBe(false);
+    expect(waitsForRun(current, 'code', [])).toBe(false);
   });
 
-  test('is null while only a run the schedule does not wait for is going', () => {
-    expect(runGoingReason(schedule(), 'code', going)).toBeNull();
-    expect(
-      runGoingReason(current, 'code', [{ id: 'run-2', status: 'running' as const }]),
-    ).toBeNull();
+  test('is false while only a run the schedule does not wait for is going', () => {
+    expect(waitsForRun(schedule(), 'code', going)).toBe(false);
+    expect(waitsForRun(current, 'code', [{ id: 'run-2', status: 'running' as const }])).toBe(false);
   });
 });
 
