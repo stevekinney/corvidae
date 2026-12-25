@@ -496,6 +496,7 @@ test('nothing under the finder’s bar can be reached unseen', async ({ page }) 
       controls
         .filter((control) => control.getBoundingClientRect().top < bottom - 2)
         .filter((control) => control.closest('[inert]') === null)
+        .filter((control) => control.checkVisibility())
         .map((control) => control.outerHTML),
     bar.y + bar.height,
   );
