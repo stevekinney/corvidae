@@ -13,6 +13,15 @@
 - `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
+- `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
+- The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
+- An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
+- `ShareCard` puts copy and share beside the value as icon buttons. A page's own `actions` keep their labels.
+- `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
+- `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
+- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller.
+- The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
+- `NewsletterSignup` draws no required mark on its one field.
 
 ## 0.41.0
 
@@ -40,15 +49,6 @@
 - A word too long for a `PricingCard` feature now wraps instead of being cut off, a price period keeps its own spaces, and each `PricingComparison` call to action stands further from its price. `PricingComparison` accepts `featuresLabel`.
 - `PricingCard` draws check marks instead of dots, its plan name larger, and `selected` as a sentence-case badge. It accepts `headingLevel`.
 - `PricingComparison`'s table header has a row each for name, price, description and call to action, so every plan's price and action line up whatever wraps, and a plan's price is a column header of its own. The header sticks again and group labels are start aligned. In a wide stacked card a call to action takes its own width. A link and a form button are now the same height.
-- `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
-- The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
-- An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
-- `ShareCard` puts copy and share beside the value as icon buttons. A page's own `actions` keep their labels.
-- `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
-- `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
-- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller.
-- The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
-- `NewsletterSignup` draws no required mark on its one field.
 - A wrapped `Button` label is now centred on a link as it is on a button.
 - `DatePicker` and `DateRangeField` accept `name` and `required`, so a native form submits them, including in server HTML that is never hydrated. `DateRangeField` submits `name.start` and `name.end`.
 - A form reset now empties the value of `DateRangeField` along with its text, and its text follows the value when a clamp keeps it. A reset button now empties the value of `DatePicker` too.
