@@ -57,9 +57,10 @@ const application = await createApplication({
 
 ## Upgrading
 
-An application now answers at one public origin, checks every write and renders unmatched addresses inside the root layout. Coming from an earlier release:
+An application now answers at one public origin, checks every write, renders unmatched addresses inside the root layout and runs `handle` for addresses it cannot route. Coming from an earlier release:
 
 - **Unmatched addresses**: [the root layout and its loads](#unmatched-addresses) now render and run for an address no route matches. A root load that reads `route.id` or a route parameter must allow for none, and one that redirects or calls `error()` applies there too.
+- **The `handle` hook**: [it now runs](#the-handle-hook) for an address that cannot be routed. A hook that decodes `event.url.pathname` must catch broken percent-encoding, or that 400 becomes a 500.
 - **Public origin**: `createApplication` requires `publicOrigin`, exactly an HTTPS origin or an HTTP loopback origin. Use one application for each address.
 - **Other hosts**: a request for another host, or with no `Host`, is redirected (a page `GET`) or answered 421. A proxy must forward the `Host` the browser sent, and health checks must use the public host name.
 - **Writes**: [the write rule](#writes) replaces the form and remote function rules and covers WebSocket upgrades. Two requests are newly refused: one from a client that sends a cookie but no `Origin`, such as a command-line client that keeps cookies, and one with `Sec-Fetch-Site: none`, which a browser sends for a request no page made, such as some from extensions. Send a matching `Origin` from the first; drop the cookie or make the request from a page for the second. Writes from another site are refused even with a bearer token.

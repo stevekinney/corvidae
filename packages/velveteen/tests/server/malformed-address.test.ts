@@ -14,7 +14,7 @@ import { dataMediaType } from "../../src/data/contract.ts";
 import { readDataResponse } from "../../src/data/transport.ts";
 import { createApplication } from "../../src/server/index.ts";
 import type { ApplicationOptions } from "../../src/server/types.ts";
-import { redirect } from "../../src/universal.ts";
+import { error, redirect } from "../../src/universal.ts";
 
 const probe = globalThis as typeof globalThis & { malformedLoads?: string[] };
 
@@ -291,6 +291,17 @@ describe("an address that fails before routing for another reason", () => {
       expect(reported.length).toBe(1);
     });
   }
+
+  test("passes an error() reroute throws through handle", async () => {
+    const request = await application({
+      reroute: () => error(403, "Closed"),
+    });
+    const response = await request("/");
+    expect(response.status).toBe(403);
+    expect(response.headers.get("x-hook")).toBe("yes");
+    await expectPlainFallback(response, "403: Closed");
+    expect(reported).toEqual([]);
+  });
 
   test("passes a redirect reroute throws through handle", async () => {
     const request = await application({
