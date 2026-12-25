@@ -38,6 +38,8 @@
 - `SelectableRow` accepts `selectedIndicator`. `tint` draws a selected row with its tint and no accent bar, with a `Highlight` border under forced colors. The default, `bar`, looks as before.
 - `MarkdownEditor` and `MarkdownField` no longer delete what was selected, such as a picture just dropped, when a key pressed right after a click runs before the browser has reported where the click put the caret, as it can on a busy page.
 - `Footer` and `DescriptionList` accept `divided`, `true` by default. With `divided={false}` a `Footer` draws no line across its top or above its legal row, and a `DescriptionList` draws none between or around its rows in any variant, a narrow `framed` group's edge included. Forced colors draws no line either, but keeps a border around a `framed` group, whose tint it drops. The default `DescriptionList` then reads as bold terms above muted definitions.
+- A `Tabs` bar collapsed into a select shows only the open tab's name, where it read "Tab: Access". `collapseLabel` is still the select's accessible name and is no longer drawn.
+- `ListDetail` draws no rule under its header or its way back, and rows that scroll behind the header fade out under it. A list drawn by `listBody` doesn't fade.
 
 ## 0.41.0
 
