@@ -349,11 +349,18 @@
     }),
     ...orphanFilters.map((filter) => `${filter.label}: ${appliedValues(filter).join(', ')}`),
   ]);
+  // One entry can stand for several filters, such as the conditions of one query.
+  const appliedCount = $derived(
+    facets
+      .filter((facet) => facetSummary(facet) !== '')
+      .reduce((total, facet) => total + (appliedFilterFor(facet.key)?.count ?? 1), 0) +
+      orphanFilters.reduce((total, filter) => total + (filter.count ?? 1), 0),
+  );
   // Live region summary message — always in DOM, content changes when filters change.
   const summaryMessage = $derived(
     activeSummaries.length === 0
       ? ''
-      : `${activeSummaries.length} active filter${activeSummaries.length === 1 ? '' : 's'}: ${activeSummaries.join(', ')}`,
+      : `${appliedCount} active filter${appliedCount === 1 ? '' : 's'}: ${activeSummaries.join(', ')}`,
   );
 
   // An applied choice chip is drawn after the chips still waiting for a value, so a facet's place
@@ -540,8 +547,6 @@
     );
     return [...applied.values(), ...menuFacets.filter((facet) => !applied.has(facet.key))];
   }
-
-  const appliedCount = $derived(activeSummaries.length);
 
   function toggleSection(key: string): void {
     menuSection = menuSection === key ? undefined : key;

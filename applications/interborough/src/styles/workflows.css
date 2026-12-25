@@ -105,21 +105,12 @@
 }
 
 /*
- * On a phone the status chips share the width of their rows (each row fills the line, so there is
- * no ragged edge). The filter bar below them stacks its own controls at one width.
+ * On a phone the status chips are in the Filter menu, and the filter bar stacks its own controls at
+ * one width.
  */
 @media (width < 640px) {
   .weft-workflow-filters__layout {
     gap: var(--cinder-space-3);
-  }
-
-  .weft-workflow-filters__status-row {
-    gap: var(--cinder-space-2);
-  }
-
-  .weft-workflow-filters__status-row > * {
-    flex: 1 1 auto;
-    justify-content: center;
   }
 }
 
@@ -259,6 +250,16 @@
   max-inline-size: var(--cinder-content-width);
 }
 
+/* Status and Type keep one width whatever the rows hold, so filtering the list never moves the
+ * columns after them. Status has room for its longest word, "Suspended". */
+.weft-workflows-table__status-heading {
+  min-inline-size: 8rem;
+}
+
+.weft-workflows-table__type-heading {
+  inline-size: 24%;
+}
+
 /* The table fits its container (Cinder's `fit`), so a long value never widens it, and below its
  * stack width each run stacks as flat lines, with no sideways scroll. */
 
@@ -324,7 +325,8 @@
 /* The run identifier is secondary text: monospace, shown whole, and broken only after a separator
  * (the markup puts a break opportunity after each), never cut in the middle. */
 .weft-workflows-table__id {
-  flex: 1 1 auto;
+  /* As wide as the identifier, so the copy button stands beside what it copies. */
+  flex: 0 1 auto;
   min-inline-size: 0;
   font-family: var(--cinder-font-mono);
   font-size: var(--cinder-text-xs);

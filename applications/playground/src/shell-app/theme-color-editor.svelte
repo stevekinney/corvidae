@@ -467,10 +467,10 @@
         <div>
           <dt>Your value</dt>
           <dd>
-            <code
-              style:font-family={draftCss === controller.missingValue ? 'inherit' : undefined}
+            <svelte:element
+              this={draftCss === controller.missingValue ? 'span' : 'code'}
               data-testid="draft-value"
-              data-css-value={draftCss}>{readableCss(draftCss)}</code
+              data-css-value={draftCss}>{readableCss(draftCss)}</svelte:element
             >
           </dd>
         </div>
@@ -752,14 +752,18 @@
     z-index: 1;
     margin-block-start: 12px;
     padding-block: 8px;
-    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
+    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it, and a little
+       past each end, where a slider's handle reaches outside its track. */
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+    box-shadow:
+      -10px 0 0 var(--_theme-editor-surface, var(--cinder-surface-raised)),
+      10px 0 0 var(--_theme-editor-surface, var(--cinder-surface-raised));
   }
   /* What scrolls under the pinned row fades out above it, so no line of text is sliced in half. */
   .actions--pinned::before {
     content: '';
     position: absolute;
-    inset-inline: 0;
+    inset-inline: -10px;
     inset-block-end: 100%;
     block-size: 24px;
     background: linear-gradient(

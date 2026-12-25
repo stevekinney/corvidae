@@ -289,9 +289,9 @@
       <div>
         <dt>Your value</dt>
         <dd>
-          <code
-            style:font-family={current === controller.missingValue ? 'inherit' : undefined}
-            data-testid="draft-value">{current}</code
+          <svelte:element
+            this={current === controller.missingValue ? 'span' : 'code'}
+            data-testid="draft-value">{current}</svelte:element
           >
         </dd>
       </div>

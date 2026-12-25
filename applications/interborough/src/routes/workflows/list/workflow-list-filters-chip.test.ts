@@ -93,12 +93,12 @@ describe('the workflow list filters on a phone', () => {
     const chip = /remove filter: search attributes/i;
 
     const open = mountOpen(true);
-    expect(open.getByRole('button', { name: 'Filter, 1 applied' })).toBeDefined();
+    expect(open.getByRole('button', { name: 'Filter, 2 applied' })).toBeDefined();
     expect(open.queryByRole('button', { name: chip })).toBeNull();
     open.unmount();
 
     const closed = mountOpen(false);
-    expect(closed.getByRole('button', { name: 'Filter, 1 applied' })).toBeDefined();
+    expect(closed.getByRole('button', { name: 'Filter, 2 applied' })).toBeDefined();
     expect(closed.getByRole('button', { name: chip })).toBeDefined();
   });
 });

@@ -342,6 +342,63 @@ test.describe('section tabs', () => {
   });
 });
 
+// Examples mount as the page scrolls past them and push everything after them down.
+for (const slug of ['invocation-rule-builder', 'callout']) {
+  test(`pressing Props on ${slug} stops at the props, though examples load on the way`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await openDocumentation(page, `/page/${slug}`);
+    await page.locator('.dx-toc__link[href="#props"]').click();
+    const gap = () =>
+      page.evaluate(
+        () =>
+          document.getElementById('props')!.getBoundingClientRect().top -
+          document.querySelector('.dx-toc')!.getBoundingClientRect().bottom,
+      );
+    await expect.poll(async () => Math.abs(await gap())).toBeLessThan(80);
+    // A description wraps inside the page instead of running off its edge.
+    const scroller = page.locator('#props .cinder-table-scroll');
+    expect(
+      await scroller.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+}
+
+test('the pressed tab scrolls clear of the fade on a phone', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  await openDocumentation(page, '/page/callout');
+  const tab = page.locator('.dx-toc__link[href="#props"]');
+  await tab.click();
+  const clearance = () =>
+    tab.evaluate((element) => {
+      const strip = element.closest('ul')!.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return Math.min(box.left - strip.left, strip.right - box.right);
+    });
+  // The fade is 40px deep at either edge.
+  await expect.poll(clearance).toBeGreaterThanOrEqual(40);
+});
+
+test('a long component name breaks between its words on a phone', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  await openDocumentation(page, '/page/invocation-rule-builder');
+  const heading = page.getByRole('heading', { level: 1, name: 'InvocationRuleBuilder' });
+  await expect(heading).toBeVisible();
+  const lines = await heading.evaluate((element) => {
+    const range = document.createRange();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const words: number[] = [];
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if (node.textContent!.trim() === '') continue;
+      range.selectNodeContents(node);
+      words.push(range.getClientRects().length);
+    }
+    return words;
+  });
+  expect(lines).toEqual([1, 1, 1]);
+});
+
 for (const width of [390, 1280]) {
   test(`Show code starts where the example above it does at ${width}px`, async ({ page }) => {
     await resizeAndSettle(page, { width, height: 900 });

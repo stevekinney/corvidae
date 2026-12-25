@@ -236,12 +236,13 @@ describe('FilterBar layout by viewport', () => {
           key: 'attributes',
           label: 'Search attributes',
           value: '2 conditions',
+          count: 2,
           chipVisible: false,
         },
         { key: 'updated', label: 'Updated', value: 'Last 24 hours' },
       ],
     });
-    expect(container.querySelector('.cinder-filter-bar__menu-count')?.textContent).toBe('2');
+    expect(container.querySelector('.cinder-filter-bar__menu-count')?.textContent).toBe('3');
     const chips = container.querySelector('.cinder-filter-bar__applied');
     expect(chips?.textContent).toContain('Updated');
     expect(chips?.textContent).not.toContain('Search attributes');

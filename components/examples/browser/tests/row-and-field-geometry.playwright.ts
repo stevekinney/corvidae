@@ -274,3 +274,30 @@ test('invocation-rule-builder: under touch a line is compact and still takes a 4
     await context.close();
   }
 });
+
+test('each button of a rule keeps its own 44px on a wide touch screen', async ({ browser }) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 1024, height: 768 },
+  });
+  try {
+    const page = await context.newPage();
+    await openFixture(page, 'invocation-rule-builder');
+    const controls = page.locator('.cinder-invocation-rule-builder__rule-controls').first();
+    await expect(controls).toBeVisible();
+    const reached = await controls.locator('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        button.scrollIntoView({ block: 'center' });
+        const box = button.getBoundingClientRect();
+        const middle = box.left + box.width / 2;
+        return [middle - 21, middle + 21].every(
+          (x) =>
+            document.elementFromPoint(x, box.top + box.height / 2)?.closest('button') === button,
+        );
+      }),
+    );
+    expect(reached).toEqual([true, true, true]);
+  } finally {
+    await context.close();
+  }
+});

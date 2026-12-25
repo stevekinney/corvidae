@@ -142,6 +142,7 @@
             key: 'attributes',
             value: conditionLabel,
             label: 'Search attributes',
+            count: activeConditionCount,
             chipVisible: !queryBuilderOpen,
           }
         : null,

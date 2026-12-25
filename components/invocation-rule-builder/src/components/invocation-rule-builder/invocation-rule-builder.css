@@ -153,13 +153,20 @@
   /* The grip is drawn as the round icon buttons beside it are. */
   .cinder-invocation-rule-builder__grip > .cinder-sortable-handle {
     box-sizing: border-box;
-    position: relative;
     inline-size: var(--_cinder-painted-height-md);
     block-size: var(--_cinder-painted-height-md);
     margin: 0;
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-full);
     background: color-mix(in oklch, var(--cinder-surface), var(--cinder-text-default) 4%);
+  }
+
+  /* Buttons stand beside the grip, so its press area is centred on it instead of reaching over them. */
+  .cinder-invocation-rule-builder__grip > .cinder-sortable-handle::after {
+    inset: min(0px, calc((100% - var(--_cinder-irb-grip-press, 100%)) / 2));
+    inline-size: auto;
+    block-size: auto;
+    transform: none;
   }
 
   .cinder-invocation-rule-builder__grip > .cinder-sortable-handle:focus-visible {
@@ -245,19 +252,26 @@
     cursor: pointer;
   }
 
-  /* On a touch screen a part and the grip are drawn as compact as a Button beside them, and a press
+  /* On a touch screen a part and the rule's buttons are drawn as compact as a Button beside them, and a press
      up to 44px tall still reaches them. The lines stand far enough apart that two never overlap. */
   @media (any-pointer: coarse) {
-    .cinder-invocation-rule-builder__part::before,
-    .cinder-invocation-rule-builder__grip > .cinder-sortable-handle::before {
+    .cinder-invocation-rule-builder__part::before {
       content: '';
       position: absolute;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
       inset-inline: 0;
     }
 
+    .cinder-invocation-rule-builder__grip {
+      --_cinder-irb-grip-press: var(--cinder-touch-target-min);
+    }
+
     .cinder-invocation-rule-builder__parts {
       row-gap: calc(var(--cinder-touch-target-min) - var(--_cinder-painted-height-md));
+    }
+
+    .cinder-invocation-rule-builder__rule-controls {
+      gap: calc(var(--cinder-touch-target-min) - var(--_cinder-painted-height-md));
     }
   }
 

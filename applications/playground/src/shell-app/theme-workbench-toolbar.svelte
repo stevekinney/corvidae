@@ -443,7 +443,7 @@
   }
   /*
    * A phone keeps the bar to one row: the theme menu on the start side, the save state, Checks,
-   * Export and More on the end, without their icons: the words need the width. The page's title is
+   * Export and More on the end, in words or in icons, since the width holds only one. The page's title is
    * read to screen readers; Back, Undo, Redo and Import are in More. Enlarged text may wrap.
    */
   @media (max-width: 767.98px) {
@@ -550,7 +550,6 @@
       white-space: nowrap;
     }
   }
-  /* At double text size, keep More on the same row as Checks and Export. */
   @media (max-width: 359.98px) {
     /* The narrowest phones have no room for the theme's name, "Saved", "Checks" and Export in one
        row, so an icon stands for the first two states. Their words are still read out, and a save
