@@ -417,6 +417,29 @@
   }
 
   /* ----------------------------------------
+   * `divided={false}`
+   * ---------------------------------------- */
+
+  /* No line between or around the rows of any variant: the default variant's and the `fields`
+   * variant's rules, the pair around `facts` and the edge of a narrow `framed` group. Each row's
+   * padding, or the variant's row gap, keeps the pairs apart. The edges have no width rather than a
+   * transparent colour, so forced colours draws none either. These come after the variants' own
+   * rules and weigh at least as much. */
+  .cinder-description-list[data-cinder-divided='false'],
+  .cinder-description-list[data-cinder-divided='false'][data-cinder-variant]
+    > .cinder-description-list__row,
+  .cinder-description-list[data-cinder-divided='false'][data-cinder-framed]::before {
+    border-block-width: 0;
+  }
+
+  /* A `framed` group's edge runs down its sides too. Without it the raised fill a narrow group takes
+   * is the page's own white in light, so the group keeps the wide form's tint at every width. */
+  .cinder-description-list[data-cinder-divided='false'][data-cinder-framed]::before {
+    border-inline-width: 0;
+    background: var(--cinder-surface-inset);
+  }
+
+  /* ----------------------------------------
    * Formatted values
    * ---------------------------------------- */
 

@@ -8,6 +8,10 @@
 
 This component renders actions **inside `<dd>`** (wrapped in a `<div class="cinder-description-list__actions">`), not as a sibling of `<dd>`. This keeps the row `<div>` strictly conforming to the `<dl>` content model. `<dd>`'s content model is flow content, which permits a `<div>` wrapper — and `<div>` is the right element choice because the consumer's snippet may render block-level UI (button groups, dropdown triggers) that a `<span>` cannot legally contain.
 
+## Lines
+
+The lines between and around rows are decoration and carry no meaning for assistive technology. `divided={false}` removes them in every mode, forced colors included. The terms and definitions are read as before.
+
 ## Two-Column Variant
 
 Visual columns come from CSS grid placement; DOM order is preserved (term → definition → actions) so screen reader linearization maintains the term/definition pairing. At narrow container widths (< 28rem) the variant collapses to stacked rows via container query — keeping content readable without the consumer needing to switch variants manually.

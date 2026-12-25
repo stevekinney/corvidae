@@ -65,6 +65,13 @@ export type FooterProps = Omit<HTMLAttributes<HTMLElement>, 'children' | 'class'
    * @default "columns"
    */
   layout?: FooterLayout;
+  /**
+   * Draws a line across the footer's top and above its legal row. Set `false` for a footer with
+   * neither, set apart by its surface and space alone.
+   *
+   * @default true
+   */
+  divided?: boolean;
   /** Additional classes merged on the root element. */
   class?: string;
 };

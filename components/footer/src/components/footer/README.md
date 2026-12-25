@@ -20,6 +20,14 @@ A marketing footer adds four optional props. `logo` is a snippet drawn above the
 
 `layout="centered"` is a simple footer instead of columns: the brand, if any, then one centred row of links, then the `aside`, the social icons and the copyright. The row is every link of every group in order, followed by the `legalLinks`; group titles are not drawn. With none of these props the footer renders exactly as before.
 
+## Lines
+
+A footer draws a line across its top and, when it has a main region, another above the legal row. `divided={false}` draws neither, in forced colors too. The footer's padding and the gap above the legal row keep its parts apart.
+
+```svelte
+<Footer brand="Acme" {groups} copyright="© 2026 Acme" divided={false} />
+```
+
 ## Props
 
 <!-- generated:props:start -->
@@ -30,6 +38,7 @@ A marketing footer adds four optional props. `logo` is a snippet drawn above the
 | `class` | `string` | no | — | Additional classes merged on the root element. |
 | `copyright` | `string` | no | — | Copyright text in the legal row. |
 | `description` | `string` | no | — | Optional supporting copy rendered under brand. |
+| `divided` | `boolean` | no | `true` | Draws a line across the footer's top and above its legal row. Set `false` for a footer with neither, set apart by its surface and space alone. |
 | `label` | `string` | no | — | Accessible label for the footer landmark. |
 | `layout` | `"columns"` \| `"centered"` | no | `"columns"` | How the footer lays out its content: `columns` or `centered`. The `centered` layout draws one row of links: every link of every group, in order, followed by the legal links. Group titles are not drawn. |
 | `aside` | `(opaque)` | no | — | Extra content such as a `NewsletterSignup` or a short call to action. In the `columns` layout it ends the main region: a column of its own once the footer is wide enough, and below the link groups on a narrow footer. In the `centered` layout it sits under the row of links. Not expressible in JSON Schema; see the component types for the signature. |

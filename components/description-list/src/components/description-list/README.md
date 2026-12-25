@@ -25,6 +25,26 @@ The default variant draws only a hairline between rows, with no fill or frame, s
 
 The `two-column` variant sets a muted term on the left and the value on the right, with no row dividers and no inset at the start of a row, so the term sits on the text edge of what surrounds the list. The term column is 8.75rem wide, the same as the `fields` variant's, so sibling lists share one value column; below 28rem of the list's own width each term stacks above its value, close to it.
 
+### Without lines
+
+`divided={false}` draws no line between or around the rows in any variant, in forced colors too: none between `default` rows, none under `fields` rows, none above and below `facts`, and no edge on a narrow `framed` group, which keeps the tint a wide one has so it still reads as a group. The rows stay apart by the space they already have.
+
+In the `default` variant that also gives a term list of bold terms in the default text color above muted definitions, such as the definitions on an About page:
+
+```svelte
+<script lang="ts">
+  import { DescriptionList } from '@lostgradient/cinder';
+  import type { DescriptionListItem } from '@lostgradient/cinder';
+
+  const items: DescriptionListItem[] = [
+    { term: 'Verified', definition: 'A person confirmed it against the source that day.' },
+    { term: 'Checked', definition: 'Software read the source again and nothing had changed.' },
+  ];
+</script>
+
+<DescriptionList {items} divided={false} />
+```
+
 ### Metadata for a record
 
 `DescriptionList` is how a record shows its label and value metadata: an owner, a created date, a price. Do not draw those pairs as a row of `Badge` or `Chip` pills; pills are for a status or a short tag. The `two-column`, `fields` and `facts` variants set the label and the value side by side, so labels line up down the page and the values read as text. For a few typed facts that each take an icon and a value, such as a kind, a neighbourhood and a price band, use [`KeyFacts`](../../../../key-facts/src/components/key-facts/README.md).
@@ -123,6 +143,7 @@ A definition can be a value the list formats, so every list shows timestamps, ID
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-description-list` root element. |
 | `density` | `"comfortable"` \| `"compact"` | no | `"comfortable"` | How close the rows sit. `compact` draws the `two-column` rows a line apart, for a few short facts read together inside a card or a sentence's flow. Has no effect on any other variant. |
+| `divided` | `boolean` | no | `true` | Draws the lines a variant has between or around its rows: between the rows of `default`, under each row of `fields`, above and below `facts`, and the edge of a `framed` group narrower than 700px. Set `false` for a list with none, whose rows are set apart by space. The other variants draw no line either way. |
 | `framed` | `boolean` | no | `false` | Keeps the tinted, rounded frame around the `fields` variant. The variant is flat by default, so a record inside a pane or a card never draws a box inside a box; set this where the list stands alone on the page canvas. While the list is narrower than 700px of its own width the frame takes the raised fill of a grouped list, as an Inspector's group does below 700px of its own. Has no effect on any other variant. |
 | `sideBySide` | `boolean` | no | `false` | Keeps each term and its value on one line however narrow the list is, for a short list of facts (a cause and a count of tries) whose terms are one or two words. On a phone the term column is as wide as the longest term and the value takes the rest. Only the `two-column` variant stacks at narrow widths, so only it is affected; `stack` wins when both are set. |
 | `stack` | `boolean` | no | `false` | Puts every term above its value at any width. The `two-column` variant already stacks once its own container is narrower than 28rem; `stack` stacks it regardless, for a list whose page has already chosen its phone layout. Has no effect on `narrow`, whose terms stay visually hidden. |
