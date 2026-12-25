@@ -82,7 +82,8 @@ test('selectable-row: buttons that drop under the words start where the words st
     const narrow = await measure('20rem', direction);
     expect(narrow.under).toBe(true);
     expect(narrow.offset).toBeCloseTo(0, 0);
-    expect((await measure('40rem', direction)).under).toBe(false);
+    const wide = await measure('40rem', direction);
+    expect(wide.under).toBe(false);
   }
 });
 
