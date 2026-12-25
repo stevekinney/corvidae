@@ -1,7 +1,7 @@
 {
   "issue": "COR-3536",
   "branch": "steve/cor-3536-sign-in-components",
-  "checkedAt": "bff231f082dd2730675041e09f23511f4a41ced0",
+  "checkedAt": "15cb870a6539700d017e9e6adfd00d284c10e308",
   "briefVersion": "a32bd85704ee",
   "status": "BLOCKED",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "pin-input-code.playwright.ts on a Sprite: typed, pasted, one-time-code with JavaScript off and mounted; the mounted host is a client mount (the fixture host), real hydration is pin-input.hydration.integration.test.ts; pin-input tests 39 pass"
+      "evidence": "pin-input-code.playwright.ts on a Sprite: the served HTML typed, pasted and submitted with JavaScript off and after its client bundle hydrates it, with the server input node still connected; pin-input tests pass"
     },
     {
       "id": "AC3",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082) AC6 tests"
+      "evidence": "components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at 15cb870a65) AC6 tests"
     },
     {
       "id": "AC7",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "sign-in-form.ssr.integration.test.ts email field; sign-in-form.test.ts \"onPasskey (AC8)\""
+      "evidence": "sign-in-form.ssr.integration.test.ts email field; sign-in-form.test.ts \"onPasskey (AC8)\": each mounted form asks for autofill once, a replacement included"
     },
     {
       "id": "AC9",
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "components/account-security/src/components/passkey-list/passkey-list.test.ts \"removing\"; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082) AC11 tests"
+      "evidence": "passkey-list.test.ts \"removing\"; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at 15cb870a65) AC11 tests"
     },
     {
       "id": "AC12",
@@ -83,12 +83,12 @@
     {
       "id": "AC16",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/account-states.playwright.ts (Sprite, passed at bff231f082): 18 tests; all captures looked at by the implementer"
+      "evidence": "account-states.playwright.ts (Sprite, passed at 15cb870a65): 33 states at three widths and on a phone under a touch pointer, both themes; all captures looked at by the implementer"
     },
     {
       "id": "AC17",
       "status": "not-met",
-      "evidence": "No design review has run; the launching task assigns it to someone else."
+      "evidence": "No design review has passed; the reviewer's findings are corrected and await that reviewer."
     },
     {
       "id": "AC18",
