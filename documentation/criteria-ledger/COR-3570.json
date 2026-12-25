@@ -1,9 +1,9 @@
 {
   "issue": "COR-3570",
   "branch": "steve/cor-3570-agent-header-memory",
-  "checkedAt": "79de59bdcb02a3b849cea098aef4068e8bdf6a12",
+  "checkedAt": "2d70ede9123cf05b91bb65b925f0a081ec6232eb",
   "briefVersion": "bb8136e10f3d",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -27,8 +27,8 @@
     },
     {
       "id": "AC5",
-      "status": "not-met",
-      "evidence": "The independent design review is started by the coordinator and has not run. The worker only read its own captures."
+      "status": "met-on-branch",
+      "evidence": "Independent design review at 03f0016c5a: rows 38b, 38c, 45a, 45c, 45f, 45s and 46g all matches. 46g: the page no longer shows any identifier, because #1980 on main hides one that only repeats the name. '0 chats' (an agent with only schedule or goal chats) has no capture."
     }
   ]
 }
