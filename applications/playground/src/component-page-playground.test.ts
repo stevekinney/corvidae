@@ -40,6 +40,24 @@ describe('buildPlaygroundModel', () => {
     );
     expect(toMountProps(model.controls, {})).toMatchObject({ label: 'Notes' });
   });
+  test('a choice whose documented default is not one of its options starts unset', () => {
+    const model = buildPlaygroundModel(
+      manifest([
+        {
+          name: 'underline',
+          control: { kind: 'select', options: ['always', 'hover'] },
+          bindable: false,
+          optional: true,
+          defaultValue: '"always" ("hover" for `more`)',
+        },
+      ]),
+    );
+    expect(model.controls).toEqual([
+      expect.objectContaining({ name: 'underline', value: '', hasDefault: false, required: false }),
+    ]);
+    expect(toMountProps(model.controls, {})).toEqual({});
+  });
+
   test('classifies boolean/select/text/number props into controls', () => {
     const model = buildPlaygroundModel(
       manifest([

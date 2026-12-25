@@ -217,19 +217,26 @@ export function buildPlaygroundModel(manifest: ComponentManifest): PlaygroundMod
   const unsatisfiedRequired: string[] = [];
 
   for (const prop of manifest.props) {
+    // A choice whose documented default is prose, such as `Link.underline`'s "always, or hover for
+    // more", names none of its options, so the control starts unset and the component decides.
+    const defaultValue =
+      prop.control.kind === 'select' &&
+      !prop.control.options.some((option) => option === prop.defaultValue)
+        ? undefined
+        : prop.defaultValue;
     const required = !prop.optional && prop.defaultValue === undefined;
     // Spread description only when present — the control type uses an optional
     // `description?: string` under `exactOptionalPropertyTypes`.
     const base = {
       name: prop.name,
-      hasDefault: prop.defaultValue !== undefined,
+      hasDefault: defaultValue !== undefined,
       required,
       ...(prop.description !== undefined ? { description: prop.description } : {}),
     };
     // A prop with a manifest default starts there; the page puts any written value over it, so the
     // snippet can tell the two apart and prints the one that differs.
     const written = writtenValue(prop, manifest);
-    const initial = prop.defaultValue ?? written;
+    const initial = defaultValue ?? written;
     switch (prop.control.kind) {
       case 'boolean':
         controls.push({ ...base, kind: 'boolean', value: initial === true });

@@ -138,6 +138,8 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
   'dropdown-label': { prefersFeaturedExample: true },
   'dropdown-separator': { prefersFeaturedExample: true },
   'featured-icon': { prefersFeaturedExample: true },
+  // Its match count and buttons follow a search and callbacks a control cannot hold.
+  'find-bar': { prefersFeaturedExample: true },
   footer: { prefersFeaturedExample: true },
   form: { prefersFeaturedExample: true },
   'guidance-region': { prefersFeaturedExample: true },

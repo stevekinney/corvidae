@@ -181,6 +181,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   'key-facts': {
     props: {
       label: 'Details',
+      labelsVisible: true,
       items: [
         { label: 'Kind', value: 'Cocktail bar' },
         { label: 'Neighborhood', value: 'LoDo' },
@@ -333,8 +334,8 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   'secret-value-field': {
     props: {
       label: 'API key',
-      value: 'example_live_a1b2c3d4e5f6g7h8i9j0k1l2',
-      prefix: 'example_live_',
+      value: 'key_a1b2c3d4e5f6g7h8i9j0k1l2',
+      prefix: 'key_',
       suffix: 'k1l2',
     },
   },
