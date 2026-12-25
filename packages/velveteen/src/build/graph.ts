@@ -246,7 +246,8 @@ export async function buildProductionGraph(
           ? { filename: options.componentFilename }
           : {}),
         development: options.mode === "development",
-        observeSource: (path, source) => options.observeComponentSource?.("browser", path, source),
+        observeSource: (path, source) =>
+          options.observeComponentSource?.("browser", path, source),
         cache: options.hotUpdates?.compileCache ?? options.compileCache,
       }),
       ...(options.browserPlugins ?? []),
@@ -327,7 +328,8 @@ export async function buildProductionGraph(
           ? { filename: options.componentFilename }
           : {}),
         development: options.mode === "development",
-        observeSource: (path, source) => options.observeComponentSource?.("server", path, source),
+        observeSource: (path, source) =>
+          options.observeComponentSource?.("server", path, source),
         // A hot-updating browser compile renders other block anchors, so the server must match it.
         hmr: options.hotUpdates ? true : options.mode === "development",
         cache: options.hotUpdates?.compileCache ?? options.compileCache,
@@ -444,7 +446,7 @@ export async function buildProductionGraph(
       })),
     ...staticFiles.assets,
   ];
-  const routes = routeStylesheets(options, browserNodes, shared);
+  const stylesheets = routeStylesheets(options, browserNodes, shared);
   const clientFile = `browser/${browserRegistryOutput.replace(/^\.\//, "")}`,
     serverFile = `server/${serverRegistryOutput.replace(/^\.\//, "")}`;
   const manifest: ProductionManifest = {
@@ -461,7 +463,7 @@ export async function buildProductionGraph(
       nodes: browserNodes,
     },
     server: { file: serverFile, nodes: serverNodes },
-    routes,
+    ...stylesheets,
     assets,
     outputs,
   };

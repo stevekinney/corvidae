@@ -1,4 +1,7 @@
-import type { ClientRouteManifest } from "../routing/manifest-types.ts";
+import type {
+  ClientRouteManifest,
+  RouteNode,
+} from "../routing/manifest-types.ts";
 import type {
   LoadRole,
   PagePayload,
@@ -59,7 +62,9 @@ export class LoadFailure extends Error {
   }
 }
 /** The routes directory's own +error.svelte, which renders a URL no route matches; null when it has none. */
-export function rootErrorNode(routing: ClientRouteManifest): number | null {
+export function rootErrorNode(routing: {
+  nodes: Array<Pick<RouteNode, "parentId" | "error">>;
+}): number | null {
   const index = routing.nodes.findIndex(
     (node) => node.parentId === null && node.error !== undefined,
   );
@@ -104,6 +109,7 @@ export function createErrorPayload(
     status,
     error: publicError,
     redirect: undefined,
+    stylesheets: payload.errorStylesheets?.[boundaryPosition] ?? [],
     nodes: payload.nodes.filter(
       (node) => node.role === "layout" && retained.has(node.node),
     ),
