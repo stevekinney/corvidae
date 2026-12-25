@@ -18,12 +18,12 @@
 - `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.
 - `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
 - `MarkdownEditor` and `MarkdownField` no longer delete what was selected, such as a picture just dropped, when a key pressed right after a click runs before the browser has reported where the click put the caret, as it can on a busy page.
-
-## 0.42.0
-
 - `SignInForm` signs a person in with an emailed code, a passkey, another service or a recovery code. Its forms and links work before the page hydrates and without JavaScript, and it never calls WebAuthn: the application passes `onPasskey`.
 - `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
 - `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
+
+## 0.42.0
+
 - `Drawer` and `Modal` accept `divided`: with `divided={false}` neither draws a rule under its header or over its footer, scrolling or not, and content that scrolls behind the header fades out under it instead. Forced colors draws no line and no fade under the header, as for a `GroupedList` with `divided={false}`.
 - A time-led `GroupedListItem` with no chevron, chevron column or action ends its subtitle and trailing value 16px from the group's edge, as it starts, where it ended 8px short of it. `Skeleton variant="grouped" timed trailing` ends its bars there too.
 - Breaking: `NavigationBar` is now `Navigation`, with no alias. Its types, the `@lostgradient/cinder/navigation-bar` subpaths, the `cinder-navigation-bar` classes and the container name are renamed the same way; `MIGRATION.md` lists each. `Navigation` from the package root is now the component, where it was the icon; `@lostgradient/cinder/icons` keeps the icon under that name.
