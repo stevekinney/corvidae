@@ -44,6 +44,7 @@
     orientation = 'horizontal',
     detached = false,
     fullWidth = false,
+    divided = true,
     variant = 'radiogroup',
     selectionMode = 'single',
     selectionRequired = true,
@@ -340,6 +341,7 @@
         data-cinder-spacing={spacing}
         data-cinder-selection-mode={selectionMode}
         data-cinder-detached={detached ? '' : undefined}
+        data-cinder-divided={divided ? undefined : 'false'}
         data-cinder-full-width={fullWidth ? '' : undefined}
         data-cinder-variant={effectiveVariant}
         class={classNames('cinder-segmented-control', customClassName)}
@@ -366,6 +368,7 @@
         data-cinder-spacing={spacing}
         data-cinder-selection-mode={selectionMode}
         data-cinder-detached={detached ? '' : undefined}
+        data-cinder-divided={divided ? undefined : 'false'}
         data-cinder-full-width={fullWidth ? '' : undefined}
         data-cinder-variant={effectiveVariant}
         class={classNames('cinder-segmented-control', customClassName)}

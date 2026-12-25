@@ -3,6 +3,8 @@
     Button,
     Breadcrumbs,
     Container,
+    KeyFacts,
+    Link,
     PageHeader,
     Segment,
     SegmentedControl,
@@ -22,6 +24,9 @@
   // COR-3592: every way a SegmentedControl marks selection, in the actions of each hero tone.
   const heroSegmented =
     new URLSearchParams(globalThis.location.search).get('hero-segmented') === '1';
+  // A linked fact in the facts of each hero tone, beside one off the band.
+  const heroFacts = new URLSearchParams(globalThis.location.search).get('hero-facts') === '1';
+  const linkedFacts = [{ value: 'Map', href: '#map' }];
   const days = ['Today', 'Mon', 'Tue', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   // The collapsed large title (COR-2445): the header sets `collapsed` from an IntersectionObserver
@@ -38,6 +43,18 @@
   <div data-testid="enlarged-heading" class="zoom-heading" lang="en">
     <PageHeader title="Namespaces" />
     <PageHeader title="unbrokenIdentifierForAnExtremelyLongNamespaceWithoutSpaces" />
+  </div>
+{:else if heroFacts}
+  {#each ['accent', 'night', 'tint'] as const as tone (tone)}
+    <div data-testid={`facts-${tone}`}>
+      <PageHeader headingLevel={2} variant="hero" {tone} title="Studio hours">
+        {#snippet facts()}<KeyFacts items={linkedFacts} />{/snippet}
+      </PageHeader>
+    </div>
+  {/each}
+  <div data-testid="facts-off-band">
+    <KeyFacts items={linkedFacts} />
+    <p><Link href="#map">Map</Link></p>
   </div>
 {:else if heroSegmented}
   {#each ['accent', 'night', 'tint'] as const as tone (tone)}
