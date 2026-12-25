@@ -59,6 +59,36 @@ test("serves a production Velveteen application through workerd", async () => {
           ),
         ).toBe("mounted Fetch service");
 
+        // A WebSocket upgrade reaches the client through the whole application.
+        const upgrade = (await dispatchFetch("https://fixture.test/socket", {
+          headers: { upgrade: "websocket" },
+        })) as Response & {
+          webSocket: {
+            accept(): void;
+            addEventListener(
+              type: "message",
+              listener: (event: { data: unknown }) => void,
+            ): void;
+          } | null;
+        };
+        expect(upgrade.status).toBe(101);
+        const message = Promise.withResolvers<unknown>();
+        upgrade.webSocket!.addEventListener("message", (event) =>
+          message.resolve(event.data),
+        );
+        upgrade.webSocket!.accept();
+        expect(await message.promise).toBe("connected");
+        expect(
+          (
+            await dispatchFetch("https://fixture.test/socket", {
+              headers: {
+                upgrade: "websocket",
+                origin: "https://other.test",
+              },
+            })
+          ).status,
+        ).toBe(403);
+
         const asset = await dispatchFetch(
           "https://fixture.test/worker-asset.txt",
         );

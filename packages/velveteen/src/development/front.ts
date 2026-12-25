@@ -62,7 +62,7 @@ export function serveFront(options: {
       ?.includes("text/html");
     if (state.error && acceptsDocument) return failureDocument(state);
     const headers = new Headers(request.headers);
-    // The Worker compares a form's origin with the address the browser used.
+    // The Worker answers at its public origin only, and checks each write against it.
     headers.set("host", url.host);
     headers.set("accept-encoding", "identity");
     const response = await fetch(

@@ -52,6 +52,9 @@ type CatalogService = Partial<DeviceCodeFunctions> & {
   verifyAccessToken: CatalogAuthority['verifyAccessToken'];
 };
 
+/** What Velveteen passes a mount's `start`: its public origin and the full path of the mount. */
+type CatalogMount = { publicOrigin: string; mountPath: string };
+
 type CatalogOptions<Host> = Pick<OperationHandlerOptions<Host>, 'operations' | 'host'> & {
   basePath: string;
   publicOrigin: string;
@@ -280,11 +283,6 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
   const deviceEndpoint = profile.deviceAuthorization === true ? ['device_authorization'] : [];
   return {
     [options.basePath]: {
-      machineFormPaths() {
-        return 'configure' in profile || profile.handle
-          ? ['token', 'revoke', ...deviceEndpoint].map((path) => `${issuerPath}/oauth/${path}`)
-          : [];
-      },
       rootPaths(base: string) {
         const resourcePath = rootResourcePath ?? `${canonicalPath(base)}${options.basePath}/mcp`;
         return [
@@ -300,8 +298,8 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
             : []),
         ];
       },
-      start(base: string): CatalogService {
-        const resourcePath = rootResourcePath ?? `${canonicalPath(base)}${options.basePath}/mcp`;
+      start({ mountPath }: CatalogMount): CatalogService {
+        const resourcePath = rootResourcePath ?? `${canonicalPath(mountPath)}/mcp`;
         const authorization =
           'configure' in profile
             ? profile.configure({

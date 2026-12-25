@@ -6,6 +6,12 @@ export function ownResponse(
   head = false,
   complete?: (outcome: "success" | "error" | "canceled") => void,
 ): Response {
+  // A WebSocket upgrade is handed over as it is; the socket is the host's from here.
+  if (response.status === 101) {
+    complete?.("success");
+    release();
+    return response;
+  }
   const reader = response.body?.getReader();
   let closed = false;
   let cancelPromise: Promise<void> | undefined;

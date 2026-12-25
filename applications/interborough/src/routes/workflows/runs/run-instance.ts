@@ -9,6 +9,7 @@
  */
 import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 import type { WorkflowRunHistoryEvent } from '~/src/lib/workflow-files.ts';
+import { isBuiltInWorkflow } from '~/src/lib/workflow-type-name.ts';
 import { stepLabel } from '~/src/routes/workflow-definitions/workflow-presentation.ts';
 import { durationWords } from './run-rows.ts';
 
@@ -21,6 +22,14 @@ export interface InstanceTimelineNames {
   readonly steps: readonly InstanceStep[] | undefined;
   /** The step the run's history last started, counted from one, or `null` when it says none. */
   readonly reachedAt: number | null;
+}
+
+/**
+ * Whether a workflow type can be an owner's workflow file, which is a bare stem. A plugin's code
+ * workflow is `plugin:name` and has no file, revisions or history of the Bureau's to read.
+ */
+export function hasWorkflowFile(type: string): boolean {
+  return !type.includes(':') && !isBuiltInWorkflow(type);
 }
 
 /**

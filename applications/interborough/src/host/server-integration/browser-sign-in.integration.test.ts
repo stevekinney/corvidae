@@ -145,6 +145,7 @@ test('listener binds verified browser identities, revokes private access and res
       mcpExposable: true,
     });
   let refundWorker: Awaited<ReturnType<typeof refund.attachWorker>> | undefined;
+  const privateOrigins: string[] = [];
   let holdLoad = false;
   let holdKeyTargets = false;
   // Exercise the installed panel's listener without putting source compilation on its startup clock.
@@ -237,7 +238,8 @@ test('listener binds verified browser identities, revokes private access and res
         'reviews:read',
         ...(allowA2a ? ['bureau.assets:read'] : []),
       ],
-      createPrivateServer: async (hooks) => {
+      createPrivateServer: async (hooks, publicOrigin) => {
+        privateOrigins.push(publicOrigin);
         const routing = {
           version: 1,
           nodes: [
@@ -322,6 +324,7 @@ test('listener binds verified browser identities, revokes private access and res
           }),
         };
         return createApplication({
+          publicOrigin,
           generation: generation as never,
           registry: registry as never,
           hooks,
@@ -430,6 +433,18 @@ test('listener binds verified browser identities, revokes private access and res
     expect(administrator.result.status).toBe(303);
     const member = await signIn('member');
     expect(member.result.status).toBe(303);
+    // One private application for each address. The shared one serves the signed-in page; the
+    // loopback one admits no browser session, and says so instead of naming another host.
+    expect(privateOrigins).toEqual(['https://settings.example', new URL(host.url).origin]);
+    const sharedPage = await send('/settings/api-keys', {
+      headers: { cookie: administrator.cookie! },
+    });
+    expect(sharedPage.status).toBe(200);
+    const loopbackPage = await fetch(new URL('/settings/api-keys', host.url), {
+      redirect: 'manual',
+      headers: { accept: 'text/html' },
+    });
+    expect(loopbackPage.status).toBe(401);
     const memberSession = await send('/auth/session', { headers: { cookie: member.cookie! } });
     const memberSessionData = (await memberSession.json()) as { csrfToken: string };
     const memberHeaders = { cookie: member.cookie!, 'x-csrf-token': memberSessionData.csrfToken };

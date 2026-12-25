@@ -189,6 +189,8 @@ export const SCHEDULE_COPY = {
       dstStarted: (day: string): string => `Daylight saving time started ${day}`,
       startedWith: (how: string): string => `Started with ${how}`,
       failedAtStep: (step: number): string => `Failed at step ${String(step)}`,
+      /** The step a run that is going is on, by its title in the workflow file. */
+      currentStep: (name: string): string => `Current step: ${name}`,
       stepsLabel: (step: number): string => `Step ${String(step)}`,
       loadFailed: 'The runs could not be loaded',
       /** The compact empty state below Now when the schedule has not run. */

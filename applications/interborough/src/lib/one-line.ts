@@ -3,6 +3,20 @@
  * Schedules, so a row never prints an error's JSON.
  */
 
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+
+/** How the Bureau words a failed agent step around its cause, when it has one. */
+const AGENT_STEP_FAILURE =
+  /^Agent "[^"]*" (?:failed|was aborted) \(finish reason "([^"]*)"\)(?::([\s\S]*))?$/;
+
+/** What an agent step's failure says without that wrapper: its cause, or why the agent finished. */
+function withoutAgentWrapper(said: string): string {
+  const [, reason = '', cause = ''] = AGENT_STEP_FAILURE.exec(said.trim()) ?? [];
+  if (cause.trim() !== '') return cause.trim();
+  const reasons: Readonly<Record<string, string>> = CHAT_COPY.stopReasons;
+  return Object.hasOwn(reasons, reason) ? (reasons[reason] ?? said) : said;
+}
+
 /** The `message` of an error object, or of the `cause` it names, when it has one. */
 function messageOf(value: unknown): string | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
@@ -35,7 +49,10 @@ export function oneLine(message: string, options: OneLineOptions = {}): string {
       // What follows the brace is not JSON, so the message is read as it stands.
     }
   }
-  const first = said.split('\n').find((line) => line.trim() !== '') ?? '';
+  const first =
+    withoutAgentWrapper(said)
+      .split('\n')
+      .find((line) => line.trim() !== '') ?? '';
   const named = first.replace(/^\s*[A-Za-z]*Error:\s*/, '');
   return (
     options.keepParenthetical === true ? named : named.replace(/\s*\([^()]*\)\s*$/, '')

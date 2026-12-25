@@ -15,6 +15,11 @@ export function createEvent(
   signal: AbortSignal,
   dispatch: Fetch,
   options: ApplicationOptions,
+  delivery: {
+    /** The request as the host delivered it, which is what `getClientAddress` knows. */
+    original: Request;
+    waitUntil: RequestEvent["waitUntil"];
+  },
 ) {
   const jar = parseRequestCookies(request.headers.get("cookie") ?? "");
   type CookieScope = {
@@ -67,6 +72,7 @@ export function createEvent(
     route: { id: null },
     locals: {},
     platform: options.platform,
+    waitUntil: delivery.waitUntil,
     cookies: {
       get: (name) => jar.get(name) ?? undefined,
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
@@ -269,12 +275,14 @@ export function createEvent(
     getClientAddress() {
       if (!options.getClientAddress)
         throw new Error("Client address is unavailable");
-      return options.getClientAddress(request);
+      return options.getClientAddress(delivery.original);
     },
   };
   return {
     event,
     apply(response: Response) {
+      // A WebSocket upgrade cannot be rebuilt: workerd accepts no other 101 response.
+      if (response.status === 101) return response;
       const combined = new Headers(response.headers);
       for (const [name, value] of headers) combined.set(name, value);
       for (const { cookie } of cookieScopes.values())

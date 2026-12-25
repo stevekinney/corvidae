@@ -107,6 +107,7 @@ import { operations } from './server/catalog';
 import { authenticateRequest, inventory } from './server/inventory-host';
 
 const application = await createApplication({
+  publicOrigin: 'https://equipment.example.com',
   generation,
   mounts: {
     '/api': () =>
@@ -286,6 +287,7 @@ const authorization = hostedOAuth({
 });
 
 const application = await createApplication({
+  publicOrigin,
   generation,
   mounts: {
     '/auth': () => browser,
@@ -323,6 +325,7 @@ import { createConnectedAppsHandler } from '@lostgradient/mcp/oauth/backchannel'
 import { createApplication } from '@lostgradient/velveteen/server';
 
 const application = await createApplication({
+  publicOrigin,
   generation,
   mounts: {
     ...applicationMounts,
@@ -394,6 +397,7 @@ import { equipmentOAuth } from './server/connector-authorization';
 import { accounts, inventory } from './server/services';
 
 const application = await createApplication({
+  publicOrigin: 'https://equipment.example.com',
   generation,
   mounts: mountCatalog({
     basePath: '/api',
@@ -573,6 +577,7 @@ import { createApplication } from '@lostgradient/velveteen/server';
 import { accounts, apiKeys, publicOrigin } from './server/services';
 
 const application = await createApplication({
+  publicOrigin,
   generation,
   mounts: {
     '/key-admin': () =>

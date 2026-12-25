@@ -1,5 +1,5 @@
 import type { WorkflowTimelineEntry } from '@lostgradient/weft';
-import { fireEvent, render, within } from '@testing-library/svelte';
+import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
@@ -39,19 +39,93 @@ describe('StepDetail', () => {
     expect(status).toContain('chargeCard');
   });
 
-  test('keeps a successful entry on the ordinary Input and Output grid', () => {
-    const { container } = render(StepDetail, { props: { entry: entry(), bar, open: true } });
-    const fields = container.querySelectorAll('.ib-step-detail__fields > section');
-    expect(fields).toHaveLength(2);
-    expect(fields[0]?.textContent).toContain('Input');
-    expect(fields[0]?.querySelector('pre')?.textContent).toBe('{\n  "orderId": "ord_1"\n}');
-    expect(fields[1]?.textContent).toContain('Output');
-    expect(fields[1]?.querySelector('pre')?.textContent).toContain('"chargeId": "ch_1"');
-    expect(container.querySelector('.ib-step-detail__fields--failed')).toBeNull();
-    expect(container.querySelector('[data-section="step-logs"] button')).toBeNull();
+  test('shows an ordinary step’s output and then its input, one under the other', () => {
+    const { getByRole, queryByText } = render(StepDetail, {
+      props: { entry: entry(), bar, open: true },
+    });
+    const output = getByRole('group', { name: 'Output' });
+    const input = getByRole('group', { name: 'Input' });
+    expect(within(output).getByText('ch_1')).not.toBeNull();
+    expect(within(input).getByText('ord_1')).not.toBeNull();
+    expect(output.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    // Each has its own JSON view, so there is nothing more to fold away.
+    expect(queryByText('Raw payloads')).toBeNull();
   });
 
-  test('hides only the confirmed document execution ID and preserves nested user input', () => {
+  const asked = {
+    operationLabel: 'agent',
+    inputSummary: JSON.stringify({
+      input: { agent: 'assistant', message: 'Find the release.' },
+      trigger: { kind: 'schedule' },
+      previous: null,
+      workflowId: 'run-id',
+      step: 0,
+      stepAddress: '0',
+    }),
+  };
+
+  test('shows what an agent answered and what it was asked, as text, with the payloads folded', async () => {
+    const { getByRole, getByText, container } = render(StepDetail, {
+      props: {
+        entry: entry({
+          ...asked,
+          outputSummary: '{"content":"It was **1.2**.","output":null,"finishReason":"stop"}',
+        }),
+        documentWorkflowId: 'run-id',
+        bar,
+        open: false,
+      },
+    });
+    const result = getByRole('region', { name: 'Result' });
+    expect(result.querySelector('strong')?.textContent).toBe('1.2');
+    const prompt = getByRole('region', { name: 'Prompt' });
+    expect(prompt.textContent).toContain('To Assistant');
+    expect(prompt.textContent).toContain('Find the release.');
+    expect(container.textContent).not.toContain('stepAddress');
+    await fireEvent.click(getByText('Raw payloads'));
+    await waitFor(() => expect(container.textContent).toContain('stepAddress'));
+    expect(container.textContent).toContain('finishReason');
+    expect(container.textContent).not.toContain('run-id');
+  });
+
+  test('leads a failed agent step with why it failed, in words, and keeps the whole error folded', async () => {
+    const { getByRole, getByText, container } = render(StepDetail, {
+      props: {
+        entry: entry({
+          ...asked,
+          status: 'failed',
+          outputSummary:
+            'Agent "assistant" failed (finish reason "error"): {"message":"GitHub didn’t answer"}',
+        }),
+        documentWorkflowId: 'run-id',
+        bar,
+        open: false,
+      },
+    });
+    const error = getByRole('region', { name: 'Error' });
+    expect(error.querySelector('p')?.textContent).toBe('GitHub didn’t answer');
+    const prompt = getByRole('region', { name: 'Prompt' });
+    expect(error.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(container.textContent).not.toContain('finish reason');
+    await fireEvent.click(getByText('Raw payloads'));
+    await waitFor(() => expect(container.textContent).toContain('finish reason'));
+  });
+
+  test('says when an agent finished without writing anything', () => {
+    const { getByRole } = render(StepDetail, {
+      props: {
+        entry: entry({ ...asked, outputSummary: '{"content":"","output":null}' }),
+        documentWorkflowId: 'run-id',
+        bar,
+        open: false,
+      },
+    });
+    expect(getByRole('region', { name: 'Result' }).textContent).toContain(
+      'The agent finished without a written answer.',
+    );
+  });
+
+  test('hides only the confirmed document execution ID and preserves nested user input', async () => {
     const input = {
       input: { workflowId: 'user-id', value: 'hello' },
       trigger: null,
@@ -64,10 +138,10 @@ describe('StepDetail', () => {
     const confirmed = render(StepDetail, {
       props: { entry: value, documentWorkflowId: 'run-id', bar, open: false },
     });
-    const shown =
-      confirmed.container.querySelector('section[aria-label="Input"] pre')?.textContent ?? '';
-    expect(shown).not.toContain('run-id');
-    expect(shown).toContain('user-id');
+    const shown = confirmed.getByRole('group', { name: 'Input' });
+    expect(shown.textContent).toContain('user-id');
+    await fireEvent.click(within(shown).getByRole('radio', { name: 'JSON' }));
+    expect(shown.textContent).not.toContain('run-id');
     confirmed.unmount();
     const ordinary = render(StepDetail, { props: { entry: value, bar, open: false } });
     expect(ordinary.container.textContent).toContain('run-id');
@@ -98,13 +172,13 @@ describe('StepDetail', () => {
     expect(ordinary.container.textContent).toContain('run-id');
   });
 
-  test('uses independent payload views and a disclosure for a failed step', async () => {
+  test('says a failed step’s error as text beside its input, with its logs open', async () => {
     const { getByRole, container } = render(StepDetail, {
       props: {
         entry: entry({
           status: 'failed',
           inputSummary: '{"orderId":"ord_1","token":"[REDACTED]"}',
-          outputSummary: 'card declined',
+          outputSummary: '"card declined"',
         }),
         bar,
         open: true,
@@ -112,21 +186,21 @@ describe('StepDetail', () => {
       },
     });
     const input = within(getByRole('group', { name: /^Input$/ }));
-    const error = within(getByRole('group', { name: /^Error$/ }));
+    const error = getByRole('region', { name: 'Error' });
     expect(input.getByText('ord_1')).not.toBeNull();
     expect(input.getByText('[REDACTED]')).not.toBeNull();
-    expect(error.getByText('card declined')).not.toBeNull();
+    expect(error.querySelector('p')?.textContent).toBe('card declined');
     await fireEvent.click(input.getByRole('radio', { name: 'JSON' }));
     expect(input.getByRole('radio', { name: 'JSON' }).getAttribute('aria-checked')).toBe('true');
     expect(input.getByText(/\[REDACTED\]/)).not.toBeNull();
-    expect(error.getByRole('radio', { name: 'Fields' }).getAttribute('aria-checked')).toBe('true');
     const logs = container.querySelector('[data-section="step-logs"] summary');
     expect(logs?.textContent?.trim()).toBe('Logs');
     expect(logs?.closest('details')?.open).toBe(true);
-    expect(container.querySelector('.ib-step-detail__fields--failed')).not.toBeNull();
+    // The sentence is the whole error, so it is not kept a second time.
+    expect(container.textContent).not.toContain('Raw payloads');
   });
 
-  test('says nothing was kept for a step with no output yet', () => {
+  test('says the output of a step still going is to come, and of one that ended was not kept', () => {
     const { getByText } = render(StepDetail, {
       props: {
         entry: entry({ status: 'running', outputSummary: undefined, duration: undefined }),
@@ -134,8 +208,12 @@ describe('StepDetail', () => {
         open: true,
       },
     });
-    expect(getByText('Nothing was kept.')).not.toBeNull();
+    expect(getByText('Appears when the step finishes.')).not.toBeNull();
     expect(getByText('still going')).not.toBeNull();
+    const ended = render(StepDetail, {
+      props: { entry: entry({ outputSummary: undefined }), bar, open: false },
+    });
+    expect(ended.getByText('Nothing was kept.')).not.toBeNull();
   });
 
   test('lists the branches of a step that ran several things, and how many were left out', () => {
