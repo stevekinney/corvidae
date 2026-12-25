@@ -89,7 +89,7 @@ const LAYOUT_RECIPE: PreviewRecipe = {
   snippetChildren: PLACEHOLDER_SNIPPET_CHILDREN,
 };
 
-export const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
+const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
   // An action is a symbol in a circle; its name goes to assistive technology.
   'floating-action': {
     props: { 'aria-label': 'New message' },

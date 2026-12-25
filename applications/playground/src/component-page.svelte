@@ -1132,7 +1132,9 @@
                           <Maximize size={15} strokeWidth={1.75} aria-hidden="true" />
                         {/if}
                       {/snippet}
-                      {isFocusMode ? 'Exit' : 'Expand'}
+                      <span class="dx-viewport__expand-label"
+                        >{isFocusMode ? 'Exit' : 'Expand'}</span
+                      >
                     </Button>
                   </div>
                 </div>
@@ -2618,6 +2620,19 @@
   }
   .dx-viewport__readout:empty {
     position: absolute;
+  }
+  /* A phone has room for the widths and one icon, so the words and the readout stay for a screen
+     reader only and the controls keep to one row. */
+  @media (max-width: 30rem) {
+    .dx-viewport__expand-label,
+    .dx-viewport__readout {
+      position: absolute;
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   /*

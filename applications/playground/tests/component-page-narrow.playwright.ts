@@ -164,6 +164,22 @@ test('the preview controls fit at 320px and open and exit the expanded stage', a
   );
 });
 
+test('the preview controls keep to one row on a 390px phone, at any chosen width', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 390, height: 844 });
+  await page.goto('/page/button');
+  await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+  const controls = page.getByRole('group', { name: 'Preview controls' });
+  for (const width of ['Full', 'Mobile']) {
+    await controls.getByText(width, { exact: true }).click();
+    const widths = (await controls.getByRole('radiogroup').boundingBox())!;
+    const expand = (await controls.getByRole('button', { name: 'Expand' }).boundingBox())!;
+    expect(expand.y, width).toBeLessThan(widths.y + widths.height);
+    expect(expand.x, width).toBeGreaterThanOrEqual(widths.x + widths.width);
+  }
+});
+
 test('wide documentation keeps paragraphs readable and code samples use the available width', async ({
   page,
 }) => {
