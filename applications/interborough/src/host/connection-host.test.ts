@@ -17,6 +17,7 @@ import {
 import { createFakeRecordStore } from '@lostgradient/model-connections/credential-store/testing';
 import { createConnectionRegistry } from '@lostgradient/model-connections/sign-in-store';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { quietFor } from '@lostgradient/testing/wait-until';
 import { describe, expect, test } from 'bun:test';
 
 import type { ChatgptPlan } from './chatgpt-plan.ts';
@@ -395,6 +396,8 @@ describe('the plan’s disconnect', () => {
       asked.push(home.effects.signOuts);
       return home.effects.signOuts === 0;
     });
+    // The sign-in reads the records before it asks: give it the time to ask if nothing holds it.
+    await quietFor(50);
     expect(asked).toEqual([]);
     release.resolve();
     expect(await removing).toBe(200);
