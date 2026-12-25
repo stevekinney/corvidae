@@ -59,13 +59,22 @@ export function chatCountText(usage: AgentChatUsage | undefined): string {
 
 /** The status line under an agent's description: its words, and the tone of the dot beside them. */
 export type AgentStatusLine = {
-  /** The dot's tone, or `null` for a line with no dot. */
-  readonly tone: 'warning' | 'info' | 'neutral' | null;
-  /** The word beside the dot ("Waiting on you"), or the whole line when it has none ("No chats yet"). */
-  readonly text: string;
   /** How many chats the person started, as a fact of its own after the word. */
-  readonly chats?: string;
-};
+  readonly chats?: number;
+} & (
+  | {
+      /** The dot's tone. */
+      readonly tone: 'warning' | 'info' | 'neutral';
+      /** The word beside the dot ("Waiting on you"). */
+      readonly text: string;
+    }
+  | {
+      /** A line with no dot. */
+      readonly tone: null;
+      /** "No chats yet"; absent when the line is the count alone. */
+      readonly text?: string;
+    }
+);
 
 /**
  * The status line under an agent's description (board PageAgent, rows 38b, 39c and 39o): what its
@@ -90,23 +99,18 @@ export function agentStatusLine(
     return {
       tone: 'neutral',
       text: words.unavailable,
-      ...(options.known ? { chats: words.chatsStarted(count) } : {}),
+      ...(options.known ? { chats: count } : {}),
     };
   }
   if (!options.known) return undefined;
   if (usage === undefined || count === 0) {
-    return {
-      tone: null,
-      text: options.othersStarted === true ? words.chatsStarted(0) : words.noChats,
-    };
+    return options.othersStarted === true
+      ? { tone: null, chats: 0 }
+      : { tone: null, text: words.noChats };
   }
-  if (usage.waiting > 0) {
-    return { tone: 'warning', text: words.waiting, chats: words.chatsStarted(count) };
-  }
-  if (usage.running > 0) {
-    return { tone: 'info', text: words.running, chats: words.chatsStarted(count) };
-  }
-  return { tone: null, text: words.chatsStarted(count) };
+  if (usage.waiting > 0) return { tone: 'warning', text: words.waiting, chats: count };
+  if (usage.running > 0) return { tone: 'info', text: words.running, chats: count };
+  return { tone: null, chats: count };
 }
 
 /**
