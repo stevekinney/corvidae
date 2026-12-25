@@ -226,6 +226,9 @@ test('section tabs fade only at an edge they run past', async ({ page }) => {
   await expect.poll(fades).toEqual([0, 40]);
   await page.locator('.dx-toc__list').evaluate((strip) => strip.scrollTo(strip.scrollWidth, 0));
   await expect.poll(fades).toEqual([40, 0]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(fades).toEqual([0, 0]);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await resizeAndSettle(page, { width: 1280, height: 812 });
   await expect.poll(fades).toEqual([0, 0]);
 });

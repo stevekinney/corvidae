@@ -2777,8 +2777,9 @@
   }
   /* Tabs that run past an edge fade there, so a cut word reads as more to scroll to. A strip that
      fits has no scroll range, so nothing fades. Chromium holds the last value once a strip grows to
-     fit, so the wide layout, where every strip fits, leaves the animation out. */
-  @media (max-width: 40rem) {
+     fit, so the wide layout, where every strip fits, leaves the animation out. So does reduced
+     motion, which cuts every animation to its end and would fade the wrong edge. */
+  @media (max-width: 40rem) and (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       .dx-toc__list {
         mask-image: linear-gradient(
