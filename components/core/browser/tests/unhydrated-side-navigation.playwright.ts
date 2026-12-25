@@ -501,8 +501,8 @@ test.describe('the drawer while it moves', () => {
   test('takes a press again after the page widens while the drawer slides out', async ({
     page,
   }) => {
-    await page.setViewportSize(DESKTOP);
     await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
+    await resizeAndSettle(page, DESKTOP);
     const sidebar = page.locator('.cinder-sidebar').first();
     // Keep the icon rail, open the drawer on a narrow page, then widen it as the drawer leaves.
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();
