@@ -16,6 +16,22 @@ describe('oneLine', () => {
     );
   });
 
+  test('says a cause in plain text without the wrapper an agent step puts around it', () => {
+    const failure = 'Agent "assistant" failed (finish reason "error"): Error: The model is gone';
+    expect(oneLine(failure, { keepParenthetical: true })).toBe('The model is gone');
+  });
+
+  test('says why an agent finished when its step’s failure names no cause', () => {
+    const failure = 'Agent "assistant" failed (finish reason "maximum-steps")';
+    expect(oneLine(failure, { keepParenthetical: true })).toBe('The run reached its step limit.');
+    expect(oneLine('Agent "a" was aborted (finish reason "aborted")')).toBe('The run was stopped.');
+    expect(oneLine('Agent "a" failed (finish reason "error"): {"name":"AgentRunError"}')).toBe(
+      'The run failed.',
+    );
+    // A reason nobody has words for keeps the sentence it came in.
+    expect(oneLine('Agent "a" failed (finish reason "constructor")')).toBe('Agent "a" failed');
+  });
+
   test('drops the name of the error class and everything after the first line', () => {
     expect(oneLine('TypeError: Cannot read properties\n    at run (file.ts:1:1)')).toBe(
       'Cannot read properties',
