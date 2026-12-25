@@ -728,6 +728,19 @@
   });
 
   /**
+   * The compound root a part composes into, or `undefined` for anything that is
+   * not a part. Drives the stage's compose-guidance branch: a part has no live
+   * mount and no examples of its own, so without this its stage is a permanently
+   * empty frame. Pointing at the root — which documents the real composition — is
+   * the useful thing to put there.
+   */
+  const composesInto = $derived(
+    documentation === null
+      ? undefined
+      : COMPOUND_COMPONENT_PARENTS[documentation.propsManifest.kebabName],
+  );
+
+  /**
    * The required props nobody wrote a value for, when no example can stand in for the preview.
    * A page that shows an example, or links a part to its whole, needs no second explanation.
    */
@@ -788,19 +801,6 @@
     documentation === null || !livePreviewPossible
       ? undefined
       : resolveBareComponent(bareComponentModule, documentation.component.exportName),
-  );
-
-  /**
-   * The compound root a part composes into, or `undefined` for anything that is
-   * not a part. Drives the stage's compose-guidance branch: a part has no live
-   * mount and no examples of its own, so without this its stage is a permanently
-   * empty frame. Pointing at the root — which documents the real composition — is
-   * the useful thing to put there.
-   */
-  const composesInto = $derived(
-    documentation === null
-      ? undefined
-      : COMPOUND_COMPONENT_PARENTS[documentation.propsManifest.kebabName],
   );
 
   // The `{@attach …}` factory that mounts the bare component live. The props are
