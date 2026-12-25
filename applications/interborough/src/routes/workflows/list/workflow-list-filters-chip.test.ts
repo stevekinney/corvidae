@@ -52,7 +52,13 @@ describe('the status chips', () => {
   // after it.
   test('draw each status icon at the size of the check mark that replaces it', () => {
     const { getByRole } = render(WorkflowListFilters, {
-      props: { filter: { status: ['failed'] }, onFilterChange: () => {} },
+      props: {
+        filter: { status: ['failed'] },
+        onFilterChange: () => {},
+        queryBuilderOpen: false,
+        onQueryBuilderOpenChange: () => {},
+        activeConditionCount: 0,
+      },
     });
     const glyph = (name: string) => {
       const glyphs = getByRole('button', { name }).querySelectorAll('svg');
