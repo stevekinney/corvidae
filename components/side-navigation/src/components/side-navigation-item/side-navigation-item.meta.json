@@ -9,7 +9,7 @@
     "Keeping list semantics correct so screen readers announce sidebar entry counts."
   ],
   "avoidWhen": [
-    { "reason": "Placing entries in a horizontal navigation-bar — use navigation-item directly." },
+    { "reason": "Placing entries in a horizontal navigation — use navigation-item directly." },
     {
       "reason": "Rendering outside a side-navigation list — use navigation-item without the list wrapper."
     }

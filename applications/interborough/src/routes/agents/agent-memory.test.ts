@@ -873,6 +873,16 @@ describe('one memory', () => {
     expect(line).toMatch(new RegExp(`^${MEMORY_COPY.kind['how-to']} From you `));
   });
 
+  test('marks the open memory’s row with the tint alone, as the current one (row 45f)', async () => {
+    bureau();
+    const view = open();
+    await openDetails(view, AISLE.content);
+
+    const row = rowOf(view, AISLE.id).closest('.cinder-selectable-row') ?? rowOf(view, AISLE.id);
+    expect(row.getAttribute('data-cinder-selected-indicator')).toBe('tint');
+    expect(row.querySelector('[aria-current="true"]')).not.toBeNull();
+  });
+
   test('keeps the open memory in the address, and opens the one the address names', async () => {
     bureau();
     const view = open('/agents/assistant/memory?selected=memory-window');

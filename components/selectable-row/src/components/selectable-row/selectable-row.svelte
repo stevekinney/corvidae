@@ -21,6 +21,7 @@
     layout = 'default',
     clampDescription = true,
     selected = false,
+    selectedIndicator = 'bar',
     selectedState = 'pressed',
     href,
     currentValue = 'true',
@@ -84,6 +85,7 @@
   {style}
   data-cinder-density={density}
   data-cinder-selected={selectedDataAttribute}
+  data-cinder-selected-indicator={selected && selectedIndicator === 'tint' ? 'tint' : undefined}
 >
   {#snippet primaryContent()}
     {#if layout === 'status'}

@@ -155,7 +155,7 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
     childrenHtml: 'Dates and numbers inside this provider format for its locale.',
     snippetChildren: 'Dates and numbers inside this provider format for its locale.',
   },
-  // NavigationItem has no authored example (NavigationBar examples cover it) and a required
+  // NavigationItem has no authored example (Navigation examples cover it) and a required
   // `children` snippet; like Label, the recipe supplies it so the item mounts as a real link.
   'navigation-item': {
     mountsBare: true,
