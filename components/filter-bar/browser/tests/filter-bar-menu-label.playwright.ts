@@ -49,7 +49,9 @@ test.describe('FilterBar menu label on a phone', () => {
           const { x, y, width, height } = element.getBoundingClientRect();
           return [-20, 0, 20].every(
             (offset) =>
-              document.elementFromPoint(x + width / 2, y + height / 2 + offset) === element,
+              document
+                .elementFromPoint(x + width / 2, y + height / 2 + offset)
+                ?.closest('button') === element,
           );
         }),
       )
@@ -76,5 +78,9 @@ test.describe('FilterBar menu label on a phone', () => {
       return { scrollWidth, clientWidth };
     });
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+
+    // The funnel and the count stand for the words, which left no room for the search button.
+    await expect(button.locator('.cinder-filter-bar__menu-label')).toBeHidden();
+    await expect(button.locator('.cinder-filter-bar__menu-count')).toBeVisible();
   });
 });

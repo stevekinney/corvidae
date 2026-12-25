@@ -632,6 +632,16 @@
     text-align: center;
   }
 
+  /* The narrowest phones have no room for the select, "Filter" with a count and the search button on
+   * one line. There the funnel and the count say it, so the search button never drops to a line of
+   * its own. The button's accessible name still says Filter and how many are applied. In pixels, not
+   * `rem`: enlarged text would widen the limit and take the word from a phone that can wrap it. */
+  @container cinder-filter-bar (max-inline-size: 320px) {
+    .cinder-filter-bar__menu-label:has(+ .cinder-filter-bar__menu-count) {
+      display: none;
+    }
+  }
+
   .cinder-filter-bar__menu-button:disabled .cinder-filter-bar__menu-count {
     background: var(--cinder-fill-disabled);
     color: var(--cinder-text-disabled);
