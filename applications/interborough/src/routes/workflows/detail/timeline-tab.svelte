@@ -50,7 +50,7 @@
     WorkflowTimelineEntry,
   } from '@lostgradient/weft';
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
@@ -264,6 +264,7 @@
     open();
   }
 
+  let frame = $state<HTMLElement>();
   let frameWidth = $state(0);
   const leadingStep = $derived(
     isTerminalStatus(workflow.status)
@@ -281,7 +282,20 @@
     if (untrack(() => selectedKey) !== null) return;
     automaticKey = String(leadingStep.step);
     selectedKey = automaticKey;
+    void tick().then(revealOpenRow);
   });
+
+  /** Scrolls a long list, and never the page, so the step that opened itself is among the rows on show. */
+  function revealOpenRow(): void {
+    const row = frame?.querySelector(`[data-step-row="${String(automaticKey)}"]`);
+    let list = row?.parentElement;
+    while (list && list !== frame && list.scrollHeight <= list.clientHeight)
+      list = list.parentElement;
+    if (!row || !list || list === frame) return;
+    const shown = list.getBoundingClientRect();
+    const wanted = row.getBoundingClientRect();
+    list.scrollTop += wanted.top + wanted.height / 2 - (shown.top + shown.height / 2);
+  }
 
   /** How long a step the run is still in has taken. */
   function elapsedOf(entry: WorkflowTimelineEntry): number | undefined {
@@ -461,6 +475,7 @@
       data-phone={phone.current ? '' : undefined}
       data-long={longList ? '' : undefined}
       data-testid="run-steps"
+      bind:this={frame}
       bind:clientWidth={frameWidth}
     >
       <ListDetail

@@ -304,6 +304,8 @@
    * the range, which would leave a long list with almost none for hundreds of pixels. */
   .cinder-list-detail__rows.cinder-_scroll-fade-start::before {
     z-index: 2;
+    /* Clear of the frame's hairline, which is drawn under the rows' edges. */
+    margin-inline: var(--cinder-border-width);
     animation-range: 0 calc(var(--cinder-space-6) * 10);
   }
 
