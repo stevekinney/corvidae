@@ -116,7 +116,7 @@ export const productOracles: Record<string, ProductOracle> = {
   },
   'invocation-rule-builder': {
     selector: `[class*="cinder-invocation-rule-builder"]`,
-    attribute: { name: 'aria-label', value: 'PR routing rules' },
+    attribute: { name: 'aria-label', value: 'Pull request rules' },
   },
   'json-editor': { selector: `[class*="cinder-json-editor"]`, text: 'Request payload' },
   'json-viewer': { selector: `[class*="cinder-json-viewer"]`, text: 'wf_3c4fce' },
