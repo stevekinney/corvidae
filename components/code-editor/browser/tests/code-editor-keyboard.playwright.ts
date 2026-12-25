@@ -149,6 +149,9 @@ for (const theme of ['light', 'dark'] as const) {
       await page.locator('.cm-line').first().click();
       await page.keyboard.press('Home');
       await page.keyboard.press('Shift+End');
+      // The editor draws its own caret and selection in the frame after the key press.
+      await page.locator('.cm-cursor').first().waitFor({ state: 'attached' });
+      await page.locator('.cm-selectionBackground').first().waitFor({ state: 'attached' });
       const colors = await page.evaluate(() => {
         const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
         return {
