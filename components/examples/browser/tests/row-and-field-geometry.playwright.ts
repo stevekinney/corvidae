@@ -39,6 +39,36 @@ for (const [slug, selector] of [
   }
 }
 
+test('selectable-row: buttons that drop under the words start where the words start', async ({
+  page,
+}) => {
+  await openFixture(page, 'selectable-row');
+  const row = page
+    .locator('.cinder-selectable-row--has-leading.cinder-selectable-row--has-trailing-actions')
+    .first();
+  const measure = (inlineSize: string, direction: string) =>
+    row.evaluate(
+      (element, [size, value]) => {
+        document.documentElement.dir = value!;
+        (element as HTMLElement).style.inlineSize = size!;
+        const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+        const body = box('.cinder-selectable-row__body');
+        const action = box('.cinder-selectable-row__trailing-actions > *');
+        return {
+          offset: value === 'rtl' ? body.right - action.right : action.left - body.left,
+          under: action.top >= body.bottom,
+        };
+      },
+      [inlineSize, direction],
+    );
+  for (const direction of ['ltr', 'rtl']) {
+    const narrow = await measure('20rem', direction);
+    expect(narrow.under).toBe(true);
+    expect(narrow.offset).toBeCloseTo(0, 0);
+    expect((await measure('40rem', direction)).under).toBe(false);
+  }
+});
+
 test('autocomplete: the active option bar is as tall as the option', async ({ page }) => {
   await openFixture(page, 'autocomplete');
   const input = page.getByRole('combobox').first();
