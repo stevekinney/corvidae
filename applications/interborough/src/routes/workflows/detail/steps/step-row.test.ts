@@ -66,6 +66,15 @@ describe('StepRow', () => {
     expect(track?.getAttribute('aria-label')).toBe('Started 5ms into the run, took 18ms');
   });
 
+  test('starts a bar at the track’s edge when it began almost with the run, and ends it where it did', () => {
+    const { container } = render(StepRow, {
+      props: { entry: entry(), bar: { ...bar, offset: 2, width: 40 }, open: true, row: row() },
+    });
+    const drawn = container.querySelector('.ib-step-row__bar');
+    expect(drawn?.getAttribute('style')).toContain('inset-inline-start: 0%');
+    expect(drawn?.getAttribute('style')).toContain('inline-size: 42%');
+  });
+
   test('draws a track and no bar for a step with no start time, and says so', () => {
     const { container } = render(StepRow, {
       props: { entry: entry(), bar: undefined, open: true, row: row() },
