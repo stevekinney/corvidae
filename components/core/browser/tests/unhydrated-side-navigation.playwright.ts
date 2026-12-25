@@ -454,7 +454,7 @@ test.describe('the drawer while it moves', () => {
       });
     });
 
-    await page.locator('.cinder-sidebar__close').click();
+    await sidebar.locator('.cinder-sidebar__close').click();
     await expect(sidebar).toBeHidden();
     await expect(sidebar).not.toHaveAttribute('data-cinder-closing');
     expect(Number(await sidebar.getAttribute('data-closed-at'))).toBeLessThan(1);
