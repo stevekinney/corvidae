@@ -1272,7 +1272,7 @@ describe('AC14', () => {
         ],
         (_key, value: unknown) =>
           value instanceof Error
-            ? { ...value, message: value.message, stack: value.stack, cause: value.cause }
+            ? [value.message, value.stack, value.cause, Object.entries(value)]
             : value,
       );
       expect(seen).toContain('log-control-sentinel');
