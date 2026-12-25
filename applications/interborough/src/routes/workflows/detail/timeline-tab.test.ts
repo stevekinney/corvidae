@@ -218,8 +218,15 @@ describe('TimelineTab', () => {
       state: Partial<WorkflowState> & { id: string },
       entries: WorkflowTimelineEntry[],
     ) {
-      const spy = spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
-      restoreWidth = () => spy.mockRestore();
+      const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get: () => width,
+      });
+      restoreWidth = () => {
+        if (own === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+        else Object.defineProperty(HTMLElement.prototype, 'clientWidth', own);
+      };
       return render(TimelineTabHarness, {
         props: {
           client: baseClient(entries),

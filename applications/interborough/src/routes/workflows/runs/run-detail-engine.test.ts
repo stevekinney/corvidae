@@ -865,7 +865,7 @@ describe('the sections a caller sees', () => {
     const view = mount(id, ALL_BUT());
 
     // The link is in the stream step's detail, so the step is opened first.
-    await view.findByText('Stream');
+    await view.findByText('Stream: progress');
     await openStepNumber(view.container, 1);
     expect(await view.findByRole('button', { name: 'View chunks of progress' })).not.toBeNull();
   });
@@ -876,7 +876,7 @@ describe('the sections a caller sees', () => {
 
     const view = mount(id, ALL_BUT('streams:read'));
 
-    await view.findByText('Stream');
+    await view.findByText('Stream: progress');
     await openStepNumber(view.container, 1);
     expect(view.queryByRole('button', { name: /View chunks/ })).toBeNull();
   });

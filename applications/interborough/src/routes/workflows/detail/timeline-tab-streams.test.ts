@@ -158,7 +158,7 @@ describe('TimelineTab stream links', () => {
     });
 
     // The steps themselves render.
-    await findByText('Stream');
+    await findByText('Stream: progress');
     await openStepNumber(container, 1);
     expect(queryByRole('button', { name: /View chunks/ })).toBeNull();
     expect(requests).toEqual([]);
