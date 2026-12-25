@@ -688,8 +688,11 @@
     width: 100%;
   }
 
+  /* Each takes its own words' width first, and the tighter sides let both sit on one line at 320px.
+   * An equal half was too narrow there for "Aggregate view", which broke onto two lines. */
   .weft-workflow-list__header-actions .weft-workflow-list__header-action {
-    flex: 1;
+    flex: 1 1 auto;
+    padding-inline: var(--cinder-space-3);
   }
 
   .weft-aggregate-view__attribute-form-field {
