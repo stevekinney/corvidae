@@ -2,6 +2,9 @@
 
 ## 0.43.0
 
+- `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.
+- `WeekSchedule` puts the "On now" pill directly after its window's time range, not in front of the description, so a live row's description starts and wraps where the others do. The pill drops under the range where the two do not fit. Each range and its pill now sit in a new `cinder-week-schedule__when` element.
+- `Skeleton variant="grouped"` accepts `edged`: with `edged={false}` the placeholder draws no edge and takes the `--cinder-surface-inset` tint, as a `GroupedList` with `edged={false}` does.
 - `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
 - The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
 - An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.

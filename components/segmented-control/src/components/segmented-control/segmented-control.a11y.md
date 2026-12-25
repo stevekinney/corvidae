@@ -35,6 +35,10 @@ Group-level `disabled` sets `aria-disabled="true"` on the labelled group root in
 
 `aria-orientation` is present on the labelled group root in **single mode only** — `radiogroup` is a composite widget where orientation guides arrow-key navigation. The `group` role used in multiple mode is not a composite widget, and the `<nav>` used by `variant="navigation"` follows normal link navigation, so `aria-orientation` would be meaningless there.
 
+## Forced colors
+
+Each unchosen option takes its own outline and the chosen one is filled with `Highlight`. With `divided={false}` on an attached control, the group takes one outline instead, so no two outlines meet as a line between options; the chosen option is still filled and a focused option still draws its ring.
+
 ## Why Not `aria-pressed` on Radios?
 
 `aria-pressed` is a state for toggle buttons. Radio buttons use `aria-checked`. Mixing them confuses assistive technology — a screen reader announces "toggle button, pressed" for a radio or "radio button, checked" for a toggle button, creating a mismatch between the announced semantics and the actual interaction model.

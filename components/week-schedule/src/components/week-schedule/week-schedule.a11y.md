@@ -8,7 +8,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 - Review outcome: Pending. The design-reviewer verdict has not been recorded yet.
 - Nearest neighbours: ScheduleBuilder, DescriptionList, Calendar.
 - Why this component exists: A seven-column week grid broke a range such as "2:00–8:00 pm" mid-range. One row per day keeps each range whole and gives the description room.
-- Findings and resolutions: A live window is an inverted "On now" pill, not a colour. Today is a surface and `aria-current="date"`. The range is `nowrap` and a window past midnight says "next day".
+- Findings and resolutions: A live window is an inverted "On now" pill after its range, not a colour. Today is a surface and `aria-current="date"`. The range is `nowrap` and a window past midnight says "next day".
 
 ## Novel interaction accessibility review
 
@@ -30,7 +30,7 @@ Not applicable; nothing in the schedule is focusable.
 
 ### Assistive-technology announcements
 
-The list reads its optional name, then each day, its range and its description; a day with several windows is one list item that reads each window's range and description in turn. Today's row is announced as the current date. The pill reads as text, so liveness is not colour alone.
+The list reads its optional name, then each day, its range, the live pill and its description; a day with several windows is one list item that reads each window's range and description in turn. Today's row is announced as the current date. The pill reads as text, so liveness is not colour alone.
 
 ## Forced colors
 

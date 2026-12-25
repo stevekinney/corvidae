@@ -36,6 +36,7 @@
     trailing = false,
     timed = false,
     divided = true,
+    edged = true,
     chevronColumn = false,
     statusMarker = 'bar',
     statusColumn = true,
@@ -269,6 +270,7 @@
       <div
         class="cinder-skeleton-grouped"
         data-cinder-divided={divided ? undefined : 'false'}
+        data-cinder-edged={edged ? undefined : 'false'}
         aria-hidden="true"
       >
         {#each { length: rowCount } as _, index (index)}

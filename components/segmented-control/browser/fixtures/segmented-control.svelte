@@ -40,6 +40,18 @@
   const showOverflowSelect = query.has('overflowSelect');
   const sections = ['Design', 'Library', 'Perform', 'Pedal', 'Guide'] as const;
   let sectionValue = $state<(typeof sections)[number]>('Design');
+  // COR-3617: each case drawn with `divided` unset and with it false.
+  const showDivided = query.has('divided');
+  const dividedCases = [
+    { key: 'first', label: 'First chosen', value: 'one' },
+    { key: 'last', label: 'Last chosen', value: 'three' },
+    { key: 'small', label: 'Small', value: 'one', size: 'sm' },
+    { key: 'large', label: 'Large', value: 'one', size: 'lg' },
+    { key: 'vertical', label: 'Vertical', value: 'one', orientation: 'vertical' },
+    { key: 'right-to-left', label: 'Right to left', value: 'one', direction: 'rtl' },
+    { key: 'disabled', label: 'With a disabled option', value: 'one', disabled: 'two' },
+  ] as const;
+  const dividedPressed = new SvelteSet(['one']);
   const disabledAttachedValue = new SvelteSet(['one']);
   // The run page's six tabs (COR-2794).
   const runTabs = [
@@ -198,7 +210,57 @@
   </div>
 {/if}
 
-{#if !showCompact && !showTouchReach && !showDisabled && !showOverflowSelect}
+{#if showDivided}
+  <div class="divided-columns">
+    {#each [true, false] as divided (divided)}
+      <div class="divided-column" data-testid={divided ? 'divided' : 'undivided'}>
+        {#each dividedCases as entry (entry.key)}
+          <div data-case={entry.key} dir={'direction' in entry ? entry.direction : undefined}>
+            <SegmentedControl
+              id={`divided-${divided}-${entry.key}`}
+              label={entry.label}
+              value={entry.value}
+              size={'size' in entry ? entry.size : 'md'}
+              orientation={'orientation' in entry ? entry.orientation : 'horizontal'}
+              {...divided ? {} : { divided }}
+            >
+              <Segment value="one">One</Segment>
+              <Segment value="two" disabled={'disabled' in entry}>Two</Segment>
+              <Segment value="three">Three</Segment>
+            </SegmentedControl>
+          </div>
+        {/each}
+        <div data-case="multiple">
+          <SegmentedControl
+            id={`divided-${divided}-multiple`}
+            label="Several"
+            selectionMode="multiple"
+            value={dividedPressed}
+            {...divided ? {} : { divided }}
+          >
+            <Segment value="one">One</Segment><Segment value="two">Two</Segment><Segment
+              value="three">Three</Segment
+            >
+          </SegmentedControl>
+        </div>
+        <div data-case="navigation">
+          <SegmentedControl
+            id={`divided-${divided}-navigation`}
+            label="Navigation"
+            variant="navigation"
+            {...divided ? {} : { divided }}
+          >
+            <Segment href="#one" current>One</Segment><Segment href="#two">Two</Segment><Segment
+              href="#three">Three</Segment
+            >
+          </SegmentedControl>
+        </div>
+      </div>
+    {/each}
+  </div>
+{/if}
+
+{#if !showDivided && !showCompact && !showTouchReach && !showDisabled && !showOverflowSelect}
   <div class="example-grid gap-4">
     <SegmentedControl
       id="segmented-sizing-sm"
@@ -282,6 +344,20 @@
   .example-grid {
     display: grid;
     justify-items: start;
+  }
+
+  .divided-columns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--cinder-space-8);
+  }
+
+  .divided-column {
+    display: grid;
+    justify-items: start;
+    gap: var(--cinder-space-4);
+    min-inline-size: 16rem;
   }
 
   .compact-column {
