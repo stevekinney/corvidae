@@ -12,10 +12,14 @@ import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 
 const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
 
+/** A value as one line, however the formatter wrapped it. */
+const oneLine = (value: string | undefined): string =>
+  (value ?? '').replace(/\s+/g, ' ').replaceAll('( ', '(').replaceAll(' )', ')');
+
 describe('SegmentedControl track edge', () => {
   test('the attached track draws the control edge as an inset ring', () => {
-    expect(declarationsFor(css, '.cinder-segmented-control').get('box-shadow')).toBe(
-      'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control)',
+    expect(oneLine(declarationsFor(css, '.cinder-segmented-control').get('box-shadow'))).toBe(
+      'var(--_cinder-segmented-control-track-shadow, inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control))',
     );
   });
 
@@ -24,8 +28,8 @@ describe('SegmentedControl track edge', () => {
       css,
       '.cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option',
     );
-    expect(rule.get('border')).toBe(
-      'var(--cinder-border-width) solid var(--cinder-border-control)',
+    expect(oneLine(rule.get('border'))).toBe(
+      'var(--cinder-border-width) solid var(--_cinder-segmented-control-option-edge, var(--cinder-border-control))',
     );
   });
 

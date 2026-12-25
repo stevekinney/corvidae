@@ -424,6 +424,45 @@ export const CONTRACT: Record<string, ComponentContract> = {
     },
   },
 
+  'description-list': {
+    kind: 'intersection',
+    html_attrs: 'HTMLDListElement',
+    props: {
+      items: { optional: false, type_kind: 'TSArrayType', default: REQUIRED },
+      variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
+      stack: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      sideBySide: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      density: { optional: true, type_kind: 'TSUnionType', default: L('comfortable') },
+      framed: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
+    },
+    snippets: {
+      actions: sp(1, true),
+    },
+  },
+
+  footer: {
+    kind: 'intersection',
+    html_attrs: 'HTMLElement',
+    props: {
+      brand: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      description: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      groups: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      legalLinks: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      copyright: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      label: { optional: true, type_kind: 'TSStringKeyword', default: L('Footer') },
+      social: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      layout: { optional: true, type_kind: 'TSTypeReference', default: L('columns') },
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
+    },
+    snippets: {
+      logo: s0(true),
+      aside: s0(true),
+    },
+  },
+
   'grouped-list': {
     kind: 'intersection',
     html_attrs: 'HTMLUListElement',
