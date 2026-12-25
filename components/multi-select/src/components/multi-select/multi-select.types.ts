@@ -31,7 +31,7 @@ export type MultiSelectProps<T extends string = string> = {
   selectedIds?: NoInfer<T>[];
   /** Called with the new IDs when a person changes the selection. Not called when the parent sets `selectedIds` or a form resets. */
   onSelectedIdsChange?: (selectedIds: NoInfer<T>[]) => void;
-  /** Native form field name. Emits one hidden input per selected id. */
+  /** Native form field name. Submits one entry per selected id. */
   name?: string;
   /** Visible label rendered in a `<label>` associated via `for`. */
   label?: string;

@@ -28,6 +28,7 @@ import type {
   PendingAsyncActivityPage,
 } from '../types.ts';
 import { isUpstreamHttpFailure } from '../upstream-http-failure.ts';
+import { recordedCancellationReason } from './async-activity-cancellation.ts';
 import { commitFencedEngineWrite } from './fenced-write.ts';
 import type { EngineInternals } from './internals.ts';
 
@@ -511,6 +512,7 @@ export async function recoverPendingAsyncActivities(
         outcome,
         timelineStatus: outcome.status,
         timelineOutput: outcome.status === 'completed' ? outcome.value : outcome.error,
+        ...recordedCancellationReason(outcome),
       });
       continue;
     }

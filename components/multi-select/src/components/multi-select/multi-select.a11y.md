@@ -13,6 +13,10 @@ MultiSelect uses an anchored picker surface with a listbox (`aria-multiselectabl
 - `description`, `warning`, and `error` are composed into `aria-describedby`.
 - `error` is referenced by the trigger through `aria-describedby` and sets `data-cinder-invalid` on the trigger.
 
+## Before the script runs
+
+In server HTML that no script has hydrated, there is no listbox: the trigger is a button with `popovertarget` that opens a native popover holding a list of labelled checkboxes, reached with Tab and toggled with Space. Once mounted each option takes the roles above, and its checkbox stays as the drawn box only: `inert`, `aria-hidden`, out of the tab order and unnamed.
+
 ## Keyboard
 
 | Key                  | Behavior                                        |

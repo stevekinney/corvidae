@@ -18,6 +18,7 @@ import {
   useFakeTimers,
   waitForCondition,
 } from '@lostgradient/testing/fake-timers';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { recordCancellationIntent } from '../../core/task-ledger/task-ledger-transitions.ts';
 import {
   decodeRemoteTaskRecord,
@@ -28,6 +29,7 @@ import {
   type RemoteTaskQueued,
   type RemoteTaskTerminalResolved,
 } from '../../core/task-ledger/task-ledger.ts';
+import { activity, Engine, workflow } from '../../index.ts';
 import { manifestForActivities } from '../../worker/registry-fixtures.test-support.ts';
 import { minimalServeOptions, minimalServerContext } from './server-context.test-support.ts';
 import {
@@ -173,6 +175,7 @@ describe('reassignOrExpireTask', () => {
     await options.engine.storage.put(taskLedgerKey('op-cas-loss'), encodeRemoteTaskRecord(stored));
 
     using errorSpy = spyOn(console, 'error').mockImplementation(() => {});
+    using releaseSpy = spyOn(context.taskQueue, 'release');
 
     // A stale attemptToken on the caller's record no longer matches what is
     // durably stored — requeueExpiredAttempt rejects with "attempt token
@@ -192,6 +195,29 @@ describe('reassignOrExpireTask', () => {
       await options.engine.storage.get(taskLedgerKey('op-cas-loss')),
     );
     expect(persisted?.state).toBe('leased');
+    // The attempt still holds its claim, so the task queue must go on refusing the id.
+    expect(releaseSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the claim when the requeue cannot be written', async () => {
+    const context = minimalServerContext();
+    const options = minimalServeOptions();
+    const stored = leasedFixture({ operationId: 'op-write-fails', leaseDeadline: 0 });
+    await options.engine.storage.put(
+      taskLedgerKey('op-write-fails'),
+      encodeRemoteTaskRecord(stored),
+    );
+    using releaseSpy = spyOn(context.taskQueue, 'release');
+    using _writes = spyOn(options.engine.storage, 'conditionalBatch').mockImplementation(() =>
+      Promise.reject(new Error('disk full')),
+    );
+
+    expect(
+      await throwingRejectionOf(reassignOrExpireTask(context, options, 'op-write-fails', stored)),
+    ).toThrow('disk full');
+
+    expect(releaseSpy).not.toHaveBeenCalled();
+    expect(context.pendingTimers.size).toBe(0);
   });
 
   it('carries workflowId and headers through to the redispatched task', async () => {
@@ -589,5 +615,54 @@ describe('reconcileOrphanedRecords — cancelling records (COR-230, criterion 15
         persisted.disposition === 'cancelled' &&
         persisted.uncertain,
     ).toBe(true);
+  });
+});
+
+describe('reconcileOrphanedRecords — a parked workflow', () => {
+  it('tells it, and frees the id, when the sweep settles an unanswered cancellation', async () => {
+    await using engine = new Engine({ activityExecution: { mode: 'remote', queue: 'default' } });
+    const greet = activity({ name: 'greet', execute: async (input: string) => input });
+    engine.register(
+      workflow({ name: 'greeting' })
+        .activities({ greet })
+        .execute(async function* (context, input: string) {
+          return yield* context.run(greet, input);
+        }),
+    );
+    const handle = await engine.start('greeting', 'long');
+    const failure = throwingRejectionOf(handle.result());
+    let queued: RemoteTaskQueued | undefined;
+    await waitForCondition(
+      async () => {
+        for await (const [, value] of engine.storage.scan('task-ledger:')) {
+          queued = decodeRemoteTaskRecord(value) as RemoteTaskQueued;
+        }
+        return queued !== undefined;
+      },
+      { label: 'the task is in the ledger' },
+    );
+    const past = Date.now() - 60_000;
+    const cancelling = cancellingFixture(past, { operationId: queued!.operationId });
+    await engine.storage.put(
+      taskLedgerKey(cancelling.operationId),
+      encodeRemoteTaskRecord({
+        ...cancelling,
+        workflowId: handle.id,
+        ...(queued!.workflowExecutionToken === undefined
+          ? {}
+          : { workflowExecutionToken: queued!.workflowExecutionToken }),
+      }),
+    );
+    const context = minimalServerContext();
+    using release = spyOn(context.taskQueue, 'release');
+
+    await reconcileOrphanedRecords(
+      context,
+      { ...minimalServeOptions(new MemoryStorage()), engine },
+      NOOP_CLEANUP,
+    );
+
+    expect(await failure).toThrow('operator requested');
+    expect(release).toHaveBeenCalledWith(cancelling.operationId);
   });
 });
