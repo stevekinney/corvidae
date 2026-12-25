@@ -20,6 +20,11 @@
     color: var(--cinder-text-default);
   }
 
+  /* Room between the active option's bar and its words. */
+  .cinder-autocomplete__option.cinder-_option-row {
+    padding-inline: var(--cinder-space-3);
+  }
+
   /* The suggestions float on a surface that has its own edge, so the active row is not boxed again
    * inside it: its raised fill is the cursor, as the rows of a menu read, and a ring around it is
    * a second frame. Forced colours keep the shared `outline: Highlight` cursor. The floating

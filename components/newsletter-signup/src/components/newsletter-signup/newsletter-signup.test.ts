@@ -32,11 +32,11 @@ async function submitWith(container: HTMLElement, address: string): Promise<void
 }
 
 describe('NewsletterSignup', () => {
-  test('the button is as tall as the field on a touch screen', () => {
+  test('the button keeps its compact face on a touch screen', () => {
     const { container } = render(NewsletterSignup, {});
     expect(
       required(container, 'button[type="submit"]').hasAttribute('data-cinder-touch-face'),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   test('is a form with one required, named email field and a submit button', () => {

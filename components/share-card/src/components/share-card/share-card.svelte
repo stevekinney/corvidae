@@ -282,12 +282,13 @@
      does. -->
 {#snippet shareButton(action: ShareCardAction)}
   {const shareCopied = $derived(copiedKey === 'share-fallback')}
+  {const shareFailed = $derived(failedKey === 'share-fallback')}
   <button
     type="button"
     class="cinder-share-card__action"
     data-cinder-action={action.key}
     data-cinder-copied={shareCopied ? '' : undefined}
-    data-cinder-failed={failedKey === 'share-fallback' ? '' : undefined}
+    data-cinder-failed={shareFailed ? '' : undefined}
     onclick={() => {
       // Honour a consumer onclick (analytics/side-effects) on the native share
       // action too, then run the share. `void` marks the floating promise as
@@ -297,24 +298,24 @@
     }}
     aria-label={action.label}
     title={iconOnly ? action.label : undefined}
-    data-cinder-icon-only={iconOnly ? '' : undefined}
+    data-cinder-icon-only={iconOnly && !shareFailed ? '' : undefined}
   >
     <!-- `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if shareCopied}
         <Check class="cinder-share-card__icon" />
-      {:else if failedKey === 'share-fallback'}
+      {:else if shareFailed}
         <X class="cinder-share-card__icon" />
       {:else}
         <Share2 class="cinder-share-card__icon" />
       {/if}
     </span>
-    {#if iconOnly}
-      <!-- The mark changes to a check or a cross, and the live region says which. -->
+    {#if shareFailed}
+      Copy failed
+    {:else if iconOnly}
+      <!-- A check says it worked, and the live region says so in words. A failure is written out. -->
     {:else if shareCopied}
       {copiedLabel}
-    {:else if failedKey === 'share-fallback'}
-      Copy failed
     {:else if action.labelSnippet}
       {@render action.labelSnippet()}
     {:else}
@@ -344,7 +345,7 @@
     }}
     aria-label={action.label}
     title={iconOnly ? action.label : undefined}
-    data-cinder-icon-only={iconOnly ? '' : undefined}
+    data-cinder-icon-only={iconOnly && failedKey !== action.key ? '' : undefined}
   >
     <!-- `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
     <span class="cinder-share-card__action-icon" aria-hidden="true">
@@ -358,12 +359,12 @@
         <Copy class="cinder-share-card__icon" />
       {/if}
     </span>
-    {#if iconOnly}
-      <!-- The mark changes to a check or a cross, and the live region says which. -->
+    {#if failedKey === action.key}
+      Copy failed
+    {:else if iconOnly}
+      <!-- A check says it worked, and the live region says so in words. A failure is written out. -->
     {:else if copiedKey === action.key}
       {copiedLabel}
-    {:else if failedKey === action.key}
-      Copy failed
     {:else if action.labelSnippet}
       {@render action.labelSnippet()}
     {:else}

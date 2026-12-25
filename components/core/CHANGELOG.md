@@ -20,12 +20,12 @@
 - `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
 - The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
 - An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
-- `ShareCard` puts copy and share beside the value as icon buttons. A page's own `actions` keep their labels.
+- `ShareCard` puts copy and share beside the value as icon buttons. A copy that fails still says "Copy failed". A page's own `actions` keep their labels.
 - `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
 - `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
 - The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
-- `NewsletterSignup` draws no required mark on its one field, and its button is as tall as the field on a touch screen.
+- `NewsletterSignup` draws no required mark on its one field.
 - `Toolbar` sets two groups further apart than the controls inside one.
 - `ParameterField` draws its bar only beside a value that was changed. An inherited value has none.
 - `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.

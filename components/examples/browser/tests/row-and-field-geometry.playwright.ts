@@ -98,6 +98,21 @@ test('parameter-field: only a changed value carries the bar', async ({ page }) =
   expect(await field.boundingBox()).toEqual(before);
 });
 
+test('autocomplete: the active option bar stands clear of its words', async ({ page }) => {
+  await openFixture(page, 'autocomplete');
+  const input = page.getByRole('combobox').first();
+  await input.fill('a');
+  await input.press('ArrowDown');
+  const option = page.locator('.cinder-autocomplete__option[data-cinder-active]').first();
+  await expect(option).toBeVisible();
+  const gap = await option.evaluate(
+    (element) =>
+      Number.parseFloat(getComputedStyle(element).paddingLeft) -
+      Number.parseFloat(getComputedStyle(element, '::before').inlineSize),
+  );
+  expect(gap).toBeGreaterThanOrEqual(8);
+});
+
 test('autocomplete: the active option bar is as tall as the option', async ({ page }) => {
   await openFixture(page, 'autocomplete');
   const input = page.getByRole('combobox').first();
