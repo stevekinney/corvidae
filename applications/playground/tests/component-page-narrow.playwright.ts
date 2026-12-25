@@ -177,6 +177,9 @@ test('the preview controls keep to one row on a 390px phone, at any chosen width
     const expand = (await controls.getByRole('button', { name: 'Expand' }).boundingBox())!;
     expect(expand.y, width).toBeLessThan(widths.y + widths.height);
     expect(expand.x, width).toBeGreaterThanOrEqual(widths.x + widths.width);
+    // The icon sits in the middle of its button, with no room kept for the hidden word.
+    const icon = (await controls.locator('.dx-viewport__expand svg').boundingBox())!;
+    expect(icon.x + icon.width / 2, width).toBeCloseTo(expand.x + expand.width / 2, 0);
   }
 });
 

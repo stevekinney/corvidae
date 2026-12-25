@@ -2624,6 +2624,10 @@
   /* A phone has room for the widths and one icon, so the words and the readout stay for a screen
      reader only and the controls keep to one row. */
   @media (max-width: 30rem) {
+    .dx-viewport__expand :global(.cinder-button) {
+      gap: 0;
+      padding-inline: var(--cinder-space-2);
+    }
     .dx-viewport__expand-label,
     .dx-viewport__readout {
       position: absolute;
