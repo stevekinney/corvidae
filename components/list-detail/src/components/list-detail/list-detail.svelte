@@ -15,6 +15,7 @@
   import ChevronsRight from '@lucide/svelte/icons/chevrons-right';
   import { tick, untrack } from 'svelte';
 
+  import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
@@ -148,6 +149,12 @@
   // leaves the detail's empty state, with the way back on the rail.
   const toggleShown = $derived(listCollapsible && !narrow);
   const collapsed = $derived(toggleShown && listCollapsed);
+  // Rows that scroll in their own pane fade out under the header. A stacked list scrolls with the
+  // page, and a `listBody` (a table) can hold a sticky heading of its own, which a fade would cover.
+  const headerFade = $derived(
+    header !== undefined && listBody === undefined && !narrow && !below,
+  );
+  const markHeaderFade = overflowFadeEdges('block');
   // The list pane's size, which places the handle on the divider as the divider is dragged.
   let listPaneWidth = $state(0);
   // The Hide handle floats over the list's rows only in the side-by-side layout; the rows keep
@@ -419,7 +426,11 @@
         </CompactActions>
       </header>
     {/if}
-    <div class="cinder-list-detail__rows" aria-busy={loading ? 'true' : undefined}>
+    <div
+      class={classNames('cinder-list-detail__rows', headerFade && 'cinder-_scroll-fade-start')}
+      aria-busy={loading ? 'true' : undefined}
+      {@attach headerFade ? markHeaderFade : undefined}
+    >
       {#if loading}
         <Skeleton
           variant="list"
