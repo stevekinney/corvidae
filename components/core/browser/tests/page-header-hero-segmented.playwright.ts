@@ -96,6 +96,44 @@ async function labelContrast(page: Page, option: Locator): Promise<number> {
   );
 }
 
+/** The mean luminance of what an option paints behind its label. */
+async function paintedLuminance(page: Page, option: Locator): Promise<number> {
+  await option.scrollIntoViewIfNeeded();
+  const hidden = await page.addStyleTag({
+    content: `${OPTION}, ${OPTION} * { color: transparent !important; }`,
+  });
+  const png = await option.screenshot();
+  await hidden.evaluate((node) => (node as Element).remove());
+  return page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    const linear = (channel: number) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    let total = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      total +=
+        0.2126 * linear(pixels[index]!) +
+        0.7152 * linear(pixels[index + 1]!) +
+        0.0722 * linear(pixels[index + 2]!);
+    }
+    return total / (pixels.length / 4);
+  }, png.toString('base64'));
+}
+
+/** The WCAG contrast ratio of two luminances. */
+function luminanceRatio(first: number, second: number): number {
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
 /** Every option's contrast in one tone, keyed by control and label. */
 async function contrasts(page: Page, tone: string): Promise<Record<string, number>> {
   const options = page.getByTestId(`segmented-${tone}`).locator(OPTION);
@@ -108,6 +146,14 @@ async function contrasts(page: Page, tone: string): Promise<Record<string, numbe
     readings[key] = Math.round((await labelContrast(page, option)) * 100) / 100;
   }
   return readings;
+}
+
+/** Narrower than the options, so a radio control falls back to its stacked radio list. */
+async function stack(control: Locator, inlineSize = 'var(--cinder-space-24)') {
+  await control.evaluate((element, size) => {
+    element.closest<HTMLElement>('.cinder-page-header__hero-actions')!.style.inlineSize = size;
+  }, inlineSize);
+  await expect(control).toHaveAttribute('data-cinder-orientation', 'vertical');
 }
 
 for (const width of WIDTHS) {
@@ -204,7 +250,6 @@ for (const tone of TONES) {
         expect(await labelContrast(page, option)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
         await option.hover();
         await page.mouse.down();
-        await expect(option).not.toHaveCSS('background-image', 'none');
         expect(await labelContrast(page, option)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
         // Released away from the option, so nothing is chosen.
         await page.mouse.move(0, 0);
@@ -212,6 +257,74 @@ for (const tone of TONES) {
       }
     });
   }
+
+  test(`a press shows at least as much as hover on the ${tone} hero`, async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await open(page, 1280);
+    const touchContext = await browser.newContext({
+      ...(baseURL === undefined ? {} : { baseURL }),
+      hasTouch: true,
+      isMobile: true,
+    });
+    const touch = await touchContext.newPage();
+    await open(touch, 1280);
+    expect(await touch.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
+    // One option near each end of the band.
+    for (const name of ['Mon', 'Sun']) {
+      const idle = (target: Page) =>
+        target.locator(`#segmented-${tone}-days`).getByRole('link', { name });
+      const resting = await paintedLuminance(page, idle(page));
+      await idle(page).hover();
+      const hover = luminanceRatio(await paintedLuminance(page, idle(page)), resting);
+      for (const target of [page, touch]) {
+        const rest = target === page ? resting : await paintedLuminance(target, idle(target));
+        await idle(target).hover();
+        await target.mouse.down();
+        const pressed = await paintedLuminance(target, idle(target));
+        await target.mouse.move(0, 0);
+        await target.mouse.up();
+        const press = luminanceRatio(pressed, rest);
+        const pointer = target === page ? 'mouse' : 'touch';
+        console.log(
+          `press ${tone} ${name} ${pointer} ${press.toFixed(3)} hover ${hover.toFixed(3)}`,
+        );
+        expect(press).toBeGreaterThanOrEqual(hover);
+      }
+    }
+    await touchContext.close();
+  });
+
+  test(`a wholly disabled control keeps its track on the ${tone} hero`, async ({ page }) => {
+    await open(page, 1280);
+    const control = page.locator(`#segmented-${tone}-off`);
+    await expect(control).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  });
+
+  test(`stacked disabled radios are dimmed on the ${tone} hero only`, async ({ page }) => {
+    await open(page, 320);
+    for (const [hero, dimmed] of [
+      [tone, true],
+      ['tint', false],
+    ] as const) {
+      const control = page.locator(`#segmented-${hero}-off`);
+      await stack(control, 'var(--cinder-space-12)');
+      for (const radio of await control.locator('.cinder-radio-row__control').all()) {
+        if (dimmed) await expect(radio).not.toHaveCSS('filter', 'none');
+        else await expect(radio).toHaveCSS('filter', 'none');
+      }
+    }
+  });
+
+  test(`asking for more contrast keeps the edges on the ${tone} hero`, async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more' });
+    await open(page, 1280);
+    const days = page.locator(`#segmented-${tone}-days`);
+    await expect(days).toHaveCSS('box-shadow', /inset/u);
+    await expect(days.locator(CHOSEN)).not.toHaveCSS('box-shadow', /rgba\(0, 0, 0, 0\) 0px/u);
+  });
 
   test(`the focus ring reads on the ${tone} hero`, async ({ page }) => {
     await open(page, 1280);
@@ -288,14 +401,6 @@ for (const tone of TONES) {
     await tab.hover();
     expect(await labelContrast(page, tab)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
   });
-}
-
-/** Narrower than the options, so a radio control falls back to its stacked radio list. */
-async function stack(control: Locator, inlineSize = 'var(--cinder-space-24)') {
-  await control.evaluate((element, size) => {
-    element.closest<HTMLElement>('.cinder-page-header__hero-actions')!.style.inlineSize = size;
-  }, inlineSize);
-  await expect(control).toHaveAttribute('data-cinder-orientation', 'vertical');
 }
 
 for (const tone of TONES) {

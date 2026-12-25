@@ -243,6 +243,14 @@
     --_cinder-segmented-control-pill-focus-inset: initial;
   }
 
+  /* The radio beside a disabled row's label is a picture of the choice, so a host can dim it with
+     the label. Unset, it draws as Radio does. */
+  .cinder-segmented-control-container[data-cinder-stacked]
+    .cinder-segmented-control-option:is(:disabled, [aria-disabled='true'])
+    .cinder-radio-row__control {
+    filter: var(--_cinder-segmented-control-disabled-radio-filter, none);
+  }
+
   /* A stacked row is drawn at RadioGroup's rhythm: a row as tall as its label's line, a gap of
      space-2 between rows. The touch target is the hit area (an invisible box 44px tall centred on
      the row), never the drawn height, so a phone's list of choices reads like the RadioGroups
@@ -959,7 +967,7 @@
   .cinder-segmented-control[aria-disabled='true']:not([data-cinder-variant='tablist']):not(
       [data-cinder-detached]
     ) {
-    background: transparent;
+    background: var(--_cinder-segmented-control-disabled-track, transparent);
     box-shadow: var(
       --_cinder-segmented-control-track-shadow,
       inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled)

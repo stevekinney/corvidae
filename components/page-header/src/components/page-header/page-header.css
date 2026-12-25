@@ -878,7 +878,7 @@
     /* cinder-allow-raw-color: structural-pattern — the indigo label on a white fill */
     --_cinder-hero-on-white: oklch(42% 0.2 272);
     /* cinder-allow-raw-color: structural-pattern — a dimmed label, 4.5:1 on either band and track */
-    --_cinder-hero-disabled-label: oklch(100% 0 0 / 0.88);
+    --_cinder-hero-disabled-label: oklch(100% 0 0 / 0.77);
   }
 
   :is(.cinder-page-header[data-cinder-tone='accent'], .cinder-page-header[data-cinder-tone='night'])
@@ -1012,17 +1012,12 @@
       .cinder-segmented-control:not([data-cinder-variant='tablist']) {
       /* cinder-allow-raw-color: structural-pattern — the translucent segmented-control track */
       --_cinder-segmented-control-track: oklch(100% 0 0 / 0.1);
-      --_cinder-segmented-control-track-shadow: none;
-      --_cinder-segmented-control-separator: none;
-      --_cinder-segmented-control-option-edge: transparent;
       /* cinder-allow-raw-color: structural-pattern — a white label on the track */
       --_cinder-segmented-control-label: oklch(100% 0 0);
       /* cinder-allow-raw-color: structural-pattern — the label under the pointer */
       --_cinder-segmented-control-label-hover: oklch(100% 0 0);
       /* cinder-allow-raw-color: structural-pattern — the hover fill on the track */
       --_cinder-segmented-control-hover: oklch(100% 0 0 / 0.08);
-      /* Darkens, so a pressed label never loses contrast. */
-      --_cinder-hero-press: color-mix(in oklch, var(--_cinder-hero-on-white), transparent 70%);
       --_cinder-segmented-control-press: linear-gradient(
         var(--_cinder-hero-press),
         var(--_cinder-hero-press)
@@ -1030,7 +1025,6 @@
       /* cinder-allow-raw-color: structural-pattern — the white pill of the chosen option */
       --_cinder-segmented-control-pill: oklch(100% 0 0);
       --_cinder-segmented-control-pill-label: var(--_cinder-hero-on-white);
-      --_cinder-segmented-control-pill-edge: transparent;
       /* A white ring alone merges into the white pill, so focus adds an indigo ring inside it. */
       --_cinder-segmented-control-pill-focus-inset: inset 0 0 0 var(--cinder-ring-width)
         var(--_cinder-hero-on-white);
@@ -1042,10 +1036,41 @@
       --_cinder-segmented-control-disabled-label: var(--_cinder-hero-disabled-label);
       /* The dimming is slight, to stay readable, so the weight marks it too. */
       --_cinder-segmented-control-disabled-weight: var(--cinder-font-normal);
+      /* cinder-allow-raw-color: structural-pattern — a wholly disabled control keeps a fainter track */
+      --_cinder-segmented-control-disabled-track: oklch(100% 0 0 / 0.08);
+      /* The stacked radios of a disabled row: without their accent or near-black fill. */
+      --_cinder-segmented-control-disabled-radio-filter: grayscale(1) opacity(0.6);
       /* cinder-allow-raw-color: structural-pattern — the chosen option's pill, dimmed */
       --_cinder-segmented-control-disabled-pill: oklch(100% 0 0 / 0.7);
       --_cinder-segmented-control-disabled-pill-label: var(--_cinder-hero-on-white);
-      --_cinder-segmented-control-disabled-edge-color: transparent;
+    }
+
+    /* A press has to show over hover and without it, and neither band can borrow the other's
+       wash: black is invisible on the near-black night band, and white takes the labels under
+       4.5:1 on the accent band. */
+    .cinder-page-header[data-cinder-tone='accent'] .cinder-segmented-control {
+      /* cinder-allow-raw-color: structural-pattern — a press darkens the accent band */
+      --_cinder-hero-press: oklch(0% 0 0 / 0.4);
+    }
+
+    .cinder-page-header[data-cinder-tone='night'] .cinder-segmented-control {
+      /* cinder-allow-raw-color: structural-pattern — a press lightens the night band */
+      --_cinder-hero-press: oklch(100% 0 0 / 0.14);
+    }
+
+    /* No edges on the band, unless more contrast is asked for: the control's own come back. */
+    @media (not (prefers-contrast: more)) {
+      :is(
+          .cinder-page-header[data-cinder-tone='accent'],
+          .cinder-page-header[data-cinder-tone='night']
+        )
+        .cinder-segmented-control:not([data-cinder-variant='tablist']) {
+        --_cinder-segmented-control-track-shadow: none;
+        --_cinder-segmented-control-separator: none;
+        --_cinder-segmented-control-option-edge: transparent;
+        --_cinder-segmented-control-pill-edge: transparent;
+        --_cinder-segmented-control-disabled-edge-color: transparent;
+      }
     }
 
     /* The tablist has no track: its chosen tab's indigo label and bar sat on the indigo band. */
