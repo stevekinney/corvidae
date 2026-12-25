@@ -49,11 +49,6 @@
   <p data-testid="asked">{asked.join(' ')}</p>
 </div>
 
-<!-- A start step for which the server already knows the address. -->
-<div data-testid="supplied">
-  <SignInForm {methods} attempt={{ purpose: 'sign-in', step: 'start', email: 'ada@example.com' }} />
-</div>
-
 <div data-testid="code">
   <SignInForm {methods} {returnTo} attempt={sent} />
 </div>
@@ -105,4 +100,10 @@
     endAction={`${base}/sessions/end`}
     {returnTo}
   />
+</div>
+
+<!-- A start step for which the server already knows the address. It stays last: the scriptless
+     specs click the blocks above where they stand. -->
+<div data-testid="supplied">
+  <SignInForm {methods} attempt={{ purpose: 'sign-in', step: 'start', email: 'ada@example.com' }} />
 </div>
