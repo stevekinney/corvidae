@@ -192,6 +192,44 @@ test('the code under a preview draws no edge inside the card’s own border', as
   expect(edge).toMatch(/^(none|rgba\(0, 0, 0, 0\).*)$/);
 });
 
+for (const width of [375, 1280]) {
+  test(`the preview’s controls, component, caption and code start on one line at ${width}px`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 844 });
+    await page.goto('/page/audio-player');
+    await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+    await expect(page.locator('.dx-playground__snippet .shiki .line').first()).toBeVisible();
+    const starts = await page
+      .locator('.dx-playground__stage')
+      .evaluate((card) =>
+        [
+          '.dx-viewport [role="radiogroup"]',
+          '.dx-stage__canvas .example-preview',
+          '.dx-stage__label',
+          '.dx-playground__snippet .shiki .line',
+        ].map((selector) => Math.round(card.querySelector(selector)!.getBoundingClientRect().left)),
+      );
+    expect(Math.max(...starts) - Math.min(...starts), starts.join(', ')).toBeLessThanOrEqual(1);
+  });
+}
+
+test('section tabs fade only at an edge they run past', async ({ page }) => {
+  const fades = () =>
+    page.locator('.dx-toc__list').evaluate((strip) => {
+      const style = getComputedStyle(strip);
+      return ['start', 'end'].map((edge) =>
+        Number.parseFloat(style.getPropertyValue(`--dx-toc-fade-${edge}`)),
+      );
+    });
+  await page.goto('/page/action-row');
+  await expect.poll(fades).toEqual([0, 40]);
+  await page.locator('.dx-toc__list').evaluate((strip) => strip.scrollTo(strip.scrollWidth, 0));
+  await expect.poll(fades).toEqual([40, 0]);
+  await resizeAndSettle(page, { width: 1280, height: 812 });
+  await expect.poll(fades).toEqual([0, 0]);
+});
+
 test('wide documentation keeps paragraphs readable and code samples use the available width', async ({
   page,
 }) => {

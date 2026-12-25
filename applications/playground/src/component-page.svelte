@@ -2579,7 +2579,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2) var(--cinder-space-3);
-    padding: var(--cinder-space-2-5, 0.625rem) var(--cinder-space-3);
+    padding: var(--cinder-space-2-5, 0.625rem) var(--cinder-space-4);
     border-block-end: 1px solid var(--cinder-border-muted);
   }
   .dx-viewport__expand {
@@ -2637,6 +2637,11 @@
   .dx-playground__stage .dx-stage__canvas {
     flex: 1;
     min-height: 8rem;
+  }
+  /* The code block's own inset, so the controls, the component, the caption and the code all start
+     on one line. */
+  .dx-playground__stage :is(.dx-stage__canvas, .dx-stage__note) {
+    padding-inline: var(--cinder-space-4);
   }
   /* The code is the card's last row, so the card's border is the only one it has. */
   .dx-playground__snippet {
@@ -2769,6 +2774,42 @@
   }
   .dx-toc__list::-webkit-scrollbar {
     display: none;
+  }
+  /* Tabs that run past an edge fade there, so a cut word reads as more to scroll to. A strip that
+     fits has no scroll range, so nothing fades. Chromium holds the last value once a strip grows to
+     fit, so the wide layout, where every strip fits, leaves the animation out. */
+  @media (max-width: 40rem) {
+    @supports (animation-timeline: scroll()) {
+      .dx-toc__list {
+        mask-image: linear-gradient(
+          to right,
+          transparent,
+          black var(--dx-toc-fade-start),
+          black calc(100% - var(--dx-toc-fade-end)),
+          transparent
+        );
+        animation: dx-toc-fade linear;
+        animation-timeline: scroll(self inline);
+      }
+    }
+  }
+  @property --dx-toc-fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --dx-toc-fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @keyframes dx-toc-fade {
+    from {
+      --dx-toc-fade-end: 2.5rem;
+    }
+    to {
+      --dx-toc-fade-start: 2.5rem;
+    }
   }
   .dx-toc__link {
     display: block;
