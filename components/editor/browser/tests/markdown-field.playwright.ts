@@ -684,6 +684,29 @@ test('requests no remote image, however it arrives, and keeps it in the value', 
   await expect(page.locator('img[src*="images.example"]')).toHaveCount(0);
 });
 
+test('keeps a dropped picture when Enter arrives before the click is reported', async ({
+  componentPage,
+}) => {
+  const { page } = await openOptions(componentPage);
+  await deliver(page, 'paste', { 'text/html': '<p>first</p><p>second</p>' });
+  // The drop leaves the new picture selected.
+  await deliver(page, 'drop', {
+    'text/html': '<p><img src="https://images.example/dropped.png"></p>',
+  });
+  // On a busy page the keys queued behind a click run before the browser reports the caret it
+  // moved (`selectionchange`). Holding the report back is that order every time.
+  await page.evaluate(() =>
+    window.addEventListener('selectionchange', (event) => event.stopImmediatePropagation(), true),
+  );
+  await page.locator('#received .ProseMirror p', { hasText: 'second' }).click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('after');
+  // Enter went in where the click put the caret, and the picture is still ahead of it.
+  await expect(page.getByTestId('received-value')).toContainText(
+    /dropped\.png[\s\S]*first\s+second\s+after/,
+  );
+});
+
 test('shows the four chosen buttons at 390 pixels, under the chosen name', async ({
   componentPage,
 }) => {

@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'bun:test';
 
 import { assertThemeBuilderPages } from '../scripts/static-export.ts';
-import { handleRequest } from './playground-server.ts';
+import { handleRequest, PORT } from './playground-server.ts';
 import { SITE_ORIGIN } from './site-origin.ts';
 
 /** Another host than the published one, which every canonical link must still name. */
-const ORIGIN = 'https://playground.local';
+const ORIGIN = `http://localhost:${PORT}`;
 
 /** The thirteen approved regression routes. */
 const REGRESSION_ROUTES = [

@@ -48,6 +48,19 @@ export type RequestEvent = {
   setHeaders(this: void, headers: Record<string, string>): void;
   getClientAddress(): string;
   signal: AbortSignal;
+  /**
+   * Keep `work` alive after the response has been sent. With a {@link BackgroundContext} the work
+   * goes to the host's `waitUntil`; without one the server holds it until it settles. A rejection
+   * reaches `handleError` either way.
+   */
+  waitUntil(this: void, work: Promise<unknown>): void;
+};
+/**
+ * The host's way to keep work alive after a response, passed as the second argument of an
+ * application's `fetch`. A Cloudflare Worker passes the `ctx` of its `fetch` handler.
+ */
+export type BackgroundContext = {
+  waitUntil(work: Promise<unknown>): void;
 };
 export type ServerLoadEvent = RequestEvent &
   Pick<UniversalLoadEvent, "parent" | "depends" | "untrack">;
@@ -92,6 +105,15 @@ export type FetchArrival = {
    * stripped.
    */
   root: boolean;
+  /** The request's {@link RequestEvent.waitUntil}. */
+  waitUntil(this: void, work: Promise<unknown>): void;
+};
+/** What a mount is told when it starts. */
+export type MountStart = {
+  /** The application's `publicOrigin`. */
+  publicOrigin: string;
+  /** The mount's full public path: the application's base path followed by the mount's path. */
+  mountPath: string;
 };
 /**
  * Serves a request for a mount. The optional second argument says how the request arrived, so one
@@ -117,16 +139,27 @@ export type FetchService =
 /** One service with an application-relative mount and exact public root paths. */
 export type FetchServiceGroup = {
   rootPaths: (this: void, basePath: string) => readonly string[];
-  /** Exact public paths for cookie-free, originless machine form POSTs. */
-  machineFormPaths?: (this: void, basePath: string) => readonly string[];
-  start: (this: void, basePath: string) => FetchService | Promise<FetchService>;
+  start: (
+    this: void,
+    mount: MountStart,
+  ) => FetchService | Promise<FetchService>;
 };
 export type ApplicationOptions = {
+  /**
+   * The one address the application answers at: exactly an HTTPS origin, or an HTTP loopback
+   * origin (`localhost`, `*.localhost`, `127.0.0.0/8` or `[::1]`), as `new URL(value).origin`
+   * writes it. Anything else throws when the application is created. A request for another host
+   * is refused with 421, except that a `GET` for a page redirects here, and a write from another
+   * site is refused with 403. A Worker usually passes its `PUBLIC_ORIGIN` variable, which
+   * `velveteen dev` sets to the address it serves.
+   */
+  publicOrigin: string;
   mounts?:
     | Readonly<
         Record<
           string,
-          (() => FetchService | Promise<FetchService>) | FetchServiceGroup
+          | ((mount: MountStart) => FetchService | Promise<FetchService>)
+          | FetchServiceGroup
         >
       >
     | undefined;

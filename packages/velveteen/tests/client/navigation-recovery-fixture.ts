@@ -50,10 +50,16 @@ export async function startRecoveryFixture(mode: "development" | "production") {
     if (!built.success || built.logs.length)
       throw new Error(built.logs.map(String).join("\n"));
     const bootstrap = await built.outputs[0]!.text();
-    application = await createApplication({ generation });
     server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
+      fetch: () => new Response(null, { status: 503 }),
+    });
+    application = await createApplication({
+      publicOrigin: server.url.origin,
+      generation,
+    });
+    server.reload({
       async fetch(request) {
         const url = new URL(request.url);
         if (url.pathname === brokenChunk) {

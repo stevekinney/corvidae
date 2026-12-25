@@ -42,7 +42,13 @@ test("G02: real browser typed client calls an authenticated host and invalidates
       remotes: RemoteDefinitions;
     };
     let hooks = 0;
+    server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: () => new Response(null, { status: 503 }),
+    });
     app = await createApplication({
+      publicOrigin: server.url.origin,
       generation,
       remotes,
       hooks: {
@@ -58,7 +64,8 @@ test("G02: real browser typed client calls an authenticated host and invalidates
         },
       },
     });
-    server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.fetch });
+    const serving = app;
+    server.reload({ fetch: (request) => serving.fetch(request) });
     const page = await browser.newPage();
     const diagnostics: string[] = [];
     page.on("pageerror", (error) => diagnostics.push(error.message));

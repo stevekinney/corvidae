@@ -156,11 +156,11 @@ if (import.meta.main) {
   let lines: string[];
   if (process.argv[2] === '--test-list') {
     const root = resolve(import.meta.dirname, '../../../../..');
-    const placement = JSON.parse(
-      readFileSync(resolve(root, 'packages/component-tooling/browser-spec-placement.json'), 'utf8'),
-    ) as {
-      specs: Record<string, string>;
-    };
+    const specOwners = Object.fromEntries(
+      [...new Bun.Glob('components/*/browser/tests/*.playwright.ts').scanSync({ cwd: root })].map(
+        (path) => [basename(path), path.split('/')[1]!],
+      ),
+    );
     const paths = new Bun.Glob(
       '{components,packages}/*/browser/tests/components-sweep.playwright.ts',
     );
@@ -173,7 +173,7 @@ if (import.meta.main) {
     lines = screenshotTestList(
       screenshotSweepEntries(entries, scope).map(({ slug }) => slug),
       suites,
-      placement.specs,
+      specOwners,
     );
   } else {
     lines = expectedScreenshotImages(entries, scope);

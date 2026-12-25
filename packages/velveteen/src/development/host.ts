@@ -10,7 +10,7 @@ import type { Revision } from "./documents.ts";
 import { serveFront } from "./front.ts";
 import { changedPaths, takeSnapshot, type Snapshot } from "./watch.ts";
 import { createWorkerBuilder, workerFile } from "./worker-build.ts";
-import { startWrangler } from "./wrangler.ts";
+import { freePort, startWrangler } from "./wrangler.ts";
 
 /** How often the sources are compared with the last build. */
 const pollMilliseconds = 100;
@@ -59,7 +59,11 @@ async function run(options: HostOptions): Promise<void> {
   let signature = first.signature;
   let revision: Revision = { build: 0, data: 0 };
 
+  // Chosen before Wrangler starts, because the Worker is told the address it is visited at.
+  const port = options.port || freePort();
+  const publicOrigin = new URL(`http://localhost:${port}`).origin;
   const wrangler = await startWrangler({
+    publicOrigin,
     projectDirectory: options.projectDirectory,
     configPath: options.configPath,
     script: workerFile(options.directory),
@@ -157,13 +161,13 @@ async function run(options: HostOptions): Promise<void> {
     ).default;
     const front = serveFront({
       hostname: options.hostname,
-      port: options.port,
+      port,
       upstream: wrangler.url,
       shell,
       current,
       revision,
     });
-    process.send?.({ url: front.server.url.href });
+    process.send?.({ url: `${publicOrigin}/` });
 
     for (;;) {
       await current();

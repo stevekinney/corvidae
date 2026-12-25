@@ -86,6 +86,31 @@ describe('fetchRunDetail', () => {
     expect(detail.failedStep).toBe(3);
   });
 
+  test('counts a workflow file’s steps, not the engine’s operations between them', async () => {
+    const detail = await fetchRunDetail(
+      client({ timeline: [entry({ stepIndex: 4, documentStep: 1, status: 'failed' })] }),
+      'run-5',
+    );
+
+    expect(detail.failedStep).toBe(2);
+  });
+
+  test('names the step a run that is going is on with the run’s workflow and version', async () => {
+    const asked: unknown[] = [];
+    const reads = client({ timeline: [entry({ status: 'running', operationLabel: 'agent' })] });
+    Object.assign(reads.operations, {
+      'weft.workflows.get': () =>
+        Promise.resolve({ type: 'release-notes', versionTuple: { workflowVersion: 'v1' } }),
+    });
+    const detail = await fetchRunDetail(reads, 'run-6', (run) => {
+      asked.push(run);
+      return Promise.resolve('Collect merged changes');
+    });
+
+    expect(asked).toEqual([{ id: 'run-6', type: 'release-notes', version: 'v1' }]);
+    expect(detail.currentStep).toBe('Collect merged changes');
+  });
+
   test('says what it could read when one of the reads fails', async () => {
     const cases: ReadonlyArray<ReadonlyArray<'get' | 'timeline' | 'provenance'>> = [
       ['get'],
@@ -118,9 +143,9 @@ describe('runDetailLine', () => {
   test('says how a run that is going started and where it is', () => {
     expect(
       runDetailLine({ manual: true, currentStep: 'Collecting merged changes' }, 'running'),
-    ).toBe('Started with Run now. Collecting merged changes');
+    ).toBe('Started with Run now. Current step: Collecting merged changes');
     expect(runDetailLine({ manual: false, currentStep: 'Collecting' }, 'running')).toBe(
-      'Collecting',
+      'Current step: Collecting',
     );
   });
 

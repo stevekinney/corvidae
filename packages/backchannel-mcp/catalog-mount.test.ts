@@ -134,6 +134,7 @@ test('mounts a hosted issuer and catalog in a Velveteen app', async () => {
     mcp: { serverInfo: { name: 'equipment', version: '1' }, authorization },
   })['/api'];
   const app = await createApplication({
+    publicOrigin: 'https://equipment.example',
     generation: {
       directory: '.',
       manifest: {
@@ -171,10 +172,9 @@ test('mounts a hosted issuer and catalog in a Velveteen app', async () => {
     mounts: {
       '/api': {
         rootPaths: catalog.rootPaths,
-        machineFormPaths: catalog.machineFormPaths,
-        start(base) {
+        start(mount) {
           starts++;
-          const service = catalog.start(base);
+          const service = catalog.start(mount);
           return {
             fetch: service.fetch,
             close() {
@@ -555,6 +555,7 @@ test('serves an external authority through public and internal requests', async 
   });
   const routing = { version: 1, nodes: [], routes: [] };
   const app = await createApplication({
+    publicOrigin: 'https://equipment.example',
     generation: {
       directory: '.',
       manifest: {
@@ -714,6 +715,7 @@ const rootModeApplication = async (
 ) => {
   const routing = { version: 1, nodes: [], routes: [] };
   return createApplication({
+    publicOrigin: 'https://equipment.example',
     generation: {
       directory: '.',
       manifest: {
@@ -995,6 +997,7 @@ test('declares an application-enforced scope and checks it through the captured 
   })['/api'];
   let verifyAccessToken: ReturnType<typeof catalog.start>['verifyAccessToken'] | undefined;
   const app = await createApplication({
+    publicOrigin: 'https://equipment.example',
     generation: {
       directory: '.',
       manifest: {
@@ -1017,9 +1020,8 @@ test('declares an application-enforced scope and checks it through the captured 
     mounts: {
       '/api': {
         rootPaths: catalog.rootPaths,
-        machineFormPaths: catalog.machineFormPaths,
-        start(base) {
-          const service = catalog.start(base);
+        start(mount) {
+          const service = catalog.start(mount);
           verifyAccessToken = service.verifyAccessToken;
           return service;
         },
@@ -1164,6 +1166,7 @@ test('signs a command-line client in with the device grant', async () => {
   })['/api'];
   let captured: ReturnType<typeof catalog.start> | undefined;
   const app = await createApplication({
+    publicOrigin: 'https://equipment.example',
     generation: {
       directory: '.',
       manifest: {
@@ -1186,9 +1189,8 @@ test('signs a command-line client in with the device grant', async () => {
     mounts: {
       '/api': {
         rootPaths: catalog.rootPaths,
-        machineFormPaths: catalog.machineFormPaths,
-        start(base) {
-          captured = catalog.start(base);
+        start(mount) {
+          captured = catalog.start(mount);
           return captured;
         },
       },
@@ -1235,6 +1237,35 @@ test('signs a command-line client in with the device grant', async () => {
     expect(credentials.scope).toBe('events:receive');
     const verified = await captured!.verifyAccessToken(credentials.access_token);
     expect(verified?.scopes).toEqual(['events:receive']);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('lets a client with no cookie post to the catalog and refuses another site', async () => {
+  const app = await rootModeApplication('/mcp');
+  const post = (headers: Record<string, string>) =>
+    app.fetch(
+      new Request('https://equipment.example/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
+        body: 'grant_type=authorization_code',
+      }),
+    );
+  try {
+    const refusedHeaders: Record<string, string>[] = [
+      { origin: 'https://other.example' },
+      { origin: 'null' },
+      { cookie: 'session=1' },
+      { 'sec-fetch-site': 'cross-site', origin: 'https://equipment.example' },
+    ];
+    for (const headers of refusedHeaders) {
+      const refused = await post(headers);
+      expect(refused.status).toBe(403);
+    }
+    // Admitted, and then challenged by the resource for its missing token.
+    const reached = await post({});
+    expect(reached.status).toBe(401);
   } finally {
     await app.dispose();
   }

@@ -32,6 +32,15 @@ export const RUN_STEPS_COPY = {
   output: 'Output',
   error: 'Error',
   nothingKept: 'Nothing was kept.',
+  /** What a step asked an agent, and which agent. */
+  prompt: 'Prompt',
+  toAgent: (agent: string): string => `To ${agent}`,
+  /** What that agent answered. */
+  result: 'Result',
+  /** In the result's or output's place while the step is still going. */
+  appearsWhenFinished: 'Appears when the step finishes.',
+  /** The disclosure that holds what the engine kept, as it kept it. */
+  rawPayloads: 'Raw payloads',
   branches: 'Branches',
   branchesUnreported: 'This step’s branches were not reported.',
   branchOutcome: { won: 'won', lost: 'lost', fulfilled: 'finished', rejected: 'failed' } as const,

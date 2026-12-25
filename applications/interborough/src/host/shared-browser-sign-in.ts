@@ -63,8 +63,11 @@ export type SharedBrowserSignInOptions = {
     ) => Promise<('rotate' | 'revoke')[]>;
     readonly overlapCutoff: () => number;
   };
-  /** Create the private settings server with the supplied hooks. */
-  readonly createPrivateServer?: (hooks: ServerHooks) => Promise<{
+  /** Create the private settings server for one address, with the supplied hooks. */
+  readonly createPrivateServer?: (
+    hooks: ServerHooks,
+    publicOrigin: string,
+  ) => Promise<{
     fetch(request: Request): Promise<Response>;
     dispose(): Promise<void>;
   }>;

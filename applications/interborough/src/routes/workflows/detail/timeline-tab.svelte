@@ -635,7 +635,7 @@
    * list's and the pane's own inset go, and the Back button's padding is pulled back so its arrow
    * sits where the page's text does. */
   .ib-steps-frame[data-phone] {
-    --ib-step-detail-padding: 0;
+    --ib-step-detail-padding: var(--cinder-space-3) 0 0;
 
     block-size: auto;
     max-block-size: none;

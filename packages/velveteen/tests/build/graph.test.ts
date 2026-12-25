@@ -51,7 +51,10 @@ test("external production output renders a context-using route", async () => {
       ),
     );
     const generation = await readProductionGeneration(outputDirectory);
-    const application = await createApplication({ generation });
+    const application = await createApplication({
+      publicOrigin: "https://example.test",
+      generation,
+    });
     try {
       const response = await application.fetch(
         new Request("https://example.test/"),
@@ -153,7 +156,10 @@ test("the server graph resolves a package's Workers build only for the Workers r
         outputDirectory: join(project, `output-${runtime ?? "default"}`),
         ...(runtime ? { runtime } : {}),
       });
-      const application = await createApplication({ generation });
+      const application = await createApplication({
+        publicOrigin: "https://example.test",
+        generation,
+      });
       try {
         return await (
           await application.fetch(new Request("https://example.test/"))
@@ -373,7 +379,10 @@ test("declared global styles load once before local styles only on consuming rou
     expect(local.join("")).not.toContain(".theme{");
     expect(local.join("")).toMatch(/body\{.*\.local-layout\{.*color:green/s);
     expect(manifest.routes["/other"].stylesheets).toHaveLength(2);
-    const application = await createApplication({ generation });
+    const application = await createApplication({
+      publicOrigin: "https://example.test",
+      generation,
+    });
     try {
       const html = await (
         await application.fetch(new Request("https://example.test/app/second"))

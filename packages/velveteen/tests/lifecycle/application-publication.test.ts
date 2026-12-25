@@ -40,6 +40,12 @@ test("W: native reload drains admitted HTTP streams and releases retired graphs"
   let mountStarts = 0;
   let mountCloses = 0;
   const generations: Published[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => new Response(null, { status: 503 }),
+  });
+  listener = server;
   const prepare = async (previous?: Published): Promise<Published> => {
     const generation = await buildProduction({
       projectDirectory: root,
@@ -55,6 +61,7 @@ test("W: native reload drains admitted HTTP streams and releases retired graphs"
       const application = previous
         ? await previous.application.replaceGeneration(generation, imported)
         : await createApplication({
+            publicOrigin: server.url.origin,
             generation,
             registry: imported,
             mounts: {
@@ -156,11 +163,9 @@ test("W: native reload drains admitted HTTP streams and releases retired graphs"
       `import {value} from '../../value.ts'; export const GET=()=>new Response(value);`,
     );
     let current = await prepare();
-    const server = (listener = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch: current.application.fetch,
-    }));
+    server.reload({
+      fetch: (request) => current.application.fetch(request),
+    });
     const address = server.url.href;
     const browser = (browserInstance = await chromium.launch());
     const page = await browser.newPage();
@@ -172,7 +177,9 @@ test("W: native reload drains admitted HTTP streams and releases retired graphs"
     const publish = (next: Published) => {
       const previous = current;
       current = next;
-      server.reload({ fetch: next.application.fetch });
+      server.reload({
+        fetch: (request) => next.application.fetch(request),
+      });
       return previous;
     };
     const closeRetired = async (retired: Published) => {

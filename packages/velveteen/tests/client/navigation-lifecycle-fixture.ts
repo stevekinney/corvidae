@@ -65,7 +65,14 @@ export async function startNavigationLifecycleRuntime(
       basePath,
       mode,
     });
+    const server: ReturnType<typeof Bun.serve> = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: () => new Response(null, { status: 503 }),
+    });
+    stopServer = () => server.stop(true);
     const application = await createApplication({
+      publicOrigin: server.url.origin,
       generation,
       hooks: {
         reroute: ({ url }) =>
@@ -75,9 +82,7 @@ export async function startNavigationLifecycleRuntime(
       },
     });
     disposeApplication = application.dispose;
-    const server: ReturnType<typeof Bun.serve> = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
+    server.reload({
       routes: application.routes,
       async fetch(request) {
         const url = new URL(request.url);
@@ -92,7 +97,6 @@ export async function startNavigationLifecycleRuntime(
         return application.fetch(request);
       },
     });
-    stopServer = () => server.stop(true);
     return {
       basePath,
       directory,

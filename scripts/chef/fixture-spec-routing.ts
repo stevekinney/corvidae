@@ -1,37 +1,30 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { ownSuiteOf } from '../../testing/testing/src/browser/own-suite-specs.ts';
 
 type Group = 'aggregate' | 'chat' | 'editor' | 'terminal';
 
-/** Independent pilot specs run in their package; migrated specs belong to the aggregate shards. */
-export function routeFixtureSpecs(
-  specs: readonly string[],
-  moved: ReadonlySet<string>,
-): Record<Group, string[]> {
+const FIXTURE_SPEC =
+  /^(?:components|packages)\/[^/]+\/browser\/tests\/.+\.(?:spec|playwright)\.ts$/u;
+
+/**
+ * Groups spec paths by the Playwright configuration that runs them. Throws for a path none of them
+ * runs, because Playwright drops it without a word when another path in the list matches.
+ */
+export function routeFixtureSpecs(specs: readonly string[]): Record<Group, string[]> {
   const groups: Record<Group, string[]> = { aggregate: [], chat: [], editor: [], terminal: [] };
+  const refused: string[] = [];
   for (const spec of specs) {
-    const owner = /^components\/(chat|editor|terminal)\/browser\/tests\//u.exec(spec)?.[1] as
-      Group | undefined;
-    groups[
-      owner !== undefined && !moved.has(spec) && !spec.endsWith('/components-sweep.playwright.ts')
-        ? owner
-        : 'aggregate'
-    ].push(spec);
+    const owner = ownSuiteOf(spec);
+    if (owner === 'credentials' || !FIXTURE_SPEC.test(spec)) refused.push(spec);
+    else groups[owner ?? 'aggregate'].push(spec);
   }
+  if (refused.length > 0) throw new Error(`No targeted browser run covers: ${refused.join(', ')}`);
   return groups;
 }
 
 if (import.meta.main) {
-  const root = resolve(import.meta.dirname, '../..');
-  const files = JSON.parse(
-    readFileSync(resolve(root, 'packages/component-tooling/browser-file-placement.json'), 'utf8'),
-  ) as { files: Record<string, string> };
-  const placement = JSON.parse(
-    readFileSync(resolve(root, 'packages/component-tooling/browser-spec-placement.json'), 'utf8'),
-  ) as { splitSpecs?: Record<string, string> };
-  const moved = new Set([
-    ...Object.values(files.files),
-    ...Object.values(placement.splitSpecs ?? {}),
-  ]);
-  process.stdout.write(`${JSON.stringify(routeFixtureSpecs(Bun.argv.slice(2), moved))}\n`);
+  const specs = Bun.argv.slice(2);
+  const missing: string[] = [];
+  for (const spec of specs) if (!(await Bun.file(spec).exists())) missing.push(spec);
+  if (missing.length > 0) throw new Error(`No such spec: ${missing.join(', ')}`);
+  process.stdout.write(`${JSON.stringify(routeFixtureSpecs(specs))}\n`);
 }
