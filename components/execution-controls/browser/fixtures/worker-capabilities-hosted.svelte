@@ -1,9 +1,6 @@
 <script lang="ts">
   import { Container } from '@lostgradient/cinder';
-  import {
-    WorkerList,
-    type WorkerPresentation,
-  } from '@lostgradient/model-connection-picker/workers';
+  import { WorkerList, type WorkerPresentation } from '@lostgradient/execution-controls/workers';
 
   // A hosted environment view: the viewer may restart their own environment, may only look at the
   // service's, and chooses nothing. Every environment here is made up.

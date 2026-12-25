@@ -36,26 +36,45 @@ const { exports }: { exports: Record<string, string | { svelte?: string }> } = J
   readFileSync(join(packageRoot, 'package.json'), 'utf8'),
 );
 
-/** Each component subpath: the name to import, and a class its own stylesheet declares. */
-const components = new Map<string, { exportName: string; className: string }>();
-for (const [entry, target] of Object.entries(exports)) {
-  const library = typeof target === 'string' ? undefined : target.svelte;
-  if (library === undefined || basename(library) !== 'index.js') continue;
-  const barrel = join(packageRoot, library);
+// The execution controls' root entry re-exports a component whose stylesheet sits with it.
+const isExecutionControls = process.argv[2] === 'execution-controls';
+
+/** A component entry's own stylesheet and the name its barrel exports the component by. */
+function componentOf(barrel: string): { exportName: string; stylesheet: string } | undefined {
+  const source = readFileSync(barrel, 'utf8');
   const directory = dirname(barrel);
   const stylesheet = join(directory, `${basename(directory)}.css`);
-  if (!existsSync(stylesheet)) continue;
-  const source = readFileSync(barrel, 'utf8');
+  if (!existsSync(stylesheet)) {
+    if (!isExecutionControls) return undefined;
+    const reexport = /export \{ (\w+) \} from ["']([^"']+)["']/.exec(source);
+    if (!reexport?.[1] || !reexport[2]) return undefined;
+    const component = componentOf(join(directory, reexport[2]));
+    return component && { exportName: reexport[1], stylesheet: component.stylesheet };
+  }
   const local = /export default (\w+)|export \{ default \}/.exec(source)?.[1];
   const { exports: names } = new Bun.Transpiler({ loader: 'js' }).scan(source);
   const exportName = names.find((name) => name === local);
-  const className = firstClass(readFileSync(stylesheet, 'utf8'));
-  if (exportName !== undefined && className !== undefined) {
-    components.set(entry.slice(2), { exportName, className });
+  return exportName === undefined ? undefined : { exportName, stylesheet };
+}
+
+/** Each component entry: what to import, and a class its own stylesheet declares. */
+const components = new Map<string, { specifier: string; exportName: string; className: string }>();
+for (const [entry, target] of Object.entries(exports)) {
+  const library = typeof target === 'string' ? undefined : target.svelte;
+  if (library === undefined || basename(library) !== 'index.js') continue;
+  const component = componentOf(join(packageRoot, library));
+  const className = component && firstClass(readFileSync(component.stylesheet, 'utf8'));
+  if (component && className !== undefined) {
+    components.set(entry.slice(2) || 'index', {
+      specifier: `${packageName}${entry.slice(1)}`,
+      exportName: component.exportName,
+      className,
+    });
   }
 }
-// Fewer means the packed layout changed and this check stopped looking.
-const expected = process.argv[2] === 'cinder' ? 180 : 1;
+// Fewer means the packed layout changed and this check stopped looking. The execution controls
+// have three entries, and each must be found.
+const expected = process.argv[2] === 'cinder' ? 180 : isExecutionControls ? 3 : 1;
 if (components.size < expected) {
   throw new Error(`Found ${components.size} component subpaths of ${packageName} with styles.`);
 }
@@ -77,8 +96,8 @@ const result = await build({
           : undefined;
         const component = subpath === undefined ? undefined : components.get(subpath);
         if (component === undefined) return undefined;
-        const { exportName } = component;
-        return `import { ${exportName} } from '${packageName}/${subpath}'; export default ${exportName};`;
+        const { specifier, exportName } = component;
+        return `import { ${exportName} } from '${specifier}'; export default ${exportName};`;
       },
     },
   ],
@@ -127,14 +146,14 @@ function stylesOf(chunk: OutputChunk): string {
 }
 
 const failures: string[] = [];
-for (const [subpath, { exportName, className }] of components) {
+for (const [subpath, { specifier, exportName, className }] of components) {
   const chunk = output.find(
     (file): file is OutputChunk => file.type === 'chunk' && file.isEntry && file.name === subpath,
   );
   if (chunk === undefined) throw new Error(`Vite built no entry for ${subpath}.`);
   const css = stylesOf(chunk);
   if (!new RegExp(String.raw`\.${className}(?![\w-])`).test(css)) {
-    failures.push(`import { ${exportName} } from '${packageName}/${subpath}' has no .${className}`);
+    failures.push(`import { ${exportName} } from '${specifier}' has no .${className}`);
   }
 }
 if (failures.length > 0) {

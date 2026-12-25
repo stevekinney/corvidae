@@ -119,8 +119,20 @@ function paintText(context: Painter, node: Text, parent: Element, offset: Offset
 type Widening = { scrolled: number; origin: number };
 
 /**
+ * A note sticks to the start of the code on screen, as wide as what is on screen. The picture holds
+ * all of the code, so this is the note where it stands unscrolled, as wide as the lines around it.
+ */
+function unstuck(note: Element, box: DOMRect, style: CSSStyleDeclaration): DOMRect {
+  const code = note.parentElement!.getBoundingClientRect();
+  const left = code.left + pixels(style.marginLeft);
+  const right = code.right - pixels(style.marginRight);
+  return new DOMRect(left, box.top, right - left, box.height);
+}
+
+/**
  * How far a part of the header moves in a picture wider than the block: to the side of the picture
- * it stood against. A language label moves to the block's padding, past the buttons left out.
+ * it stood against. A language label beside a filename, or floating, stands before the buttons, so
+ * moves to the block's padding, past where they were left out.
  */
 function headerShift(element: Element, box: DOMRect, { scrolled, origin }: Widening): number {
   const meta = element.parentElement;
@@ -131,6 +143,11 @@ function headerShift(element: Element, box: DOMRect, { scrolled, origin }: Widen
     meta.querySelector(':scope > .cinder-code-block__copy-slot')
   ) {
     const style = getComputedStyle(meta);
+    const afterName = element.previousElementSibling?.matches('.cinder-code-block__filename');
+    // A label alone in its header stands at the start, and stays there.
+    if (!afterName && !meta.closest('.cinder-code-block--floating-meta')) {
+      return style.direction === 'rtl' ? scrolled - origin : -origin;
+    }
     // The bar's padding is physical: its left is the code's padding in either direction.
     const padding = pixels(style.paddingLeft);
     if (style.direction === 'rtl') return bar.left + padding - box.left - origin;
@@ -149,11 +166,15 @@ function paintElement(
   if (element.matches(LEFT_OUT)) return;
   const style = getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return;
-  const box = element.getBoundingClientRect();
+  const shown = element.getBoundingClientRect();
   if (element.tagName === 'svg') {
-    paintIcon(context, element, box, offset);
+    paintIcon(context, element, shown, offset);
     return;
   }
+  const note = element.matches('.cinder-code-block__annotation');
+  const box = note ? unstuck(element, shown, style) : shown;
+  // What a note holds moves back with it.
+  const back = style.direction === 'rtl' ? box.right - shown.right : box.left - shown.left;
   context.fillStyle = style.backgroundColor;
   // Whole canvas pixels: two boxes that meet on a fraction of one would show a seam between them.
   const { a: scale } = context.getTransform();
@@ -169,7 +190,7 @@ function paintElement(
   const inner = viewport
     ? { x: offset.x + element.scrollLeft, y: offset.y + element.scrollTop }
     : offset;
-  const own = { x: inner.x + headerShift(element, box, widening), y: inner.y };
+  const own = { x: inner.x + back + headerShift(element, box, widening), y: inner.y };
   context.save();
   // A header part cut with an ellipsis is cut here too. The code's own boxes clip nothing.
   if (style.overflowX === 'hidden') {
@@ -177,10 +198,16 @@ function paintElement(
     clip.rect(box.left + own.x, box.top + offset.y, box.width, box.height);
     context.clip(clip);
   }
+  // A floating header stands over the code, so it is painted after it.
+  const floating = element.matches('.cinder-code-block--floating-meta')
+    ? element.querySelector(':scope > .cinder-code-block__meta')
+    : null;
   for (const child of element.childNodes) {
+    if (child === floating) continue;
     if (child instanceof Element) paintElement(context, child, own, widening);
     else if (child instanceof Text) paintText(context, child, element, own);
   }
+  if (floating) paintElement(context, floating, own, widening);
   context.restore();
   paintBar(context, element, box, offset);
 }

@@ -1,9 +1,6 @@
 <script lang="ts">
   import { Container } from '@lostgradient/cinder';
-  import {
-    WorkerList,
-    type WorkerPresentation,
-  } from '@lostgradient/model-connection-picker/workers';
+  import { WorkerList, type WorkerPresentation } from '@lostgradient/execution-controls/workers';
 
   // The rest of the states a Worker can be in: access removed, read-only, never heard from,
   // disconnected and gone quiet. The host lists actions even where the list must draw none.

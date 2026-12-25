@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Container, Stack, Text } from '@lostgradient/cinder';
-  import { UsageBreakdown } from '@lostgradient/model-connection-picker/usage';
+  import { UsageBreakdown } from '@lostgradient/execution-controls/usage';
 
   import { fromLedgerMonth } from './usage-organization-ledger-adapter.ts';
 

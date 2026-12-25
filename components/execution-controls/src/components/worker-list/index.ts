@@ -1,4 +1,4 @@
-/** The public surface of `@lostgradient/model-connection-picker/workers`. */
+/** The public surface of `@lostgradient/execution-controls/workers`. */
 import WorkerList from './worker-list.svelte';
 
 export * from './worker-list.types.ts';
