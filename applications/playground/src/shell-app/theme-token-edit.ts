@@ -74,7 +74,7 @@ export function cssOverrideReach(
     label:
       scope === 'color-mode'
         ? `${context.colorMode} mode, at every motion setting`
-        : `${document === 'reduced' ? 'reduced motion' : 'forced reduced motion'}, in light and dark mode`,
+        : `${document === 'reduced' ? 'reduced motion' : 'always reduced motion'}, in light and dark mode`,
   };
 }
 
@@ -83,7 +83,7 @@ const RESET_REACH: Record<OverrideScope, string> = {
   light: ' in light mode',
   dark: ' in dark mode',
   reduced: ' for reduced motion',
-  forcedReduced: ' for forced reduced motion',
+  forcedReduced: ' for always reduced motion',
 };
 
 /**

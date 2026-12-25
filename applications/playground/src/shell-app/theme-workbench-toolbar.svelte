@@ -165,7 +165,7 @@
       data-testid="open-checks"
     >
       <ListChecks class="app-bar__checks-icon" size={16} strokeWidth={1.75} aria-hidden="true" />
-      Checks
+      <span class="app-bar__checks-word">Checks</span>
       {#if issues > 0}
         <Badge
           variant={exportBlocked ? 'danger' : 'warning'}
@@ -447,11 +447,9 @@
    * read to screen readers; Back, Undo, Redo and Import are in More. Enlarged text may wrap.
    */
   @media (max-width: 767.98px) {
-    /* Rows sit far enough apart that the Checks count, which rises above its button, never
-       reaches a wrapped row above it (320px, enlarged text). */
     .app-bar {
       flex-wrap: wrap;
-      gap: 0.75em 4px;
+      gap: 8px 4px;
       padding: 8px var(--theme-edge, 12px);
     }
     /* The theme name keeps room for its words; enlarged text moves the actions to a second row
@@ -554,19 +552,21 @@
   }
   /* At double text size, keep More on the same row as Checks and Export. */
   @media (max-width: 359.98px) {
-    /* Inside the button the count would push More down a row, so here it hangs off the corner. */
-    .app-bar :global([data-testid='open-checks']) {
-      position: relative;
-      overflow: visible;
+    /* The narrowest phones have no room for the theme's name, "Saved", "Checks" and Export in one
+       row, so an icon stands for the first two states. Their words are still read out, and a save
+       that failed keeps its words. */
+    .app-bar :global(.app-bar__checks-icon),
+    .app-bar .app-bar__save[data-state='saved'] :global(svg) {
+      display: block;
+      margin-inline-end: 0;
     }
-    /* The label moves toward the start, clear of the count. */
-    .app-bar :global([data-testid='open-checks']:has(.app-bar__count)) {
-      padding-inline: 8px 1.8em;
-    }
-    .app-bar :global([data-testid='open-checks'] .app-bar__count) {
+    .app-bar__checks-word,
+    .app-bar .app-bar__save[data-state='saved'] .app-bar__save-word {
       position: absolute;
-      inset-block-start: -0.625em;
-      inset-inline-end: -0.125em;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 </style>

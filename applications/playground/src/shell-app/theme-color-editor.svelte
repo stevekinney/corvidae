@@ -467,7 +467,11 @@
         <div>
           <dt>Your value</dt>
           <dd>
-            <code data-testid="draft-value" data-css-value={draftCss}>{readableCss(draftCss)}</code>
+            <code
+              style:font-family={draftCss === controller.missingValue ? 'inherit' : undefined}
+              data-testid="draft-value"
+              data-css-value={draftCss}>{readableCss(draftCss)}</code
+            >
           </dd>
         </div>
       </dl>
@@ -711,7 +715,7 @@
   .values > div {
     display: grid;
     /* The same columns as the token's path at the head of the editor. */
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: 5.75rem minmax(0, 1fr);
     gap: 8px;
   }
   dt {

@@ -259,7 +259,7 @@
     light: 'light mode',
     dark: 'dark mode',
     reduced: 'reduced motion',
-    forcedReduced: 'forced reduced motion',
+    forcedReduced: 'always reduced motion',
   } as const;
   /** Only what a person has to know about a row; an ordinary step says nothing. */
   const describe = (row: ProposalRow): string => {

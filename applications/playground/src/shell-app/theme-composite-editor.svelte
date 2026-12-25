@@ -356,7 +356,12 @@
     </div>
     <div>
       <dt>Your value</dt>
-      <dd><code data-testid="draft-value">{current}</code></dd>
+      <dd>
+        <code
+          style:font-family={current === controller.missingValue ? 'inherit' : undefined}
+          data-testid="draft-value">{current}</code
+        >
+      </dd>
     </div>
   </dl>
 
