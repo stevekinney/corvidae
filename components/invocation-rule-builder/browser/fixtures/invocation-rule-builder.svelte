@@ -71,7 +71,7 @@
 />
 
 <!-- A number is edited in a NumberInput, inside the same editor. -->
-<div data-testid="number-conditions">
+<div data-testid="number-conditions" class="margin-block-start-4">
   <InvocationRuleBuilder
     rules={numberRules}
     onValueChange={(nextRules) => (numberRules = nextRules)}

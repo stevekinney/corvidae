@@ -854,7 +854,7 @@
       <ul class="cinder-invocation-rule-builder__parts" role="list" aria-label={listLabel}>
         {#each items as item, index (item.id)}
           <li class="cinder-invocation-rule-builder__item" role="listitem">
-            {#if index > 0 && !flatConditions}
+            {#if index > 0}
               <span class="cinder-invocation-rule-builder__joiner">and</span>
             {/if}
             <span class="cinder-invocation-rule-builder__item-body">
@@ -877,11 +877,6 @@
                 {/if}
               {/if}
             </span>
-            <!-- A line of filters has no column for "and", so it ends each part instead, and every
-                 part that wraps starts at the same edge. -->
-            {#if flatConditions && index < items.length - 1}
-              <span class="cinder-invocation-rule-builder__joiner">and</span>
-            {/if}
           </li>
         {/each}
       </ul>

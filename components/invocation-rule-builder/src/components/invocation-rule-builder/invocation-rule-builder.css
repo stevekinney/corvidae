@@ -354,6 +354,11 @@
     gap: var(--cinder-space-2);
   }
 
+  /* A number is as wide as the field above it. */
+  .cinder-invocation-rule-builder__editor > .cinder-number-input-field {
+    max-inline-size: calc((100% - var(--cinder-space-2)) / 2);
+  }
+
   /* Yes and No stand beside a field, so their label takes a field label's size and gap. */
   .cinder-invocation-rule-builder__editor-row > .cinder-segmented-control-container {
     gap: var(--cinder-space-1-5);

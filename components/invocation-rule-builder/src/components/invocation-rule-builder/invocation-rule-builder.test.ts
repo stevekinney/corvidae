@@ -1502,9 +1502,11 @@ describe('InvocationRuleBuilder', () => {
         [makeRule(), makeRule({ id: 'r2', label: 'Catch-all', conditions: [], actions: [] })],
         { readonly: true },
       );
-      expect(sentence(container)).toBe(
-        'PR Review Rule When Path matches src/** Run Security Review Catch-all Always Run Nothing',
-      );
+      const cards = [...container.querySelectorAll<HTMLElement>('[data-irb-rule]')];
+      expect(cards.map(sentence)).toEqual([
+        'PR Review Rule When Path matches src/** Run Security Review',
+        'Catch-all Always Run Nothing',
+      ]);
       expect(container.querySelector('button, input, select, textarea')).toBeNull();
     });
   });
