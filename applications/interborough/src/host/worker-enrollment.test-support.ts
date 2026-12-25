@@ -25,7 +25,15 @@ export const ROWS = 'interborough:worker-enrollment:';
 export const SECRET_MARKER = 'sk-planted-worker-key';
 export const PROVIDER_MARKER = 'sk-planted-provider-credential';
 
-export type Family = 'scope' | 'principal:' | 'code:' | 'pairing:';
+type Family = 'scope' | 'principal:' | 'code:' | 'pairing:';
+
+/** One property of what `pending` settles to. */
+export async function pluck<Value, Key extends keyof NonNullable<Value>>(
+  pending: Promise<Value>,
+  key: Key,
+): Promise<NonNullable<Value>[Key]> {
+  return ((await pending) as NonNullable<Value>)[key];
+}
 
 /** A pause a test releases. `entered` settles when the host reaches it. */
 export function barrier() {
@@ -44,7 +52,7 @@ export function barrier() {
 type Operation = 'read' | 'commit';
 
 /** What a test does to the host's enrollment rows: pause, fail, lose a write, and count. */
-export function createSeams() {
+function createSeams() {
   const holds: { operation: Operation; family: Family; pause: () => Promise<void> }[] = [];
   const seams = {
     failReads: false,
@@ -73,7 +81,7 @@ export function createSeams() {
   return seams;
 }
 
-export type Seams = ReturnType<typeof createSeams>;
+type Seams = ReturnType<typeof createSeams>;
 
 const ours = (key: unknown): boolean => typeof key === 'string' && key.startsWith(ROWS);
 
@@ -445,12 +453,12 @@ export async function machine(
   return { status: response.status, text, json };
 }
 
-export const newKey = () => ({
+export type Key = { keyId: string; secret: string };
+
+export const newKey = (): Key => ({
   keyId: crypto.randomUUID(),
   secret: `${SECRET_MARKER}-${crypto.randomUUID()}`,
 });
-
-export type Key = ReturnType<typeof newKey>;
 
 export const proof = (key: Key): Record<string, string> => ({
   authorization: `Bearer ${key.secret}`,
@@ -461,18 +469,22 @@ export const proof = (key: Key): Record<string, string> => ({
  * The machine side spoken by hand, for what the shipped client never sends: one installation, one
  * attempt and one key, which a test changes at will.
  */
-export function peer(world: World, scopeId: string) {
-  const self = {
+export function peer(world: World, scopeId: string): Peer {
+  const self: Peer = {
     installationId: crypto.randomUUID(),
     attemptId: crypto.randomUUID(),
     key: newKey(),
     origin: world.origin(),
-    destination: () => ({
+    destination: (): { origin: string; scopeId: string; installationId: string } => ({
       origin: self.origin,
       scopeId,
       installationId: self.installationId,
     }),
-    command(fields: object, headers: Record<string, string> = {}, replacement?: Key) {
+    command(
+      fields: object,
+      headers: Record<string, string> = {},
+      replacement?: Key,
+    ): Promise<Answer> {
       return machine(
         world,
         'command',
@@ -483,34 +495,48 @@ export function peer(world: World, scopeId: string) {
         { ...proof(self.key), ...headers },
       );
     },
-    start(code: string | undefined, previousGeneration = 0) {
+    start(code: string | undefined, previousGeneration = 0): Promise<Answer> {
       return self.command(
         { kind: 'start', attemptId: self.attemptId, previousGeneration },
         code === undefined ? {} : { 'x-corvidae-owner-code': code },
       );
     },
-    claim(generation = 1) {
+    claim(generation = 1): Promise<Answer> {
       return self.command({ kind: 'claim', attemptId: self.attemptId, generation });
     },
-    rotate(replacement: Key, generation = 1) {
+    rotate(replacement: Key, generation = 1): Promise<Answer> {
       return self.command({ kind: 'rotate', generation }, {}, replacement);
     },
-    observe(key: Key = self.key, attemptId: string = self.attemptId) {
+    observe(key: Key = self.key, attemptId: string = self.attemptId): Promise<Answer> {
       return machine(world, 'observe', { ...self.destination(), attemptId }, proof(key));
     },
-    generation() {
+    generation(): Promise<Answer> {
       return machine(world, 'generation', self.destination());
     },
     /** Starts with a new code and claims: one grant. */
-    async pair(code: string) {
-      expect((await self.start(code)).json).toEqual({ ok: true });
-      expect((await self.claim()).json).toEqual({ ok: true });
+    async pair(code: string): Promise<void> {
+      expect(await pluck(self.start(code), 'json')).toEqual({ ok: true });
+      expect(await pluck(self.claim(), 'json')).toEqual({ ok: true });
     },
   };
   return self;
 }
 
-export type Peer = ReturnType<typeof peer>;
+export type Peer = {
+  installationId: string;
+  attemptId: string;
+  key: Key;
+  origin: string;
+  destination(): { origin: string; scopeId: string; installationId: string };
+  command(fields: object, headers?: Record<string, string>, replacement?: Key): Promise<Answer>;
+  start(code: string | undefined, previousGeneration?: number): Promise<Answer>;
+  claim(generation?: number): Promise<Answer>;
+  rotate(replacement: Key, generation?: number): Promise<Answer>;
+  observe(key?: Key, attemptId?: string): Promise<Answer>;
+  generation(): Promise<Answer>;
+  /** Starts with a new code and claims: one grant. */
+  pair(code: string): Promise<void>;
+};
 
 /** The status a machine answer carries, if it carries one. */
 export const stateOf = (answer: Answer): unknown =>
@@ -558,7 +584,8 @@ export function installation(
 
   const controller: WorkerController = {
     async readGeneration(destination) {
-      return (await post('generation', destination))?.['generation'] as number;
+      const answer = await post('generation', destination);
+      return answer?.['generation'] as number;
     },
     async observe(query, credential) {
       return (await post('observe', query, proof(credential))) as never;
@@ -615,8 +642,6 @@ export function installation(
     },
   };
 }
-
-export type Installation = ReturnType<typeof installation>;
 
 /** A code and an installation paired with it. */
 export async function paired(world: World, actor = 'admin', label = 'laptop') {

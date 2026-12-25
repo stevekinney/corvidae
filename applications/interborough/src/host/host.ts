@@ -1119,14 +1119,14 @@ function bureauAuthenticationOptions(
   };
 }
 
-/** The operations the host adds to the Bureau's: its own, and an embedder's reviewed ones. */
+/** The operations the host adds to the Bureau's: the connections', and an embedder's reviewed ones. */
 function contributedOperations(
-  own: NonNullable<BureauHandlerOptions['operations']>,
+  connections: NonNullable<BureauHandlerOptions['operations']>,
   reviewed: HostOptions['reviewedOperations'],
 ): Pick<BureauHandlerOptions, 'operations' | 'reviewEffects'> {
-  if (reviewed === undefined) return { operations: own };
+  if (reviewed === undefined) return { operations: connections };
   return {
-    operations: [...own, ...reviewed.operations],
+    operations: [...connections, ...reviewed.operations],
     reviewEffects: reviewed.reviewEffects,
   };
 }

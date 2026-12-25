@@ -35,6 +35,7 @@ import {
 
 /** What {@link workerEnrollmentOperations} reads, asked on each call: the home is open by then. */
 export type WorkerEnrollmentOperationsHost = {
+  /** The stored rows and their transitions. */
   readonly enrollment: WorkerEnrollment;
   /** The member `actor` is now, or `undefined` when their membership changed or ended. */
   readonly current: (actor: WorkspaceMembership) => Promise<WorkspaceMembership | undefined>;
@@ -201,7 +202,7 @@ export function workerEnrollmentOperations(host: () => WorkerEnrollmentOperation
   ];
 }
 
-export type HostWorkerEnrollmentOptions = {
+type HostWorkerEnrollmentOptions = {
   readonly storage: Storage;
   readonly now: () => number;
   /** The member directory: a one-person home's is its local owner alone. */

@@ -53,7 +53,10 @@ async function boundedText(request: Request): Promise<string | undefined> {
 }
 
 /** The body as `schema` reads it, refusing one that repeats a key. */
-async function body<Value>(request: Request, schema: z.ZodType<Value>): Promise<Value | undefined> {
+async function parsedBody<Value>(
+  request: Request,
+  schema: z.ZodType<Value>,
+): Promise<Value | undefined> {
   const text = await boundedText(request);
   if (text === undefined) return undefined;
   // The contract's text parser is where duplicate keys are found; its schema is not these bodies'.
@@ -89,6 +92,7 @@ function machineKey(request: Request): MachineKey | undefined {
   return secret === undefined || !keyId.success ? undefined : { keyId: keyId.data, secret };
 }
 
+/** The three routes over `enrollment`, keyed as `Bun.serve` takes them. */
 export function workerEnrollmentRoutes(enrollment: WorkerEnrollment) {
   const route = (handle: (request: Request) => Promise<Response>) => ({
     POST: async (request: Request): Promise<Response> => {
@@ -101,14 +105,14 @@ export function workerEnrollmentRoutes(enrollment: WorkerEnrollment) {
   });
 
   async function generation(request: Request): Promise<Response> {
-    const sent = await body(request, generationBody);
+    const sent = await parsedBody(request, generationBody);
     if (sent === undefined || !contractual(sent)) return malformed();
     if (!reachedAs(request, sent.origin)) return answer({ generation: 0 });
-    return answer({ generation: await enrollment.generation(sent) });
+    return answer({ generation: await enrollment.storedGeneration(sent) });
   }
 
   async function observe(request: Request): Promise<Response> {
-    const sent = await body(request, observeBody);
+    const sent = await parsedBody(request, observeBody);
     const key = machineKey(request);
     if (sent === undefined || key === undefined || !contractual(sent)) return malformed();
     if (!reachedAs(request, sent.origin)) return empty(404);
@@ -138,8 +142,8 @@ export function workerEnrollmentRoutes(enrollment: WorkerEnrollment) {
     );
   }
 
-  async function command(request: Request): Promise<Response> {
-    const sent = await body(request, commandBody);
+  async function commanded(request: Request): Promise<Response> {
+    const sent = await parsedBody(request, commandBody);
     if (sent === undefined) return malformed();
     const parsed = parseWorkerPairingCommand(sent.command);
     if (!parsed.ok) return malformed();
@@ -154,6 +158,6 @@ export function workerEnrollmentRoutes(enrollment: WorkerEnrollment) {
   return {
     '/worker-pairing/v1/generation': route(generation),
     '/worker-pairing/v1/observe': route(observe),
-    '/worker-pairing/v1/command': route(command),
+    '/worker-pairing/v1/command': route(commanded),
   };
 }

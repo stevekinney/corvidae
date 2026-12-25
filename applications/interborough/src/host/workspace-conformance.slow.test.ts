@@ -257,7 +257,15 @@ test('the Worker operations are refused to everyone but a current administrator'
   for (const actor of ['alice', 'bob', 'grantee', 'foreign', 'removed']) {
     for (const [method, params] of WORKER_OPERATIONS) {
       const { status, text } = await call(a.host, actor, method, params);
-      expect(status, `${method} ${actor}`).toBe(403);
+      const cell = `${method} ${actor}`;
+      if (actor === 'foreign' || actor === 'removed') {
+        expect(status, cell).toBe(403);
+        expect(text).toBe('Workspace membership required');
+      } else {
+        expect(JSON.parse(text), cell).toMatchObject({
+          error: { data: { weftCode: 'Forbidden' } },
+        });
+      }
       expect(text).not.toContain('workspace-a-secret');
     }
   }
@@ -371,6 +379,22 @@ test('two authenticated workspaces share definition names without sharing privat
     });
     expect(response.status, actor).toBe(404);
     expect(await response.text()).toBe('');
+  }
+  // A Worker's machine calls read no workspace credential either: a body naming nothing is refused as
+  // malformed, whoever sends it.
+  const workerRoutes = aRoutes.filter((entry) => entry.admission === 'worker-pairing');
+  for (const entry of workerRoutes) {
+    const [method, path] = entry.key.split(' ');
+    if (method === undefined || path === undefined) throw new Error(`Unreadable ${entry.key}`);
+    for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
+      const response = await fetch(new URL(path, a.host.url), {
+        method,
+        headers: { 'x-api-key': actor },
+        body: '{}',
+      });
+      expect(response.status, `${entry.key} ${actor}`).toBe(400);
+      expect(await response.text()).toBe('');
+    }
   }
   expect(deploymentRoutes.length).toBeGreaterThan(0);
   const deploymentWitnesses = new Set<string>();
@@ -606,6 +630,11 @@ test('two authenticated workspaces share definition names without sharing privat
     'host:POST /triggers/:workflow',
     'six actors reach the same trigger answer: no workspace session is read, and the trigger authenticates the sender',
   );
+  for (const entry of workerRoutes)
+    hostProjectionConformance.set(
+      `host:${entry.key}`,
+      'six actors reach the same refusal: no workspace session is read, and a code or key is the authority',
+    );
   hostProjectionConformance.set(
     'host:* /bureau/*',
     'delegated Bureau operations and mounts have separate producer witnesses',

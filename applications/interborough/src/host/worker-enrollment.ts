@@ -27,6 +27,7 @@ import {
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
+/** Every stored enrollment row starts with this. The application manages the prefix. */
 export const WORKER_ENROLLMENT_PREFIX = 'interborough:worker-enrollment:';
 
 const CODE_LIFETIME = 5 * 60 * 1000;
@@ -36,13 +37,14 @@ const CODE_MEMORY = 24 * 60 * 60 * 1000;
 const GRANT_LIFETIME = 60 * 60 * 1000;
 
 /** A temporary condition: storage, the directory, or a row this host cannot read. */
-export class EnrollmentUnavailableError extends Error {
+class EnrollmentUnavailableError extends Error {
   constructor() {
     super('Worker enrollment is unavailable.');
     this.name = 'EnrollmentUnavailableError';
   }
 }
 
+/** No code or enrollment has the identifier an operation named. */
 export class EnrollmentNotFoundError extends Error {
   constructor() {
     super('Nothing by that identifier.');
@@ -50,20 +52,29 @@ export class EnrollmentNotFoundError extends Error {
   }
 }
 
+/** A code that was used or expired, which cancelling cannot take back. */
 export class EnrollmentConflictError extends Error {
-  constructor(readonly reason: 'code-used' | 'code-expired') {
+  constructor(
+    /** Which of the two ended it. */
+    readonly reason: 'code-used' | 'code-expired',
+  ) {
     super('The code can no longer be cancelled.');
     this.name = 'EnrollmentConflictError';
   }
 }
 
 /** A member, as the directory names them. */
-export type EnrollmentMember = { readonly owner: string; readonly actorId: string };
+export type EnrollmentMember = {
+  /** The identity the member's records are kept under. */
+  readonly owner: string;
+  /** The member's actor. */
+  readonly actorId: string;
+};
 
 /** `unknown`: the directory cannot answer now. */
 export type Standing = 'administrator' | 'not-administrator' | 'unknown';
 
-export type EnrollmentEvent = {
+type EnrollmentEvent = {
   readonly type:
     | 'worker.code-created'
     | 'worker.code-cancelled'
@@ -78,7 +89,7 @@ export type EnrollmentEvent = {
   readonly reason: 'requested' | 'code' | 'key' | 'administrator' | StartRefusal;
 };
 
-export type StartRefusal =
+type StartRefusal =
   | 'code_expired'
   | 'code_used'
   | 'code_unknown'
@@ -86,18 +97,27 @@ export type StartRefusal =
   | 'already_paired'
   | 'refused';
 
-export type CommandAnswer =
-  { readonly ok: true } | { readonly ok: false; readonly reason: StartRefusal };
+type CommandAnswer = { readonly ok: true } | { readonly ok: false; readonly reason: StartRefusal };
 
-export type MachineKey = { readonly keyId: string; readonly secret: string };
+/** A Worker's key, as its headers or a rotation's body carry it. */
+export type MachineKey = {
+  /** The public handle of the key. */
+  readonly keyId: string;
+  /** The key itself. Only its digest is stored. */
+  readonly secret: string;
+};
 
+/** Where a machine call says it is going. */
 export type Destination = {
+  /** The storage's one scope. */
   readonly scopeId: string;
+  /** The Worker's installation. */
   readonly installationId: string;
+  /** The origin the Worker pinned. */
   readonly origin: string;
 };
 
-export type EnrolledWorker = {
+type EnrolledWorker = {
   readonly installationId: string;
   readonly label: string;
   readonly state: 'confirmed' | 'active' | 'expired' | 'revoked';
@@ -106,7 +126,7 @@ export type EnrolledWorker = {
   readonly responsibleActorId: string;
 };
 
-export type WorkerEnrollmentOptions = {
+type WorkerEnrollmentOptions = {
   readonly storage: Storage;
   readonly now: () => number;
   /** Whether a member is a current administrator of this workspace. */
@@ -137,7 +157,7 @@ const storedRecord = z
     const identified = handles.safeParse({ ownerId, keyId });
     const parsed = WorkerPairingStatusSchema.safeParse(status);
     if (identified.success && parsed.success && parsed.data.state !== 'pending') {
-      return { ...parsed.data, ...identified.data } as WorkerPairingRecord;
+      return { ...parsed.data, ...identified.data };
     }
     context.addIssue({ code: 'custom', message: 'Not a stored pairing record' });
     return z.NEVER;
@@ -211,6 +231,7 @@ function stateRefusal(record: WorkerPairingRecord | undefined, now: number): Sta
 type StartCommand = Extract<WorkerPairingCommand, { kind: 'start' }>;
 type ExchangeCommand = Extract<WorkerPairingCommand, { kind: 'claim' | 'rotate' }>;
 
+/** Enrollment over one storage: what an administrator does, and what a Worker asks. */
 export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
   const { storage, now } = options;
 
@@ -278,8 +299,10 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     return winner.row.scopeId;
   }
 
-  const scope = async (): Promise<string | undefined> =>
-    (await read(scopeKey, scopeRow))?.row.scopeId;
+  const scope = async (): Promise<string | undefined> => {
+    const held = await read(scopeKey, scopeRow);
+    return held?.row.scopeId;
+  };
 
   const forgotten = (code: CodeRow): boolean => now() > code.expiresAt + CODE_MEMORY;
 
@@ -325,9 +348,8 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     confirm: () => Promise<void>,
   ): Promise<void> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const held = (await readAll(codePrefix, codeRow)).find(
-        (entry) => entry.row.codeId === codeId,
-      );
+      const codes = await readAll(codePrefix, codeRow);
+      const held = codes.find((entry) => entry.row.codeId === codeId);
       if (held === undefined || forgotten(held.row)) throw new EnrollmentNotFoundError();
       if (held.row.spent) throw new EnrollmentConflictError('code-used');
       if (now() >= held.row.expiresAt) throw new EnrollmentConflictError('code-expired');
@@ -350,7 +372,8 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
 
   async function list(): Promise<EnrolledWorker[]> {
     const at = now();
-    return (await readAll(pairingPrefix, pairingRow)).map(({ row }) => ({
+    const pairings = await readAll(pairingPrefix, pairingRow);
+    return pairings.map(({ row }) => ({
       installationId: row.record.installationId,
       label: row.label,
       state: listedState(row.record, at),
@@ -410,7 +433,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
   }
 
   /** The stored generation, for a destination that matches a record. No standing is checked. */
-  async function generation(destination: Destination): Promise<number> {
+  async function storedGeneration(destination: Destination): Promise<number> {
     if ((await scope()) !== destination.scopeId) return 0;
     const held = await read(pairingKey(destination.installationId), pairingRow);
     if (held === undefined || !sameDestination(held.row.record, destination)) return 0;
@@ -637,7 +660,8 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     throw new EnrollmentUnavailableError();
   }
 
-  return { createCode, cancelCode, list, revoke, generation, observe, start, exchange };
+  return { createCode, cancelCode, list, revoke, storedGeneration, observe, start, exchange };
 }
 
+/** See {@link createWorkerEnrollment}. */
 export type WorkerEnrollment = ReturnType<typeof createWorkerEnrollment>;

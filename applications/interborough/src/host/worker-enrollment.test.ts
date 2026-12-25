@@ -10,6 +10,7 @@ import type {
 } from '@lostgradient/backchannel/worker-contracts';
 import { createManualRuntimeServices } from '@lostgradient/lifecycle';
 import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { RemoteWorker } from '@lostgradient/weft';
 import { createWorkerHost, type WorkerControlLink } from '@lostgradient/worker-host';
@@ -21,6 +22,7 @@ import {
   startHostedHost,
 } from './hosted-access.test-support.ts';
 import type { SharedBrowserSignInOptions } from './shared-browser-sign-in.ts';
+import { workerEnrollmentOperations } from './worker-enrollment-operations.ts';
 import {
   barrier,
   createWorld,
@@ -30,6 +32,7 @@ import {
   newKey,
   paired,
   peer,
+  pluck,
   proof,
   PROVIDER_MARKER,
   REFUSED,
@@ -71,7 +74,7 @@ const notFound = (answer: { status: number }) => expect(answer.status).toBe(404)
 /** The code is still good: a new installation pairs with it. */
 async function unspent(world: World, scopeId: string, code: string): Promise<void> {
   const next = peer(world, scopeId);
-  expect((await next.start(code)).json).toEqual({ ok: true });
+  expect(await pluck(next.start(code), 'json')).toEqual({ ok: true });
 }
 
 describe('AC1 the operations on the host catalog', () => {
@@ -112,14 +115,14 @@ describe('AC1 the operations on the host catalog', () => {
 
   test('the three writes need `settings:write`, and `list` does not', async () => {
     await using limited = await createWorld({
-      apiPrincipal: () => ({ owner: 'anonymous:local', scopes: new Set() }),
+      apiPrincipal: () => ({ subject: 'anonymous:local', scopes: new Set() }),
     });
     for (const [name, params] of [
       ['pairing.create', { label: 'laptop' }],
       ['pairing.cancel', { codeId: crypto.randomUUID() }],
       ['revoke', { installationId: crypto.randomUUID() }],
     ] as const) {
-      expect((await limited.operation('admin', name, params)).fault).toBe('Forbidden');
+      expect(await pluck(limited.operation('admin', name, params), 'fault')).toBe('Forbidden');
     }
     expect(await limited.list()).toEqual([]);
     expect(limited.seams.writes).toBe(0);
@@ -152,7 +155,6 @@ describe('AC2 only a current administrator', () => {
     }
     // A principal with no workspace never reaches a real host's catalog, so the operations are
     // asked directly.
-    const { workerEnrollmentOperations } = await import('./worker-enrollment-operations.ts');
     const principal = {
       ...principalFromApiKey({ subject: 'nobody', scopes: [] }),
       method: 'api-key' as const,
@@ -164,7 +166,7 @@ describe('AC2 only a current administrator', () => {
     for (const operation of operations) {
       const invoked = (async () =>
         (operation.invoke as (call: object) => unknown)({ input: {}, principal }))();
-      await expect(invoked).rejects.toMatchObject({ code: 'Forbidden' });
+      expect(await rejectionOf(invoked)).toMatchObject({ code: 'Forbidden' });
     }
     expect({ reads: world().seams.reads, writes: world().seams.writes }).toEqual(before);
   });
@@ -174,7 +176,7 @@ describe('AC2 only a current administrator', () => {
     const client = peer(world(), scopeId);
     for (const field of ['ownerId', 'owner', 'principalId', 'role', 'actorId']) {
       const body = { ...client.destination(), [field]: 'team:admin' };
-      expect((await machine(world(), 'generation', body)).status, field).toBe(400);
+      expect(await pluck(machine(world(), 'generation', body), 'status'), field).toBe(400);
       const command = {
         version: 1,
         ...body,
@@ -182,7 +184,9 @@ describe('AC2 only a current administrator', () => {
         attemptId: client.attemptId,
         previousGeneration: 0,
       };
-      expect((await machine(world(), 'command', { command }, proof(client.key))).status).toBe(400);
+      expect(
+        await pluck(machine(world(), 'command', { command }, proof(client.key)), 'status'),
+      ).toBe(400);
     }
     expect(await world().list()).toEqual([]);
   });
@@ -204,7 +208,7 @@ describe('AC3 a code and an enrollment create exactly one grant', () => {
     });
     expect(row.responsible).toEqual({ owner: 'team:admin', actorId: 'admin' });
     expect(await world().rows('scope')).toHaveLength(1);
-    expect((await worker.binding.open()).ok).toBe(true);
+    expect(await pluck(worker.binding.open(), 'ok')).toBe(true);
     expect(await world().list()).toContainEqual(
       expect.objectContaining({ installationId, state: 'active', generation: 1 }),
     );
@@ -222,13 +226,14 @@ describe('AC3 a code and an enrollment create exactly one grant', () => {
     const first = peer(world(), scopeId);
     const second = peer(world(), scopeId);
     const raced = await Promise.all([first.start(code), second.start(code)]);
-    expect(raced.map((answer) => answer.json?.['ok']).toSorted()).toEqual([false, true]);
+    const oks = raced.map((answer) => String(answer.json?.['ok']));
+    expect(oks.toSorted((left, right) => left.localeCompare(right))).toEqual(['false', 'true']);
     expect(raced.find((answer) => answer.json?.['ok'] === false)!.json).toEqual({
       ok: false,
       reason: 'code_used',
     });
     const third = peer(world(), scopeId);
-    expect((await third.start(code)).json).toEqual({ ok: false, reason: 'code_used' });
+    expect(await pluck(third.start(code), 'json')).toEqual({ ok: false, reason: 'code_used' });
     expect(await world().record(third.installationId)).toBeUndefined();
     const records = await Promise.all(
       [first, second].map((client) => world().record(client.installationId)),
@@ -241,9 +246,9 @@ describe('AC3 a code and an enrollment create exactly one grant', () => {
     const client = peer(world(), scopeId);
     const expired = { ok: false, reason: 'code_expired' };
     world().clock.advance(FIVE_MINUTES);
-    expect((await client.start(code)).json).toEqual(expired);
+    expect(await pluck(client.start(code), 'json')).toEqual(expired);
     world().clock.advance(DAY - 60_000);
-    expect((await client.start(code)).json).toEqual(expired);
+    expect(await pluck(client.start(code), 'json')).toEqual(expired);
     expect(await world().record(client.installationId)).toBeUndefined();
   });
 
@@ -254,14 +259,14 @@ describe('AC3 a code and an enrollment create exactly one grant', () => {
     const unknown = { ok: false, reason: 'code_unknown' };
     world().clock.advance(FIVE_MINUTES + DAY + 1000);
     const client = peer(world(), fresh.scopeId);
-    expect((await client.start(fresh.code)).json).toEqual(unknown);
-    expect((await client.start(used.code)).json).toEqual(unknown);
+    expect(await pluck(client.start(fresh.code), 'json')).toEqual(unknown);
+    expect(await pluck(client.start(used.code), 'json')).toEqual(unknown);
     expect(await world().record(client.installationId)).toBeUndefined();
     // A later write removes the rows.
     await world().code();
     expect(await world().rows('code:')).toHaveLength(1);
     expect(
-      (await world().operation('admin', 'pairing.cancel', { codeId: fresh.codeId })).fault,
+      await pluck(world().operation('admin', 'pairing.cancel', { codeId: fresh.codeId }), 'fault'),
     ).toBe('NotFound');
   });
 
@@ -276,7 +281,7 @@ describe('AC3 a code and an enrollment create exactly one grant', () => {
     const client = peer(world(), cancelled.scopeId);
     const unknown = { ok: false, reason: 'code_unknown' };
     for (const code of [cancelled.code, 'never-issued-by-anyone', foreign.code]) {
-      expect((await client.start(code)).json).toEqual(unknown);
+      expect(await pluck(client.start(code), 'json')).toEqual(unknown);
     }
     expect(await world().record(client.installationId)).toBeUndefined();
   });
@@ -284,7 +289,10 @@ describe('AC3 a code and an enrollment create exactly one grant', () => {
   test('`start` with no owner-code header', async () => {
     const { scopeId } = await world().code();
     const client = peer(world(), scopeId);
-    expect((await client.start(undefined)).json).toEqual({ ok: false, reason: 'code_unknown' });
+    expect(await pluck(client.start(undefined), 'json')).toEqual({
+      ok: false,
+      reason: 'code_unknown',
+    });
     expect(await world().record(client.installationId)).toBeUndefined();
   });
 
@@ -304,18 +312,18 @@ describe('AC3 a code and an enrollment create exactly one grant', () => {
   test('`claim` or `rotate` with another attempt, generation, or unknown installation', async () => {
     const { scopeId, code } = await world().code();
     const client = peer(world(), scopeId);
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     const before = await world().record(client.installationId);
     const attemptId = crypto.randomUUID();
-    expect((await client.command({ kind: 'claim', attemptId, generation: 1 })).json).toEqual(
-      REFUSED,
-    );
-    expect((await client.claim(2)).json).toEqual(REFUSED);
-    expect((await client.rotate(newKey(), 2)).json).toEqual(REFUSED);
+    expect(
+      await pluck(client.command({ kind: 'claim', attemptId, generation: 1 }), 'json'),
+    ).toEqual(REFUSED);
+    expect(await pluck(client.claim(2), 'json')).toEqual(REFUSED);
+    expect(await pluck(client.rotate(newKey(), 2), 'json')).toEqual(REFUSED);
     expect(await world().record(client.installationId)).toEqual(before);
     const stranger = peer(world(), scopeId);
-    expect((await stranger.claim()).json).toEqual(REFUSED);
-    expect((await stranger.rotate(newKey())).json).toEqual(REFUSED);
+    expect(await pluck(stranger.claim(), 'json')).toEqual(REFUSED);
+    expect(await pluck(stranger.rotate(newKey()), 'json')).toEqual(REFUSED);
     expect(await world().record(stranger.installationId)).toBeUndefined();
   });
 });
@@ -331,12 +339,14 @@ describe('AC4 a code is tied to no origin', () => {
     const worker = installation(second, scopeId);
     expect(await worker.pair(code)).toMatchObject({ ok: true });
     const installationId = await worker.installationId();
-    expect((await first.record(installationId))!.record.origin).toBe(second.origin());
-    expect((await peer(first, scopeId).start(code)).json).toEqual({
+    expect(await pluck(pluck(first.record(installationId), 'record'), 'origin')).toBe(
+      second.origin(),
+    );
+    expect(await pluck(peer(first, scopeId).start(code), 'json')).toEqual({
       ok: false,
       reason: 'code_used',
     });
-    expect((await second.code()).scopeId).toBe(scopeId);
+    expect(await pluck(second.code(), 'scopeId')).toBe(scopeId);
   });
 
   test('`localhost` and `127.0.0.1`', async () => {
@@ -345,20 +355,20 @@ describe('AC4 a code is tied to no origin', () => {
     const worker = installation(world(), scopeId, { origin: localhost });
     expect(await worker.pair(code)).toMatchObject({ ok: true });
     const installationId = await worker.installationId();
-    expect((await world().record(installationId))!.record.origin).toBe(localhost);
+    expect(await pluck(pluck(world().record(installationId), 'record'), 'origin')).toBe(localhost);
     // The other spelling is another origin.
     const body = { origin: world().origin(), scopeId, installationId };
-    expect((await machine(world(), 'generation', body)).json).toEqual({ generation: 0 });
+    expect(await pluck(machine(world(), 'generation', body), 'json')).toEqual({ generation: 0 });
     const spelled = { host: `localhost:${world().port()}` };
     expect(
-      (await machine(world(), 'generation', { ...body, origin: localhost }, spelled)).json,
+      await pluck(machine(world(), 'generation', { ...body, origin: localhost }, spelled), 'json'),
     ).toEqual({ generation: 1 });
   });
 
   test('a refused `start` leaves the code unspent', async () => {
     const { code, scopeId } = await world().code();
     const client = peer(world(), scopeId);
-    expect((await client.start(code, 4)).json).toEqual(REFUSED);
+    expect(await pluck(client.start(code, 4), 'json')).toEqual(REFUSED);
     await unspent(world(), scopeId, code);
   });
 
@@ -369,7 +379,7 @@ describe('AC4 a code is tied to no origin', () => {
       const client = peer(world(), scopeId);
       client.installationId = installationId;
       const body = { ...client.destination(), ...change };
-      expect((await machine(world(), 'generation', body)).json).toEqual({ generation: 0 });
+      expect(await pluck(machine(world(), 'generation', body), 'json')).toEqual({ generation: 0 });
       const query = { ...body, attemptId: client.attemptId };
       notFound(await machine(world(), 'observe', query, proof(client.key)));
       const command = {
@@ -380,7 +390,9 @@ describe('AC4 a code is tied to no origin', () => {
         previousGeneration: 0,
       };
       const headers = { ...proof(client.key), 'x-corvidae-owner-code': code };
-      expect((await machine(world(), 'command', { command }, headers)).json).toEqual(REFUSED);
+      expect(await pluck(machine(world(), 'command', { command }, headers), 'json')).toEqual(
+        REFUSED,
+      );
     }
     await unspent(world(), scopeId, code);
   });
@@ -393,25 +405,29 @@ describe('AC5 any current administrator revokes', () => {
     for (const claimed of [false, true]) {
       const { code, scopeId } = await world().code();
       const client = peer(world(), scopeId);
-      expect((await client.start(code)).json).toEqual({ ok: true });
-      if (claimed) expect((await client.claim()).json).toEqual({ ok: true });
-      expect((await world().revoke(client.installationId, 'other-admin')).fault).toBeUndefined();
+      expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
+      if (claimed) expect(await pluck(client.claim(), 'json')).toEqual({ ok: true });
+      expect(
+        await pluck(world().revoke(client.installationId, 'other-admin'), 'fault'),
+      ).toBeUndefined();
       const observed = await client.observe();
       expect(stateOf(observed)).toBe('revoked');
       expect(observed.json).toMatchObject({ principalId: expect.any(String) });
       expect(observed.json).not.toHaveProperty('grantExpiresAt');
-      expect((await client.claim()).json).toEqual(REFUSED);
-      expect((await client.rotate(newKey())).json).toEqual(REFUSED);
-      expect((await world().record(client.installationId))!.record.state).toBe('revoked');
+      expect(await pluck(client.claim(), 'json')).toEqual(REFUSED);
+      expect(await pluck(client.rotate(newKey()), 'json')).toEqual(REFUSED);
+      expect(await pluck(pluck(world().record(client.installationId), 'record'), 'state')).toBe(
+        'revoked',
+      );
     }
   });
 
   test('Revoke an `expired` attempt', async () => {
     const { code, scopeId } = await world().code();
     const client = peer(world(), scopeId);
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     world().clock.advance(FIVE_MINUTES);
-    expect((await world().revoke(client.installationId)).fault).toBeUndefined();
+    expect(await pluck(world().revoke(client.installationId), 'fault')).toBeUndefined();
     expect(await world().list()).toContainEqual(
       expect.objectContaining({ installationId: client.installationId, state: 'revoked' }),
     );
@@ -420,21 +436,21 @@ describe('AC5 any current administrator revokes', () => {
   test('`revoke` of an unknown `installationId`', async () => {
     await world().code();
     const writes = world().seams.writes;
-    expect((await world().revoke(crypto.randomUUID())).fault).toBe('NotFound');
+    expect(await pluck(world().revoke(crypto.randomUUID()), 'fault')).toBe('NotFound');
     expect(world().seams.writes).toBe(writes);
   });
 
   test('`revoke` of a revoked record', async () => {
     const { installationId } = await paired(world());
-    expect((await world().revoke(installationId)).fault).toBeUndefined();
+    expect(await pluck(world().revoke(installationId), 'fault')).toBeUndefined();
     const writes = world().seams.writes;
-    expect((await world().revoke(installationId, 'other-admin')).fault).toBeUndefined();
+    expect(await pluck(world().revoke(installationId, 'other-admin'), 'fault')).toBeUndefined();
     expect(world().seams.writes).toBe(writes);
   });
 
   test('a revoked identity cannot claim, rotate or be reported active, and its record stays', async () => {
     const { installationId, worker } = await paired(world());
-    expect((await world().revoke(installationId)).fault).toBeUndefined();
+    expect(await pluck(world().revoke(installationId), 'fault')).toBeUndefined();
     expect(await worker.binding.rotate()).toMatchObject({ ok: false });
     expect(await worker.binding.open()).toEqual({ ok: false, code: 'revoked' });
     world().clock.advance(DAY * 2);
@@ -452,7 +468,7 @@ describe('AC6 revocation and standing', () => {
       const { code, scopeId } = await world().code();
       const restore = loseStanding(world(), how);
       const client = peer(world(), scopeId);
-      expect((await client.start(code)).json).toEqual(REFUSED);
+      expect(await pluck(client.start(code), 'json')).toEqual(REFUSED);
       expect(await world().record(client.installationId)).toBeUndefined();
       restore();
       await unspent(world(), scopeId, code);
@@ -463,7 +479,7 @@ describe('AC6 revocation and standing', () => {
     const { code, scopeId } = await world().code();
     const restore = loseStanding(world(), 'failing');
     const client = peer(world(), scopeId);
-    expect((await client.start(code)).status).toBe(503);
+    expect(await pluck(client.start(code), 'status')).toBe(503);
     expect(await world().record(client.installationId)).toBeUndefined();
     restore();
     await unspent(world(), scopeId, code);
@@ -474,13 +490,17 @@ describe('AC6 revocation and standing', () => {
       const { code, scopeId } = await world().code();
       const client = peer(world(), scopeId);
       await client.pair(code);
-      expect((await world().revoke(client.installationId, 'other-admin')).fault).toBeUndefined();
+      expect(
+        await pluck(world().revoke(client.installationId, 'other-admin'), 'fault'),
+      ).toBeUndefined();
       const restore = loseStanding(world(), how);
       expect(stateOf(await client.observe()), how).toBe('revoked');
-      expect((await client.claim()).json).toEqual(REFUSED);
-      expect((await client.rotate(newKey())).json).toEqual(REFUSED);
+      expect(await pluck(client.claim(), 'json')).toEqual(REFUSED);
+      expect(await pluck(client.rotate(newKey()), 'json')).toEqual(REFUSED);
       restore();
-      expect((await world().record(client.installationId))!.record.state).toBe('revoked');
+      expect(await pluck(pluck(world().record(client.installationId), 'record'), 'state')).toBe(
+        'revoked',
+      );
     }
   });
 
@@ -491,17 +511,19 @@ describe('AC6 revocation and standing', () => {
       await client.pair(code);
       const before = await world().record(client.installationId);
       const restore = loseStanding(world(), how);
-      expect((await client.observe()).status, how).toBe(503);
-      expect((await client.claim()).status).toBe(503);
-      expect((await client.rotate(newKey())).status).toBe(503);
-      expect((await client.generation()).json).toEqual({ generation: 1 });
+      expect(await pluck(client.observe(), 'status'), how).toBe(503);
+      expect(await pluck(client.claim(), 'status')).toBe(503);
+      expect(await pluck(client.rotate(newKey()), 'status')).toBe(503);
+      expect(await pluck(client.generation(), 'json')).toEqual({ generation: 1 });
       expect(await world().record(client.installationId)).toEqual(before);
       restore();
       expect(stateOf(await client.observe())).toBe('active');
       const again = loseStanding(world(), how);
       // The directory failing is the whole directory: no administrator can be confirmed then.
       if (how === 'failing') again();
-      expect((await world().revoke(client.installationId, 'other-admin')).fault).toBeUndefined();
+      expect(
+        await pluck(world().revoke(client.installationId, 'other-admin'), 'fault'),
+      ).toBeUndefined();
       if (how !== 'failing') again();
     }
   });
@@ -520,15 +542,13 @@ describe('AC6 revocation and standing', () => {
         expect(answer.text).toBe('');
         const headers = proof(key);
         expect(
-          (await client.command({ kind: 'rotate', generation: 1 }, headers, newKey())).json,
+          await pluck(client.command({ kind: 'rotate', generation: 1 }, headers, newKey()), 'json'),
         ).toEqual(REFUSED);
         expect(
-          (
-            await client.command(
-              { kind: 'claim', attemptId: client.attemptId, generation: 1 },
-              headers,
-            )
-          ).json,
+          await pluck(
+            client.command({ kind: 'claim', attemptId: client.attemptId, generation: 1 }, headers),
+            'json',
+          ),
         ).toEqual(REFUSED);
       }
       const restore = loseStanding(world(), 'demoted');
@@ -540,14 +560,14 @@ describe('AC6 revocation and standing', () => {
 
   test('`unpair` after an administrator revoked', async () => {
     const { installationId, worker } = await paired(world());
-    expect((await world().revoke(installationId, 'other-admin')).fault).toBeUndefined();
+    expect(await pluck(world().revoke(installationId, 'other-admin'), 'fault')).toBeUndefined();
     const restore = loseStanding(world(), 'demoted');
     expect(await worker.binding.unpair()).toMatchObject({
       ok: true,
       remoteRevocation: 'confirmed',
     });
     restore();
-    expect((await world().record(installationId))!.record.state).toBe('revoked');
+    expect(await pluck(pluck(world().record(installationId), 'record'), 'state')).toBe('revoked');
   });
 
   test('`unpair` before any revoke, or while the host answers 503', async () => {
@@ -568,7 +588,7 @@ describe('AC6 revocation and standing', () => {
   test('Machine `revoke` or `confirm` command, with or without a code', async () => {
     const { code, scopeId } = await world().code();
     const client = peer(world(), scopeId);
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     const before = await world().record(client.installationId);
     const another = await world().code();
     for (const fields of [
@@ -582,7 +602,9 @@ describe('AC6 revocation and standing', () => {
         { ...proof(client.key), 'x-corvidae-owner-code': another.code },
       ];
       for (const sent of headers) {
-        expect((await machine(world(), 'command', { command }, sent)).json).toEqual(REFUSED);
+        expect(await pluck(machine(world(), 'command', { command }, sent), 'json')).toEqual(
+          REFUSED,
+        );
       }
     }
     expect(await world().record(client.installationId)).toEqual(before);
@@ -598,7 +620,7 @@ describe('AC7 a restart restores what was enrolled', () => {
     const pending = await world.code();
     await world.restart();
     expect(await world.record(installationId)).toEqual(before);
-    expect((await worker.binding.open()).ok).toBe(true);
+    expect(await pluck(worker.binding.open(), 'ok')).toBe(true);
     expect(await world.grants()).toBe(1);
     const next = await world.code();
     expect(next.scopeId).toBe(scopeId);
@@ -619,11 +641,11 @@ describe('AC7 a restart restores what was enrolled', () => {
     await world.restart(0);
     expect(world.port()).not.toBe(port);
     const host = { host: `127.0.0.1:${world.port()}` };
-    expect((await machine(world, 'generation', client.destination(), host)).json).toEqual({
+    expect(await pluck(machine(world, 'generation', client.destination(), host), 'json')).toEqual({
       generation: 0,
     });
     const moved = { ...client.destination(), origin: world.origin() };
-    expect((await machine(world, 'generation', moved)).json).toEqual({ generation: 0 });
+    expect(await pluck(machine(world, 'generation', moved), 'json')).toEqual({ generation: 0 });
     notFound(
       await machine(
         world,
@@ -661,9 +683,9 @@ describe('AC3 the record rules of `start`', () => {
   async function held(state: 'confirmed' | 'active' | 'expired' | 'revoked') {
     const { code, scopeId } = await world().code();
     const client = peer(world(), scopeId);
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     if (state === 'active' || state === 'revoked') {
-      expect((await client.claim()).json).toEqual({ ok: true });
+      expect(await pluck(client.claim(), 'json')).toEqual({ ok: true });
     }
     if (state === 'revoked') await world().revoke(client.installationId);
     if (state === 'expired') world().clock.advance(FIVE_MINUTES);
@@ -682,13 +704,13 @@ describe('AC3 the record rules of `start`', () => {
     client.attemptId = crypto.randomUUID();
     const key = client.key;
     client.key = newKey();
-    expect((await client.start(code, generation)).json).toEqual({ ok: false, reason });
+    expect(await pluck(client.start(code, generation), 'json')).toEqual({ ok: false, reason });
     client.key = key;
     expect(await world().record(client.installationId)).toEqual(before);
     await unspent(world(), scopeId, code);
   }
 
-  test('Installation already `active`, same responsible administrator’s code', async () => {
+  test("Installation already `active`, same responsible administrator's code", async () => {
     const { client } = await held('active');
     await refusedStart(client, 'already_paired', 1);
   });
@@ -704,12 +726,14 @@ describe('AC3 the record rules of `start`', () => {
     const { code } = await world().code();
     client.attemptId = crypto.randomUUID();
     client.key = newKey();
-    expect((await client.start(code, 1)).json).toEqual({ ok: true });
-    expect((await world().record(client.installationId))!.record.generation).toBe(2);
+    expect(await pluck(client.start(code, 1), 'json')).toEqual({ ok: true });
+    expect(await pluck(pluck(world().record(client.installationId), 'record'), 'generation')).toBe(
+      2,
+    );
     notFound(await client.observe(old.key, old.attemptId));
   });
 
-  test('Another administrator’s code for a known installation, in any state', async () => {
+  test("Another administrator's code for a known installation, in any state", async () => {
     for (const state of ['active', 'confirmed', 'expired', 'revoked'] as const) {
       const { client } = await held(state);
       await refusedStart(client, 'refused', 1, 'other-admin');
@@ -721,7 +745,9 @@ describe('AC3 the record rules of `start`', () => {
       const { client } = await held(state);
       client.origin = `http://localhost:${world().port()}`;
       const spelled = { host: `localhost:${world().port()}` };
-      expect((await machine(world(), 'generation', client.destination(), spelled)).json).toEqual({
+      expect(
+        await pluck(machine(world(), 'generation', client.destination(), spelled), 'json'),
+      ).toEqual({
         generation: 0,
       });
       const before = await world().record(client.installationId);
@@ -762,8 +788,10 @@ describe('AC3 the record rules of `start`', () => {
     const { code, scopeId } = await world().code();
     client.attemptId = crypto.randomUUID();
     client.key = { keyId: client.key.keyId, secret: newKey().secret };
-    expect((await client.start(code, 1)).json).toEqual(REFUSED);
-    expect((await world().record(client.installationId))!.record.state).toBe('revoked');
+    expect(await pluck(client.start(code, 1), 'json')).toEqual(REFUSED);
+    expect(await pluck(pluck(world().record(client.installationId), 'record'), 'state')).toBe(
+      'revoked',
+    );
     await unspent(world(), scopeId, code);
   });
 
@@ -775,8 +803,8 @@ describe('AC3 the record rules of `start`', () => {
     const { code } = await world().code();
     client.attemptId = crypto.randomUUID();
     client.key = newKey();
-    expect((await client.start(code, 1)).json).toEqual({ ok: true });
-    expect((await client.claim(2)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code, 1), 'json')).toEqual({ ok: true });
+    expect(await pluck(client.claim(2), 'json')).toEqual({ ok: true });
     notFound(await client.observe(old, oldAttempt));
     expect(await world().record(client.installationId)).toMatchObject({
       record: { state: 'active', generation: 2 },
@@ -788,13 +816,13 @@ describe('AC3 the record rules of `start`', () => {
     const { client } = await held('revoked');
     client.attemptId = crypto.randomUUID();
     client.key = newKey();
-    expect((await client.start(code, 1)).json).toEqual(REFUSED);
+    expect(await pluck(client.start(code, 1), 'json')).toEqual(REFUSED);
     await unspent(world(), scopeId, code);
   });
 
   test('Attempt not claimed within five minutes', async () => {
     const { client } = await held('expired');
-    expect((await client.claim()).json).toEqual(REFUSED);
+    expect(await pluck(client.claim(), 'json')).toEqual(REFUSED);
     expect(await world().list()).toContainEqual(
       expect.objectContaining({ installationId: client.installationId, state: 'expired' }),
     );
@@ -822,18 +850,18 @@ describe('AC3 the record rules of `start`', () => {
         proof(old),
       ),
     );
-    expect((await worker.binding.open()).ok).toBe(true);
+    expect(await pluck(worker.binding.open(), 'ok')).toBe(true);
   });
 
   test('`rotate` with a replacement equal to the current key identifier, or before `active`', async () => {
     const { client } = await held('confirmed');
     const before = await world().record(client.installationId);
-    expect((await client.rotate(newKey())).json).toEqual(REFUSED);
+    expect(await pluck(client.rotate(newKey()), 'json')).toEqual(REFUSED);
     expect(await world().record(client.installationId)).toEqual(before);
-    expect((await client.claim()).json).toEqual({ ok: true });
+    expect(await pluck(client.claim(), 'json')).toEqual({ ok: true });
     const active = await world().record(client.installationId);
     expect(
-      (await client.rotate({ keyId: client.key.keyId, secret: newKey().secret })).json,
+      await pluck(client.rotate({ keyId: client.key.keyId, secret: newKey().secret }), 'json'),
     ).toEqual(REFUSED);
     expect(await world().record(client.installationId)).toEqual(active);
   });
@@ -852,8 +880,8 @@ describe('AC8 the remaining rows: operations on codes', () => {
 
   test('`cancel` of an unused, unexpired code', async () => {
     const { codeId } = await world().code();
-    const before = (await world().rows('code:')).length;
-    expect((await cancel(codeId)).fault).toBeUndefined();
+    const before = await pluck(world().rows('code:'), 'length');
+    expect(await pluck(cancel(codeId), 'fault')).toBeUndefined();
     expect(await world().rows('code:')).toHaveLength(before - 1);
   });
 
@@ -863,17 +891,17 @@ describe('AC8 the remaining rows: operations on codes', () => {
     const expired = await world().code();
     world().clock.advance(FIVE_MINUTES);
     const before = await world().rows();
-    expect((await cancel(used.codeId)).fault).toBe('Conflict');
-    expect((await cancel(expired.codeId)).fault).toBe('Conflict');
+    expect(await pluck(cancel(used.codeId), 'fault')).toBe('Conflict');
+    expect(await pluck(cancel(expired.codeId), 'fault')).toBe('Conflict');
     expect(await world().rows()).toEqual(before);
   });
 
   test('`cancel` of an unknown or removed `codeId`', async () => {
     const { codeId } = await world().code();
-    expect((await cancel(codeId)).fault).toBeUndefined();
+    expect(await pluck(cancel(codeId), 'fault')).toBeUndefined();
     const before = await world().rows();
-    expect((await cancel(codeId)).fault).toBe('NotFound');
-    expect((await cancel(crypto.randomUUID())).fault).toBe('NotFound');
+    expect(await pluck(cancel(codeId), 'fault')).toBe('NotFound');
+    expect(await pluck(cancel(crypto.randomUUID()), 'fault')).toBe('NotFound');
     expect(await world().rows()).toEqual(before);
   });
 });
@@ -883,14 +911,14 @@ describe('AC8 fixed answers and temporary failures', () => {
   async function attempt(world: World) {
     const { code, scopeId } = await world.code();
     const client = peer(world, scopeId);
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     return {
       client,
       scopeId,
       all: async () => [
-        (await client.generation()).status,
-        (await client.observe()).status,
-        (await client.claim()).status,
+        await pluck(client.generation(), 'status'),
+        await pluck(client.observe(), 'status'),
+        await pluck(client.claim(), 'status'),
       ],
     };
   }
@@ -919,12 +947,12 @@ describe('AC8 fixed answers and temporary failures', () => {
       expect(await all(), key).toEqual([503, 503, 503]);
       await world.storage().put(key, original);
     }
-    expect((await client.claim()).json).toEqual({ ok: true });
+    expect(await pluck(client.claim(), 'json')).toEqual({ ok: true });
   });
 
   test('Storage read or write fails, or `applyWorkerPairing` answers `unavailable`', async () => {
     await using world = await createWorld();
-    const { client, scopeId, all } = await attempt(world);
+    const { scopeId, all } = await attempt(world);
     world.seams.failReads = true;
     expect(await all()).toEqual([503, 503, 503]);
     world.seams.failReads = false;
@@ -953,16 +981,16 @@ describe('AC8 fixed answers and temporary failures', () => {
     await using world = await createWorld();
     const { client, scopeId } = await attempt(world);
     world.seams.loseWrites = 2;
-    expect((await client.claim()).status).toBe(503);
+    expect(await pluck(client.claim(), 'status')).toBe(503);
     world.seams.loseWrites = 1;
-    expect((await client.claim()).json).toEqual({ ok: true });
+    expect(await pluck(client.claim(), 'json')).toEqual({ ok: true });
     world.seams.loseWrites = 2;
-    expect((await client.rotate(newKey())).status).toBe(503);
+    expect(await pluck(client.rotate(newKey()), 'status')).toBe(503);
     const { code } = await world.code();
     const next = peer(world, scopeId);
     world.seams.loseWrites = 2;
-    expect((await next.start(code)).status).toBe(503);
-    expect((await next.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(next.start(code), 'status')).toBe(503);
+    expect(await pluck(next.start(code), 'json')).toEqual({ ok: true });
   });
 });
 
@@ -976,13 +1004,14 @@ describe('AC8 await gaps', () => {
       const pending = first.start(code);
       await reached(gate, pending);
       const second = peer(world, scopeId);
-      if (interleaved === 'start') expect((await second.start(code)).json).toEqual({ ok: true });
+      if (interleaved === 'start')
+        expect(await pluck(second.start(code), 'json')).toEqual({ ok: true });
       else {
         const cancelled = await world.operation('admin', 'pairing.cancel', { codeId });
         expect(cancelled.fault).toBeUndefined();
       }
       gate.release();
-      expect((await pending).json).toEqual({
+      expect(await pluck(pending, 'json')).toEqual({
         ok: false,
         reason: interleaved === 'start' ? 'code_used' : 'code_unknown',
       });
@@ -994,7 +1023,7 @@ describe('AC8 await gaps', () => {
     await using world = await createWorld();
     const { code, scopeId } = await world.code();
     const client = peer(world, scopeId);
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     world.clock.advance(FIVE_MINUTES);
     const next = await world.code();
     client.attemptId = crypto.randomUUID();
@@ -1002,9 +1031,9 @@ describe('AC8 await gaps', () => {
     const gate = world.seams.hold('commit', 'pairing:');
     const pending = client.start(next.code, 1);
     await reached(gate, pending);
-    expect((await world.revoke(client.installationId)).fault).toBeUndefined();
+    expect(await pluck(world.revoke(client.installationId), 'fault')).toBeUndefined();
     gate.release();
-    expect((await pending).json).toEqual(REFUSED);
+    expect(await pluck(pending, 'json')).toEqual(REFUSED);
     expect(await world.record(client.installationId)).toMatchObject({
       record: { state: 'revoked', generation: 1 },
     });
@@ -1020,7 +1049,7 @@ describe('AC8 await gaps', () => {
     await reached(gate, pending);
     const other = await second.code();
     gate.release();
-    expect((await pending).scopeId).toBe(other.scopeId);
+    expect(await pluck(pending, 'scopeId')).toBe(other.scopeId);
     expect(await first.rows('scope')).toHaveLength(1);
   });
 
@@ -1029,14 +1058,14 @@ describe('AC8 await gaps', () => {
     for (const command of ['claim', 'rotate'] as const) {
       const { code, scopeId } = await world.code();
       const client = peer(world, scopeId);
-      expect((await client.start(code)).json).toEqual({ ok: true });
-      if (command === 'rotate') expect((await client.claim()).json).toEqual({ ok: true });
+      expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
+      if (command === 'rotate') expect(await pluck(client.claim(), 'json')).toEqual({ ok: true });
       const gate = world.seams.hold('commit', 'pairing:');
       const pending = command === 'claim' ? client.claim() : client.rotate(newKey());
       await reached(gate, pending);
-      expect((await world.revoke(client.installationId)).fault).toBeUndefined();
+      expect(await pluck(world.revoke(client.installationId), 'fault')).toBeUndefined();
       gate.release();
-      expect((await pending).json).toEqual(REFUSED);
+      expect(await pluck(pending, 'json')).toEqual(REFUSED);
       expect(await world.record(client.installationId)).toMatchObject({
         record: { state: 'revoked' },
       });
@@ -1047,13 +1076,13 @@ describe('AC8 await gaps', () => {
     await using world = await createWorld();
     const { code, scopeId } = await world.code();
     const client = peer(world, scopeId);
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     const gate = world.seams.hold('read', 'pairing:');
     const pending = client.claim();
     await reached(gate, pending);
     world.clock.advance(FIVE_MINUTES);
     gate.release();
-    expect((await pending).json).toEqual(REFUSED);
+    expect(await pluck(pending, 'json')).toEqual(REFUSED);
     expect(await world.record(client.installationId)).toMatchObject({
       record: { state: 'confirmed' },
     });
@@ -1067,20 +1096,20 @@ describe('AC8 await gaps', () => {
     const gate = world.seams.hold('read', 'pairing:');
     const pending = client.observe();
     await reached(gate, pending);
-    expect((await world.revoke(client.installationId)).fault).toBeUndefined();
+    expect(await pluck(world.revoke(client.installationId), 'fault')).toBeUndefined();
     gate.release();
     // That one answer may say `active`; the next says `revoked`.
     expect(['active', 'revoked']).toContain(stateOf(await pending) as string);
     expect(stateOf(await client.observe())).toBe('revoked');
   });
 
-  test('Revoke between a refresh’s (`observe`) read and its answer', async () => {
+  test("Revoke between a refresh's (`observe`) read and its answer", async () => {
     await using world = await createWorld();
     const { installationId, worker } = await paired(world);
     const gate = world.seams.hold('read', 'pairing:');
     const pending = worker.binding.open();
     await reached(gate, pending);
-    expect((await world.revoke(installationId)).fault).toBeUndefined();
+    expect(await pluck(world.revoke(installationId), 'fault')).toBeUndefined();
     gate.release();
     await pending;
     expect(await worker.binding.open()).toEqual({ ok: false, code: 'revoked' });
@@ -1096,9 +1125,9 @@ describe('AC8 await gaps', () => {
     const revoking = world.revoke(client.installationId);
     await reached(gate, revoking);
     const replacement = newKey();
-    expect((await client.rotate(replacement)).json).toEqual({ ok: true });
+    expect(await pluck(client.rotate(replacement), 'json')).toEqual({ ok: true });
     gate.release();
-    expect((await revoking).fault).toBeUndefined();
+    expect(await pluck(revoking, 'fault')).toBeUndefined();
     expect(await world.record(client.installationId)).toMatchObject({
       record: { state: 'revoked', generation: 2 },
     });
@@ -1111,7 +1140,7 @@ describe('AC8 await gaps', () => {
       await using world = await createWorld();
       const { installationId, codeId } = await (async () => {
         const { installationId } = await paired(world);
-        return { installationId, codeId: (await world.code()).codeId };
+        return { installationId, codeId: await pluck(world.code(), 'codeId') };
       })();
       const before = await world.rows();
       const gate =
@@ -1127,7 +1156,7 @@ describe('AC8 await gaps', () => {
       await reached(gate, pending);
       loseStanding(world, 'demoted');
       gate.release();
-      expect((await pending).fault).toBe('Forbidden');
+      expect(await pluck(pending, 'fault')).toBe('Forbidden');
       expect(await world.rows()).toEqual(before);
     },
   );
@@ -1224,7 +1253,7 @@ describe('AC8 malformed input', () => {
   test('An owner-code header on a command other than `start` is ignored', async () => {
     const { code, scopeId } = await world().code();
     const client = peer(world(), scopeId);
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     const claimed = await client.command(
       { kind: 'claim', attemptId: client.attemptId, generation: 1 },
       { 'x-corvidae-owner-code': 'not a code' },
@@ -1244,22 +1273,25 @@ describe('AC9 nothing secret is kept or said', () => {
       const answers: string[] = [];
       const cancelled = await world.code();
       results.push(
-        (await world.operation('admin', 'pairing.cancel', { codeId: cancelled.codeId })).text,
+        await pluck(
+          world.operation('admin', 'pairing.cancel', { codeId: cancelled.codeId }),
+          'text',
+        ),
       );
       const issued = await world.code();
       const worker = installation(world, issued.scopeId);
       expect(await worker.pair(issued.code)).toMatchObject({ ok: true });
       expect(await worker.binding.rotate()).toMatchObject({ ok: true });
       const reused = peer(world, issued.scopeId);
-      answers.push((await reused.start(issued.code)).text);
+      answers.push(await pluck(reused.start(issued.code), 'text'));
       const installationId = await worker.installationId();
       results.push(
-        (await world.operation('admin', 'list')).text,
-        (await world.revoke(installationId)).text,
-        (await world.operation('bob', 'list')).text,
+        await pluck(world.operation('admin', 'list'), 'text'),
+        await pluck(world.revoke(installationId), 'text'),
+        await pluck(world.operation('bob', 'list'), 'text'),
       );
       // Anonymous noise is not audited.
-      const quiet = (await world.audit()).length;
+      const quiet = await pluck(world.audit(), 'length');
       await reused.observe();
       await reused.claim();
       await reused.start('never-issued');
@@ -1426,7 +1458,7 @@ describe('AC10 revoke stops a paired Worker host', () => {
     const delivery = when === 'idle' ? undefined : host.deliver(request, attempt);
     if (delivery !== undefined) await waitUntil(() => engine.signals.length === 1);
     loseStanding(world, 'demoted');
-    expect((await world.revoke(installationId, 'other-admin')).fault).toBeUndefined();
+    expect(await pluck(world.revoke(installationId, 'other-admin'), 'fault')).toBeUndefined();
     await runtime.advance(10_000);
     await waitUntil(() => host.status().state === 'stopped');
     if (delivery !== undefined) {
@@ -1449,7 +1481,7 @@ describe('AC10 revoke stops a paired Worker host', () => {
     const { installationId, worker } = await paired(world);
     const opened = await worker.binding.open();
     if (!opened.ok) throw new Error(opened.code);
-    expect((await world.revoke(installationId)).fault).toBeUndefined();
+    expect(await pluck(world.revoke(installationId), 'fault')).toBeUndefined();
     const heartbeat = await fetch(`${world.origin()}/worker-pairing/v1/heartbeat`, {
       method: 'POST',
       body: '{}',
@@ -1470,19 +1502,18 @@ describe('AC11 `list` shows each enrollment once', () => {
     const confirmed = peer(world, active.scopeId);
     for (const client of [peer(world, active.scopeId), confirmed]) {
       const { code } = await world.code('local', 'desk');
-      expect((await client.start(code)).json).toEqual({ ok: true });
+      expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
       states.push(client.installationId);
       if (client !== confirmed) world.clock.advance(FIVE_MINUTES);
     }
     const listed = await world.list('local');
-    expect(listed.map((entry) => [entry.installationId, entry.state]).toSorted()).toEqual(
-      [
-        [active.installationId, 'active'],
-        [revoked.installationId, 'revoked'],
-        [states[0]!, 'expired'],
-        [confirmed.installationId, 'confirmed'],
-      ].toSorted(),
-    );
+    expect(Object.fromEntries(listed.map((entry) => [entry.installationId, entry.state]))).toEqual({
+      [active.installationId]: 'active',
+      [revoked.installationId]: 'revoked',
+      [states[0]!]: 'expired',
+      [confirmed.installationId]: 'confirmed',
+    });
+    expect(listed).toHaveLength(4);
 
     const connected = new RemoteWorker({
       serverUrl: `ws://127.0.0.1:${world.port()}/v1/tasks/default/stream`,
@@ -1501,7 +1532,10 @@ describe('AC11 `list` shows each enrollment once', () => {
         });
         return response.text();
       };
-      await waitUntil(async () => (await fleet()).includes(active.installationId));
+      await waitUntil(async () => {
+        const text = await fleet();
+        return text.includes(active.installationId);
+      });
       expect(await fleet()).toContain('probe.noop');
       expect(await world.list('local')).toEqual(listed);
     } finally {
@@ -1540,6 +1574,15 @@ describe('AC12 the machine routes have their own admission', () => {
     expect(a2aKey).toBeDefined();
     const { scopeId, code } = await world.code();
     const client = peer(world, scopeId);
+    // Both origins are live on this host: each is admitted where it is meant to be.
+    const reached = async (path: string, method: string, host: string) => {
+      const response = await fetch(`${world.origin()}${path}`, { method, headers: { host } });
+      await response.body?.cancel();
+      return response.status;
+    };
+    expect(await reached('/triggers/nothing', 'POST', 'public.example')).toBe(404);
+    expect(await reached('/', 'GET', 'attacker.example')).toBe(403);
+    expect(await reached('/', 'GET', 'settings.example')).not.toBe(403);
     const before = world.seams.reads;
     for (const route of ['generation', 'observe', 'command'] as const) {
       for (const headers of [
@@ -1555,9 +1598,12 @@ describe('AC12 the machine routes have their own admission', () => {
     }
     expect(world.seams.reads).toBe(before);
     // No workspace credential is asked for, and one that names nobody changes nothing.
-    expect((await client.start(code)).json).toEqual({ ok: true });
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
     expect(
-      (await machine(world, 'generation', client.destination(), { 'x-api-key': 'removed' })).json,
+      await pluck(
+        machine(world, 'generation', client.destination(), { 'x-api-key': 'removed' }),
+        'json',
+      ),
     ).toEqual({ generation: 1 });
     expect(
       world
