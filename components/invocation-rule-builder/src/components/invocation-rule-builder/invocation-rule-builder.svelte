@@ -1108,8 +1108,7 @@
         {#if editing?.kind === 'action' && editedAction}
           <Select
             id={`${baseId}-editor-action`}
-            label="Action"
-            labelVisible={false}
+            label="Run"
             options={resolvedActionOptions}
             value={editedAction.target}
             onchange={(event) => {

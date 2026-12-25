@@ -12,7 +12,7 @@ The root is a `<section>` named by `label`, or by the consumer's `aria-label` or
 - **Conditions and actions**: each is a list named "Conditions for {rule}" or "Actions for {rule}". A flat list is named "Conditions".
 - **Add buttons**: "Add condition to {rule}" and "Add action to {rule}". A flat list says "Add condition".
 - **Rule buttons**: "Rename {rule}", "Remove {rule}" and "Move {rule}". In a narrow card "Change {rule}" opens a menu with Rename, Move up, Move down and Remove.
-- **Editor fields**: "Field", "Test", "Value" and "Action", as visible labels.
+- **Editor fields**: "Field", "Test" and "Value" for a condition and "Run" for an action, as visible labels.
 
 A `role="status"` live region announces what was added, removed or moved, and stays in the document. Icons are `aria-hidden="true"`, because each button has a name.
 
