@@ -47,6 +47,13 @@ export type GroupedListProps = SharedHtmlAttributes &
      */
     divided?: boolean;
     /**
+     * Draws an edge around the group in the light theme, where its surface is the same white as the
+     * page. Set `false` for a group with no line in either theme: it takes the
+     * `--cinder-surface-inset` tint instead, and forced colors still draws a border.
+     * @default true
+     */
+    edged?: boolean;
+    /**
      * Adds a quick-add first row: a leading accent "+", a borderless input and a submit button.
      * Submitting calls this with the trimmed text and clears the input; an empty entry is ignored.
      * `action` adds the row too.

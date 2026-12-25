@@ -66,6 +66,22 @@ The name leads. In a row at least 26rem wide the name keeps at least 10rem, and 
 </GroupedList>
 ```
 
+### Time column settings
+
+Set these CSS custom properties on a row, or on an ancestor, to change a time-led row. Unset, the row looks as it always has. Set them on an ancestor the list shares with its `<Skeleton variant="grouped" timed />` placeholder, so the two line up.
+
+- `--cinder-grouped-list-item-time-column-width`: the width of the window column, `7rem` by default and `6.25rem` in a row narrower than 26rem. One value sets both, so keep it wide enough for your longest window, which never wraps. A `lead` snippet's column does not read it.
+- `--cinder-grouped-list-item-time-caption-font-size`: the size of the line under the window, `var(--cinder-text-sm)` by default and `var(--cinder-text-xs)` in a narrow row. One value sets both. The subtitle and the trailing value do not read it.
+
+The window's size is `--cinder-text-xl`, and `--cinder-text-lg` in a narrow row.
+
+```css
+.open-now {
+  --cinder-grouped-list-item-time-column-width: 6.5rem;
+  --cinder-grouped-list-item-time-caption-font-size: 0.8125rem;
+}
+```
+
 ## Clamped text and recent activity
 
 `titleLines` and `subtitleLines` (`1` or `2`) hold the title and the subtitle to at most that many lines at every width, each ending in an ellipsis; left unset, the text wraps unclamped. The clamp is visual only, so the whole text stays in the document and in the row's accessible text. Pass the full text as `tooltip` and `subtitleTooltip`: the row draws them as one native tooltip on the row itself (the title, a line break, then line two), never one per line, because a linked row's link covers every line and a tooltip on line two could never be reached. The tooltip is on the `li`, not the link, so it adds nothing to the link's description and no focus stop.
