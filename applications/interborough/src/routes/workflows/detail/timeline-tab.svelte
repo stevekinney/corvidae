@@ -77,7 +77,7 @@
   import AsyncActivityDrawer from './async-activity/async-activity-drawer.svelte';
   import ActivityWorkerProvenance from './async-activity/activity-worker-provenance.svelte';
   import RemoteTaskStep from './remote-task-step.svelte';
-  import { documentStepTitles, stepNumbers } from './steps/document-step-titles.ts';
+  import { countSteps, documentStepTitles, stepNumbers } from './steps/document-step-titles.ts';
   import StepDetail from './steps/step-detail.svelte';
   import StepRow from './steps/step-row.svelte';
   import { openStepNumbers, stepWaterfall } from '@lostgradient/interborough-plugin/step-waterfall';
@@ -511,8 +511,8 @@
         {#snippet header()}
           <h3 class="ib-steps-heading">
             {RUN_STEPS_COPY.heading(
-              filteredEntries.length,
-              entries.length,
+              countSteps(filteredEntries, numbers, documentWorkflow),
+              countSteps(entries, numbers, documentWorkflow),
               !isTerminalStatus(workflow.status),
             )}
           </h3>

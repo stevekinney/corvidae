@@ -203,6 +203,22 @@ export function stepNumbers(
 }
 
 /**
+ * How many steps `entries` are, counted as their `numbers` count them: every try of a step is that
+ * one step, and in a workflow file's run the pause between tries is none.
+ */
+export function countSteps(
+  entries: readonly WorkflowTimelineEntry[],
+  numbers: ReadonlyMap<number, number>,
+  ofFile: boolean,
+): number {
+  const numbered = new Set(entries.flatMap((entry) => numbers.get(entry.step) ?? []));
+  const others = entries.filter(
+    (entry) => !numbers.has(entry.step) && !(ofFile && entry.operationType === 'sleep'),
+  );
+  return numbered.size + others.length;
+}
+
+/**
  * The titles of `entries`, by each entry's `step` (its key in the list). `reachedAt` is the step the
  * run's history last started, counted from one. The pause the engine takes after a failed try is no
  * step of the file, and says what it is.

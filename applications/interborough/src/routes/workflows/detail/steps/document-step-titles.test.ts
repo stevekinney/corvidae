@@ -1,7 +1,12 @@
 import type { WorkflowTimelineEntry, WorkflowTimelineOperationDetail } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { documentBranchTitle, documentStepTitles, stepNumbers } from './document-step-titles.ts';
+import {
+  countSteps,
+  documentBranchTitle,
+  documentStepTitles,
+  stepNumbers,
+} from './document-step-titles.ts';
 
 /** In the engine's order: 0 find, 1 publish, 2 approve, 3 fan out, 4 left, 5 right, 6 each, 7 note. */
 const STEPS = [
@@ -235,6 +240,25 @@ describe('stepNumbers', () => {
     expect(numbersOf([entry({ stepIndex: 0 }), entry({ stepIndex: 2 }), entry({})], false)).toEqual(
       [1, 3, undefined],
     );
+  });
+});
+
+describe('countSteps', () => {
+  test('counts a step tried twice once and leaves out the pause between, so the last number fits', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'failed' }),
+      entry({ step: 2, stepIndex: 1, operationType: 'sleep', operationLabel: 'sleep' }),
+      entry({ step: 3, stepIndex: 0, documentStep: 0 }),
+      entry({ step: 4, stepIndex: 2, documentStep: 1 }),
+    ];
+    const numbers = stepNumbers(entries, { steps: STEPS, reachedAt: null }, true);
+    expect(countSteps(entries, numbers, true)).toBe(2);
+    expect(Math.max(...numbers.values())).toBe(2);
+  });
+
+  test('counts an entry kept without a number as a step of its own', () => {
+    const entries = [entry({ step: 1 }), entry({ step: 2, operationType: 'sleep' })];
+    expect(countSteps(entries, stepNumbers(entries, undefined, false), false)).toBe(2);
   });
 });
 
