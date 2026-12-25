@@ -202,6 +202,34 @@ describe("a malformed address", () => {
     await expectPlainFallback(response, "400: Malformed URL");
   });
 
+  test("never reaches a mount through a copy of the event", async () => {
+    let mounted = 0;
+    const request = await application(
+      { handle: ({ event, resolve }) => resolve({ ...event }) },
+      {
+        mounts: {
+          "/service": () => () => {
+            mounted++;
+            return new Response("mounted");
+          },
+        },
+      },
+    );
+    const response = await request(`/service${malformed}`);
+    expect(response.status).toBe(400);
+    expect(mounted).toBe(0);
+  });
+
+  test("routes an event that handle gave another address", async () => {
+    const request = await application({
+      handle: ({ event, resolve }) =>
+        resolve({ ...event, url: new URL("/", event.url) }),
+    });
+    const response = await request(malformed);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("<h1>Home</h1>");
+  });
+
   test("passes through handle under a base path", async () => {
     const request = await application({}, { generation: based });
     const response = await request(`/base${malformed}`);

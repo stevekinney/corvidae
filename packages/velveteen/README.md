@@ -240,7 +240,7 @@ A document that renders `+error.svelte` links that component's stylesheets and t
 `hooks.handle` also runs for an address that cannot be routed: broken percent-encoding, a `reroute` or parameter matcher that throws, or a `reroute` to another origin.
 
 - `event.route.id` is `null`, `params` is empty, and `url` is as received. `decodeURI(event.url.pathname)` throws on broken percent-encoding, so don't assume it decodes.
-- `resolve()` answers with that failure: 400 `Malformed URL` for broken percent-encoding, the redirect or `error()` that `reroute` or a matcher threw, or otherwise a 500 with what `handleError` chooses. A document gets the bare error page. No load or mount runs.
+- `resolve()` answers with that failure: 400 `Malformed URL` for broken percent-encoding, the redirect or `error()` that `reroute` threw, or otherwise a 500 with what `handleError` chooses (a redirect or `error()` thrown by a parameter matcher is one of those failures). A document gets the bare error page. No load or mount runs, also when the hook passes `resolve` a copy of the event. An event given another `url` is routed afresh.
 - That response stays `private, no-store`: a `cache-control` the hook passes to `event.setHeaders` is ignored.
 - A response the hook returns without calling `resolve`, and an error it throws, are handled as for any other request. `handleError` still receives an unexpected `reroute` or matcher failure.
 

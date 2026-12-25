@@ -571,14 +571,19 @@ async function createGeneration(
     };
     let preparedMatch: Awaited<ReturnType<typeof findRoute>>;
     // Why the request's own address could not be routed. `handle` still runs, and `resolve`
-    // throws it for that event. `answered` says whether it ever did.
-    let unroutable: { cause: unknown; answered: boolean } | undefined;
+    // throws it for that address. `answered` says whether it ever did.
+    let unroutable:
+      { cause: unknown; href: string; answered: boolean } | undefined;
     const resolve = async (
       event: RequestEvent = context.event,
     ): Promise<Response> => {
       try {
         // Ahead of the mounts, which an address that cannot be routed never reaches.
-        if (unroutable && event === context.event) {
+        // A copy of the event is the same address; one given another URL is routed afresh.
+        if (
+          unroutable &&
+          (event === context.event || event.url.href === unroutable.href)
+        ) {
           unroutable.answered = true;
           throw unroutable.cause;
         }
@@ -748,7 +753,8 @@ async function createGeneration(
                 ? null
                 : await findRoute(context.event);
             } catch (cause) {
-              unroutable = { cause, answered: false };
+              const { href } = context.event.url;
+              unroutable = { cause, href, answered: false };
               // Its error page stays `private, no-store`, whatever `handle` declares.
               context.event.setHeaders = uncached({
                 ...context.event,
