@@ -1,4 +1,5 @@
 import { loadManifest } from '@lostgradient/testing';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 const manifest = loadManifest();
 const route = (slug: string) => {
@@ -86,7 +87,7 @@ test('a tinted selection draws no bar, and keeps a system-color border under for
 test('a row that opens its item ends in an arrow only while the list and the item take turns', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+  await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto(`${route('selectable-row')}&opens=1`, { waitUntil: 'load' });
   const button = page.getByRole('button', { name: /Nightly backup/ });
   const arrow = button.locator('.cinder-selectable-row__arrow');
@@ -107,7 +108,7 @@ test('a row that opens its item ends in an arrow only while the list and the ite
   await arrow.click();
   await expect(page.locator('p', { hasText: 'Nightly backup' })).toBeVisible();
 
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await expect(button).toBeVisible();
   await expect(arrow).toBeHidden();
 });

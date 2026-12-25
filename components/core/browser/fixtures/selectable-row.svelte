@@ -6,6 +6,7 @@
   const showNarrow = new URLSearchParams(globalThis.location.search).has('narrow');
   const showTint = new URLSearchParams(globalThis.location.search).has('tint');
   const showOpens = new URLSearchParams(globalThis.location.search).has('opens');
+  const backups = ['Nightly backup', 'Weekly backup'];
   const densities = ['condensed', 'comfortable'] as const;
   const showConditionalBadge = false;
   let showMeta = $state(false);
@@ -69,9 +70,9 @@
   {/each}
 {:else if showOpens}
   <ListDetail
-    items={['Nightly backup', 'Weekly backup']}
+    items={backups}
     key={(name) => name}
-    listLabel="Backups"
+    label="Backups"
     detailLabel="Backup"
     pushBelow={600}
   >
