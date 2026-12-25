@@ -22,9 +22,11 @@ import {
   PLAYGROUND_TEMP_ROOT,
   repositoryRelativePath,
 } from './playground-paths.ts';
+import { resolvePreferredPort } from './port-scanner.ts';
 import { type ProseDocumentName, renderProseDocument } from './prose-document.ts';
 import { getDocumentGeneration } from './rebuild-generation.ts';
 import { DEPICT_THEME_VARIABLES, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
+import { SITE_ORIGIN } from './site-origin.ts';
 import { createDocumentRevision, isLiveReloadAdvertised } from './sse-broadcast.ts';
 import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
 import { shippedThemeValuesPlugin } from './theme-shipped-values-plugin.ts';
@@ -46,6 +48,14 @@ const template = `<!DOCTYPE html>
 <body>%sveltekit.body%</body>
 </html>`;
 
+/** The names the development server is reached by on its own machine. */
+export const loopbackOrigins = (port: number): string[] =>
+  ['localhost', '127.0.0.1', '[::1]'].map((host) => new URL(`http://${host}:${port}`).origin);
+
+/** The one address a static export renders for. */
+const siteOrigin = () =>
+  new URL(readEnvironmentConfiguration().playgroundBaseUrl ?? SITE_ORIGIN).origin;
+
 async function loadSidebar() {
   const components = await discoverSidebarComponents();
   return { components, categories: await groupComponentsByCategory(components) };
@@ -64,6 +74,12 @@ export function createNativeDocuments(
     | 'documentedComponents'
   >,
   prerendering = false,
+  /**
+   * Every address the documents answer at, the first being where any other is redirected to. A
+   * Velveteen application has one public origin, so each address gets its own application.
+   */
+  publicOrigins: () => readonly string[] = () =>
+    prerendering ? [siteOrigin()] : loopbackOrigins(resolvePreferredPort()),
 ) {
   const compileCache: CompileCache = new Map();
 
@@ -240,19 +256,35 @@ export function createNativeDocuments(
         return resolve();
       },
     };
-    const application = await createApplication({
-      generation,
-      template,
-      origin: readEnvironmentConfiguration().playgroundBaseUrl,
-      transformPageHead: stripInlineSourcemaps,
-      platform,
-      hooks,
-      documentFallback: true,
-      prerendering,
-      staticData: prerendering,
-    });
+    const open = (publicOrigin: string) =>
+      createApplication({
+        publicOrigin,
+        generation,
+        template,
+        origin: readEnvironmentConfiguration().playgroundBaseUrl,
+        transformPageHead: stripInlineSourcemaps,
+        platform,
+        hooks,
+        documentFallback: true,
+        prerendering,
+        staticData: prerendering,
+      });
+    const applications = new Map<string, ReturnType<typeof open>>();
+    const at = (publicOrigin: string) => {
+      const existing = applications.get(publicOrigin);
+      if (existing) return existing;
+      const opened = open(publicOrigin);
+      applications.set(publicOrigin, opened);
+      return opened;
+    };
+    const application = await at(publicOrigins()[0]!);
     return {
-      fetch: (request: Request) => application.fetch(request),
+      fetch: async (request: Request) => {
+        const origins = publicOrigins();
+        const { origin } = new URL(request.url);
+        const addressed = await at(origins.includes(origin) ? origin : origins[0]!);
+        return addressed.fetch(request);
+      },
       assetRoutes: new Map(Object.entries(application.routes)),
       assets: new Set(generation.manifest.assets.map(({ url }) => url)),
       metadataOnlyExamples,
@@ -261,7 +293,13 @@ export function createNativeDocuments(
       updates,
       retire: () => revision.retire(),
       async dispose() {
-        await Promise.all([application.dispose(), updates.dispose()]);
+        await Promise.all([
+          ...[...applications.values()].map(async (opened) => {
+            const disposed = await opened;
+            await disposed.dispose();
+          }),
+          updates.dispose(),
+        ]);
       },
     };
   }

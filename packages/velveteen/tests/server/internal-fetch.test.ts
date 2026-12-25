@@ -6,6 +6,7 @@ import { createApplication } from "../../src/server/index.ts";
 import type { ApplicationOptions } from "../../src/server/types.ts";
 
 const options: ApplicationOptions = {
+  publicOrigin: "https://app.test",
   generation: {
     directory: "/tmp/velveteen-internal-fetch",
     manifest: {
@@ -40,6 +41,7 @@ function eventFor(
     new AbortController().signal,
     fetchDispatch,
     options,
+    { original: request, waitUntil() {} },
   ).event;
 }
 
@@ -207,6 +209,7 @@ test("composes distinct cookie scopes and replaces only an exact scope", () => {
     new AbortController().signal,
     async () => new Response("ok"),
     options,
+    { original: new Request("https://app.test/"), waitUntil() {} },
   );
   context.event.cookies.set("session", "private", { path: "/private" });
   context.event.cookies.set("session", "root", {
@@ -383,7 +386,13 @@ test("network and event.fetch mounts preserve identity, release policy, and stre
   let admitted = Promise.withResolvers<void>();
   let release = Promise.withResolvers<void>();
   let cancelled = Promise.withResolvers<void>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => new Response(null, { status: 503 }),
+  });
   const app = await createApplication({
+    publicOrigin: server.url.origin,
     generation: {
       ...options.generation,
       manifest: { ...options.generation.manifest, basePath: "/base" },
@@ -442,11 +451,7 @@ test("network and event.fetch mounts preserve identity, release policy, and stre
       },
     },
   });
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch: (request) => app.fetch(request),
-  });
+  server.reload({ fetch: (request) => app.fetch(request) });
   try {
     for (const path of ["/base/catalog/items/a%20b", "/base/page"]) {
       authorized = true;

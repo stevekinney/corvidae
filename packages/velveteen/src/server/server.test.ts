@@ -105,6 +105,7 @@ describe("server application", () => {
     const base = generation();
     const rendered: unknown[] = [];
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: {
         ...base,
         manifest: { ...base.manifest, routing: withRootError },
@@ -157,6 +158,7 @@ describe("server application", () => {
   test("keeps the bare 404 fallback for a URL no route matches when there is no root +error.svelte", async () => {
     const rendered: unknown[] = [];
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: {
         ...registry([]),
@@ -194,6 +196,7 @@ describe("server application", () => {
       }
     })();
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: { ...registry([]), render: () => rendered } as never,
       transformPageHead: (head) => head.replace("Original", "Transformed"),
@@ -228,6 +231,7 @@ describe("server application", () => {
     ]) {
       logged.mockClear();
       const app = await createApplication({
+        publicOrigin: "https://example.test",
         generation: generation(),
         registry: broken as never,
         hooks,
@@ -261,6 +265,7 @@ describe("server application", () => {
     ];
     const requests: string[] = [];
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: supplied,
       registry: registry([]) as never,
       assets: fetchAssetSource({
@@ -284,14 +289,14 @@ describe("server application", () => {
     }
   });
 
-  test("admits only declared cookie-free originless machine forms to their own mount", async () => {
+  test("admits cookie-free, originless writes of any content type to a mount", async () => {
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       mounts: {
         "/api": {
           rootPaths: () => ["/oauth/token"],
-          machineFormPaths: () => ["/oauth/token", "/api/embedded"],
           start: () => () => new Response("issuer"),
         },
         "/other": () => () => new Response("other"),
@@ -325,8 +330,6 @@ describe("server application", () => {
         { origin: "null" },
         { origin: "https://foreign.test" },
         { cookie: "session=x" },
-        { "content-type": "text/plain" },
-        { "content-type": "multipart/form-data" },
       ];
       for (const headers of deniedHeaders)
         expect(
@@ -334,16 +337,22 @@ describe("server application", () => {
             (response) => response.status,
           ),
         ).toBe(403);
+      for (const contentType of ["text/plain", "multipart/form-data"])
+        expect(
+          await form("/oauth/token", { "content-type": contentType }).then(
+            (response) => response.text(),
+          ),
+        ).toBe("issuer");
       expect(
-        await form("/oauth/token", {}, "PUT").then(
-          (response) => response.status,
+        await form("/oauth/token", {}, "PUT").then((response) =>
+          response.text(),
         ),
-      ).toBe(403);
+      ).toBe("issuer");
       expect(
         await form("/oauth/token/extra").then((response) => response.status),
-      ).toBe(403);
-      expect(await form("/other").then((response) => response.status)).toBe(
-        403,
+      ).toBe(404);
+      expect(await form("/other").then((response) => response.text())).toBe(
+        "other",
       );
       expect(
         await form("/oauth/token", { origin: "https://example.test" }).then(
@@ -353,30 +362,15 @@ describe("server application", () => {
     } finally {
       await app.dispose();
     }
-    const failure = await throwingRejectionOf(
-      createApplication({
-        generation: generation(),
-        registry: registry([]) as never,
-        mounts: {
-          "/api": {
-            rootPaths: () => [],
-            machineFormPaths: () => ["/other/token"],
-            start: () => () => new Response(),
-          },
-          "/other": () => () => new Response(),
-        },
-      }),
-    );
-    expect(failure).toThrow("not owned by mount");
   });
-  test("machine declarations belong to their application and cannot be redirected by hooks", async () => {
+  test("a hook that rewrites an admitted write does not reach the first mount", async () => {
     const options = {
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       mounts: {
         "/api": {
           rootPaths: () => ["/oauth/token"],
-          machineFormPaths: () => ["/oauth/token"],
           start: () => () => new Response("issuer"),
         },
       },
@@ -405,9 +399,10 @@ describe("server application", () => {
     const original = await createApplication(options);
     expect(
       await original.fetch(form()).then((response) => response.status),
-    ).toBe(403);
+    ).toBe(404);
     await original.dispose();
     const replacement = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       mounts: {
@@ -419,8 +414,8 @@ describe("server application", () => {
     });
     try {
       expect(
-        await replacement.fetch(form()).then((response) => response.status),
-      ).toBe(403);
+        await replacement.fetch(form()).then((response) => response.text()),
+      ).toBe("replacement");
       expect(
         await original.fetch(form()).then((response) => response.status),
       ).toBe(503);
@@ -435,6 +430,7 @@ describe("server application", () => {
       start: () => () => new Response("original"),
     };
     const pending = createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       mounts: {
@@ -460,6 +456,7 @@ describe("server application", () => {
     let starts = 0;
     let closes = 0;
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation("/app"),
       registry: registry([]) as never,
       mounts: {
@@ -505,6 +502,7 @@ describe("server application", () => {
   });
   test("matches canonical mount segments without decoding the request remainder", async () => {
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       mounts: {
@@ -518,22 +516,22 @@ describe("server application", () => {
       expect(
         await textOf(
           app.fetch(
-            new Request("http://example.test/caf%c3%a9%20space/item%2Fid"),
+            new Request("https://example.test/caf%c3%a9%20space/item%2Fid"),
           ),
         ),
       ).toBe("/item%2Fid");
       expect(
         await textOf(
-          app.fetch(new Request("http://example.test/encoded name/%252F")),
+          app.fetch(new Request("https://example.test/encoded name/%252F")),
         ),
       ).toBe("/%252F");
       const adjacent = await app.fetch(
-        new Request("http://example.test/caf%C3%A9%20spaces/item"),
+        new Request("https://example.test/caf%C3%A9%20spaces/item"),
       );
       expect(adjacent.status).toBe(404);
       await adjacent.text();
       const encodedSeparator = await app.fetch(
-        new Request("http://example.test/caf%C3%A9%20space%2Fhidden"),
+        new Request("https://example.test/caf%C3%A9%20space%2Fhidden"),
       );
       expect(encodedSeparator.status).toBe(404);
       await encodedSeparator.text();
@@ -555,6 +553,7 @@ describe("server application", () => {
       expect(
         await throwingRejectionOf(
           createApplication({
+            publicOrigin: "https://example.test",
             generation: generation(),
             registry: registry([]) as never,
             mounts,
@@ -574,6 +573,7 @@ describe("server application", () => {
     expect(
       await throwingRejectionOf(
         createApplication({
+          publicOrigin: "https://example.test",
           generation: generation(),
           registry: unicodeRegistry as never,
           mounts: { "/caf%C3%A9": factory },
@@ -584,6 +584,7 @@ describe("server application", () => {
   });
   test("leaves websocket upgrades to the listener", async () => {
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       mounts: { "/api": () => () => new Response("http") },
@@ -626,6 +627,7 @@ describe("server application", () => {
     let authorized = true;
     const resume = Promise.withResolvers<void>();
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       hooks: {
@@ -678,7 +680,7 @@ describe("server application", () => {
       const readers = await Promise.all(
         ["/api/stream", "/internal"].map(async (path) => {
           const response = await app.fetch(
-            new Request(`http://example.test${path}`),
+            new Request(`https://example.test${path}`),
           );
           return response.body!.getReader();
         }),
@@ -702,6 +704,7 @@ describe("server application", () => {
     const observed: string[] = [];
     let mountedSignal: AbortSignal | undefined;
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       hooks: {
@@ -732,7 +735,7 @@ describe("server application", () => {
     });
     try {
       const external = await app.fetch(
-        new Request("http://example.test/api/item?value=1", {
+        new Request("https://example.test/api/item?value=1", {
           method: "POST",
           headers: {
             authorization: "allow",
@@ -742,7 +745,7 @@ describe("server application", () => {
         }),
       );
       const internal = await app.fetch(
-        new Request("http://example.test/internal", {
+        new Request("https://example.test/internal", {
           headers: { authorization: "allow" },
         }),
       );
@@ -758,11 +761,11 @@ describe("server application", () => {
         "POST /item?value=1 body",
       ]);
       const denied = await app.fetch(
-        new Request("http://example.test/internal"),
+        new Request("https://example.test/internal"),
       );
       expect(denied.status).toBe(403);
       const deniedExternal = await app.fetch(
-        new Request("http://example.test/api/item?value=1", {
+        new Request("https://example.test/api/item?value=1", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: "body",
@@ -772,7 +775,7 @@ describe("server application", () => {
       expect(observed).toHaveLength(2);
       const abort = new AbortController();
       const response = await app.fetch(
-        new Request("http://example.test/api/abort", {
+        new Request("https://example.test/api/abort", {
           headers: { authorization: "allow" },
           signal: abort.signal,
         }),
@@ -789,6 +792,7 @@ describe("server application", () => {
     expect(
       await throwingRejectionOf(
         createApplication({
+          publicOrigin: "https://example.test",
           generation: generation(),
           registry: registry([]) as never,
           mounts: {
@@ -811,6 +815,7 @@ describe("server application", () => {
   test("tells a mounted handler whether a request arrived on a root path", async () => {
     const arrivals: string[] = [];
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       mounts: {
@@ -857,6 +862,7 @@ describe("server application", () => {
       expect(
         await throwingRejectionOf(
           createApplication({
+            publicOrigin: "https://example.test",
             generation: generation(),
             registry: registry([]) as never,
             mounts,
@@ -891,6 +897,7 @@ describe("server application", () => {
       expect(
         await throwingRejectionOf(
           createApplication({
+            publicOrigin: "https://example.test",
             generation: generation(),
             registry: conflictingRegistry as never,
             mounts,
@@ -919,6 +926,7 @@ describe("server application", () => {
       expect(
         await throwingRejectionOf(
           createApplication({
+            publicOrigin: "https://example.test",
             generation: assetGeneration,
             registry: registry([]) as never,
             mounts,
@@ -937,6 +945,7 @@ describe("server application", () => {
       expect(
         await throwingRejectionOf(
           createApplication({
+            publicOrigin: "https://example.test",
             generation: assetGeneration,
             registry: registry([]) as never,
             mounts: { "/caf%c3%a9": mounts["/api"] },
@@ -955,6 +964,7 @@ describe("server application", () => {
     const entered = Promise.withResolvers<void>();
     const resume = Promise.withResolvers<void>();
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       mounts: {
@@ -990,9 +1000,9 @@ describe("server application", () => {
       ),
     ).toThrow("conflicts with route");
     expect(
-      await textOf(app.fetch(new Request("http://example.test/api"))),
+      await textOf(app.fetch(new Request("https://example.test/api"))),
     ).toBe("1");
-    const held = app.fetch(new Request("http://example.test/api/held"));
+    const held = app.fetch(new Request("https://example.test/api/held"));
     await entered.promise;
     const next = await app.replaceGeneration(
       generation(),
@@ -1003,7 +1013,7 @@ describe("server application", () => {
     await app.retire();
     await app.dispose();
     expect(
-      await textOf(next.fetch(new Request("http://example.test/api"))),
+      await textOf(next.fetch(new Request("https://example.test/api"))),
     ).toBe("1");
     await next.dispose();
     await next.dispose();
@@ -1014,6 +1024,7 @@ describe("server application", () => {
     const resume = Promise.withResolvers<void>();
     let calls = 0;
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       hooks: {
@@ -1033,7 +1044,7 @@ describe("server application", () => {
         },
       },
     });
-    const held = app.fetch(new Request("http://example.test/held"));
+    const held = app.fetch(new Request("https://example.test/held"));
     await ready.promise;
     const next = await app.replaceGeneration(
       generation(),
@@ -1052,6 +1063,7 @@ describe("server application", () => {
     let starts = 0;
     let asyncStarts = 0;
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation("/app"),
       registry: registry([]) as never,
       mounts: {
@@ -1069,25 +1081,25 @@ describe("server application", () => {
     try {
       expect(
         await textOf(
-          app.fetch(new Request("http://example.test/app/api/a%2Fb")),
+          app.fetch(new Request("https://example.test/app/api/a%2Fb")),
         ),
       ).toBe("/a%2Fb");
       expect(
         await textOf(
-          app.fetch(new Request("http://example.test/app/api/second")),
+          app.fetch(new Request("https://example.test/app/api/second")),
         ),
       ).toBe("/second");
       expect(starts).toBe(1);
       const adjacent = await app.fetch(
-        new Request("http://example.test/app/apix"),
+        new Request("https://example.test/app/apix"),
       );
       expect(adjacent.status).toBe(404);
       await adjacent.text();
       expect(
-        await textOf(app.fetch(new Request("http://example.test/app/async"))),
+        await textOf(app.fetch(new Request("https://example.test/app/async"))),
       ).toBe("1");
       expect(
-        await textOf(app.fetch(new Request("http://example.test/app/async"))),
+        await textOf(app.fetch(new Request("https://example.test/app/async"))),
       ).toBe("1");
       expect(asyncStarts).toBe(1);
     } finally {
@@ -1097,36 +1109,39 @@ describe("server application", () => {
   test("waits for parent server loads before child parent()", async () => {
     const seen: string[] = [];
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry(seen) as never,
     });
-    const response = await app.fetch(new Request("http://example.test/"));
+    const response = await app.fetch(new Request("https://example.test/"));
     expect(response.status).toBe(200);
     expect(seen).toEqual(["ready"]);
   });
 
   test("strips base path before route matching", async () => {
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation("/app"),
       registry: registry([]) as never,
     });
     const fetchedResponse = await app.fetch(
-      new Request("http://example.test/app/"),
+      new Request("https://example.test/app/"),
     );
     expect(fetchedResponse.status).toBe(200);
     const fetchedResponse2 = await app.fetch(
-      new Request("http://example.test/"),
+      new Request("https://example.test/"),
     );
     expect(fetchedResponse2.status).toBe(404);
   });
 
   test("does not abort a data response before its stream is consumed", async () => {
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
     });
     const response = await app.fetch(
-      new Request("http://example.test/", {
+      new Request("https://example.test/", {
         headers: { accept: "application/x-velveteen-data" },
       }),
     );
@@ -1136,13 +1151,14 @@ describe("server application", () => {
 
   test("keeps the empty sequence compatible with handle", async () => {
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       hooks: { handle: sequence() },
     });
     try {
       const fetchedResponse3 = await app.fetch(
-        new Request("http://example.test/"),
+        new Request("https://example.test/"),
       );
       expect(fetchedResponse3.status).toBe(200);
     } finally {
@@ -1152,6 +1168,7 @@ describe("server application", () => {
 
   test("turns synchronous middleware failures into request failures", async () => {
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       hooks: {
@@ -1161,7 +1178,7 @@ describe("server application", () => {
       },
     });
     try {
-      const response = await app.fetch(new Request("http://example.test/"));
+      const response = await app.fetch(new Request("https://example.test/"));
       expect(response.status).toBe(500);
       expect(await response.text()).not.toContain("PRIVATE_MIDDLEWARE");
     } finally {
@@ -1187,23 +1204,24 @@ describe("server application", () => {
       ],
     };
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: endpointGeneration,
       registry: endpointRegistry as never,
     });
     const fetchedResponse4 = await app.fetch(
-      new Request("http://example.test/", {
+      new Request("https://example.test/", {
         headers: { accept: "application/json" },
       }),
     );
     expect(fetchedResponse4.status).toBe(200);
     const fetchedResponse5 = await app.fetch(
-      new Request("http://example.test/", {
+      new Request("https://example.test/", {
         headers: { accept: "application/json" },
       }),
     );
     expect(await fetchedResponse5.text()).toBe("endpoint");
     const fetchedResponse6 = await app.fetch(
-      new Request("http://example.test/", {
+      new Request("https://example.test/", {
         method: "POST",
         headers: { accept: "application/json" },
       }),
@@ -1214,6 +1232,7 @@ describe("server application", () => {
   test("does not forward cookies to external internal-fetch targets", async () => {
     let cookie: string | null = "unexpected";
     const app = await createApplication({
+      publicOrigin: "https://example.test",
       generation: generation(),
       registry: registry([]) as never,
       hooks: {
@@ -1228,7 +1247,7 @@ describe("server application", () => {
       },
     });
     await app.fetch(
-      new Request("http://example.test/", { headers: { cookie: "secret=1" } }),
+      new Request("https://example.test/", { headers: { cookie: "secret=1" } }),
     );
     expect(cookie).toBeNull();
   });
@@ -1236,6 +1255,7 @@ describe("server application", () => {
 
 test("E02: a throwing error hook still returns a sanitized response", async () => {
   const app = await createApplication({
+    publicOrigin: "https://example.test",
     generation: generation(),
     registry: registry([]) as never,
     hooks: {
@@ -1249,7 +1269,7 @@ test("E02: a throwing error hook still returns a sanitized response", async () =
   });
   try {
     const response = await app.fetch(
-      new Request("http://example.test/", {
+      new Request("https://example.test/", {
         headers: { accept: "application/json" },
       }),
     );
@@ -1263,6 +1283,7 @@ test("E02: a throwing error hook still returns a sanitized response", async () =
 test("E02: cross-origin form requests fail before application hooks run", async () => {
   let calls = 0;
   const app = await createApplication({
+    publicOrigin: "https://example.test",
     generation: generation(),
     registry: registry([]) as never,
     hooks: {
@@ -1274,7 +1295,7 @@ test("E02: cross-origin form requests fail before application hooks run", async 
   });
   try {
     const response = await app.fetch(
-      new Request("http://example.test/", {
+      new Request("https://example.test/", {
         method: "POST",
         body: "unsafe",
         headers: { origin: "https://other.test", "content-type": "text/plain" },
@@ -1290,6 +1311,7 @@ test("E02: cross-origin form requests fail before application hooks run", async 
 test("E02: handle receives matched route metadata before resolve", async () => {
   const seen: { id: string | null } = { id: null };
   const app = await createApplication({
+    publicOrigin: "https://example.test",
     generation: generation(),
     registry: registry([]) as never,
     hooks: {
@@ -1300,7 +1322,7 @@ test("E02: handle receives matched route metadata before resolve", async () => {
     },
   });
   try {
-    const response = await app.fetch(new Request("http://example.test/"));
+    const response = await app.fetch(new Request("https://example.test/"));
     await response.text();
     expect(seen.id).toBe("/");
   } finally {

@@ -183,6 +183,8 @@ export function desktopSettingsServerHooks(
       ) {
         return new Response('Forbidden', { status: 403 });
       }
+      // The listener speaks plain HTTP whatever scheme the page's public origin has.
+      target.protocol = 'http:';
       target.host = `127.0.0.1:${port()}`;
       return fetch(target, { signal: event.signal, redirect: 'manual' });
     },

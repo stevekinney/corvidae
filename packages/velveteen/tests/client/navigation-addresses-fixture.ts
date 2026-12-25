@@ -88,15 +88,21 @@ export async function startNavigationAddressRuntime(
       basePath,
       mode,
     });
-    const application = await createApplication({ generation });
-    disposeApplication = application.dispose;
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
-      routes: application.routes,
-      fetch: application.fetch,
+      fetch: () => new Response(null, { status: 503 }),
     });
     stopServer = () => server.stop(true);
+    const application = await createApplication({
+      publicOrigin: server.url.origin,
+      generation,
+    });
+    disposeApplication = application.dispose;
+    server.reload({
+      routes: application.routes,
+      fetch: (request) => application.fetch(request),
+    });
     return {
       mode,
       basePath,

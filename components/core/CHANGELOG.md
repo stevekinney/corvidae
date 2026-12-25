@@ -1,5 +1,24 @@
 # Cinder changelog
 
+## 0.43.0
+
+- `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
+- The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
+- An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
+- `ShareCard` puts copy and share beside the value as icon buttons. A copy that fails still says "Copy failed". A page's own `actions` keep their labels.
+- `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
+- `VideoPlayer` keeps its buttons on one row on a 390px phone, where the full-screen button dropped to a line of its own.
+- `InvocationRuleBuilder`'s selects are as tall on a touch screen as the text fields and buttons beside them.
+- `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
+- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
+- The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
+- `NewsletterSignup` draws no required mark on its one field.
+- `Toolbar` sets two groups further apart than the controls inside one.
+- `ParameterField` draws its bar only beside a value that was changed. An inherited value has none.
+- `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.
+- `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
+- `MarkdownEditor` and `MarkdownField` no longer delete what was selected, such as a picture just dropped, when a key pressed right after a click runs before the browser has reported where the click put the caret, as it can on a busy page.
+
 ## 0.42.0
 
 - `SignInForm` signs a person in with an emailed code, a passkey, another service or a recovery code. Its forms and links work before the page hydrates and without JavaScript, and it never calls WebAuthn: the application passes `onPasskey`.
@@ -22,24 +41,21 @@
 - `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
-- `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
-- The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
-- An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
-- `ShareCard` puts copy and share beside the value as icon buttons. A copy that fails still says "Copy failed". A page's own `actions` keep their labels.
-- `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
-- `VideoPlayer` keeps its buttons on one row on a 390px phone, where the full-screen button dropped to a line of its own.
-- `InvocationRuleBuilder`'s selects are as tall on a touch screen as the text fields and buttons beside them.
-- `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
-- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
-- The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
-- `NewsletterSignup` draws no required mark on its one field.
-- `Toolbar` sets two groups further apart than the controls inside one.
-- `ParameterField` draws its bar only beside a value that was changed. An inherited value has none.
-- `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.
-- `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
 - A `SegmentedControl` in the actions of an accent or night `PageHeader` hero is readable: a translucent track with no border or separators, a white pill with the primary button's indigo label for the chosen option, and white labels for the rest, dimmed and in regular weight when disabled. A wholly disabled control keeps a fainter track, a press darkens the accent band and lightens the night one, and asking for more contrast brings the edges back. A tab list there draws white labels too, with a white indicator under the chosen tab.
 - `SelectableRow` accepts `selectedIndicator`. `tint` draws a selected row with its tint and no accent bar, with a `Highlight` border under forced colors. The default, `bar`, looks as before.
 - `Footer` and `DescriptionList` accept `divided`, `true` by default. With `divided={false}` a `Footer` draws no line across its top or above its legal row, and a `DescriptionList` draws none between or around its rows in any variant, a narrow `framed` group's edge included. Forced colors draws no line either, but keeps a border around a `framed` group, whose tint it drops. The default `DescriptionList` then reads as bold terms above muted definitions.
+- The icon set and the package root export `ListChecks`, `Folder`, `Users` and `Library`, Lucide glyphs for a task application's navigation.
+- `ThemeSwitch` inside a disabled `fieldset` now draws itself disabled. Its positions could not be pressed, but it looked the same as a working one. Its disabled look follows the positions rather than the `disabled` prop alone, and a switch disabled by the prop looks as it did.
+- `NumberInput`, `TimeField`, `ColorField`, `Slider`, `Rating`, `Toggle` and `DurationField` submit what the person entered from server HTML that is never hydrated, and keep what was entered before hydration.
+- Breaking: `Slider` thumbs are `<input type="range">`, `Rating` options are `<input type="radio">`, and `Toggle` is an `<input type="checkbox" role="switch">` inside a `<span class="cinder-toggle">` that takes `class` and the `data-cinder-*` state. Their hidden inputs are gone, an unrated `Rating` submits nothing instead of `0`, a `required` `Rating` blocks native submission, and a `DurationField` whose unit can be chosen also submits `name.unit`.
+- `CodeEditor` edits JavaScript, TypeScript, Markdown, YAML, JSON and plain text, loading only the chosen language. It is a `textarea` that posts with its form until CodeMirror loads, takes `diagnostics`, and keeps Tab for moving focus unless `tabIndents` is set.
+- `JsonEditor` is built on `CodeEditor`. It now lays out its label and description as `Textarea` does, shows a read-only field and a focused invalid one as `Textarea` does, turns its frame red for a line marked through `diagnostics`, and draws a caret and selection that can be seen in the dark theme.
+- New entry point `@lostgradient/cinder/enhance`: `enhance(root)` adds copying a code block, as text or as an image, and copying a table to Cinder markup in static HTML, without Svelte.
+- `CodeBlock`'s server HTML keeps the copy button's place but leaves the button out until hydration (or `enhance`) fills it, so a page that never hydrates has no dead control. A copyable block is marked with `data-cinder-copy`.
+- A copyable `CodeBlock` that wraps and has no filename header leaves room for two floating buttons (and its language label, when that floats too) beside its first line, hydrated or not, so its first line wraps a little sooner than before. A block that scrolls reserves its floating label's width in the server HTML.
+- `CopyButton` announces "Copy failed" to screen readers when the clipboard write fails. Nothing visible changes.
+- `Combobox`, `MultiSelect`, `TagInput`, `PinInput` and `PhoneInput` submit what was entered in server HTML that is never hydrated, and keep it through hydration. Once mounted, `name` carries the same entries as before. New entries are `name.text` (`Combobox`'s visible text) and `name.country` and `name.national` (`PhoneInput`'s two controls), always sent. `MultiSelect`'s options are native checkboxes in a native popover, and `TagInput`'s draft submits as one more tag until mount.
+- Breaking: `PinInput` is one input with the character cells drawn behind it. The per-character inputs, their `id-segment-n` ids and "Character n of m" labels, and the hidden input are gone. `.cinder-pin-input__segment` is now a drawn cell, and the input, which has the field's `id` and `name`, is `.cinder-pin-input__input`. A long code in a narrow container closes its gaps and then narrows its cells, so every character stays visible.
 
 ## 0.41.0
 
@@ -48,30 +64,18 @@
 - Breaking: every `TabPanel` is in the page, the inactive ones hidden until found, and each `Tab` is a link, so a disabled one carries `aria-disabled` rather than `disabled`. `lazy` on `TabPanel` mounts content only while active. `Tabs` accepts `links`, which draws the bar as a list of the caller's links.
 - `LoadMore` accepts `href` and `Table` accepts `sortLinks`, so a page that runs no script can page and sort.
 - `Input` and `NumberInput` accept `units`, `unit`, `unitLabel` and `onUnitChange`: a menu of units inside the field, at its end, so a number and its unit read as one control. It takes the place of `trailing`, and converting the value is the page's.
-- The icon set and the package root export `ListChecks`, `Folder`, `Users` and `Library`, Lucide glyphs for a task application's navigation.
-- `ThemeSwitch` inside a disabled `fieldset` now draws itself disabled. Its positions could not be pressed, but it looked the same as a working one. Its disabled look follows the positions rather than the `disabled` prop alone, and a switch disabled by the prop looks as it did.
 - `NumberInput` asks for a keyboard with a minus key when `min` is below zero. An iPhone's decimal keypad has none.
 - `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
-- `NumberInput`, `TimeField`, `ColorField`, `Slider`, `Rating`, `Toggle` and `DurationField` submit what the person entered from server HTML that is never hydrated, and keep what was entered before hydration.
-- Breaking: `Slider` thumbs are `<input type="range">`, `Rating` options are `<input type="radio">`, and `Toggle` is an `<input type="checkbox" role="switch">` inside a `<span class="cinder-toggle">` that takes `class` and the `data-cinder-*` state. Their hidden inputs are gone, an unrated `Rating` submits nothing instead of `0`, a `required` `Rating` blocks native submission, and a `DurationField` whose unit can be chosen also submits `name.unit`.
 - `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. Its swatch, and `ColorField`'s, show a see-through color solid on one half.
 - `ColorPicker`: black, white and gray keep the hue chosen for them when the page hands the same color back.
-- `CodeEditor` edits JavaScript, TypeScript, Markdown, YAML, JSON and plain text, loading only the chosen language. It is a `textarea` that posts with its form until CodeMirror loads, takes `diagnostics`, and keeps Tab for moving focus unless `tabIndents` is set.
-- `JsonEditor` is built on `CodeEditor`. It now lays out its label and description as `Textarea` does, shows a read-only field and a focused invalid one as `Textarea` does, turns its frame red for a line marked through `diagnostics`, and draws a caret and selection that can be seen in the dark theme.
 - `PricingCard` accepts `formAction`, and a `PricingComparison` tier's `callToAction` accepts `formAction` in place of `href`: a button in a form that sends a `POST`, with or without JavaScript. The `FormAction` type is exported. `PricingCard` also accepts `selectedLabel`.
 - `PlanSummary` shows a person's current plan and its status, and `UpgradePrompt` says which plan opens a locked feature.
-- New entry point `@lostgradient/cinder/enhance`: `enhance(root)` adds copying a code block, as text or as an image, and copying a table to Cinder markup in static HTML, without Svelte.
-- `CodeBlock`'s server HTML keeps the copy button's place but leaves the button out until hydration (or `enhance`) fills it, so a page that never hydrates has no dead control. A copyable block is marked with `data-cinder-copy`.
-- A copyable `CodeBlock` that wraps and has no filename header leaves room for two floating buttons (and its language label, when that floats too) beside its first line, hydrated or not, so its first line wraps a little sooner than before. A block that scrolls reserves its floating label's width in the server HTML.
-- `CopyButton` announces "Copy failed" to screen readers when the clipboard write fails. Nothing visible changes.
 - A word too long for a `PricingCard` feature now wraps instead of being cut off, a price period keeps its own spaces, and each `PricingComparison` call to action stands further from its price. `PricingComparison` accepts `featuresLabel`.
 - `PricingCard` draws check marks instead of dots, its plan name larger, and `selected` as a sentence-case badge. It accepts `headingLevel`.
 - `PricingComparison`'s table header has a row each for name, price, description and call to action, so every plan's price and action line up whatever wraps, and a plan's price is a column header of its own. The header sticks again and group labels are start aligned. In a wide stacked card a call to action takes its own width. A link and a form button are now the same height.
 - A wrapped `Button` label is now centred on a link as it is on a button.
 - `DatePicker` and `DateRangeField` accept `name` and `required`, so a native form submits them, including in server HTML that is never hydrated. `DateRangeField` submits `name.start` and `name.end`.
 - A form reset now empties the value of `DateRangeField` along with its text, and its text follows the value when a clamp keeps it. A reset button now empties the value of `DatePicker` too.
-- `Combobox`, `MultiSelect`, `TagInput`, `PinInput` and `PhoneInput` submit what was entered in server HTML that is never hydrated, and keep it through hydration. Once mounted, `name` carries the same entries as before. New entries are `name.text` (`Combobox`'s visible text) and `name.country` and `name.national` (`PhoneInput`'s two controls), always sent. `MultiSelect`'s options are native checkboxes in a native popover, and `TagInput`'s draft submits as one more tag until mount.
-- Breaking: `PinInput` is one input with the character cells drawn behind it. The per-character inputs, their `id-segment-n` ids and "Character n of m" labels, and the hidden input are gone. `.cinder-pin-input__segment` is now a drawn cell, and the input, which has the field's `id` and `name`, is `.cinder-pin-input__input`. A long code in a narrow container closes its gaps and then narrows its cells, so every character stays visible.
 - `DropZone` and `FileUpload` accept `foldersAllowed` and `onFilesWithPaths`: a dropped folder delivers every file inside it with its path, and `FileUpload` shows a "Choose folder" button.
 - Breaking: `RejectedFile.file`, `FileUploadRejection.file` and `FileUploadEntry.file` are optional, because a folder or an unreadable entry has no `File`. `RejectedFile` and `FileUploadRejection` carry a `path`, and `FileUploadRejectionReason` adds `folder` and `unreadable`. A folder dropped where folders are not allowed is now refused instead of arriving as an empty file.
 - `LineChart`, `AreaChart` and `BarChart` accept `referenceLines`, and `minimum` and `maximum` on a numeric axis. `LineChart` and `AreaChart` also accept `markers`, a series `lineStyle`, and a `scrub` interaction mode with a bindable `selectedX`. `LineChart` accepts `endLabelsVisible`.

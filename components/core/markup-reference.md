@@ -2507,7 +2507,7 @@ Attributes: `data-cinder-selected`.
 Example `action-row/basic`:
 
 ```html
-<div style="display: grid; gap: var(--cinder-space-2); max-inline-size: 28rem;">
+<div style="display: grid; gap: var(--cinder-space-2); max-inline-size: 36rem;">
   <button
     type="button"
     class="cinder-action-row cinder-action-row--has-trailing"

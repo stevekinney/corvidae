@@ -17,8 +17,9 @@ import {
   getWorkflowRunHistory,
   listWorkflowVersionLabels,
 } from '~/src/lib/workflow-files.ts';
-import { isBuiltInWorkflow, workflowTypeName } from '~/src/lib/workflow-type-name.ts';
+import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
 import {
+  hasWorkflowFile,
   instanceProgress,
   stepsOfVersion,
   versionStanding,
@@ -54,14 +55,7 @@ export class RunInstance {
     this.#source = source;
     const asked = (): boolean => {
       const read = source();
-      // An owner's workflow file is a bare stem; a plugin's code workflow is `plugin:name` and has
-      // no file, revisions or history of the Bureau's to read, so it is not asked for.
-      return (
-        read.allowed &&
-        read.type !== undefined &&
-        !read.type.includes(':') &&
-        !isBuiltInWorkflow(read.type)
-      );
+      return read.allowed && read.type !== undefined && hasWorkflowFile(read.type);
     };
     this.#history = createQuery(() => {
       const read = source();

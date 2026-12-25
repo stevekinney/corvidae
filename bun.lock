@@ -6306,10 +6306,17 @@
       "devDependencies": {
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/weft": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },
+      "peerDependencies": {
+        "@lostgradient/weft": "workspace:*",
+      },
+      "optionalPeers": [
+        "@lostgradient/weft",
+      ],
     },
     "plugins/anthropic": {
       "name": "@lostgradient/plugin-anthropic",
