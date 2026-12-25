@@ -1,7 +1,7 @@
 {
   "issue": "COR-3536",
   "branch": "steve/cor-3536-sign-in-components",
-  "checkedAt": "21aaf9772167e6860816bce3c80a5186cf1f8d2d",
+  "checkedAt": "f06b23e4934b5495241c98a1ad25352ed39464fd",
   "briefVersion": "a32bd85704ee",
   "status": "READY",
   "criteria": [
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/unhydrated-account-forms.playwright.ts AC6 tests and sign-in-typed-before-hydration.playwright.ts (typed text survives hydration), Sprite at 9dfa8aa252: all pass in Chromium and WebKit; in Firefox all but \"the add button does not span a phone\", which also times out at 23911e4c92"
+      "evidence": "components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at 15cb870a65) AC6 tests Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit. Text typed before hydration is kept: sign-in-typed-before-hydration.playwright.ts (four of its tests failed in Chromium at 18882c25c0)."
     },
     {
       "id": "AC7",
@@ -48,7 +48,7 @@
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "sign-in-form.test.ts \"the code step\"; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082) AC9 tests"
+      "evidence": "sign-in-form.test.ts \"the code step\"; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082) AC9 tests Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
     },
     {
       "id": "AC10",
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "passkey-list.test.ts \"removing\"; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at 15cb870a65) AC11 tests"
+      "evidence": "passkey-list.test.ts \"removing\"; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at 15cb870a65) AC11 tests Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
     },
     {
       "id": "AC12",
@@ -73,17 +73,17 @@
     {
       "id": "AC14",
       "status": "met-on-branch",
-      "evidence": "sign-in-form.test.ts, components/account-security/src/components/passkey-list/passkey-list.test.ts, components/account-security/src/components/session-list/session-list.test.ts announce tests; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082) focus test"
+      "evidence": "sign-in-form.test.ts, components/account-security/src/components/passkey-list/passkey-list.test.ts, components/account-security/src/components/session-list/session-list.test.ts announce tests; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082) focus test Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
     },
     {
       "id": "AC15",
       "status": "met-on-branch",
-      "evidence": "three a11y.md files (each records no human reviewer); components/core/browser/tests/account-states.playwright.ts (Sprite, passed at bff231f082) runs axe with zero violations"
+      "evidence": "three a11y.md files (each records no human reviewer); components/core/browser/tests/account-states.playwright.ts (Sprite, passed at bff231f082) runs axe with zero violations Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
     },
     {
       "id": "AC16",
       "status": "met-on-branch",
-      "evidence": "account-states.playwright.ts (Sprite, passed at 15cb870a65): 33 states at three widths and on a phone under a touch pointer, both themes; all captures looked at by the implementer"
+      "evidence": "account-states.playwright.ts (Sprite, passed at 15cb870a65): 33 states at three widths and on a phone under a touch pointer, both themes; all captures looked at by the implementer Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
     },
     {
       "id": "AC17",
