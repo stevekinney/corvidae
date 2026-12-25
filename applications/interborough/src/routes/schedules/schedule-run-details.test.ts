@@ -152,7 +152,7 @@ describe('runDetailLine', () => {
   test('says where a failed run stopped and why', () => {
     expect(
       runDetailLine({ manual: false, failedStep: 2, message: 'GitHub didn’t answer' }, 'failed'),
-    ).toBe('Failed at step 2: GitHub didn’t answer');
+    ).toBe('At step 2: GitHub didn’t answer');
     expect(runDetailLine({ manual: false, message: 'Boom' }, 'failed')).toBe('Boom');
   });
 

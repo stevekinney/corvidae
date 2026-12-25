@@ -2,6 +2,10 @@
 
 ## 0.43.0
 
+- A `Timeline` with `variant="list"` whose events are all `plain` starts every row at the list's own edge. Its past runs kept room for a marker no row drew, and its band kept a dot in that room. What a band opens then starts under the band's title, and in every list a rule closes it when another row follows.
+- A `Timeline` with `variant="list"` reads `--cinder-timeline-list-date-size`, the least width of a row's date, so what follows the dates starts on one line. The dates a band opens are regular weight.
+- The line beside a `Timeline`'s Now marker is always 2px. It was 1.5px, which drew as one pixel or two depending on where the row fell.
+- On a phone, the title of a `StackedListItem` band (and of a `Timeline` band) wraps instead of ending in an ellipsis, and the muted reason sits directly under it.
 - A link in the `facts` of a hero `PageHeader`, such as a `KeyFacts` value with an `href`, is white on the accent and night bands, where it was too faint to read.
 - `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.
 - `WeekSchedule` puts the "On now" pill directly after its window's time range, not in front of the description, so a live row's description starts and wraps where the others do. The pill drops under the range where the two do not fit. Each range and its pill now sit in a new `cinder-week-schedule__when` element.

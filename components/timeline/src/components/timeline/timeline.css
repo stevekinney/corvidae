@@ -478,7 +478,8 @@
   }
 
   .cinder-timeline-item__now .cinder-timeline-item__rule {
-    block-size: 0.09375rem; /* 1.5px */
+    /* Whole pixels: a 1.5px box drew as one line or two, depending on where the row fell. */
+    block-size: 0.125rem; /* 2px */
     background: var(--cinder-accent-solid);
   }
 
@@ -514,6 +515,33 @@
         ) /
         2
     );
+    /* Where the dates start. An event's marker pushes its date in, so a run, which has none, starts
+     * its date at the same inset, and so does what a band opens. */
+    --_cinder-timeline-date-inset: calc(
+      var(--_cinder-timeline-rail-size) + var(--_cinder-timeline-column-gap)
+    );
+    --_cinder-timeline-details-inset: var(--_cinder-timeline-date-inset);
+  }
+
+  /* With no marked event in the list there is no marker to make room for: every row starts at the
+     list's own edge, and a band draws no dot beside its tint. What a band opens starts under the
+     band's title (its padding, its chevron and their gap), so the rows read as the band's own. */
+  .cinder-timeline[data-cinder-variant='list']:not(
+      :has(> .cinder-timeline-item[data-cinder-kind='event']:not([data-cinder-plain]))
+    ) {
+    --_cinder-timeline-date-inset: 0px;
+    --_cinder-timeline-details-inset: calc(
+      var(--cinder-space-2-5) + 0.875rem + var(--cinder-space-2)
+    );
+  }
+
+  .cinder-timeline[data-cinder-variant='list']:not(
+      :has(> .cinder-timeline-item[data-cinder-kind='event']:not([data-cinder-plain]))
+    )
+    > .cinder-timeline-item
+    > .cinder-timeline-item__band
+    .cinder-stacked-list-item__band-status {
+    display: none;
   }
 
   /* Start the run date at the same inset as a marked event. Keep the status beside the date
@@ -523,25 +551,31 @@
     > .cinder-timeline-item__run
     > .cinder-stacked-list-item
     > .cinder-stacked-list-item__layout {
-    padding-inline-start: calc(
-      var(--_cinder-timeline-rail-size) + var(--_cinder-timeline-column-gap)
-    );
+    padding-inline-start: var(--_cinder-timeline-date-inset);
     align-items: center;
-    grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) auto;
+    grid-template-columns:
+      minmax(var(--cinder-timeline-list-date-size, 0px), max-content)
+      minmax(min-content, 1fr) auto;
     grid-template-areas:
       'title status trailing'
       'line line .';
   }
 
-  /* What a band opens starts at that inset too, so the dates inside it line up with the rest. */
+  /* What a band opens, and the rule across the list that says where it ends. */
   .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
     > .cinder-timeline-item
     > .cinder-timeline-item__band
     > .cinder-stacked-list-item
     > .cinder-stacked-list-item__details {
-    padding-inline-start: calc(
-      var(--_cinder-timeline-rail-size) + var(--_cinder-timeline-column-gap)
-    );
+    padding-inline-start: var(--_cinder-timeline-details-inset);
+  }
+
+  .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item:not(:last-child)
+    > .cinder-timeline-item__band
+    > .cinder-stacked-list-item
+    > .cinder-stacked-list-item__details {
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
 
   .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
@@ -606,9 +640,18 @@
   .cinder-timeline[data-cinder-variant='list']
     .cinder-timeline-item__header
     .cinder-timeline-item__time {
+    min-inline-size: var(--cinder-timeline-list-date-size, 0px);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-semibold);
+  }
+
+  /* The dates a band opens are lighter than the dates of the rows around the band. */
+  .cinder-timeline[data-cinder-variant='list']
+    .cinder-timeline-item__band
+    .cinder-timeline-item__header
+    .cinder-timeline-item__time {
+    font-weight: var(--cinder-font-normal);
   }
 
   .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__title {

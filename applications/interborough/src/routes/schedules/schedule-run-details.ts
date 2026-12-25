@@ -75,8 +75,8 @@ export async function fetchRunDetail(
 
 /**
  * The second line of a run's row: how it started and where it is or where it stopped, each a
- * sentence ("Started with Run now. Current step: Collect merged changes", "Failed at step 2: GitHub didn't
- * answer"). A run that went as the cadence says and finished well has nothing to add.
+ * sentence ("Started with Run now. Current step: Collect merged changes", "At step 2: GitHub didn't
+ * answer", under the word Failed). A run that went as the cadence says and finished well has nothing to add.
  */
 export function runDetailLine(
   detail: RunDetail | undefined,
