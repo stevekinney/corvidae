@@ -3,7 +3,7 @@
  * It imports types only: no server, provider or wire package. It adds nothing up and prices
  * nothing; the ledger states each figure. Everything is made up.
  */
-import type { UsageQuota, UsageRecord } from '@lostgradient/model-connection-picker/usage';
+import type { UsageQuota, UsageRecord } from '@lostgradient/execution-controls/usage';
 
 export type LedgerMonth = {
   readonly inputTokens: string;

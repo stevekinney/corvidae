@@ -1,8 +1,12 @@
 /**
  * The shared agent controls (COR-3246) installed from a tarball into a Svelte consumer outside the
- * repository, beside the Cinder and model-connections archives this commit packs. The consumer
- * installs, type-checks, server-renders and builds with npm and Node alone; Chromium then hydrates
- * what Node rendered. Nothing is published.
+ * repository. The consumer installs, type-checks, server-renders and builds with npm and Node alone;
+ * Chromium then hydrates what Node rendered. Nothing is published.
+ *
+ * By default this commit packs the controls, Cinder and model-connections. With
+ * `CORVIDAE_AGENT_CONTROLS_PACKAGE` set to a version on npm (`0.1.0`) or to the absolute path of a
+ * packed tarball, the consumer installs that instead, beside the oldest Cinder and model-connections
+ * its manifest accepts, both from npm.
  *
  * The export map and ranges below are the published contract: an entry that goes missing fails here.
  */
@@ -13,18 +17,22 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 
+import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 
 import repositoryManifest from '../../../package.json';
 import { holdsSecret, integrityOf } from '../../../scripts/agent-library-candidate.ts';
-import pickerManifest from '../package.json';
+import { oldestAcceptedInstalls } from '../../../scripts/release-ranges.ts';
+import controlsManifest from '../package.json';
 import { consumerSources } from './agent-controls-consumer.test-support.ts';
 
 const repository = join(import.meta.dir, '../../..');
-/** The one place this test names the package, which may be renamed before its first release. */
-const packageName = pickerManifest.name;
+const packageName = controlsManifest.name;
 const archivePrefix = packageName.replace('@', '').replace('/', '-');
 const fixtureVersion = '0.0.0';
+/** A version on npm or a tarball's path, when this commit's own pack is not what is under test. */
+const released = environmentConfiguration().agentControlsPackage || undefined;
+const releasedTarball = released?.endsWith('.tgz') ? released : undefined;
 // Cinder's own dependency on Markdown, taken from the registry.
 const markdownVersion = '0.8.0';
 const registry = 'https://registry.npmjs.org/';
@@ -56,7 +64,7 @@ const scratch = await mkdtemp(join(tmpdir(), 'corvidae-agent-controls-'));
 afterAll(() => rm(scratch, { recursive: true, force: true }));
 const tarballs = join(scratch, 'tarballs');
 
-async function packPicker(outdir: string): Promise<string> {
+async function packControls(outdir: string): Promise<string> {
   await run(
     [
       'bun',
@@ -77,48 +85,81 @@ async function packPicker(outdir: string): Promise<string> {
   return join(outdir, `${archivePrefix}-${fixtureVersion}.tgz`);
 }
 
-await run(
-  [
-    'bun',
-    'scripts/pack-cinder-release.ts',
-    '--package',
-    'cinder',
-    '--version',
-    fixtureVersion,
-    '--markdown-version',
-    markdownVersion,
-    '--outdir',
-    tarballs,
-  ],
-  repository,
-);
-await run(
-  [
-    'bun',
-    'scripts/pack-agent-library-release.ts',
-    '--package',
-    'model-connections',
-    '--version',
-    fixtureVersion,
-    '--outdir',
-    tarballs,
-  ],
-  repository,
-);
-const picker = await packPicker(tarballs);
-const repacked = await packPicker(join(scratch, 'again'));
+/** The Cinder and model-connections this commit packs, for its own pack of the controls. */
+async function packDependencies(): Promise<string[]> {
+  await run(
+    [
+      'bun',
+      'scripts/pack-cinder-release.ts',
+      '--package',
+      'cinder',
+      '--version',
+      fixtureVersion,
+      '--markdown-version',
+      markdownVersion,
+      '--outdir',
+      tarballs,
+    ],
+    repository,
+  );
+  await run(
+    [
+      'bun',
+      'scripts/pack-agent-library-release.ts',
+      '--package',
+      'model-connections',
+      '--version',
+      fixtureVersion,
+      '--outdir',
+      tarballs,
+    ],
+    repository,
+  );
+  return ['cinder', 'model-connections'].map((name) =>
+    join(tarballs, `lostgradient-${name}-${fixtureVersion}.tgz`),
+  );
+}
+
+/** Downloads the published tarball, so the checks below read the bytes npm serves. */
+async function downloadPublished(version: string): Promise<string> {
+  await mkdir(tarballs, { recursive: true });
+  await run(
+    [
+      'npm',
+      'pack',
+      `${packageName}@${version}`,
+      `--registry=${registry}`,
+      '--pack-destination',
+      tarballs,
+    ],
+    scratch,
+  );
+  return join(tarballs, `${archivePrefix}-${version}.tgz`);
+}
+
+const dependencyArchives = released === undefined ? await packDependencies() : [];
+const controls =
+  released === undefined
+    ? await packControls(tarballs)
+    : (releasedTarball ?? (await downloadPublished(released)));
+const repacked = released === undefined ? await packControls(join(scratch, 'again')) : undefined;
 // The release workflow holds every tarball to these two before it installs it.
-await run(['bunx', 'publint', 'run', '--strict', picker], repository);
-await run(['bunx', 'attw', picker, '--profile', 'esm-only'], repository);
+await run(['bunx', 'publint', 'run', '--strict', controls], repository);
+await run(['bunx', 'attw', controls, '--profile', 'esm-only'], repository);
 
 const extracted = join(scratch, 'extracted');
 await mkdir(extracted);
-await run(['tar', '-xzf', picker, '-C', extracted], scratch);
+await run(['tar', '-xzf', controls, '-C', extracted], scratch);
 const packageRoot = join(extracted, 'package');
 const packed = await filesOf(packageRoot);
+const integrity = await integrityOf(controls);
 process.stdout.write(
-  `${packageName} ${await integrityOf(picker)}\n${packed.map((file) => `  ${file}`).join('\n')}\n`,
+  `${packageName} ${released ?? 'this commit'} ${integrity}\n${packed.map((file) => `  ${file}`).join('\n')}\n`,
 );
+const packedManifest = await Bun.file(join(packageRoot, 'package.json')).json();
+/** A version is installed by its exact registry coordinate, as an application would name it. */
+const subject =
+  released === undefined || releasedTarball !== undefined ? controls : `${packageName}@${released}`;
 
 const consumer = join(scratch, 'consumer');
 const sources = consumerSources(packageName);
@@ -133,9 +174,10 @@ await run(
     '--ignore-scripts',
     '--no-audit',
     '--no-fund',
-    picker,
-    join(tarballs, `lostgradient-cinder-${fixtureVersion}.tgz`),
-    join(tarballs, `lostgradient-model-connections-${fixtureVersion}.tgz`),
+    '--save-exact',
+    subject,
+    // This commit's archives, or else the oldest releases the manifest under test accepts.
+    ...(released === undefined ? dependencyArchives : oldestAcceptedInstalls(packedManifest, [])),
     // The oldest Svelte the packed peer range accepts.
     `svelte@${catalog.svelte}`,
     `svelte-check@${catalog['svelte-check']}`,
@@ -208,17 +250,22 @@ test('the packed export map and runtime ranges are the published contract', asyn
     './usage': entry('components/usage-breakdown/index'),
     './workers': entry('components/worker-list/index'),
   });
-  expect(manifest.dependencies).toEqual({ '@lostgradient/model-connections': range });
+  // A release names the versions it was built against; this commit's pack names the fixtures'.
+  const accepted =
+    released === undefined ? range : expect.stringMatching(/^>=\d+\.\d+\.\d+ <1\.0\.0$/);
+  expect(manifest.dependencies).toEqual({ '@lostgradient/model-connections': accepted });
   expect(manifest.peerDependencies).toEqual({
-    '@lostgradient/cinder': range,
-    '@lostgradient/model-connections': range,
+    '@lostgradient/cinder': accepted,
+    '@lostgradient/model-connections': accepted,
     svelte: `^${catalog.svelte}`,
   });
 });
 
-test('packing the same source twice gives the same bytes', async () => {
-  expect(await integrityOf(repacked)).toBe(await integrityOf(picker));
-});
+if (repacked !== undefined) {
+  test('packing the same source twice gives the same bytes', async () => {
+    expect(await integrityOf(repacked)).toBe(integrity);
+  });
+}
 
 /** The module specifiers of a shipped file; a component's are the ones its scripts name. */
 function specifiersOf(file: string, text: string): string[] {
@@ -286,8 +333,21 @@ test('the tarball ships the library alone, with every import resolved and no cre
 
 test('the installed tree has one Svelte and one Cinder, from the registry and these archives', async () => {
   const lockfile = (await Bun.file(join(consumer, 'package-lock.json')).json()) as {
-    packages: Record<string, { resolved?: string; link?: boolean; optional?: boolean }>;
+    packages: Record<
+      string,
+      {
+        version?: string;
+        resolved?: string;
+        integrity?: string;
+        link?: boolean;
+        optional?: boolean;
+      }
+    >;
   };
+  // The bytes installed are the bytes the checks above read.
+  const own = lockfile.packages[`node_modules/${packageName}`];
+  expect(own?.integrity).toBe(integrity);
+  if (released !== undefined && releasedTarball === undefined) expect(own?.version).toBe(released);
   const installed = Object.entries(lockfile.packages).filter(([path]) => path !== '');
   expect(installed.filter(([, entry]) => entry.link === true)).toEqual([]);
   expect(
@@ -300,7 +360,12 @@ test('the installed tree has one Svelte and one Cinder, from the registry and th
   ).toEqual([]);
   const archives = installed.filter(([, entry]) => entry.resolved?.startsWith('file:'));
   expect(archives.map(([path]) => path).toSorted()).toEqual(
-    ['@lostgradient/cinder', '@lostgradient/model-connections', packageName]
+    (released === undefined
+      ? ['@lostgradient/cinder', '@lostgradient/model-connections', packageName]
+      : releasedTarball === undefined
+        ? []
+        : [packageName]
+    )
       .map((name) => `node_modules/${name}`)
       .toSorted(),
   );

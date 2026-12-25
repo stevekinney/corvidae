@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Container } from '@lostgradient/cinder';
-  import { WorkerList } from '@lostgradient/model-connection-picker/workers';
+  import { WorkerList } from '@lostgradient/execution-controls/workers';
 
   // Before the first Worker connects.
   let events = $state<string[]>([]);
