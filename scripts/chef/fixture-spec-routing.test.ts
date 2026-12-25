@@ -14,3 +14,12 @@ test('routes a spec to the configuration that runs its path', () => {
     terminal: [terminal],
   });
 });
+
+test('refuses and names a spec that no targeted run covers', () => {
+  const banner = 'components/banner/browser/tests/banner-flush-action.playwright.ts';
+  const credentials = 'packages/credentials/browser/tests/session-cookie.playwright.ts';
+  const interborough = 'applications/interborough/tests/e2e/models.spec.ts';
+  expect(() => routeFixtureSpecs([banner, credentials, interborough])).toThrow(
+    `No targeted browser run covers: ${credentials}, ${interborough}`,
+  );
+});
