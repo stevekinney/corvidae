@@ -8,7 +8,6 @@ import type {
 type Mounted = {
   path: string;
   root: boolean;
-  machineFormPaths: readonly string[];
   fetch: (
     request: Request,
     arrival?: FetchArrival,
@@ -108,72 +107,37 @@ export function validateMounts(
         throw new Error(`Mount conflicts with route: ${route.id}`);
     }
   }
-  const machinePaths = new Map<string, readonly string[]>();
-  for (const [key, declaration] of Object.entries(options.mounts ?? {})) {
-    const requested =
-      typeof declaration === "function"
-        ? []
-        : (declaration.machineFormPaths?.(base) ?? []);
-    machinePaths.set(
-      key,
-      requested.map((path) => {
-        if (!/^\/(?:[^/?#\\]+)(?:\/[^/?#\\]+)*$/.test(path))
-          throw new TypeError(`Invalid machine form path: ${path}`);
-        return canonicalPath(path);
-      }),
-    );
-  }
-  return entries.map((entry) => {
-    const machineFormPaths = machinePaths.get(entry.key)!.map((canonical) => {
-      const owner = entries.find((candidate) => {
-        const full = `${candidate.root ? "" : base}${candidate.path}`;
-        return candidate.root ? canonical === full : contains(full, canonical);
-      });
-      if (!owner || owner.key !== entry.key)
-        throw new TypeError(
-          `Machine form path is not owned by mount: ${canonical}`,
-        );
-      return { canonical, owner };
-    });
-    return {
-      ...entry,
-      machineFormPaths: machineFormPaths
-        .filter(({ owner }) => owner === entry)
-        .map(({ canonical }) => canonical),
-    };
-  });
+  return entries.map((entry) => ({
+    ...entry,
+    mountPath: `${base}${canonicalPath(entry.key)}`,
+  }));
 }
 
 export async function startMounts(
   options: ApplicationOptions,
-  paths: Array<{
-    key: string;
-    path: string;
-    root: boolean;
-    machineFormPaths: readonly string[];
-  }>,
+  paths: ReturnType<typeof validateMounts>,
 ) {
+  const { publicOrigin } = options;
   const mounts: Mounted[] = [];
   const services = new Map<string, FetchService>();
   try {
-    for (const { key, path, root, machineFormPaths } of paths) {
+    for (const { key, path, root, mountPath } of paths) {
       let service = services.get(key);
       if (!service) {
         const declaration = options.mounts?.[key];
         if (declaration === undefined)
           throw new TypeError(`Unknown mount: ${key}`);
-        service = await (typeof declaration === "function"
-          ? declaration()
-          : declaration.start(options.generation.manifest.basePath));
+        const start =
+          typeof declaration === "function" ? declaration : declaration.start;
+        service = await start({ publicOrigin, mountPath });
         services.set(key, service);
       }
       mounts.push(
         typeof service === "function"
-          ? { path, root, machineFormPaths, fetch: service }
+          ? { path, root, fetch: service }
           : {
               path,
               root,
-              machineFormPaths,
               fetch: service.fetch.bind(service),
               close: root ? undefined : service.close?.bind(service),
             },
@@ -208,16 +172,10 @@ export async function startMounts(
   };
 }
 
-export function dispatchMount(
-  mounts: Mounted[],
-  base: string,
-  request: Request,
-  signal: AbortSignal,
-  closed: boolean,
-) {
-  const url = new URL(request.url);
-  const rawSegments = url.pathname.split("/");
-  const mount = mounts.find(({ path, root }) => {
+/** The mount that answers `pathname`, if one does. */
+export function findMount(mounts: Mounted[], base: string, pathname: string) {
+  const rawSegments = pathname.split("/");
+  return mounts.find(({ path, root }) => {
     const prefix = `${root ? "" : canonicalPath(base)}${path}`.split("/");
     if (root && rawSegments.length !== prefix.length) return false;
     if (rawSegments.length < prefix.length) return false;
@@ -230,11 +188,23 @@ export function dispatchMount(
       return false;
     }
   });
+}
+
+export function dispatchMount(
+  mounts: Mounted[],
+  base: string,
+  request: Request,
+  signal: AbortSignal,
+  closed: boolean,
+  waitUntil: FetchArrival["waitUntil"],
+) {
+  const url = new URL(request.url);
+  const mount = findMount(mounts, base, url.pathname);
   if (!mount) return undefined;
   if (closed) return new Response("Application disposed", { status: 503 });
   if (!mount.root) {
     const prefixLength = `${base}${mount.path}`.split("/").length;
-    url.pathname = `/${rawSegments.slice(prefixLength).join("/")}`;
+    url.pathname = `/${url.pathname.split("/").slice(prefixLength).join("/")}`;
   }
   return mount.fetch(
     new Request(url, {
@@ -246,6 +216,6 @@ export function dispatchMount(
       credentials: request.credentials,
       duplex: "half",
     } as RequestInit),
-    { root: mount.root },
+    { root: mount.root, waitUntil },
   );
 }

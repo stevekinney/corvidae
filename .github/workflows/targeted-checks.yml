@@ -212,6 +212,8 @@ jobs:
           read -r -a requested <<< "$FIXTURE_SPECS"
           routing="$(bun scripts/chef/fixture-spec-routing.ts "${requested[@]}")"
           compiled=0
+          failed=0
+          # A failing group doesn't hide the groups after it; the step still fails.
           for group in aggregate chat editor terminal; do
             mapfile -t specs < <(bun -e 'const entries = JSON.parse(process.argv[2])[process.argv[1]]; process.stdout.write(entries.join("\n"));' "$group" "$routing")
             if [ "$group" = aggregate ] && [ -n "$CINDER_TEST_COMPONENTS" ]; then
@@ -234,8 +236,9 @@ jobs:
             PLAYWRIGHT_JSON_OUTPUT_FILE="$GITHUB_WORKSPACE/playwright-output/$group/results.json" \
             PLAYWRIGHT_JUNIT_OUTPUT_FILE="$RUNNER_TEMP/ci-replay-junit-raw.xml" \
             bun scripts/chef/ci-replay.ts run -- bun --bun playwright test --config "$config" \
-              --project=chromium --workers=4 --reporter=line,html,json,junit "${specs[@]}"
+              --project=chromium --workers=4 --reporter=line,html,json,junit "${specs[@]}" || failed=1
           done
+          exit "$failed"
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
           CI_REPLAY_NO_CREDENTIALS: 'true'

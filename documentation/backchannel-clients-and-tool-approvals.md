@@ -207,6 +207,7 @@ import { services } from './src/server/services';
 
 // Use the compiled page generation and the app’s session hooks.
 const application = await createApplication({
+  publicOrigin: 'https://refunds.example.com',
   generation,
   hooks,
   mounts: {

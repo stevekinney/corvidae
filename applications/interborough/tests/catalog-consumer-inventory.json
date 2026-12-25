@@ -706,6 +706,18 @@
       ]
     },
     {
+      "path": "host/applications-by-address.ts",
+      "classification": "boundary",
+      "transport": "Document and private server dispatch by address",
+      "owner": "Interborough host",
+      "reason": "The host hands each request to the application opened for the address it arrived at.",
+      "expressions": [
+        "fetch external.fetch(request)",
+        "fetch external.fetch(shared.publicRequest(request))",
+        "fetch local.fetch(request)"
+      ]
+    },
+    {
       "path": "host/access-assertion.ts",
       "classification": "boundary",
       "transport": "Cloudflare Access key retrieval",
