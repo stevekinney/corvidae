@@ -36,9 +36,7 @@
   const status = $derived(stepStatus(entry.status, open));
   const endingUnrecorded = $derived(entry.status === 'running' && !open);
   const length = $derived(elapsed ?? entry.duration);
-  const barStart = $derived(
-    bar === undefined || (bar.offset < EDGE && !bar.instant) ? 0 : bar.offset,
-  );
+  const barStart = $derived(bar === undefined || bar.offset < EDGE ? 0 : bar.offset);
   const barLabel = $derived(
     bar === undefined
       ? RUN_STEPS_COPY.noStart

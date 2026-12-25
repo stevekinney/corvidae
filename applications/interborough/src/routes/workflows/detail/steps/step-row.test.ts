@@ -75,6 +75,17 @@ describe('StepRow', () => {
     expect(drawn?.getAttribute('style')).toContain('inline-size: 42%');
   });
 
+  test('keeps bars in the order they began when both start at the track’s edge', () => {
+    for (const instant of [true, false]) {
+      const { container } = render(StepRow, {
+        props: { entry: entry(), bar: { ...bar, offset: 2, instant }, open: true, row: row() },
+      });
+      expect(container.querySelector('.ib-step-row__bar')?.getAttribute('style')).toContain(
+        '--start: 0%',
+      );
+    }
+  });
+
   test('draws a track and no bar for a step with no start time, and says so', () => {
     const { container } = render(StepRow, {
       props: { entry: entry(), bar: undefined, open: true, row: row() },
