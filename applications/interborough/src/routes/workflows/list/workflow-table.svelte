@@ -29,8 +29,8 @@
    * one.
    * The name is what a person calls the workflow, with its type in the title. The name is the row's
    * primary text in the normal face; the run identifier is secondary monospace
-   * text shown whole and broken only after its separators (a `<wbr>` after
-   * each), never cut in the middle. The tags people gave a run are small chips
+   * text on one line. One that does not fit is cut in the middle, so its start and its end still tell
+   * it apart, with the whole of it in the title and in the copy button (owner, 2026-12-25). The tags people gave a run are small chips
    * under the name that show whole and wrap; the system's own are not listed, and
    * the one that says what started the run is said in words. Revision holds a shortened revision (the repeated
    * `sha256:` prefix dropped) on one line, and its comparison badge ends with
@@ -111,10 +111,8 @@
     return tags.filter((tag) => !isSystemTag(tag) && !(own && tag.startsWith('schedule:')));
   }
 
-  /** A run identifier in the pieces a line may break between: each ends at a separator. */
-  function identifierParts(identifier: string): string[] {
-    return identifier.split(/(?<=[-_:./])/);
-  }
+  /** The characters of a run identifier that always show at its end; the styles leave room for 8. */
+  const IDENTIFIER_END = 8;
 
   const selectionEnabled = $derived(selectedIds !== undefined);
   const allSelected = $derived(
@@ -220,8 +218,10 @@
           >
             <span class="weft-workflows-table__id-cell">
               <span class="weft-workflows-table__id-line">
-                <code class="weft-workflows-table__id"
-                  >{#each identifierParts(row.id) as part, index (index)}{part}<wbr />{/each}</code
+                <code class="weft-workflows-table__id" title={row.id}
+                  ><span class="weft-workflows-table__id-start"
+                    >{row.id.slice(0, -IDENTIFIER_END)}</span
+                  >{row.id.slice(-IDENTIFIER_END)}</code
                 >
                 <CopyButton value={row.id} label={`Copy workflow ID ${row.id}`} />
               </span>

@@ -133,6 +133,8 @@
       :focus-visible
     ) {
     border-color: var(--cinder-border-control);
+    /* Unfilled, since a filled chip among its neighbours reads as the chosen one. */
+    background: var(--cinder-surface-raised);
   }
 
   /* Pressing any toggle chip darkens it a step further than hover, so a tap or click answers. */
@@ -246,32 +248,9 @@
     border-color: var(--cinder-accent-border);
   }
 
-  /* Status pressed recipes remain solid status fills until their readable-foreground cleanup
-   * lands; they carry the check glyph too. */
-  .cinder-chip[aria-pressed='true'][data-cinder-variant='success'] {
-    background: var(--cinder-status-success-solid);
-    color: var(--cinder-status-success-contrast);
-    border-color: transparent;
-  }
-
-  .cinder-chip[aria-pressed='true'][data-cinder-variant='warning'] {
-    background: var(--cinder-status-warning-solid);
-    color: var(--cinder-status-warning-contrast);
-    border-color: transparent;
-  }
-
-  .cinder-chip[aria-pressed='true'][data-cinder-variant='danger'] {
-    background: var(--cinder-status-danger-solid);
-    color: var(--cinder-status-danger-contrast);
-    border-color: transparent;
-  }
-
-  .cinder-chip[aria-pressed='true'][data-cinder-variant='info'] {
-    background: var(--cinder-status-info-solid);
-    color: var(--cinder-status-info-contrast);
-    border-color: transparent;
-  }
-
+  /* A pressed status chip needs no rule of its own: it wears its status's tint, text and edge, with
+   * the check glyph. A solid fill outweighed the page's primary button, and a pressed Danger read as
+   * a delete button (owner, 2026-12-25). */
   .cinder-chip[aria-pressed='true'][data-cinder-variant='accent'] {
     background: var(--cinder-accent-background);
     color: var(--cinder-accent-text);
@@ -304,10 +283,8 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  /* Pressed danger, success, warning and info chips are solid fills, so the ring
-   * gets a page-coloured gap (COR-1498); a pressed accent chip is a tint and shares
-   * the gap so the focus ring never sits on its inset accent ring. Neutral pressed
-   * keeps the tight ring. */
+  /* Pressed status and accent chips are tints with an edge, so the ring gets a page-coloured gap
+   * and never sits on that edge (COR-1498). Neutral pressed keeps the tight ring. */
   button.cinder-chip[aria-pressed='true']:not([data-cinder-variant='neutral']):focus-visible {
     border-color: transparent;
     box-shadow: var(--_cinder-focus-ring-filled-shadow);

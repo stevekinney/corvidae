@@ -16,7 +16,7 @@ Use `Chip mode="display"` for issue labels and short tags only. Use Badge for at
 
 ## Filled, and a selection that reads louder
 
-A chip is filled and never outlined: an unselected chip is a tone step on its surface with no edge. A selected toggle chip (`pressed`) is louder than an unselected one and never a solid accent fill: it takes the accent tint, the accent label, a 1.5px accent ring inside its edge and a check glyph before its label, so the selection is not carried by colour alone. A toggle chip is a control, so it is at least `--cinder-control-height-xs` tall and a coarse pointer lifts it to the 44px touch target; a display chip is a label and keeps its compact height.
+A display chip is filled with no edge. A resting toggle chip is outlined with no fill, so it never reads as chosen. A selected toggle chip (`pressed`) takes a tint, a matching label and edge, and a check glyph before its label, so the selection is not carried by colour alone. The tint is the accent, or the status of its `variant`, and never a solid fill. A toggle chip is a control, so it is at least `--cinder-control-height-xs` tall and a coarse pointer lifts it to the 44px touch target; a display chip is a label and keeps its compact height.
 
 ## Suggested chips
 

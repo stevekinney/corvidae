@@ -187,36 +187,17 @@ describe('Chip disabled-label contrast guard', () => {
   });
 });
 
-// Source-level guard: pressed semantic chips must pair the solid accent
-// background with its readable *-contrast foreground token, never the soft
-// `*-bg` tint that rendered unreadable. Asserting `aria-pressed` alone would
-// not catch a foreground regression, so we read the stylesheet directly.
+// A pressed status chip was a solid fill: a pressed Failed filter read as a delete button and
+// outweighed the page's primary action (owner, 2026-12-25). It wears its status's tint instead.
 describe('Chip pressed-state foreground tokens', () => {
-  const css = readFileSync(new URL('./chip.css', import.meta.url), 'utf8');
-
-  test.each([
-    ['success', '--cinder-status-success-contrast', '--cinder-status-success-background'],
-    ['warning', '--cinder-status-warning-contrast', '--cinder-status-warning-background'],
-    ['danger', '--cinder-status-danger-contrast', '--cinder-status-danger-background'],
-    ['info', '--cinder-status-info-contrast', '--cinder-status-info-background'],
-  ] as const)(
-    'pressed %s chip uses the contrast token, not the soft tint',
-    (variant, contrastToken, softTint) => {
-      // Selector attribute order matters for this regex: [aria-pressed] then
-      // [data-cinder-variant]. The `[^}]*` body match assumes flat rules (no
-      // nesting), which holds for these pressed-state declarations.
-      const block = css.match(
-        new RegExp(
-          `\\.cinder-chip\\[aria-pressed='true'\\]\\[data-cinder-variant='${variant}'\\]\\s*\\{[^}]*\\}`,
-        ),
-      )?.[0];
-      expect(block).toBeDefined();
-      // Pin the assertion to the `color:` declaration specifically, so a stray
-      // mention of the banned token in a comment or another property can't
-      // produce a false pass/fail.
-      const colorDeclaration = block?.match(/\bcolor:\s*[^;]+;/)?.[0];
-      expect(colorDeclaration).toBe(`color: var(${contrastToken});`);
-      expect(colorDeclaration).not.toContain(softTint);
+  test.each(['success', 'warning', 'danger', 'info'])(
+    'a pressed %s chip is its status tint, never a solid fill',
+    (variant) => {
+      const body = cssRuleBody(`.cinder-chip[data-cinder-variant='${variant}']`);
+      expect(body).toContain(`background: var(--cinder-status-${variant}-background)`);
+      expect(body).toContain(`color: var(--cinder-status-${variant}-text)`);
+      expect(body).toContain(`border-color: var(--cinder-status-${variant}-border)`);
+      expect(chipCss).not.toContain(`--cinder-status-${variant}-solid`);
     },
   );
 });

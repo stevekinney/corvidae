@@ -306,7 +306,10 @@
   align-items: center;
   align-self: stretch;
   gap: var(--cinder-space-1-5, 6px);
-  min-width: 0;
+  /* The line asks for no width of its own, then fills the column, so a long identifier is cut
+   * instead of widening the table. */
+  inline-size: 0;
+  min-inline-size: 100%;
 }
 
 /* Only the identifier gives way: a shrunk wrapper let the copy button poke past the row. */
@@ -322,8 +325,8 @@
   }
 }
 
-/* The run identifier is secondary text: monospace, shown whole, and broken only after a separator
- * (the markup puts a break opportunity after each), never cut in the middle. */
+/* The run identifier is secondary text: monospace, on one line. When it does not fit, its start gives
+ * way with an ellipsis and its last 8 characters stay. */
 .weft-workflows-table__id {
   /* As wide as the identifier, so the copy button stands beside what it copies. */
   flex: 0 1 auto;
@@ -332,7 +335,16 @@
   font-size: var(--cinder-text-xs);
   font-weight: var(--cinder-font-normal);
   color: var(--cinder-text-subtle);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.weft-workflows-table__id-start {
+  display: inline-block;
+  max-inline-size: calc(100% - 8ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 
 .weft-workflows-table__origin {

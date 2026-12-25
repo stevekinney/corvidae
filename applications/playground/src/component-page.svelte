@@ -602,6 +602,11 @@
    */
   const UNION_PREVIEW_COUNT = 8;
 
+  /** How many members show at once. One more than the cap shows too: a control that hides one value takes the line the value would. */
+  function unionPreviewCount(memberCount: number): number {
+    return memberCount === UNION_PREVIEW_COUNT + 1 ? memberCount : UNION_PREVIEW_COUNT;
+  }
+
   /**
    * Characters of a single (non-union) type rendered before it is truncated.
    *
@@ -1719,6 +1724,7 @@
                                   <code class="props-type">{full}</code>
                                 {/if}
                               {:else}
+                                {@const previewCount = unionPreviewCount(typeMembers.length)}
                                 {@const compact = typeMembers.every((m) => m.length <= 12)}
                                 <code
                                   class={[
@@ -1727,7 +1733,7 @@
                                     compact && 'props-type--union-compact',
                                   ]}
                                 >
-                                  {#each typeMembers.slice(0, UNION_PREVIEW_COUNT) as member, index (index)}
+                                  {#each typeMembers.slice(0, previewCount) as member, index (index)}
                                     <span class="props-type__member"
                                       >{#if index > 0}<span
                                           class="props-type__sep"
@@ -1736,17 +1742,15 @@
                                     >
                                   {/each}
                                 </code>
-                                {#if typeMembers.length > UNION_PREVIEW_COUNT}
+                                {#if typeMembers.length > previewCount}
                                   <!-- A `<details>` SIBLING, never a child of
                                          `<code>`: `code` is phrasing content and
                                          `details` is flow content, so nesting it
                                          makes the parser reflow the tree. -->
                                   <details class="props-type__more">
-                                    <summary
-                                      >{typeMembers.length - UNION_PREVIEW_COUNT} more members</summary
-                                    >
+                                    <summary>Show {typeMembers.length - previewCount} more</summary>
                                     <code class="props-type props-type--union">
-                                      {#each typeMembers.slice(UNION_PREVIEW_COUNT) as member, index (index)}
+                                      {#each typeMembers.slice(previewCount) as member, index (index)}
                                         <span class="props-type__member"
                                           ><span class="props-type__sep" aria-hidden="true">|</span
                                           ><span class="props-type__value">{member}</span></span
@@ -3548,10 +3552,7 @@
     cursor: pointer;
     list-style: none;
     color: var(--cinder-accent-text);
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: var(--cinder-text-xs);
   }
   .props-type__more > summary::-webkit-details-marker {
     display: none;
@@ -3653,27 +3654,38 @@
       padding-block: var(--cinder-space-3);
       border-block-end: 1px solid var(--cinder-border-muted);
     }
+    /* A card reads like an entry: the name, then its type and default in code, then a description as
+       wide as the card. Their faces tell them apart, so only the default is named: alone, a value
+       such as `false` says nothing. */
     .props-section :global(.cinder-table td) {
-      display: grid;
-      /* One label column for every line, wide enough for "Description", and one start edge. */
-      grid-template-columns: 4.75rem minmax(0, 1fr);
-      gap: var(--cinder-space-3);
-      padding: var(--cinder-space-1) var(--cinder-space-3);
+      display: block;
+      padding: var(--cinder-space-0-5) var(--cinder-space-3);
       border: none;
       text-align: start;
-    }
-    .props-section :global(.cinder-table td > *) {
-      min-inline-size: 0;
       overflow-wrap: anywhere;
     }
-    /* Labels come from each cell's own `data-label`, which the template emits
-       from `PROP_COLUMNS`. The previous `nth-child` rules encoded column
-       POSITION, so removing a column silently shifted every label after it by
-       one — and only below a 34rem container width, where nothing would notice. */
-    .props-section :global(.cinder-table td[data-label])::before {
-      content: attr(data-label);
-      font-weight: var(--cinder-font-medium);
+    .props-section :global(.cinder-table td:has(> .props-dash)) {
+      display: none;
+    }
+    .props-section :global(.cinder-table td[data-label='Default'])::before {
+      content: attr(data-label) ' ';
       color: var(--cinder-text-subtle);
+      font-size: var(--cinder-text-sm);
+    }
+    .props-section :global(.cinder-table td[data-label='Description']) {
+      padding-block-start: var(--cinder-space-1-5);
+    }
+    .props-name {
+      font-size: var(--cinder-text-base);
+      font-weight: var(--cinder-font-semibold);
+    }
+    .props-default {
+      white-space: normal;
+    }
+    /* The values run on across the card. One to a line, they pushed the description down the page. */
+    .props-type--union {
+      flex-flow: row wrap;
+      column-gap: 0.35ch;
     }
   }
 

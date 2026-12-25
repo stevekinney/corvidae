@@ -1156,8 +1156,8 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
       expect(title).toMatch(/Created \d{4}-\d{2}-\d{2}T/);
     }
 
-    // Each row leads with the workflow's name, whole, and shows its run identifier whole beside it
-    // as secondary monospace text (never cut in the middle).
+    // Each row leads with the workflow's name, whole, and shows its run identifier beside it as
+    // secondary monospace text on one line, with the whole of it in its title.
     // A workflow's own runs lead with when each started; the fleet's lead with the workflow.
     const typeColumn = headers.indexOf(pattern === '/health/runs' ? 'Type' : 'Started');
     const idColumn = headers.indexOf('Workflow ID');
@@ -1172,9 +1172,9 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
           nameWhole: link !== null && link.scrollWidth <= link.clientWidth + 1,
           nameFamily: link === null ? '' : getComputedStyle(link).fontFamily,
           id: (id?.textContent ?? '').trim(),
-          idWhole: id !== null && id.scrollWidth <= id.clientWidth + 1,
+          idTitle: id?.title ?? '',
+          idFits: id !== null && id.scrollWidth <= id.clientWidth + 1,
           idFamily: id === null ? '' : getComputedStyle(id).fontFamily,
-          idCut: (id?.textContent ?? '').includes('…'),
         };
       }),
     );
@@ -1182,7 +1182,8 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
     for (const read of reads) {
       expect(read.name, 'a row leads with its workflow name').not.toBe('');
       expect(read.nameWhole, `name "${read.name}" is whole`).toBe(true);
-      expect(read.idWhole && !read.idCut, `id "${read.id}" is whole`).toBe(true);
+      expect(read.idFits, `the end of id "${read.id}" shows`).toBe(true);
+      expect(read.idTitle, 'the title holds the whole identifier').toBe(read.id);
       expect(read.idFamily, 'the identifier is monospace').not.toBe(read.nameFamily);
     }
 

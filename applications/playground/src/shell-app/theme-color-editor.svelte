@@ -702,6 +702,13 @@
   .editing :global(.cinder-color-picker__gradient) {
     max-block-size: 12rem;
   }
+  /* On a tablet the editor has only the lower half of the page: the square gives way to the hue slider
+     and to the preview above. */
+  @media (min-width: 768px) and (max-width: 1199.98px) {
+    .editing :global(.cinder-color-picker__gradient) {
+      max-block-size: 7rem;
+    }
+  }
   /* Short enough that the hue slider is in view above Apply when the half-height sheet opens. */
   .editing--compact :global(.cinder-color-picker__gradient) {
     aspect-ratio: 3 / 1;

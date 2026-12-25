@@ -312,7 +312,7 @@
       display: grid;
       /* A landscape phone can have less height left than the preview alone needs.
          Both panes keep usable space, and the stack can scroll to either one. */
-      grid-template-rows: minmax(18rem, 48%) minmax(16rem, 1fr);
+      grid-template-rows: minmax(18rem, 50%) minmax(16rem, 1fr);
       overflow: auto;
     }
     .column--editor {
