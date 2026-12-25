@@ -6,6 +6,8 @@
  * renders. Library operations and cross-tab handling extend this in `theme-builder-controller`.
  */
 
+import { updateToShippedBase, withoutChanges, type BaseUpdateNotice } from './theme-base-update.ts';
+import { isShippedBase } from './theme-builder-base.ts';
 import { catalogueRowByPath } from './theme-builder-catalogue.ts';
 import type { ThemeBuilderPersistence } from './theme-builder-persistence.svelte.ts';
 import {
@@ -147,6 +149,8 @@ export class ThemeBuilderCore {
   /** Why the last-valid revision could not be evaluated (a stored draft the runtime rejects). */
   evaluationError = $state.raw<string | null>(null);
   conflict = $state.raw<ConflictState | null>(null);
+  /** What happened to an older theme when it opened, until it is dismissed. */
+  baseNotice = $state.raw<BaseUpdateNotice | null>(null);
 
   protected readonly workbench: ThemeWorkbenchState;
   protected readonly evaluator: ThemeEvaluator;
@@ -595,6 +599,64 @@ export class ThemeBuilderCore {
     this.syncStatus();
     this.persistSoon(0);
     return { ok: true, changed: true };
+  }
+
+  /**
+   * Move the open theme onto this build's Cinder when it was made with another one. It runs as a
+   * theme opens, never when another tab's save arrives: a digest has no order, so two tabs on
+   * different builds would hand the theme back and forth.
+   */
+  protected async updateOpenedTheme(dropping: readonly string[] = []): Promise<void> {
+    const opened = this.active;
+    if (opened === null || isShippedBase(opened.draft.envelope.base)) return;
+    await this.#serialized(async () => {
+      const entry = this.active;
+      if (entry === null || isShippedBase(entry.draft.envelope.base)) return;
+      const previous = entry.draft.envelope;
+      const state = withoutChanges(editableState(previous), dropping);
+      const update = await updateToShippedBase(
+        { ...previous, ...state },
+        entry.draft.revision,
+        this.evaluator,
+      ).catch((error) => {
+        if (this.stopped) return null;
+        throw error;
+      });
+      const current = this.library.entries[previous.id];
+      if (update === null || this.stopped || current === undefined) return;
+      const { envelope } = current.draft;
+      // Another tab's version arrived meanwhile: it is not the theme that was checked.
+      if (envelope.base !== previous.base || envelope.overrides !== previous.overrides) return;
+      if (!update.ok) {
+        this.baseNotice = { kind: 'blocked', themeId: previous.id, paths: update.paths };
+        return;
+      }
+      const moved: ThemeDraft = {
+        ...current.draft,
+        envelope: { ...update.envelope, name: envelope.name },
+        revision: current.draft.revision + 1,
+      };
+      const label = 'Remove changes that no longer fit';
+      this.setEntry({
+        ...current,
+        draft: withoutStaleInput(previous, moved),
+        history: commitTransaction(current.history, 'edit', label, state),
+      });
+      this.baseNotice = { kind: 'updated', themeId: previous.id, previous };
+      this.persistSoon(0, previous.id);
+    });
+  }
+
+  /** Give up the changes that do not fit this build's Cinder, and update the theme. */
+  async dropUnfitChanges(): Promise<void> {
+    const notice = this.baseNotice;
+    if (notice?.kind !== 'blocked' || notice.themeId !== this.library.activeId) return;
+    await this.updateOpenedTheme(notice.paths);
+    await this.render();
+  }
+
+  dismissBaseNotice(): void {
+    this.baseNotice = null;
   }
 
   #replaceDraft(entry: ThemeEntry, draft: ThemeDraft): void {

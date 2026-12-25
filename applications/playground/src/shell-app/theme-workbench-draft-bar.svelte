@@ -1,13 +1,15 @@
 <script lang="ts">
   /*
    * The draft's notices, shown under the app bar only when there is something to say: a storage
-   * failure (with a download of the theme), the history-limit notice, unreadable stored records,
+   * failure (with a download of the theme), what happened to an older theme as it opened, the
+   * history-limit notice, unreadable stored records,
    * the other-tab conflict with its two choices, and the stale-preview note. It also owns the
    * Mod+Z and Mod+Shift+Z shortcuts, which leave an editing text control to the browser's own
    * undo. Undo and redo buttons live in the app bar; resets live in the theme menu and the editor.
    */
   import { Button, Callout, ConfirmDialog } from '@lostgradient/cinder';
   import {
+    applyIcon,
     copyIcon,
     deleteIcon,
     discardIcon,
@@ -37,8 +39,12 @@
   const notice = $derived(workbench.storageNotice);
   const canDownload = $derived(notice?.actions.includes('download') ?? false);
   const limit = $derived(controller.history?.limitNotice ?? false);
+  const base = $derived(
+    controller.baseNotice?.themeId === controller.library.activeId ? controller.baseNotice : null,
+  );
   const visible = $derived(
     notice?.notice != null ||
+      base !== null ||
       limit ||
       controller.conflict !== null ||
       controller.problems.length > 0,
@@ -81,6 +87,63 @@
               onclick={() => controller.downloadActive()}
             />
           {/if}
+        </Callout>
+      </div>
+    {/if}
+
+    {#if base?.kind === 'updated'}
+      <div data-testid="base-updated-notice">
+        <Callout
+          title="Updated to the current Cinder"
+          actionLayout="stacked-start"
+          onDismiss={() => controller.dismissBaseNotice()}
+        >
+          Your changes are kept. Everything you never changed now has Cinder’s current values.
+          {#snippet action()}
+            <Button
+              label="Download the old version"
+              leadingIcon={downloadIcon}
+              variant="secondary"
+              size="sm"
+              onclick={() => controller.downloadPreviousVersion()}
+            />
+          {/snippet}
+        </Callout>
+      </div>
+    {:else if base?.kind === 'blocked'}
+      <div data-testid="base-blocked-notice">
+        <Callout
+          variant="warning"
+          title="This theme uses an older Cinder"
+          actionLayout="stacked-start"
+        >
+          It can’t be exported until it is updated.
+          {base.paths.length === 1
+            ? 'This change doesn’t fit the current Cinder:'
+            : 'These changes don’t fit the current Cinder:'}
+          <ul class="notices__paths">
+            {#each base.paths as path (path)}
+              <li><code>{path}</code></li>
+            {/each}
+          </ul>
+          {#snippet action()}
+            <Button
+              label="Download theme"
+              leadingIcon={downloadIcon}
+              variant="secondary"
+              size="sm"
+              onclick={() => controller.downloadActive()}
+            />
+            {#if base.paths.some((path) => controller.changedPaths.has(path))}
+              <Button
+                label={base.paths.length === 1 ? 'Remove it and update' : 'Remove them and update'}
+                leadingIcon={applyIcon}
+                variant="secondary"
+                size="sm"
+                onclick={() => void controller.dropUnfitChanges()}
+              />
+            {/if}
+          {/snippet}
         </Callout>
       </div>
     {/if}
@@ -195,6 +258,14 @@
     min-width: 0;
     padding: 8px var(--theme-edge, 12px);
     border-block-end: 1px solid var(--cinder-border);
+  }
+  .notices__paths {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .notices__paths li {
+    margin: 0;
   }
   .notices__actions {
     display: flex;
