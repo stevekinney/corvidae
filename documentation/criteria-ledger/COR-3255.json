@@ -1,7 +1,7 @@
 {
   "issue": "COR-3255",
   "branch": "steve/cor-3255-model-connection-states",
-  "checkedAt": "5e774f89722cfa6aa0c29bbe461c0627cb4132e4",
+  "checkedAt": "852fc32211ac9c4bc64d5a3159248c0f394822d2",
   "briefVersion": "c758d4ee2c4f",
   "status": "BLOCKED",
   "criteria": [
@@ -13,22 +13,22 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "models-page.test.ts 'the ChatGPT row (COR-3255)', fails on main UI sources; e2e unknown account"
+      "evidence": "models-page.test.ts 'the ChatGPT row (COR-3255)'; e2e unknown account"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "models-page.test.ts and e2e denied selection, unavailable, permission, limit; row 05c deferred when denied is present"
+      "evidence": "models-page.test.ts and e2e denied selection, unavailable, permission, limit; limit with denied selection uses the approved sign-in-again words; row 05c deferred when denied is present"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "chatgpt-plan.test.ts 'a sign-in under the connection gate': 4 behaviour tests fail on main sources; judging the read-back first fails 2 conflict cases"
+      "evidence": "chatgpt-plan.test.ts 'a sign-in under the connection gate'; connection-access.test.ts refuses an overtaken claim and fails without the check"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "the same describe (9 tests) and the tests the matrix marks as today; 5 of the 9 already pass on main"
+      "evidence": "the matrix tests; connection-host.test.ts turn case now fails with the disconnect outside the turn"
     },
     {
       "id": "AC6",
@@ -38,17 +38,17 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "models-page.test.ts catalog invalidation and unchanged settings"
+      "evidence": "models-page.test.ts catalog invalidation on expiry, lost plan use and completed sign-in; all three fail without it"
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "models-page.test.ts and e2e refused sign-in"
+      "evidence": "models-page.test.ts and e2e refused sign-in, which holds the button until the session subject changes"
     },
     {
       "id": "AC9",
       "status": "met-on-main",
-      "evidence": "e2e keyboard cases and moved-focus case pass on the Sprite, on the branch and with the spec over base source"
+      "evidence": "e2e keyboard cases pass on the Sprite; remounting the row on a pending change fails Cancel and both attempt-failed cases, and on a busy change fails the failed start"
     },
     {
       "id": "AC10",
@@ -58,12 +58,12 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "e2e 'model connections' passes at 37eaa7c6a5; overflow and broken-word controls failed as expected; new states captured"
+      "evidence": "e2e 'model connections' passes on a Sprite at 83aaaf2fd8, and the changed case at 852fc32211"
     },
     {
       "id": "AC12",
       "status": "not-met",
-      "evidence": "captures at 320 and 1280, light and dark, show the existing chatgpt- states unchanged against bed5dfa6eb (one 0.001 pixel difference); no independent review or row verdicts yet"
+      "evidence": "round-two captures at 320, 375, 768, 1280 and 1920, light and dark; the independent review's verdicts are not recorded by the worker"
     }
   ]
 }
