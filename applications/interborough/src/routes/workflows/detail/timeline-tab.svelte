@@ -78,7 +78,12 @@
   import AsyncActivityDrawer from './async-activity/async-activity-drawer.svelte';
   import ActivityWorkerProvenance from './async-activity/activity-worker-provenance.svelte';
   import RemoteTaskStep from './remote-task-step.svelte';
-  import { countSteps, documentStepTitles, stepNumbers } from './steps/document-step-titles.ts';
+  import {
+    countSteps,
+    documentStepTitles,
+    stepNumbers,
+    tryNumbers,
+  } from './steps/document-step-titles.ts';
   import StepDetail from './steps/step-detail.svelte';
   import StepRow from './steps/step-row.svelte';
   import { openStepNumbers, stepWaterfall } from '@lostgradient/interborough-plugin/step-waterfall';
@@ -169,6 +174,7 @@
   const titles = $derived(documentStepTitles(entries, names?.steps, names?.reachedAt));
 
   const numbers = $derived(stepNumbers(entries, names, documentWorkflow));
+  const tries = $derived(tryNumbers(entries, numbers, documentWorkflow));
   const numberDigits = $derived(
     numbers.size === 0 ? 0 : String(Math.max(...numbers.values())).length,
   );
@@ -580,6 +586,7 @@
             {entry}
             title={titles.get(entry.step)}
             number={numbers.get(entry.step)}
+            tryNumber={tries.get(entry.step)}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
             elapsed={elapsedOf(entry)}
@@ -609,6 +616,7 @@
             {entry}
             title={titles.get(entry.step)}
             number={numbers.get(entry.step)}
+            tryNumber={tries.get(entry.step)}
             documentSteps={names?.steps}
             documentWorkflowId={documentWorkflow ? workflow.id : undefined}
             bar={bars.get(entry.step)}

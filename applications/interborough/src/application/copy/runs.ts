@@ -12,6 +12,8 @@ export const RUN_STEPS_COPY = {
   },
   /** Which step the open one is, by the number the run's header and its retry use for it. */
   number: (at: number): string => `Step ${String(at)}`,
+  /** Which try of its step a row is, from the second on. */
+  tryNumber: (at: number): string => `Try ${String(at)}`,
   waterfallLabel: (starts: string, took: string | undefined): string =>
     took === undefined
       ? `Started ${starts} into the run`

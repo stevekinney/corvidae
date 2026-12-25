@@ -21,6 +21,8 @@
     readonly title?: string | undefined;
     /** Which step it is, counted from one; a pause between tries is none. */
     readonly number?: number | undefined;
+    /** Which try of the step it is, from the second on. */
+    readonly tryNumber?: number | undefined;
     readonly bar: WaterfallBar | undefined;
     /** Whether the run is still in this step; false for a `running` entry it has left. */
     readonly open: boolean;
@@ -32,7 +34,16 @@
   /** How far into the track, in percent, a bar still starts at its edge: a thinner sliver before it reads as a fault. */
   const EDGE = 3;
 
-  let { entry, title: stepTitle, number, bar, open, elapsed, row }: StepRowProps = $props();
+  let {
+    entry,
+    title: stepTitle,
+    number,
+    tryNumber,
+    bar,
+    open,
+    elapsed,
+    row,
+  }: StepRowProps = $props();
 
   const name = $derived(stepName(entry, stepTitle));
   const status = $derived(stepStatus(entry.status, open));
@@ -67,6 +78,9 @@
     <span class="ib-step-row__title">
       <span class="ib-step-row__number">{number ?? ''}</span>
       <span class="ib-step-row__name">{name.readable}</span>
+      {#if tryNumber !== undefined}
+        <span class="ib-step-row__try">{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
+      {/if}
       {#if entry.status !== 'completed' && !endingUnrecorded}
         <!-- The dot already says it to a screen reader. -->
         <span class="ib-step-row__word" data-tone={status.dot} aria-hidden="true"
@@ -127,6 +141,14 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
+  }
+
+  .ib-step-row__try {
+    flex: none;
+    margin-inline-start: var(--cinder-space-2);
+    font-size: var(--cinder-text-xs);
+    font-weight: 400;
+    color: var(--cinder-text-muted);
   }
 
   .ib-step-row__word {

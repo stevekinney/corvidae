@@ -203,6 +203,32 @@ export function stepNumbers(
 }
 
 /**
+ * Which try of its step each of `entries` is, by its `step`, from the second on. The engine keeps a
+ * try that failed and adds the next one as a later entry of the same step. An entry a restart left
+ * behind never failed, and the check before a step's workflow is another operation, so neither is a
+ * try. Only a workflow file's run gives the tries of a step one number to be known by.
+ */
+export function tryNumbers(
+  entries: readonly WorkflowTimelineEntry[],
+  numbers: ReadonlyMap<number, number>,
+  ofFile: boolean,
+): ReadonlyMap<number, number> {
+  const tries = new Map<number, number>();
+  if (!ofFile) return tries;
+  const failed = new Map<string, number>();
+  for (const entry of entries) {
+    const number = numbers.get(entry.step);
+    if (number === undefined) continue;
+    const operation = `${String(number)} ${entry.operationType}`;
+    const before = failed.get(operation) ?? 0;
+    if (before > 0) tries.set(entry.step, before + 1);
+    if (entry.status === 'failed' || entry.status === 'timed-out')
+      failed.set(operation, before + 1);
+  }
+  return tries;
+}
+
+/**
  * How many steps `entries` are, counted as their `numbers` count them: every try of a step is that
  * one step, and in a workflow file's run the pause between tries is none.
  */

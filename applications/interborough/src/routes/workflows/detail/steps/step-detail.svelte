@@ -40,6 +40,8 @@
     readonly title?: string | undefined;
     /** Which step it is, counted from one; a pause between tries is none. */
     readonly number?: number | undefined;
+    /** Which try of the step it is, from the second on. */
+    readonly tryNumber?: number | undefined;
     /** The steps of that file, which name the branches of a step that ran several at once. */
     readonly documentSteps?: readonly InstanceStep[] | undefined;
     readonly documentWorkflowId?: string | undefined;
@@ -58,6 +60,7 @@
     entry,
     title,
     number,
+    tryNumber,
     documentSteps,
     documentWorkflowId,
     bar,
@@ -107,6 +110,9 @@
     <p class="ib-step-detail__status">
       {#if number !== undefined}
         <span>{RUN_STEPS_COPY.number(number)}</span>
+      {/if}
+      {#if tryNumber !== undefined}
+        <span>{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
       {/if}
       <StatusDot status={status.dot} label={status.label} labelVisible live={false} />
       {#if bar !== undefined}

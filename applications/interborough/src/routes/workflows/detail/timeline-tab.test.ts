@@ -311,6 +311,15 @@ describe('TimelineTab', () => {
       await waitFor(() =>
         expect(view.container.querySelector('article[data-step="3"]')).not.toBeNull(),
       );
+      const labels = [1, 2, 3].map(
+        (step) =>
+          view.container.querySelector(`[data-step-row="${String(step)}"] .ib-step-row__try`)
+            ?.textContent,
+      );
+      expect(labels).toEqual([undefined, undefined, 'Try 2']);
+      expect(view.container.querySelector('article[data-step="3"]')?.textContent).toContain(
+        'Try 2',
+      );
     });
 
     test('counts no step as none when the filter leaves only the pause between tries', async () => {

@@ -6,6 +6,7 @@ import {
   documentBranchTitle,
   documentStepTitles,
   stepNumbers,
+  tryNumbers,
 } from './document-step-titles.ts';
 
 /** In the engine's order: 0 find, 1 publish, 2 approve, 3 fan out, 4 left, 5 right, 6 each, 7 note. */
@@ -240,6 +241,40 @@ describe('stepNumbers', () => {
     expect(numbersOf([entry({ stepIndex: 0 }), entry({ stepIndex: 2 }), entry({})], false)).toEqual(
       [1, 3, undefined],
     );
+  });
+});
+
+describe('tryNumbers', () => {
+  const triesOf = (entries: readonly WorkflowTimelineEntry[], ofFile = true) => {
+    const keyed = entries.map((value, step) => ({ ...value, step }));
+    const numbers = stepNumbers(keyed, { steps: STEPS, reachedAt: null }, ofFile);
+    const tries = tryNumbers(keyed, numbers, ofFile);
+    return keyed.map((value) => tries.get(value.step));
+  };
+  const pause = entry({ operationType: 'sleep', operationLabel: 'sleep' });
+
+  test('numbers the tries after one that failed, and neither the pause nor the next step', () => {
+    const entries = [
+      entry({ stepIndex: 0, documentStep: 0, status: 'failed' }),
+      { ...pause, stepIndex: 1 },
+      entry({ stepIndex: 2, documentStep: 0, status: 'timed-out' }),
+      { ...pause, stepIndex: 3 },
+      entry({ stepIndex: 4, documentStep: 0 }),
+      entry({ stepIndex: 5, documentStep: 1 }),
+    ];
+    expect(triesOf(entries)).toEqual([undefined, undefined, 2, undefined, 3, undefined]);
+    expect(triesOf(entries, false)).toEqual(entries.map(() => undefined));
+  });
+
+  test('takes neither a step a restart issued again nor a workflow after its check for a try', () => {
+    expect(
+      triesOf([
+        entry({ stepIndex: 0, documentStep: 0, status: 'running' }),
+        entry({ stepIndex: 0, documentStep: 0 }),
+        entry({ stepIndex: 1, documentStep: 1 }),
+        entry({ stepIndex: 2, operationType: 'child-workflow', operationLabel: 'publish' }),
+      ]),
+    ).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
 
