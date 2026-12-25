@@ -94,6 +94,8 @@ export class ThemeBuilderController extends ThemeBuilderCore {
     this.#stopListening =
       this.persistence?.listen((message) => void this.#onRemote(message)) ?? null;
     this.syncStatus();
+    await this.updateOpenedTheme();
+    if (this.stopped) return;
     this.ready = true;
     // Opening is the stored draft's first paint. An edit made while it evaluates supersedes it,
     // and is a change: the builder opened on the revision before it.
@@ -128,10 +130,12 @@ export class ThemeBuilderController extends ThemeBuilderCore {
     this.gate.invalidate();
     this.rejection = null;
     this.conflict = null;
+    this.baseNotice = null;
     this.persistSoon(0, id);
     void this.persistence?.setActive(this.library.activeId);
     this.syncStatus();
     this.announcement = message;
+    await this.updateOpenedTheme();
     await this.render();
   }
 
@@ -224,6 +228,17 @@ export class ThemeBuilderController extends ThemeBuilderCore {
   downloadActive(): void {
     const envelope = this.draft?.envelope;
     if (envelope !== undefined) downloadText(envelopeDownload(envelope));
+  }
+
+  /** Download the theme as it was before it moved onto this build's Cinder. */
+  downloadPreviousVersion(): void {
+    if (this.baseNotice?.kind !== 'updated') return;
+    const { previous } = this.baseNotice;
+    const file = envelopeDownload(previous);
+    downloadText({
+      ...file,
+      filename: file.filename.replace('.cinder-theme', '-before-update.cinder-theme'),
+    });
   }
 
   downloadProblem(problem: StorageProblem): void {

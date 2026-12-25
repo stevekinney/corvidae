@@ -1,3 +1,5 @@
+import { previewContentFor } from './component-page-preview-content.ts';
+
 /**
  * Per-component preview scaffolding for the classes of component that no amount
  * of prop seeding can make legible.
@@ -32,9 +34,9 @@ export type PreviewRecipe = {
    */
   props?: Readonly<Record<string, unknown>>;
   /**
-   * Raw HTML mounted as the component's `children`, replacing the synthesized
-   * name-as-text seed. `component-page.svelte` renders it through a compiled
-   * snippet so each element remains a direct child of the live component.
+   * Raw HTML mounted as the component's `children`, in place of written text.
+   * `component-page.svelte` renders it through a compiled snippet so each element
+   * remains a direct child of the live component.
    */
   childrenHtml?: string;
   /**
@@ -42,6 +44,8 @@ export type PreviewRecipe = {
    * It mirrors `childrenHtml` when the component needs structured content.
    */
   snippetChildren?: string;
+  /** Import statements for the components `snippetChildren` uses, so the copied code runs. */
+  snippetImports?: readonly string[];
   /**
    * Raw HTML rendered as a SIBLING of the component inside the stage, before it.
    * Used to give a styling primitive something to be compared against.
@@ -59,7 +63,7 @@ export type PreviewRecipe = {
   /**
    * True when the component mounts bare even though its manifest marks it compound. The manifest
    * does that for any component whose required `children` is a snippet, which the generator
-   * cannot synthesize; a recipe that supplies `childrenHtml` satisfies it, so the component gets a
+   * cannot supply; a recipe that supplies `childrenHtml` satisfies it, so the component gets a
    * live preview instead of an empty stage. Not for real compound roots, whose children must be
    * structured sub-components.
    */
@@ -86,25 +90,14 @@ const LAYOUT_RECIPE: PreviewRecipe = {
 };
 
 const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
-  'floating-action': { props: { 'aria-label': 'Create item' } },
-  meter: { props: { ariaLabel: 'Storage usage' } },
-  'phone-input': { props: { id: 'playground-phone-input', label: 'Phone number' } },
-  'pin-input': { props: { id: 'playground-pin-input', label: 'Verification code' } },
-  progress: { props: { ariaLabel: 'Task progress' } },
-  rating: { props: { id: 'playground-rating', label: 'Rating' } },
-  // Bare inputs with no visible label: give the previewed control an accessible name, as the
-  // authored examples do, so the live preview is not an unlabeled form field.
-  checkbox: { props: { label: 'Accept the terms' } },
-  'color-field': { props: { 'aria-label': 'Brand color' } },
-  combobox: { props: { label: 'Assignee' } },
-  'file-upload': { props: { 'aria-label': 'Attachments' } },
-  input: { props: { label: 'Email address' } },
-  'number-input': { props: { label: 'Quantity' } },
-  'search-field': { props: { 'aria-label': 'Search components' } },
-  select: { props: { label: 'Priority' } },
-  'tag-input': { props: { 'aria-label': 'Tags' } },
-  textarea: { props: { label: 'Description' } },
-  'time-field': { props: { label: 'Start time' } },
+  // An action is a symbol in a circle; its name goes to assistive technology.
+  'floating-action': {
+    props: { 'aria-label': 'New message' },
+    childrenHtml:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>',
+    snippetChildren: '<Plus size={20} aria-hidden="true" />',
+    snippetImports: ["import Plus from '@lucide/svelte/icons/plus';"],
+  },
   // Label has no authored example (Input and Textarea examples cover it) and a required
   // `children` snippet, so without this it had no preview at all.
   label: {
@@ -140,6 +133,28 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
     snippetChildren:
       '{#snippet children()}\n  <div style="padding: var(--cinder-space-4); color: var(--cinder-text-default); font-size: var(--cinder-text-sm);">This Surface, at the selected tone</div>\n{/snippet}',
   },
+  // With nothing passed these draw nothing, or an empty frame, and what they need is markup or a
+  // component a control cannot hold. A part of a compound points at the component it belongs to.
+  'call-to-action': { prefersFeaturedExample: true },
+  chip: { prefersFeaturedExample: true },
+  citation: { prefersFeaturedExample: true },
+  'dropdown-label': { prefersFeaturedExample: true },
+  'dropdown-separator': { prefersFeaturedExample: true },
+  'featured-icon': { prefersFeaturedExample: true },
+  // Its match count and buttons follow a search and callbacks a control cannot hold.
+  'find-bar': { prefersFeaturedExample: true },
+  // Bare, it is a label over a number. Its job is a value that inherits a default until somebody
+  // overrides it, which takes the editor its example passes.
+  'parameter-field': { prefersFeaturedExample: true },
+  footer: { prefersFeaturedExample: true },
+  form: { prefersFeaturedExample: true },
+  'guidance-region': { prefersFeaturedExample: true },
+  'plan-summary': { prefersFeaturedExample: true },
+  'restart-state': { prefersFeaturedExample: true },
+  'skip-link': { prefersFeaturedExample: true },
+  'table-cell': { prefersFeaturedExample: true },
+  text: { prefersFeaturedExample: true },
+  'toast-region': { prefersFeaturedExample: true },
   'focus-trap': { prefersFeaturedExample: true },
   'click-away-listener': { prefersFeaturedExample: true },
   portal: { prefersFeaturedExample: true },
@@ -148,6 +163,7 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
     childrenHtml:
       '<button type="button" class="cinder-button button-variant-secondary button-size-medium">Hover or focus me</button>',
     snippetChildren: '<Button variant="secondary" label="Hover or focus me" />',
+    snippetImports: ["import { Button } from '@lostgradient/cinder';"],
   },
   // LocaleProvider renders a bare `{@render children?.()}` and ships no example. Give it content
   // to provide a locale to, so its Playground mounts something rather than an empty reserved frame.
@@ -165,7 +181,13 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
   },
 };
 
-/** The recipe for a component, or `undefined` when it needs no scaffolding. */
+/**
+ * The recipe for a component, with the props written for it in `component-page-preview-content.ts`,
+ * or `undefined` when it has neither.
+ */
 export function previewRecipeFor(kebabName: string): PreviewRecipe | undefined {
-  return PREVIEW_RECIPES[kebabName];
+  const recipe = Object.hasOwn(PREVIEW_RECIPES, kebabName) ? PREVIEW_RECIPES[kebabName] : undefined;
+  const written = previewContentFor(kebabName)?.props;
+  if (written === undefined) return recipe;
+  return { ...recipe, props: { ...written, ...recipe?.props } };
 }

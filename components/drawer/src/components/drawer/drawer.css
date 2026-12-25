@@ -459,6 +459,52 @@
     border-block-start-color: var(--cinder-border-muted);
   }
 
+  /* `divided={false}`: no rule under the header or over the footer, scrolling or not. The edges have
+   * no width, so forced colours draws none either, as in a GroupedList. */
+  .cinder-drawer__panel[data-cinder-divided='false']
+    > :is(.cinder-drawer__header, .cinder-drawer__footer) {
+    border-block-width: 0;
+  }
+
+  /* What scrolls behind the header fades out under it instead. The fade reaches back over the
+   * body's start padding to the header's edge. */
+  /* Keyboard focus scrolls a control clear of both fades, so neither hides its ring. A fade is
+   * `--cinder-space-6` tall, as the shared recipe draws it. */
+  .cinder-drawer__body.cinder-_scroll-fade-start {
+    scroll-padding-block: var(--cinder-space-6)
+      calc(var(--cinder-space-6) + var(--_cinder-scroll-fade-end-padding));
+  }
+
+  /* Grouped rows, segmented options, switches and checkboxes paint as positioned boxes at up to
+   * `z-index: 1`, which would sit over the fades and end hard at a header or footer that has no
+   * rule. 2 covers them and stays under a menu or popover. */
+  .cinder-drawer__body.cinder-_scroll-fade-start::before,
+  .cinder-drawer__body.cinder-_scroll-fade-start::after {
+    z-index: 2;
+  }
+
+  /* The recipe's scroll timeline ramps over a tenth of the scroll range, which leaves a long body
+   * with almost no fade for hundreds of pixels. With no rule, this start fade is full after
+   * scrolling its own height instead: the recipe's keyframe sits at 10% of the range. */
+  .cinder-drawer__body.cinder-_scroll-fade-start::before {
+    inset-block-start: calc(var(--cinder-space-3) * -1);
+    animation-range: 0 calc(var(--cinder-space-6) * 10);
+  }
+
+  /* The fade covers the top of the body's own inset focus ring, so it draws that edge. */
+  .cinder-drawer__body.cinder-_scroll-fade-start:focus-visible::before {
+    box-shadow: inset 0 var(--cinder-ring-width) 0 var(--cinder-ring-color);
+  }
+
+  /* The shared recipe's forced-colours rule is outranked by its own attribute rule, which would
+   * paint the themed gradient there. This fade is off in forced colours. */
+  @media (forced-colors: active) {
+    .cinder-drawer__body.cinder-_scroll-fade.cinder-_scroll-fade-start::before {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
   /* A bottom sheet's footer is a bar on a real surface, not a strip over the content (COR-2322
    * AC2): the body scrolls under a 24px fade that ends at the bar's top edge instead of a hard
    * rule, and the bar keeps clear of a bottom safe area. It restates no background, so the
@@ -492,6 +538,12 @@
     )
     .cinder-drawer__footer::before {
     opacity: 1;
+  }
+
+  /* With no rule, the bar's fade has to cover positioned controls too, as the body's own do. */
+  .cinder-drawer__panel[data-cinder-placement='bottom'][data-cinder-divided='false']
+    .cinder-drawer__footer::before {
+    z-index: 2;
   }
 
   /* One fade, the bar's: the body's own on top of it made a solid stripe across the content. */

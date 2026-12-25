@@ -34,7 +34,6 @@
     isRenderedCandidate,
   } from './speed-dial-focus.ts';
   import type { SpeedDialDirection, SpeedDialProps } from './speed-dial.types.ts';
-  import '@lostgradient/foundation/components/_floating-surface.css';
   import './speed-dial.css';
 
   const actionsId = $props.id();
@@ -498,7 +497,7 @@
     role="toolbar"
     aria-label="Actions"
     aria-orientation={orientation}
-    class="cinder-_floating-surface cinder-speed-dial__actions"
+    class="cinder-speed-dial__actions"
     data-cinder-open={open ? '' : undefined}
     data-cinder-direction={resolvedDirection}
     data-cinder-position-ready={actionsPositionReady || undefined}

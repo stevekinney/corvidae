@@ -676,3 +676,52 @@ test('MarkdownEditor LinkPopover close button is a 32px face with a 44px hit are
   expect(measured.headerHeight).toBeLessThanOrEqual(HEADER_FOOTER_MAX_HEIGHT);
   expect(measured.reached).toEqual(['left', 'right', 'above', 'below']);
 });
+
+test('MarkdownEditor LinkPopover is inside a phone screen from the first frame it is painted', async ({
+  componentPage,
+}) => {
+  const page = await componentPage.open({
+    entry: markdownEditorEntry,
+    theme: 'light',
+    viewport: { ...VIEWPORTS.find((viewport) => viewport.name === 'mobile')!, width: 320 },
+    fixtureName: 'assertion',
+  });
+  // Every position painted while the popover is visible, from its first frame.
+  await page.evaluate(() => {
+    const painted: { left: number; right: number }[] = [];
+    Object.assign(globalThis, { paintedLinkPopover: painted });
+    const record = () => {
+      const popover = document.querySelector('.link-popover');
+      if (popover !== null && getComputedStyle(popover).visibility !== 'hidden') {
+        const { left, right } = popover.getBoundingClientRect();
+        const last = painted.at(-1);
+        if (last?.left !== left || last.right !== right) painted.push({ left, right });
+      }
+      requestAnimationFrame(record);
+    };
+    record();
+  });
+  await page
+    .locator('.markdown-editor-wrapper')
+    .first()
+    .locator('[data-testid="toolbar-link"]')
+    .click();
+  await expect(page.locator('.link-popover')).toHaveAttribute('data-position-ready', 'true');
+  // Two more frames, so a correction that follows the first paint is recorded too.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  const painted = await page.evaluate(
+    () =>
+      (globalThis as unknown as { paintedLinkPopover: { left: number; right: number }[] })
+        .paintedLinkPopover,
+  );
+  expect(painted.length).toBeGreaterThan(0);
+  for (const { left, right } of painted) {
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(320);
+  }
+});

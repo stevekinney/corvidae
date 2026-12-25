@@ -31,6 +31,20 @@ describe('isPlayableMediaSource', () => {
     expect(isPlayableMediaSource(src)).toBe(false);
   });
 
+  test('answers the same on a server, which has no document to resolve against', () => {
+    const browserDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')!;
+    Object.defineProperty(globalThis, 'document', { value: undefined, configurable: true });
+    try {
+      expect(typeof document).toBe('undefined');
+      expect(isPlayableMediaSource('/media/briefing.mp3')).toBe(true);
+      expect(isPlayableMediaSource('clips/intro.mp4')).toBe(true);
+      expect(isPlayableMediaSource('javascript:alert(1)')).toBe(false);
+      expect(isPlayableMediaSource('data:video/mp4;base64,AAAA')).toBe(false);
+    } finally {
+      Object.defineProperty(globalThis, 'document', browserDocument);
+    }
+  });
+
   test('rejects an undefined source', () => {
     expect(isPlayableMediaSource(undefined)).toBe(false);
   });

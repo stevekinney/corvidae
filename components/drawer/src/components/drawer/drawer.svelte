@@ -13,7 +13,10 @@
   } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { reducedMotionFadeIn } from '@lostgradient/foundation/_internal/reduced-motion-fade.ts';
-  import { overflowFade } from '@lostgradient/foundation/utilities/attachments.ts';
+  import {
+    overflowFade,
+    overflowFadeEdges,
+  } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
   import { createFocusTrap } from '@lostgradient/focus-trap/components/focus-trap/index.ts';
@@ -45,6 +48,7 @@
     modal = true,
     focusOnOpen = false,
     surface = 'inset',
+    divided = true,
     title,
     titleText,
     class: className,
@@ -141,6 +145,17 @@
   // The body joins the tab order only while it scrolls, so a sheet of rows with nothing focusable
   // in them can still be scrolled from the keyboard.
   const bodyOverflowFade = overflowFade({ keyboardScrollable: true, markScrollable: true });
+  // With no rule under the header, the body fades at its start as well once scrolled from it.
+  // The attachment adds the recipe's class, so a divided drawer's markup stays as it was.
+  const measureStartFade = overflowFadeEdges('block');
+  function bodyStartFade(body: HTMLElement): () => void {
+    body.classList.add('cinder-_scroll-fade-start');
+    const stop = measureStartFade(body);
+    return () => {
+      stop?.();
+      body.classList.remove('cinder-_scroll-fade-start');
+    };
+  }
   const dialogState = createSlidingDialogState({
     getOpen: () => open,
     setOpen,
@@ -550,6 +565,7 @@
     data-cinder-fit-content={fitContent ? '' : undefined}
     tabindex="-1"
     {@attach bodyOverflowFade}
+    {@attach divided ? undefined : bodyStartFade}
   >
     {@render children()}
   </div>
@@ -589,6 +605,7 @@
           class="cinder-drawer__panel"
           data-cinder-placement={resolvedPlacement}
           data-cinder-size={size}
+          data-cinder-divided={divided ? undefined : 'false'}
           data-cinder-detent={currentDetent}
           data-cinder-peek={peeking ? '' : undefined}
           data-cinder-dragging={dragHeight === null ? undefined : ''}
@@ -625,6 +642,7 @@
         class="cinder-drawer__panel"
         data-cinder-placement={placement}
         data-cinder-size={size}
+        data-cinder-divided={divided ? undefined : 'false'}
         data-cinder-detent={currentDetent}
         data-cinder-peek={peeking ? '' : undefined}
         data-cinder-dragging={dragHeight === null ? undefined : ''}

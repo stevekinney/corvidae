@@ -394,7 +394,9 @@ describe('PageHeader hero (COR-2320)', () => {
       )?.[1];
     expect(primary).toBeDefined();
     const fill = oklchFrom(primary ?? '', new RegExp(`background: ${OKLCH};`));
-    const label = oklchFrom(primary ?? '', new RegExp(`color: ${OKLCH};`));
+    // The label is the hero's one indigo-on-white value, which the segmented control's pill reads.
+    expect(primary).toContain('color: var(--_cinder-hero-on-white);');
+    const label = oklchFrom(stylesheet, new RegExp(`--_cinder-hero-on-white: ${OKLCH};`));
     expect(fill.l).toBe(1);
     expect(label.h).toBeGreaterThanOrEqual(262);
     expect(label.h).toBeLessThanOrEqual(290);
@@ -421,7 +423,7 @@ describe('PageHeader hero (COR-2320)', () => {
       /\.cinder-button\.button-variant-secondary:not\(\s*:disabled,\s*\[aria-disabled='true'\],\s*\[data-cinder-loading\]\s*\) \{[^}]*background: oklch\(100% 0 0 \/ 0\.\d+\)/,
     );
     expect(stylesheet).toMatch(
-      /\.cinder-segmented-control:not\(\[data-cinder-variant='tablist'\]\) \{[^}]*background: oklch\(100% 0 0 \/ 0\.\d+\)/,
+      /\.cinder-segmented-control:not\(\[data-cinder-variant='tablist'\]\) \{[^}]*--_cinder-segmented-control-track: oklch\(100% 0 0 \/ 0\.\d+\)/,
     );
   });
 

@@ -81,15 +81,31 @@
   /* A selected row carries a bar down its start edge as well as the tint and the word: the flat
      fill alone was barely a step from the panel in dark, and a bar is a shape cue that survives
      greyscale. Pinned to the start side by an auto end margin on a fixed-width box, so it follows
-     the writing direction. */
+     the writing direction. It runs the row's full height, so the corners it touches are square.
+     Bun lowers logical corners to a list of languages, so each direction names its own. */
+  .cinder-transfer-list__option.cinder-_option-row[aria-selected='true']:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .cinder-transfer-list__option.cinder-_option-row[aria-selected='true']:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
   .cinder-transfer-list__option[aria-selected='true']::before {
     content: '';
     position: absolute;
-    inset-block: var(--cinder-space-1);
+    inset-block: 0;
     inset-inline: 0;
     margin-inline-end: auto;
     inline-size: var(--cinder-space-1);
-    border-radius: var(--cinder-radius-full);
     background: var(--cinder-accent-solid);
     pointer-events: none;
   }

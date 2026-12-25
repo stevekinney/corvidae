@@ -7,6 +7,7 @@
     Segment,
     SegmentedControl,
   } from '@lostgradient/cinder';
+  import { SvelteSet } from 'svelte/reactivity';
 
   // COR-2327 B2: a narrow header's actions beside the status (`narrowActions="beside-status"`),
   // next to the default, drawn only behind a query parameter so the default fixture, its
@@ -18,6 +19,10 @@
   const actionsNote = new URLSearchParams(globalThis.location.search).get('actions-note') === '1';
   const actionSizes = new URLSearchParams(globalThis.location.search).get('action-sizes') === '1';
   const zoomHeading = new URLSearchParams(globalThis.location.search).get('zoom-heading') === '1';
+  // COR-3592: every way a SegmentedControl marks selection, in the actions of each hero tone.
+  const heroSegmented =
+    new URLSearchParams(globalThis.location.search).get('hero-segmented') === '1';
+  const days = ['Today', 'Mon', 'Tue', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   // The collapsed large title (COR-2445): the header sets `collapsed` from an IntersectionObserver
   // on its title, against the viewport, and a scroll container clips what the observer sees. So this
@@ -34,6 +39,87 @@
     <PageHeader title="Namespaces" />
     <PageHeader title="unbrokenIdentifierForAnExtremelyLongNamespaceWithoutSpaces" />
   </div>
+{:else if heroSegmented}
+  {#each ['accent', 'night', 'tint'] as const as tone (tone)}
+    <div data-testid={`segmented-${tone}`}>
+      <PageHeader
+        headingLevel={2}
+        variant="hero"
+        {tone}
+        eyebrow="Denver neighborhood"
+        title="Happy hours in RiNo"
+        description="Breweries, rooftops and a few questionable choices, checked every week."
+      >
+        {#snippet actions()}
+          <SegmentedControl
+            id={`segmented-${tone}-days`}
+            variant="navigation"
+            density="toolbar"
+            label="Day"
+            labelVisible={false}
+          >
+            {#each days as day, index (day)}
+              <Segment href={`#${tone}-${day}`} current={index === 0}>{day}</Segment>
+            {/each}
+            <!-- At the inline end, where the accent band's dot pattern is strongest. -->
+            <Segment href={`#${tone}-later`} disabled>Later</Segment>
+          </SegmentedControl>
+          <SegmentedControl
+            id={`segmented-${tone}-radio`}
+            value="list"
+            label="View"
+            labelVisible={false}
+          >
+            <Segment value="list">List</Segment>
+            <Segment value="map">Map</Segment>
+            <Segment value="saved" disabled>Saved</Segment>
+          </SegmentedControl>
+          <SegmentedControl
+            id={`segmented-${tone}-pressed`}
+            selectionMode="multiple"
+            value={new SvelteSet(['beer'])}
+            label="Drinks"
+            labelVisible={false}
+          >
+            <Segment value="beer">Beer</Segment>
+            <Segment value="wine">Wine</Segment>
+          </SegmentedControl>
+          <SegmentedControl
+            id={`segmented-${tone}-detached`}
+            detached
+            value="near"
+            label="Distance"
+            labelVisible={false}
+          >
+            <Segment value="near">Near</Segment>
+            <Segment value="far">Far</Segment>
+          </SegmentedControl>
+          <SegmentedControl
+            id={`segmented-${tone}-tablist`}
+            variant="tablist"
+            value="food"
+            label="Menu"
+            labelVisible={false}
+          >
+            <Segment value="food">Food</Segment>
+            <Segment value="drink">Drink</Segment>
+            <Segment value="bar" disabled>Bar</Segment>
+          </SegmentedControl>
+          <SegmentedControl
+            id={`segmented-${tone}-off`}
+            disabled
+            value="on"
+            label="Alerts"
+            labelVisible={false}
+          >
+            <Segment value="on">On</Segment>
+            <Segment value="off">Off</Segment>
+          </SegmentedControl>
+          <Button variant="primary">Reserve</Button>
+        {/snippet}
+      </PageHeader>
+    </div>
+  {/each}
 {:else}
   {#snippet decisionButtons()}
     <Button variant="primary">Approve</Button>
