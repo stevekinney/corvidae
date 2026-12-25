@@ -6,14 +6,11 @@
 - Breaking: a collapsible `SideNavigationGroup` is a `<details>` and `<summary>`, so a closed one opens with no script. The trigger is no longer a `button`, and a disabled one carries `aria-disabled`.
 - Breaking: `MegaMenu` keeps every section and link in the server HTML, one `<details>` each, so they open with no script. The triggers are `<summary>` elements, not buttons, and closed panels stay in the page.
 - In a right-to-left page a phone `Sidebar` opens from the right, the edge reading starts at, where the drawer it replaces opened from the left.
-- A focus trap and a roving toolbar skip what a closed `<details>` holds, so Tab no longer leaves a `Modal`, `Drawer` or sidebar that ends in a closed `Collapsible`, `AccordionItem` or group. ||||||| c5f54f0558 =======
+- A focus trap and a roving toolbar skip what a closed `<details>` holds, so Tab no longer leaves a `Modal`, `Drawer` or sidebar that ends in a closed `Collapsible`, `AccordionItem` or group.
 - A notification's action, such as Undo or View, is now a filled button in Cinder's pill shape: a light tint of the notification's text color, darker or lighter under the pointer and on press, with no underline. It looks the same on every tone, answers over at least 44 by 44 on touch, wraps a long label instead of squeezing the message, and keeps an edge, a hover and a press in forced colors.
 - A turning spinner no longer makes a small box scroll. `Spinner`'s ring is drawn by a pseudo-element inside a still box, so restyle it with `--cinder-spinner-track` and `--cinder-spinner-indicator`; a `border` set on `.cinder-spinner` now draws a second, still ring. `RestartState`, `MediaPlayer`, `ConnectionIndicator` and `Steps` no longer turn a box that reaches past its slot either, and `RestartState` draws a circular mark while restarting.
 - `ChatInput`'s sending spinner turns: it is now a `Spinner`.
 - `--cinder-toast-reserve-padding` is `0px` rather than `0` while no notification stays open, so a `calc()` that adds it to a length is valid.
-
-> > > > > > > bed5dfa6eb07b2f5c47e8918b53f5e979268f9e3
-
 - `DotPlot` draws every observation as a dot by category, spreading equal values apart, joins values paired across neighboring categories, and draws estimates as a point with an interval.
 - `GanttChart` draws rows of bars on an elapsed or a time-zone-aware time axis, each bar with a status of pending, running, succeeded, failed or skipped.
 - `GroupedList` accepts `edged`: with `edged={false}` the group draws no line around it and takes the `--cinder-surface-inset` tint, so it stands apart from the page.
