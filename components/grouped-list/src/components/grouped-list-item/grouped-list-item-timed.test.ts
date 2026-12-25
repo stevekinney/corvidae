@@ -32,9 +32,11 @@ describe('GroupedListItem time-led row', () => {
     expect(css).toMatch(/__lead-window \{[^}]*white-space: nowrap/);
     // 112px on a wide row and 100px on a narrow one, each wide enough for "11 pm–2 am" at the
     // window's size there (measured in `grouped-list-time-led-fit.playwright.ts`).
-    expect(css).toMatch(/__lead--timed \{[^}]*inline-size: 7rem/);
     expect(css).toMatch(
-      /--timed \.cinder-grouped-list-item__lead \{[^}]*inline-size: 6\.25rem[^}]*\}/,
+      /__lead--timed \{[^}]*inline-size: var\(--cinder-grouped-list-item-time-column-width, 7rem\)/,
+    );
+    expect(css).toMatch(
+      /--timed \.cinder-grouped-list-item__lead \{[^}]*inline-size: var\(--cinder-grouped-list-item-time-column-width, 6\.25rem\)/,
     );
     expect(css).toMatch(/__lead--timed \{[^}]*flex: none/);
   });
@@ -157,10 +159,10 @@ describe('GroupedListItem time-led row', () => {
     );
     expect(css).toMatch(/__lead-window \{[^}]*font-variant-numeric: tabular-nums/);
     expect(css).toMatch(
-      /\n {2}\.cinder-grouped-list-item__lead-caption \{[^}]*font-size: var\(--cinder-text-sm\)/,
+      /\n {2}\.cinder-grouped-list-item__lead-caption \{[^}]*font-size: var\(--cinder-grouped-list-item-time-caption-font-size, var\(--cinder-text-sm\)\)/,
     );
     expect(css).toMatch(
-      /--timed\s+\.cinder-grouped-list-item__lead-caption \{\s*font-size: var\(--cinder-text-xs\)/,
+      /--timed\s+\.cinder-grouped-list-item__lead-caption \{\s*font-size: var\(--cinder-grouped-list-item-time-caption-font-size, var\(--cinder-text-xs\)\)/,
     );
     expect(css).toMatch(/__lead-caption \{[^}]*color: var\(--cinder-text-muted\)/);
     expect(css).toMatch(/__photo \{[^}]*inline-size: 3\.5rem/);

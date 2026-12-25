@@ -20,5 +20,15 @@
   ],
   "related": ["grouped-list", "stacked-list-item", "avatar"],
   "rationale": "Nearest alternative: StackedListItem — a grouped-list row has no border of its own; the group draws one rounded surface and inset separators.",
-  "exampleOrder": ["basic", "actions", "time-led"]
+  "exampleOrder": ["basic", "actions", "time-led"],
+  "settableVariables": [
+    {
+      "name": "--cinder-grouped-list-item-time-caption-font-size",
+      "description": "The size of the line under a time window (default: var(--cinder-text-sm); var(--cinder-text-xs) in a row narrower than 26rem). One value sets both widths."
+    },
+    {
+      "name": "--cinder-grouped-list-item-time-column-width",
+      "description": "The width of a time-led row's window column (default: 7rem; 6.25rem in a row narrower than 26rem). One value sets both widths."
+    }
+  ]
 }
