@@ -7,22 +7,19 @@
    * after it is not the fire's). It is the same read as the schedule's page shows as its recent
    * runs, so the two share one cache entry. A list row names a run that is still going or waiting
    * in place of the last-run date. A phone's third line says "Last ran Oct 24"
-   * and has nothing to say of a schedule that never ran. The schedule's own page says it in the
-   * summary line, "Last ran Oct 29, done", "Last ran Oct 30, failed at step 2" or "Never run", so a
-   * run that succeeded is "done" there and a run that failed says the step it stopped at.
+   * and has nothing to say of a schedule that never ran. The schedule's own page has its Runs list
+   * say all of this, so only the Schedules list uses it.
    */
   import { formatDate, StatusDot } from '@lostgradient/cinder';
 
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
 
-  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
   import { fetchWorkflowState, getClient } from '~/src/lib/client.ts';
   import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { RunInstance } from '~/src/routes/workflows/runs/run-instance.svelte.ts';
   import { progressPhrase } from '~/src/routes/workflows/runs/run-instance.ts';
-  import { fetchRunDetail, runDetailQueryKey } from './schedule-run-details.ts';
   import { fetchScheduleRunHistory, scheduleRunHistoryQueryKey } from './schedule-queries.ts';
 
   /** A run is launched a moment after the fire that launches it; a later start is another run's. */
@@ -34,22 +31,13 @@
     lastFireAt: number | undefined;
     /** Say "Last ran" and nothing for a schedule that never ran, as a phone's third line does. */
     phone?: boolean;
-    /** Say it as the summary line of the schedule's page does: "Last ran Oct 29, done", and "Never run". */
-    summary?: boolean;
     /** Runs with an open review visible to the caller. Passed only by the list. */
     waitingRunIds?: ReadonlySet<string> | undefined;
     /** Lets the list use the same text for the linked row's tooltip and rendered last run. */
     children?: Snippet<[text: string, render: Snippet]> | undefined;
   }
 
-  let {
-    scheduleId,
-    lastFireAt,
-    phone = false,
-    summary = false,
-    waitingRunIds,
-    children,
-  }: Props = $props();
+  let { scheduleId, lastFireAt, phone = false, waitingRunIds, children }: Props = $props();
 
   const client = getClient();
   const principal = getPrincipalStore();
@@ -68,9 +56,7 @@
           (run) => run.createdAt <= lastFireAt + FIRE_TOLERANCE_MILLISECONDS,
         ),
   );
-  const needsLiveDetail = $derived(
-    !summary && (newest?.status === 'running' || newest?.status === 'suspended'),
-  );
+  const needsLiveDetail = $derived(newest?.status === 'running' || newest?.status === 'suspended');
   const liveDetail = createQuery(() => {
     const runId = newest?.id ?? '';
     return {
@@ -81,7 +67,7 @@
   });
   const liveState = $derived(workflowAllowed ? liveDetail.data : undefined);
   const liveStatus = $derived.by(() => {
-    if (summary || newest === undefined) return undefined;
+    if (newest === undefined) return undefined;
     if (principal.hasScope('reviews:read') && waitingRunIds?.has(newest.id) === true) {
       return 'Waiting on you';
     }
@@ -119,24 +105,8 @@
         return null;
     }
   });
-  // Only the summary line says where a run that failed stopped, so only it reads the run's steps.
-  const detail = createQuery(() => ({
-    queryKey: [...runDetailQueryKey(newest?.id ?? ''), principalQueryScope(principal.principal)],
-    queryFn: () => fetchRunDetail(client, newest?.id ?? ''),
-    enabled: summary && outcome === 'failed' && newest !== undefined,
-    retry: false,
-  }));
-  const failedStep = $derived(detail.data?.failedStep);
   const ending = $derived(
-    outcome === 'failed'
-      ? summary && failedStep !== undefined
-        ? SCHEDULE_COPY.detail.summary.failedAtStep(failedStep)
-        : ' and failed'
-      : outcome === 'canceled'
-        ? ' and was canceled'
-        : summary && outcome === 'succeeded'
-          ? ' and finished'
-          : '',
+    outcome === 'failed' ? ' and failed' : outcome === 'canceled' ? ' and was canceled' : '',
   );
   const lastRunText = $derived(
     lastFireAt === undefined

@@ -253,11 +253,8 @@ describe('ScheduleDetail', () => {
               ?.getAttribute('data-status-word'),
           ).toBe('Missed runs'),
         );
-        expect(
-          document.querySelector('.cinder-page-header .cinder-status-dot__qualifier')?.textContent,
-        ).toBe('3');
-        // They are one band below Now, and open to each miss.
-        const band = await findByText(/^Missed \d+ times since /);
+        // They are one band below Now, which says how many, and open to each miss.
+        const band = await findByText(/^Missed 3 times since /);
         expect(band).not.toBeNull();
         await fireEvent.click(await findByRole('button', { name: /Show each/ }));
         const rows = await findAllByText(/^Missed, /);
@@ -354,8 +351,7 @@ describe('ScheduleDetail', () => {
         props: { client, id: 'current-run-probe' },
       });
 
-      // The summary line leads with the same words once the run history holds the going run, so
-      // the term is looked up inside the details, where the link to the run sits.
+      // The term is looked up inside the details, where the link to the run sits.
       const term = await waitFor(() =>
         within(getByTestId('schedule-details')).getByText('Running now'),
       );

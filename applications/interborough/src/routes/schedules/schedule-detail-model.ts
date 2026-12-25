@@ -1,16 +1,13 @@
 /**
  * What a schedule's page says, worked out from what the engine and the Bureau say of the schedule,
  * with no DOM in it (COR-2018, the heading and the details card of `ScheduleDetail`): the sentence
- * under the heading, the line that says when it runs next and when it last ran, why Run now is
- * off, the rows of the details card, and the input it sends. The words a row of the Schedules list
+ * under the heading, what Run now is called and why it is off, the rows of the details card, and
+ * the input it sends. The words a row of the Schedules list
  * already says (the status word, the blockers, the agents, the workflow's name) come from
  * `scheduleRowOf`, so the list and the page never disagree about one schedule.
  */
 import {
   describeScheduleFields,
-  formatDateTime,
-  formatRelativeTime,
-  formatTimeOfDay,
   formatTimeZoneLabel,
   humanizeIdentifier,
   type ScheduleFieldSummary,
@@ -19,7 +16,7 @@ import {
 import type { ScheduleSummary } from '@lostgradient/weft';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
-import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+import { AGENT_RUN_TYPE, type ScheduleKind } from '~/src/lib/schedule-kinds.ts';
 import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
 import { cadenceToScheduleValue, describeCadence } from './cadence.ts';
 import { cadenceText } from './schedule-cadence-text.ts';
@@ -34,76 +31,38 @@ export function sentenceCadence(schedule: ScheduleSummary, now: number): string 
   return `${text.full.charAt(0).toLowerCase()}${text.full.slice(1)}`;
 }
 
-/**
- * How long ago a run that is going started, spelled out: "38 seconds ago", "5 minutes ago", "2 hours
- * ago". A run that has gone for under a minute still says its seconds, because the line it sits in is
- * the one that says it is going.
- */
-export function startedAgo(startedAt: number, now: number): string {
-  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
-  if (seconds < 60) {
-    return new Intl.RelativeTimeFormat('en-US', { numeric: 'always', style: 'long' }).format(
-      -seconds,
-      'second',
-    );
-  }
-  return formatRelativeTime(startedAt, { now, units: 'spelled' });
+/** Whether nothing more will run, though the schedule is not paused (which its status says). */
+export function hasNoNextRun(
+  schedule: Pick<ScheduleSummary, 'nextFireAt'>,
+  row: Pick<ScheduleRow, 'status'>,
+): boolean {
+  return row.status !== 'paused' && (row.status !== 'active' || schedule.nextFireAt === null);
 }
 
-/** One part of the line that says when the schedule runs next. */
-export type SummaryPart = {
-  readonly text: string;
-  /** `warning` is a run that is due and will not start. */
-  readonly tone?: 'warning';
-};
-
 /**
- * The first half of the summary line: when it runs next, and with what the viewer sees of it.
- * "Next Tue Nov 3, 3:00 AM (in 16 hours)", nothing while paused (the status says it), and for a schedule that is
- * due and will not start "Due today, 11:00 AM (in 14 minutes)" then "won't start", both in amber (row 72z).
+ * What Run now is called. While a run is going it says what pressing it does to that run, which
+ * follows how the schedule handles overlapping runs: it starts beside it, waits for it or replaces
+ * it. A schedule that skips an overlapping run keeps "Run now", and says it was skipped when it is
+ * pressed. A workflow's file is started directly, whatever its trigger says of overlap.
  */
-export function nextSummary(
-  schedule: Pick<ScheduleSummary, 'nextFireAt'>,
-  row: Pick<ScheduleRow, 'status' | 'blockers'>,
-  now: number,
-  /**
-   * Leave out "in 16 hours". The page shows old data while the server cannot answer, which would
-   * make it a claim the page cannot keep, and a line that already says a run is going gives its
-   * words to that.
-   */
-  stale = false,
-): readonly SummaryPart[] {
-  // The status already says paused, so the line says nothing of a next run.
-  if (row.status === 'paused') return [];
-  if (row.status !== 'active' || schedule.nextFireAt === null) {
-    return [{ text: SCHEDULE_COPY.detail.summary.noNext }];
+export function runNowLabel(
+  overlap: ScheduleSummary['overlap'],
+  kind: ScheduleKind['kind'],
+  going: boolean,
+): string {
+  const { runNow, runNowWhileGoing } = SCHEDULE_COPY.detail;
+  if (!going) return runNow;
+  if (kind === 'workflow-file') return runNowWhileGoing.second;
+  switch (overlap) {
+    case 'allow':
+      return runNowWhileGoing.second;
+    case 'queue':
+      return runNowWhileGoing.queue;
+    case 'cancel-running':
+      return runNowWhileGoing.replace;
+    case 'skip':
+      return runNow;
   }
-  const at = schedule.nextFireAt;
-  const day = formatDateTime(at, { dayWords: false, now });
-  const relative = formatRelativeTime(at, { now, units: 'spelled' });
-  // Beyond the range of relative time the formatter answers with the date, which the line already
-  // says: the parenthetical is left out then, as it is when the page cannot keep a claim of "in 4 hours".
-  const saysRelative = !stale && relative.startsWith('in ');
-  if (row.blockers.length === 0) {
-    return [
-      {
-        text: !saysRelative
-          ? SCHEDULE_COPY.detail.summary.nextStale(day)
-          : SCHEDULE_COPY.detail.summary.next(day, relative),
-      },
-    ];
-  }
-  const today = formatDateTime(at, { dayWords: 'today', now }).startsWith('Today, ');
-  const due = today ? `today, ${formatTimeOfDay(at)}` : day;
-  // That it will not start is said once, by the reasons above this line.
-  return [
-    {
-      text: !saysRelative
-        ? SCHEDULE_COPY.detail.summary.dueStale(due)
-        : SCHEDULE_COPY.detail.summary.due(due, relative),
-      tone: 'warning',
-    },
-  ];
 }
 
 /**

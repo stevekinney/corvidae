@@ -136,26 +136,22 @@ export const SCHEDULE_COPY = {
       failed: 'The workflow was not resumed',
     },
     /** The sentence under the heading: what the schedule runs, with which agent, and when. */
-    sentence: { runs: 'Runs', with: 'with' },
-    /** The line that says when it runs next and when it last ran. */
-    summary: {
-      next: (day: string, relative: string): string => `Next ${day} (${relative})`,
-      due: (day: string, relative: string): string => `Due ${day} (${relative})`,
-      /** The same lines while the page shows old data: no relative time, which would be a claim it cannot keep. */
-      nextStale: (day: string): string => `Next ${day}`,
-      dueStale: (day: string): string => `Due ${day}`,
-      noNext: 'No next run',
-      neverRun: 'Never run',
-      /** The start of the line while a run is going, in the info tone, then when it started and a link to it. */
-      runningNow: 'Running now',
-      startedAgo: (ago: string): string => `: started ${ago}`,
-      /** The summary line's own words for how the last run ended, with the step a failed run stopped at. */
-      failedAtStep: (step: number): string => ` and failed at step ${String(step)}`,
+    sentence: {
+      runs: 'Runs',
+      with: 'with',
+      /** The end of the sentence for a schedule that is the trigger in a workflow's file. */
+      setInFile: ', set in the workflow’s file',
+      /** After the sentence of a schedule that is neither paused nor going to run again. */
+      noNextRun: 'No next run.',
     },
-    /** The chip under the sentence of a schedule that is the trigger in a workflow's file. */
-    definedIn: 'Defined in',
-    /** Said beside Run now while a run is going, because Run now then starts a second one. */
-    runNowSecond: 'Another run is going; this starts a second one.',
+    /** Why the switch of a schedule set in a workflow's file does not flip. */
+    setInFileSwitch: 'Set in the workflow’s file.',
+    /** What Run now is called while a run is going: what pressing it does to that run. */
+    runNowWhileGoing: {
+      second: 'Start a second run',
+      queue: 'Queue a run',
+      replace: 'Replace the current run',
+    },
     runsHeading: 'Runs',
     runsNote: (zone: string): string => `Upcoming above, past below, times in ${zone}`,
     /** The Runs list: upcoming runs, the Now marker, the missed runs, and what the schedule started. */

@@ -13,7 +13,6 @@
     scheduleId: string;
     lastFireAt: number | undefined;
     phone?: boolean;
-    summary?: boolean;
     waitingRunIds?: ReadonlySet<string> | undefined;
     scopes?: readonly AuthorizationScope[] | undefined;
     onQueryClient?: ((queryClient: QueryClient) => void) | undefined;
@@ -24,7 +23,6 @@
     scheduleId,
     lastFireAt,
     phone = false,
-    summary = false,
     waitingRunIds,
     scopes,
     onQueryClient,
@@ -33,6 +31,6 @@
 
 <SchedulesTestHarness {client} {onQueryClient} {scopes}>
   {#snippet children()}
-    <ScheduleLastFire {scheduleId} {lastFireAt} {phone} {summary} {waitingRunIds} />
+    <ScheduleLastFire {scheduleId} {lastFireAt} {phone} {waitingRunIds} />
   {/snippet}
 </SchedulesTestHarness>
