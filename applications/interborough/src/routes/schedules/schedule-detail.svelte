@@ -518,6 +518,7 @@
         <ScheduleRuns
           {schedule}
           {row}
+          filePaused={file?.paused === true}
           {now}
           canSkip={allowed.skip && !writeGate.disabled}
           busy={actions.busy}

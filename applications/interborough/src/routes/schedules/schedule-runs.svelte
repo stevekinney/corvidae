@@ -50,12 +50,15 @@
     scheduleMissedQueryKey,
     scheduleRunHistoryQueryKey,
   } from './schedule-queries.ts';
+  import { runNowOffReason } from './schedule-detail-model.ts';
   import type { ScheduleRow } from './schedule-row-model.ts';
   import { missedOf } from './schedule-writes.ts';
 
   interface Props {
     schedule: ScheduleSummary;
     row: Pick<ScheduleRow, 'status' | 'allBlockers' | 'workflowLabel'>;
+    /** Whether the workflow's file is paused, which starts nothing even while the schedule is on. */
+    filePaused?: boolean;
     /** The clock the page counts from, read again whenever the schedule is. */
     now: number;
     /** Whether the person may skip, or undo a skip: the schedule is one an owner writes, and the scope is held. */
@@ -68,7 +71,11 @@
     onUnskip: (occurrence: number) => void;
   }
 
-  let { schedule, row, now, canSkip, busy, onSkip, onUnskip }: Props = $props();
+  let { schedule, row, filePaused = false, now, canSkip, busy, onSkip, onUnskip }: Props = $props();
+
+  // The same question the header asks for Run now, so the rows never count down beside a notice
+  // that says the schedule won't start.
+  const cannotStart = $derived(runNowOffReason(row, filePaused) !== null);
 
   const copy = SCHEDULE_COPY.detail.runs;
   const client = getClient();
@@ -150,7 +157,7 @@
   const entries = $derived.by<TimelineEntry[]>(() => {
     const list: TimelineEntry[] = [];
     upcoming.forEach((fire, index) => {
-      const stopped = row.allBlockers.length > 0 && !fire.skipped;
+      const stopped = cannotStart && !fire.skipped;
       list.push({
         id: `upcoming:${String(fire.at)}`,
         datetime: iso(fire.at),
@@ -243,7 +250,7 @@
   // state then says nothing more than that no run has happened.
   const emptyDescription = $derived.by(() => {
     if (!active) return copy.empty.paused;
-    if (row.allBlockers.length > 0) return undefined;
+    if (cannotStart) return undefined;
     const first = upcoming.at(-1);
     return first === undefined ? copy.empty.paused : copy.empty.first(first.absolute);
   });

@@ -271,6 +271,7 @@ describe('a schedule whose workflow is paused', () => {
         scheduleFixture(TRIAGE, 'triage', {
           description: 'Inbox triage',
           cronExpression: '0 8 * * *',
+          nextFireAt: NOW + DAY,
         }),
       ],
     });
@@ -279,6 +280,15 @@ describe('a schedule whose workflow is paused', () => {
     expect(note.textContent).toContain('Triage inbox is paused, so this schedule won’t run it.');
     const button = await findByRole('button', { name: 'Run now' });
     expect(button.getAttribute('aria-disabled')).toBe('true');
+    // The runs agree with the notice: none counts down, and the empty state promises no first run.
+    const runs = await findByTestId('schedule-runs');
+    const titles = Array.from(runs.querySelectorAll('.cinder-timeline-item__title'), (title) =>
+      title.textContent?.trim(),
+    );
+    expect(titles.length).toBeGreaterThan(0);
+    expect(new Set(titles)).toEqual(new Set(['Won’t start']));
+    const empty = await findByRole('group', { name: 'No runs yet.' });
+    expect(empty.textContent?.trim()).toBe('No runs yet.');
   });
 });
 
