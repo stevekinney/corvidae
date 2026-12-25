@@ -142,6 +142,7 @@ it('keeps service keys out of an OAuth-only MCP route and nested app fetch', asy
   });
   let seen: string | null = 'not called';
   const app = await createApplication({
+    publicOrigin: 'https://app.test',
     generation: {
       directory: '.',
       manifest: {

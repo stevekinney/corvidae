@@ -23,11 +23,7 @@ const counter = {
 };
 
 void test("serves a built page, compressed asset, and cookie session", async () => {
-  const application = await createApplication({
-    generation: { directory, manifest },
-    registry,
-    platform: { COUNTER: counter },
-  });
+  let application: Awaited<ReturnType<typeof createApplication>>;
   const host = serve({
     port: 0,
     routes: createProductionAssetRoutes(
@@ -36,8 +32,14 @@ void test("serves a built page, compressed asset, and cookie session", async () 
     ),
     fetch: (request) => application.fetch(request),
   });
+  await host.ready;
+  application = await createApplication({
+    publicOrigin: new URL(host.url).origin,
+    generation: { directory, manifest },
+    registry,
+    platform: { COUNTER: counter },
+  });
   try {
-    await host.ready;
     const first = await fetch(host.url);
     assert.equal(first.status, 200);
     assert.match(await first.text(), /visitor: anonymous/u);

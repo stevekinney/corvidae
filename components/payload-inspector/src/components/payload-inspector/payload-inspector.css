@@ -482,8 +482,7 @@
   }
 
   /* An empty string, a null and the line that stands for nothing at all. */
-  .cinder-payload-inspector__null,
-  .cinder-payload-inspector__more {
+  .cinder-payload-inspector__null {
     margin: 0;
     color: var(--cinder-text-muted);
   }

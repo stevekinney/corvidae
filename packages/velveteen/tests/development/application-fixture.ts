@@ -12,6 +12,10 @@ const files: Record<string, string> = {
   "main": "worker.ts",
   "compatibility_date": "2026-01-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Both are replaced by the development command: the variable names this session's address,
+  // and the route's host is not the one the Worker sees.
+  "vars": { "PUBLIC_ORIGIN": "https://configured.example" },
+  "routes": [{ "pattern": "configured.example/*", "zone_name": "configured.example" }],
   "assets": { "binding": "ASSETS" },
   "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "Counter" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }]
@@ -47,6 +51,7 @@ export default {
       return new Response(null, { status: 101, webSocket: client });
     }
     application ??= createApplication({
+      publicOrigin: env.PUBLIC_ORIGIN,
       generation: { directory: "", manifest },
       registry,
       assets: fetchAssetSource(env.ASSETS),

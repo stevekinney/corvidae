@@ -36,6 +36,7 @@
 - `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
 - A `SegmentedControl` in the actions of an accent or night `PageHeader` hero is readable: a translucent track with no border or separators, a white pill with the primary button's indigo label for the chosen option, and white labels for the rest, dimmed and in regular weight when disabled. A wholly disabled control keeps a fainter track, a press darkens the accent band and lightens the night one, and asking for more contrast brings the edges back. A tab list there draws white labels too, with a white indicator under the chosen tab.
 - `SelectableRow` accepts `selectedIndicator`. `tint` draws a selected row with its tint and no accent bar, with a `Highlight` border under forced colors. The default, `bar`, looks as before.
+- `MarkdownEditor` and `MarkdownField` no longer delete what was selected, such as a picture just dropped, when a key pressed right after a click runs before the browser has reported where the click put the caret, as it can on a busy page.
 - `Footer` and `DescriptionList` accept `divided`, `true` by default. With `divided={false}` a `Footer` draws no line across its top or above its legal row, and a `DescriptionList` draws none between or around its rows in any variant, a narrow `framed` group's edge included. Forced colors draws no line either, but keeps a border around a `framed` group, whose tint it drops. The default `DescriptionList` then reads as bold terms above muted definitions.
 
 ## 0.41.0

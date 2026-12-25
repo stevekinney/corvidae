@@ -97,7 +97,8 @@ const hostOptions = {
   environment,
   buildDirectory,
   development: true,
-  openDocumentCandidate: () => openDevelopmentNativeDocuments(buildDirectory),
+  openDocumentCandidate: (publicOrigin) =>
+    openDevelopmentNativeDocuments(buildDirectory, publicOrigin),
   developmentPlugins: pluginPaths,
   onRestartRequested: async () => {
     await initialized;

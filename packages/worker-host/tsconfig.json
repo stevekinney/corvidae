@@ -5,6 +5,7 @@
   "references": [
     { "path": "../backchannel/tsconfig.source.json" },
     { "path": "../lifecycle/tsconfig.source.json" },
-    { "path": "../storage/tsconfig.source.json" }
+    { "path": "../storage/tsconfig.source.json" },
+    { "path": "../weft/tsconfig.source.json" }
   ]
 }

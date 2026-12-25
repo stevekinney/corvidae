@@ -21,9 +21,9 @@ export type DevelopmentOptions = {
   staticDirectory?: string;
   /** Defaults to `wrangler.jsonc`, `wrangler.json` or `wrangler.toml` in the project. */
   configPath?: string;
-  /** Where the browser connects. Defaults to 8787; 0 takes a free port. */
+  /** Where the browser connects, at `http://localhost:<port>`. Defaults to 8787; 0 takes a free port. */
   port?: number;
-  /** Defaults to 127.0.0.1. */
+  /** The address to listen on. Defaults to 127.0.0.1. The session is visited at `localhost`. */
   hostname?: string;
   basePath?: string;
   /** Replacements for both the browser bundle and the Worker, as `Bun.build`'s `define`. */
@@ -130,7 +130,11 @@ async function writeBundlerConfiguration(
   return path;
 }
 
-/** Start a development session, resolving once it can be visited. */
+/**
+ * Start a development session, resolving once it can be visited. The session is served at
+ * `http://localhost:<port>`, and the Worker gets that address as its `PUBLIC_ORIGIN` variable,
+ * in place of a configured value.
+ */
 export async function developApplication(
   options: DevelopmentOptions = {},
 ): Promise<DevelopmentServer> {

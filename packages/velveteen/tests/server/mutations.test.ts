@@ -13,7 +13,7 @@ import { defineRemoteForm, remoteFormAction } from "../../src/remote/forms.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
 import { readDataResponse } from "../../src/data/transport.ts";
 import type { ApplicationOptions } from "../../src/server/types.ts";
-const origin = "http://mutation.test";
+const origin = "https://mutation.test";
 // These cases throw on purpose, which an application without handleError logs.
 let logged: { mockRestore(): void };
 beforeAll(() => {
@@ -44,7 +44,11 @@ async function fixture(options: Partial<ApplicationOptions> = {}) {
     outputDirectory: join(root, "output"),
     basePath: "/app",
   });
-  const app = await createApplication({ ...options, generation });
+  const app = await createApplication({
+    publicOrigin: origin,
+    ...options,
+    generation,
+  });
   return {
     app,
     generation,
@@ -302,7 +306,10 @@ test("G03: remote invalid input and origin cannot invoke application code; error
   try {
     for (const suppliedOrigin of ["https://foreign.test", "null", ""]) {
       const request = remoteRequest("echo", "x", { origin: suppliedOrigin });
-      if (!suppliedOrigin) request.headers.delete("origin");
+      if (!suppliedOrigin) {
+        request.headers.delete("origin");
+        request.headers.set("cookie", "session=1");
+      }
       const response = await app.app.fetch(request);
       expect(response.status).toBe(403);
       await response.text();

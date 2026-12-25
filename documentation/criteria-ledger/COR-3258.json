@@ -1,0 +1,84 @@
+{
+  "issue": "COR-3258",
+  "branch": "steve/cor-3258-weft-worker-adapter",
+  "checkedAt": "85975963751df4da7a0b55468aeba220246aa966",
+  "briefVersion": "bec41adad9d5",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "weft-worker.test.ts AC1, both transports"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "AC2 tests"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "AC3 test"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "malformed claim table; a claim of 4,096 bytes runs and one of 4,097 is refused, both transports"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "AC5, both transports"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "AC6, three refusals on both transports"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "AC7, both transports"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "AC8, both transports"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "AC9, both transports"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "AC10 tests; 'a model call that is stopped'; the AC13 cancel rows assert the cancelled disposition"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "AC11 tests; 'a drain with a result still to send', both transports; a drain whose reconnect is refused"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "AC12 rows on both transports; 'a retry that lists every exported failure'; a server shutdown during a call"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "AC13 matrix, both transports"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "AC14 canary test, both transports"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "weft-import-boundary.test.ts"
+    }
+  ]
+}
