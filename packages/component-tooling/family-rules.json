@@ -293,11 +293,12 @@
         "src/components/metadata-separators.slow.test.ts",
         "src/components/examples-mount.test.ts",
         "src/panel/**",
+        "src/enhance/**",
         "src/exports-surface.test.ts",
         "src/browser-source-array-helpers.test.ts"
       ],
       "target": "core",
-      "note": "Public stylesheet entries belong to core because they can import a family stylesheet. shell.css aggregates component stylesheets like components.css; it and the four files after it: coordinator, 2026-11-17. src/panel (the panel kit, COR-2215) imports src/styles/index.css, so it sits with core (worker, assumed, 2026-11-17). src/exports-surface.test.ts (COR-2078) tests the root barrel, so it is core's too. src/browser-source-array-helpers.test.ts reads source across every Cinder workspace (COR-2088)."
+      "note": "Public stylesheet entries belong to core because they can import a family stylesheet. shell.css aggregates component stylesheets like components.css; it and the four files after it: coordinator, 2026-11-17. src/panel (the panel kit, COR-2215) imports src/styles/index.css, so it sits with core (worker, assumed, 2026-11-17). src/exports-surface.test.ts (COR-2078) tests the root barrel, so it is core's too. src/browser-source-array-helpers.test.ts reads source across every Cinder workspace (COR-2088). src/enhance (COR-3482) adds behaviors to the markup of several families, so it sits with core."
     },
     {
       "patterns": [
