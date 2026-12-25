@@ -139,8 +139,8 @@
   /* ----------------------------------------
  * Icon and label (the `icon` snippet)
  *
- * The glyph is a 16px decoration beside the label; a bottom NavigationBar stacks it above the
- * label at 20px (`navigation-bar.css`). The label gives up room before the glyph does.
+ * The glyph is a 16px decoration beside the label; a bottom Navigation stacks it above the
+ * label at 20px (`navigation.css`). The label gives up room before the glyph does.
  * ---------------------------------------- */
 
   .cinder-navigation-item__icon {

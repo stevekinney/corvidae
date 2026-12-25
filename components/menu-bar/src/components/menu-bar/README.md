@@ -67,7 +67,7 @@ Command menubar for application chrome such as File, Edit, and View menus.
 
 ### Avoid When
 
-- Linking between routes or sections — use navigation-bar or side-navigation instead.
+- Linking between routes or sections — use navigation or side-navigation instead.
 - Showing one standalone trigger with a menu — use dropdown, dropdown-menu, and dropdown-item directly.
 
 ## Props

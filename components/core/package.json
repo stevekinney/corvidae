@@ -193,7 +193,7 @@
     "@lostgradient/modal": "workspace:*",
     "@lostgradient/modal-region": "workspace:*",
     "@lostgradient/multi-select": "workspace:*",
-    "@lostgradient/navigation-bar": "workspace:*",
+    "@lostgradient/navigation": "workspace:*",
     "@lostgradient/navigation-item": "workspace:*",
     "@lostgradient/newsletter-signup": "workspace:*",
     "@lostgradient/number-input": "workspace:*",
