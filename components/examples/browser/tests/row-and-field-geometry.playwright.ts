@@ -86,6 +86,18 @@ test('selectable-row: buttons that drop under the words start where the words st
   }
 });
 
+test('parameter-field: only a changed value carries the bar', async ({ page }) => {
+  await openFixture(page, 'parameter-field');
+  const field = page.locator('.cinder-parameter-field').first();
+  const bar = field.locator('.cinder-parameter-field__rail');
+  await field.evaluate((element) => element.removeAttribute('data-cinder-overridden'));
+  await expect(bar).toHaveCSS('visibility', 'hidden');
+  const before = await field.boundingBox();
+  await field.evaluate((element) => element.setAttribute('data-cinder-overridden', ''));
+  await expect(bar).toHaveCSS('visibility', 'visible');
+  expect(await field.boundingBox()).toEqual(before);
+});
+
 test('autocomplete: the active option bar is as tall as the option', async ({ page }) => {
   await openFixture(page, 'autocomplete');
   const input = page.getByRole('combobox').first();

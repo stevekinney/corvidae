@@ -27,6 +27,7 @@
 - The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
 - `NewsletterSignup` draws no required mark on its one field, and its button is as tall as the field on a touch screen.
 - `Toolbar` sets two groups further apart than the controls inside one.
+- `ParameterField` draws its bar only beside a value that was changed. An inherited value has none.
 - `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.
 - `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
 - `SelectableRow` accepts `selectedIndicator`. `tint` draws a selected row with its tint and no accent bar, with a `Highlight` border under forced colors. The default, `bar`, looks as before.
