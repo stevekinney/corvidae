@@ -253,11 +253,8 @@ describe('ScheduleDetail', () => {
               ?.getAttribute('data-status-word'),
           ).toBe('Missed runs'),
         );
-        expect(
-          document.querySelector('.cinder-page-header .cinder-status-dot__qualifier')?.textContent,
-        ).toBe('3');
-        // They are one band below Now, and open to each miss.
-        const band = await findByText(/^Missed \d+ times since /);
+        // They are one band below Now, which says how many, and open to each miss.
+        const band = await findByText(/^Missed 3 times since /);
         expect(band).not.toBeNull();
         await fireEvent.click(await findByRole('button', { name: /Show each/ }));
         const rows = await findAllByText(/^Missed, /);
@@ -332,7 +329,7 @@ describe('ScheduleDetail', () => {
     }
   });
 
-  test('a current run is a link to its run under “Running now” in the details', async () => {
+  test('a current run is a link to its run in the Runs list, and the details do not repeat it', async () => {
     const server = await startLiveSourceTestServer({
       schedulerPollIntervalMs: FAST_SCHEDULER_POLL_MS,
     });
@@ -354,17 +351,13 @@ describe('ScheduleDetail', () => {
         props: { client, id: 'current-run-probe' },
       });
 
-      // The summary line leads with the same words once the run history holds the going run, so
-      // the term is looked up inside the details, where the link to the run sits.
-      const term = await waitFor(() =>
-        within(getByTestId('schedule-details')).getByText('Running now'),
-      );
-      const link = await waitFor(() => {
-        const found = term.parentElement?.querySelector('dd a');
-        expect(found).not.toBeNull();
-        return found;
+      await waitFor(() => {
+        const running = within(getByTestId('schedule-runs')).getAllByText('Running')[0];
+        expect(running?.closest('li')?.querySelector('a[href^="/runs/"]')).toBeTruthy();
       });
-      expect(link?.getAttribute('href')).toMatch(/^\/runs\//);
+      const details = getByTestId('schedule-details');
+      expect(details.textContent).not.toContain('Running now');
+      expect(details.querySelector('a[href^="/runs/"]')).toBeNull();
     } finally {
       await server.stop();
     }

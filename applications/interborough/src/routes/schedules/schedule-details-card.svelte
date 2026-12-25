@@ -3,8 +3,9 @@
    * The details of a schedule, in a card beside its runs: What runs (the workflow, and the agent),
    * Input (only for a workflow that has input), When (in the New schedule form's own words, with the
    * time in the viewer's zone), Behaviour (what happens when a run is still going, when
-   * Interborough was off, and which workflow version a run starts on) and when it was created. A
-   * run that is going, and the runs queued behind it, are said here only while there are any.
+   * Interborough was off, and which workflow version a run starts on) and when it was created. The
+   * runs queued behind one that is going are said here only while there are any; the one that is
+   * going is the Runs list's to say.
    */
   import { Button, Card, formatDate, Link, Tooltip } from '@lostgradient/cinder';
   import { Info } from '@lucide/svelte';
@@ -31,10 +32,12 @@
     agents: readonly AgentSummary[] | undefined;
     /** Where When › Edit goes, or `undefined` for a schedule whose cadence is not edited here. */
     editPath: string | undefined;
+    /** Whether a workflow's file sets the schedule, whose Run now is not held to its overlap policy. */
+    setInFile: boolean;
     now: number;
   }
 
-  let { schedule, row, input, agents, editPath, now }: Props = $props();
+  let { schedule, row, input, agents, editPath, setInFile, now }: Props = $props();
 
   const copy = SCHEDULE_COPY.detail.card;
   const when = $derived(whenRows(schedule));
@@ -49,7 +52,9 @@
   const revision = $derived(
     pinned ? copy.revisionPinned(schedule.pinnedRevision ?? '') : copy.revisionLatest,
   );
-  const overlap = $derived(copy.overlapValue[schedule.overlap]);
+  const overlap = $derived(
+    (setInFile ? copy.overlapValueInFile : copy.overlapValue)[schedule.overlap],
+  );
 </script>
 
 <aside aria-label={copy.label} data-testid="schedule-details">
@@ -139,17 +144,6 @@
             </dt>
             <dd data-testid="schedule-revision">{revision}</dd>
           </div>
-          {#if schedule.currentWorkflowId !== undefined}
-            {@const path = workflowDetailPath(schedule.currentWorkflowId)}
-            <div class="ib-schedule-card__row">
-              <dt>{copy.runningNow}</dt>
-              <dd>
-                <Link href={router.href(path)}
-                  ><code class="ib-identifier">{truncateId(schedule.currentWorkflowId)}</code></Link
-                >
-              </dd>
-            </div>
-          {/if}
           {#if schedule.queuedRuns.length > 0}
             <div class="ib-schedule-card__row">
               <dt>{copy.queued}</dt>

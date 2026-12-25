@@ -6,7 +6,7 @@
 
 `divided={false}` draws no line between rows, of any kind, and gives each row 12px of block padding instead of 10px so the rows still read as separate. A placeholder matches it with `<Skeleton variant="grouped" divided={false} />`.
 
-`edged={false}` draws the group with no line around it, in either theme. Its surface takes the `--cinder-surface-inset` tint in both, because in the light theme the default surface is the same white as the page; forced colors still draws a border. A `<Skeleton variant="grouped">` placeholder has no matching prop and keeps its edge.
+`edged={false}` draws the group with no line around it, in either theme. Its surface takes the `--cinder-surface-inset` tint in both, because in the light theme the default surface is the same white as the page; forced colors still draws a border. Give a `<Skeleton variant="grouped">` placeholder `edged={false}` too, so the surface does not change when the rows load.
 
 ```svelte
 <GroupedList header="Open now" edged={false}>
