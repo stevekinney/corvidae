@@ -175,6 +175,7 @@
     "overlay-reduced-motion-exit.playwright.ts": "examples",
     "overview-pairs-featured-preview-and-code.playwright.ts": "core",
     "page-header-actions-note.playwright.ts": "core",
+    "page-header-hero-segmented.playwright.ts": "core",
     "page-header-narrow-actions.playwright.ts": "core",
     "pagination-phone.playwright.ts": "pagination",
     "payload-inspector-header-count.playwright.ts": "payload-inspector",
