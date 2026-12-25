@@ -126,7 +126,7 @@
     "max-inline-size: 24rem"
   ],
   "components/marquee/browser/fixtures/marquee.svelte": ["inline-size: 20rem"],
-  "components/core/browser/fixtures/navigation-bar.svelte": [
+  "components/core/browser/fixtures/navigation.svelte": [
     "border: 1px solid var(--cinder-border-muted)",
     "inline-size: 20rem"
   ],

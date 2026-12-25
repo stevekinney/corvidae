@@ -13,7 +13,7 @@ Purpose: Command menubar for application chrome such as File, Edit, and View men
 
 ## Avoid when
 
-- Linking between routes or sections — use navigation-bar or side-navigation instead.
+- Linking between routes or sections — use navigation or side-navigation instead.
 - Showing one standalone trigger with a menu — use dropdown, dropdown-menu, and dropdown-item directly.
 
 ## Keyboard and focus
@@ -35,4 +35,4 @@ When MenuBar accepts snippets or arbitrary children, the caller owns the semanti
 - Inspect the accessible name, role, and state in browser accessibility tools.
 - Check forced-colors mode when the component adds borders, focus rings, selected state, or status color.
 
-Related components: `navigation-bar`, `dropdown`, `dropdown-menu`, `dropdown-item`.
+Related components: `navigation`, `dropdown`, `dropdown-menu`, `dropdown-item`.

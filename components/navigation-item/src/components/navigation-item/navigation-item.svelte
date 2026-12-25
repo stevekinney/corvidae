@@ -69,7 +69,7 @@
 
 <!-- With an `icon` the item is a glyph above or beside a label, in every placement: the glyph sits
      in an aria-hidden wrapper, and the label is the item's name. `data-cinder-navigation-label`
-     lets a bottom NavigationBar hide the label (`labelsVisible`) while keeping it in the
+     lets a bottom Navigation hide the label (`labelsVisible`) while keeping it in the
      accessibility tree. Without an icon the children are the item's content, as they always were. -->
 {#snippet content()}
   {#if icon}

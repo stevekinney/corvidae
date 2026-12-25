@@ -13,11 +13,11 @@ import { expect, test } from '@playwright/test';
  * zero-duration tokens would never fire. See `_internal/OVERLAY-POLICY.md` §
  * "Transition lifecycle".
  *
- * Popover/Tooltip/HoverCard/NavigationBar navigate to the plain
+ * Popover/Tooltip/HoverCard/Navigation navigate to the plain
  * documentation page (no `?snapshot=1`) and scope
  * locators the same way `overlay-exit-transition.playwright.ts` does — see
  * that file's header comment for the CI-artifact-grounded reasoning (the
- * Tooltip "Examples" section double-mount, and the NavigationBar toggle's
+ * Tooltip "Examples" section double-mount, and the Navigation toggle's
  * changing accessible name).
  *
  * Non-polling assertion (review thread on this file): `expect(locator).X()`
@@ -33,7 +33,7 @@ import { expect, test } from '@playwright/test';
  * closing and evaluate THAT afterward — a live `Locator#evaluate` re-resolves
  * its selector at call time and would wait for a new match instead of
  * reading the former node once it's gone, timing out precisely when
- * teardown succeeds. Tooltip and NavigationBar instead derive their locator
+ * teardown succeeds. Tooltip and Navigation instead derive their locator
  * from the specific instance the test interacted with (the trigger's own
  * `aria-describedby`, the toggled panel) — no risk of resolving to a
  * different, already-hidden instance the documentation page also happens to
@@ -193,20 +193,20 @@ test('HoverCard unmounts immediately under reduced motion', async ({ page }) => 
   expect(stillPresent).toBe(false);
 });
 
-test('NavigationBar mobile panel hides immediately under reduced motion', async ({ page }) => {
+test('Navigation mobile panel hides immediately under reduced motion', async ({ page }) => {
   await resizeAndSettle(page, { width: 390, height: 844 });
-  await openFixture(page, 'navigation-bar', { snapshot: false });
+  await openFixture(page, 'navigation', { snapshot: false });
   const overview = page.getByRole('region', { name: 'Overview preview' });
   await expect(page.locator('#overview-mount-basic')).toHaveAttribute(
     'data-overview-preview-rendered',
     '',
   );
 
-  const toggle = overview.locator('.cinder-navigation-bar__menu-toggle button').first();
+  const toggle = overview.locator('.cinder-navigation__menu-toggle button').first();
   await toggle.click();
 
   const panel = page
-    .locator('.cinder-navigation-bar__items[data-cinder-mobile-panel][data-open="true"]')
+    .locator('.cinder-navigation__items[data-cinder-mobile-panel][data-open="true"]')
     .first();
   await expect(panel).toBeVisible();
 
@@ -219,7 +219,7 @@ test('NavigationBar mobile panel hides immediately under reduced motion', async 
   // was actually toggled. `ElementHandle#evaluate` operates on the specific
   // captured node regardless of which attributes on it change afterward.
   const panelHandle = await panel.elementHandle();
-  if (!panelHandle) throw new Error('NavigationBar mobile panel element handle not found.');
+  if (!panelHandle) throw new Error('Navigation mobile panel element handle not found.');
 
   await toggle.click();
 
@@ -236,7 +236,7 @@ test('SpeedDial actions become inert immediately under reduced motion', async ({
   // `useReducedMotion()` detection indistinguishable from correct behavior —
   // same reasoning as the other tests in this file. Uses the plain
   // documentation page's Overview preview instead, like Popover/Tooltip/
-  // HoverCard/NavigationBar above.
+  // HoverCard/Navigation above.
   await openFixture(page, 'speed-dial', { snapshot: false });
   const overview = page.getByRole('region', { name: 'Overview preview' });
   await expect(page.locator('#overview-mount-basic')).toHaveAttribute(

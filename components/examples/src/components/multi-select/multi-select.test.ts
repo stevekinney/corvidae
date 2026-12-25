@@ -917,7 +917,7 @@ describe('MultiSelect', () => {
     // regular DOM content can never out-stack the top layer regardless of
     // z-index (e.g. a MultiSelect field inside a Modal). `findNearestOpenTopLayer`
     // resolves the top-layer owner via the same `data-cinder-portal-owner`
-    // marker mechanism Popover/SpeedDial/NavigationBar already use — `:modal`
+    // marker mechanism Popover/SpeedDial/Navigation already use — `:modal`
     // itself isn't reliably testable under happy-dom, but this marker path
     // exercises the real production wiring end to end.
     const owner = document.createElement('div');

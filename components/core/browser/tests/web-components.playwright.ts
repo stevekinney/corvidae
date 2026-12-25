@@ -168,7 +168,7 @@ for (const name of [
   'list-detail',
   'command-menu',
   'command-palette',
-  'navigation-bar',
+  'navigation',
   'resizable-panels',
 ] as const) {
   test(`${name} calls its browser renderer with component data`, async ({ page }) => {
@@ -211,7 +211,7 @@ for (const name of [
           query: 'Alpha',
           renderItems: ({ query }: { query: string }) => `Palette: ${query}`,
         },
-        'navigation-bar': {
+        navigation: {
           placement: 'bottom',
           renderItems: ({ placement }: { placement: string }) => `Navigation: ${placement}`,
         },
@@ -234,7 +234,7 @@ for (const name of [
       'list-detail': 'Detail: Alpha',
       'command-menu': 'Menu: Alpha',
       'command-palette': 'Palette: Alpha',
-      'navigation-bar': 'Navigation: bottom',
+      navigation: 'Navigation: bottom',
       'resizable-panels': 'Pane: Alpha',
     };
     await expect(page.getByText(expected[name], { exact: true })).toBeVisible();

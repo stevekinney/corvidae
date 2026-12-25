@@ -284,16 +284,10 @@
       // handler, from also reacting to the same keystroke while the
       // top-most overlay's stack registration is supposed to own it.
       event?.stopPropagation();
-      // Native focus restoration only returns focus to the invoker if focus
-      // was still *inside* the popover at the moment it closes; if focus had
-      // already moved outside (e.g. the user tabbed out while the menu was
-      // open), native restoration doesn't apply and focus would otherwise
-      // be left on whatever was outside — breaking dropdown.a11y.md's
-      // Escape-returns-focus-to-trigger contract. Restore it ourselves in
-      // that case only; when focus is still inside, leave it to native.
-      if (menuElement && !menuElement.contains(document.activeElement)) {
-        context.focusTrigger();
-      }
+      // Focus goes back to the trigger here rather than through native popover restoration,
+      // which only acts while focus is still inside, and not at all for a menu opened inside
+      // another open popover: focus then lands on `body`.
+      context.focusTrigger();
     });
     return releaseEscape;
   });

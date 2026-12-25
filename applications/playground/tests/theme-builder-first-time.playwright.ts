@@ -167,7 +167,7 @@ test.describe('a first visit', () => {
     ]) {
       await expect(everything.locator(`[data-example="${id}"]`)).toBeVisible();
     }
-    await expect(everything.locator('[data-example="navigation-bar/basic"]')).toBeVisible();
+    await expect(everything.locator('[data-example="navigation/basic"]')).toBeVisible();
     // Overlays are drawn open and inert, so they take no focus and no role; their content shows.
     const overlays = everything.getByTestId('everything-overlays');
     await expect(overlays).toBeVisible();

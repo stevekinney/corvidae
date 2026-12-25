@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3468",
+  "branch": "steve/cor-3468-navigation",
+  "checkedAt": "9d6e443978ffa59ac3a195c3bc29bdc7aa1090f2",
+  "briefVersion": "b36a840aa1cd",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "63faa5fc60 is the rename alone, plus removing the Lucide Navigation icon from the root icon list so the component can take the name; listed in MIGRATION.md and CHANGELOG.md under 0.42.0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "git grep prints only the two historical paths in packages/component-tooling/browser-file-placement.json, accepted by the coordinator on the issue"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-navigation.playwright.ts in Chromium, Firefox and WebKit on a Sprite at the pushed head, JavaScript off and on"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "wrap test passes in the same run; it failed against the rename commit component in the first round"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "every-frame reader test passes in the same run; it also passes on the old component, so it guards rather than reproduces"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "existing tests pass; the two-press Escape and optional aria-expanded were accepted by the coordinator on the issue"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "MIGRATION.md section 'Cinder 0.42.0: NavigationBar is Navigation'"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "the spec opens server HTML with JavaScript off and on; first-round control failed 12 tests, and the second-round checks failed at 7905076726 before the fixes"
+    }
+  ]
+}

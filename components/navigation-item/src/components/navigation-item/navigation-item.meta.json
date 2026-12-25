@@ -16,6 +16,6 @@
       "reason": "Triggering a generic action unrelated to navigation — use button instead."
     }
   ],
-  "related": ["navigation-bar", "side-navigation-item", "breadcrumbs", "tab"],
+  "related": ["navigation", "side-navigation-item", "breadcrumbs", "tab"],
   "exampleOrder": ["states", "vertical", "horizontal"]
 }

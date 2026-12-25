@@ -316,7 +316,7 @@
      * lifetime of the component — one detached `[role="tooltip"]` per Tooltip
      * instance accumulating in `document.body`. Every sibling overlay already
      * gates: Popover and HoverCard via
-     * `{#if mounted && open && anchorElement}`, Portal/SpeedDial/NavigationBar/
+     * `{#if mounted && open && anchorElement}`, Portal/SpeedDial/Navigation/
      * DropdownMenu via an explicit `disabled` getter.
      *
      * `disabled` rather than wrapping the node in `{#if visible}`: the disabled

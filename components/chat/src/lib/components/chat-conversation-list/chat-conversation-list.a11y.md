@@ -14,7 +14,7 @@ Purpose: Conversation navigation list for switching among Chat transcripts witho
 ## Avoid when
 
 - Rendering the message transcript itself — use chat for the active conversation surface.
-- Building app-wide primary navigation — use side-navigation or navigation-bar.
+- Building app-wide primary navigation — use side-navigation or navigation.
 
 ## Keyboard and focus
 
