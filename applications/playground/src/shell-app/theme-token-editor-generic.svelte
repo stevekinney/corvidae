@@ -69,7 +69,7 @@
       ? row.shippedCssValue
       : (controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet'),
   );
-  const current = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
+  const current = $derived(controller.draftValues.get(row.cssProperty) ?? controller.missingValue);
   const overridden = $derived(controller.changedPaths.has(row.path));
   const options = $derived(scopeOptions(workbench.context));
 

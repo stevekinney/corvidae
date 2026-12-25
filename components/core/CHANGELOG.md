@@ -21,6 +21,7 @@
 - A `FilterBar` on a 320px phone keeps its select, Filter and search buttons on one line while a filter is applied. Filter shows its icon and its count there.
 - A `Combobox` whose value is longer than its field ends it with an ellipsis.
 - The grabber on a `Dropdown` phone sheet is one even bar. Its ends were drawn darker than its middle.
+- A `Callout` with `actionLayout="beside"` keeps a one-word button whole on a phone, and its message wraps instead, with each line starting under the first. The button's word broke into pieces.
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
 - `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
 - The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.

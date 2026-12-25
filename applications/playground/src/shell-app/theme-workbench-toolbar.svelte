@@ -561,7 +561,7 @@
     }
     /* The label moves toward the start, clear of the count. */
     .app-bar :global([data-testid='open-checks']:has(.app-bar__count)) {
-      padding-inline: 0 1.6em;
+      padding-inline: 8px 1.8em;
     }
     .app-bar :global([data-testid='open-checks'] .app-bar__count) {
       position: absolute;

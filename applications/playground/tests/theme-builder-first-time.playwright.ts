@@ -5,8 +5,10 @@ import { discoverAll, discoverExamples } from '../src/discover.ts';
 import { DRAWS_NOTHING } from '../src/shell-app/theme-preview-draws-nothing.ts';
 import {
   closeChecks,
+  closePreviewSettings,
   openBuilder,
   openChecks,
+  openPreviewSettings,
   previewFrame,
   showInPreview,
   trackConsoleProblems,
@@ -502,10 +504,11 @@ test('the preview stays at reading size and variant rows keep space between cont
   page,
 }) => {
   await openBuilder(page, PHONE);
-  await expect(page.locator('label[for="theme-builder-token-filter"]')).toBeVisible();
+  await openPreviewSettings(page);
   const context = page.getByRole('group', { name: 'Preview context' });
   await expect(context.getByText('Motion', { exact: true })).toBeVisible();
   await expect(context.getByText('Color mode', { exact: true })).toBeVisible();
+  await closePreviewSettings(page);
   const preview = page.getByTestId('theme-preview-frame');
   expect(
     await preview.evaluate(

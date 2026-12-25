@@ -965,7 +965,7 @@ test('B12: Find a token lists what a clicked part reads, and opens one in the ed
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('B12 on a phone: Find a token sits under the strip, and a pick opens the editor sheet', async ({
+test('B12 on a phone: Find a token sits beside the search, and a pick opens the editor sheet', async ({
   page,
 }) => {
   await openBuilder(page, { width: 375, height: 812 });
