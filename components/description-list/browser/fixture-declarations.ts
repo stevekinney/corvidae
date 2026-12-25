@@ -4,4 +4,5 @@
  */
 export const appFixtureDeclarations = {
   'description-list': ['assertion'],
+  'description-list-divided': ['assertion'],
 } as const satisfies Record<string, readonly string[]>;

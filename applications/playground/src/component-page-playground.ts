@@ -9,16 +9,16 @@
  * broken control or invalid snippet.
  */
 import { allowsPlainTextChildren } from './component-page-children-seed.ts';
-import type { ComponentManifest, ObjectShape, PropManifest, ValueShape } from './types.ts';
+import { previewContentFor } from './component-page-preview-content.ts';
+import type { ComponentManifest, PropManifest } from './types.ts';
 
 /**
  * Fields common to every {@link PlaygroundControl}, regardless of kind.
  *
- * `value` is the control's seeded initial state — for props without a manifest
- * default it is a synthesized placeholder (first option / `0` / `''` / `false`),
- * not the component's real default. `hasDefault` records whether the manifest
- * actually declared a default; the snippet uses it to decide what to omit, so a
- * synthesized placeholder is never silently dropped from the copyable code.
+ * `value` is the control's initial state: the value written for the component, else
+ * the manifest default, else the control's empty state (`''` / `0` / `false`, or
+ * the first option of a required choice). `hasDefault` records whether the manifest declared a default; the
+ * snippet uses it to decide what to omit.
  */
 type PlaygroundControlBase = {
   name: string;
@@ -26,7 +26,7 @@ type PlaygroundControlBase = {
   hasDefault: boolean;
   /**
    * True when omitting the prop is invalid: the manifest marks it non-optional and
-   * declares no default. A synthesized `0` or `''` is dropped from the live mount and
+   * declares no default. An empty `0` or `''` is dropped from the live mount and
    * the snippet because a component never asked for it, but a required prop's `0` is
    * the value it needs (`QuotaMeter.used`, `Sparkbar.value`) and its `''` is the value
    * the reader chose by clearing it (`Image.alt`), so only an optional prop may lose
@@ -48,14 +48,9 @@ export type PlaygroundControl = PlaygroundControlBase &
 export type PlaygroundValue = boolean | string | number;
 
 /**
- * A required prop the generator cannot make ADJUSTABLE, but CAN satisfy with a
- * synthesized literal so the preview mounts and the snippet compiles.
- *
- * Seeds exist because the alternative was worse: an array-of-object prop like
- * `Breadcrumbs.items` is not something a text input can edit, so the analyzer
- * used to report it unsynthesizable and the page deleted the whole Playground
- * section. A read-only placeholder renders a real, multi-item instance and
- * copies as valid Svelte.
+ * A prop no control can edit, such as `Breadcrumbs.items`, carrying the value
+ * written for it in `component-page-preview-content.ts` so the preview shows a real
+ * instance and copies as valid Svelte.
  *
  * Not a `PlaygroundControl`: `PlaygroundValue` is `boolean | string | number`
  * and is threaded through the snippet builder, the mount, and the page's
@@ -73,72 +68,7 @@ export type PlaygroundSeed = {
 };
 
 /**
- * Three elements — enough that a list, chart, or carousel renders as a real
- * multi-item instance rather than a degenerate single-row case.
- */
-const SYNTHESIZED_ARRAY_LENGTH = 3;
-
-/** Ordinal words for placeholder text, so items read as content, not as `item0`. */
-const ORDINALS = ['one', 'two', 'three', 'four', 'five'] as const;
-
-function ordinal(index: number): string {
-  return ORDINALS[index] ?? String(index + 1);
-}
-
-/** True when a shape is an {@link ObjectShape} rather than a leaf {@link ValueShape}. */
-function isObjectShape(shape: ValueShape | ObjectShape): shape is ObjectShape {
-  return 'fields' in shape;
-}
-
-/**
- * Invent the minimal value satisfying a shape. `index` varies the placeholders
- * across the elements of an array so the preview shows distinguishable items.
- */
-function synthesizeValue(
-  shape: ValueShape | ObjectShape,
-  index: number,
-  propName: string,
-): unknown {
-  if (isObjectShape(shape)) {
-    if (shape.degenerate) return {};
-    const value: Record<string, unknown> = {};
-    for (const field of shape.fields) {
-      value[field.name] = synthesizeValue(field.shape, index, field.name);
-    }
-    return value;
-  }
-
-  switch (shape.kind) {
-    case 'string':
-      // Identifier-ish fields get a slug, prose fields a readable label — an
-      // `id` of "Item one" would be a strange thing to show a reader.
-      return /^(id|key|value|slug|name)$/i.test(propName)
-        ? ordinal(index)
-        : `${sentenceCase(propName)} ${ordinal(index)}`;
-    case 'number':
-      return (index + 1) * 10;
-    case 'boolean':
-      return false;
-    case 'enum':
-      return shape.options[index % shape.options.length] ?? shape.options[0] ?? '';
-    case 'array':
-      // Two elements for a NESTED array — enough to read as a list without
-      // making the outer literal unwieldy.
-      return [0, 1].map((nested) => synthesizeValue(shape.element, nested, propName));
-    default:
-      // Opaque — never faked. Callers drop these fields entirely.
-      return undefined;
-  }
-}
-
-/** `datetime` -> `Datetime`, `firstName` -> `First name`. */
-function sentenceCase(name: string): string {
-  const spaced = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-/**
- * Serialize a synthesized value as Svelte SOURCE, not JSON: unquoted
+ * Serialize a written value as Svelte SOURCE, not JSON: unquoted
  * identifier-safe keys and single-quoted strings, because `{"label":"Item one"}`
  * is valid but reads as JSON rather than as code a reader would have written.
  */
@@ -162,7 +92,7 @@ function formatValueLiteral(value: unknown): string {
 export type PlaygroundModel = {
   controls: PlaygroundControl[];
   /**
-   * Props satisfied by a synthesized literal rather than a control. See
+   * Props carrying a written literal rather than a control. See
    * {@link PlaygroundSeed}.
    */
   seeds: PlaygroundSeed[];
@@ -170,13 +100,13 @@ export type PlaygroundModel = {
   /**
    * Names of the required props with no default that we cannot supply a
    * baseline for — the props that make a GENERATED preview invalid by
-   * construction (see {@link blocksGeneratedPreview}).
+   * construction.
    *
    * Carried as names rather than a bare flag because the page has to tell the
    * reader WHY the generated snippet is missing. The previous boolean-only
    * shape left the page with nothing honest to say, so it printed "This
    * component has no adjustable props" — false whenever the component had
-   * plenty of adjustable props and merely one unsynthesizable required one.
+   * plenty of adjustable props and merely one required prop with no content.
    */
   unsatisfiedRequired: string[];
   /**
@@ -192,8 +122,6 @@ export type PlaygroundModel = {
    * by the generic prop playground.
    */
   requiresExamplePlayground: boolean;
-  /** Why the generic playground defers to an authored example. */
-  examplePlaygroundReason: 'behavior' | 'structured-children' | undefined;
 };
 
 /**
@@ -205,11 +133,11 @@ export type PlaygroundModel = {
  * a preview in the stage — it would blanket the entire documentation page in the
  * top layer and take the body scroll lock with it. `Popover` cannot be opened at
  * all without a `trigger` snippet to anchor against, which the generator has no
- * way to synthesize as focusable markup. Each of them ships a trigger-based
+ * way to supply as focusable markup. Each of them ships a trigger-based
  * example that demonstrates the real interaction, which is what the stage shows
  * instead of an empty box.
  */
-const BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
+const EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'autocomplete',
   'spectrogram',
   // These closed-by-default overlays need state, anchors, or callbacks that a
@@ -225,7 +153,7 @@ const BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   // Listed defensively. CommandPalette is currently blocked anyway by its
   // required `items` snippet, so no `open` control is generated today — but it
   // is a `showModal()` dialog like the four above, so if that snippet ever
-  // becomes synthesizable the blanket-the-page failure would come back silently.
+  // gets written content the blanket-the-page failure would come back silently.
   'command-palette',
   'disclosure-trigger',
   'duration-field',
@@ -236,10 +164,7 @@ const BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'selection-popover',
   'table-of-contents',
   'tool-call-panel',
-]);
-
-/** Containers whose valid preview needs component-specific child composition. */
-const STRUCTURED_CHILDREN_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
+  // Containers whose valid preview needs component-specific child composition.
   'button-group',
   'checkbox-group',
   'form-field',
@@ -252,363 +177,25 @@ const STRUCTURED_CHILDREN_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'sidebar',
 ]);
 
-function examplePlaygroundReasonFor(kebabName: string): PlaygroundModel['examplePlaygroundReason'] {
-  if (BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS.has(kebabName)) return 'behavior';
-  if (STRUCTURED_CHILDREN_EXAMPLE_PLAYGROUND_COMPONENTS.has(kebabName)) {
-    return 'structured-children';
-  }
-  return undefined;
-}
-
 /**
- * True when a prop would make the generated preview invalid by construction: it
- * is required (not optional, no default) AND is a value the generator cannot
- * synthesize. The ubiquitous required `children` snippet is EXCLUDED — plain
- * children can be synthesized as text, so it does not suppress the playground by
- * itself. Other required snippets are structured render props the generator
- * cannot invent safely.
+ * The value written for a prop in `component-page-preview-content.ts`. `id` is the one required prop
+ * with a derived value: it names the element to the page and nobody reads it.
  */
-function blocksGeneratedPreview(prop: PropManifest): boolean {
-  if (prop.optional || prop.defaultValue !== undefined) return false;
-  return (
-    prop.control.kind === 'unknown' || (prop.control.kind === 'snippet' && prop.name !== 'children')
-  );
-}
-
-/**
- * Coerce a manifest `defaultValue` into a boolean control's initial state.
- * Unknown/missing defaults fall back to `false`.
- */
-function booleanDefault(value: unknown): boolean {
-  return value === true;
-}
-
-/** Coerce a manifest `defaultValue` into a string value. */
-function stringDefault(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-/**
- * Seed required text props with readable values. Empty strings are useful for
- * optional text controls, but a required label/id/title seeded to `''` makes the
- * live playground look broken before the reader changes anything.
- */
-/**
- * Per-component seeds for required text props whose value has to be a REAL
- * instance of something, not a label.
- *
- * `requiredTextSeed` keys only on the prop name and falls back to the name
- * itself, which is fine for a `label` but produced the two most visibly broken
- * previews in the library: `Image` rendered a broken-image glyph because `src`
- * was the literal string "src", and `SourceDiffViewer` rendered a fake one-line
- * diff because `patch` was the literal string "patch".
- */
-const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'markdown-field': { label: 'Notes' },
-  'audio-player': { src: '/media/briefing.mp3' },
-  'video-player': { src: '/media/intro.mp4', poster: '/media/intro.jpg' },
-  'video-thumbnail': { src: '/media/intro.mp4' },
-  'bar-chart': {
-    // The category key must name a property that actually exists on each datum.
-    categoryKey: 'month',
-  },
-  // A closing section titled "Title" reads as a broken page, not an ask.
-  'call-to-action': {
-    title: 'Ready to ship on Friday?',
-    description: 'Start a project in a minute. Every release ships behind a switch.',
-  },
-  // A pill reading "badge message" reads as a placeholder, not an announcement.
-  'badge-group': {
-    badge: 'New',
-    message: 'We just shipped audit logs',
-  },
-  'pricing-comparison': { caption: 'Feature comparison of the Starter and Team plans' },
-  // A prompt reading "reason" and "planName", with nothing to press, offers no upgrade.
-  'upgrade-prompt': {
-    title: 'Exports are a Pro feature',
-    reason: 'Download every record as a spreadsheet.',
-    planName: 'Pro',
-    price: '$29 / month',
-    href: '#pricing',
-  },
-  // A hero titled "Hero" with no description reads as a broken page, not a headline.
-  hero: {
-    title: 'Deploys you can take back',
-    description: 'Every release ships behind a switch, so a bad one is one click from gone.',
-  },
-  // A testimonial quoting the word "quote" reads as a broken page, not a customer.
-  testimonial: {
-    quote: 'We moved forty services onto it in a quarter and never once paged the platform team.',
-  },
-  // A post card titled "ArticleCard" reads as a broken blog, not a post.
-  'article-card': {
-    title: 'Shipping a design system in a week',
-    excerpt: 'What we cut, what we kept, and the three decisions that made the rest easy.',
-  },
-  // An article titled "ArticleHeader" reads as a broken page, not an article.
-  'article-header': {
-    title: 'Shipping a design system in a week',
-    description: 'What we cut, what we kept, and the three decisions that made the rest easy.',
-  },
-  image: {
-    // An inline SVG data URI rather than a remote placeholder service: the docs
-    // site ships no image assets, and the examples already use this pattern
-    // (see `examples/carousel/basic.example.svelte`) precisely to avoid a
-    // third-party network dependency that breaks offline dev and snapshots.
-    src:
-      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='338'%3E" +
-      "%3Crect width='600' height='338' fill='%23b8c4d4'/%3E%3C/svg%3E",
-    alt: 'A muted grey placeholder rectangle',
-  },
-  'source-diff-viewer': {
-    // Deliberately a Markdown diff, not a code diff: no braces, quotes,
-    // ampersands, or angle brackets, so it survives every attribute-escaping
-    // path unchanged.
-    patch: [
-      'diff --git a/README.md b/README.md',
-      '--- a/README.md',
-      '+++ b/README.md',
-      '@@ -1,3 +1,3 @@',
-      ' # Cinder',
-      '-A component library.',
-      '+A Svelte component library for building fast UIs.',
-      ' Read the docs to get started.',
-    ].join('\n'),
-  },
-};
-
-/** A flat inline SVG, so a seeded image needs no asset or network. */
-function solidImage(hex: string): string {
-  return (
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='200'%3E" +
-    `%3Crect width='320' height='200' fill='%23${hex}'/%3E%3C/svg%3E`
-  );
-}
-
-/** An invented wordmark as an inline SVG, so a seeded logo needs no asset or network. */
-function wordmark(name: string): string {
-  const width = name.length * 17 + 12;
-  const markup = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='40' viewBox='0 0 ${width} 40'><text x='${width / 2}' y='28' text-anchor='middle' font-family='Georgia,serif' font-size='24' font-weight='700' fill='#7b8494'>${name}</text></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(markup)}`;
-}
-
-/**
- * Per-component seeds for STRUCTURAL props whose generic placeholder is
- * technically valid but reads as nonsense. `ShortcutHint.keys` is the clear
- * case: the generic array-of-string synthesis yields
- * `['Keys one', 'Keys two', 'Keys three']`, and rendering those as keycaps is
- * exactly the sort of thing a reader would screenshot as a bug.
- */
-const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  'bar-chart': {
-    data: [
-      { month: 'January', revenue: 42 },
-      { month: 'February', revenue: 58 },
-      { month: 'March', revenue: 73 },
-    ],
-    series: [{ id: 'revenue', label: 'Revenue', valueKey: 'revenue' }],
-  },
-  'data-table': {
-    columns: [
-      { key: 'name', label: 'Name', rowHeader: true },
-      { key: 'role', label: 'Role' },
-    ],
-    rows: [
-      { id: 'ada', name: 'Ada Lovelace', role: 'Engineer' },
-      { id: 'grace', name: 'Grace Hopper', role: 'Admiral' },
-    ],
-  },
-  // The synthesized `src` was the word "Src one", which the browser requested and 404ed.
-  'image-compare': {
-    before: { src: solidImage('b8c4d4'), alt: 'A blue-grey placeholder', label: 'Before' },
-    after: { src: solidImage('4537c9'), alt: 'A violet placeholder', label: 'After' },
-  },
-  'keyboard-shortcuts': {
-    groups: [
-      {
-        label: 'General',
-        shortcuts: [{ action: 'Open command palette', keys: ['Meta', 'K'] }],
-      },
-    ],
-  },
-  'shortcut-hint': { keys: ['Meta', 'Shift', 'P'] },
-  faq: {
-    items: [
-      {
-        id: 'trial',
-        question: 'Is there a free trial?',
-        answer: 'Yes. Every plan starts with a 14-day trial and needs no card.',
-      },
-      {
-        id: 'cancel',
-        question: 'Can I cancel at any time?',
-        answer:
-          'Yes. Cancel from your account settings and you keep access to the end of the period.',
-      },
-    ],
-  },
-  'feature-list': {
-    items: [
-      {
-        id: 'deploy',
-        title: 'Push to deploy',
-        description: 'Every merge to main ships behind a switch you can flip back.',
-      },
-      {
-        id: 'preview',
-        title: 'Preview every branch',
-        description: 'Each pull request gets its own URL with its own data.',
-      },
-    ],
-  },
-  // An icon is a component, which a seed cannot carry, so the methods draw without their tiles.
-  'contact-methods': {
-    items: [
-      {
-        id: 'email',
-        title: 'Email',
-        description: 'We answer within a day.',
-        value: 'hello@example.com',
-        href: 'mailto:hello@example.com',
-      },
-      { id: 'office', title: 'Office', value: '100 Market Street, Springfield' },
-    ],
-  },
-  // The generic placeholders draw no method, passkey or session at all.
-  'sign-in-form': {
-    methods: [
-      {
-        kind: 'email',
-        startAction: '#email',
-        verifyAction: '#verify',
-        restartAction: '#restart',
-      },
-      { kind: 'passkey', optionsAction: '#options', verifyAction: '#passkey' },
-      { kind: 'oauth', name: 'github', label: 'GitHub', href: '#github' },
-      { kind: 'recovery', action: '#recovery' },
-    ],
-    attempt: { purpose: 'sign-in', step: 'start' },
-  },
-  'passkey-list': {
-    passkeys: [
-      {
-        id: 'laptop',
-        name: 'Work laptop',
-        synced: true,
-        authenticatorId: 'authenticator',
-        createdAt: '2026-01-05T17:00:00Z',
-        lastUsedAt: '2026-03-02T17:00:00Z',
-      },
-    ],
-    waysIn: [
-      { kind: 'passkey', id: 'laptop', label: 'Work laptop' },
-      { kind: 'email', id: 'address', label: 'ada@example.com' },
-    ],
-    removeAction: '#remove',
-  },
-  'session-list': {
-    sessions: [
-      {
-        id: 'here',
-        method: 'passkey',
-        label: 'Firefox on Linux',
-        place: 'Denver',
-        lastActiveAt: '2026-03-02T17:00:00Z',
-        current: true,
-      },
-      {
-        id: 'phone',
-        method: 'oauth',
-        provider: 'https://github.com',
-        providerLabel: 'GitHub',
-        label: 'Safari on iPhone',
-        lastActiveAt: '2026-02-27T09:30:00Z',
-        current: false,
-      },
-    ],
-    endAction: '#end',
-  },
-  'pricing-comparison': {
-    tiers: [
-      { id: 'starter', name: 'Starter', price: '$0', period: '/month' },
-      { id: 'team', name: 'Team', price: '$29', period: '/month', featured: true },
-    ],
-    groups: [
-      {
-        id: 'core',
-        label: 'Core',
-        features: [
-          { id: 'projects', label: 'Projects', values: { starter: '3', team: 'Unlimited' } },
-          { id: 'domains', label: 'Custom domains', values: { starter: false, team: true } },
-        ],
-      },
-    ],
-  },
-  testimonial: { author: { name: 'Priya Raman', role: 'Head of Platform, Northwind' } },
-  // Logos synthesized from the generic array shape point at the word "Src one".
-  'logo-cloud': {
-    logos: ['Quillmark', 'Harborline', 'Fernwood', 'Brightloop', 'Tallyhouse'].map((name) => ({
-      id: name.toLowerCase(),
-      src: wordmark(name),
-      alt: name,
-    })),
-  },
-};
-
-function requiredTextSeed(prop: PropManifest, manifest: ComponentManifest): string {
-  switch (prop.name) {
-    case 'id':
-      return `${manifest.kebabName}-example`;
-    case 'ariaLabel':
-    case 'label':
-    case 'legend':
-    case 'title':
-      return manifest.name;
-    case 'name':
-      return manifest.kebabName;
-    case 'placeholder':
-      return `Enter ${manifest.name.toLowerCase()}`;
-    default:
-      return prop.name;
-  }
-}
-
-function textDefault(prop: PropManifest, manifest: ComponentManifest): string {
-  const value = stringDefault(prop.defaultValue);
-  if (value !== '') return value;
-  return (
-    COMPONENT_TEXT_SEEDS[manifest.kebabName]?.[prop.name] ??
-    (prop.optional ? '' : requiredTextSeed(prop, manifest))
-  );
-}
-
-/** Coerce a manifest `defaultValue` into a number control's initial value. */
-function numberDefault(value: unknown): number {
-  return typeof value === 'number' ? value : 0;
-}
-
-/**
- * Seed text for a synthesized `children` control. Uses the component's display
- * name so the live preview renders a labelled instance out of the box (a Badge
- * reading "Badge", a Button reading "Button") rather than an empty shell. The
- * reader edits it freely from there.
- */
-function childrenSeed(manifest: ComponentManifest): string {
-  return manifest.name;
+function writtenValue(prop: PropManifest, manifest: ComponentManifest): unknown {
+  const props = previewContentFor(manifest.kebabName)?.props;
+  if (props !== undefined && Object.hasOwn(props, prop.name)) return props[prop.name];
+  return prop.name === 'id' && !prop.optional ? `${manifest.kebabName}-example` : undefined;
 }
 
 /**
  * Build a {@link PlaygroundModel} from a component manifest.
  *
  * Supported control shapes: `boolean -> switch`, `select -> segmented/select`,
- * `text -> input`, `number -> number input` — all become controls, synthesizing
- * an initial value (`false` / first option / `''` / `0`) when no default is
- * given, so a required supported prop is still adjustable. Only `snippet` and
- * `unknown` props are skipped. Among those, a required unknown prop or required
- * non-`children` snippet with no default also flags `hasUnsatisfiedRequired`
- * (see {@link blocksGeneratedPreview}) so the caller can suppress the generated
- * preview/snippet entirely. The ubiquitous required `children` snippet is the
- * exception because plain children can be synthesized as text.
+ * `text -> input`, `number -> number input`. Other props are skipped unless a value
+ * was written for them. A required prop with neither a default nor a written value
+ * is listed in `unsatisfiedRequired`, so the page shows an example instead of a
+ * preview built on a made-up value. The required `children` snippet is the
+ * exception, because an empty text control satisfies it.
  */
 export function buildPlaygroundModel(manifest: ComponentManifest): PlaygroundModel {
   const controls: PlaygroundControl[] = [];
@@ -617,86 +204,58 @@ export function buildPlaygroundModel(manifest: ComponentManifest): PlaygroundMod
   const unsatisfiedRequired: string[] = [];
 
   for (const prop of manifest.props) {
+    // A choice whose documented default is prose, such as `Link.underline`'s "always, or hover for
+    // more", names none of its options, so the control starts unset and the component decides.
+    const defaultValue =
+      prop.control.kind === 'select' &&
+      !prop.control.options.some((option) => option === prop.defaultValue)
+        ? undefined
+        : prop.defaultValue;
+    const required = !prop.optional && prop.defaultValue === undefined;
     // Spread description only when present — the control type uses an optional
     // `description?: string` under `exactOptionalPropertyTypes`.
     const base = {
       name: prop.name,
-      hasDefault: prop.defaultValue !== undefined,
-      required: !prop.optional && prop.defaultValue === undefined,
+      hasDefault: defaultValue !== undefined,
+      required,
       ...(prop.description !== undefined ? { description: prop.description } : {}),
     };
+    // A prop with a manifest default starts there; the page puts any written value over it, so the
+    // snippet can tell the two apart and prints the one that differs.
+    const written = writtenValue(prop, manifest);
+    const initial = defaultValue ?? written;
     switch (prop.control.kind) {
       case 'boolean':
-        controls.push({ ...base, kind: 'boolean', value: booleanDefault(prop.defaultValue) });
+        controls.push({ ...base, kind: 'boolean', value: initial === true });
         break;
       case 'select':
         controls.push({
           ...base,
           kind: 'select',
           options: prop.control.options,
-          value: stringDefault(prop.defaultValue) || (prop.control.options[0] ?? ''),
+          // An optional choice nobody made stays unset, so the component decides. Taking the first
+          // option gave ParameterField a "pending" badge and drew Image at icon size.
+          value:
+            typeof initial === 'string' ? initial : required ? (prop.control.options[0] ?? '') : '',
         });
         break;
       case 'text':
-        controls.push({ ...base, kind: 'text', value: textDefault(prop, manifest) });
+        controls.push({ ...base, kind: 'text', value: typeof initial === 'string' ? initial : '' });
+        if (required && typeof written !== 'string') unsatisfiedRequired.push(prop.name);
         break;
       case 'number':
-        controls.push({ ...base, kind: 'number', value: numberDefault(prop.defaultValue) });
+        controls.push({
+          ...base,
+          kind: 'number',
+          value: typeof initial === 'number' ? initial : 0,
+        });
+        if (required && typeof written !== 'number') unsatisfiedRequired.push(prop.name);
         break;
-      case 'array':
-      case 'object': {
-        // ONLY a required prop with no default is seeded, matching exactly the
-        // condition that would otherwise block the preview (see
-        // `blocksGeneratedPreview`) — which is the entire reason seeds exist.
-        //
-        // Seeding an optional or defaulted structural prop actively breaks the
-        // component: `buildSnippet` always emits seeds and `toMountProps` always
-        // passes them, so `ChoiceGrid.values` (optional, defaults to `[]`) had
-        // its own default overwritten with invented data, and
-        // `PhoneInput.countries` (optional) had its full 245-country list
-        // replaced by three. Same reasoning as the synthesized `''`/`0` values
-        // that `shouldEmit` and `toMountProps` already drop: never supply a
-        // value the component did not ask for.
-        if (prop.optional || prop.defaultValue !== undefined) {
-          skipped.push(prop.name);
-          break;
-        }
-        const scoped = COMPONENT_VALUE_SEEDS[manifest.kebabName]?.[prop.name];
-        const value =
-          scoped !== undefined
-            ? scoped
-            : prop.control.kind === 'array'
-              ? Array.from({ length: SYNTHESIZED_ARRAY_LENGTH }, (_unused, index) =>
-                  synthesizeValue(
-                    prop.control.kind === 'array'
-                      ? prop.control.element
-                      : {
-                          fields: [],
-                          degenerate: true,
-                        },
-                    index,
-                    prop.name,
-                  ),
-                )
-              : synthesizeValue(prop.control.shape, 0, prop.name);
-        seeds.push({ ...base, value, source: formatValueLiteral(value) });
-        break;
-      }
       default:
-        // snippet / unknown — not adjustable as an attribute. The one exception
-        // is the ubiquitous `children` snippet: many components (Badge, Button,
-        // Chip, …) render plain text children, and without a control the live
-        // preview shows an empty shell. Synthesize an editable TEXT control for
-        // it, seeded with the component's display name so the preview reads as a
-        // labelled instance out of the box. Marked `isChildren` so the snippet
-        // renders it as element content (`<X>text</X>`) and the mount converts it
-        // to a children snippet, rather than emitting it as an attribute.
-        //
-        // Compound components are EXCLUDED: their `children` must be structured
-        // sub-components (`<Accordion.Item>`), so seeding plain text would render
-        // a semantically broken preview (loose text in an empty `.cinder-accordion`
-        // shell). They skip the control and fall back to the featured-example
-        // mount instead — see {@link ComponentManifest.isCompound}.
+        // The `children` snippet is the one snippet with a control: a component that reads as plain
+        // text (Badge, Button, …) takes it as element content. It starts with the text written for
+        // the component, and with nothing when none was. Components whose children need structure
+        // are excluded by `allowsPlainTextChildren`.
         if (
           prop.name === 'children' &&
           prop.control.kind === 'snippet' &&
@@ -706,20 +265,23 @@ export function buildPlaygroundModel(manifest: ComponentManifest): PlaygroundMod
             ...base,
             kind: 'text',
             isChildren: true,
-            value: childrenSeed(manifest),
+            value: previewContentFor(manifest.kebabName)?.children ?? '',
           });
           break;
         }
-        // Other snippet / unknown props remain non-adjustable. A required
-        // non-snippet value the generator can't synthesize means we can't build
-        // a valid preview at all.
+        // An array, an object, or anything else no control can edit. A written value is supplied
+        // to the mount and printed in the snippet; without one the prop keeps the component's own
+        // default, and a required prop makes the preview impossible.
+        if (typeof written === 'object' && written !== null) {
+          seeds.push({ ...base, value: written, source: formatValueLiteral(written) });
+          break;
+        }
+        if (written !== undefined) break;
         skipped.push(prop.name);
-        if (blocksGeneratedPreview(prop)) unsatisfiedRequired.push(prop.name);
+        if (required && prop.name !== 'children') unsatisfiedRequired.push(prop.name);
         break;
     }
   }
-
-  const examplePlaygroundReason = examplePlaygroundReasonFor(manifest.kebabName);
 
   return {
     controls,
@@ -727,8 +289,7 @@ export function buildPlaygroundModel(manifest: ComponentManifest): PlaygroundMod
     skipped,
     unsatisfiedRequired,
     hasUnsatisfiedRequired: unsatisfiedRequired.length > 0,
-    requiresExamplePlayground: examplePlaygroundReason !== undefined,
-    examplePlaygroundReason,
+    requiresExamplePlayground: EXAMPLE_PLAYGROUND_COMPONENTS.has(manifest.kebabName),
   };
 }
 
@@ -765,14 +326,14 @@ function attributeFor(name: string, value: PlaygroundValue): string {
  * default to `''` differs from it, so `name=""` IS emitted (otherwise a paste
  * would silently revert to the default, contradicting the live UI).
  *
- * When the prop has NO manifest default, it carries a synthesized seed (first
- * option / `0` / `''` / `false`). A seeded `''` is noise — `name=""` adds
+ * When the prop has NO manifest default, it starts written or empty (`0` / `''` /
+ * `false`). An empty `''` is noise — `name=""` adds
  * nothing over omission — so empty strings are dropped; any other value stays
  * visible, since we cannot prove the component's own default matches the seed.
  */
 function shouldEmit(control: PlaygroundControl, current: PlaygroundValue): boolean {
   if (control.hasDefault) return current !== control.value;
-  // A synthesized `0` is noise for the same reason a synthesized `''` is: the
+  // An untouched `0` is noise for the same reason an untouched `''` is: the
   // component never declared it. It is also actively wrong for `Image`, where
   // `width={0} height={0}` collapses the element to nothing however good the
   // `src` is. That only holds for a prop the component can do without. A REQUIRED
@@ -830,8 +391,9 @@ export function buildSnippet(
   importPath?: string,
   baselineProps: Readonly<Record<string, unknown>> = {},
   baselineChildren?: string,
+  baselineImports: readonly string[] = [],
 ): string {
-  // The synthesized `children` control renders as element CONTENT, not an
+  // The `children` text control renders as element CONTENT, not an
   // attribute, so it is partitioned out of the attribute list.
   const childrenControl = controls.find((c) => c.kind === 'text' && c.isChildren);
   const childrenText =
@@ -839,8 +401,8 @@ export function buildSnippet(
       ? String(values[childrenControl.name] ?? childrenControl.value)
       : '';
 
-  // Seeds are ALWAYS emitted — a synthesized value for a required prop can never
-  // be omitted without the snippet failing to compile. Short ones inline as an
+  // Seeds are ALWAYS emitted — they are what the preview shows, and a required
+  // one cannot be omitted without the snippet failing to compile. Short ones inline as an
   // expression attribute; long ones become `const` bindings in a preamble and
   // are referenced by the `{name}` shorthand.
   const inlineSeeds = seeds.filter((seed) => seed.source.length <= INLINE_SEED_MAX_CHARS);
@@ -895,12 +457,20 @@ export function buildSnippet(
         ? `<${exportName}${attributePart}/>`
         : `<${exportName}${attributePart} />`;
 
-  if (preambleSeeds.length === 0) return element;
+  // Text the reader typed replaces the recipe's children, and with them the need for their imports.
+  const childImports = childrenText === '' ? baselineImports : [];
+  if (preambleSeeds.length === 0 && childImports.length === 0) return element;
 
-  const importLine =
-    importPath === undefined ? '' : `  import { ${exportName} } from '${importPath}';\n\n`;
-  const declarations = preambleSeeds
-    .map((seed) => `  const ${seed.name} = ${seed.source};`)
-    .join('\n');
-  return `<script lang="ts">\n${importLine}${declarations}\n</script>\n\n${element}`;
+  const imports = [
+    ...childImports,
+    ...(importPath === undefined ? [] : [`import { ${exportName} } from '${importPath}';`]),
+    ...(preambleSeeds.length === 0 ? [] : ["import type { ComponentProps } from 'svelte';"]),
+  ].map((statement) => `  ${statement}`);
+  // The annotation keeps literals such as `tone: 'info'`, which a bare `const` widens to string.
+  const declarations = preambleSeeds.map(
+    (seed) =>
+      `  const ${seed.name}: ComponentProps<typeof ${exportName}>['${seed.name}'] = ${seed.source};`,
+  );
+  const script = [imports, declarations].filter((lines) => lines.length > 0);
+  return `<script lang="ts">\n${script.map((lines) => lines.join('\n')).join('\n\n')}\n</script>\n\n${element}`;
 }

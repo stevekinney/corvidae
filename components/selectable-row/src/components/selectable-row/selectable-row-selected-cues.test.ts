@@ -13,6 +13,13 @@ describe('SelectableRow selected and title cues', () => {
     );
   });
 
+  test('the bar runs the full height of the row', () => {
+    const bar =
+      /\.cinder-selectable-row\[data-cinder-selected\]::before \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(bar).toContain('inset-block: 0;');
+    expect(bar).not.toContain('border-radius');
+  });
+
   test('the title is semibold at base so it leads the description in every layout', () => {
     expect(css).toMatch(
       /\.cinder-selectable-row__title \{ font-size: var\(--cinder-text-sm\); font-weight: var\(--cinder-font-semibold\); \}/,

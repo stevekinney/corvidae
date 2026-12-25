@@ -25,7 +25,7 @@ function measure(rows: Locator, parts: Record<Part, string>): Promise<Row[]> {
   }, parts);
 }
 
-for (const host_ of ['width-350', 'width-720', 'undivided-350'] as const) {
+for (const host_ of ['width-350', 'width-720', 'undivided-350', 'open-358'] as const) {
   test(`in ${host_} the placeholder lines up with the loaded row`, async ({ page }) => {
     await resizeAndSettle(page, { width: 900, height: 900 });
     await page.goto(fixtureRoute('skeleton-time-led'), { waitUntil: 'load' });
@@ -56,6 +56,25 @@ for (const host_ of ['width-350', 'width-720', 'undivided-350'] as const) {
     }
   });
 }
+
+// COR-3595: with no chevron column, the bar and the value both stop 16px short of the edge.
+test('a placeholder for rows that open nowhere ends 16px from the group’s edge', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 900, height: 900 });
+  await page.goto(fixtureRoute('skeleton-time-led'), { waitUntil: 'load' });
+  const insets = await page.getByTestId('open-358').evaluate((host) =>
+    ['.cinder-skeleton-trailing-bar', '.cinder-grouped-list-item__trailing:not(:has(*))'].map(
+      (selector) => {
+        const part = host.querySelector(selector);
+        const group = part?.closest('.cinder-skeleton-grouped, .cinder-grouped-list__group');
+        if (!part || !group) throw new Error(`Nothing to measure at ${selector}`);
+        return Math.round(group.getBoundingClientRect().right - part.getBoundingClientRect().right);
+      },
+    ),
+  );
+  expect(insets).toEqual([16, 16]);
+});
 
 test('the still-loading line replaces the first time-led row’s bars', async ({ page }) => {
   await page.goto(fixtureRoute('skeleton-time-led'), { waitUntil: 'load' });

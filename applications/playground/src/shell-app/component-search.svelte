@@ -173,6 +173,14 @@
     padding: var(--cinder-space-2) 0.875rem;
   }
 
+  /* The shortcut leaves before a word does: "Ctrl K" is wider than "⌘K", and beside it the label
+     took a second line in a narrow window. */
+  @container (width < 13rem) {
+    .dx-nav__search :global(.cinder-button__shortcut) {
+      display: none;
+    }
+  }
+
   /* At large text sizes retain the action and its full accessible name. */
   @container (width < 10.5rem) {
     .search-context,
@@ -200,5 +208,6 @@
   .search-label {
     flex: 1;
     text-align: start;
+    white-space: nowrap;
   }
 </style>

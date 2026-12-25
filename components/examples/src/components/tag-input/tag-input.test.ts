@@ -83,7 +83,25 @@ describe('TagInput rendering', () => {
     ).text();
     const control = /\.cinder-tag-input__control\s*\{([^}]*)\}/.exec(css);
     expect(control?.[1]).toContain('min-block-size: var(--cinder-control-height-md)');
-    expect(control?.[1]).toContain('padding: var(--cinder-space-1) var(--cinder-space-2)');
+    expect(control?.[1]).toContain(
+      'padding: calc(var(--cinder-space-1) - var(--cinder-border-width)) var(--cinder-space-2)',
+    );
+  });
+
+  test('one chip fits the empty field height, so adding the first tag does not grow the field', async () => {
+    const css = await Bun.file(
+      new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
+    ).text();
+    const chip = /\n  \.cinder-tag-input__chip \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(chip).toContain('min-block-size: 1.5rem');
+    expect(chip).not.toContain('padding-block');
+  });
+
+  test('the remove mark is an icon, not a multiplication sign', () => {
+    const { container } = render(TagInput, { props: { value: ['Svelte'] } });
+    const remove = container.querySelector('.cinder-tag-input__remove');
+    expect(remove?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(remove?.textContent?.trim()).toBe('');
   });
 
   test('renders committed tags as a list with the input after it in DOM order', () => {

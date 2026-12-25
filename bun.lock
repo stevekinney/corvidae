@@ -4292,7 +4292,6 @@
     "components/shortcut-field": {
       "name": "@lostgradient/shortcut-field",
       "dependencies": {
-        "@lostgradient/button": "workspace:*",
         "@lostgradient/form-field": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/kbd": "workspace:*",

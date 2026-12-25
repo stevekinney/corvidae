@@ -1611,6 +1611,11 @@ test.describe('/reviews: a Bureau that fails', () => {
       await holdBureauFeed(page);
       const release = Promise.withResolvers<void>();
       const counts = { waiting: 0, resolved: 0 };
+      const broken = { error: 'The Bureau broke.' };
+      // Set once the exact count is proven. The page polls every five seconds for as long as the
+      // checks take, and this reply shows the same failure without Chromium logging an error for
+      // each poll.
+      let countProven = false;
       pageErrors.expect({
         pattern: loggedFailedResponse(500, /\/jsonrpc/),
         reason: 'the two pending reads and the independent resolved read receive a 500',
@@ -1622,12 +1627,13 @@ test.describe('/reviews: a Bureau that fails', () => {
           params?: { status?: string };
         };
         if (call.method !== 'bureau.reviews.list') return route.fallback();
+        if (countProven) return route.fulfill({ status: 200, json: broken });
         if (call.params?.status === 'resolved') counts.resolved += 1;
         else if (call.params?.status === undefined || call.params.status === 'pending') {
           counts.waiting += 1;
         } else return route.fallback();
         if (delivery === 'held') await release.promise;
-        await route.fulfill({ status: 500, json: { error: 'The Bureau broke.' } });
+        await route.fulfill({ status: 500, json: broken });
       });
 
       try {
@@ -1640,20 +1646,24 @@ test.describe('/reviews: a Bureau that fails', () => {
         release.resolve();
       }
       await expect(page.locator('[data-view="reviews"]')).toHaveAttribute('data-state', 'ready');
-      await expect(
-        page.getByRole('alert').filter({ hasText: 'Couldn’t load reviews' }),
-      ).toBeVisible();
+      const expectFailure = (shown: Page) =>
+        expect(shown.getByRole('alert').filter({ hasText: 'Couldn’t load reviews' })).toBeVisible();
+      await expectFailure(page);
       await expect(page.getByText('Nothing waiting on you')).toHaveCount(0);
       await expect.poll(() => counts.resolved).toBeGreaterThanOrEqual(1);
       expect(counts).toEqual({ waiting: 2, resolved: 1 });
       // The fake clock stops animation frames; resume only after the exact read assertion so the
-      // accessibility and capture helpers can observe a painted frame without driving a poll.
+      // accessibility and capture helpers can observe a painted frame.
+      countProven = true;
       await page.clock.resume();
       await checkA11y(`the inbox with the Bureau failing (${delivery})`);
+      // A poll in flight takes the alert down until it settles, so the capture waits for it.
+      await expectFailure(page);
       await captureForDesignReview(page, {
         route: '/reviews',
         state: `waiting list failed, ${delivery} response`,
         source: '31-reviews.spec.ts',
+        ready: expectFailure,
       });
     });
   }
