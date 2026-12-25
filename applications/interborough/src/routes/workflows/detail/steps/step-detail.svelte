@@ -275,12 +275,14 @@
       <Collapsible lazy animated={false} variant="flat" trigger={RUN_STEPS_COPY.rawPayloads}>
         <div class="ib-step-detail__raw-payloads">
           {#if twoRawPayloads}
-            {@render viewSwitch(
-              'raw',
-              RUN_STEPS_COPY.rawPayloadsAs,
-              rawView,
-              (next) => (rawView = next),
-            )}
+            <div class="ib-step-detail__raw-switch">
+              {@render viewSwitch(
+                'raw',
+                RUN_STEPS_COPY.rawPayloadsAs,
+                rawView,
+                (next) => (rawView = next),
+              )}
+            </div>
           {/if}
           {#if rawOutcome}
             <PayloadInspector
@@ -409,6 +411,11 @@
     flex-direction: column;
     gap: var(--cinder-space-4);
     min-width: 0;
+  }
+
+  /* At the end of its line, where the step's own switch and a lone payload's are. */
+  .ib-step-detail__raw-switch {
+    align-self: flex-end;
   }
 
   .ib-step-detail__heading {

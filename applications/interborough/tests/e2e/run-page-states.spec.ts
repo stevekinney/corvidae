@@ -592,6 +592,28 @@ function triedAgain(
   return [...entries.slice(0, at), ...again.flat()];
 }
 
+/** The last step is whole in its list, and no part of a row's words is cut off at the list's top. */
+async function expectWholeRows(page: Page, steps: Locator): Promise<void> {
+  const list = steps.locator('.cinder-list-detail__rows');
+  await expect(async () => {
+    const boxes = await readBoxes(page, { list, last: steps.locator('[data-step-row]').last() });
+    expect(boxes.last.y).toBeGreaterThanOrEqual(boxes.list.y);
+    expect(boxes.last.y + boxes.last.height).toBeLessThanOrEqual(
+      boxes.list.y + boxes.list.height + 1,
+    );
+    const cut = await list.evaluate((element) => {
+      const { top } = element.getBoundingClientRect();
+      return [...element.querySelectorAll('.ib-step-row__name, .ib-step-row__time')].filter(
+        (words) => {
+          const box = words.getBoundingClientRect();
+          return box.top < top && box.bottom > top;
+        },
+      ).length;
+    });
+    expect(cut).toBe(0);
+  }).toPass();
+}
+
 async function tapDisclosureEdge(page: Page, disclosure: Locator): Promise<void> {
   // In the middle of the screen, so the edge below the button's words is on screen too.
   await disclosure.evaluate((button) => {
@@ -803,6 +825,9 @@ for (const width of RETRIED_STEPS_WIDTHS) {
     const steps = how.getByTestId('run-steps');
     const rows = steps.locator('[data-step-row]');
     await expect(rows).toHaveCount(12);
+    await expect(
+      steps.getByRole('heading', { level: 3, name: '2 steps ran in 12 tries' }),
+    ).toBeVisible();
     const wait = steps.getByText('Waited 1m before trying again').first();
     await expect(wait).toHaveCount(1);
     await expect(steps.getByRole('button').filter({ hasText: 'before trying again' })).toHaveCount(
@@ -811,22 +836,12 @@ for (const width of RETRIED_STEPS_WIDTHS) {
     if (width >= 768) {
       // The last failure is open and in view, and no part of a row's words is cut off at the top.
       await expect(steps.locator('article[data-step]')).toBeVisible();
-      const list = steps.locator('.cinder-list-detail__rows');
-      const boxes = await readBoxes(page, { list, last: rows.last() });
-      expect(boxes.last.y).toBeGreaterThanOrEqual(boxes.list.y);
-      expect(boxes.last.y + boxes.last.height).toBeLessThanOrEqual(
-        boxes.list.y + boxes.list.height + 1,
-      );
-      const cut = await list.evaluate((element) => {
-        const { top } = element.getBoundingClientRect();
-        return [...element.querySelectorAll('.ib-step-row__name, .ib-step-row__time')].filter(
-          (words) => {
-            const box = words.getBoundingClientRect();
-            return box.top < top && box.bottom > top;
-          },
-        ).length;
-      });
-      expect(cut).toBe(0);
+      await expectWholeRows(page, steps);
+      // A window that grows moves nothing out of place while nobody has touched the list.
+      await resizeAndSettle(page, { width: 1920, height: 1080 });
+      await expectWholeRows(page, steps);
+      await resizeAndSettle(page, { width, height: 900 });
+      await expectWholeRows(page, steps);
     }
     await captureForDesignReview(page, {
       route: '/runs/:run',

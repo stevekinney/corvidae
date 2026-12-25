@@ -5,10 +5,14 @@ export const RUN_STEPS_COPY = {
   listLabel: 'Steps',
   detailLabel: 'Step',
   filterLabel: 'Show steps',
-  /** The list's heading: how many steps the run took, or has taken while it is still going. */
-  heading: (shown: number, total: number, going: boolean): string => {
-    if (shown !== total) return `${String(shown)} of ${String(total)} steps`;
-    return `${String(total)} ${total === 1 ? 'step' : 'steps'} ${going ? 'so far' : 'ran'}`;
+  /**
+   * The list's heading: how many steps the run took, or has taken while it is still going. The rows
+   * under it are tries, so where a step was tried again it says how many of those there are too.
+   */
+  heading: (shown: number, total: number, going: boolean, tries = shown): string => {
+    const inTries = tries > shown ? ` in ${String(tries)} tries` : '';
+    if (shown !== total) return `${String(shown)} of ${String(total)} steps${inTries}`;
+    return `${String(total)} ${total === 1 ? 'step' : 'steps'} ${going ? 'so far' : 'ran'}${inTries}`;
   },
   /** Which step the open one is, by the number the run's header and its retry use for it. */
   number: (at: number): string => `Step ${String(at)}`,

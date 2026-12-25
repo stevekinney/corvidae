@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   countSteps,
+  countTries,
   documentBranchTitle,
   documentStepTitles,
   pausesAfterTries,
@@ -276,6 +277,19 @@ describe('tryNumbers', () => {
         entry({ stepIndex: 2, operationType: 'child-workflow', operationLabel: 'publish' }),
       ]),
     ).toEqual([undefined, undefined, undefined, undefined]);
+  });
+});
+
+describe('countTries', () => {
+  test('counts a step once for each try, and once for what a restart issued again', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'failed' }),
+      entry({ step: 2, stepIndex: 1, documentStep: 0, status: 'running' }),
+      entry({ step: 3, stepIndex: 1, documentStep: 0 }),
+      entry({ step: 4, stepIndex: 2, documentStep: 1 }),
+    ];
+    const numbers = stepNumbers(entries, { steps: STEPS, reachedAt: null }, true);
+    expect(countTries(entries, numbers, tryNumbers(entries, numbers, true))).toBe(3);
   });
 });
 

@@ -81,6 +81,7 @@
   import RemoteTaskStep from './remote-task-step.svelte';
   import {
     countSteps,
+    countTries,
     documentStepTitles,
     pausesAfterTries,
     stepNumbers,
@@ -233,6 +234,8 @@
   const failedCount = $derived(filterTimelineEntries(rows, 'failed', openRows).length);
   const shownCount = $derived(countSteps(filteredEntries, numbers));
 
+  const shownTries = $derived(countTries(filteredEntries, numbers, tries));
+
   let pageIndex = $state(0);
 
   function changeQuickFilter(next: TimelineQuickFilter): void {
@@ -243,6 +246,20 @@
   const pageCount = $derived(timelinePageCount(filteredEntries.length));
   const pageEntries = $derived(
     paginated ? timelineEntriesForPage(filteredEntries, pageIndex) : filteredEntries,
+  );
+
+  /** The tries whose row comes right after another try of their step, which has said its name. */
+  const namedAbove = $derived(
+    new Set(
+      pageEntries.flatMap((entry, position) => {
+        const above = pageEntries[position - 1];
+        return above !== undefined &&
+          tries.has(entry.step) &&
+          numbers.get(above.step) === numbers.get(entry.step)
+          ? [entry.step]
+          : [];
+      }),
+    ),
   );
 
   // Called once at component init, not reactively: `timelineSelectionFor`
@@ -316,6 +333,7 @@
 
   let frame = $state<HTMLElement>();
   let frameWidth = $state(0);
+  let frameHeight = $state(0);
   /** A run's only step. However many tries it took, the last of them stands for it. */
   const onlyStep = $derived(
     stepCount === 1
@@ -346,6 +364,8 @@
 
   /** Empty room after the last row, so a list opened near its end still starts on a whole row. */
   let roomAfter = $state(0);
+  /** The list as it was last opened, and how far down. */
+  let revealed: { readonly list: HTMLElement; readonly top: number } | undefined;
 
   /** Scrolls a long list, and never the page, to where `openingScroll` says it opens. */
   async function revealOpenRow(): Promise<void> {
@@ -373,7 +393,20 @@
     roomAfter = room;
     await tick();
     list.scrollTop = top;
+    revealed = { list, top: list.scrollTop };
   }
+
+  // A list that changes size opens again, until a person scrolls it or chooses a step: its rows are
+  // another height, and so is how much of it shows. A list that grew may have been moved by the
+  // browser, to the last place it can now scroll to.
+  $effect(() => {
+    void frameWidth;
+    void frameHeight;
+    if (revealed === undefined || automaticKey === null) return;
+    const { list, top } = revealed;
+    const furthest = list.scrollHeight - list.clientHeight;
+    if (Math.abs(list.scrollTop - Math.min(top, furthest)) <= 1) void untrack(revealOpenRow);
+  });
 
   /** How long a step the run is still in has taken. */
   function elapsedOf(entry: WorkflowTimelineEntry): number | undefined {
@@ -560,6 +593,7 @@
       data-testid="run-steps"
       bind:this={frame}
       bind:clientWidth={frameWidth}
+      bind:clientHeight={frameHeight}
     >
       <ListDetail
         items={pageEntries}
@@ -581,7 +615,12 @@
       >
         {#snippet header()}
           <h3 class="ib-steps-heading">
-            {RUN_STEPS_COPY.heading(shownCount, stepCount, !isTerminalStatus(workflow.status))}
+            {RUN_STEPS_COPY.heading(
+              shownCount,
+              stepCount,
+              !isTerminalStatus(workflow.status),
+              shownTries,
+            )}
           </h3>
           {#if longList}
             <SegmentedControl
@@ -643,6 +682,7 @@
             title={titles.get(entry.step)}
             number={numbers.get(entry.step)}
             tryNumber={tries.get(entry.step)}
+            namedAbove={namedAbove.has(entry.step)}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
             elapsed={elapsedOf(entry)}

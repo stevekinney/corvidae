@@ -95,7 +95,7 @@
   }
 
   /* Too narrow for a readable column beside the time: the message has the whole width under it. */
-  @container ib-log-lines (max-width: 30rem) {
+  @container ib-log-lines (max-width: 22rem) {
     .ib-log-lines__message {
       flex-basis: 100%;
     }

@@ -326,16 +326,18 @@ describe('TimelineTab', () => {
 
     test('is the try that succeeded when the only step took more than one', async () => {
       const view = show(900, { id: 'wf-auto-retried', status: 'completed' }, retried, ofFile);
-      await waitFor(() => expect(view.getByText('1 step ran')).not.toBeNull());
+      await waitFor(() => expect(view.getByText('1 step ran in 2 tries')).not.toBeNull());
       await waitFor(() =>
         expect(view.container.querySelector('article[data-step="3"]')).not.toBeNull(),
       );
       const labels = [1, 2, 3].map(
         (step) =>
-          view.container.querySelector(`[data-step-row="${String(step)}"] .ib-step-row__try`)
+          view.container.querySelector(`[data-step-row="${String(step)}"] .ib-step-row__name`)
             ?.textContent,
       );
-      expect(labels).toEqual([undefined, undefined, 'Try 2']);
+      // Its row is under the first try's, which has said the step's name; a screen reader hears both.
+      expect(labels).toEqual(['Charge the card', undefined, 'Try 2']);
+      expect(view.getByRole('button', { name: /Charge the card\s*Try 2/ })).not.toBeNull();
       expect(view.container.querySelector('article[data-step="3"]')?.textContent).toContain(
         'Try 2',
       );
@@ -388,11 +390,14 @@ describe('TimelineTab', () => {
         }),
       ]);
       const view = show(900, { id: 'wf-pause-only', status: 'running' }, tries, ofFile);
-      await waitFor(() => expect(view.getByText('1 step so far')).not.toBeNull());
+      await waitFor(() => expect(view.getByText('1 step so far in 10 tries')).not.toBeNull());
       expect(view.getByRole('radio', { name: /^Failed\s*, 10$/ })).not.toBeNull();
       await fireEvent.click(view.getByRole('radio', { name: 'Running' }));
       expect(view.container.querySelectorAll('[data-step-row]')).toHaveLength(1);
-      expect(view.container.querySelector('[data-step-row="19"]')).not.toBeNull();
+      // Alone in the list, so it says its step's name again.
+      expect(
+        view.container.querySelector('[data-step-row="19"] .ib-step-row__name')?.textContent,
+      ).toBe('Charge the card');
       expect(view.getByText('1 step so far')).not.toBeNull();
     });
 

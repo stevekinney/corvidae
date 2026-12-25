@@ -272,6 +272,23 @@ export function countSteps(
   return numbered.size + others.length;
 }
 
+/** How many tries `entries` are. An entry a restart left behind is the same try as its next one. */
+export function countTries(
+  entries: readonly WorkflowTimelineEntry[],
+  numbers: ReadonlyMap<number, number>,
+  tries: ReadonlyMap<number, number>,
+): number {
+  const numbered = new Set(
+    entries.flatMap((entry) => {
+      const number = numbers.get(entry.step);
+      return number === undefined
+        ? []
+        : [`${String(number)} ${String(tries.get(entry.step) ?? 1)}`];
+    }),
+  );
+  return numbered.size + entries.filter((entry) => !numbers.has(entry.step)).length;
+}
+
 /**
  * The titles of `entries`, by each entry's `step` (its key in the list). `reachedAt` is the step the
  * run's history last started, counted from one. The pause the engine takes after a failed try is no

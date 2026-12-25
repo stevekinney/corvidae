@@ -7,7 +7,12 @@
    * step with no start time kept has a track and no bar, and one whose ending the engine did not
    * record says that in the bar's place.
    */
-  import { SelectableRow, StatusDot, type ListDetailRowContext } from '@lostgradient/cinder';
+  import {
+    SelectableRow,
+    StatusDot,
+    VisuallyHidden,
+    type ListDetailRowContext,
+  } from '@lostgradient/cinder';
   import type { WorkflowTimelineEntry } from '@lostgradient/weft';
 
   import { RUN_STEPS_COPY } from '~/src/application/copy/runs.ts';
@@ -31,6 +36,8 @@
     readonly number?: number | undefined;
     /** Which try of the step it is, from the second on. */
     readonly tryNumber?: number | undefined;
+    /** Whether the row above is an earlier try of this step, so this one is called by its try alone. */
+    readonly namedAbove?: boolean | undefined;
     readonly bar: WaterfallBar | undefined;
     /** Whether the run is still in this step; false for a `running` entry it has left. */
     readonly open: boolean;
@@ -49,6 +56,7 @@
     title: stepTitle,
     number,
     tryNumber,
+    namedAbove = false,
     bar,
     open,
     elapsed,
@@ -97,9 +105,14 @@
   {#snippet title()}
     <span class="ib-step-row__title">
       <span class="ib-step-row__number">{number ?? ''}</span>
-      <span class="ib-step-row__name">{name.readable}</span>
-      {#if tryNumber !== undefined}
-        <span class="ib-step-row__try">{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
+      {#if namedAbove && tryNumber !== undefined}
+        <VisuallyHidden>{name.readable}</VisuallyHidden>
+        <span class="ib-step-row__name">{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
+      {:else}
+        <span class="ib-step-row__name">{name.readable}</span>
+        {#if tryNumber !== undefined}
+          <span class="ib-step-row__try">{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
+        {/if}
       {/if}
       {#if entry.status !== 'completed' && !endingUnrecorded}
         <!-- The dot already says it to a screen reader. -->
@@ -134,7 +147,7 @@
 </SelectableRow>
 {#if pauseWords !== undefined}
   <!-- No dot, number or arrow: a pause is not a step, and has nothing to open. -->
-  <p class="ib-step-row__pause"><span class="ib-step-row__pause-words">{pauseWords}</span></p>
+  <p class="ib-step-row__pause">{pauseWords}</p>
 {/if}
 
 <style>
@@ -188,22 +201,17 @@
     color: var(--cinder-status-danger-text);
   }
 
-  /* Under the step's name: past the row's padding, its dot (as wide as the gap), the gap and the
-   * number column, all measured in the name's own type size. */
+  /* On the edge the bar above it starts at: past the row's padding, its dot (as wide as the gap) and
+   * the gap. */
   .ib-step-row__pause {
     margin: 0;
     padding-block: var(--cinder-space-1) var(--cinder-space-2);
     padding-inline-start: calc(
       var(--ib-step-row-inset, var(--cinder-space-2)) + var(--cinder-space-3) +
-        var(--cinder-space-3) + var(--ib-step-number-digits, 0) * 1ch +
-        min(var(--cinder-space-2), var(--ib-step-number-digits, 0) * 1ch)
+        var(--cinder-space-3)
     );
-    font-size: var(--cinder-text-sm);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .ib-step-row__pause-words {
     font-size: var(--cinder-text-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--cinder-text-muted);
   }
 
@@ -230,7 +238,8 @@
     flex: 1;
     block-size: var(--cinder-space-1-5);
     border-radius: var(--cinder-radius-sm);
-    background: var(--cinder-surface-inset);
+    /* Faint, and see-through, so it is as faint on the open step's row as on any other. */
+    background: color-mix(in oklab, var(--cinder-fill-track) 35%, transparent);
     overflow: hidden;
   }
 
