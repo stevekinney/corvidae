@@ -137,6 +137,12 @@ export function createTap() {
       globalThis.WebSocket = RealWebSocket;
       globalThis.fetch = realFetch;
     },
+    /** Tells every client the server is shutting down. The server itself stays up. */
+    shutdown(): void {
+      for (const socket of sockets) {
+        socket.dispatchEvent(new MessageEvent('message', { data: '{"type":"shutdown"}' }));
+      }
+    },
     /** Closes every WebSocket a client opened, as a lost network would. */
     cut(): void {
       for (const socket of sockets) socket.close();
@@ -392,7 +398,7 @@ export async function createEnrolledMachine() {
     grants: [grant],
     /** How many times the provider was asked, and what each ask was given. */
     providerCalls: [] as string[],
-    provider: async (): Promise<unknown> => ({ text: 'generated' }),
+    provider: async (_signal: AbortSignal): Promise<unknown> => ({ text: 'generated' }),
   };
   const connections = createWorkerConnectionActivities({
     activities: [
@@ -403,7 +409,7 @@ export async function createEnrolledMachine() {
         available: () => true,
         async send(call) {
           state.providerCalls.push(call.model);
-          return state.provider();
+          return state.provider(call.signal);
         },
       },
     ],

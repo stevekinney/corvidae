@@ -27,7 +27,12 @@ import {
 } from '@lostgradient/backchannel/worker-contracts';
 import type { RuntimeTimers } from '@lostgradient/lifecycle';
 import type { ConnectionBilling } from '@lostgradient/model-connections';
-import { VERSION, type ActivityInterceptor } from '@lostgradient/weft';
+import {
+  isRemoteWorkerJsonValue,
+  REMOTE_WORKER_PROTOCOL_VERSION,
+  VERSION,
+  type ActivityInterceptor,
+} from '@lostgradient/weft';
 import {
   LongPollWorker,
   RemoteWorker,
@@ -48,9 +53,8 @@ import type { WorkerHost } from './worker-host.ts';
 
 /** The task header that carries the claim. Its shape is a wire format kept in Weft's ledger. */
 export const WEFT_CLAIM_HEADER = 'x-corvidae-worker-request';
-const MAXIMUM_CLAIM_BYTES = 8192;
-/** The Worker protocol this package's Weft speaks, reported as a diagnostic claim only. */
-const WEFT_PROTOCOL_VERSION = 8;
+/** Weft records no longer header value (`MAX_TASK_HEADER_VALUE_BYTES`, which it does not export). */
+const MAXIMUM_CLAIM_BYTES = 4096;
 /** How often a drain looks again for results the server has not acknowledged. */
 const DRAIN_CHECK_MILLISECONDS = 25;
 
@@ -101,6 +105,8 @@ export const WEFT_WORKER_FAILURES = Object.freeze({
   admissionFailed: 'admission_failed',
   /** The Activity threw. Its own message stays on this machine. */
   activityFailed: 'activity_failed',
+  /** The Activity finished with a result Weft cannot carry, such as `undefined` or a `Date`. */
+  invalidResult: 'invalid_result',
   /** The Activity was invoked and then abandoned, so it may or may not have taken effect. */
   unknownOutcome: 'unknown_outcome',
 });
@@ -355,7 +361,8 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     version: 1,
     kind: 'worker-registration-request',
     ...registration,
-    engine: { kind: 'weft', protocolVersion: WEFT_PROTOCOL_VERSION },
+    // A diagnostic claim only.
+    engine: { kind: 'weft', protocolVersion: REMOTE_WORKER_PROTOCOL_VERSION },
     runtime: {
       name: options.client.runtimeName ?? 'unknown',
       version: options.client.runtimeVersion ?? '',
@@ -373,6 +380,8 @@ export function createWeftWorker(options: WeftWorkerOptions) {
   }
 
   const runs = new Map<string, Run>();
+  /** Operations this process invoked and its client abandoned. */
+  const givenUp = new Set<string>();
   const changes = new Set<() => void>();
   let revision = 0;
   let invoked = 0;
@@ -400,7 +409,10 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     });
     switch (result.outcome) {
       case 'completed':
-        return { kind: 'value', value: run.value };
+        // Weft would refuse it with its own text, which no retry policy could have listed.
+        return isRemoteWorkerJsonValue(run.value)
+          ? { kind: 'value', value: run.value }
+          : failed(WEFT_WORKER_FAILURES.invalidResult);
       case 'failed':
         return failed(WEFT_WORKER_FAILURES.activityFailed);
       case 'unknown':
@@ -465,6 +477,8 @@ export function createWeftWorker(options: WeftWorkerOptions) {
   function watch(run: Run, signal: AbortSignal | undefined): void {
     const abort = () => {
       if (runs.get(run.request.operationId) !== run) return;
+      // The client, not the server, gave up on a call that may have happened.
+      if (run.invoked && typeof signal?.reason !== 'string') givenUp.add(run.request.operationId);
       run.abandoned = true;
       attached?.cancel(run.request.operationId);
       changed();
@@ -478,30 +492,61 @@ export function createWeftWorker(options: WeftWorkerOptions) {
       const { operationId, activityName, signal, attempt } = interception;
       // A remote task always has one, and without it nothing could be held or cancelled.
       if (operationId === undefined) throw new Error(WEFT_WORKER_FAILURES.admissionFailed);
+      const delivery = supersede(operationId, attempt);
       let run = runs.get(operationId);
       let ending: Ending | undefined;
-      if (!run && (draining || !attached)) ending = held;
+      // Called once and given up on: never call it again, whatever this process is doing now.
+      if (givenUp.has(operationId)) {
+        run = undefined;
+        ending = failed(WEFT_WORKER_FAILURES.unknownOutcome);
+      } else if (!run && (draining || !attached)) ending = held;
       if (!run && !ending) {
-        const delivery = readDelivery(
+        const read = readDelivery(
           operationId,
           activityName,
           interception.headers.get(WEFT_CLAIM_HEADER),
           interception.input,
           modelActivities.has(activityName),
         );
-        if (typeof delivery === 'string') ending = failed(delivery);
-        else run = begin(delivery, attempt);
+        if (typeof read === 'string') ending = failed(read);
+        else run = begin(read, attempt);
       }
-      if (run) {
-        watch(run, signal);
-        ending = await run.ending;
+      try {
+        if (run) {
+          watch(run, signal);
+          ending = await Promise.race([run.ending, delivery.superseded]);
+        }
+        if (ending?.kind === 'value') return ending.value;
+        // A client that gave up reports any throw as its own cancellation, so say nothing yet.
+        const abandoned = signal?.aborted === true && typeof signal.reason !== 'string';
+        if (ending?.kind === 'failed' && !(abandoned && givenUp.has(operationId))) {
+          throw new Error(ending.message);
+        }
+        // What a superseded delivery reports, the server refuses as stale.
+        await Promise.race([cancellationOf(signal), delivery.superseded]);
+        throw new Error(WEFT_WORKER_FAILURES.unknownOutcome);
+      } finally {
+        delivery.done();
       }
-      if (ending?.kind === 'value') return ending.value;
-      if (ending?.kind === 'failed') throw new Error(ending.message);
-      await cancellationOf(signal);
-      throw new Error(WEFT_WORKER_FAILURES.unknownOutcome);
     },
   };
+
+  /** The latest delivery of each operation; a later attempt releases the one before it. */
+  const latest = new Map<string, Readonly<{ attempt: number; release(): void }>>();
+
+  function supersede(operationId: string, attempt: number) {
+    const { promise: superseded, resolve } = Promise.withResolvers<Ending>();
+    const own = { attempt, release: () => resolve(held) };
+    const previous = latest.get(operationId);
+    if (previous && previous.attempt < attempt) previous.release();
+    latest.set(operationId, own);
+    return {
+      superseded,
+      done() {
+        if (latest.get(operationId) === own) latest.delete(operationId);
+      },
+    };
+  }
 
   const client = clientOf(options, workflowsOf(advertised), interceptor);
 
@@ -510,8 +555,8 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     const { activity } = run.request;
     if (run.connection) {
       const result = await connections!.activities.run(run.connection, run.input, context);
-      // A cancellation that stopped the call ends the task cancelled, not with a refusal value.
-      if (context.signal.aborted && !result.dispatched) {
+      // A stop that cut the call short is never a completed result: only a real answer is.
+      if (context.signal.aborted && (!result.dispatched || result.status === 'ambiguous')) {
         throw new Error(WEFT_WORKER_FAILURES.unknownOutcome);
       }
       return result;
@@ -527,15 +572,29 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     new Promise<void>((resolve) => void timers.setTimeout(resolve, DRAIN_CHECK_MILLISECONDS));
 
   /**
-   * Waits for running results and their acknowledgements, then closes the client. A host that has
-   * stopped does not reconnect, so results a lost connection cannot carry are not waited for.
+   * Waits for running results and their acknowledgements, then closes the client. A draining host
+   * does not reconnect, so this does, with the same client, which keeps what it has not sent. Once
+   * the host has stopped, results a lost connection cannot carry are not waited for.
    */
   async function close(context: WorkerAdapterContext): Promise<void> {
     const stranded = () => context.signal.aborted && !client.registered();
     const busy = () => invoked > 0 || (client.unacknowledged() > 0 && !stranded());
+    let reconnecting = false;
+    function reconnect(): void {
+      if (reconnecting || context.signal.aborted || client.registered()) return;
+      reconnecting = true;
+      // Not awaited: the clients bound no registration, and the drain deadline must still hold.
+      void client
+        .connect()
+        .catch(() => undefined)
+        .finally(() => (reconnecting = false));
+    }
     // The client buffers a result a few turns after the delivery returns it.
-    do await pause();
-    while (busy());
+    await pause();
+    while (busy()) {
+      reconnect();
+      await pause();
+    }
     await client.close();
   }
 

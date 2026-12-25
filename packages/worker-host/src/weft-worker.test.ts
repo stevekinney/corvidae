@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 
-import { waitUntil } from '@lostgradient/testing';
+import { quietFor, waitUntil } from '@lostgradient/testing';
 
 import type { WorkerHostPorts } from './types.ts';
 import {
@@ -268,9 +268,138 @@ describe('AC4', () => {
     ]) {
       await refuses('model', machine.connectionClaim(), input, 'invalid_input', rig, machine, host);
     }
-    // Weft records no header over 4 KiB, so an oversized one can only be put on the wire.
-    tap.state.rewrite = { headers: { [WEFT_CLAIM_HEADER]: machine.claim() + ' '.repeat(8192) } };
-    await refuses('synthetic', machine.claim(), {}, 'invalid_claim', rig, machine, host);
+  });
+
+  for (const transport of TRANSPORTS) {
+    test(`${transport}: takes a claim of 4,096 bytes and refuses one of 4,097`, async () => {
+      const { rig, machine } = await world();
+      const host = await connected(transport, rig, machine);
+      const claim = machine.claim();
+      rig.claims.header = claim.padEnd(4096);
+      const accepted = await rig.start('synthetic', { value: 1 });
+      expect(await accepted.result()).toEqual({ value: 1 });
+
+      // Weft records no header over 4,096 bytes, so a longer one can only be put on the wire.
+      tap.state.rewrite = { headers: { [WEFT_CLAIM_HEADER]: claim.padEnd(4097) } };
+      rig.claims.header = claim;
+      expect(await failureOf(await rig.start('synthetic', {}))).toContain('invalid_claim');
+      expect(host.calls).toHaveLength(1);
+    });
+  }
+});
+
+describe('a model call that is stopped', () => {
+  /** A provider that answers only when its signal aborts, and then by throwing. */
+  async function sending(transport: Transport) {
+    const { rig, machine } = await world();
+    const host = await connected(transport, rig, machine);
+    machine.state.provider = (signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    const { handle, operationId } = await startModel(rig, machine);
+    await waitUntil(() => machine.state.providerCalls.length === 1);
+    return { rig, machine, host, handle, operationId };
+  }
+
+  for (const transport of TRANSPORTS) {
+    test(`${transport}: a cancellation after the provider has it ends the task cancelled`, async () => {
+      const { rig, handle, operationId } = await sending(transport);
+      handle.result().catch(() => {});
+      await rig.engine.cancel(handle.id);
+      await rig.until(operationId, 'terminal');
+      expect(await rig.task(operationId)).toMatchObject({ disposition: 'cancelled', attempt: 1 });
+    });
+
+    test(`${transport}: a drain deadline after the provider has it is an unknown outcome`, async () => {
+      const { host, handle } = await sending(transport);
+      void host.host.drain(1);
+      expect(await failureOf(handle)).toContain('unknown_outcome');
+    });
+  }
+});
+
+describe('a retry that lists every exported failure', () => {
+  const listed = () => world({ nonRetryableErrors: WEFT_WORKER_FAILURE_MESSAGES });
+
+  for (const transport of TRANSPORTS) {
+    const results: [string, unknown][] = [
+      ['undefined', undefined],
+      ['a Date', new Date(0)],
+      ['a nested undefined', { privateName: undefined }],
+    ];
+    for (const [name, value] of results) {
+      test(`${transport}: a result that is ${name} fails once with a fixed reason`, async () => {
+        const { rig, machine } = await listed();
+        const host = await connected(transport, rig, machine);
+        host.behaviour.echo = async () => value;
+        const { handle } = await startEcho(rig, machine, true);
+        const message = await failureOf(handle);
+        expect(message).toContain('invalid_result');
+        expect(message).not.toContain('privateName');
+        expect(host.calls).toHaveLength(1);
+        expect(await rig.operations()).toHaveLength(1);
+      });
+    }
+  }
+
+  for (const behaviour of ['honoring', 'ignoring'] as const) {
+    test(`websocket: a server shutdown under an Activity ${behaviour} its signal is an unknown outcome`, async () => {
+      const { rig, machine } = await world({
+        leaseMilliseconds: 1500,
+        nonRetryableErrors: WEFT_WORKER_FAILURE_MESSAGES,
+      });
+      const host = await connected('websocket', rig, machine);
+      const activity = held();
+      host.behaviour.echo = activity[behaviour];
+      const { handle, operationId } = await startEcho(rig, machine, true);
+      await activity.entered;
+
+      tap.shutdown();
+      expect(await failureOf(handle)).toContain('unknown_outcome');
+      expect(host.calls).toHaveLength(1);
+      expect(await rig.operations()).toEqual([operationId]);
+      activity.release();
+      // Nothing is left that a drain would wait on.
+      expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
+    });
+  }
+});
+
+describe('a task redelivered while its first delivery waits', () => {
+  test('long-poll: cancelling it loses no slot', async () => {
+    const { rig, machine } = await world({ leaseMilliseconds: 1500 });
+    const gate = barrier();
+    const host = serve({
+      transport: 'long-poll',
+      rig,
+      machine,
+      slots: 2,
+      link: (link) => heldHeartbeats(link, gate),
+    });
+    await gate.entered;
+    const { handle, operationId } = await startEcho(rig, machine);
+    handle.result().catch(() => {});
+    await rig.until(operationId, 'leased');
+    tap.state.partitioned = true;
+    await rig.until(operationId, 'queued');
+    tap.state.partitioned = false;
+    await waitUntil(() => tap.state.tasks === 2);
+    await rig.engine.cancel(handle.id);
+    await rig.until(operationId, 'terminal');
+    gate.release();
+    await host.ready();
+
+    const activity = held();
+    host.behaviour.echo = activity.ignoring;
+    const both = [
+      await rig.start('synthetic', { value: 2 }),
+      await rig.start('synthetic', { value: 3 }),
+    ];
+    await waitUntil(() => host.calls.length === 2, { message: 'both slots' });
+    activity.release();
+    for (const each of both) await each.result();
+    expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
   });
 });
 
@@ -561,6 +690,59 @@ describe('AC11', () => {
   }
 });
 
+describe('a drain with a result still to send', () => {
+  for (const transport of TRANSPORTS) {
+    const lose = () => {
+      if (transport === 'websocket') tap.cut();
+      else tap.state.partitioned = true;
+    };
+
+    test(`${transport}: a connection lost during the drain is restored and the result sent`, async () => {
+      const { rig, machine } = await world();
+      const host = await connected(transport, rig, machine);
+      const activity = held();
+      host.behaviour.echo = activity.ignoring;
+      const { handle, operationId } = await startEcho(rig, machine);
+      await activity.entered;
+
+      const drained = host.host.drain(60_000);
+      lose();
+      activity.release();
+      await waitUntil(() => host.host.status().inFlight === 0);
+      tap.state.partitioned = false;
+
+      expect(await drained).toEqual({ adapter: 'drained' });
+      expect(await handle.result()).toEqual({ value: 1 });
+      expect(await rig.task(operationId)).toMatchObject({ state: 'terminal', attempt: 1 });
+      expect(host.calls).toHaveLength(1);
+    });
+
+    test(`${transport}: a drain waits for the acknowledgement of a result`, async () => {
+      const { rig, machine } = await world();
+      const host = await connected(transport, rig, machine);
+      const activity = held();
+      host.behaviour.echo = activity.ignoring;
+      const { operationId } = await startEcho(rig, machine);
+      await activity.entered;
+
+      let settled = false;
+      const drained = host.host.drain(60_000).finally(() => (settled = true));
+      tap.state.dropAcknowledgement = true;
+      activity.release();
+      await waitUntil(() => tap.state.dropped === 1);
+      if (transport === 'websocket') {
+        await quietFor(100);
+        expect(settled).toBe(false);
+        tap.cut();
+      }
+
+      expect(await drained).toEqual({ adapter: 'drained' });
+      const deliveries = await rig.deliveries(operationId);
+      expect(deliveries.map((each) => each.disposition)).toEqual(['applied', 'duplicate']);
+    });
+  }
+});
+
 describe('AC12', () => {
   for (const transport of TRANSPORTS) {
     test(`${transport}: a task on another queue stays queued until a Worker of that queue`, async () => {
@@ -647,7 +829,15 @@ describe('AC12', () => {
         const { rig, machine } = await world({ leaseMilliseconds: 1500 });
         const reconnect = barrier();
         let registrations = 0;
+        const attempts: number[] = [];
         const host = await connected(transport, rig, machine, {
+          adapter: (adapter) => ({
+            ...adapter,
+            start: (request, attempt, context) => {
+              attempts.push(attempt.attemptNumber);
+              return adapter.start(request, attempt, context);
+            },
+          }),
           link: (link) => ({
             connect: async (events) => {
               const connection = await link.connect(events);
@@ -683,6 +873,8 @@ describe('AC12', () => {
         expect(await handle.result()).toEqual({ value: 1 });
         expect(host.calls).toHaveLength(finishedFirst ? 2 : 1);
         expect(await attemptOf(rig, operationId)).toBe(2);
+        // The second run is the redelivery's, and the host is told which attempt it is.
+        expect(attempts).toEqual(finishedFirst ? [1, 2] : [1]);
         if (finishedFirst) {
           // The buffered result of the first attempt token is refused, whenever it arrives.
           await waitUntil(async () =>
@@ -1007,41 +1199,48 @@ describe('AC13', () => {
 });
 
 describe('AC14', () => {
-  test('the canaries reach no task input, result, error, ledger record or log', async () => {
-    const { rig, machine } = await world();
-    const host = await connected('websocket', rig, machine);
-    const { handle, operationId } = await startModel(rig, machine);
-    const result = await handle.result();
-    machine.state.provider = async () => {
-      throw new Error(`${PROVIDER_CREDENTIAL} ${SERVER_KEY}`);
-    };
-    const second = await rig.start('model', modelInput);
-    const failing = await second.result();
-    host.behaviour.echo = async () => {
-      throw new Error(`${PROVIDER_CREDENTIAL} ${SERVER_KEY}`);
-    };
-    rig.claims.header = machine.claim();
-    const message = await failureOf(await rig.start('synthetic', {}));
+  for (const transport of TRANSPORTS) {
+    test(`${transport}: the canaries reach no task input, result, error, ledger record or log`, async () => {
+      const { rig, machine } = await world();
+      const host = await connected(transport, rig, machine);
+      const { handle, operationId } = await startModel(rig, machine);
+      const result = await handle.result();
+      machine.state.provider = async () => {
+        throw new Error(`${PROVIDER_CREDENTIAL} ${SERVER_KEY}`);
+      };
+      const second = await rig.start('model', modelInput);
+      const failing = await second.result();
+      host.behaviour.echo = async () => {
+        throw new Error(`${PROVIDER_CREDENTIAL} ${SERVER_KEY}`);
+      };
+      rig.claims.header = machine.claim();
+      const message = await failureOf(await rig.start('synthetic', {}));
 
-    const records: unknown[] = [];
-    for (const each of await rig.operations()) {
-      records.push(await rig.task(each), await rig.deliveries(each));
-      records.push(await rig.server.getTaskResult(each));
-    }
-    for await (const [key, value] of rig.engine.storage.scan('')) {
-      records.push(key, Buffer.from(value).toString('latin1'));
-    }
-    const seen = JSON.stringify([
-      host.requests,
-      result,
-      failing,
-      message,
-      records,
-      logs.map((each) => String(each)),
-      await rig.task(operationId),
-    ]);
-    expect(machine.state.providerCalls).toHaveLength(2);
-    expect(seen).not.toContain(PROVIDER_CREDENTIAL);
-    expect(seen).not.toContain(SERVER_KEY);
-  });
+      const records: unknown[] = [];
+      for (const each of await rig.operations()) {
+        records.push(await rig.task(each), await rig.deliveries(each));
+        records.push(await rig.server.getTaskResult(each));
+      }
+      for await (const [key, value] of rig.engine.storage.scan('')) {
+        records.push(key, Buffer.from(value).toString('latin1'));
+      }
+      const printed = (value: unknown) =>
+        Bun.inspect(value, { depth: Number.POSITIVE_INFINITY, colors: false });
+      // A log argument is an object as often as a string, and `String` would hide its fields.
+      const seen = printed([
+        host.requests,
+        result,
+        failing,
+        message,
+        records,
+        logs,
+        host.failures,
+        await rig.task(operationId),
+      ]);
+      expect(printed(logs)).not.toContain('[object Object]');
+      expect(machine.state.providerCalls).toHaveLength(2);
+      expect(seen).not.toContain(PROVIDER_CREDENTIAL);
+      expect(seen).not.toContain(SERVER_KEY);
+    });
+  }
 });
