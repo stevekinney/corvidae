@@ -19,7 +19,26 @@
         <p class="paragraph">Two this week.</p>
       </Section>
     </div>
+    <!-- Bare text and a default Link take no size of their own, so they show what the actions give. -->
+    <div data-testid="{size}-text">
+      <Section {size} title="Studio hours">
+        {#snippet actions()}Updated today{/snippet}
+        <p class="paragraph">Nothing scheduled.</p>
+      </Section>
+    </div>
+    <div data-testid="{size}-link">
+      <Section {size} title="Studio hours">
+        {#snippet actions()}<Link href="/classes">All classes</Link>{/snippet}
+        <p class="paragraph">Nothing scheduled.</p>
+      </Section>
+    </div>
   {/each}
+  <!-- A centred header stacks its actions under the description, large or not. -->
+  <div data-testid="centred-large">
+    <Section size="large" align="center" title="Studio hours">
+      {#snippet actions()}<Link href="/classes">All classes</Link>{/snippet}
+    </Section>
+  </div>
   <!-- A section inside a large one keeps its own size. -->
   <div data-testid="inside-large">
     <Section size="large" title="Studio hours">

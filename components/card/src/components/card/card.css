@@ -422,20 +422,21 @@
     --_cinder-card-fill: var(--cinder-status-danger-background);
   }
 
+  /* A muted region too: its tint is the card's own fill, so painted it could only be seen as a grey
+     patch left behind when the card washes on hover or press. */
   .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain'])
-    > :where(.cinder-card__header, .cinder-card__body, .cinder-card__footer):not(
-      [data-cinder-tone='muted']
-    ) {
+    > :is(.cinder-card__header, .cinder-card__body, .cinder-card__footer) {
     background: transparent;
   }
 
-  /* An unedged well is one fill too, so it spaces its header, body and footer as a card does. */
-  .cinder-card[data-cinder-edged='false'][data-cinder-variant='well']
-    > .cinder-card__header:not([data-cinder-divider], [data-cinder-tone='muted'])
-    + .cinder-card__body:not([data-cinder-tone='muted'], [data-cinder-padding='none']),
-  .cinder-card[data-cinder-edged='false'][data-cinder-variant='well']
+  /* An unedged well or muted region is part of the one fill, so header, body and footer are spaced as
+     a card spaces them: no padding for a band that cannot be seen. */
+  .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain'])
+    > .cinder-card__header:not([data-cinder-divider])
+    + .cinder-card__body:not([data-cinder-padding='none']),
+  .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain'])
     > .cinder-card__body:not([data-cinder-padding='none'])
-    + .cinder-card__footer:not([data-cinder-tone='muted']) {
+    + .cinder-card__footer {
     padding-block-start: 0;
   }
 

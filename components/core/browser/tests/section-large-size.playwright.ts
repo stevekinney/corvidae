@@ -24,6 +24,22 @@ function actionOffset(page: Page, testId: string) {
   });
 }
 
+/** The actions' font size, and how far their text sits from the centre of the title's line. */
+function actionText(page: Page, testId: string) {
+  return page.getByTestId(testId).evaluate((root) => {
+    const heading = root.querySelector('.cinder-section__title')!.getBoundingClientRect();
+    const actions = root.querySelector('.cinder-section__actions')!;
+    const range = document.createRange();
+    range.selectNodeContents(actions);
+    const text = range.getBoundingClientRect();
+    const element = actions.querySelector('*') ?? actions;
+    return {
+      size: Number.parseFloat(getComputedStyle(element).fontSize),
+      offset: text.top + text.height / 2 - (heading.top + heading.height / 2),
+    };
+  });
+}
+
 for (const { width, large, display } of [
   { width: 390, large: 20, display: 24 },
   { width: 1280, large: 24, display: 48 },
@@ -45,6 +61,24 @@ for (const { width, large, display } of [
       const large = Math.abs(await actionOffset(page, `large${suffix}`));
       expect(large).toBeLessThanOrEqual(usual + 0.5);
     }
+  });
+
+  test(`a large Section's actions keep their size and centre at ${width}px`, async ({ page }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(fixtureRoute('section-sizes'), { waitUntil: 'load' });
+    for (const kind of ['text', 'link']) {
+      const usual = await actionText(page, `default-${kind}`);
+      const enlarged = await actionText(page, `large-${kind}`);
+      expect.soft(enlarged.size, `${kind} size`).toBe(usual.size);
+      expect
+        .soft(Math.abs(enlarged.offset), `${kind} alignment`)
+        .toBeLessThanOrEqual(Math.abs(usual.offset) + 0.5);
+      expect
+        .soft(Math.abs(enlarged.offset), `${kind} on the title's line`)
+        .toBeLessThanOrEqual(1.5);
+    }
+    const centred = page.getByTestId('centred-large').locator('.cinder-section__actions');
+    await expect(centred).toHaveCSS('margin-top', '0px');
   });
 }
 

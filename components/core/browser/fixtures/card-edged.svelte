@@ -29,8 +29,24 @@
       <div data-testid="{testId}-button">
         <Card {edged} onclick={() => {}} title="Book a class">Two places left.</Card>
       </div>
-      <div data-testid="{testId}-muted">
-        <Card {edged} title="Muted body" bodyTone="muted" footerTone="muted" {footer}>
+      <!-- Muted regions, each beside the same card without them. -->
+      {#each ['card', 'well'] as const as variant (variant)}
+        <div data-testid="{testId}-toneless-{variant}">
+          <Card {variant} {edged} title="Muted body" {footer}>Quiet content.</Card>
+        </div>
+        <div data-testid="{testId}-muted-{variant}">
+          <Card {variant} {edged} title="Muted body" bodyTone="muted" footerTone="muted" {footer}>
+            Quiet content.
+          </Card>
+        </div>
+        <div data-testid="{testId}-muted-header-{variant}">
+          <Card {variant} {edged} title="Muted body" headerTone="muted" {footer}>
+            Quiet content.
+          </Card>
+        </div>
+      {/each}
+      <div data-testid="{testId}-muted-linked">
+        <Card {edged} href="#hours" title="Muted body" bodyTone="muted" footerTone="muted" {footer}>
           Quiet content.
         </Card>
       </div>

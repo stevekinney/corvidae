@@ -26,7 +26,7 @@ A Section ends at its header when you omit the content or the children snippet r
 
 ### A section of a wide page
 
-`size="large"` sets a 24px title, and 20px when the section is narrower than 30rem, as on a phone. It changes only that section's title: the description, the space around the header and any section inside it stay as they are. Like `display`, it is sized by its own width and takes its parent's full width, so put sections that sit side by side each in a wrapper of its own.
+`size="large"` sets a 24px title, and 20px when the section is narrower than 30rem, as on a phone. It changes only that section's title: the description, the actions' own size, the space around the header and any section inside it stay as they are. Like `display`, it is sized by its own width and takes its parent's full width, so put sections that sit side by side each in a wrapper of its own.
 
 ```svelte
 <script lang="ts">
