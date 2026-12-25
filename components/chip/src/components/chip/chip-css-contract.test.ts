@@ -75,6 +75,12 @@ describe('Chip surface and CSS contracts', () => {
     expect(body).not.toMatch(/background(-image)?:/);
   });
 
+  test('a disabled toggle that is off keeps a dimmed outline and no fill', () => {
+    const body = cssRuleBody("button.cinder-chip:disabled:not([aria-pressed='true'])");
+    expect(body).toContain('background: transparent');
+    expect(body).toContain('border-color: var(--cinder-border)');
+  });
+
   test('an unselected display chip is filled with no edge (COR-2312)', () => {
     expect(cssRuleBody('.cinder-chip')).toContain(
       'border: var(--cinder-border-width) solid transparent',

@@ -336,6 +336,13 @@
     box-shadow: none;
   }
 
+  /* A disabled toggle that is off keeps a toggle's outline, dimmed. Filled, it was the one chip in a
+   * row of outlined ones that looked chosen, and it read as a label. */
+  button.cinder-chip:disabled:not([aria-pressed='true']) {
+    background: transparent;
+    border-color: var(--cinder-border);
+  }
+
   .cinder-chip__remove:disabled {
     cursor: not-allowed;
   }
