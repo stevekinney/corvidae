@@ -106,8 +106,10 @@
     /** The display name the route is already showing; the direct test harness falls back to the list. */
     agentName?: string;
     readOnly?: boolean;
+    /** The forgotten memories the agent's page also leaves out of its count; its own without one. */
+    hidden?: SvelteSet<string>;
   };
-  let { agentName: routeAgentName, readOnly = false }: Props = $props();
+  let { agentName: routeAgentName, readOnly = false, hidden: pageHidden }: Props = $props();
   // Only the trusted host directory knows whether another eligible owner exists; an absent answer
   // is not enough to invite a share that the Bureau may refuse.
   const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
@@ -154,7 +156,7 @@
   /** What is known of each memory's legal hold, which stays known when a receipt goes. */
   const holds = new SvelteMap<string, 'held' | 'free'>();
   /** The memories forgotten on the page whose Undo still shows, or whose forget is being saved (row 45r). */
-  const hidden = new SvelteSet<string>();
+  const hidden = untrack(() => pageHidden) ?? new SvelteSet<string>();
   let forgetPending = $state(false);
   let governancePending = $state(false);
   let changes = $state<ReturnType<typeof MemoryChanges> | undefined>(undefined);
