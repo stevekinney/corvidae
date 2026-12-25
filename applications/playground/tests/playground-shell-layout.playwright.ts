@@ -177,7 +177,7 @@ test('a Props note scrolls with the page while a long editor keeps its own scrol
   await resizeAndSettle(page, { width: 1440, height: 600 });
   const props = page.getByRole('complementary', { name: 'Props' });
   await openDocumentation(page, '/page/action-row');
-  await expect(props).toContainText('No generated snippet');
+  await expect(props).toContainText('Shown through an example');
   await expect(props).toHaveCSS('overflow-y', 'visible');
 
   await openDocumentation(page, '/page/button');

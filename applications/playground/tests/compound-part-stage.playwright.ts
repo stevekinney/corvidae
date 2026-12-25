@@ -1,72 +1,45 @@
 /**
  * A compound part's Playground stage is decided once, not raced.
  *
- * A part that can mount alone (DropdownSeparator, DropdownGroup) used to render the composed-guidance
- * stage first and swap it for the live preview when its lazily imported module resolved. The
- * production gate then failed whenever that import landed between its composed-stage check and
- * the assertion on the parent link. Such a part must reserve the live stage from the start and
- * never show composed guidance; a part that cannot mount alone keeps its composed guidance.
+ * A stage that shows guidance first and swaps in a live preview when a lazily imported module
+ * resolves changes under anything that already read it. A part of a compound says which component
+ * it belongs to from the first paint, including a part that could mount alone but would draw only
+ * a line or a bare label (DropdownSeparator, DropdownGroup), and that never changes.
  */
 import { expect, test, type Page } from '@playwright/test';
 
-const BARE_MOUNTABLE_PARTS = ['dropdown-separator', 'dropdown-group'] as const;
-const COMPOSED_ONLY_PART = { name: 'dropdown-item', parent: 'dropdown' } as const;
+const PARTS = ['dropdown-separator', 'dropdown-group', 'dropdown-item'] as const;
+const PARENT = 'dropdown';
 
-const COMPOSED_SEEN = '__compoundPartComposedStageSeen';
+const SWAPPED = '__compoundPartStageSwapped';
 
-test.beforeAll(async ({ request }) => {
-  // Render each document once up front, so the test measures the stage, not the first render.
-  for (const name of [...BARE_MOUNTABLE_PARTS, COMPOSED_ONLY_PART.name]) {
-    await request.get(`/page/${name}`);
-  }
-});
-
-async function openHydratedPage(page: Page, name: string): Promise<void> {
-  await page.goto(`/page/${name}`);
-  await page.locator('[data-component-page][data-page-hydrated]').waitFor({ state: 'attached' });
+/** Record whether the guidance ever leaves the page, or a live preview ever joins it. */
+async function watchForSwap(page: Page): Promise<void> {
+  await page.addInitScript((flag) => {
+    const state = window as unknown as Record<string, boolean>;
+    let seen = false;
+    state[flag] = false;
+    new MutationObserver(() => {
+      const guidance = document.querySelector('.dx-playground [data-stage-composed]') !== null;
+      const live = document.querySelector('.dx-playground .example-preview') !== null;
+      seen ||= guidance;
+      if ((seen && !guidance) || live) state[flag] = true;
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  }, SWAPPED);
 }
 
-/** Record whether the composed stage is ever in the document from now on. */
-async function watchForComposedStage(page: Page): Promise<void> {
-  await page.evaluate((flag) => {
-    const record = (): void => {
-      if (document.querySelector('[data-stage-composed]') !== null) {
-        (window as unknown as Record<string, boolean>)[flag] = true;
-      }
-    };
-    (window as unknown as Record<string, boolean>)[flag] = false;
-    new MutationObserver(record).observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-    });
-    record();
-  }, COMPOSED_SEEN);
-}
+for (const name of PARTS) {
+  test(`${name} points at its parent from the first paint and never swaps`, async ({ page }) => {
+    await watchForSwap(page);
+    const response = await page.goto(`/page/${name}`);
+    expect(await response!.text()).toContain('data-stage-composed');
+    await page.locator('[data-component-page][data-page-hydrated]').waitFor({ state: 'attached' });
+    await page.waitForLoadState('networkidle');
 
-for (const name of BARE_MOUNTABLE_PARTS) {
-  test(`${name} reserves its live stage and never shows composed guidance`, async ({ page }) => {
-    await openHydratedPage(page, name);
-    await watchForComposedStage(page);
-
-    const panel = page.locator('.dx-playground');
-    await expect(
-      panel.locator('.dx-stage__canvas > .example-preview[data-example-preview-ready]').first(),
-    ).toBeAttached();
-
+    const composed = page.locator('.dx-playground [data-stage-composed]');
+    await expect(composed.locator(`a[href="/page/${PARENT}"]`)).toBeVisible();
     expect(
-      await page.evaluate(
-        (flag) => (window as unknown as Record<string, boolean>)[flag],
-        COMPOSED_SEEN,
-      ),
+      await page.evaluate((flag) => (window as unknown as Record<string, boolean>)[flag], SWAPPED),
     ).toBe(false);
   });
 }
-
-test(`${COMPOSED_ONLY_PART.name} cannot mount alone and keeps its composed guidance`, async ({
-  page,
-}) => {
-  await openHydratedPage(page, COMPOSED_ONLY_PART.name);
-  const composed = page.locator('.dx-playground [data-stage-composed]');
-  await expect(composed.locator(`a[href="/page/${COMPOSED_ONLY_PART.parent}"]`)).toBeVisible();
-});
