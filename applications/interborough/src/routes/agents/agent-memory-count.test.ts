@@ -220,4 +220,19 @@ describe('the Memory tab’s count', () => {
     await view.findByText(MEMORY_COPY.forget.failed);
     await waitFor(() => expect(count(view)).toBe('3'));
   });
+
+  test('comes back to a page restored after its own forget failed as it went', async () => {
+    serve({
+      'bureau.memory.forget': () => {
+        throw new StubFault('Internal', 500, 'No.');
+      },
+    });
+    const { view } = await open();
+    await forget(view, AISLE.id);
+    await waitFor(() => expect(count(view)).toBe('2'));
+
+    window.dispatchEvent(new window.Event('pagehide'));
+
+    await waitFor(() => expect(count(view)).toBe('3'));
+  });
 });
