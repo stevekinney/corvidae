@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { openBuilder, waitForPreviewApplied } from './support/theme-builder.ts';
+import { openBuilder, openWithOlderTheme, waitForPreviewApplied } from './support/theme-builder.ts';
 
 const PHONE = { width: 390, height: 844 };
 /** With the keyboard up, Safari's bar starts 54% down the screen, measured on an iPhone 18 Pro. */
@@ -376,7 +376,7 @@ test('applying a palette from down the list leaves the preview pinned in view', 
   await panel.getByRole('textbox', { name: 'Seed color' }).fill('#e0447c');
   await panel.getByRole('button', { name: 'Apply palette' }).click();
   await expect(panel).toBeHidden();
-  await expect(page.getByTestId('toggle-preview-size')).toHaveText('Full preview');
+  await expect(page.getByTestId('toggle-preview-size')).toHaveAccessibleName('Full preview');
   await expect(page.getByTestId('theme-preview-frame')).toBeInViewport({ ratio: 0.9 });
 });
 
@@ -395,4 +395,86 @@ test('one tap on Apply counts even while the palette is still being fitted', asy
   });
   await expect(panel).toBeHidden();
   await expect(page.getByTestId('workbench-announcer')).toContainText('Applied the Accent palette');
+});
+
+// The notice of an older theme once listed every change on the page, and with the preview's own
+// rows of controls it pushed the token list below the screen (owner report, 2026-12-24).
+test('an older theme that cannot update has a slim notice, and a sheet to review it in', async ({
+  page,
+}) => {
+  await openWithOlderTheme(page, PHONE);
+  const notice = page.getByTestId('base-blocked-notice');
+  await expect(notice).toContainText('2 changes don’t fit today’s Cinder');
+  await expect(createPalette(page)).toBeDisabled();
+  await expect(page.locator('[data-token-row-button]').first()).toBeInViewport({ ratio: 1 });
+
+  const reviewButton = notice.getByRole('button', { name: 'Review', exact: true });
+  await reviewButton.tap();
+  const review = page.getByRole('dialog', { name: '2 changes don’t fit today’s Cinder' });
+  await expect(review.getByRole('listitem')).toHaveText([
+    /Accent solid\s*Cinder can’t use this value now\s*3px/,
+    /Radius retired\s*No longer in Cinder\s*6px/,
+  ]);
+  await tapOutside(page);
+  await expect(review).toBeHidden();
+  await expect(reviewButton).toBeFocused();
+
+  await reviewButton.tap();
+  await review.getByRole('button', { name: 'Remove both' }).tap();
+  await expect(review).toBeHidden();
+  await expect(page.getByTestId('base-updated-notice')).toBeFocused();
+  await expect(notice).toHaveCount(0);
+  await expect(createPalette(page)).toBeEnabled();
+});
+
+test('the preview controls take one row, and finding a token moves nothing', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  const middle = async (locator: ReturnType<typeof page.getByTestId>) => {
+    const box = (await locator.boundingBox())!;
+    return Math.round(box.y + box.height / 2);
+  };
+  const picker = page.locator('#theme-builder-preview-show');
+  const row = [
+    picker,
+    page.getByTestId('preview-settings'),
+    page.getByTestId('toggle-preview-size'),
+  ];
+  expect(new Set(await Promise.all(row.map(middle))).size).toBe(1);
+
+  const find = page.getByTestId('find-token');
+  const before = await middle(find);
+  await find.tap();
+  await expect(page.getByTestId('pick-bar')).toBeVisible();
+  expect(await middle(find)).toBe(before);
+  await find.tap();
+
+  // Far down the list the preview is still there, and can still be made larger.
+  await page.locator('[data-token-row-button]').nth(30).scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('toggle-preview-size')).toBeInViewport({ ratio: 1 });
+  const pinned = (await page.getByTestId('preview-pane').boundingBox())!;
+  expect(pinned.height).toBeLessThanOrEqual(PHONE.height * 0.4);
+  const place = await page.evaluate(() => window.scrollY);
+  await page.getByTestId('toggle-preview-size').tap();
+  await expect(page.getByTestId('preview-pane')).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('toggle-preview-size').tap();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+});
+
+test('one word on a small phone’s notice stays whole beside its message', async ({ page }) => {
+  await openWithOlderTheme(page, { width: 320, height: 640 });
+  const button = page.getByTestId('base-blocked-notice').getByRole('button', { name: 'Review' });
+  const { lines, beside } = await button.evaluate((element) => {
+    const text = [...element.querySelectorAll('*')].findLast(
+      (child) => child.textContent?.trim() === 'Review',
+    )!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const message = element.closest('.cinder-callout')!.querySelector('strong')!;
+    return {
+      lines: new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size,
+      beside: element.getBoundingClientRect().left >= message.getBoundingClientRect().right,
+    };
+  });
+  expect(lines).toBe(1);
+  expect(beside).toBe(true);
 });

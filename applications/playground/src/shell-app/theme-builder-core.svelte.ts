@@ -6,7 +6,12 @@
  * renders. Library operations and cross-tab handling extend this in `theme-builder-controller`.
  */
 
-import { updateToShippedBase, withoutChanges, type BaseUpdateNotice } from './theme-base-update.ts';
+import {
+  updateToShippedBase,
+  withoutChanges,
+  type BaseUpdateNotice,
+  type UnfitChange,
+} from './theme-base-update.ts';
 import { isShippedBase } from './theme-builder-base.ts';
 import { catalogueRowByPath } from './theme-builder-catalogue.ts';
 import type { ThemeBuilderPersistence } from './theme-builder-persistence.svelte.ts';
@@ -221,6 +226,17 @@ export class ThemeBuilderCore {
   get changedPaths(): ReadonlySet<string> {
     const envelope = this.draft?.envelope;
     return envelope === undefined ? new Set() : overriddenPaths(envelope);
+  }
+
+  /**
+   * The open theme's changes that keep it on an older Cinder, or null when nothing does. Until they
+   * go, it cannot be exported or given a palette: its hover and pressed colors would stand still.
+   */
+  get unfitChanges(): readonly UnfitChange[] | null {
+    const notice = this.baseNotice;
+    return notice?.kind === 'blocked' && notice.themeId === this.library.activeId
+      ? notice.changes
+      : null;
   }
 
   /** Token paths the author locked; presets and the foundation editors leave them alone. */
@@ -630,7 +646,8 @@ export class ThemeBuilderCore {
       // Another tab's version arrived meanwhile: it is not the theme that was checked.
       if (envelope.base !== previous.base || envelope.overrides !== previous.overrides) return;
       if (!update.ok) {
-        this.baseNotice = { kind: 'blocked', themeId: previous.id, paths: update.paths };
+        this.workbench.paletteOpen = false;
+        this.baseNotice = { kind: 'blocked', themeId: previous.id, changes: update.changes };
         return;
       }
       const moved: ThemeDraft = {
@@ -651,9 +668,9 @@ export class ThemeBuilderCore {
 
   /** Give up the changes that do not fit this build's Cinder, and update the theme. */
   async dropUnfitChanges(): Promise<void> {
-    const notice = this.baseNotice;
-    if (notice?.kind !== 'blocked' || notice.themeId !== this.library.activeId) return;
-    await this.updateOpenedTheme(notice.paths);
+    const changes = this.unfitChanges;
+    if (changes === null) return;
+    await this.updateOpenedTheme(changes.map(({ path }) => path));
     await this.render();
   }
 

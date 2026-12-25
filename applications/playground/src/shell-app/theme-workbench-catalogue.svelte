@@ -16,9 +16,9 @@
     Segment,
     SegmentedControl,
   } from '@lostgradient/cinder';
-  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import { onMount } from 'svelte';
 
-  import { showIcon } from './theme-action-icons.svelte';
+  import { paletteIcon, showIcon } from './theme-action-icons.svelte';
 
   import {
     CATALOGUE_GROUPS,
@@ -37,6 +37,7 @@
   } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { resolveDerivedColors } from './theme-derived-swatches.ts';
+  import ThemeFindToggle from './theme-find-toggle.svelte';
   import { shippedSeed } from './theme-shipped-seed.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -47,6 +48,23 @@
     controller?: ThemeBuilderController | undefined;
   };
   let { workbench, layout, controller }: Props = $props();
+
+  /* The server cannot know the width, so it renders both arrangements of the buttons and the
+     stylesheet hides one; once mounted, the layout decides. */
+  let mounted = $state(false);
+  onMount(() => (mounted = true));
+  const phone = $derived(layout === 'mobile' || !mounted);
+  const wide = $derived(layout !== 'mobile' || !mounted);
+
+  const offersPalette = $derived(workbench.groupId === 'semantic' || workbench.filters.color);
+  /** An older theme that cannot update makes no palettes; the notice above says why. */
+  const paletteBlocked = $derived(controller === undefined || controller.unfitChanges !== null);
+  const searchPlaceholder = $derived.by(() => {
+    if (!phone) return 'Name or CSS property';
+    if (workbench.filters.color) return 'Search colors';
+    const group = CATALOGUE_GROUPS.find(({ id }) => id === workbench.groupId);
+    return `Search ${(group?.label ?? 'tokens').toLowerCase()}`;
+  });
 
   const changed = $derived(controller?.changedPaths ?? new Set<string>());
   const rows = $derived(
@@ -225,6 +243,15 @@
     workbench.openEditorSheet();
   }
 
+  /** On a phone this button is out of reach while the palette is open, so it only opens. */
+  function togglePalette(): void {
+    if (layout === 'mobile') {
+      workbench.openPalette();
+      workbench.openEditorSheet();
+    } else if (workbench.paletteOpen) workbench.paletteOpen = false;
+    else workbench.openPalette();
+  }
+
   /** Select a row; one from another category also opens that category, search and all. */
   function choose(row: CatalogueRow): void {
     workbench.selectToken(row.path);
@@ -388,19 +415,38 @@
       class="tokens__search-label"
       for="theme-builder-token-filter">Search tokens</label
     >
-    <SearchField
-      id="theme-builder-token-filter"
-      aria-labelledby="theme-builder-token-filter-label"
-      placeholder="Name or CSS property"
-      size="sm"
-      autocomplete="off"
-      autocorrect="off"
-      autocapitalize="off"
-      spellcheck={false}
-      value={workbench.filter}
-      onValueChange={(next) => workbench.setFilter(next)}
-      onfocus={revealSearch}
-    />
+    <div class="tokens__search">
+      <SearchField
+        id="theme-builder-token-filter"
+        aria-labelledby="theme-builder-token-filter-label"
+        placeholder={searchPlaceholder}
+        size="sm"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck={false}
+        value={workbench.filter}
+        onValueChange={(next) => workbench.setFilter(next)}
+        onfocus={revealSearch}
+      />
+      {#if phone}
+        <div class="tokens__phone">
+          <ThemeFindToggle {workbench} iconOnly />
+          {#if offersPalette}
+            <Button
+              iconOnly
+              label="Create palette"
+              title="Create palette"
+              variant="secondary"
+              disabled={paletteBlocked}
+              onclick={togglePalette}
+            >
+              {@render paletteIcon()}
+            </Button>
+          {/if}
+        </div>
+      {/if}
+    </div>
     <!-- Colors only comes last, beside the count it narrows, so a narrow column wraps the pair
          together instead of stranding one filter beside the count. -->
     <div class="tokens__filters" role="group" aria-label="Filters">
@@ -429,26 +475,18 @@
     </div>
     <!-- Rendered before the controller arrives, disabled, so the list below it never moves down
          when the page finishes loading. -->
-    {#if workbench.groupId === 'semantic' || workbench.filters.color}
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={controller === undefined}
-        aria-expanded={workbench.paletteOpen}
-        onclick={() => {
-          // On a phone this button is out of reach while the palette is open, so it only opens.
-          if (layout === 'mobile') {
-            workbench.openPalette();
-            workbench.openEditorSheet();
-          } else if (workbench.paletteOpen) workbench.paletteOpen = false;
-          else workbench.openPalette();
-        }}
-        label={workbench.paletteOpen && layout !== 'mobile' ? 'Close palette' : 'Create palette'}
-      >
-        {#snippet leadingIcon()}
-          <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
-        {/snippet}
-      </Button>
+    {#if wide && offersPalette}
+      <div class="tokens__wide">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={paletteBlocked}
+          aria-expanded={workbench.paletteOpen}
+          onclick={togglePalette}
+          leadingIcon={paletteIcon}
+          label={workbench.paletteOpen ? 'Close palette' : 'Create palette'}
+        />
+      </div>
     {/if}
   </div>
 
@@ -582,6 +620,20 @@
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-text-muted);
   }
+  .tokens__search {
+    display: flex;
+    gap: 8px;
+  }
+  .tokens__search > :global(:first-child) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .tokens__phone {
+    display: none;
+  }
+  .tokens__wide {
+    display: grid;
+  }
   .tokens__start {
     display: flex;
     flex-wrap: wrap;
@@ -610,7 +662,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    /* A narrow list has room for the chips and the count in one line, and no more. */
+    gap: 6px 4px;
   }
   .tokens__count {
     flex: 1 1 min-content;
@@ -649,7 +702,21 @@
     .tokens {
       min-block-size: 100svh;
     }
+    .tokens__phone {
+      display: flex;
+      flex: none;
+      gap: 8px;
+    }
+    .tokens__wide {
+      display: none;
+    }
+    /* The field's own words say what it searches, so the label is for assistive technology. */
     .tokens__search-label {
+      block-size: 1px;
+      margin-block-end: -9px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
       scroll-margin-block-start: calc(var(--theme-pinned-preview, 0px) + 12px);
     }
     /* A phone scrolls the page, not a box inside it. */

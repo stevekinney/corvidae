@@ -548,10 +548,15 @@
       block-size: 1px;
     }
 
-    /* One icon-only action stays beside the message: the message gives up the width the glyph
-     * takes instead of dropping the action to a row of its own. */
+    /* One small action stays beside the message: the message gives up the width it takes, and
+     * wraps, instead of dropping the action to a row of its own. The action keeps its width: a
+     * one-word button once broke in the middle of its word. */
     .cinder-callout--beside-action > .cinder-callout__body {
       flex-wrap: nowrap;
+    }
+
+    .cinder-callout--beside-action > .cinder-callout__body > .cinder-callout__action {
+      flex: none;
     }
   }
 

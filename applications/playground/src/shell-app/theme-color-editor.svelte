@@ -69,12 +69,27 @@
   let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
   /**
-   * A family's main color sets its whole palette in both modes by default (UX audit A5); any
-   * other color starts in the scope its token defaults to.
+   * A family's main color: changing it alone leaves the other color mode and its tiers behind. An
+   * older theme that cannot update makes no palettes, so there it is a color like any other.
    */
-  const startingScope = (): EditScope =>
-    anchoredFamily(row.path) === undefined ? defaultScope(row) : 'palette';
-  let scopeChoice = $state<EditScope>(untrack(startingScope));
+  const family = $derived(controller.unfitChanges === null ? anchoredFamily(row.path) : undefined);
+  const context = $derived(workbench.context);
+  const options = $derived(scopeOptions(context, family !== undefined));
+
+  /**
+   * A family's main color sets its whole palette in both modes by default (UX audit A5); any
+   * other color starts in the scope its token defaults to. A choice stands while it is offered: the
+   * palette goes from an older theme that cannot update, and a motion scope from default motion.
+   */
+  let chosenScope = $state<EditScope | null>(null);
+  const scopeChoice = $derived<EditScope>(
+    chosenScope !== null &&
+      options.some((option) => option.value === chosenScope && !option.disabled)
+      ? chosenScope
+      : family === undefined
+        ? defaultScope(row)
+        : 'palette',
+  );
   let working = $state<DtcgColor | null>(null);
   let pickerEngaged = $state(false);
   let actionsHeight = $state(0);
@@ -88,7 +103,6 @@
   const idBase = $derived(`theme-builder-color-${row.path.replaceAll('.', '-')}`);
   const draft = $derived(controller.draft);
   const envelope = $derived(draft?.envelope ?? null);
-  const context = $derived(workbench.context);
   const scope = $derived(overrideScopeFor(scopeChoice, context));
   const mode = $derived(envelope === null ? 'literal' : editorMode(row, envelope, scope));
   const committed = $derived(
@@ -106,11 +120,8 @@
     bufferKey(row.path, scopeChoice === 'shared' ? 'source' : contextId(context)),
   );
   const buffered = $derived(draft?.inputBuffer[key]);
-  const options = $derived(scopeOptions(context, anchoredFamily(row.path) !== undefined));
   const subject = $derived(`${row.path} (${context.colorMode})`);
   const linked = $derived(mode === 'alias' || mode === 'recipe');
-  /** A family's main color: changing it alone leaves the other color mode and its tiers behind. */
-  const family = $derived(anchoredFamily(row.path));
   /** The main color sets its family in both modes; any other scope changes this token alone. */
   const wholePalette = $derived(family !== undefined && scopeChoice === 'palette');
   const familyPaths = $derived(
@@ -219,11 +230,6 @@
   });
   // Leaving the token or closing the editor puts the preview back on the committed theme.
   $effect(() => () => void untrack(() => controller.previewEdit(null)));
-
-  $effect(() => {
-    if (!options.find((option) => option.value === scopeChoice)?.disabled) return;
-    scopeChoice = startingScope();
-  });
 
   /** One working value feeds every control; a change clears any text error. */
   function setWorking(next: DtcgColor): void {
@@ -473,7 +479,7 @@
         label="Apply to"
         {options}
         value={scopeChoice}
-        onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
+        onchange={(event) => (chosenScope = event.currentTarget.value as EditScope)}
       />
     {/snippet}
 

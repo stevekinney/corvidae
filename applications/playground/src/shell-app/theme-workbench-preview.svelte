@@ -1,8 +1,14 @@
 <script module lang="ts">
-  import { previewOptions } from './theme-preview-selection.ts';
+  import { EVERYTHING_PREVIEW_ID, previewOptions } from './theme-preview-selection.ts';
 
   // The example inventory belongs to this bundle. Prepare it once, before hydration.
   const showOptions = previewOptions();
+  // A phone's picker has no label above it, so its first choice says what it is a choice of.
+  const phoneShowOptions = showOptions.map((option) =>
+    option.value === EVERYTHING_PREVIEW_ID
+      ? { ...option, triggerLabel: 'Preview everything' }
+      : option,
+  );
 </script>
 
 <script lang="ts">
@@ -17,11 +23,18 @@
    * revision and nothing else; it never touches the selected token. The section carries the
    * latest revision and whether the frame has applied it, for anything that waits on the frame.
    */
-  import { Button, Callout, Combobox, Segment, SegmentedControl } from '@lostgradient/cinder';
-  import Crosshair from '@lucide/svelte/icons/crosshair';
+  import {
+    Button,
+    Callout,
+    Combobox,
+    Popover,
+    Segment,
+    SegmentedControl,
+  } from '@lostgradient/cinder';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
-  import { onMount, untrack } from 'svelte';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import { onMount, tick, untrack } from 'svelte';
 
   import {
     catalogueRowByPath,
@@ -33,6 +46,7 @@
   import { MARK_MILLISECONDS } from './theme-preview-change-marks.ts';
   import { ThemePreviewHost } from './theme-preview-host.ts';
   import { useWebFonts } from './theme-web-fonts-store.svelte.ts';
+  import ThemeFindToggle from './theme-find-toggle.svelte';
   import ThemePreviewNote from './theme-preview-note.svelte';
   import {
     THEME_PREVIEW_MOTIONS,
@@ -51,9 +65,9 @@
 
   let frame: HTMLIFrameElement | undefined = $state();
   /*
-   * The server cannot know the width, so it renders the phone's size bar too and the stylesheet
-   * hides it from 768px; once mounted, the layout decides. A phone's first paint then already
-   * has the bar, and nothing shifts when the script reads the width.
+   * The server cannot know the width, so it renders the phone's buttons too and the stylesheet
+   * hides them from 768px; once mounted, the layout decides. A phone's first paint then already
+   * has them, and nothing shifts when the script reads the width.
    */
   let mounted = $state(false);
   /** A pick shows its first few tokens until this asks for the rest. */
@@ -72,7 +86,12 @@
     });
     return () => cancelAnimationFrame(pending);
   });
-  const sizeBar = $derived(layout === 'mobile' || !mounted);
+  const phone = $derived(layout === 'mobile' || !mounted);
+  const wide = $derived(layout !== 'mobile' || !mounted);
+  let settingsOpen = $state(false);
+  $effect(() => {
+    if (!phone) settingsOpen = false;
+  });
 
   const MOTION_LABELS: Record<ThemePreviewMotion, string> = {
     default: 'Default',
@@ -226,16 +245,40 @@
   function setColorMode(colorMode: ThemePreviewColorMode): void {
     workbench.setContext({ colorMode, motion: workbench.requestedContext.motion });
   }
+
+  let pane = $state<HTMLElement | null>(null);
+  /** Where the page was when the preview was enlarged from partway down it. */
+  let place: number | null = null;
+
+  /**
+   * An enlarged preview is part of the page rather than pinned over it, so from partway down the
+   * list it is brought into view, and shrinking it goes back to that place.
+   */
+  async function resizePreview(): Promise<void> {
+    const enlarge = !workbench.previewExpanded;
+    const from = window.scrollY;
+    workbench.previewExpanded = enlarge;
+    await tick();
+    if (enlarge) {
+      place = from;
+      if ((pane?.getBoundingClientRect().top ?? 0) < 0) {
+        pane?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    } else if (place !== null) {
+      window.scrollTo({ top: place, behavior: 'instant' });
+      place = null;
+    }
+  }
 </script>
 
 <!--
-  On a phone the note shares one line with Full preview, and a second line went under the
-  editor sheet, so it says only what the preview shows. While the sheet is open the note moves
-  into it, under Apply (theme-workbench.svelte): from the top of the page the half-height sheet
-  covers this line.
+  On a phone the note is a few words over the strip's lower edge, so it says only what the
+  preview shows. While the editor sheet is open the note moves into it, under Apply
+  (theme-workbench.svelte).
 -->
 
 <section
+  bind:this={pane}
   class="preview"
   aria-labelledby="preview-heading"
   data-testid="preview-pane"
@@ -247,7 +290,7 @@
   data-preview-revision={workbench.revision}
   data-preview-applied={workbench.previewIsStale ? 'false' : 'true'}
 >
-  <div class="preview__bar" bind:offsetHeight={workbench.previewBarHeight}>
+  <div class="preview__bar">
     <h2 id="preview-heading" class="sr-only">Preview</h2>
     <div class="preview__field">
       <Combobox
@@ -257,7 +300,7 @@
         size="sm"
         placeholder="Everything"
         searchPlaceholder="Search components"
-        options={showOptions}
+        options={phone ? phoneShowOptions : showOptions}
         maxVisibleOptions={showOptions.length}
         groupCountVisible={false}
         noMatchLabel={(query) => `No component matches “${query}”.`}
@@ -265,10 +308,51 @@
         onValueChange={(next) => workbench.selectScene(next)}
       />
     </div>
-    <!-- On phones the same action sits beside Full preview under the scene. -->
-    {#if layout !== 'mobile' || !mounted}
-      <div class="preview__find">{@render findToggle()}</div>
+    <!-- On a phone the finder sits beside the token search, and the context behind one button. -->
+    {#if wide}
+      <div class="preview__wide"><ThemeFindToggle {workbench} /></div>
+      <div class="preview__wide">{@render contextControls()}</div>
     {/if}
+    {#if phone}
+      <div class="preview__phone">
+        <Popover
+          bind:open={settingsOpen}
+          label="Preview settings"
+          placement="bottom-end"
+          sheetBelow="768px"
+        >
+          {#snippet trigger()}
+            <Button
+              iconOnly
+              label="Preview settings"
+              title="Color mode and motion"
+              variant="secondary"
+              onclick={() => (settingsOpen = !settingsOpen)}
+              data-testid="preview-settings"
+            >
+              <SlidersHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
+            </Button>
+          {/snippet}
+          {@render contextControls()}
+        </Popover>
+        <!-- Its name says what it will do, so it carries no pressed state. -->
+        <Button
+          iconOnly
+          label={workbench.previewExpanded ? 'Shrink preview' : 'Full preview'}
+          variant="secondary"
+          onclick={() => void resizePreview()}
+          data-testid="toggle-preview-size"
+        >
+          {#if workbench.previewExpanded}
+            <Minimize2 size={18} strokeWidth={1.75} aria-hidden="true" />
+          {:else}
+            <Maximize2 size={18} strokeWidth={1.75} aria-hidden="true" />
+          {/if}
+        </Button>
+      </div>
+    {/if}
+  </div>
+  {#snippet contextControls()}
     <div class="preview__context" role="group" aria-label="Preview context">
       <SegmentedControl
         id="theme-builder-color-mode"
@@ -304,18 +388,6 @@
         </SegmentedControl>
       </div>
     </div>
-  </div>
-  {#snippet findToggle()}
-    <Button
-      variant="secondary"
-      size="sm"
-      aria-pressed={workbench.picking}
-      onclick={() => (workbench.picking = !workbench.picking)}
-      data-testid="find-token"
-    >
-      <Crosshair size={16} strokeWidth={1.75} aria-hidden="true" />
-      Find a token
-    </Button>
   {/snippet}
   {#if workbench.preview.error !== null}
     <div class="preview__notes">
@@ -335,8 +407,8 @@
       A typed value that is not applied yet: a valid one is previewed, an invalid one leaves the
       preview on the last valid revision. On a wide screen the note sits under the frame, which
       gives up the room: it covers none of the preview, and the frame's top stays where it was,
-      so the scene never jumps while someone types. The phone's strip is too short, so there it
-      sits in the bar under the strip.
+      so the scene never jumps while someone types. The phone's strip is too short to give any
+      up, so there it lies over the strip's lower edge while it has something to say.
     -->
     <iframe
       bind:this={frame}
@@ -353,34 +425,12 @@
     {/if}
     {#if layout !== 'mobile'}
       <ThemePreviewNote {workbench} place="preview" />
+    {:else if !workbench.editorSheetOpen}
+      <ThemePreviewNote {workbench} place="strip" />
     {/if}
   </div>
-  <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
-  {#if sizeBar}
-    <div class="preview__size">
-      {@render findToggle()}
-      <!-- Its words name what it will do, so it carries no pressed state. -->
-      <Button
-        variant="secondary"
-        size="sm"
-        onclick={() => (workbench.previewExpanded = !workbench.previewExpanded)}
-        data-testid="toggle-preview-size"
-      >
-        {#if workbench.previewExpanded}
-          <Minimize2 size={16} strokeWidth={1.75} aria-hidden="true" />
-        {:else}
-          <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />
-        {/if}
-        {workbench.previewExpanded ? 'Shrink preview' : 'Full preview'}
-      </Button>
-      <!-- After the buttons, so a note that comes and goes never moves them. -->
-      {#if layout === 'mobile' && !workbench.editorSheetOpen}
-        <ThemePreviewNote {workbench} place="strip" />
-      {/if}
-    </div>
-  {/if}
-  <!-- Under the frame and the row under it, so neither the hint nor the list moves what is being
-       pointed at, or the button just tapped. -->
+  <!-- Under the frame, so neither the hint nor the list moves what is being pointed at. On a phone
+       it lies over the token list, so the button just tapped stays where it was too. -->
   {#if workbench.picking}
     <div class="preview__pick" data-testid="pick-bar">
       <div class="preview__pick-head">
@@ -449,13 +499,17 @@
   /* The pane fills its column, and grows past it when its bars and the frame's minimum need more
      (enlarged text): the column then scrolls the whole pane, with nothing left outside it. */
   .preview {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
     min-height: min-content;
     height: 100%;
   }
+  /* Under touch every control here is as tall as the picker, not a Button's smaller painted size. */
   .preview__bar {
+    --_cinder-painted-height-sm: var(--cinder-control-height-sm);
+    --_cinder-painted-height-md: var(--cinder-control-height-md);
     display: flex;
     flex-wrap: wrap;
     align-items: end;
@@ -645,7 +699,7 @@
    * `data-layout`: the server renders before anything knows the width, so a phone's first paint
    * must already be the phone layout, or the page shifts when the script catches up.
    */
-  .preview__size {
+  .preview__phone {
     display: none;
   }
   @media (max-width: 767.98px) {
@@ -654,16 +708,37 @@
       height: auto;
     }
     .preview__field {
-      flex-basis: 100%;
-      max-width: 100%;
+      flex-basis: 0;
+      min-width: 0;
     }
-    .preview__find {
+    /* One row: what the preview shows, how it shows it, and how much of the screen it takes. Its
+       own words say what the picker is for, so the label is for assistive technology only. */
+    .preview__bar {
+      flex-wrap: nowrap;
+      border-block-end: 0;
+      padding-block-end: 0;
+      background: var(--cinder-surface-inset);
+    }
+    .preview__field :global(label) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .preview__wide {
       display: none;
+    }
+    .preview__phone {
+      display: flex;
+      flex: none;
+      gap: 8px;
     }
     .preview__frame {
       flex: none;
-      /* With the row under it, the pinned strip takes at most 40% of the small viewport. */
-      height: clamp(6rem, calc(40svh - 4.5rem), 11rem);
+      /* The pinned strip, its row of controls included, takes at most 40% of the small viewport. */
+      height: clamp(6rem, calc(40svh - 4.75rem), 11rem);
       min-height: 0;
     }
     .preview[data-expanded='true'] .preview__frame {
@@ -675,47 +750,31 @@
     .preview__stage {
       padding-block: 8px;
     }
-    /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
+    /* Over the strip's lower edge, where nothing below it moves as it comes and goes. */
     .preview :global(.preview__stale) {
-      position: static;
-      flex: 1 1 0;
-      min-width: 0;
-      padding: 0;
-      border: 0;
-      background: none;
-      box-shadow: none;
+      position: absolute;
+      inset-block-end: 16px;
+      inset-inline: 0;
+      inline-size: fit-content;
+      max-inline-size: calc(100% - 48px);
+      margin-inline: auto;
+      padding: 4px 10px;
       font-size: var(--cinder-text-xs);
-      text-align: start;
+      pointer-events: none;
     }
-    /* The strip is pinned over the token list, so every part of it paints, this row included. */
-    .preview__size {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 0 var(--theme-edge, 12px) 8px;
+    .preview__stage {
       border-block-end: 1px solid var(--cinder-border);
-      background: var(--cinder-surface-inset);
     }
-    /* So does the finder's bar under it: unpainted, the list showed through its words. */
+    /* Painted, or the list would show through its words. */
     .preview__pick {
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline: 0;
+      z-index: 1;
       border-block-start: 0;
       border-block-end: 1px solid var(--cinder-border);
       background: var(--cinder-surface-inset);
-    }
-    .preview__context {
-      margin-inline-start: 0;
-      flex: 1 1 100%;
-      justify-content: start;
-    }
-  }
-  /* A phone on its side has width to spare and little height, so the bar keeps to one row. */
-  @media (min-width: 560px) and (max-width: 767.98px) and (orientation: landscape) {
-    .preview__field {
-      flex: 1 1 10rem;
-    }
-    .preview__context {
-      flex: 0 1 auto;
+      box-shadow: var(--cinder-shadow-md);
     }
   }
   /* The clipped heading starts at the trailing edge, clear of both rows of controls. */
