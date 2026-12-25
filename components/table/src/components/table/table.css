@@ -41,6 +41,28 @@
     --_cinder-table-controls-size: 10rem;
   }
 
+  /* The Copy `@lostgradient/cinder/enhance` adds above a table in static HTML. */
+  .cinder-table-copy {
+    display: flex;
+    justify-content: flex-end;
+    margin-block-end: var(--cinder-space-1);
+  }
+
+  /* It looks like a code block's Copy: as small, and as quiet until it is pointed at. */
+  .cinder-table-copy .cinder-copy-button[data-cinder-icon-only] {
+    inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    padding: var(--cinder-space-1);
+    border: var(--cinder-border-width) solid transparent;
+    border-radius: var(--cinder-radius-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  /* The hover fill is CopyButton's own; only its text color is lost to the muted one above. */
+  .cinder-table-copy .cinder-copy-button[data-cinder-icon-only]:hover {
+    color: var(--cinder-text-default);
+  }
+
   /* The scroll box owns the frame: the hairline border, the surface radius and the clip. The table
    * inside draws none of its own, so the frame stays put while the columns scroll under it. */
   .cinder-table-scroll {

@@ -12,7 +12,7 @@ A native `<button>` whose accessible name reflects the current state ("Copy to c
 
 ## Clipboard fallback
 
-The button calls `copyToClipboard` which prefers `navigator.clipboard.writeText` and falls back to a hidden `<textarea>` plus `document.execCommand('copy')` for older browsers and insecure contexts. If both paths fail, the button does not enter the confirmation state — consumers can rely on this to wire their own error feedback (toast, etc.) by wrapping `copyToClipboard` directly.
+The button calls `copyToClipboard` which prefers `navigator.clipboard.writeText` and falls back to a hidden `<textarea>` plus `document.execCommand('copy')` for older browsers and insecure contexts. If both paths fail, the button does not enter the confirmation state and looks as it did; the same live region announces "Copy failed", and `onError` is called so a page can add visible feedback.
 
 ## Children
 

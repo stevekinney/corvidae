@@ -35,6 +35,7 @@
     splitFlags,
     lineToneClass,
   } from './code-block-lines.ts';
+  import { describeCopySource } from './code-block-copy-source.ts';
   import type { CodeBlockAnnotation, CodeBlockProps } from './code-block.types.ts';
   import '@lostgradient/foundation/components/_scroll-fade.css';
   import './code-block.css';
@@ -111,6 +112,11 @@
   // A filename is a header of its own, so nothing floats over a named block.
   const floatingMeta = $derived(
     !filename && metaVisible && (copyFloating ?? (copyable && !languageShown)),
+  );
+  // A label floating beside Copy, whose text the stylesheet reserves room for before mount. It is
+  // capitalized here because the label it measures is drawn in capitals.
+  const floatLabel = $derived(
+    floatingMeta && copyVisible && languageShown ? language?.toUpperCase() : undefined,
   );
   const filenameParts = $derived(filename ? splitFilename(filename) : null);
 
@@ -227,6 +233,23 @@
     if (html === null || !hasLineFeatures) return html;
     return markCodeLines(html, code, annotations, highlightedNumbers) ?? (needsLines ? null : html);
   });
+  // A button the server drew would do nothing until hydration, so the server and the hydrating
+  // browser draw its place only, and an effect fills it. Without hydration,
+  // `@lostgradient/cinder/enhance` fills it from the attributes below.
+  let mounted = $state(false);
+  $effect(() => {
+    mounted = true;
+  });
+  const copySource = $derived(
+    copyVisible
+      ? describeCopySource(
+          code,
+          rendered === null ? null : highlightResult.html,
+          hasLineFeatures ? codeLines : null,
+        )
+      : undefined,
+  );
+
   // `surface="theme"` takes its colors from the highlighted HTML, so plain code keeps the default.
   const themeColors = $derived(
     surface === 'theme' && rendered !== null ? readThemeColors(rendered) : null,
@@ -315,6 +338,8 @@
     className,
   )}
   data-cinder-highlight-state={highlightResult.state}
+  {...copySource}
+  data-cinder-float-label={wrap ? undefined : floatLabel}
   style:--_cinder-code-block-digits={hasLineFeatures ? gutterDigits : undefined}
   style:--_cinder-code-block-theme-background={themeColors?.background}
   style:--_cinder-code-block-theme-text={themeColors?.text}
@@ -333,12 +358,16 @@
       {#if streaming}
         <span class="cinder-code-block__status">{streamingLabel}</span>
       {:else if copyVisible}
-        <CopyButton
-          value={code}
-          class="cinder-code-block__copy"
-          label={copyName}
-          copiedLabel="Code copied"
-        />
+        <span class="cinder-code-block__copy-slot" data-cinder-copy-label={copyName}>
+          {#if mounted}
+            <CopyButton
+              value={code}
+              class="cinder-code-block__copy"
+              label={copyName}
+              copiedLabel="Code copied"
+            />
+          {/if}
+        </span>
       {/if}
     </div>
   {:else if filenameParts}
@@ -358,12 +387,16 @@
       {#if streaming}
         <span class="cinder-code-block__status">{streamingLabel}</span>
       {:else if copyVisible}
-        <CopyButton
-          value={code}
-          class="cinder-code-block__copy"
-          label={copyName}
-          copiedLabel="Code copied"
-        />
+        <span class="cinder-code-block__copy-slot" data-cinder-copy-label={copyName}>
+          {#if mounted}
+            <CopyButton
+              value={code}
+              class="cinder-code-block__copy"
+              label={copyName}
+              copiedLabel="Code copied"
+            />
+          {/if}
+        </span>
       {/if}
     </div>
   {/if}
@@ -377,6 +410,7 @@
       scrollFadeVisible && 'cinder-_scroll-fade-inline-start cinder-_scroll-fade-inline-end',
     )}
     tabindex="0"
+    data-cinder-float-label={wrap ? floatLabel : undefined}
     {@attach viewportScrollFadeAttachment}
   >
     <!-- The svelte:boundary catches errors thrown during render of {@html highlighted}
