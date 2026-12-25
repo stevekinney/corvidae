@@ -81,6 +81,28 @@ test('tag-input: the first chip sits on the field centre and does not make it ta
   expect(Math.abs(measured.end - measured.start)).toBeLessThanOrEqual(2);
 });
 
+test('tag-input: two short tags on a phone leave no empty second line', async ({ page }) => {
+  await openFixture(page, 'tag-input');
+  const field = page.locator('.cinder-tag-input__control').first();
+  const input = field.locator('input');
+  const empty = await field.evaluate((element) => element.getBoundingClientRect().height);
+  for (const tag of ['Maps', 'Trips']) {
+    await input.fill(tag);
+    await input.press('Enter');
+  }
+  await expect(field.locator('.cinder-tag-input__chip')).toHaveCount(2);
+  // The room a 390px phone leaves beside two such tags: about 100px.
+  const height = await field.evaluate((element) => {
+    const chips = element.querySelector('.cinder-tag-input__listbox')!.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const inset = parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd) + 2;
+    (element as HTMLElement).style.inlineSize =
+      `${chips.width + parseFloat(style.columnGap) + 100 + inset}px`;
+    return element.getBoundingClientRect().height;
+  });
+  expect(height).toBe(empty);
+});
+
 test('shortcut-field: the clear mark is inside the field and clearing moves nothing', async ({
   page,
 }) => {

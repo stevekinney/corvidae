@@ -247,8 +247,10 @@
   }
 
   .cinder-tag-input__input {
-    flex: 1 1 8rem;
-    min-inline-size: min(8rem, 100%);
+    /* Room for a short tag beside the chips. At 8rem two chips on a phone pushed the empty input to a
+       line of its own, and the field drew a blank second row. */
+    flex: 1 1 5rem;
+    min-inline-size: min(5rem, 100%);
     border: none;
     background: transparent;
     padding: 0;

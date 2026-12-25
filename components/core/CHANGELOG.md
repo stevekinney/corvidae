@@ -19,9 +19,10 @@
 - `ShareCard` puts copy and share beside the value as icon buttons. A page's own `actions` keep their labels.
 - `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
-- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller.
+- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
 - The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
 - `NewsletterSignup` draws no required mark on its one field.
+- `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
 
 ## 0.41.0
 
