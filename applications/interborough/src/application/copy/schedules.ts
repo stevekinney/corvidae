@@ -209,6 +209,7 @@ export const SCHEDULE_COPY = {
       cannotLoad: (workflow: string): string => `${workflow} can’t load.`,
       deleted: (workflow: string): string => `${workflow} was deleted.`,
       provider: 'No model provider is connected.',
+      going: 'A run is still going.',
     },
     openFile: 'Open file',
     deleteAction: 'Delete schedule',
@@ -245,6 +246,13 @@ export const SCHEDULE_COPY = {
       overlapValue: {
         skip: 'Skip this one',
         queue: 'Queue this one',
+        'cancel-running': 'Cancel the run that is going',
+        allow: 'Start another run',
+      },
+      /** The policies of a schedule set in a workflow's file, which hold back scheduled runs and not Run now. */
+      overlapValueInFile: {
+        skip: 'Skip the scheduled one',
+        queue: 'Queue the scheduled one',
         'cancel-running': 'Cancel the run that is going',
         allow: 'Start another run',
       },

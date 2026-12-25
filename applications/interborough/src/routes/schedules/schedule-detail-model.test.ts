@@ -13,6 +13,7 @@ import {
   jsonProblemLine,
   lineOfParseError,
   problemLocation,
+  runGoingReason,
   runNowLabel,
   runNowOffReason,
   scheduleInput,
@@ -75,6 +76,35 @@ describe('runNowLabel', () => {
   test('always starts a second run of a workflow’s file, which is started past its overlap setting', () => {
     expect(runNowLabel('skip', 'workflow-file', true)).toBe('Start a second run');
     expect(runNowLabel('queue', 'workflow-file', true)).toBe('Start a second run');
+  });
+});
+
+describe('runGoingReason', () => {
+  const current = schedule({ currentWorkflowId: 'run-1' });
+  const going = [{ id: 'run-1', status: 'running' as const }];
+
+  test('says a run is still going, for a schedule that would skip the press', () => {
+    expect(runGoingReason(current, 'agent-run', going)).toBe('A run is still going.');
+    expect(runGoingReason(current, 'code', going)).toBe('A run is still going.');
+  });
+
+  test('is null for a workflow’s file and for every policy that takes the press', () => {
+    expect(runGoingReason(current, 'workflow-file', going)).toBeNull();
+    for (const overlap of ['allow', 'queue', 'cancel-running'] as const) {
+      expect(runGoingReason({ ...current, overlap }, 'code', going)).toBeNull();
+    }
+  });
+
+  test('is null once that run has ended, though the schedule still names it', () => {
+    expect(runGoingReason(current, 'code', [{ id: 'run-1', status: 'completed' }])).toBeNull();
+    expect(runGoingReason(current, 'code', [])).toBeNull();
+  });
+
+  test('is null while only a run the schedule does not wait for is going', () => {
+    expect(runGoingReason(schedule(), 'code', going)).toBeNull();
+    expect(
+      runGoingReason(current, 'code', [{ id: 'run-2', status: 'running' as const }]),
+    ).toBeNull();
   });
 });
 

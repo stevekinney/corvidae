@@ -31,10 +31,12 @@
     agents: readonly AgentSummary[] | undefined;
     /** Where When › Edit goes, or `undefined` for a schedule whose cadence is not edited here. */
     editPath: string | undefined;
+    /** Whether a workflow's file sets the schedule, whose Run now is not held to its overlap policy. */
+    setInFile: boolean;
     now: number;
   }
 
-  let { schedule, row, input, agents, editPath, now }: Props = $props();
+  let { schedule, row, input, agents, editPath, setInFile, now }: Props = $props();
 
   const copy = SCHEDULE_COPY.detail.card;
   const when = $derived(whenRows(schedule));
@@ -49,7 +51,9 @@
   const revision = $derived(
     pinned ? copy.revisionPinned(schedule.pinnedRevision ?? '') : copy.revisionLatest,
   );
-  const overlap = $derived(copy.overlapValue[schedule.overlap]);
+  const overlap = $derived(
+    (setInFile ? copy.overlapValueInFile : copy.overlapValue)[schedule.overlap],
+  );
 </script>
 
 <aside aria-label={copy.label} data-testid="schedule-details">

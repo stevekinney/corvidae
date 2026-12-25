@@ -15,7 +15,8 @@
    * provider; Pause and resume are the Active switch's alone.
    *
    * While a run of the schedule is going, Run now is named for what it does to that run: "Start a
-   * second run", "Queue a run" or "Replace the current run".
+   * second run", "Queue a run" or "Replace the current run". On a schedule that skips an overlapping
+   * run it is off until that run ends, with that as its reason.
    *
    * The page refreshes the moment a `schedule:fired` or `schedule:missed-fire` event arrives. Every
    * write is made against the revision (or file hash) the page read, and one that was refused for
@@ -75,6 +76,7 @@
     isFileDefined,
     jsonProblemLine,
     problemLocation,
+    runGoingReason,
     runNowLabel,
     runNowOffReason,
     scheduleInput,
@@ -278,7 +280,8 @@
     {@const input = scheduleInput(schedule, overlay.data?.inputs?.get(schedule.id), file)}
     {@const switchWritable = !fileDefined && (allowed.pause || allowed.resume)}
     {@const switchable = switchWritable || kind.kind === 'workflow-file'}
-    {@const runNowReason = runNowOffReason(row)}
+    {@const runNowReason =
+      runNowOffReason(row) ?? runGoingReason(schedule, kind.kind, runHistory.data?.items ?? [])}
     <!-- A schedule that will not start is held, whatever the Bureau last saw: its switch would claim
          it is on, so the status says what it needs, as the list's row does, and the switch is gone. -->
     {@const held = row.statusKey === 'active' && row.blockers.length > 0}
@@ -393,7 +396,7 @@
               variant="secondary"
               size="sm"
               disabled={runNowReason === null && !writable}
-              title={writeGate.title}
+              title={runNowReason ?? writeGate.title}
               {...runNowReason === null
                 ? {}
                 : { 'aria-disabled': 'true', 'aria-describedby': 'ib-schedule-run-now-reason' }}
@@ -523,6 +526,7 @@
         {input}
         agents={rowQueries.agents}
         editPath={allowed.edit ? scheduleEditPath(schedule.id) : undefined}
+        setInFile={kind.kind === 'workflow-file'}
         {now}
       />
     </div>

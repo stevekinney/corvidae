@@ -18,7 +18,7 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -1116,7 +1116,95 @@ for (const width of WIDTHS) {
       state: 'file-defined run in progress',
       source: SOURCE,
     });
+    // The card's rule is for the runs the schedule starts, so it doesn't contradict the button.
+    await expect(main.getByTestId('schedule-overlap')).toHaveText('Skip the scheduled one');
     await checkA11y(`schedule detail, a run in progress, at ${width}px`);
+  });
+}
+
+/**
+ * Answers Daily summary, which skips an overlapping run, as the engine does while the run it last
+ * started is going, until `ended` says that run finished.
+ */
+async function answerCurrentRun(page: Page, ended: () => boolean): Promise<void> {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  const scheduleId = world.schedules.dailySummary;
+  const startedAt = SAMPLE_NOW_MILLISECONDS - 38_000;
+  await page.route('**/jsonrpc', async (route: Route) => {
+    const request = route.request().postDataJSON() as {
+      method?: string;
+      params?: { scheduleId?: string; id?: string };
+    };
+    const { method, params } = request;
+    if (method === 'weft.schedules.get') {
+      const response = await route.fetch();
+      const body = (await response.json()) as { result: { id: string } };
+      await route.fulfill({
+        response,
+        json:
+          body.result.id === scheduleId
+            ? { ...body, result: { ...body.result, currentWorkflowId: GOING_RUN } }
+            : body,
+      });
+      return;
+    }
+    if (method === 'weft.workflows.list' && params?.scheduleId === scheduleId) {
+      const response = await route.fetch();
+      const body = (await response.json()) as { result: { items: unknown[]; total: number } };
+      const run = {
+        id: GOING_RUN,
+        type: 'agentRun',
+        status: ended() ? 'completed' : 'running',
+        version: '1',
+        createdAt: startedAt,
+        updatedAt: startedAt,
+      };
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          result: {
+            ...body.result,
+            items: [run, ...body.result.items],
+            total: body.result.total + 1,
+          },
+        },
+      });
+      return;
+    }
+    await route.fallback();
+  });
+}
+
+for (const width of [375, 1280]) {
+  test(`Daily summary while its run is going: Run now is off with its reason, and on again once the run ends, at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    let ended = false;
+    await resizeAndSettle(page, { width, height: 1000 });
+    await answerCurrentRun(page, () => ended);
+    await openSchedule(page, 'Daily summary');
+    const header = page.locator('main .cinder-page-header');
+
+    const runNow = header.getByRole('button', { name: 'Run now' });
+    await expect(runNow).toHaveAttribute('aria-disabled', 'true');
+    await expect(runNow).toHaveAccessibleDescription('A run is still going.');
+    await expect(runsList(page)).toContainText('Running');
+
+    await page.mouse.move(0, 0);
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'run now waits for the run going',
+      source: SOURCE,
+    });
+    await checkA11y(`schedule detail, Run now waits for a run, at ${width}px`);
+
+    ended = true;
+    await page.reload();
+    await expect(header).toBeVisible();
+    await expect(runsList(page)).not.toContainText('Running');
+    await expect(runNow).not.toHaveAttribute('aria-disabled', 'true');
   });
 }
 

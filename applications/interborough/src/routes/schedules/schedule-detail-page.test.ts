@@ -328,6 +328,35 @@ describe('a schedule while one of its runs is going', () => {
     expect(await findByRole('button', { name: 'Queue a run' })).not.toBeNull();
   });
 
+  test('holds Run now, and says why, on a schedule that would skip the press', async () => {
+    const going = runFixture('run-now', 'agentRun', { status: 'running' });
+    const { findByRole } = open(`/schedules/${DAILY}`, {
+      runs: [going],
+      schedules: [
+        scheduleFixture(DAILY, 'agentRun', {
+          description: 'Daily summary',
+          currentWorkflowId: 'run-now',
+        }),
+      ],
+    });
+
+    const button = await findByRole('button', { name: 'Run now' });
+    await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'));
+    const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toBe('A run is still going.');
+    expect(button.getAttribute('title')).toBe('A run is still going.');
+    expect(button.hasAttribute('disabled')).toBe(false);
+    await fireEvent.click(button);
+    expect(stub?.callsTo('weft.schedules.runnow')).toHaveLength(0);
+  });
+
+  test('says in the details that a file’s overlap rule is for its scheduled runs', async () => {
+    const { findByTestId } = open(`/schedules/${DIGEST}`);
+
+    const overlap = await findByTestId('schedule-overlap');
+    await waitFor(() => expect(overlap.textContent?.trim()).toBe('Skip the scheduled one'));
+  });
+
   test('keeps Run now when no run is going', async () => {
     const finished = runFixture('run-done', 'digest', { status: 'completed' });
     const { findByRole, findAllByText } = open(`/schedules/${DIGEST}`, { runs: [finished] });

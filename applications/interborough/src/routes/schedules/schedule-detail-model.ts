@@ -13,7 +13,7 @@ import {
   type ScheduleFieldSummary,
 } from '@lostgradient/cinder';
 
-import type { ScheduleSummary } from '@lostgradient/weft';
+import type { ScheduleSummary, WorkflowSummary } from '@lostgradient/weft';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { AGENT_RUN_TYPE, type ScheduleKind } from '~/src/lib/schedule-kinds.ts';
@@ -42,8 +42,9 @@ export function hasNoNextRun(
 /**
  * What Run now is called. While a run is going it says what pressing it does to that run, which
  * follows how the schedule handles overlapping runs: it starts beside it, waits for it or replaces
- * it. A schedule that skips an overlapping run keeps "Run now", and says it was skipped when it is
- * pressed. A workflow's file is started directly, whatever its trigger says of overlap.
+ * it. A schedule that skips an overlapping run keeps "Run now", which is off until that run ends
+ * ({@link runGoingReason}). A workflow's file is started directly, whatever its trigger says of
+ * overlap.
  */
 export function runNowLabel(
   overlap: ScheduleSummary['overlap'],
@@ -117,6 +118,21 @@ function blockerReason(blocker: RowBlocker): string {
 export function runNowOffReason(row: Pick<ScheduleRow, 'allBlockers'>): string | null {
   if (row.allBlockers.length === 0) return null;
   return row.allBlockers.map(blockerReason).join(' ');
+}
+
+/**
+ * Why Run now is off while a run is going, or `null` when a press would start or queue one. The
+ * engine skips a press only for the schedule's own current run, so another run of it that is going
+ * holds nothing. The runs list says when that run ends, sooner than the schedule stops naming it.
+ */
+export function runGoingReason(
+  schedule: Pick<ScheduleSummary, 'overlap' | 'currentWorkflowId'>,
+  kind: ScheduleKind['kind'],
+  runs: readonly Pick<WorkflowSummary, 'id' | 'status'>[],
+): string | null {
+  if (schedule.overlap !== 'skip' || kind === 'workflow-file') return null;
+  const current = runs.find((run) => run.id === schedule.currentWorkflowId);
+  return current?.status === 'running' ? SCHEDULE_COPY.detail.runNowOff.going : null;
 }
 
 /** The rows of the When group: Repeats, At and Time zone, as the New schedule form words them. */
