@@ -60,70 +60,12 @@
   display: block;
 }
 
-/* The sentence under the heading, and the line under it that says when the schedule runs next. */
-.ib-schedule__sentence,
-.ib-schedule__summary {
+/* The line under the header that says the workflow is paused. */
+.ib-schedule__sentence {
   margin: 0;
   color: var(--cinder-text-default);
   font-size: var(--cinder-text-md);
   overflow-wrap: anywhere;
-}
-
-/* A second line about the same schedule sits close under the sentence it adds to. */
-.ib-schedule__sentence + .ib-schedule__sentence {
-  margin-block-start: calc(-1 * var(--cinder-space-3));
-}
-
-.ib-schedule__summary {
-  margin-block: var(--cinder-space-1);
-}
-
-.ib-schedule__summary-part[data-tone='warning'] {
-  color: var(--cinder-status-warning-text);
-}
-
-/* A run that is going: "Running now" leads the summary line in the info tone. */
-.ib-schedule__summary-part[data-tone='info'] {
-  color: var(--cinder-status-info-text);
-}
-
-/* The chip under the sentence of a schedule defined in a workflow's file: a lock, then the path, close under the sentence like a second one. */
-.ib-schedule__file {
-  display: flex;
-  align-items: center;
-  gap: var(--cinder-space-2);
-  margin: calc(-1 * var(--cinder-space-3)) 0 0;
-  color: var(--cinder-text-default);
-  font-size: var(--cinder-text-md);
-  overflow-wrap: anywhere;
-}
-
-.ib-schedule__file > svg {
-  flex-shrink: 0;
-  color: var(--cinder-text-muted);
-}
-
-/* The label reads whole beside its lock, and the path reads whole after it, on a line of its own
-   when it does not fit beside them; a path breaks only at its own separators. */
-.ib-schedule__file {
-  flex-wrap: wrap;
-}
-
-.ib-schedule__file > span {
-  flex: none;
-  white-space: nowrap;
-}
-
-.ib-schedule__file > code {
-  min-inline-size: 0;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-
-@media (width < 640px) {
-  .ib-schedule__file > code {
-    flex-basis: 100%;
-  }
 }
 
 /* The header's actions in one column: the buttons. */
@@ -143,10 +85,6 @@
   gap: var(--cinder-space-2);
 }
 
-.ib-schedule__action-note {
-  margin: 0;
-}
-
 /* In a narrow header the actions take their own row beneath the title, so they start at the left. */
 @container cinder-page-header (max-width: 32rem) {
   .ib-schedule__actions {
@@ -164,22 +102,19 @@
   font-weight: 600;
 }
 
-/* The Active switch sits in the heading row beside the status, with a hairline between them. */
+/* The Active switch sits in the heading row beside the status. */
 .ib-schedule__switch {
   display: inline-flex;
   align-items: center;
 }
 
-.ib-schedule__status-divider {
-  align-self: center;
-  block-size: 1rem;
-}
-
-/* The runs and the details beside them; below the wide breakpoint the details follow the runs. */
+/* The runs and the details beside them; below the wide breakpoint the details follow the runs. They
+   stand further from the header than its own lines do from each other. */
 .ib-schedule__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--cinder-space-6);
+  margin-block-start: var(--cinder-space-3);
   min-width: 0;
 }
 

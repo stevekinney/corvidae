@@ -131,7 +131,7 @@ function headerStatus(): string | null | undefined {
 }
 
 describe('the heading of a schedule', () => {
-  test('is the name, the Active switch named label first, and one status word with the missed runs in it', async () => {
+  test('is the name, the Active switch named label first, one status word, and the sentence in the header', async () => {
     const { findByRole, findByTestId } = open(`/schedules/${DAILY}`);
 
     await findByRole('heading', { level: 1, name: 'Daily summary' });
@@ -139,17 +139,13 @@ describe('the heading of a schedule', () => {
     expect(toggle).toHaveProperty('checked', true);
     expect(toggle.hasAttribute('data-changes')).toBe(true);
     await waitFor(() => expect(headerStatus()).toBe('Missed runs'));
-    // The count is its own muted piece after the word, with no comma in the visible text.
-    const missed = document.querySelector('.cinder-page-header .cinder-status-dot__qualifier');
-    expect(missed?.textContent).toBe('4');
+    // How many were missed is said once, by the Runs list.
     expect(
-      document
-        .querySelector('.cinder-page-header [data-status-word]')
-        ?.textContent?.replace(/\s+/g, ' ')
-        .trim(),
-    ).toBe('Missed runs 4');
+      document.querySelector('.cinder-page-header [data-status-word]')?.textContent?.trim(),
+    ).toBe('Missed runs');
     // The sentence: the workflow and the agent are links, and the schedule's own time is in parentheses.
     const sentence = await findByTestId('schedule-status-line');
+    expect(sentence.closest('.cinder-page-header')).not.toBeNull();
     expect(sentence.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
       /^Runs Chat with an agent with Assistant every day at .*\.$/,
     );
@@ -170,15 +166,23 @@ describe('the heading of a schedule', () => {
     );
   });
 
-  test('has Edit, Run now and a menu, and says when it runs next and when it last ran', async () => {
-    const { findByRole, findByTestId } = open(`/schedules/${DAILY}`);
+  test('has Edit, Run now and a menu', async () => {
+    const { findByRole } = open(`/schedules/${DAILY}`);
 
     expect(await findByRole('button', { name: 'Edit' })).not.toBeNull();
     expect(await findByRole('button', { name: 'Run now' })).not.toBeNull();
     expect(await findByRole('button', { name: 'More actions' })).not.toBeNull();
-    const summary = await findByTestId('schedule-summary');
-    await waitFor(() => expect(summary.textContent).toMatch(/Next .* \(in 16 hours\)/));
-    await waitFor(() => expect(summary.textContent).toMatch(/Last ran\s+[A-Z][a-z]{2} \d+/));
+  });
+
+  test('ends the sentence with No next run for an active schedule that has none', async () => {
+    const { findByTestId } = open(`/schedules/${DAILY}`, {
+      schedules: [
+        scheduleFixture(DAILY, 'agentRun', { description: 'Daily summary', nextFireAt: null }),
+      ],
+    });
+
+    const sentence = await findByTestId('schedule-status-line');
+    expect(sentence.textContent?.replace(/\s+/g, ' ').trim()).toMatch(/\. No next run\.$/);
   });
 
   test('marks Edit, the menu and When › Edit as controls that change the schedule, so the shell holds them with Run now while the server does not answer (row 73p)', async () => {
@@ -193,7 +197,7 @@ describe('the heading of a schedule', () => {
     expect(links.length).toBeGreaterThan(0);
   });
 
-  test('a paused schedule has the switch off, says Paused, and has no next run', async () => {
+  test('a paused schedule has the switch off and says Paused, and only that, of when it runs', async () => {
     const { findByRole, findByTestId } = open(`/schedules/${TRIAGE}`);
 
     const toggle = await findByRole('switch', { name: 'Active, Inbox triage schedule' });
@@ -204,10 +208,8 @@ describe('the heading of a schedule', () => {
       .closest('.ib-schedule__switch')
       ?.querySelector('.cinder-toggle-field__label');
     expect(label?.hasAttribute('data-hidden')).toBe(true);
-    const summary = await findByTestId('schedule-summary');
-    // Paused is said once, by the status: the summary line only says when it last ran.
-    expect(summary.textContent).not.toContain('paused');
-    expect(summary.textContent?.trim()).toMatch(/^(Last ran|Never run)/);
+    const sentence = await findByTestId('schedule-status-line');
+    expect(sentence.textContent).not.toContain('No next run');
   });
 });
 
@@ -270,77 +272,100 @@ describe('a schedule that a file defines', () => {
     toggle.focus();
     expect(document.activeElement).toBe(toggle);
     const description = document.getElementById(toggle.getAttribute('aria-describedby') ?? '');
-    expect(description?.textContent).toBe('Defined in workflows/digest.json');
+    expect(description?.textContent).toBe('Set in the workflow’s file.');
   });
-});
 
-describe('the chip of a schedule that a file defines (rows 73d and 73j)', () => {
-  test('says Defined in the file’s path relative to the home, with the full path on hover, and no callout', async () => {
+  test('says so at the end of its sentence, in words and with no path', async () => {
     const { findByTestId } = open(`/schedules/${DIGEST}`);
 
-    const chip = await findByTestId('schedule-file');
-    expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('Defined in workflows/digest.json');
-    const path = await findByTestId('schedule-file-path');
-    await waitFor(() => expect(path.getAttribute('title')).toMatch(/\/workflows\/digest\.json$/));
-    expect(path.getAttribute('title')).not.toBe('workflows/digest.json');
-    // A line under the sentence, not a callout, and nothing on the page says the file locks it.
-    expect(chip.closest('.cinder-alert, .cinder-callout')).toBeNull();
-    expect(document.querySelector('.cinder-callout')).toBeNull();
+    const sentence = await findByTestId('schedule-status-line');
+    await waitFor(() =>
+      expect(sentence.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
+        /^Runs Release notes every Friday at .*, set in the workflow’s file\.$/,
+      ),
+    );
+    expect(document.querySelector('.cinder-page-header')?.textContent).not.toContain('.json');
   });
 
-  test('is not drawn for a schedule made for the workflow, which Edit opens', async () => {
-    const { findByRole, queryByTestId } = open(`/schedules/${DAILY}`);
+  test('is not said of a schedule made for the workflow, which Edit opens', async () => {
+    const { findByRole, findByTestId } = open(`/schedules/${DAILY}`);
 
     await findByRole('button', { name: 'Edit' });
-    expect(queryByTestId('schedule-file')).toBeNull();
+    const sentence = await findByTestId('schedule-status-line');
+    expect(sentence.textContent).not.toContain('file');
   });
 });
 
-describe('a schedule while one of its runs is going (rows 73c, 73d and 73e)', () => {
-  const going = runFixture('run-now', 'digest', {
-    status: 'running',
-    createdAt: Date.now() - 38_000,
-    updatedAt: Date.now() - 38_000,
-  });
+describe('a schedule while one of its runs is going', () => {
+  test('names Run now for the second run it starts, and leaves the run itself to the Runs list', async () => {
+    const going = runFixture('run-now', 'digest', {
+      status: 'running',
+      createdAt: Date.now() - 38_000,
+      updatedAt: Date.now() - 38_000,
+    });
+    const { findByRole, queryByRole } = open(`/schedules/${DIGEST}`, { runs: [going] });
 
-  test('reads Running with its switch still on, and says so first in the summary line, with a link to the run', async () => {
-    const { findByRole, findByTestId } = open(`/schedules/${DIGEST}`, { runs: [going] });
-
+    const second = await findByRole('button', { name: 'Start a second run' });
+    expect(second.hasAttribute('disabled')).toBe(false);
+    expect(queryByRole('button', { name: 'Run now' })).toBeNull();
     const toggle = await findByRole('switch', { name: 'Active, Release notes digest schedule' });
     expect(toggle).toHaveProperty('checked', true);
-    expect(toggle.getAttribute('aria-readonly')).toBe('true');
-    await waitFor(() => expect(headerStatus()).toBe('Running'));
-    const summary = await findByTestId('schedule-summary');
-    await waitFor(() =>
-      expect(summary.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
-        /^Running now: started \d+ seconds ago Open run Next .*\d{1,2}:\d{2} [AP]M /,
-      ),
-    );
-    expect(summary.textContent).not.toContain('(in ');
-    const leading = await findByTestId('schedule-running-now');
-    expect(leading.getAttribute('data-tone')).toBe('info');
-    expect(within(summary).getByRole('link', { name: 'Open run' }).getAttribute('href')).toBe(
-      '/runs/run-now',
-    );
+    expect(headerStatus()).toBeUndefined();
+
+    await fireEvent.click(second);
+    await waitFor(() => expect(stub?.callsTo('bureau.workflows.start')).toHaveLength(1));
   });
 
-  test('keeps Run now on and says beside it that it starts a second run', async () => {
-    const { findByRole, findByTestId } = open(`/schedules/${DIGEST}`, { runs: [going] });
+  test('names it for what the schedule does with a run that overlaps', async () => {
+    const going = runFixture('run-now', 'agentRun', { status: 'running' });
+    const { findByRole } = open(`/schedules/${DAILY}`, {
+      runs: [going],
+      schedules: [
+        scheduleFixture(DAILY, 'agentRun', { description: 'Daily summary', overlap: 'queue' }),
+      ],
+    });
 
-    const runNow = await findByRole('button', { name: 'Run now' });
-    expect(runNow.hasAttribute('disabled')).toBe(false);
-    const note = await findByTestId('schedule-run-now-second');
-    expect(note.textContent?.trim()).toBe('Another run is going; this starts a second one.');
+    expect(await findByRole('button', { name: 'Queue a run' })).not.toBeNull();
   });
 
-  test('says none of it when no run is going', async () => {
+  test('is off and says a run is going, on a schedule that would skip the press', async () => {
+    const going = runFixture('run-now', 'agentRun', { status: 'running' });
+    const { findByRole, queryByRole } = open(`/schedules/${DAILY}`, {
+      runs: [going],
+      schedules: [
+        scheduleFixture(DAILY, 'agentRun', {
+          description: 'Daily summary',
+          currentWorkflowId: 'run-now',
+        }),
+      ],
+    });
+
+    const button = await findByRole('button', { name: 'A run is going' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    // The label is the reason, so nothing repeats it, and the button stays in the tab order.
+    expect(button.hasAttribute('aria-describedby')).toBe(false);
+    expect(button.hasAttribute('title')).toBe(false);
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(queryByRole('button', { name: 'Run now' })).toBeNull();
+    await fireEvent.click(button);
+    expect(stub?.callsTo('bureau.schedules.runnow')).toHaveLength(0);
+  });
+
+  test('says in the details that a file’s overlap rule is for its scheduled runs', async () => {
+    const { findByTestId } = open(`/schedules/${DIGEST}`);
+
+    const overlap = await findByTestId('schedule-overlap');
+    await waitFor(() => expect(overlap.textContent?.trim()).toBe('Skip the scheduled one'));
+  });
+
+  test('keeps Run now when no run is going', async () => {
     const finished = runFixture('run-done', 'digest', { status: 'completed' });
-    const { findByRole, queryByTestId } = open(`/schedules/${DIGEST}`, { runs: [finished] });
+    const { findByRole, findAllByText } = open(`/schedules/${DIGEST}`, { runs: [finished] });
 
-    await findByRole('button', { name: 'Run now' });
-    await waitFor(() => expect(headerStatus()).toBeUndefined());
-    expect(queryByTestId('schedule-running-now')).toBeNull();
-    expect(queryByTestId('schedule-run-now-second')).toBeNull();
+    // The Runs list has read the same runs by the time it names one.
+    const ended = await findAllByText(/Succeeded|Done|Completed|Finished/);
+    expect(ended.length).toBeGreaterThan(0);
+    expect(await findByRole('button', { name: 'Run now' })).not.toBeNull();
   });
 });
 

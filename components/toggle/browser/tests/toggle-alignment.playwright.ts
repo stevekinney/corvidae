@@ -88,4 +88,32 @@ test.describe('Toggle first-line alignment, coarse pointer', () => {
       await close();
     }
   });
+
+  test('the words start where the hit area ends, and keep their own gap after that', async ({
+    browser,
+  }) => {
+    const { page, close } = await coarsePage(browser);
+    try {
+      await openAlignment(page);
+      // The hit area already holds twelve pixels after the track, so no gap is added to it.
+      for (const [testId, words] of [
+        ['single-line', '.cinder-toggle-field__label'],
+        ['state-word', '.cinder-toggle-field__state'],
+        ['locked', '.cinder-toggle-field__label'],
+      ] as const) {
+        const root = page.locator(`[data-testid="${testId}"]`);
+        const control = await boxOf(root.locator('.cinder-toggle'));
+        const first = await boxOf(root.locator(words));
+        expect(Math.abs(first.left - control.right), testId).toBeLessThanOrEqual(
+          ALIGNMENT_TOLERANCE,
+        );
+      }
+      const stateWord = page.locator('[data-testid="state-word"]');
+      const state = await boxOf(stateWord.locator('.cinder-toggle-field__state'));
+      const label = await boxOf(stateWord.locator('.cinder-toggle-field__label'));
+      expect(Math.abs(label.left - state.right - 8)).toBeLessThanOrEqual(ALIGNMENT_TOLERANCE);
+    } finally {
+      await close();
+    }
+  });
 });
