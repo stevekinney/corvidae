@@ -288,8 +288,10 @@ export async function createWorld(options: WorldOptions = {}) {
       }),
     });
     const text = await response.text();
+    // A fault an operation raises over JSON-RPC carries its HTTP status as well.
     if (response.status !== 200) {
-      return { result: undefined, fault: String(response.status), reason: undefined, text };
+      const fault = response.status === 403 ? 'Forbidden' : String(response.status);
+      return { result: undefined, fault, reason: undefined, text };
     }
     const body = JSON.parse(text) as {
       result?: unknown;

@@ -1505,7 +1505,7 @@ describe('AC11 `list` shows each enrollment once', () => {
       expect(await fleet()).toContain('probe.noop');
       expect(await world.list('local')).toEqual(listed);
     } finally {
-      await connected[Symbol.asyncDispose]();
+      connected[Symbol.dispose]();
     }
   });
 });

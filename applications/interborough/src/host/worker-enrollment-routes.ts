@@ -1,0 +1,159 @@
+/**
+ * The three machine paths a Worker calls (COR-3247), as `personal-worker`'s controller client speaks
+ * them. No workspace credential is read here: the listener's loopback guard admits the request
+ * (`host-route-policy.ts`), and then a one-use code or the record's own key is the authority.
+ *
+ * A temporary condition is 503 and never `refused`, which would make the client drop its attempt.
+ * Nothing a caller sent is repeated back.
+ *
+ * @module worker-enrollment-routes
+ */
+
+import {
+  parseWorkerPairingCommand,
+  parseWorkerPairingCommandText,
+  type WorkerPairingCommand,
+} from '@lostgradient/backchannel/worker-contracts';
+import { z } from 'zod';
+
+import type { Destination, MachineKey, WorkerEnrollment } from './worker-enrollment.ts';
+
+const MAXIMUM_BODY_BYTES = 16 * 1024;
+const MAXIMUM_CODE_LENGTH = 512;
+
+const identifier = z.uuid();
+const destinationShape = {
+  origin: z.string().max(255),
+  scopeId: identifier,
+  installationId: identifier,
+};
+const generationBody = z.strictObject(destinationShape);
+const observeBody = z.strictObject({ ...destinationShape, attemptId: identifier });
+const commandBody = z.strictObject({
+  command: z.unknown(),
+  replacement: z
+    .strictObject({ keyId: identifier, secret: z.string().min(1).max(4096) })
+    .optional(),
+});
+
+const headers = { 'cache-control': 'no-store' };
+const empty = (status: number): Response => new Response(null, { status, headers });
+const answer = (body: unknown): Response => Response.json(body, { headers });
+const malformed = (): Response => empty(400);
+
+async function boundedText(request: Request): Promise<string | undefined> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAXIMUM_BODY_BYTES) return undefined;
+    chunks.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+/** The body as `schema` reads it, refusing one that repeats a key. */
+async function body<Value>(request: Request, schema: z.ZodType<Value>): Promise<Value | undefined> {
+  const text = await boundedText(request);
+  if (text === undefined) return undefined;
+  // The contract's text parser is where duplicate keys are found; its schema is not these bodies'.
+  const scanned = parseWorkerPairingCommandText(text);
+  if (
+    !scanned.ok &&
+    scanned.issues.some(({ code }) => code === 'duplicate_key' || code === 'malformed_json')
+  )
+    return undefined;
+  const parsed = schema.safeParse(JSON.parse(text));
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Whether the contract would accept this destination at all. */
+function contractual({ origin, scopeId, installationId }: Destination): boolean {
+  return parseWorkerPairingCommand({
+    version: 1,
+    origin,
+    scopeId,
+    installationId,
+    kind: 'revoke',
+    generation: 1,
+  }).ok;
+}
+
+/** The body names the origin the request was admitted on. */
+const reachedAs = (request: Request, origin: string): boolean =>
+  origin === `http://${request.headers.get('host')}`;
+
+function machineKey(request: Request): MachineKey | undefined {
+  const secret = /^Bearer (\S{1,4096})$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  const keyId = identifier.safeParse(request.headers.get('x-corvidae-key-id'));
+  return secret === undefined || !keyId.success ? undefined : { keyId: keyId.data, secret };
+}
+
+export function workerEnrollmentRoutes(enrollment: WorkerEnrollment) {
+  const route = (handle: (request: Request) => Promise<Response>) => ({
+    POST: async (request: Request): Promise<Response> => {
+      try {
+        return await handle(request);
+      } catch {
+        return empty(503);
+      }
+    },
+  });
+
+  async function generation(request: Request): Promise<Response> {
+    const sent = await body(request, generationBody);
+    if (sent === undefined || !contractual(sent)) return malformed();
+    if (!reachedAs(request, sent.origin)) return answer({ generation: 0 });
+    return answer({ generation: await enrollment.generation(sent) });
+  }
+
+  async function observe(request: Request): Promise<Response> {
+    const sent = await body(request, observeBody);
+    const key = machineKey(request);
+    if (sent === undefined || key === undefined || !contractual(sent)) return malformed();
+    if (!reachedAs(request, sent.origin)) return empty(404);
+    const { attemptId, ...destination } = sent;
+    const view = await enrollment.observe(destination, attemptId, key);
+    return view === undefined ? empty(404) : answer(view);
+  }
+
+  async function exchange(
+    request: Request,
+    command: Exclude<WorkerPairingCommand, { kind: 'revoke' | 'confirm' }>,
+    replacement: MachineKey | undefined,
+  ): Promise<Response> {
+    const key = machineKey(request);
+    if (key === undefined) return malformed();
+    const code =
+      command.kind === 'start'
+        ? (request.headers.get('x-corvidae-owner-code') ?? undefined) || undefined
+        : undefined;
+    if (code !== undefined && (code.length > MAXIMUM_CODE_LENGTH || /\s/.test(code)))
+      return malformed();
+    if (!reachedAs(request, command.origin)) return answer({ ok: false, reason: 'refused' });
+    return answer(
+      command.kind === 'start'
+        ? await enrollment.start(command, code, key)
+        : await enrollment.exchange(command, key, replacement),
+    );
+  }
+
+  async function command(request: Request): Promise<Response> {
+    const sent = await body(request, commandBody);
+    if (sent === undefined) return malformed();
+    const parsed = parseWorkerPairingCommand(sent.command);
+    if (!parsed.ok) return malformed();
+    const { value } = parsed;
+    if ((value.kind === 'rotate') !== (sent.replacement !== undefined)) return malformed();
+    // Only an owner confirms or revokes, and no machine is one.
+    if (value.kind === 'revoke' || value.kind === 'confirm')
+      return answer({ ok: false, reason: 'refused' });
+    return exchange(request, value, sent.replacement);
+  }
+
+  return {
+    '/worker-pairing/v1/generation': route(generation),
+    '/worker-pairing/v1/observe': route(observe),
+    '/worker-pairing/v1/command': route(command),
+  };
+}

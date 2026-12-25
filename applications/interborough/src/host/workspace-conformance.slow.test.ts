@@ -244,6 +244,25 @@ const CONNECTION_OPERATIONS = [
   ['interborough.connections.grants.revoke', { connectionId, grantee }],
 ] as const;
 
+/** A current administrator's alone (COR-3247), so params naming nothing are enough for anyone else. */
+const WORKER_OPERATIONS = [
+  ['interborough.workers.list', {}],
+  ['interborough.workers.pairing.create', { label: 'guessed' }],
+  ['interborough.workers.pairing.cancel', { codeId: '00000000-0000-4000-8000-000000000000' }],
+  ['interborough.workers.revoke', { installationId: '00000000-0000-4000-8000-000000000000' }],
+] as const;
+
+test('the Worker operations are refused to everyone but a current administrator', async () => {
+  const a = await workspace('workspace-a', ['alice', 'bob', 'grantee', 'admin']);
+  for (const actor of ['alice', 'bob', 'grantee', 'foreign', 'removed']) {
+    for (const [method, params] of WORKER_OPERATIONS) {
+      const { status, text } = await call(a.host, actor, method, params);
+      expect(status, `${method} ${actor}`).toBe(403);
+      expect(text).not.toContain('workspace-a-secret');
+    }
+  }
+});
+
 test('the connection operations show and change nothing for a caller with no connection of its own', async () => {
   const a = await workspace('workspace-a', ['alice', 'bob', 'grantee', 'admin']);
   for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
@@ -281,6 +300,7 @@ test('two authenticated workspaces share definition names without sharing privat
   const operations: string[] = [
     ...WORKSPACE_CONFORMANCE_GROUPS.flatMap((group) => group.operations.map(([name]) => name)),
     ...CONNECTION_OPERATIONS.map(([name]) => name),
+    ...WORKER_OPERATIONS.map(([name]) => name),
   ];
   expect(
     bureau.children
@@ -324,6 +344,9 @@ test('two authenticated workspaces share definition names without sharing privat
     'GET /host/oauth/callback/:id durable-oauth-callback',
     'POST /host/api-keys/jsonrpc interactive-key-management',
     'POST /triggers/:workflow trigger-receive',
+    'POST /worker-pairing/v1/command worker-pairing',
+    'POST /worker-pairing/v1/generation worker-pairing',
+    'POST /worker-pairing/v1/observe worker-pairing',
   ]);
   for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
     const response = await fetch(new URL('/host/api-keys/jsonrpc', a.host.url), {
