@@ -12,7 +12,7 @@
     {
       "reason": "Rendering the message transcript itself — use chat for the active conversation surface."
     },
-    { "reason": "Building app-wide primary navigation — use side-navigation or navigation-bar." }
+    { "reason": "Building app-wide primary navigation — use side-navigation or navigation." }
   ],
   "related": ["chat", "chat-conversation-header", "side-navigation"]
 }

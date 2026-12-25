@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3570",
+  "branch": "steve/cor-3570-agent-header-memory",
+  "checkedAt": "2d70ede9123cf05b91bb65b925f0a081ec6232eb",
+  "briefVersion": "bb8136e10f3d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The note that the count covers only your own chats shows on hover, focus or tap, not always. agent-header.test.ts status line test (count button, tooltip through aria-describedby); agent-presentation.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "agent-header.test.ts keeps New chat in the header while no provider is connected (aria-disabled, tooltip reason); the Connect a provider line is kept"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "agent-memory.test.ts marks the open memory's row with the tint alone, as the current one (row 45f); selectable-row unit tests; components/core/browser/tests/selectable-row-control.playwright.ts, a tinted selection draws no bar and keeps a system-color border under forced colors"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "agent-memory-count.test.ts: drop and Undo, server refusal, two forgets with one undone, live update while the toast is open, tab left with success and with failure; red before the implementation"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Independent design review at 03f0016c5a: rows 38b, 38c, 45a, 45c, 45f, 45s and 46g all matches. 46g: the page no longer shows any identifier, because #1980 on main hides one that only repeats the name. '0 chats' (an agent with only schedule or goal chats) has no capture."
+    }
+  ]
+}

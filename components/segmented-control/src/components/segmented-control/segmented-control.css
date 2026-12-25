@@ -33,7 +33,7 @@
        options stay reachable by scrolling and by arrow keys. Overflow on one
        axis clips the other too, so the box keeps room for an option's focus
        ring (box-shadow, or the forced-colors outline at a 1px offset) and hands
-       it straight back with a matching negative margin, as NavigationBar does;
+       it straight back with a matching negative margin, as Navigation does;
        the cap adds the room on both sides so the control itself can still
        reach the full width of its container. */
     --_cinder-segmented-control-ring-room: calc(

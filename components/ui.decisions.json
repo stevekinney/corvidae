@@ -228,7 +228,7 @@
     },
     {
       "id": "no-accent-stripe",
-      "decision": "A status surface is a tint and an icon inside one edge and a selected row is a tint only; no accent stripe (a thicker or saturated border-inline-start) remains on Callout, vertical NavigationItem, RunStepTimeline panels and lanes, CapabilityGate's callout, NavigationBar's mobile active row or JsonSchemaEditor's invalid row.",
+      "decision": "A status surface is a tint and an icon inside one edge and a selected row is a tint only; no accent stripe (a thicker or saturated border-inline-start) remains on Callout, vertical NavigationItem, RunStepTimeline panels and lanes, CapabilityGate's callout, Navigation's mobile active row or JsonSchemaEditor's invalid row.",
       "kind": "owner",
       "source": "COR-1821; components/core/src/styles/accent-stripe.test.ts (guard)",
       "decidedBy": "owner",

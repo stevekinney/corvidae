@@ -4,7 +4,7 @@
  * actions in view above a phone shell's bottom tab bar before anything is scrolled: it sticks to the
  * bottom of the scrolling page, which ends where the tab bar starts, and covers no tab. Measured on
  * the `toast-region` assertion fixture with `?docked-page=1`, a column the height of the viewport
- * with the scrolling page above an in-flow bottom NavigationBar, as Interborough's shell lays a
+ * with the scrolling page above an in-flow bottom Navigation, as Interborough's shell lays a
  * phone out. The page keeps 12px of room at its end as a spacer after the content, not as bottom
  * padding (which a sticky bar stays inside), so the bar sits flush on the tabs, not 12px above
  * them. The boxes are read in one pass.
@@ -36,7 +36,7 @@ test('at 320px a docked action bar sits above the bottom tab bar, in view before
       scrolled: scroller?.scrollTop ?? -1,
       overflows: scroller === null ? false : scroller.scrollHeight > scroller.clientHeight,
       bar: box('[data-testid="docked-page"] .cinder-docked-action-bar'),
-      tabs: box('[data-testid="docked-page"] nav.cinder-navigation-bar'),
+      tabs: box('[data-testid="docked-page"] nav.cinder-navigation'),
       approve: box('[data-testid="docked-page"] .cinder-docked-action-bar button:last-of-type'),
     };
   });
