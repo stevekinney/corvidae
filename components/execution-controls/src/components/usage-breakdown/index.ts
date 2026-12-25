@@ -1,4 +1,4 @@
-/** The public surface of `@lostgradient/model-connection-picker/usage`. */
+/** The public surface of `@lostgradient/execution-controls/usage`. */
 import UsageBreakdown from './usage-breakdown.svelte';
 
 export * from './usage-breakdown.types.ts';

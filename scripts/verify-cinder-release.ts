@@ -8,7 +8,11 @@ import { oldestAcceptedInstalls } from './release-ranges.ts';
 import { svelteCompileWarnings } from './svelte-compile-warnings.ts';
 
 const [name, tarball, ...upstreamTarballs] = process.argv.slice(2);
-if (!name || !['markdown', 'cinder', 'editor', 'chat'].includes(name) || !tarball) {
+if (
+  !name ||
+  !['markdown', 'cinder', 'editor', 'chat', 'execution-controls'].includes(name) ||
+  !tarball
+) {
   throw new Error(
     'Usage: bun scripts/verify-cinder-release.ts <package> <tarball> [upstream-tarballs...]',
   );
@@ -76,7 +80,7 @@ try {
   await copyFile(join(import.meta.dir, 'cinder-release-consumer.ts'), consumer);
   await $`node ${consumer} ${name}`.cwd(scratch);
   if (name === 'markdown') await $`bun ${consumer} ${name}`.cwd(scratch);
-  if (name === 'cinder' || name === 'editor' || name === 'chat') {
+  if (name === 'cinder' || name === 'editor' || name === 'chat' || name === 'execution-controls') {
     // The package root, so the whole library graph resolves, with the stylesheet export a consumer
     // adds beside it. The root graph holds the CommonJS dependencies Vite cannot pre-bundle for it.
     const entry = join(scratch, 'browser.ts');
@@ -87,6 +91,8 @@ try {
           'export * from "@lostgradient/cinder"; import "@lostgradient/cinder/styles"; import "@lostgradient/cinder/divider/styles";',
         editor: 'export * from "@lostgradient/editor";',
         chat: 'export * from "@lostgradient/chat"; import "@lostgradient/chat/styles";',
+        'execution-controls':
+          'export * from "@lostgradient/execution-controls"; export * from "@lostgradient/execution-controls/usage"; export * from "@lostgradient/execution-controls/workers";',
       }[name],
     );
     const installed: { exports: Record<string, ExportTarget> } = await Bun.file(

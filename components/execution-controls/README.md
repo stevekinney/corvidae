@@ -1,6 +1,20 @@
-# @lostgradient/model-connection-picker
+# @lostgradient/execution-controls
 
-Browser-only presentation of model connections: each provider account, its status, the actions the host permits, and the models a person can choose. It loads nothing, stores nothing and holds no credential. The host maps its own data to `ModelConnectionPresentation` and owns `selected`.
+Browser-only Svelte controls for model connections, Workers and usage. They load nothing, store nothing and hold no credential.
+
+## Install
+
+```sh
+npm install @lostgradient/execution-controls @lostgradient/cinder @lostgradient/model-connections svelte
+```
+
+Cinder, model-connections and Svelte are peer dependencies. Load Cinder's base stylesheet once, with `import '@lostgradient/cinder/styles'`; each control brings its own.
+
+A project that type-checks with `skipLibCheck: false` needs `esnext.disposable` in `compilerOptions.lib`, because Cinder's Shiki dependency declares `Symbol.dispose`.
+
+## Model connections
+
+The picker presents each provider account, its status, the actions the host permits, and the models a person can choose. The host maps its own data to `ModelConnectionPresentation` and owns `selected`.
 
 ```svelte
 <ModelConnectionPicker
@@ -16,7 +30,7 @@ Leave out `onSelect` for a read-only view, and `onAction` to draw no actions. A 
 
 ## Workers
 
-`@lostgradient/model-connection-picker/workers` presents Workers: name, status and whether new work may go there, where work runs, last seen, capabilities, and the actions the host permits. Every row shows the Worker's identifier beside its name and carries it in the accessible names, because two names can look the same however they are compared. The list performs nothing. The host maps its own records to `WorkerPresentation`, owns `selectedWorkerId` and confirms each action.
+`@lostgradient/execution-controls/workers` presents Workers: name, status and whether new work may go there, where work runs, last seen, capabilities, and the actions the host permits. Every row shows the Worker's identifier beside its name and carries it in the accessible names, because two names can look the same however they are compared. The list performs nothing. The host maps its own records to `WorkerPresentation`, owns `selectedWorkerId` and confirms each action.
 
 ```svelte
 <WorkerList
@@ -38,10 +52,7 @@ The list does not announce that an action is under way. The host says so, with `
 
 ```svelte
 <script lang="ts">
-  import {
-    WorkerList,
-    type WorkerPresentation,
-  } from '@lostgradient/model-connection-picker/workers';
+  import { WorkerList, type WorkerPresentation } from '@lostgradient/execution-controls/workers';
 
   let { workers }: { workers: readonly WorkerPresentation[] } = $props();
   let pending = $state<string>();
@@ -63,7 +74,7 @@ The list does not announce that an action is under way. The host says so, with `
 
 ## Usage
 
-`@lostgradient/model-connection-picker/usage` presents one model call's or one period's usage: the billing source, where the sender says it ran, token counts, what was charged, the provider's quota and a budget. It fetches nothing, converts no event and works out no price or total. The host maps its own records to `UsageRecord`.
+`@lostgradient/execution-controls/usage` presents one model call's or one period's usage: the billing source, where the sender says it ran, token counts, what was charged, the provider's quota and a budget. It fetches nothing, converts no event and works out no price or total. The host maps its own records to `UsageRecord`.
 
 ```svelte
 <UsageBreakdown

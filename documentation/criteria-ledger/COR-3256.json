@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3256",
+  "branch": "steve/cor-3256-execution-controls",
+  "checkedAt": "ab91d1b510e0d993f0208ab5949c3dc0eeec9be9",
+  "briefVersion": "94253810d280",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "Nothing is published. The release workflow accepts execution-controls; the first publish of the new name needs the staged procedure in documentation/repository/workspace-layout.md."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "No version is on npm yet. The clean consumer reads CORVIDAE_AGENT_CONTROLS_PACKAGE to run against a published version or a tarball."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "No release job has run, and scripts/published-exports.json waits for the readback."
+    }
+  ]
+}
