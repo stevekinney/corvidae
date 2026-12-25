@@ -1,7 +1,7 @@
 {
   "issue": "COR-3570",
   "branch": "steve/cor-3570-agent-header-memory",
-  "checkedAt": "c5e6c8befb6449cc3f7bdb308755ad5cfbaeb618",
+  "checkedAt": "a0b905b1c92b3b2d7687846e468e2f9de717be94",
   "briefVersion": "bb8136e10f3d",
   "status": "BLOCKED",
   "criteria": [
