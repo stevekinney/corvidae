@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import type { ComponentProps } from 'svelte';
 
 import type { WorkflowState, WorkflowTimelineEntry } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
@@ -234,6 +235,7 @@ describe('TimelineTab', () => {
       width: number,
       state: Partial<WorkflowState> & { id: string },
       entries: WorkflowTimelineEntry[],
+      file: Partial<ComponentProps<typeof TimelineTabHarness>> = {},
     ) {
       restoreWidth = spyOnWidth(width).restore;
       return render(TimelineTabHarness, {
@@ -242,6 +244,7 @@ describe('TimelineTab', () => {
           workflow: workflow(state),
           liveObservations: liveObservations(),
           finalizerStatus: null,
+          ...file,
         },
       });
     }
@@ -292,6 +295,40 @@ describe('TimelineTab', () => {
       expect(
         view.container.querySelector('.ib-step-detail__status')?.firstElementChild?.textContent,
       ).toBe('Step 1');
+    });
+
+    const charge = { title: 'Charge the card', kind: 'activity', handler: 'agent' };
+    const ofFile = { documentWorkflow: true, names: { steps: [charge], reachedAt: 1 } };
+    const retried = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'failed', duration: 5 }),
+      entry({ step: 2, stepIndex: 1, operationType: 'sleep', operationLabel: 'sleep' }),
+      entry({ step: 3, stepIndex: 0, documentStep: 0, duration: 5 }),
+    ];
+
+    test('is the try that succeeded when the only step took more than one', async () => {
+      const view = show(900, { id: 'wf-auto-retried', status: 'completed' }, retried, ofFile);
+      await waitFor(() => expect(view.getByText('1 step ran')).not.toBeNull());
+      await waitFor(() =>
+        expect(view.container.querySelector('article[data-step="3"]')).not.toBeNull(),
+      );
+    });
+
+    test('counts no step as none when the filter leaves only the pause between tries', async () => {
+      const tries = [...Array(5).keys()].flatMap((at) => [
+        entry({ step: at * 2 + 1, stepIndex: 0, documentStep: 0, status: 'failed', duration: 5 }),
+        entry({
+          step: at * 2 + 2,
+          stepIndex: at + 1,
+          operationType: 'sleep',
+          operationLabel: 'sleep',
+          status: at === 4 ? 'running' : 'completed',
+        }),
+      ]);
+      const view = show(900, { id: 'wf-pause-only', status: 'running' }, tries, ofFile);
+      await waitFor(() => expect(view.getByText('1 step so far')).not.toBeNull());
+      await fireEvent.click(view.getByRole('radio', { name: 'Running' }));
+      expect(view.container.querySelectorAll('[data-step-row]')).toHaveLength(1);
+      expect(view.getByText('1 step so far')).not.toBeNull();
     });
 
     test.each([

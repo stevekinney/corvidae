@@ -15,7 +15,8 @@
    *
    * ## The step that opens itself
    *
-   * Beside the list, the step a failed run ended on, or the one a run is in, is open from the start.
+   * Beside the list, the step a failed run ended on, the one a run is in, or a finished run's only one
+   * is open from the start.
    * Nobody chose it, so it neither filters the Events section nor goes in the address.
    *
    * ## What a step can do
@@ -172,6 +173,8 @@
     numbers.size === 0 ? 0 : String(Math.max(...numbers.values())).length,
   );
 
+  const stepCount = $derived(countSteps(entries, numbers, documentWorkflow));
+
   /** What an action on a step calls it: its title, else the engine's name for it. */
   function actionLabel(entry: WorkflowTimelineEntry): string {
     return titles.get(entry.step) ?? entry.operationLabel;
@@ -204,6 +207,11 @@
 
   let quickFilter = $state<TimelineQuickFilter>('all');
   const filteredEntries = $derived(filterTimelineEntries(entries, quickFilter, openSteps));
+  /** How many of the steps the filter shows; a pause between tries, alone, belongs to one of them all. */
+  const shownCount = $derived(
+    countSteps(filteredEntries, numbers, documentWorkflow) ||
+      (filteredEntries.length === 0 ? 0 : stepCount),
+  );
 
   let pageIndex = $state(0);
 
@@ -271,13 +279,20 @@
 
   let frame = $state<HTMLElement>();
   let frameWidth = $state(0);
+  /** A run's only step. However many tries it took, the last of them stands for it. */
+  const onlyStep = $derived(
+    stepCount === 1
+      ? (entries.findLast((entry) => numbers.has(entry.step)) ?? entries.at(-1))
+      : undefined,
+  );
+  const failedStep = $derived(
+    workflow.status === 'completed' || workflow.status === 'cancelled'
+      ? undefined
+      : entries.findLast((entry) => entry.status === 'failed' || entry.status === 'timed-out'),
+  );
   const leadingStep = $derived(
     isTerminalStatus(workflow.status)
-      ? entries.length === 1
-        ? entries[0]
-        : workflow.status === 'completed' || workflow.status === 'cancelled'
-          ? undefined
-          : entries.findLast((entry) => entry.status === 'failed' || entry.status === 'timed-out')
+      ? (failedStep ?? onlyStep)
       : entries.findLast((entry) => openSteps.has(entry.step)),
   );
   // Once, and only where both panes show: a step that opened itself on a narrow screen would hide
@@ -510,11 +525,7 @@
       >
         {#snippet header()}
           <h3 class="ib-steps-heading">
-            {RUN_STEPS_COPY.heading(
-              countSteps(filteredEntries, numbers, documentWorkflow),
-              countSteps(entries, numbers, documentWorkflow),
-              !isTerminalStatus(workflow.status),
-            )}
+            {RUN_STEPS_COPY.heading(shownCount, stepCount, !isTerminalStatus(workflow.status))}
           </h3>
           {#if longList}
             <SegmentedControl
