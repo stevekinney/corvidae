@@ -199,6 +199,28 @@
     border-block-start-color: var(--cinder-border-muted);
   }
 
+  /* `divided={false}`: no rule under the header or over the footer, scrolling or not. The edges have
+   * no width, so forced colours draws none either, as in a GroupedList. */
+  .cinder-modal__panel[data-cinder-divided='false']
+    > :is(.cinder-modal__header, .cinder-modal__footer) {
+    border-block-width: 0;
+  }
+
+  /* What scrolls behind the header fades out under it instead. The fade reaches back over the
+   * body's start padding to the header's edge. */
+  .cinder-modal__body.cinder-_scroll-fade-start::before {
+    inset-block-start: calc(var(--cinder-space-3) * -1);
+  }
+
+  /* The shared recipe's forced-colours rule is outranked by its own attribute rule, which would
+   * paint the themed gradient there. This fade is off in forced colours. */
+  @media (forced-colors: active) {
+    .cinder-modal__body.cinder-_scroll-fade.cinder-_scroll-fade-start::before {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
   /* With no close button to keep clear of, a header that carries trailing content uses the same
      padding at both edges. */
   .cinder-modal__header[data-cinder-trailing]:not([data-cinder-closable]) {

@@ -459,6 +459,28 @@
     border-block-start-color: var(--cinder-border-muted);
   }
 
+  /* `divided={false}`: no rule under the header or over the footer, scrolling or not. The edges have
+   * no width, so forced colours draws none either, as in a GroupedList. */
+  .cinder-drawer__panel[data-cinder-divided='false']
+    > :is(.cinder-drawer__header, .cinder-drawer__footer) {
+    border-block-width: 0;
+  }
+
+  /* What scrolls behind the header fades out under it instead. The fade reaches back over the
+   * body's start padding to the header's edge. */
+  .cinder-drawer__body.cinder-_scroll-fade-start::before {
+    inset-block-start: calc(var(--cinder-space-3) * -1);
+  }
+
+  /* The shared recipe's forced-colours rule is outranked by its own attribute rule, which would
+   * paint the themed gradient there. This fade is off in forced colours. */
+  @media (forced-colors: active) {
+    .cinder-drawer__body.cinder-_scroll-fade.cinder-_scroll-fade-start::before {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
   /* A bottom sheet's footer is a bar on a real surface, not a strip over the content (COR-2322
    * AC2): the body scrolls under a 24px fade that ends at the bar's top edge instead of a hard
    * rule, and the bar keeps clear of a bottom safe area. It restates no background, so the
