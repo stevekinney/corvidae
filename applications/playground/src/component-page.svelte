@@ -655,7 +655,6 @@
           unsatisfiedRequired: [],
           hasUnsatisfiedRequired: false,
           requiresExamplePlayground: false,
-          examplePlaygroundReason: undefined,
         }
       : buildPlaygroundModel(documentation.propsManifest),
   );
@@ -697,18 +696,19 @@
           documentation.propsManifest.importPath,
           previewRecipe?.props,
           previewRecipe?.snippetChildren,
+          previewRecipe?.snippetImports,
         ),
   );
   /**
    * Whether the GENERATED artifacts — the live bare mount and the copyable
    * snippet — can be trusted for this component. False when a required prop has
-   * no synthesizable value (the snippet would not compile) or when the component
+   * no written value (the snippet would not compile) or when the component
    * is documented through its examples instead.
    *
    * This gates ONLY the generated pieces. It deliberately does NOT gate the
    * section: the featured example, the prop controls, and the surrounding chrome
-   * stay. Gating the whole `.dx-play` block on this is what made a synthesis
-   * failure indistinguishable from a component that genuinely has no props —
+   * stay. Gating the whole `.dx-play` block on this is what made a missing
+   * value indistinguishable from a component that genuinely has no props —
    * ~20 components lost their entire Playground section and were told, falsely,
    * that they had nothing to adjust.
    */
@@ -728,37 +728,42 @@
   });
 
   /**
-   * The reader-facing explanation for a missing generated preview, or `null`
-   * when there is nothing to explain. Three distinct states the old single line
-   * collapsed into one (usually untrue) sentence:
-   *
-   *  - `example-only`  — the component is documented through its examples.
-   *  - `unsatisfied`   — a required prop can't be synthesized, so the generated
-   *                      snippet is withheld. Names the props, because "we
-   *                      couldn't" is only useful if the reader can see what.
-   *  - `no-props`      — the honest original: there really is nothing to adjust.
+   * The compound root a part composes into, or `undefined` for anything that is
+   * not a part. Drives the stage's compose-guidance branch: a part has no live
+   * mount and no examples of its own, so without this its stage is a permanently
+   * empty frame. Pointing at the root — which documents the real composition — is
+   * the useful thing to put there.
    */
-  type PlaygroundNote =
-    | { kind: 'example-only'; reason: 'behavior' | 'structured-children' }
-    | { kind: 'unsatisfied'; props: string[]; hasFallback: boolean }
-    | { kind: 'no-props' };
+  const composesInto = $derived(
+    documentation === null
+      ? undefined
+      : COMPOUND_COMPONENT_PARENTS[documentation.propsManifest.kebabName],
+  );
 
-  const playgroundNote = $derived.by<PlaygroundNote | null>(() => {
-    if (playgroundModel.requiresExamplePlayground) {
-      return {
-        kind: 'example-only',
-        reason: playgroundModel.examplePlaygroundReason ?? 'behavior',
-      };
+  /**
+   * The required props nobody wrote a value for, when no example can stand in for the preview.
+   * A page that shows an example, or links a part to its whole, needs no second explanation.
+   */
+  const unsatisfiedWithoutExample = $derived(
+    playgroundModel.requiresExamplePlayground ||
+      overviewExample !== undefined ||
+      composesInto !== undefined
+      ? []
+      : playgroundModel.unsatisfiedRequired,
+  );
+  /** Without anything in it the Props panel is left out, and the preview takes its room. */
+  const hasPropsPanel = $derived(
+    hasGeneratedControls ||
+      (canGenerateFromProps && playgroundModel.seeds.length > 0) ||
+      unsatisfiedWithoutExample.length > 0,
+  );
+  /** What the caption under a live preview adds: how to change it, or why that is not possible. */
+  const livePreviewHint = $derived.by(() => {
+    if (hasGeneratedControls) return 'Change a value in the Props panel to update it.';
+    if (playgroundModel.skipped.length > 0) {
+      return `Not adjustable here: ${playgroundModel.skipped.join(', ')}.`;
     }
-    if (playgroundModel.unsatisfiedRequired.length > 0) {
-      return {
-        kind: 'unsatisfied',
-        props: playgroundModel.unsatisfiedRequired,
-        hasFallback: overviewExample !== undefined,
-      };
-    }
-    if (playgroundModel.controls.length === 0) return { kind: 'no-props' };
-    return null;
+    return playgroundModel.seeds.length > 0 ? '' : 'This component has no adjustable props.';
   });
 
   // The bare component constructor for the Playground section's LIVE preview
@@ -785,28 +790,17 @@
    * manifest and the preview recipe, so the server and the client agree on it before the bare
    * module loads.
    */
-  const livePreviewPossible = $derived(canGenerateFromProps && canMountBare);
+  const livePreviewPossible = $derived(
+    canGenerateFromProps && canMountBare && previewRecipe?.prefersFeaturedExample !== true,
+  );
   const hasResizableStage = $derived(
     hasGeneratedControls || overviewExample !== undefined || livePreviewPossible,
   );
 
   const bareComponent = $derived(
-    documentation === null || !canMountBare || previewRecipe?.prefersFeaturedExample === true
+    documentation === null || !livePreviewPossible
       ? undefined
       : resolveBareComponent(bareComponentModule, documentation.component.exportName),
-  );
-
-  /**
-   * The compound root a part composes into, or `undefined` for anything that is
-   * not a part. Drives the stage's compose-guidance branch: a part has no live
-   * mount and no examples of its own, so without this its stage is a permanently
-   * empty frame. Pointing at the root — which documents the real composition — is
-   * the useful thing to put there.
-   */
-  const composesInto = $derived(
-    documentation === null
-      ? undefined
-      : COMPOUND_COMPONENT_PARENTS[documentation.propsManifest.kebabName],
   );
 
   // The `{@attach …}` factory that mounts the bare component live. The props are
@@ -1129,7 +1123,9 @@
                           <Maximize size={15} strokeWidth={1.75} aria-hidden="true" />
                         {/if}
                       {/snippet}
-                      {isFocusMode ? 'Exit' : 'Expand'}
+                      <span class="dx-viewport__expand-label"
+                        >{isFocusMode ? 'Exit' : 'Expand'}</span
+                      >
                     </Button>
                   </div>
                 </div>
@@ -1210,9 +1206,7 @@
                     </div>
                     <p class="dx-stage__note">
                       <span class="dx-stage__label">Live preview</span>
-                      {hasGeneratedControls
-                        ? 'Renders with the values in the Props panel. Change one to update it.'
-                        : ''}
+                      {livePreviewHint}
                     </p>
                   </div>
                 {:else if overviewExample !== undefined && !snapshotMode}
@@ -1303,14 +1297,12 @@
                     ></div>
                     <p class="dx-stage__note">
                       <span class="dx-stage__label">Live preview</span>
-                      {hasGeneratedControls
-                        ? 'Renders with the values in the Props panel. Change one to update it.'
-                        : ''}
+                      {livePreviewHint}
                     </p>
                   </div>
                 {/if}
               </div>
-              <!-- The snippet is the one piece a synthesis failure really does invalidate: with an
+              <!-- The snippet is the one piece a missing value really does invalidate: with an
                    unsatisfiable required prop it would not compile if pasted. Withhold IT, and say
                    why in the props panel, rather than withholding the whole section. -->
               {#if componentName !== 'chat' && canGenerateFromProps && !isFocusMode}
@@ -1324,7 +1316,7 @@
                 </div>
               {/if}
             </div>
-            {#if componentName !== 'chat'}
+            {#if componentName !== 'chat' && hasPropsPanel}
               <aside
                 class={[
                   'dx-playground__panel',
@@ -1335,31 +1327,14 @@
                 {#if hasGeneratedControls}
                   <div class="dx-play__controls-head">Props</div>
                 {/if}
-                {#if playgroundNote !== null}
+                {#if unsatisfiedWithoutExample.length > 0}
                   <p class="dx-play__note">
-                    {#if playgroundNote.kind === 'example-only'}
-                      {#if playgroundNote.reason === 'structured-children'}
-                        This component is documented through its examples — it requires structured
-                        child composition the playground can't synthesize.
-                      {:else}
-                        This component is documented through its examples — its behavior depends on
-                        data, callbacks, or an anchored interaction the playground can't synthesize.
-                      {/if}
-                    {:else if playgroundNote.kind === 'unsatisfied'}
-                      No generated snippet:
-                      <code>{playgroundNote.props.join(', ')}</code>
-                      {playgroundNote.props.length === 1
-                        ? "is a required prop the playground can't synthesize a value for."
-                        : "are required props the playground can't synthesize values for."}
-                      {playgroundNote.hasFallback
-                        ? 'The featured example above is a real, working instance.'
-                        : ''}
-                    {:else}
-                      This component has no adjustable props. See the examples for usage.
-                    {/if}
+                    No preview: <code>{unsatisfiedWithoutExample.join(', ')}</code>
+                    {unsatisfiedWithoutExample.length === 1 ? 'needs' : 'need'} data the props panel can’t
+                    edit.
                   </p>
                 {/if}
-                {#if canGenerateFromProps && playgroundModel.skipped.length > 0}
+                {#if hasGeneratedControls && playgroundModel.skipped.length > 0}
                   <p class="dx-play__skipped">
                     Not adjustable here: {playgroundModel.skipped.join(', ')}.
                   </p>
@@ -1373,10 +1348,7 @@
                         <code class="dx-seed__value">{seed.source}</code>
                       </div>
                     {/each}
-                    <p class="dx-play__note">
-                      Placeholder data, so the preview renders a real instance. Not adjustable here
-                      — the code copies with these values.
-                    </p>
+                    <p class="dx-play__note">Sample data. The code copies with these values.</p>
                   </div>
                 {/if}
                 {#if hasGeneratedControls}
@@ -1406,10 +1378,15 @@
                             id="pg-{control.name}"
                             label={control.name}
                             labelVisible={false}
-                            options={control.options.map((option) => ({
-                              value: option,
-                              label: option,
-                            }))}
+                            options={[
+                              ...(control.hasDefault || control.required === true
+                                ? []
+                                : [{ value: '', label: 'Not set' }]),
+                              ...control.options.map((option) => ({
+                                value: option,
+                                label: option,
+                              })),
+                            ]}
                             bind:value={
                               () => String(playgroundValues[control.name] ?? control.value),
                               (next) => (playgroundValues[control.name] = next)
@@ -2352,7 +2329,7 @@
       height: auto;
       padding: min(4px, var(--cinder-space-1)) 0;
       /* At enlarged text the wordmark stops growing before it pushes search to another row. */
-      font-size: min(1.375rem, 12vw);
+      font-size: min(1.375rem, 10vw);
     }
 
     .dx-nav :global(.dx-nav__search) {
@@ -2602,7 +2579,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2) var(--cinder-space-3);
-    padding: var(--cinder-space-2-5, 0.625rem) var(--cinder-space-3);
+    padding: var(--cinder-space-2-5, 0.625rem) var(--cinder-space-4);
     border-block-end: 1px solid var(--cinder-border-muted);
   }
   .dx-viewport__expand {
@@ -2616,6 +2593,23 @@
   }
   .dx-viewport__readout:empty {
     position: absolute;
+  }
+  /* A phone has room for the widths and one icon, so the words and the readout stay for a screen
+     reader only and the controls keep to one row. */
+  @media (max-width: 30rem) {
+    .dx-viewport__expand :global(.cinder-button) {
+      gap: 0;
+      padding-inline: var(--cinder-space-2);
+    }
+    .dx-viewport__expand-label,
+    .dx-viewport__readout {
+      position: absolute;
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   /*
@@ -2642,13 +2636,19 @@
   }
   .dx-playground__stage .dx-stage__canvas {
     flex: 1;
-    min-height: 18rem;
+    min-height: 8rem;
+  }
+  /* The code block's own inset, so the controls, the component, the caption and the code all start
+     on one line. */
+  .dx-playground__stage :is(.dx-stage__canvas, .dx-stage__note) {
+    padding-inline: var(--cinder-space-4);
   }
   /* The code is the card's last row, so the card's border is the only one it has. */
   .dx-playground__snippet {
     border-block-start: 1px solid var(--cinder-border);
   }
   .dx-playground__snippet :global(.cinder-code-block) {
+    --cinder-code-block-edge: transparent;
     border: 0;
     border-radius: 0;
   }
@@ -2774,6 +2774,43 @@
   }
   .dx-toc__list::-webkit-scrollbar {
     display: none;
+  }
+  /* Tabs that run past an edge fade there, so a cut word reads as more to scroll to. A strip that
+     fits has no scroll range, so nothing fades. Chromium holds the last value once a strip grows to
+     fit, so the wide layout, where every strip fits, leaves the animation out. So does reduced
+     motion, which cuts every animation to its end and would fade the wrong edge. */
+  @media (max-width: 40rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      .dx-toc__list {
+        mask-image: linear-gradient(
+          to right,
+          transparent,
+          black var(--dx-toc-fade-start),
+          black calc(100% - var(--dx-toc-fade-end)),
+          transparent
+        );
+        animation: dx-toc-fade linear;
+        animation-timeline: scroll(self inline);
+      }
+    }
+  }
+  @property --dx-toc-fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --dx-toc-fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @keyframes dx-toc-fade {
+    from {
+      --dx-toc-fade-end: 2.5rem;
+    }
+    to {
+      --dx-toc-fade-start: 2.5rem;
+    }
   }
   .dx-toc__link {
     display: block;
@@ -3082,7 +3119,8 @@
   }
   .dx-stage__note {
     margin: 0;
-    padding: var(--cinder-space-2) var(--cinder-space-4);
+    /* The canvas's own inset, so the caption starts where the component above it does. */
+    padding: var(--cinder-space-2) clamp(1rem, 2.5vw, 1.75rem);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
   }

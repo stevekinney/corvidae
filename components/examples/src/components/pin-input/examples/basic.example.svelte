@@ -6,10 +6,15 @@
 
 <script lang="ts">
   import { PinInput } from '@lostgradient/cinder';
+
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let fieldId = $derived(`${mountIdPrefix ?? uid}-verification-code`);
+
   let code = $state('');
 </script>
 
-<PinInput id="basic-pin" bind:value={code} label="Verification code" />
+<PinInput id={fieldId} bind:value={code} label="Verification code" />
 
 {#if code.length === 6}
   <p style="margin-top: 0.75rem; color: var(--cinder-text-muted);">Submitted: {code}</p>

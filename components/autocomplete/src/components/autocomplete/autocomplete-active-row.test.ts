@@ -28,6 +28,8 @@ describe('Autocomplete suggestion rows', () => {
         stylesheet,
       );
     expect(rule).not.toBeNull();
+    expect(rule?.[1]).toContain('inset-block: 0');
+    expect(rule?.[1]).not.toContain('border-radius');
     expect(rule?.[1]).toContain('margin-inline-end: auto');
     expect(rule?.[1]).toContain('background: var(--cinder-accent-solid)');
   });

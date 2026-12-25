@@ -64,7 +64,11 @@ export function bus(): () => ChannelLike {
 }
 
 let counter = 0;
-export function tab(store: MemoryThemeStore, channel: ChannelLike | null = null) {
+export function tab(
+  store: MemoryThemeStore,
+  channel: ChannelLike | null = null,
+  evaluates: ThemeEvaluator = evaluator,
+) {
   const workbench = new ThemeWorkbenchState();
   const persistence = new ThemeBuilderPersistence({
     openStore: async () => store,
@@ -73,7 +77,7 @@ export function tab(store: MemoryThemeStore, channel: ChannelLike | null = null)
   });
   const controller = new ThemeBuilderController({
     workbench,
-    evaluator,
+    evaluator: evaluates,
     persistence,
     newId: () => `theme-${(counter += 1)}`,
     now: () => '2026-10-13T00:00:00.000Z',

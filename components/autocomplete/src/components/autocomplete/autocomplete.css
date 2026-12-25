@@ -20,6 +20,11 @@
     color: var(--cinder-text-default);
   }
 
+  /* Room between the active option's bar and its words. */
+  .cinder-autocomplete__option.cinder-_option-row {
+    padding-inline: var(--cinder-space-3);
+  }
+
   /* The suggestions float on a surface that has its own edge, so the active row is not boxed again
    * inside it: its raised fill is the cursor, as the rows of a menu read, and a ring around it is
    * a second frame. Forced colours keep the shared `outline: Highlight` cursor. The floating
@@ -30,18 +35,35 @@
   }
 
   /* The raised fill alone sits about 1.1:1 from the panel in a dark theme, too faint to show which
-     row Enter will pick. An accent bar on the row's inline start is the cue that survives both
-     themes; it takes no layout space and it mirrors in a right-to-left page. */
+     row Enter will pick. An accent bar down the row's whole inline start is the cue that survives
+     both themes; it takes no layout space and it mirrors in a right-to-left page. The corners it
+     touches are square, so the bar never tapers. Bun lowers logical corners to a list of languages, so
+     each direction names its own. */
+  .cinder-autocomplete__option.cinder-_option-row[data-cinder-active]:not(
+      .cinder-autocomplete__status
+    ):where(:not([dir='rtl'], [dir='rtl'] *), [dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .cinder-autocomplete__option.cinder-_option-row[data-cinder-active]:not(
+      .cinder-autocomplete__status
+    ):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
   .cinder-autocomplete__option.cinder-_option-row[data-cinder-active]:not(
       .cinder-autocomplete__status
     )::before {
     content: '';
     position: absolute;
-    inset-block: var(--cinder-space-1);
+    inset-block: 0;
     inset-inline: 0;
     margin-inline-end: auto;
-    inline-size: var(--cinder-space-0-5);
-    border-radius: var(--cinder-radius-full);
+    inline-size: var(--cinder-space-1);
     background: var(--cinder-accent-solid);
     pointer-events: none;
   }

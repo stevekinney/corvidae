@@ -189,3 +189,83 @@ for (const testId of ['suggested-280', 'suggested-350', 'suggested-720']) {
     if (testId !== 'suggested-280') expect(Math.abs(distance.y - title.y)).toBeLessThanOrEqual(2);
   });
 }
+
+/**
+ * How far short of the group's end edge each box of one row stops, in whole pixels. Every one is a
+ * box whose end the layout sets, never where a line of text happens to end, which the fonts decide.
+ * `content` is the edge the row's padding leaves; `column` is the box the subtitle's lines fill.
+ */
+function endInsets(page: Page, testId: string) {
+  return page.getByTestId(testId).evaluate((row) => {
+    const group = row.closest('.cinder-grouped-list__group');
+    const content = row.querySelector('.cinder-grouped-list-item__content');
+    if (group === null || content === null) throw new Error('The row stands in no group');
+    const edge = group.getBoundingClientRect().right;
+    const part = (name: string) => row.querySelector(`.cinder-grouped-list-item__${name}`);
+    const inset = (name: string) => {
+      const box = part(name)?.getBoundingClientRect();
+      return box === undefined ? undefined : Math.round(edge - box.right);
+    };
+    const style = getComputedStyle(content);
+    const padding = parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth);
+    // A wide row's column is the text column; a narrow one dissolves it into the heading.
+    const column = getComputedStyle(part('text')!).display === 'contents' ? 'heading' : 'text';
+    return {
+      content: Math.round(edge - content.getBoundingClientRect().right + padding),
+      column: inset(column),
+      trailing: inset('trailing'),
+      action: inset('action'),
+      actions: inset('actions'),
+    };
+  });
+}
+
+// COR-3595: a time-led row with no chevron ends its text as far from the group's edge as it starts.
+test('in a 358px group a time-led row with no chevron ends its text 16px from the edge', async ({
+  page,
+}) => {
+  await open(page);
+  expect(await endInsets(page, 'edge-open-358')).toMatchObject({
+    content: 16,
+    column: 16,
+    trailing: 16,
+  });
+  expect(await endInsets(page, 'edge-open-bare-358')).toMatchObject({ content: 16, column: 16 });
+});
+
+test('in a wide group a time-led row with no chevron ends its text 16px from the edge', async ({
+  page,
+}) => {
+  await open(page);
+  // The text column ends before the distance, so only a row with none takes it to the end.
+  expect(await endInsets(page, 'edge-open-720')).toMatchObject({ content: 16, trailing: 16 });
+  expect(await endInsets(page, 'edge-open-bare-720')).toMatchObject({ content: 16, column: 16 });
+});
+
+test('rows with a chevron, its column or an action, and rows not time-led, keep their edges', async ({
+  page,
+}) => {
+  await open(page);
+  for (const width of [358, 720]) {
+    for (const kind of ['chevron', 'column']) {
+      expect(await endInsets(page, `edge-${kind}-${width}`), `${kind} ${width}`).toMatchObject({
+        content: 36,
+        trailing: 36,
+      });
+    }
+  }
+  expect(await endInsets(page, 'edge-action-358')).toMatchObject({
+    content: 8,
+    trailing: 64,
+    action: 8,
+  });
+  expect(await endInsets(page, 'edge-action-720')).toMatchObject({ trailing: 64, action: 8 });
+  expect(await endInsets(page, 'edge-actions-358')).toMatchObject({
+    content: 8,
+    trailing: 8,
+    actions: 8,
+  });
+  expect(await endInsets(page, 'edge-actions-720')).toMatchObject({ content: 8, actions: 8 });
+  expect(await endInsets(page, 'edge-plain-358')).toMatchObject({ content: 8, trailing: 8 });
+  expect(await endInsets(page, 'edge-plain-720')).toMatchObject({ content: 8, trailing: 8 });
+});

@@ -17,7 +17,7 @@ Clusters related action buttons into a unified visual group with shared borders.
 </ButtonGroup>
 ```
 
-A group is one continuous shape: only its outer corners are rounded, every inner join is square, and one hairline seam separates neighbours. A vertical group caps its outer corners at the control radius, so pill-shaped Buttons stack into one rounded column rather than a column of lozenges. A member wrapped in another element, such as a `Tooltip` or a `Dropdown`, fills its place in the group like a bare Button.
+A group is one continuous shape: only its outer corners are rounded, every inner join is square, and one hairline seam separates neighbours, also while one is hovered or pressed. A vertical group caps its outer corners at the control radius, so pill-shaped Buttons stack into one rounded column rather than a column of lozenges. A member wrapped in another element, such as a `Tooltip` or a `Dropdown`, fills its place in the group like a bare Button.
 
 ## Split button
 

@@ -30,6 +30,7 @@
     sideBySide = false,
     density = 'comfortable',
     framed = false,
+    divided = true,
     class: className,
     actions,
     ...rest
@@ -196,6 +197,7 @@
   data-cinder-side-by-side={(sideBySide && !stack) || undefined}
   data-cinder-density={density}
   data-cinder-framed={framed || undefined}
+  data-cinder-divided={divided ? undefined : 'false'}
   data-cinder-phone={(sideBySide && !stack && phoneViewport.current) || undefined}
 >
   {#each items as item (item.id ?? item.term)}

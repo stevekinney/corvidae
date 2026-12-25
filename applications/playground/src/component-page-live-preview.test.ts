@@ -93,16 +93,18 @@ describe('toMountProps', () => {
   });
 
   test.each([
-    ['floating-action', { 'aria-label': 'Create item' }],
-    ['meter', { ariaLabel: 'Storage usage' }],
-    ['phone-input', { id: 'playground-phone-input', label: 'Phone number' }],
-    ['pin-input', { id: 'playground-pin-input', label: 'Verification code' }],
-    ['progress', { ariaLabel: 'Task progress' }],
-    ['rating', { id: 'playground-rating', label: 'Rating' }],
-    ['search-field', { 'aria-label': 'Search components' }],
-    ['tag-input', { 'aria-label': 'Tags' }],
-  ])('supplies an accessible preview baseline for %s', (componentName, expectedProps) => {
-    expect(toMountProps([], {}, [], previewRecipeFor(componentName))).toMatchObject(expectedProps);
+    ['floating-action', 'aria-label'],
+    ['meter', 'ariaLabel'],
+    ['phone-input', 'label'],
+    ['pin-input', 'label'],
+    ['progress', 'ariaLabel'],
+    ['rating', 'label'],
+    ['search-field', 'aria-label'],
+    ['tag-input', 'aria-label'],
+  ])('names the bare %s through %s', (componentName, prop) => {
+    expect(toMountProps([], {}, [], previewRecipeFor(componentName))[prop]).toEqual(
+      expect.stringMatching(/\w/),
+    );
   });
 
   test('supplies Marquee with an accessible label and rendered content', () => {
@@ -613,7 +615,7 @@ describe('live preview accessible names', () => {
     ['file-upload', 'Attachments'],
     ['input', 'Email address'],
     ['number-input', 'Quantity'],
-    ['search-field', 'Search components'],
+    ['search-field', 'Search projects'],
     ['select', 'Priority'],
     ['tag-input', 'Tags'],
     ['textarea', 'Description'],
@@ -628,11 +630,10 @@ describe('live preview accessible names', () => {
     element.id = LIVE_MOUNT_CONTAINER_ID;
     document.body.append(element);
 
-    // The page seeds a required `id` control as `<name>-example` (and Select's options); the
-    // recipe supplies the name.
+    // The page seeds a required `id` control as `<name>-example`; the content written for the
+    // component supplies the name.
     const teardown = createLivePreviewMount({ mountErrors })(module.default, {
       id: `${kebabName}-example`,
-      ...(kebabName === 'select' ? { options: [{ value: 'one', label: 'Label one' }] } : {}),
       ...toMountProps([], {}, [], previewRecipeFor(kebabName)),
     })(element);
 

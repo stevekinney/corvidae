@@ -22,6 +22,14 @@
     max-inline-size: 100%;
   }
 
+  /* Two groups side by side stand further apart than one group's own controls, so each reads as a
+     set: a selected Bold beside a selected Align left looked like two picks from one row. */
+  .cinder-toolbar[data-cinder-orientation='horizontal']:has(
+      > .cinder-toolbar__group + .cinder-toolbar__group
+    ) {
+    column-gap: var(--cinder-space-4);
+  }
+
   .cinder-toolbar__group {
     display: flex;
     align-items: center;

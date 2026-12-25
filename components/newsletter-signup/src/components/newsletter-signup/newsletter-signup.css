@@ -80,6 +80,12 @@
     flex-basis: 100%;
   }
 
+  /* The form is one field and a button, so "this one is required" tells nobody anything, and the
+     lone asterisk only raised a question. The field itself stays `required`. */
+  .cinder-newsletter-signup .cinder-_required-marker {
+    display: none;
+  }
+
   .cinder-newsletter-signup__note,
   .cinder-newsletter-signup__success,
   .cinder-newsletter-signup__error {
