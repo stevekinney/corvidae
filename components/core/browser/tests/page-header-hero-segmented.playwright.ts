@@ -250,15 +250,33 @@ for (const tone of TONES) {
   });
 }
 
+/** Narrower than the options, so a radio control falls back to its stacked radio list. */
+async function stack(control: Locator, inlineSize = 'var(--cinder-space-24)') {
+  await control.evaluate((element, size) => {
+    element.closest<HTMLElement>('.cinder-page-header__hero-actions')!.style.inlineSize = size;
+  }, inlineSize);
+  await expect(control).toHaveAttribute('data-cinder-orientation', 'vertical');
+}
+
+for (const tone of TONES) {
+  test(`a disabled choice stacked on the ${tone} hero is readable without a pill`, async ({
+    page,
+  }) => {
+    await open(page, 320);
+    const control = page.locator(`#segmented-${tone}-off`);
+    // "On" and "Off" still share a row at the wider size.
+    await stack(control, 'var(--cinder-space-12)');
+    for (const option of await control.locator(OPTION).all()) {
+      await expect(option).toBeDisabled();
+      expect(await labelContrast(page, option)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    }
+  });
+}
+
 test('a stacked, focused choice keeps a readable label on its pill', async ({ page }) => {
   await open(page, 320);
   const radio = page.locator('#segmented-accent-radio');
-  await radio.evaluate((element) => {
-    // Narrower than the options, so the control falls back to its stacked radio list.
-    element.closest<HTMLElement>('.cinder-page-header__hero-actions')!.style.inlineSize =
-      'var(--cinder-space-24)';
-  });
-  await expect(radio).toHaveAttribute('data-cinder-orientation', 'vertical');
+  await stack(radio);
   const chosen = radio.locator(CHOSEN);
   expect(await labelContrast(page, chosen)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
   await page.keyboard.press('Tab');

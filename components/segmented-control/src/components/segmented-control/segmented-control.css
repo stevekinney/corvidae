@@ -213,6 +213,11 @@
     background: transparent;
     box-shadow: none;
     font-size: var(--cinder-text-sm);
+    /* With no pill behind it, a disabled chosen row takes the idle rows' disabled colour. */
+    --_cinder-segmented-control-disabled-pill-label: var(
+      --_cinder-segmented-control-disabled-label,
+      var(--cinder-text-disabled)
+    );
   }
 
   .cinder-segmented-control-container[data-cinder-stacked]
