@@ -559,6 +559,10 @@ test.describe('the picture of a block', () => {
       await viewport.evaluate((element) => {
         element.scrollLeft = element.scrollWidth;
       });
+      await page
+        .locator('.cinder-code-block')
+        .first()
+        .screenshot({ path: join(images, `screen-scrolled-320-${theme}.png`) });
       const bytes = await takePicture(page, 0, `picture-scrolled-320-${theme}.png`);
       const full = await viewport.evaluate((element) => element.scrollWidth);
       expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(full * 2);
@@ -623,3 +627,208 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+/** The pixels of a picture at device positions, and each stack of `fills` as the canvas paints it. */
+const pixelsAt = (page: Page, bytes: Buffer, points: number[][], fills: string[][] = []) =>
+  page.evaluate(
+    async ({ data, points, fills }) => {
+      const picture = await createImageBitmap(new Blob([new Uint8Array(data)]));
+      const canvas = new OffscreenCanvas(picture.width, picture.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(picture, 0, 0);
+      const read = (x: number, y: number) => [...context.getImageData(x, y, 1, 1).data].join();
+      const found = points.map(([x, y]) => read(Math.round(x!), Math.round(y!)));
+      const painted = fills.map((stack) => {
+        for (const fill of stack) {
+          context.fillStyle = fill;
+          context.fillRect(0, 0, 1, 1);
+        }
+        return read(0, 0);
+      });
+      return { width: picture.width, found, painted };
+    },
+    { data: [...bytes], points, fills },
+  );
+
+/** How many pixels of one picture differ from another of the same size. */
+const differences = (page: Page, first: Buffer, second: Buffer) =>
+  page.evaluate(
+    async (files) => {
+      const [one, two] = await Promise.all(
+        files.map(async (data) => {
+          const picture = await createImageBitmap(new Blob([new Uint8Array(data)]));
+          const canvas = new OffscreenCanvas(picture.width, picture.height);
+          const context = canvas.getContext('2d')!;
+          context.drawImage(picture, 0, 0);
+          return context.getImageData(0, 0, picture.width, picture.height);
+        }),
+      );
+      if (one!.width !== two!.width || one!.height !== two!.height) return Infinity;
+      const a = new Uint32Array(one!.data.buffer);
+      const b = new Uint32Array(two!.data.buffer);
+      return a.reduce((count, value, index) => count + (value === b[index] ? 0 : 1), 0);
+    },
+    [[...first], [...second]],
+  );
+
+/** A run of text on the page, from the block's left, right and top edges. */
+const textOnScreen = (page: Page, block: number, selector: string, text: string) =>
+  page
+    .locator('.cinder-code-block')
+    .nth(block)
+    .evaluate(
+      (element, { selector, text }) => {
+        const walker = document.createTreeWalker(
+          element.querySelector(selector)!,
+          NodeFilter.SHOW_TEXT,
+        );
+        while (walker.nextNode()) {
+          const node = walker.currentNode as Text;
+          // The label is drawn in capitals from a source in lower case.
+          const start = node.data.toLowerCase().indexOf(text.toLowerCase());
+          if (start < 0) continue;
+          const range = document.createRange();
+          range.setStart(node, start);
+          range.setEnd(node, start + text.length);
+          const run = range.getBoundingClientRect();
+          const around = element.getBoundingClientRect();
+          return {
+            left: run.left - around.left,
+            right: around.right - run.right,
+            top: run.top - around.top,
+            bottom: run.bottom - around.top,
+          };
+        }
+        throw new Error(`No ${text} on screen.`);
+      },
+      { selector, text },
+    );
+
+const drawnRun = async (page: Page, text: string): Promise<Drawn> => {
+  const run = await page.evaluate(
+    (wanted) =>
+      (window as unknown as { drawn: Drawn[] }).drawn.find((drawn) => drawn.text === wanted),
+    text,
+  );
+  expect(run, `${text} is drawn`).toBeDefined();
+  return run!;
+};
+
+test.describe('the picture shows what the block shows', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  for (const theme of ['light', 'dark'] as const) {
+    for (const dir of ['ltr', 'rtl'] as const) {
+      test(`a label with no filename stays at the start, ${theme} ${dir}`, async ({ page }) => {
+        await open(page, { theme, dir, strict: false });
+        await watchPicture(page);
+        await enhance(page, controls);
+        const screen = await textOnScreen(page, 1, '.cinder-code-block__language', 'TYPESCRIPT');
+        const block = page.locator('.cinder-code-block').nth(1);
+        await block.screenshot({ path: join(images, `screen-label-${dir}-${theme}.png`) });
+        await takePicture(page, 1, `picture-label-${dir}-${theme}.png`);
+        const label = await drawnRun(page, 'TYPESCRIPT');
+        expect(Math.abs(label.left - screen.left)).toBeLessThanOrEqual(1);
+      });
+
+      test(`a floating label is there to see, ${theme} ${dir}`, async ({ page }) => {
+        await open(page, { theme, dir, strict: false });
+        await watchPicture(page);
+        await enhance(page, controls);
+        // The floating labels: beside a scrolling block, and over two that wrap.
+        for (const index of [6, 7, 8]) {
+          const block = page.locator('.cinder-code-block').nth(index);
+          const screen = await textOnScreen(
+            page,
+            index,
+            '.cinder-code-block__language',
+            'TYPESCRIPT',
+          );
+          const inset = await block
+            .locator('.cinder-code-block__meta')
+            .evaluate((meta) => Number.parseFloat(getComputedStyle(meta).paddingLeft));
+          const name = `floating-${index}-${dir}-${theme}.png`;
+          await block.screenshot({ path: join(images, `screen-${name}`) });
+          const bytes = await takePicture(page, index, `picture-${name}`);
+          const label = await drawnRun(page, 'TYPESCRIPT');
+          // At the block's end, where the buttons left out stood.
+          const fromEnd = dir === 'rtl' ? label.left : label.width - label.right;
+          expect(Math.abs(fromEnd - inset)).toBeLessThanOrEqual(1);
+          const points: number[][] = [];
+          for (let y = screen.top * 2; y < screen.bottom * 2; y += 1) {
+            for (let x = label.left * 2; x < label.right * 2; x += 1) points.push([x, y]);
+          }
+          const { found } = await pixelsAt(page, bytes, points);
+          // Letters are more than one color; a label painted over leaves only the fill.
+          expect(new Set(found).size, `ink where block ${index}'s label is`).toBeGreaterThan(1);
+        }
+      });
+
+      test(`a note stays put and tinted when the code scrolls, ${theme} ${dir}`, async ({
+        page,
+      }) => {
+        await resizeAndSettle(page, { width: 320, height: 900 });
+        await open(page, { theme, dir, strict: false });
+        await watchPicture(page);
+        await enhance(page, controls);
+        const block = page.locator('.cinder-code-block').first();
+        const viewport = block.locator('.cinder-code-block__viewport');
+        const scrollTo = (fraction: number) =>
+          viewport.evaluate((element, fraction) => {
+            const sign = getComputedStyle(element).direction === 'rtl' ? -1 : 1;
+            element.scrollLeft = sign * fraction * (element.scrollWidth - element.clientWidth);
+            return element.scrollWidth - element.clientWidth;
+          }, fraction);
+        expect(await scrollTo(0)).toBeGreaterThan(0);
+        const word = await textOnScreen(page, 0, '.cinder-code-block__annotation', 'note');
+        const colors = await block.evaluate((element) => {
+          const note = element.querySelector('.cinder-code-block__annotation')!;
+          const row = note.getBoundingClientRect();
+          return {
+            row: row.top - element.getBoundingClientRect().top + row.height / 2,
+            behind: getComputedStyle(element).backgroundColor,
+            tint: getComputedStyle(note).backgroundColor,
+            bar: getComputedStyle(note, '::after').backgroundColor,
+          };
+        });
+        const pictures: Buffer[] = [];
+        for (const [fraction, position] of [
+          [0, 'unscrolled'],
+          [0.5, 'partway'],
+          [1, 'scrolled'],
+        ] as const) {
+          await scrollTo(fraction);
+          const name = `note-${position}-${dir}-${theme}.png`;
+          await block.screenshot({ path: join(images, `screen-${name}`) });
+          const bytes = await takePicture(page, 0, `picture-${name}`);
+          pictures.push(bytes);
+          const run = await drawnRun(page, 'note');
+          const [drawn, shown] =
+            dir === 'rtl' ? [run.width - run.right, word.right] : [run.left, word.left];
+          expect.soft(Math.abs(drawn - shown), `the note, ${position}`).toBeLessThanOrEqual(1);
+          const y = colors.row * 2;
+          const { width } = await pixelsAt(page, bytes, []);
+          // Device pixels from the picture's start edge: in the bar, past it, and at the far edge.
+          const from = (start: number) => (dir === 'rtl' ? width - 1 - start : start);
+          const { found, painted } = await pixelsAt(
+            page,
+            bytes,
+            [
+              [from(4), y],
+              [from(20), y],
+              [from(width - 21), y],
+            ],
+            [
+              [colors.behind, colors.bar],
+              [colors.behind, colors.tint],
+            ],
+          );
+          const [bar, tint] = painted;
+          expect.soft(found, `the note's row, ${position}`).toEqual([bar, tint, tint]);
+        }
+        expect(await differences(page, pictures[0]!, pictures[1]!)).toBe(0);
+        expect(await differences(page, pictures[0]!, pictures[2]!)).toBe(0);
+      });
+    }
+  }
+});
