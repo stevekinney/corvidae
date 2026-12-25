@@ -558,6 +558,15 @@
     .cinder-callout--beside-action > .cinder-callout__body > .cinder-callout__action {
       flex: none;
     }
+
+    /* These few words often take two short lines, so the second starts under the first, not under
+     * the icon: a formatting context of its own keeps clear of the floated icon on every line. */
+    .cinder-callout--beside-action
+      > .cinder-callout__body
+      > .cinder-callout__message
+      > .cinder-callout__content {
+      display: flow-root;
+    }
   }
 
   /* ----------------------------------------

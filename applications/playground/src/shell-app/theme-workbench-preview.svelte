@@ -310,7 +310,7 @@
     </div>
     <!-- On a phone the finder sits beside the token search, and the context behind one button. -->
     {#if wide}
-      <div class="preview__wide"><ThemeFindToggle {workbench} /></div>
+      <div class="preview__wide preview__find"><ThemeFindToggle {workbench} /></div>
       <div class="preview__wide">{@render contextControls()}</div>
     {/if}
     {#if phone}
@@ -320,6 +320,7 @@
           label="Preview settings"
           placement="bottom-end"
           sheetBelow="768px"
+          class="preview-settings"
         >
           {#snippet trigger()}
             <Button
@@ -432,10 +433,12 @@
   <!-- Under the frame, so neither the hint nor the list moves what is being pointed at. On a phone
        it lies over the token list, so the button just tapped stays where it was too. -->
   {#if workbench.picking}
-    <div class="preview__pick" data-testid="pick-bar">
+    <div class="preview__pick" data-testid="pick-bar" bind:offsetHeight={workbench.pickBarHeight}>
       <div class="preview__pick-head">
         <div class="preview__pick-text" role="status">
-          {#if workbench.picked === null}
+          {#if workbench.picked === null && phone}
+            Tap the preview to find its tokens
+          {:else if workbench.picked === null}
             Choose part of the preview<span class="preview__pick-keys"
               >, or Tab to it and press Enter,</span
             > to see which tokens it uses.
@@ -506,10 +509,7 @@
     min-height: min-content;
     height: 100%;
   }
-  /* Under touch every control here is as tall as the picker, not a Button's smaller painted size. */
   .preview__bar {
-    --_cinder-painted-height-sm: var(--cinder-control-height-sm);
-    --_cinder-painted-height-md: var(--cinder-control-height-md);
     display: flex;
     flex-wrap: wrap;
     align-items: end;
@@ -694,6 +694,12 @@
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-canvas);
   }
+  /* Centered on the picker beside it, which touch makes the taller of the two. */
+  .preview__find {
+    display: grid;
+    align-items: center;
+    block-size: var(--cinder-control-height-sm);
+  }
   /*
    * The phone rules key on the same breakpoint as `theme-workbench-layout.ts`, not on
    * `data-layout`: the server renders before anything knows the width, so a phone's first paint
@@ -731,9 +737,16 @@
       display: none;
     }
     .preview__phone {
+      /* As tall as the picker beside them, not a touch Button's smaller painted size. */
+      --_cinder-painted-height-md: var(--cinder-control-height-md);
       display: flex;
       flex: none;
       gap: 8px;
+    }
+    /* These settings change the preview, so the sheet that holds them leaves it in plain sight. */
+    :global(.cinder-drawer:has(.preview-settings)::backdrop) {
+      background-color: transparent;
+      backdrop-filter: none;
     }
     .preview__frame {
       flex: none;
@@ -742,13 +755,13 @@
       min-height: 0;
     }
     .preview[data-expanded='true'] .preview__frame {
-      /* The bars above and below it take 16rem. The button that shrinks it again has to stay
+      /* The app bar, its own controls and some of the list take 16rem. The button that shrinks it again has to stay
          above Safari's own toolbar, which swallows taps in the strip it covers. A page shorter
          than that gets no more than it fills. */
       height: clamp(14rem, var(--_preview-content, 100svh), max(14rem, calc(100svh - 16rem)));
     }
     .preview__stage {
-      padding-block: 8px;
+      padding: 8px var(--theme-edge, 12px);
     }
     /* Over the strip's lower edge, where nothing below it moves as it comes and goes. */
     .preview :global(.preview__stale) {

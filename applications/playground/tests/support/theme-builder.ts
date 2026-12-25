@@ -277,8 +277,8 @@ export async function openWithOlderTheme(
   await page.evaluate(async () => {
     const answer = <Result>(request: IDBRequest<Result>) =>
       new Promise<Result>((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
+        request.addEventListener('success', () => resolve(request.result));
+        request.addEventListener('error', () => reject(request.error));
       });
     const px = (value: number) => ({ $type: 'dimension', $value: { value, unit: 'px' } });
     const database = await answer(indexedDB.open('cinder-playground-theme-builder'));

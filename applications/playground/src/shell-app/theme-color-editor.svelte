@@ -694,6 +694,10 @@
   .picker > :global(.cinder-color-picker) {
     inline-size: 100%;
   }
+  /* A wide column made the square of colors taller than the pane, with the sliders below it. */
+  .editing :global(.cinder-color-picker__gradient) {
+    max-block-size: 12rem;
+  }
   /* Short enough that the hue slider is in view above Apply when the half-height sheet opens. */
   .editing--compact :global(.cinder-color-picker__gradient) {
     aspect-ratio: 3 / 1;

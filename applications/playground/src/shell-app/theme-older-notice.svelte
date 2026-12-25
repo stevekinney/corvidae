@@ -30,6 +30,9 @@
   );
   const envelope = $derived(controller.draft?.envelope);
   const blocked = $derived(controller.unfitChanges !== null);
+  /** What Remove left behind, for the notice after it: null when the theme updated by itself. */
+  let removedFrom = $state<string | null>(null);
+
   /** One reset by hand since the theme opened is in the way no longer. */
   const changes = $derived(
     envelope === undefined
@@ -40,24 +43,42 @@
   );
   const count = $derived(changes.length);
   const others = $derived(controller.changedPaths.size - count);
-  const title = $derived(
-    count === 1
+  const titleFor = (total: number): string =>
+    total === 1
       ? '1 change doesn’t fit today’s Cinder'
-      : `${count} changes don’t fit today’s Cinder`,
-  );
+      : `${total} changes don’t fit today’s Cinder`;
+  const notice = $derived(count === 0 ? 'Your theme is ready to update' : titleFor(count));
+
+  /** The dialog goes on showing what it asked about while it closes, when nothing is left of it. */
+  let asked = { changes: [] as typeof changes, others: 0 };
+  const review = $derived.by(() => {
+    if (changes.length > 0) asked = { changes, others };
+    return asked;
+  });
   const explanation = $derived(
     [
-      count === 1
+      review.changes.length === 1
         ? 'Remove it to update your theme. Until then, you can’t export the theme or make palettes.'
         : 'Remove them to update your theme. Until then, you can’t export it or make palettes.',
-      others === 1 && 'Your other change stays.',
-      others > 1 && `Your other ${others} changes stay.`,
+      review.others === 1 && 'Your other change stays.',
+      review.others > 1 && `Your other ${review.others} changes stay.`,
     ]
       .filter(Boolean)
       .join(' '),
   );
   const removeLabel = $derived(
-    count === 1 ? 'Remove it' : count === 2 ? 'Remove both' : `Remove all ${count}`,
+    review.changes.length === 1
+      ? 'Remove it'
+      : review.changes.length === 2
+        ? 'Remove both'
+        : `Remove all ${review.changes.length}`,
+  );
+  const kept = $derived(
+    removedFrom === null || removedFrom !== controller.library.activeId
+      ? 'Your changes are kept. Everything you never changed now has Cinder’s current values.'
+      : controller.changedPaths.size === 0
+        ? 'Everything now has Cinder’s current values.'
+        : 'Your other changes are kept. Everything else now has Cinder’s current values.',
   );
 
   // Another theme opened, or the last change went: there is nothing left to review.
@@ -67,6 +88,7 @@
 
   async function update(): Promise<void> {
     updating = true;
+    if (count > 0) removedFrom = controller.library.activeId;
     try {
       await controller.dropUnfitChanges();
     } finally {
@@ -85,7 +107,7 @@
       actionLayout="stacked-start"
       onDismiss={() => controller.dismissBaseNotice()}
     >
-      Your changes are kept. Everything you never changed now has Cinder’s current values.
+      {kept}
       {#snippet action()}
         <Button
           label="Download the old version"
@@ -100,8 +122,8 @@
 {:else if blocked}
   <div class="older" data-testid="base-blocked-notice">
     <!-- The button stays beside the words at every width; on a small phone they take two lines. -->
-    <Callout variant="warning" actionLayout="beside">
-      <strong>{count === 0 ? 'Your theme is ready to update' : title}</strong>
+    <Callout variant="warning" actionLayout="beside" aria-label={notice}>
+      <strong>{notice}</strong>
       {#snippet action()}
         {#if count === 0}
           <Button
@@ -129,7 +151,7 @@
 
 <Modal
   bind:open={reviewing}
-  {title}
+  title={titleFor(review.changes.length)}
   sheetBelow="768px"
   divided={false}
   class="older-theme-dialog"
@@ -138,7 +160,7 @@
   <div class="review">
     <p>{explanation}</p>
     <ul>
-      {#each changes as change (change.path)}
+      {#each review.changes as change (change.path)}
         <li>
           <span class="review__icon">
             {#if change.color !== undefined}

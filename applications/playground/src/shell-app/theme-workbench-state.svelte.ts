@@ -67,6 +67,8 @@ export class ThemeWorkbenchState {
    * whole-theme reset or undo), so the frame outlines nothing for it.
    */
   restoredRevision: number | null = null;
+  /** The height of the finder's bar, which on a phone lies over the top of the token list. */
+  pickBarHeight = $state(0);
   /** How tall the frame's page is, so an expanded preview is no taller than what it shows. */
   previewContentHeight = $state<number | null>(null);
   /** The latest revision requested of the preview; it only ever grows. */

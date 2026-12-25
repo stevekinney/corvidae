@@ -60,6 +60,8 @@
     !workbench.previewExpanded &&
       (workbench.picking || smallViewport === 0 || previewHeight * 2 < smallViewport),
   );
+  /** What stays over the top of the list: the strip, and the finder's bar while it is there. */
+  const coveredHeight = $derived(previewHeight + (workbench.picking ? workbench.pickBarHeight : 0));
   const compact = $derived(layout === 'mobile');
   const sheetHasNote = $derived(workbench.hasSheetNote);
   const selected = $derived(catalogueRowByPath(workbench.selectedTokenPath));
@@ -109,7 +111,7 @@
     id="theme-builder-main"
     aria-labelledby="theme-builder-heading"
     tabindex="-1"
-    style:--theme-pinned-preview={compact && pinPreview ? `${previewHeight}px` : '0px'}
+    style:--theme-pinned-preview={compact && pinPreview ? `${coveredHeight}px` : '0px'}
   >
     <div class="column column--tokens">
       <ThemeWorkbenchCatalogue {workbench} {layout} {controller} />
@@ -293,7 +295,7 @@
     }
     .body {
       grid-row: 3;
-      grid-template-columns: 280px minmax(0, 1fr);
+      grid-template-columns: 296px minmax(0, 1fr);
     }
     .column--tokens {
       border-inline-end: 1px solid var(--cinder-border);

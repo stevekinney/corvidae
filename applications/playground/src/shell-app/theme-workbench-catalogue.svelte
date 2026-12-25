@@ -297,6 +297,8 @@
     return () => container.removeEventListener('keydown', onKeydown);
   }
 
+  const offersStart = $derived(START.path !== null && !changed.has(START.path));
+
   /**
    * Keep the selected row in view when the selection moves from elsewhere (a finding, a follow,
    * a category switch). The first reveal waits a frame for the columns to settle and centres the
@@ -378,7 +380,7 @@
          query hides it there: the server does not know the width, and renders it for a phone, so
          loading moves nothing. It stays until the theme has a brand color of its own, which the
          stored draft says, so a reload does not bring it back. -->
-    {#if START.path !== null && !changed.has(START.path)}
+    {#if offersStart}
       <div class="tokens__start" data-testid="start-brand-color">
         <p>
           Start with your brand color: it is on primary buttons, checked boxes and selected tabs.
@@ -394,20 +396,23 @@
       </div>
     {/if}
     {#if !workbench.filters.color}
-      <SegmentedControl
-        id="theme-builder-token-categories"
-        label="Token categories"
-        labelVisible={false}
-        selectionMode="single"
-        fullWidth
-        size="sm"
-        value={workbench.groupId}
-        onValueChange={(next) => workbench.selectGroup(next as CatalogueGroupId)}
-      >
-        {#each groups as group (group.id)}
-          <Segment value={group.id}>{group.label}</Segment>
-        {/each}
-      </SegmentedControl>
+      <!-- On a phone the finder's bar lies over whatever comes first under the preview. -->
+      <div class="tokens__categories" inert={phone && workbench.picking && !offersStart}>
+        <SegmentedControl
+          id="theme-builder-token-categories"
+          label="Token categories"
+          labelVisible={false}
+          selectionMode="single"
+          fullWidth
+          size="sm"
+          value={workbench.groupId}
+          onValueChange={(next) => workbench.selectGroup(next as CatalogueGroupId)}
+        >
+          {#each groups as group (group.id)}
+            <Segment value={group.id}>{group.label}</Segment>
+          {/each}
+        </SegmentedControl>
+      </div>
     {/if}
     <label
       bind:this={searchLabel}
@@ -628,6 +633,9 @@
     flex: 1 1 0;
     min-width: 0;
   }
+  .tokens__categories {
+    display: contents;
+  }
   .tokens__phone {
     display: none;
   }
@@ -666,7 +674,8 @@
     gap: 6px 4px;
   }
   .tokens__count {
-    flex: 1 1 min-content;
+    flex: 1 1 auto;
+    white-space: nowrap;
     text-align: end;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);

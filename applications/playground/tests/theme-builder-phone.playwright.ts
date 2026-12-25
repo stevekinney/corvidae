@@ -420,9 +420,25 @@ test('an older theme that cannot update has a slim notice, and a sheet to review
   await expect(reviewButton).toBeFocused();
 
   await reviewButton.tap();
+  // Nothing is left of the changes while the sheet slides away, but it goes on saying what it asked.
+  const words = await review.evaluateHandle((dialog) => {
+    const seen = new Set<string>();
+    new MutationObserver(() => seen.add(dialog.textContent ?? '')).observe(dialog, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    return seen;
+  });
   await review.getByRole('button', { name: 'Remove both' }).tap();
   await expect(review).toBeHidden();
+  expect(await words.evaluate((seen) => [...seen].filter((text) => /\b0\b/.test(text)))).toEqual(
+    [],
+  );
   await expect(page.getByTestId('base-updated-notice')).toBeFocused();
+  await expect(page.getByTestId('base-updated-notice')).toContainText(
+    'Your other changes are kept',
+  );
   await expect(notice).toHaveCount(0);
   await expect(createPalette(page)).toBeEnabled();
 });
@@ -446,6 +462,17 @@ test('the preview controls take one row, and finding a token moves nothing', asy
   await find.tap();
   await expect(page.getByTestId('pick-bar')).toBeVisible();
   expect(await middle(find)).toBe(before);
+  // The bar lies over the list, and a token brought into view stops below it.
+  const last = page.locator('[data-token-row-button]').nth(12);
+  await page.locator('[data-token-row-button]').nth(40).scrollIntoViewIfNeeded();
+  await last.evaluate((element) =>
+    element.closest('.row')!.scrollIntoView({ block: 'start', behavior: 'instant' }),
+  );
+  const bar = (await page.getByTestId('pick-bar').boundingBox())!;
+  const row12 = (await last.boundingBox())!;
+  expect(row12.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(row12.y).toBeLessThan(bar.y + bar.height + 80);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await find.tap();
 
   // Far down the list the preview is still there, and can still be made larger.
@@ -458,6 +485,21 @@ test('the preview controls take one row, and finding a token moves nothing', asy
   await expect(page.getByTestId('preview-pane')).toBeInViewport({ ratio: 1 });
   await page.getByTestId('toggle-preview-size').tap();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+});
+
+test('nothing under the finder’s bar can be reached unseen', async ({ page }) => {
+  await openWithOlderTheme(page, PHONE);
+  await page.getByTestId('find-token').tap();
+  const bar = (await page.getByTestId('pick-bar').boundingBox())!;
+  const covered = await page.locator('section.tokens :is(button, input, a)').evaluateAll(
+    (controls, bottom) =>
+      controls
+        .filter((control) => control.getBoundingClientRect().top < bottom - 2)
+        .filter((control) => control.closest('[inert]') === null)
+        .map((control) => control.outerHTML),
+    bar.y + bar.height,
+  );
+  expect(covered).toEqual([]);
 });
 
 test('one word on a small phone’s notice stays whole beside its message', async ({ page }) => {
