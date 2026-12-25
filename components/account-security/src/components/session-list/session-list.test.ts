@@ -75,6 +75,37 @@ test('shows each session: label, place, method, provider and last use (AC12)', (
   }
 });
 
+test('an issuer address may break after its separators, never inside a word', () => {
+  const provider = 'https://accounts.example-idp.com/tenant';
+  const { container } = render(SessionList, {
+    endAction: '/auth/sessions/end',
+    sessions: [
+      {
+        id: 'issuer',
+        method: 'oauth',
+        provider,
+        lastActiveAt: '2026-03-02T17:00:00Z',
+        current: true,
+      },
+    ],
+  });
+  const issuer = container.querySelector('.cinder-session-list__issuer')!;
+  expect(issuer.textContent).toBe(provider);
+  const prefixes = [...issuer.querySelectorAll('wbr')].map((hint) => {
+    const range = document.createRange();
+    range.setStart(issuer, 0);
+    range.setEndBefore(hint);
+    return range.toString();
+  });
+  expect(prefixes).toEqual([
+    'https://',
+    'https://accounts.',
+    'https://accounts.example-',
+    'https://accounts.example-idp.',
+    'https://accounts.example-idp.com/',
+  ]);
+});
+
 test('marks the current session and lets every other one be ended (AC13)', () => {
   const { container } = render(SessionList, { ...BASE, returnTo: '/settings' });
   const [current, ...others] = rows(container);

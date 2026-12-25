@@ -31,6 +31,7 @@
     "@lostgradient/alert": "workspace:*",
     "@lostgradient/badge": "workspace:*",
     "@lostgradient/button": "workspace:*",
+    "@lostgradient/copyable-value": "workspace:*",
     "@lostgradient/data-list": "workspace:*",
     "@lostgradient/empty-state": "workspace:*",
     "@lostgradient/foundation": "workspace:*",

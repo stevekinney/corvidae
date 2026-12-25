@@ -12,6 +12,7 @@
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
+  import { breakHintParts } from '@lostgradient/copyable-value/components/copyable-value/copyable-value-parts.ts';
   import DataList from '@lostgradient/data-list/components/data-list/data-list.svelte';
   import EmptyState from '@lostgradient/empty-state/components/empty-state/empty-state.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -102,13 +103,17 @@
               <span>
                 {methodText(session.method)}
                 {#if provider !== undefined}
+                  {const issuer = $derived(
+                    session.providerLabel === undefined && session.provider !== undefined,
+                  )}
+                  <!-- No whitespace between the parts: a space there is a place to break. -->
                   <span
                     class={classNames(
                       'cinder-session-list__provider',
-                      session.providerLabel === undefined &&
-                        session.provider !== undefined &&
-                        'cinder-session-list__issuer',
-                    )}>{provider}</span
+                      issuer && 'cinder-session-list__issuer',
+                    )}
+                    >{#if issuer}{#each breakHintParts(provider) as part, index (index)}{#if index > 0}<wbr
+                          />{/if}{part}{/each}{:else}{provider}{/if}</span
                   >
                 {/if}
               </span>
@@ -136,6 +141,7 @@
                 variant="ghost-danger"
                 aria-label={endLabel(name)}
                 title={endLabel(name)}
+                data-cinder-hit-target="44"
                 loading={submission.isPending(`session:${session.id}`)}
                 {loadingStatus}
               >

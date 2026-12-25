@@ -12,21 +12,16 @@
     SignInMethod,
     SignInPurpose,
   } from './sign-in-form.types.ts';
-
-  /**
-   * How many mounted forms hold each passkey options address. A browser runs one background passkey
-   * request at a time, and a form swapped for another in one update must not start a second.
-   */
-  const autofillHolders = new Map<string, number>();
 </script>
 
 <script lang="ts">
   import KeyRound from '@lucide/svelte/icons/key-round';
-  import { onDestroy, untrack } from 'svelte';
+  import { untrack } from 'svelte';
 
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
+  import Divider from '@lostgradient/divider/components/divider/divider.svelte';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { createFormSubmission } from '@lostgradient/foundation/utilities/form-submission.svelte.ts';
@@ -61,6 +56,7 @@
     verifyLabel,
     resendLabel,
     changeAddressLabel,
+    dividerLabel = 'or',
     loadingStatus = 'Submitting',
     errorMessages,
     waitMessage = WAIT_COPY,
@@ -137,26 +133,12 @@
     root?.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
   });
 
+  // Once for each mounted form, however often it renders again.
   let offeredAutofill = false;
-  let heldAddress: string | undefined;
   $effect(() => {
-    const options = passkey?.optionsAction;
-    if (offeredAutofill || options === undefined || attempt.step !== 'start' || !onPasskey) return;
+    if (offeredAutofill || passkey === undefined || attempt.step !== 'start' || !onPasskey) return;
     offeredAutofill = true;
-    heldAddress = options;
-    const holders = autofillHolders.get(options) ?? 0;
-    autofillHolders.set(options, holders + 1);
-    if (holders === 0) untrack(() => void onPasskey('autofill'));
-  });
-  onDestroy(() => {
-    const options = heldAddress;
-    if (options === undefined) return;
-    // Released in a later task, so a replacement mounted in this update still finds the address held.
-    setTimeout(() => {
-      const remaining = (autofillHolders.get(options) ?? 1) - 1;
-      if (remaining > 0) autofillHolders.set(options, remaining);
-      else autofillHolders.delete(options);
-    }, 0);
+    untrack(() => void onPasskey('autofill'));
   });
 
   let passkeyPending = $state(false);
@@ -172,14 +154,29 @@
     }
   }
 
-  /** The service's address with `returnTo` added to its query. */
+  /**
+   * The service's address with `returnTo` set in its query: one the address already has is replaced,
+   * and everything else in it, relative or not, stays as written.
+   */
   function linkAddress(href: string): string {
     if (returnTo === undefined) return href;
-    const [path = '', fragment] = href.split('#', 2);
-    const separator = path.includes('?') ? '&' : '?';
-    const suffix = fragment === undefined ? '' : `#${fragment}`;
-    return `${path}${separator}${new URLSearchParams({ returnTo }).toString()}${suffix}`;
+    const hash = href.indexOf('#');
+    const address = hash === -1 ? href : href.slice(0, hash);
+    const fragment = hash === -1 ? '' : href.slice(hash);
+    const mark = address.indexOf('?');
+    const path = mark === -1 ? address : address.slice(0, mark);
+    const kept = (mark === -1 ? '' : address.slice(mark + 1))
+      .split('&')
+      .filter((pair) => pair !== '' && !new URLSearchParams(pair).has('returnTo'));
+    const query = [...kept, new URLSearchParams({ returnTo }).toString()].join('&');
+    return `${path}?${query}${fragment}`;
   }
+
+  // One divider, on the side of the email form where the other methods are.
+  const dividerBefore = $derived.by(() => {
+    const at = methods.findIndex((method) => method.kind === 'email');
+    return at === -1 || methods.length < 2 ? -1 : Math.max(at, 1);
+  });
 </script>
 
 <svelte:window onpageshow={submission.onpageshow} />
@@ -277,7 +274,10 @@
       />
     </form>
   {:else}
-    {#each methods as method (method.kind === 'oauth' ? `oauth:${method.name}` : method.kind)}
+    {#each methods as method, index (method.kind === 'oauth' ? `oauth:${method.name}` : method.kind)}
+      {#if index === dividerBefore}
+        <Divider>{dividerLabel}</Divider>
+      {/if}
       {#if method.kind === 'email'}
         <form
           class="cinder-sign-in-form__form"

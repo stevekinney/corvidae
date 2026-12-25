@@ -33,16 +33,7 @@ const ALL: SignInMethod[] = [EMAIL, PASSKEY, GITHUB, RECOVERY];
 const START: SignInAttempt = { purpose: 'sign-in', step: 'start' };
 const CODE: SignInAttempt = { purpose: 'sign-in', step: 'email-code', email: 'ada@example.com' };
 
-/**
- * Lets an unmounted form release the passkey address it held. Its release is a zero-delay timer
- * set before this one, and timers of one delay run in the order they were set.
- */
-const released = () => quietFor(0);
-
-afterEach(async () => {
-  cleanup();
-  await released();
-});
+afterEach(() => cleanup());
 
 const actions = (root: ParentNode) =>
   [...root.querySelectorAll('form')].map((form) => form.getAttribute('action'));
@@ -80,6 +71,19 @@ describe('the controls of each method (AC3)', () => {
     expect(screen.getByRole('link').getAttribute('href')).toBe(
       '/auth/sign-in/github?prompt=login&returnTo=%2Fsettings%3Ftab%3Da+b',
     );
+  });
+
+  test.each([
+    ['/auth/sign-in/github?returnTo=/old&prompt=a%20b#top', '?prompt=a%20b&returnTo=%2Fnew#top'],
+    ['/auth/sign-in/github?returnTo=/old&returnTo=/older', '?returnTo=%2Fnew'],
+    ['github?return%54o=/old', '?returnTo=%2Fnew'],
+  ])('a link whose address already has a returnTo sends one, ours: %s', (href, tail) => {
+    render(SignInForm, {
+      methods: [{ ...GITHUB, href }],
+      attempt: START,
+      returnTo: '/new',
+    });
+    expect(screen.getByRole('link').getAttribute('href')).toBe(`${href.split('?')[0]}${tail}`);
   });
 
   test('every form sends returnTo', () => {
@@ -216,21 +220,12 @@ describe('onPasskey (AC8)', () => {
     expect(onPasskey.mock.calls).toEqual([['autofill']]);
   });
 
-  test('a form that replaces another in one update does not ask again', () => {
+  test('each form that mounts asks once, a replacement with the same address included', () => {
     const onPasskey = mock();
     render(SignInForm, { methods: ALL, attempt: START, onPasskey });
     cleanup();
-    render(SignInForm, { methods: ALL, attempt: START, onPasskey });
-    expect(onPasskey).toHaveBeenCalledTimes(1);
-  });
-
-  test('a form mounted later asks again', async () => {
-    const onPasskey = mock();
-    render(SignInForm, { methods: ALL, attempt: START, onPasskey });
-    cleanup();
-    await released();
-    render(SignInForm, { methods: ALL, attempt: START, onPasskey });
-    expect(onPasskey).toHaveBeenCalledTimes(2);
+    render(SignInForm, { methods: ALL, attempt: { ...START, purpose: 'confirm' }, onPasskey });
+    expect(onPasskey.mock.calls).toEqual([['autofill'], ['autofill']]);
   });
 
   test('is not asked for without a passkey method', () => {
@@ -251,7 +246,7 @@ describe('onPasskey (AC8)', () => {
     await fireEvent.click(button);
     expect(onPasskey).toHaveBeenCalledTimes(2);
     pending.resolve();
-    await released();
+    await quietFor(0);
     expect(button.getAttribute('aria-busy')).not.toBe('true');
   });
 });
@@ -276,6 +271,36 @@ describe('the code step (AC9, AC14)', () => {
     const { container, rerender } = render(SignInForm, { methods: ALL, attempt: START });
     await rerender({ attempt: CODE });
     expect(document.activeElement).toBe(container.querySelector('input[name="code"]'));
+  });
+});
+
+describe('the divider between the email form and the other methods', () => {
+  const dividers = (root: ParentNode) => [...root.querySelectorAll('.cinder-divider')];
+
+  test('says "or", and can say another word', () => {
+    const { container } = render(SignInForm, { methods: ALL, attempt: START });
+    expect(dividers(container).map((divider) => divider.textContent?.trim())).toEqual(['or']);
+    expect(dividers(container)[0]!.previousElementSibling?.getAttribute('action')).toBe(
+      '/auth/email',
+    );
+    cleanup();
+    const replaced = render(SignInForm, { methods: ALL, attempt: START, dividerLabel: 'T18' });
+    expect(dividers(replaced.container)[0]!.textContent?.trim()).toBe('T18');
+  });
+
+  test('stands before an email form that comes last', () => {
+    const { container } = render(SignInForm, { methods: [PASSKEY, EMAIL], attempt: START });
+    expect(dividers(container)).toHaveLength(1);
+    expect(dividers(container)[0]!.nextElementSibling?.getAttribute('action')).toBe('/auth/email');
+  });
+
+  test.each([
+    { name: 'the email form alone', methods: [EMAIL], attempt: START },
+    { name: 'no email form', methods: [PASSKEY, GITHUB, RECOVERY], attempt: START },
+    { name: 'the code step', methods: ALL, attempt: CODE },
+  ])('is not drawn with $name', ({ methods, attempt }) => {
+    const { container } = render(SignInForm, { methods, attempt });
+    expect(dividers(container)).toHaveLength(0);
   });
 });
 

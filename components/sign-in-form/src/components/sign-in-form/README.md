@@ -26,11 +26,13 @@ Signs a person in with an emailed code, a passkey, another service or a recovery
 />
 ```
 
-`methods` is drawn in its own order. Each form posts to an address from a method, with `purpose` and, when given, `returnTo`. A service's link has `returnTo` added to its query. The recovery code form sends no `purpose`, and with other methods beside it sits behind a disclosure.
+> [!WARNING] The component writes addresses out as given The application validates `returnTo`: accept same-site paths only, and `//evil.example` is not one. Every address in `methods` must come from the application's own configuration, never from the request.
+
+`methods` is drawn in its own order, with `dividerLabel` between the email form and the other methods. Each form posts to an address from a method, with `purpose` and, when given, `returnTo`. A service's link has `returnTo` set in its query, in place of one the address already has. The recovery code form sends no `purpose`, and with other methods beside it sits behind a disclosure.
 
 `attempt` says where the sign-in stands. `step: 'email-code'` draws an eight-digit code field, the address in `email`, and buttons that send a new code (to `startAction`) or go back to another address (to `restartAction`). Each sends `email`. `error` draws its message: a wrong or expired code on the field that takes it, anything else above the form. `wait` with `retryAt` names the time, in UTC from the server and in the person's own zone once mounted. `purpose: 'confirm'` and `'link'` change the wording.
 
-The component never calls WebAuthn. Pass `onPasskey`, which receives `'autofill'` once when the form first shows its start step with a passkey method, and `'button'` for each press. The passkey button is disabled in server HTML, and without `onPasskey`. Return a promise to show the button as busy.
+The component never calls WebAuthn. Pass `onPasskey`, which receives `'autofill'` once from each mounted form, when it first shows its start step with a passkey method (a background request still running when a form is replaced is the application's to abort), and `'button'` for each press. The passkey button is disabled in server HTML, and without `onPasskey`. Return a promise to show the button as busy.
 
 Replace any word with its `…Label` prop, `title`, `loadingStatus`, `oauthLabel`, `errorMessages` or `waitMessage`. Cinder ships no company logos: draw one with the `providerIcon` snippet.
 
@@ -43,6 +45,7 @@ Replace any word with its `…Label` prop, `title`, `loadingStatus`, `oauthLabel
 | `changeAddressLabel` | `string` | no | — | Replaces the label of the button that goes back to enter another address. |
 | `codeLabel` | `string` | no | `"Code"` | Label of the code field. |
 | `codeSentLabel` | `string` | no | `"We sent a code to"` | The words before the address a code was sent to. |
+| `dividerLabel` | `string` | no | `"or"` | The word between the email form and the other methods. |
 | `emailLabel` | `string` | no | `"Email address"` | Label of the email field. |
 | `emailSubmitLabel` | `string` | no | — | Replaces the label of the button that sends the first code. |
 | `headingLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | no | `2` | Heading level of the title. |
@@ -56,6 +59,7 @@ Replace any word with its `…Label` prop, `title`, `loadingStatus`, `oauthLabel
 | `title` | `string` | no | — | Replaces the title, which otherwise follows the purpose. |
 | `verifyLabel` | `string` | no | — | Replaces the label of the button that checks the code. |
 | `attempt` | `(opaque)` | yes | — | Where the sign-in stands. Not expressible in JSON Schema; see the component types for the signature. |
+| `errorMessages` | `(opaque)` | no | — | Replaces error messages, by `error`. `wait` here is the one used without a `retryAt`. Not expressible in JSON Schema; see the component types for the signature. |
 | `methods` | `(opaque)` | yes | — | The ways to sign in, with their addresses. Not expressible in JSON Schema; see the component types for the signature. |
 | `oauthLabel` | `(opaque)` | no | — | The label of a service's link. Receives the service's `label`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onPasskey` | `(opaque)` | no | — | Runs the passkey ceremony, which the component never does itself. It is called once with `'autofill'` when the form first shows its start step with a passkey method, and with `'button'` for each press. While a returned promise is pending the button shows as busy and ignores presses. Not expressible in JSON Schema; see the component types for the signature. |

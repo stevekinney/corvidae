@@ -37,6 +37,8 @@ Lists where a person is signed in and ends sessions through forms.
 
 The current session is marked and cannot be ended here. Every other one has a form that posts its `id` to `endAction`, and one form posts `scope=others`. Both work with no script. A session's provider is shown by `providerLabel`, or else by `provider`. Pass `error` and `status` to say what the last change did.
 
+> [!WARNING] The component writes addresses out as given The application validates `returnTo`: accept same-site paths only, and `//evil.example` is not one. `endAction` must come from the application's own configuration, never from the request.
+
 ## Props
 
 <!-- generated:props:start -->

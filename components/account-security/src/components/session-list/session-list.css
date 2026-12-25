@@ -18,7 +18,19 @@
     color: var(--cinder-text-muted);
   }
 
+  /* DataList's hairline between rows, inset to where a row's text starts: these rows have no
+     inline padding of their own, so that is the list's edge. */
+  .cinder-session-list__row:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: var(--cinder-data-list-inline-inset, 0px);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    pointer-events: none;
+  }
+
   .cinder-session-list__row {
+    position: relative;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;

@@ -32,6 +32,8 @@ Lists a person's passkeys, adds one through `onAdd` and removes one through a fo
 
 `waysIn` is every way the person can sign in, passkeys included. The entry of kind `passkey` with a passkey's `id` is the one removing it takes away. Removing opens a confirmation in the page that names the ways that would remain and posts `id` to `removeAction`, with no script needed. When nothing would remain, the control is disabled and the reason is shown. The server must still refuse to remove the last way in.
 
+> [!WARNING] The component writes addresses out as given The application validates `returnTo`: accept same-site paths only, and `//evil.example` is not one. `removeAction` must come from the application's own configuration, never from the request.
+
 The component never calls WebAuthn: `onAdd` does, and the add button is disabled in server HTML and without it. Return a promise to show the button as busy. Pass `error` and `status` to say what the last change did.
 
 ## Props
@@ -43,6 +45,7 @@ The component never calls WebAuthn: `onAdd` does, and the add button is disabled
 | `addedLabel` | `string` | no | `"Added"` | The words before the date a passkey was added. |
 | `addLabel` | `string` | no | `"Add a passkey"` | Label of the add button. |
 | `confirmLabel` | `string` | no | `"Remove passkey"` | Label of the button that removes the passkey. |
+| `confirmQuestion` | `string` | no | `"Remove this passkey?"` | The question the open confirmation asks. |
 | `emptyDescription` | `string` | no | — | Description when there are no passkeys. |
 | `emptyTitle` | `string` | no | `"No passkeys yet"` | Title when there are no passkeys. |
 | `error` | `string` | no | — | Why the last change did not happen. It is announced. |
@@ -56,6 +59,7 @@ The component never calls WebAuthn: `onAdd` does, and the add button is disabled
 | `returnTo` | `string` | no | — | Where to send the person afterwards. The remove form sends it. |
 | `status` | `string` | no | — | What the last change did. It is announced. |
 | `syncedLabel` | `string` | no | `"Synced"` | Badge of a passkey that is synced. |
+| `closeConfirmLabel` | `(opaque)` | no | — | The control's accessible name while the confirmation is open. Receives the passkey's name. Not expressible in JSON Schema; see the component types for the signature. |
 | `onAdd` | `(opaque)` | no | — | Adds a passkey, which the component never does itself. While a returned promise is pending the button shows as busy and ignores presses. Not expressible in JSON Schema; see the component types for the signature. |
 | `passkeys` | `(opaque)` | yes | — | The person's passkeys. Not expressible in JSON Schema; see the component types for the signature. |
 | `removeLabel` | `(opaque)` | no | — | The accessible name of a passkey's remove control. Receives the passkey's name. Not expressible in JSON Schema; see the component types for the signature. |

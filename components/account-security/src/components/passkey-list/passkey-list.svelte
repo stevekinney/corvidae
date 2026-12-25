@@ -10,6 +10,7 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import X from '@lucide/svelte/icons/x';
 
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
@@ -39,6 +40,8 @@
     lastUsedLabel = 'Last used',
     addLabel = 'Add a passkey',
     removeLabel = (name: string) => `Remove passkey ${name}`,
+    closeConfirmLabel = (name: string) => `Close the removal confirmation for ${name}`,
+    confirmQuestion = 'Remove this passkey?',
     remainingLabel = 'You can still sign in with:',
     confirmLabel = 'Remove passkey',
     lastWayInReason = 'This is your only way to sign in. Add another before removing it.',
@@ -139,6 +142,7 @@
               disabled
               aria-label={removeLabel(passkey.name)}
               aria-describedby={reasonId}
+              data-cinder-hit-target="44"
             >
               <Trash2 size={16} />
             </Button>
@@ -146,16 +150,27 @@
           {:else}
             <!-- A native disclosure, so the confirmation opens in the page with no script. -->
             <details class="cinder-passkey-list__confirm">
+              <!-- Named by its content, so the name follows the disclosure's state with no script:
+                   the stylesheet shows one of the two. -->
               <summary
                 class="cinder-button button-variant-ghost-danger button-size-medium cinder-passkey-list__remove"
                 data-cinder-icon-only
                 data-cinder-hit-target="44"
-                aria-label={removeLabel(passkey.name)}
-                title={removeLabel(passkey.name)}
               >
-                <Trash2 size={16} aria-hidden="true" />
+                <span class="cinder-passkey-list__when-closed" title={removeLabel(passkey.name)}>
+                  <Trash2 size={16} aria-hidden="true" />
+                  <span class="cinder-sr-only">{removeLabel(passkey.name)}</span>
+                </span>
+                <span
+                  class="cinder-passkey-list__when-open"
+                  title={closeConfirmLabel(passkey.name)}
+                >
+                  <X size={16} aria-hidden="true" />
+                  <span class="cinder-sr-only">{closeConfirmLabel(passkey.name)}</span>
+                </span>
               </summary>
               <div class="cinder-passkey-list__panel">
+                <p class="cinder-passkey-list__question">{confirmQuestion}</p>
                 <p class="cinder-passkey-list__remaining-label">{remainingLabel}</p>
                 <ul class="cinder-passkey-list__remaining">
                   {#each ways as way (`${way.kind}:${way.id}`)}
@@ -163,6 +178,7 @@
                   {/each}
                 </ul>
                 <form
+                  class="cinder-passkey-list__confirm-form"
                   method="post"
                   action={removeAction}
                   onsubmit={submission.onsubmit(passkey.id)}

@@ -97,11 +97,24 @@ describe('removing (AC11)', () => {
       ['id', 'pk-1'],
       ['returnTo', '/settings'],
     ]);
-    expect(confirm.querySelector('summary')?.getAttribute('aria-label')).toBe(
-      'Remove passkey Work laptop',
-    );
     // The summary is styled as a Button by its classes; a size class Button lacks draws it square.
     expect(confirm.querySelector('summary')?.classList).toContain('button-size-medium');
+  });
+
+  test('names the control for what it does, closed and open, and asks the question', () => {
+    const { container } = render(PasskeyList, BASE);
+    const confirm = rows(container)[0]!.querySelector('details')!;
+    const summary = confirm.querySelector('summary')!;
+    // Both names are in server HTML; the stylesheet shows the one the disclosure's state calls for.
+    expect(summary.hasAttribute('aria-label')).toBe(false);
+    const state = (name: string) => summary.querySelector(`.cinder-passkey-list__when-${name}`)!;
+    expect(state('closed').textContent?.trim()).toBe('Remove passkey Work laptop');
+    expect(state('open').textContent?.trim()).toBe(
+      'Close the removal confirmation for Work laptop',
+    );
+    expect(confirm.querySelector('.cinder-passkey-list__question')?.textContent).toBe(
+      'Remove this passkey?',
+    );
   });
 
   test('refuses the only way in, and says why in visible text', () => {
@@ -145,6 +158,8 @@ test('replaces every default string through props (AC18)', async () => {
     lastUsedLabel: 'T5',
     addLabel: 'T6',
     removeLabel: () => 'T7',
+    closeConfirmLabel: () => 'T14',
+    confirmQuestion: 'T15',
     remainingLabel: 'T8',
     confirmLabel: 'T9',
     lastWayInReason: 'T10',
@@ -160,6 +175,8 @@ test('replaces every default string through props (AC18)', async () => {
     'Last used',
     'Add a passkey',
     'Remove passkey',
+    'removal confirmation',
+    'Remove this passkey',
     'still sign in',
     'only way',
     'No passkeys',

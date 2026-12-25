@@ -32,6 +32,7 @@
     "@lostgradient/alert": "workspace:*",
     "@lostgradient/button": "workspace:*",
     "@lostgradient/collapsible": "workspace:*",
+    "@lostgradient/divider": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/input": "workspace:*",
     "@lostgradient/pin-input": "workspace:*",

@@ -113,8 +113,12 @@ export type SignInFormSchemaProps = {
   resendLabel?: string;
   /** Replaces the label of the button that goes back to enter another address. */
   changeAddressLabel?: string;
+  /** The word between the email form and the other methods. @default "or" */
+  dividerLabel?: string;
   /** Spoken while a form is being sent. @default "Submitting" */
   loadingStatus?: string;
+  /** Replaces error messages, by `error`. `wait` here is the one used without a `retryAt`. */
+  errorMessages?: Partial<Record<SignInError, string>>;
 };
 
 /** Props for the SignInForm component. */
@@ -132,8 +136,6 @@ export type SignInFormProps = Omit<
     onPasskey?: (request: PasskeyRequest) => unknown;
     /** The label of a service's link. Receives the service's `label`. */
     oauthLabel?: (provider: string) => string;
-    /** Replaces error messages, by `error`. `wait` here is the one used without a `retryAt`. */
-    errorMessages?: Partial<Record<SignInError, string>>;
     /** The `wait` message, given the time a person may try again. */
     waitMessage?: (time: string) => string;
     /** A logo for a service's link. Cinder ships none. */

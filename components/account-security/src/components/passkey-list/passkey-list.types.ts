@@ -55,6 +55,8 @@ export type PasskeyListSchemaProps = {
   lastUsedLabel?: string;
   /** Label of the add button. @default "Add a passkey" */
   addLabel?: string;
+  /** The question the open confirmation asks. @default "Remove this passkey?" */
+  confirmQuestion?: string;
   /** The words over the ways that would remain. @default "You can still sign in with:" */
   remainingLabel?: string;
   /** Label of the button that removes the passkey. @default "Remove passkey" */
@@ -79,6 +81,8 @@ export type PasskeyListProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'c
     onAdd?: () => unknown;
     /** The accessible name of a passkey's remove control. Receives the passkey's name. */
     removeLabel?: (name: string) => string;
+    /** The control's accessible name while the confirmation is open. Receives the passkey's name. */
+    closeConfirmLabel?: (name: string) => string;
     /** Additional class merged onto the root element. */
     class?: string;
   };

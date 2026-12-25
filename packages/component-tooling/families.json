@@ -4,13 +4,12 @@
     "packages": 219,
     "multiComponentFamilies": 26,
     "singleComponentFamilies": 190,
-    "layerSizes": [2, 81, 28, 16, 50, 21, 9, 7, 4, 1]
+    "layerSizes": [2, 79, 28, 16, 51, 21, 10, 7, 4, 1]
   },
   "layers": [
     ["foundation", "tokens"],
     [
       "access-gate",
-      "account-security",
       "action-row",
       "alert",
       "approval-group",
@@ -69,7 +68,6 @@
       "secret-value-field",
       "section",
       "selectable-row",
-      "sign-in-form",
       "slider",
       "spinner",
       "stack",
@@ -186,6 +184,7 @@
       "setting-row",
       "shortcut-field",
       "side-navigation",
+      "sign-in-form",
       "sortable-list",
       "source-diff-viewer",
       "upgrade-prompt",
@@ -215,6 +214,7 @@
       "tabs"
     ],
     [
+      "account-security",
       "chart",
       "data-table",
       "filter-bar",
@@ -259,9 +259,18 @@
     },
     "account-security": {
       "kind": "family",
-      "layer": 1,
+      "layer": 6,
       "components": ["passkey-list", "session-list"],
-      "dependencies": ["foundation"],
+      "dependencies": [
+        "alert",
+        "badge",
+        "button",
+        "copyable-value",
+        "data-list",
+        "empty-state",
+        "foundation",
+        "relative-time"
+      ],
       "modules": []
     },
     "action-row": {
@@ -524,6 +533,8 @@
         "src/_internal/chart/chart-x-value.ts",
         "src/_internal/chart/dot-plot-model.ts",
         "src/_internal/chart/gantt-axis.ts",
+        "src/_internal/chart/gantt-layout.test.ts",
+        "src/_internal/chart/gantt-layout.ts",
         "src/_internal/chart/gantt-model.test.ts",
         "src/_internal/chart/gantt-model.ts",
         "src/_internal/chart/heatmap-utilities.test.ts",
@@ -735,6 +746,7 @@
       "dependencies": [
         "access-gate",
         "accordion",
+        "account-security",
         "action-row",
         "alert",
         "alert-dialog",
@@ -906,6 +918,7 @@
         "shortcut-field",
         "shortcut-hint",
         "side-navigation",
+        "sign-in-form",
         "skeleton",
         "skip-link",
         "slider",
@@ -966,6 +979,17 @@
         "src/convention-substantive.slow.test.ts",
         "src/convention.slow.test.ts",
         "src/domain-suite.test.ts",
+        "src/enhance/code-block-drawing.ts",
+        "src/enhance/code-copy.ts",
+        "src/enhance/code-image.ts",
+        "src/enhance/copy-control.ts",
+        "src/enhance/enhance-cases.test-support.ts",
+        "src/enhance/enhance.bundle.integration.test.ts",
+        "src/enhance/enhance.fixture.svelte",
+        "src/enhance/enhance.integration.test.ts",
+        "src/enhance/index.ts",
+        "src/enhance/table-copy.test.ts",
+        "src/enhance/table-copy.ts",
         "src/exports-surface.test.ts",
         "src/exports/icons.ts",
         "src/exports/utilities.ts",
@@ -2360,9 +2384,17 @@
     },
     "sign-in-form": {
       "kind": "family",
-      "layer": 1,
+      "layer": 4,
       "components": ["sign-in-form"],
-      "dependencies": ["foundation"],
+      "dependencies": [
+        "alert",
+        "button",
+        "collapsible",
+        "divider",
+        "foundation",
+        "input",
+        "pin-input"
+      ],
       "modules": []
     },
     "skeleton": {
