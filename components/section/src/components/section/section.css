@@ -125,6 +125,18 @@
     margin-block: 0;
   }
 
+  /* ── Large ── a section of a wide page: 24px, and 20px on a phone, at every heading level. The
+     actions take the title's size, so they stay centred on its line. */
+  .cinder-section[data-cinder-size='large'] :is(.cinder-section__title, .cinder-section__actions) {
+    font-size: var(--cinder-text-3xl);
+  }
+
+  @media (width < 640px) {
+    .cinder-section[data-cinder-size='large'] :is(.cinder-section__title, .cinder-section__actions) {
+      font-size: var(--cinder-text-2xl);
+    }
+  }
+
   /* ── Display ── a marketing section intro. The title is sized by the section's own width, so
      the section is an inline-size container. */
   .cinder-section[data-cinder-size='display'] {

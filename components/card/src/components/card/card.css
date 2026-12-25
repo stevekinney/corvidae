@@ -403,6 +403,69 @@
     background: transparent;
   }
 
+  /* ----------------------------------------
+ * `edged={false}`
+ *
+ * One fill and no line. In light the raised surface is the page's own white, so the card takes the
+ * tint an unedged GroupedList takes. The element also carries `data-cinder-edge="none"`, so no
+ * `border` or `shadow` edge applies.
+ * ---------------------------------------- */
+
+  .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain']) {
+    --_cinder-card-fill: var(--cinder-surface-inset);
+    background: var(--_cinder-card-fill);
+    background-clip: border-box;
+    border-color: transparent;
+  }
+
+  .cinder-card[data-cinder-edged='false'][data-cinder-tone='danger'] {
+    --_cinder-card-fill: var(--cinder-status-danger-background);
+  }
+
+  .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain'])
+    > :where(.cinder-card__header, .cinder-card__body, .cinder-card__footer):not(
+      [data-cinder-tone='muted']
+    ) {
+    background: transparent;
+  }
+
+  /* An unedged well is one fill too, so it spaces its header, body and footer as a card does. */
+  .cinder-card[data-cinder-edged='false'][data-cinder-variant='well']
+    > .cinder-card__header:not([data-cinder-divider], [data-cinder-tone='muted'])
+    + .cinder-card__body:not([data-cinder-tone='muted'], [data-cinder-padding='none']),
+  .cinder-card[data-cinder-edged='false'][data-cinder-variant='well']
+    > .cinder-card__body:not([data-cinder-padding='none'])
+    + .cinder-card__footer:not([data-cinder-tone='muted']) {
+    padding-block-start: 0;
+  }
+
+  /* With no line to strengthen, hover and press deepen the fill. */
+  @media (hover: hover) {
+    .cinder-card[data-cinder-edged='false'][data-cinder-interactive]:not(
+        [data-cinder-variant='plain']
+      ):hover {
+      background: color-mix(in oklch, var(--_cinder-card-fill), var(--cinder-text-default) 5%);
+    }
+  }
+
+  .cinder-card[data-cinder-edged='false'][data-cinder-interactive]:not(
+      [data-cinder-variant='plain']
+    ):active {
+    background: color-mix(in oklch, var(--_cinder-card-fill), var(--cinder-text-default) 10%);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain']) {
+      border-color: CanvasText;
+    }
+
+    .cinder-card[data-cinder-edged='false'][data-cinder-interactive]:not(
+        [data-cinder-variant='plain']
+      ):is(:hover, :active) {
+      border-color: Highlight;
+    }
+  }
+
   @media (forced-colors: active) {
     .cinder-card[data-cinder-tone='danger'] {
       background: Canvas;

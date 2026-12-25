@@ -2,6 +2,9 @@
 
 ## 0.43.0
 
+- `Section` accepts `size="large"`: a 24px title, and 20px on a viewport narrower than 640px.
+- `Card` accepts `edged`: with `edged={false}` a `card` or `well` card is one fill with no line or shadow. A linked or clickable one deepens its fill on hover and press, and forced colors keeps an edge.
+- `AppBar`: the focus ring of a link in the `title` snippet is no longer cut off.
 - `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
 - The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
 - An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
