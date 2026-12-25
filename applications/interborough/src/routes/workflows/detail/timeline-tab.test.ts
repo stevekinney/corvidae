@@ -1,11 +1,11 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
-import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import type { WorkflowState, WorkflowTimelineEntry } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
 import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import TimelineTabHarness from './timeline-tab.test-harness.svelte';
 import { timelineSelectionFor } from './timeline/timeline-selection-store.svelte.ts';
 import { WorkflowLiveObservations } from './timeline/workflow-live-observations.svelte.ts';
@@ -36,6 +36,13 @@ function entry(overrides: EntryOverrides): WorkflowTimelineEntry {
     status: 'completed',
     ...overrides,
   } as WorkflowTimelineEntry;
+}
+
+/** `count` finished steps, called "Step 1" and so on. */
+function manySteps(count: number): WorkflowTimelineEntry[] {
+  return Array.from({ length: count }, (_, index) =>
+    entry({ step: index + 1, operationLabel: `step_${String(index + 1)}`, duration: 5 }),
+  );
 }
 
 class InertFleet {
@@ -97,46 +104,39 @@ describe('TimelineTab', () => {
     await waitFor(() => expect(getByText('No steps yet')).not.toBeNull());
   });
 
-  // COR-2489: with no step chosen the detail pane was the frame's whole height (about 1,300px at
-  // 1280) with "Choose a step" centred in it. With no step chosen the frame is as tall as what it
-  // holds, up to the same height.
-  test('with no step chosen, the frame is only as tall as what it holds', async () => {
-    const entries = [
-      entry({ step: 1, operationLabel: 'reserveFlight' }),
-      entry({ step: 2, operationLabel: 'reserveHotel' }),
-    ];
-    const { container, getAllByText } = render(TimelineTabHarness, {
-      props: {
-        client: baseClient(entries),
-        workflow: workflow(),
-        liveObservations: liveObservations(),
-        finalizerStatus: null,
-      },
-    });
-    await waitFor(() => expect(getAllByText('Choose a step').length).toBeGreaterThan(0));
-    const frame = container.querySelector('[data-testid="run-steps"]');
-    expect(frame?.hasAttribute('data-step-chosen')).toBe(false);
+  test('a run of ten steps or more has the filter and a frame that scrolls; a shorter one has neither', async () => {
+    const show = (count: number) =>
+      render(TimelineTabHarness, {
+        props: {
+          client: baseClient(manySteps(count)),
+          workflow: workflow({ id: `wf-length-${String(count)}` }),
+          liveObservations: liveObservations(),
+          finalizerStatus: null,
+        },
+      });
+    const short = show(9);
+    await waitFor(() => expect(short.getByText('9 steps so far')).not.toBeNull());
+    expect(short.queryAllByRole('radio')).toHaveLength(0);
+    expect(short.getByTestId('run-steps').hasAttribute('data-long')).toBe(false);
+    short.unmount();
 
-    const source = readFileSync(new URL('./timeline-tab.svelte', import.meta.url), 'utf8');
-    const rule = /\.ib-steps-frame:not\(\[data-step-chosen\]\) \{([^}]*)\}/.exec(source)?.[1];
-    expect(rule).toContain('block-size: auto;');
-    expect(rule).toContain('max-block-size: max(24rem, 60dvh);');
-    expect(rule).toContain('overflow-y: auto;');
-    // A chosen step keeps the frame's height: the frame's own rule is unchanged.
-    expect(source).toMatch(/\.ib-steps-frame \{\s*block-size: max\(24rem, 60dvh\);/);
-
-    // Choosing a step marks the frame, so it takes that height again.
-    await fireEvent.click(getAllByText('Reserve flight')[0] as HTMLElement);
-    await waitFor(() => expect(frame?.hasAttribute('data-step-chosen')).toBe(true));
+    const long = show(10);
+    await waitFor(() => expect(long.getByText('10 steps so far')).not.toBeNull());
+    expect(long.getAllByRole('radio').map((radio) => radio.textContent?.trim())).toEqual([
+      'All',
+      'Failed',
+      'Running',
+    ]);
+    expect(long.getByTestId('run-steps').hasAttribute('data-long')).toBe(true);
   });
 
-  test('lists the steps in order, each in words and in code, with the count in the list header', async () => {
+  test('lists the steps in order, each in words, under how many there are', async () => {
     const entries = [
       entry({ step: 1, operationLabel: 'reserveFlight' }),
       entry({ step: 2, operationLabel: 'reserveHotel', status: 'running' }),
     ];
 
-    const { getByText, getByTestId } = render(TimelineTabHarness, {
+    const { getAllByText, getByRole } = render(TimelineTabHarness, {
       props: {
         client: baseClient(entries),
         workflow: workflow(),
@@ -146,11 +146,10 @@ describe('TimelineTab', () => {
     });
 
     await waitFor(() => {
-      expect(getByText('Reserve flight')).not.toBeNull();
-      expect(getByText('reserveFlight')).not.toBeNull();
-      expect(getByText('reserveHotel')).not.toBeNull();
+      expect(getAllByText('Reserve flight').length).toBeGreaterThan(0);
+      expect(getAllByText('Reserve hotel').length).toBeGreaterThan(0);
     });
-    expect(getByTestId('steps-count').textContent?.trim()).toBe('2 steps');
+    expect(getByRole('heading', { level: 3, name: '2 steps so far' })).not.toBeNull();
   });
 
   test('draws every step’s bar on one scale, from the run’s start', async () => {
@@ -191,7 +190,7 @@ describe('TimelineTab', () => {
       },
     });
 
-    await waitFor(() => expect(getByText('reserveFlight')).not.toBeNull());
+    await waitFor(() => expect(getByText('Reserve flight')).not.toBeNull());
     const row = getByRole('button', { name: /Reserve flight/ });
     expect(row.getAttribute('aria-current')).toBeNull();
 
@@ -206,14 +205,84 @@ describe('TimelineTab', () => {
     expect(timelineSelectionFor('wf-select-1').selectedStepId).toBe('step-1');
   });
 
-  test('filters to Failed and to Waiting, and offers a way back when nothing matches', async () => {
-    const entries = [
-      entry({ step: 1, operationLabel: 'doneStep' }),
-      entry({ step: 2, operationLabel: 'brokenStep', status: 'failed' }),
-      entry({ step: 3, operationLabel: 'openStep', status: 'running', duration: undefined }),
+  describe('the step that opens itself', () => {
+    let restoreWidth: (() => void) | undefined;
+    afterEach(() => {
+      restoreWidth?.();
+      restoreWidth = undefined;
+    });
+
+    /** Shows a run whose steps have `width` pixels; the test browser lays nothing out. */
+    function show(
+      width: number,
+      state: Partial<WorkflowState> & { id: string },
+      entries: WorkflowTimelineEntry[],
+    ) {
+      const spy = spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+      restoreWidth = () => spy.mockRestore();
+      return render(TimelineTabHarness, {
+        props: {
+          client: baseClient(entries),
+          workflow: workflow(state),
+          liveObservations: liveObservations(),
+          finalizerStatus: null,
+        },
+      });
+    }
+
+    const failed = [
+      entry({ step: 1, operationLabel: 'reserveFlight', duration: 5 }),
+      entry({ step: 2, operationLabel: 'chargeCard', status: 'failed', duration: 5 }),
+      entry({ step: 3, operationLabel: 'refundCard', duration: 5 }),
+    ];
+    const running = [
+      entry({ step: 1, operationLabel: 'reserveFlight', duration: 5 }),
+      entry({ step: 2, operationLabel: 'chargeCard', status: 'running' }),
     ];
 
-    const { getByRole, getByText, queryByText, getByTestId } = render(TimelineTabHarness, {
+    test.each([
+      ['failed', 'wf-auto-failed', failed],
+      ['running', 'wf-auto-running', running],
+    ] as const)(
+      'is the one a %s run stands at, and neither filters Events nor changes the address',
+      async (status, id, entries) => {
+        const navigate = spyOn(router, 'navigate');
+        try {
+          const view = show(900, { id, status }, [...entries]);
+          await waitFor(() =>
+            expect(view.getByRole('article', { name: 'Charge card' })).not.toBeNull(),
+          );
+          expect(timelineSelectionFor(id).selectedStepId).toBeNull();
+          expect(navigate).not.toHaveBeenCalled();
+
+          // A person who then chooses it has chosen it.
+          await fireEvent.click(view.getByRole('button', { name: /Charge card/ }));
+          expect(timelineSelectionFor(id).selectedStepId).toBe('step-2');
+          expect(navigate).toHaveBeenCalled();
+        } finally {
+          navigate.mockRestore();
+        }
+      },
+    );
+
+    test.each([
+      ['a run that succeeded', 900, 'completed', 'wf-auto-done'],
+      ['a narrow screen, where it would hide the list', 343, 'failed', 'wf-auto-narrow'],
+    ] as const)('is not for %s', async (_, width, status, id) => {
+      const view = show(width, { id, status }, failed);
+      await waitFor(() => expect(view.getByText('3 steps ran')).not.toBeNull());
+      expect(view.queryByRole('article')).toBeNull();
+    });
+  });
+
+  test('filters to Failed and to Running, and offers a way back when nothing matches', async () => {
+    const entries = [
+      ...manySteps(9),
+      entry({ step: 10, operationLabel: 'brokenStep', status: 'failed' }),
+      entry({ step: 11, operationLabel: 'openStep', status: 'running', duration: undefined }),
+    ];
+
+    const { getByRole, getByText, queryByText } = render(TimelineTabHarness, {
       props: {
         client: baseClient(entries),
         workflow: workflow({ id: 'wf-filter-1' }),
@@ -222,33 +291,15 @@ describe('TimelineTab', () => {
       },
     });
 
-    await waitFor(() => expect(getByText('doneStep')).not.toBeNull());
+    await waitFor(() => expect(getByText('Step 1')).not.toBeNull());
     await fireEvent.click(getByRole('radio', { name: 'Failed' }));
-    await waitFor(() => expect(queryByText('doneStep')?.outerHTML ?? null).toBeNull());
-    expect(getByText('brokenStep')).not.toBeNull();
-    expect(getByTestId('steps-count').textContent?.trim()).toBe('1 of 3 steps');
+    await waitFor(() => expect(queryByText('Step 1')?.outerHTML ?? null).toBeNull());
+    expect(getByText('Broken step')).not.toBeNull();
+    expect(getByRole('heading', { level: 3, name: '1 of 11 steps' })).not.toBeNull();
 
-    await fireEvent.click(getByRole('radio', { name: 'Waiting' }));
-    await waitFor(() => expect(getByText('openStep')).not.toBeNull());
-    expect(queryByText('brokenStep')).toBeNull();
-  });
-
-  test('offers only All, Failed and Waiting', async () => {
-    const { getAllByRole } = render(TimelineTabHarness, {
-      props: {
-        client: baseClient([entry({ step: 1 })]),
-        workflow: workflow({ id: 'wf-filter-2' }),
-        liveObservations: liveObservations(),
-        finalizerStatus: null,
-      },
-    });
-
-    await waitFor(() => expect(getAllByRole('radio')).toHaveLength(3));
-    expect(
-      getAllByRole('radio').map(
-        (radio) => radio.getAttribute('aria-label') ?? radio.textContent?.trim(),
-      ),
-    ).toEqual(['All', 'Failed', 'Waiting']);
+    await fireEvent.click(getByRole('radio', { name: 'Running' }));
+    await waitFor(() => expect(getByText('Open step')).not.toBeNull());
+    expect(queryByText('Broken step')).toBeNull();
   });
 
   test('says so, with a way to try again, when the steps cannot be read', async () => {

@@ -31,6 +31,9 @@
   import { parseStepSummary, stepName, stepStatus } from './step-presentation.ts';
   import type { WaterfallBar } from '@lostgradient/interborough-plugin/step-waterfall';
 
+  /** A step that began this soon after the run did began with it, to a person. */
+  const WITH_THE_RUN_MILLISECONDS = 100;
+
   interface StepDetailProps {
     readonly entry: WorkflowTimelineEntry;
     /** The step's title in the workflow file it belongs to, which is then its only name. */
@@ -43,6 +46,8 @@
     readonly open: boolean;
     /** The lines the run logged under this step (`placeLogLines`); none when it has none or they cannot be placed. */
     readonly logs?: readonly RunLogLine[] | undefined;
+    /** How long a step still going has taken, in milliseconds. */
+    readonly elapsed?: number | undefined;
     /** What the step offers to do, rendered after the branches. */
     readonly actions?: Snippet | undefined;
   }
@@ -55,6 +60,7 @@
     bar,
     open,
     logs,
+    elapsed,
     actions,
   }: StepDetailProps = $props();
 
@@ -98,12 +104,16 @@
     <p class="ib-step-detail__status">
       <StatusDot status={status.dot} label={status.label} labelVisible live={false} />
       {#if bar !== undefined}
-        <span>{RUN_STEPS_COPY.startedAfter(formatDuration(bar.startedAfter))}</span>
+        <span
+          >{bar.startedAfter < WITH_THE_RUN_MILLISECONDS
+            ? RUN_STEPS_COPY.startedWithRun
+            : RUN_STEPS_COPY.startedAfter(formatDuration(bar.startedAfter))}</span
+        >
       {:else}
         <span>{RUN_STEPS_COPY.noStart}</span>
       {/if}
-      {#if bar?.open === true}
-        <span>{RUN_STEPS_COPY.stillGoing}</span>
+      {#if elapsed !== undefined}
+        <span>{RUN_STEPS_COPY.soFar(formatDuration(elapsed))}</span>
       {:else if entry.duration !== undefined}
         <span>{RUN_STEPS_COPY.took(formatDuration(entry.duration))}</span>
       {/if}
@@ -260,7 +270,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-4);
-    padding: var(--ib-step-detail-padding, var(--cinder-space-4));
+    padding: var(--ib-step-detail-padding, 0);
     min-width: 0;
   }
 
@@ -274,6 +284,7 @@
   .ib-step-detail__name {
     margin: 0;
     font-size: var(--cinder-text-md);
+    line-height: var(--cinder-leading-normal);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
@@ -281,7 +292,7 @@
   .ib-step-detail__status {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     gap: var(--cinder-space-1) var(--cinder-space-3);
     margin: 0;
     font-size: var(--cinder-text-sm);

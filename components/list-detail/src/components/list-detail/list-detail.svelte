@@ -151,9 +151,7 @@
   const collapsed = $derived(toggleShown && listCollapsed);
   // Rows that scroll in their own pane fade out under the header. A stacked list scrolls with the
   // page, and a `listBody` (a table) can hold a sticky heading of its own, which a fade would cover.
-  const headerFade = $derived(
-    header !== undefined && listBody === undefined && !narrow && !below,
-  );
+  const headerFade = $derived(header !== undefined && listBody === undefined && !narrow && !below);
   const markHeaderFade = overflowFadeEdges('block');
   // The list pane's size, which places the handle on the divider as the divider is dragged.
   let listPaneWidth = $state(0);

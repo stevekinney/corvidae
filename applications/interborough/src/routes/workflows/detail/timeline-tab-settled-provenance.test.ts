@@ -127,7 +127,7 @@ describe('TimelineTab — worker provenance for a settled activity', () => {
       };
     });
 
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     expect(reads).toEqual([]);
     await openStepNumber(view.container, 3);
     await fireEvent.click(
@@ -151,7 +151,7 @@ describe('TimelineTab — worker provenance for a settled activity', () => {
         return { ...taskLedgerDetailFixture(), operationId, attempts: [] };
       },
     );
-    await waitFor(() => expect(view.getByText('second')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Second')).not.toBeNull());
     await openStepNumber(view.container, 2);
     await fireEvent.click(
       await view.findByRole('button', { name: 'Worker provenance for second' }),
@@ -166,7 +166,7 @@ describe('TimelineTab — worker provenance for a settled activity', () => {
     const view = render_([entry({})], async () => {
       throw new HttpClientError(404, 'no such task');
     });
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     await openStepNumber(view.container, 3);
     await fireEvent.click(
       await view.findByRole('button', { name: 'Worker provenance for chargeCard' }),
@@ -187,7 +187,7 @@ describe('TimelineTab — worker provenance for a settled activity', () => {
         throw new HttpClientError(404, 'no such task');
       },
     );
-    await waitFor(() => expect(view.getByText('failedCharge')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Failed charge')).not.toBeNull());
     await openStepNumber(view.container, 1);
     expect(await view.findAllByRole('button', { name: /^Worker provenance for / })).toHaveLength(1);
     expect(view.getByRole('button', { name: 'Worker provenance for failedCharge' })).not.toBeNull();
@@ -202,14 +202,14 @@ describe('TimelineTab — worker provenance for a settled activity', () => {
     const view = render_([inProcess], async () => {
       throw new HttpClientError(404, 'no such task');
     });
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     await openStepNumber(view.container, 3);
     expect(view.queryAllByRole('button', { name: /^Worker provenance for / })).toHaveLength(0);
   });
 
   test('omits the action when the client cannot read tasks', async () => {
     const view = render_([entry({})]);
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     await openStepNumber(view.container, 3);
     expect(view.queryAllByRole('button', { name: /^Worker provenance for / })).toHaveLength(0);
   });
@@ -218,7 +218,7 @@ describe('TimelineTab — worker provenance for a settled activity', () => {
     const view = render_([entry({})], async () => {
       throw new HttpClientError(403, 'forbidden');
     });
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     await openStepNumber(view.container, 3);
     await fireEvent.click(
       await view.findByRole('button', { name: 'Worker provenance for chargeCard' }),

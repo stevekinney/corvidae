@@ -289,17 +289,13 @@ export const TASK_COPY = {
   runTitle: 'Run',
   /** The Bureau's side of a run is shown, and the workflow engine's could not be read. */
   engineReadFailed: 'The workflow’s record could not be read',
-  goalAttemptNote:
-    'A goal made this run, so there is no task for it. The sections below show what the workflow recorded.',
-  /** The same, for a caller who may not read the workflow, so there is nothing recorded to point to. */
+  /** All How it ran holds for a goal's run whose workflow the caller may not read. */
   goalAttemptNoteBureauOnly: 'A goal made this run, so there is no task for it.',
   /** A run the Bureau does not know, to a caller who may not read the engine either. */
   notFound: {
     title: 'This run doesn’t exist',
     description: NOT_FOUND_COPY.description,
   },
-  engineOnlyNote:
-    'There is no task for this run. The sections below show what the workflow recorded.',
   answerTruncated: 'The answer was cut short.',
   followUnavailable:
     'This server cannot follow a task live, so its answer and live updates are not shown here.',

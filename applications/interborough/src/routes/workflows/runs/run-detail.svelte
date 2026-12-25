@@ -544,17 +544,12 @@
     return undefined;
   });
 
-  // A note for the run's Activity, under How it ran, when there is no task to read tool calls from.
+  // How it ran says why it is empty for a goal's run with no task to read tool calls from, to a
+  // caller who may not read its workflow.
   const activityNote = $derived(
-    task.data !== undefined
-      ? undefined
-      : attempt !== undefined
-        ? engineAllowed && workflow !== undefined
-          ? TASK_COPY.goalAttemptNote
-          : TASK_COPY.goalAttemptNoteBureauOnly
-        : notFound && engineAllowed && workflow !== undefined
-          ? TASK_COPY.engineOnlyNote
-          : undefined,
+    task.data === undefined && attempt !== undefined && !(engineAllowed && workflow !== undefined)
+      ? TASK_COPY.goalAttemptNoteBureauOnly
+      : undefined,
   );
 
   // The goals are looked at only to find a goal's attempt: when they cannot be read and the engine,

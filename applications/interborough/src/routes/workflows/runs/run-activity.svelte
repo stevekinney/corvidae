@@ -9,7 +9,6 @@
   import { Section, Stack } from '@lostgradient/cinder';
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
 
-  import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
   import { TASK_COPY } from '~/src/application/copy/tasks.ts';
   import type { TaskView } from '~/src/lib/bureau-tasks.ts';
   import RunEngineHistory from './run-engine-history.svelte';
@@ -26,7 +25,7 @@
     threadId?: string | null | undefined;
     /** How many elements the task's stream has reported, so the calls are read again. */
     taskEvents?: number;
-    /** Said where there is no task for the run, to a caller who has nothing else to read. */
+    /** Said to a caller who has nothing else to read here: no tool calls and no steps. */
     note?: string | undefined;
     /** The engine's side of the run. */
     engine?: RunEngine | undefined;
@@ -60,18 +59,15 @@
   const taskThreadId = $derived(task === undefined ? undefined : threadIdForTask(task, threadId));
 </script>
 
-<!-- Without a task to read, the note under the heading says why. Activity sits inside How it ran
-     beside Raw payloads, so it is a level-3 section like it, and Tool calls under it level 4
-     (COR-2329: at level 2 it read louder than the disclosure that holds it). -->
-<Section
-  level={3}
-  title={RUN_PAGE_COPY.activityHeading}
-  {...task === undefined && note !== undefined ? { description: note } : {}}
-  data-section="activity"
->
-  <Stack gap="var(--cinder-space-3)">
+<!-- The tab above it is its heading, so it draws none: the tool calls and the steps each name
+     themselves, at level 3 under How it ran. -->
+<div data-section="activity">
+  <Stack gap="var(--cinder-space-5)">
+    {#if note !== undefined}
+      <p class="ib-run__note">{note}</p>
+    {/if}
     {#if task !== undefined}
-      <Section level={4} title={TASK_COPY.toolCallsHeading}>
+      <Section level={3} title={TASK_COPY.toolCallsHeading}>
         <!-- A goal's attempt reads the thread of its own session, once the goals have named it; its waits show either way. -->
         <RunToolCalls {task} threadId={taskThreadId} events={taskEvents} decide={decideApprovals} />
       </Section>
@@ -85,4 +81,4 @@
       <RunEngineHistory {engine} {workflow} />
     {/if}
   </Stack>
-</Section>
+</div>

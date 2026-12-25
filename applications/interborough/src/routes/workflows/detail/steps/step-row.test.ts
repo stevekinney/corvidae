@@ -28,13 +28,30 @@ function row(overrides: Partial<{ selected: boolean; open: () => void }> = {}) {
 }
 
 describe('StepRow', () => {
-  test('names the step in words and in code, with how long it took', () => {
-    const { getByText } = render(StepRow, {
+  test('names the step in words alone, with how long it took and no word for success', () => {
+    const { container, getByRole, getByText, queryByText } = render(StepRow, {
       props: { entry: entry(), bar, open: true, row: row() },
     });
     expect(getByText('Charge card')).not.toBeNull();
-    expect(getByText('chargeCard')).not.toBeNull();
     expect(getByText('18ms')).not.toBeNull();
+    // The name in code is the open step's to show; success is the dot, which a screen reader reads.
+    expect(queryByText('chargeCard')).toBeNull();
+    expect(getByRole('img', { name: 'Succeeded' })).not.toBeNull();
+    expect(container.querySelector('.ib-step-row__word')).toBeNull();
+  });
+
+  test.each([
+    ['failed', 'Failed'],
+    ['timed-out', 'Timed out'],
+    ['cancelled', 'Canceled'],
+  ] as const)('says in a word that a step %s, once to a screen reader', (value, word) => {
+    const { container, getByRole } = render(StepRow, {
+      props: { entry: entry({ status: value }), bar, open: false, row: row() },
+    });
+    const said = container.querySelector('.ib-step-row__word');
+    expect(said?.textContent).toBe(word);
+    expect(said?.getAttribute('aria-hidden')).toBe('true');
+    expect(getByRole('img', { name: word })).not.toBeNull();
   });
 
   test('places the bar by the step’s start and duration, as a share of the run', () => {
@@ -59,21 +76,23 @@ describe('StepRow', () => {
     );
   });
 
-  test('marks a step still going as open and shows no duration for it', () => {
+  test('marks a step still going as open and shows how long it has taken', () => {
     const { container, getByText } = render(StepRow, {
       props: {
         entry: entry({ status: 'running', duration: undefined }),
         bar: { ...bar, open: true },
         open: true,
+        elapsed: 190_000,
         row: row(),
       },
     });
     expect(container.querySelector('.ib-step-row__bar')?.hasAttribute('data-open')).toBe(true);
-    expect(getByText('running')).not.toBeNull();
+    expect(getByText('Running')).not.toBeNull();
+    expect(getByText('3m 10s')).not.toBeNull();
   });
 
-  test('shows a running entry the run has left as ended, with a neutral bar', () => {
-    const { container, getByRole, queryByText } = render(StepRow, {
+  test('says once that how a step ended was not recorded, in the bar’s place', () => {
+    const { container, getByRole, getByText, queryByText } = render(StepRow, {
       props: {
         entry: entry({ status: 'running', duration: undefined }),
         bar: { ...bar, open: false },
@@ -82,8 +101,10 @@ describe('StepRow', () => {
       },
     });
     expect(getByRole('img', { name: 'Ended' })).not.toBeNull();
-    expect(queryByText('running')).toBeNull();
-    expect(container.querySelector('.ib-step-row__bar')?.getAttribute('data-status')).toBe('ended');
+    expect(getByText('How it ended wasn’t recorded')).not.toBeNull();
+    expect(queryByText('Running')).toBeNull();
+    expect(container.querySelector('.ib-step-row__word')).toBeNull();
+    expect(container.querySelector('[data-waterfall]')).toBeNull();
   });
 
   test('opens the step when it is chosen', async () => {
