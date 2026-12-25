@@ -238,7 +238,9 @@ describe('ShortcutField label, Clear button and locked state', () => {
     const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
     const rule = /\.cinder-shortcut-field__control \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toContain('min-block-size: var(--_cinder-painted-height-md)');
-    expect(rule).toContain('padding-inline-end: calc(var(--cinder-space-6) + var(--cinder-space-2))');
+    expect(rule).toContain(
+      'padding-inline-end: calc(var(--cinder-space-6) + var(--cinder-space-2))',
+    );
   });
 
   test('an invalid field that has focus keeps its danger border under the focus ring', async () => {
