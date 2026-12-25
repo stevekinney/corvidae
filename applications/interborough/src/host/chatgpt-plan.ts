@@ -418,7 +418,7 @@ function planRow(
   model: OpenAIPlanModel,
   signedIn: boolean,
   freshness: string,
-  expired: boolean,
+  shownWhileUnavailable: boolean,
 ): BackendDescriptor {
   const { pricing, modalities, parameterCompatibility, ...base } = limitsRow();
   void pricing;
@@ -450,7 +450,7 @@ function planRow(
     endpointAmbiguous: false,
     batchInference: false,
     availability: signedIn ? 'available' : 'unavailable',
-    ...(expired ? { showWhileUnavailable: true as const } : {}),
+    ...(shownWhileUnavailable ? { showWhileUnavailable: true as const } : {}),
     health: 'unknown',
     source: 'provider-reported',
     freshness,
@@ -882,7 +882,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     try {
       const response = await generate();
       if (revision === connectionRevision && signal?.aborted !== true) {
-        const changed = issue === 'not-eligible';
+        const changed = issue !== undefined;
         issue = undefined;
         if (changed) void queueChange();
       }
@@ -900,7 +900,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
             : undefined;
       if (recovery === undefined) throw error;
       if (revision === connectionRevision && recovery !== 'sign-in-again') {
-        const changed = (issue === 'not-eligible') !== (recovery === 'not-eligible');
+        // A limit changes what the catalog shows too, and may be met after the refusal it caused
+        // has already republished.
+        const changed = issue !== recovery;
         issue = recovery;
         if (changed) void queueChange();
       }
@@ -1284,16 +1286,18 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       if (!available || models === undefined) return [];
       const signedIn = usableNow() && issue !== 'not-eligible' && eligible;
       const expired = view?.state === 'reauthorize';
+      // A limit passes, so a plan at its limit keeps its models on show, as an expired one does.
+      const shown = expired || (usableNow() && issue === 'usage-limit');
       return [
         {
           plugin: CHATGPT_PROVIDER,
           name: CHATGPT_PROVIDER,
           definition,
           configuration: undefined,
-          rows: models.map((model) => planRow(model, signedIn, freshness, expired)),
+          rows: models.map((model) => planRow(model, signedIn, freshness, shown)),
           secretKey: undefined,
           signedIn,
-          showModelsWhenUnavailable: expired,
+          showModelsWhenUnavailable: shown,
         },
       ];
     },

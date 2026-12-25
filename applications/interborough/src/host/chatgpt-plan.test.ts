@@ -2350,6 +2350,38 @@ describe('a request refused before it was sent (COR-3248 AC3)', () => {
     expect(h.client.calls).toEqual([]);
   });
 
+  test('a plan at its limit keeps its models listed, and a turn on it is still refused (COR-3255 row 05d)', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    h.client.failure = Object.assign(new Error('rate limited'), {
+      status: 429,
+      code: 'subscription_sharing_usage_limit_exceeded',
+    });
+    await h.failure(h.generate()(context()));
+    await h.plan.idle();
+
+    // What the pages and pickers are sent, not what the plan would answer if asked again.
+    const published = await h.manager.snapshot();
+    expect(await h.plan.status()).toMatchObject({ issue: 'usage-limit', denied: 'selection' });
+    expect(published.providers.find(({ name }) => name === 'chatgpt')).toMatchObject({
+      connected: false,
+      showModelsWhenUnavailable: true,
+    });
+    expect(
+      published.models.filter(({ provider }) => provider === 'chatgpt').map(({ model }) => model),
+    ).toEqual(['gpt-5', 'gpt-5-mini']);
+    expect(h.chatgptRows().map(({ availability }) => availability)).toEqual([
+      'unavailable',
+      'unavailable',
+    ]);
+    expect(h.chatgptRows().every((row) => row.showWhileUnavailable === true)).toBe(true);
+
+    h.client.failure = undefined;
+    const sent = h.client.calls.length;
+    await h.failure(h.generate()(context()));
+    expect(h.client.calls).toHaveLength(sent);
+  });
+
   test('a call blocked by the usage limit another call just met names the limit', async () => {
     const { h } = await signedInHarness();
     const generate = h.generate();
@@ -2633,6 +2665,21 @@ describe('a sign-in under the connection gate (COR-3255 AC4 and AC5)', () => {
     expect(await h.plan.status()).toMatchObject({
       signedIn: true,
       attempt: { outcome: 'completed' },
+    });
+  });
+
+  test('after a sign-out, a read-back that cannot tell ends the attempt failed with the plan usable', async () => {
+    const g = await gatedHarness(false);
+    await g.signIn();
+    await g.h.plan.signOut();
+    g.unreadable();
+    await g.signIn();
+
+    // The earlier choice of the plan stands, so the saved account is connected: the row must not
+    // say at the same time that the sign-in did not finish.
+    expect(await g.h.plan.status()).toMatchObject({
+      signedIn: true,
+      attempt: { outcome: 'failed' },
     });
   });
 
