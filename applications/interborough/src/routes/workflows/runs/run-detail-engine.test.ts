@@ -261,10 +261,7 @@ describe('a run of a workflow file the engine does not hold', () => {
     expect(view.queryAllByRole('tab').length).toBe(0);
     expect(view.getByRole('heading', { level: 2, name: 'Input and output' })).not.toBeNull();
     // COR-2329 round two: the page hand-built Cinder's Section; these are Cinder's own now.
-    for (const [name, level] of [
-      ['Input and output', 2],
-      ['Activity', 3],
-    ] as const) {
+    for (const [name, level] of [['Input and output', 2]] as const) {
       const section = view.getByRole('heading', { level, name }).closest('section');
       expect(section?.classList.contains('cinder-section'), name).toBe(true);
       expect(
@@ -272,9 +269,9 @@ describe('a run of a workflow file the engine does not hold', () => {
         name,
       ).toBe(true);
     }
-    // COR-2329 round three: inside How it ran, Activity is level 3 beside Raw payloads, and Tool
-    // calls under it level 4, so neither reads louder than the disclosure that holds them.
-    expect(view.getByRole('heading', { level: 3, name: 'Activity' }).dataset['level']).toBe('3');
+    // How it ran opens on what ran, with no heading or note over it that explains the page.
+    expect(view.queryByRole('heading', { name: 'Activity' })).toBeNull();
+    expect(view.queryByText(/There is no task for this run/)).toBeNull();
     const rail = view.getByRole('complementary');
     const link = [...rail.querySelectorAll('a')].find(
       (one) => one.textContent === workflowTypeName('e2e-approval'),
@@ -425,7 +422,6 @@ describe('a run the engine holds', () => {
     for (const name of ['Input and output', 'Run details', 'Related runs']) {
       expect(view.getByRole('heading', { level: 2, name })).not.toBeNull();
     }
-    expect(view.getByRole('heading', { level: 3, name: 'Activity' })).not.toBeNull();
     await openTab(view, 'Inspector');
     expect(
       await view.findByRole('heading', { level: 2, name: 'Change or ask this run' }),
@@ -869,7 +865,7 @@ describe('the sections a caller sees', () => {
     const view = mount(id, ALL_BUT());
 
     // The link is in the stream step's detail, so the step is opened first.
-    await view.findByText('Stream');
+    await view.findByText('Stream: progress');
     await openStepNumber(view.container, 1);
     expect(await view.findByRole('button', { name: 'View chunks of progress' })).not.toBeNull();
   });
@@ -880,7 +876,7 @@ describe('the sections a caller sees', () => {
 
     const view = mount(id, ALL_BUT('streams:read'));
 
-    await view.findByText('Stream');
+    await view.findByText('Stream: progress');
     await openStepNumber(view.container, 1);
     expect(view.queryByRole('button', { name: /View chunks/ })).toBeNull();
   });

@@ -53,8 +53,8 @@ test('a run is one header with one status, and only How it ran holds tabs', asyn
   for (const name of ['Input and output', 'Details']) {
     await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
   }
-  // Inside How it ran, Activity is level 3 (COR-2329), on the Steps tab.
-  await expect(page.getByRole('heading', { level: 3, name: 'Activity' })).toBeVisible();
+  // The Steps tab is headed by how many ran, at level 3 inside How it ran (COR-2329).
+  await expect(page.getByRole('heading', { level: 3, name: /^\d+ steps? so far$/ })).toBeVisible();
   await howItRan.getByRole('tab', { name: 'Inspector' }).click();
   await expect(
     page.getByRole('heading', { level: 2, name: 'Change or ask this run' }),

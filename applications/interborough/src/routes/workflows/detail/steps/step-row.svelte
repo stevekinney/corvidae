@@ -1,8 +1,11 @@
 <script lang="ts">
   /**
-   * One step in the list: what it is called (its title in a workflow file, else its name in words
-   * and in code), how long it took, and a waterfall bar that shows where in the run it ran. The bar
-   * sits on a track as wide as the run, so the rows read as one chart. A step with no start time kept has a track and no bar.
+   * One step in the list: what it is called, and under it a waterfall bar that shows where in the run
+   * it ran, with how long it took. The name has the row's whole width: a dot stands for success, and
+   * only a step that did anything else says so in a word at the row's end. The name in code is the
+   * open step's to show. The bar sits on a track as wide as the run, so the rows read as one chart. A
+   * step with no start time kept has a track and no bar, and one whose ending the engine did not
+   * record says that in the bar's place.
    */
   import { SelectableRow, StatusDot, type ListDetailRowContext } from '@lostgradient/cinder';
   import type { WorkflowTimelineEntry } from '@lostgradient/weft';
@@ -16,23 +19,37 @@
     readonly entry: WorkflowTimelineEntry;
     /** The step's title in the workflow file it belongs to, which is then its only name. */
     readonly title?: string | undefined;
+    /** Which step it is, counted from one; a pause between tries is none. */
+    readonly number?: number | undefined;
+    /** Which try of the step it is, from the second on. */
+    readonly tryNumber?: number | undefined;
     readonly bar: WaterfallBar | undefined;
     /** Whether the run is still in this step; false for a `running` entry it has left. */
     readonly open: boolean;
+    /** How long a step still going has taken, in milliseconds. */
+    readonly elapsed?: number | undefined;
     readonly row: ListDetailRowContext;
   }
 
-  let { entry, title: stepTitle, bar, open, row }: StepRowProps = $props();
+  /** How far into the track, in percent, a bar still starts at its edge: a thinner sliver before it reads as a fault. */
+  const EDGE = 3;
+
+  let {
+    entry,
+    title: stepTitle,
+    number,
+    tryNumber,
+    bar,
+    open,
+    elapsed,
+    row,
+  }: StepRowProps = $props();
 
   const name = $derived(stepName(entry, stepTitle));
   const status = $derived(stepStatus(entry.status, open));
-  const duration = $derived(
-    bar?.open === true
-      ? RUN_STEPS_COPY.runningDuration
-      : entry.duration === undefined
-        ? undefined
-        : formatDuration(entry.duration),
-  );
+  const endingUnrecorded = $derived(entry.status === 'running' && !open);
+  const length = $derived(elapsed ?? entry.duration);
+  const barStart = $derived(bar === undefined || bar.offset < EDGE ? 0 : bar.offset);
   const barLabel = $derived(
     bar === undefined
       ? RUN_STEPS_COPY.noStart
@@ -46,89 +63,140 @@
 <SelectableRow
   selected={row.selected}
   selectedState="current"
+  selectedIndicator="tint"
   density="condensed"
   clampDescription={false}
+  opensDetail
   onclick={row.open}
   data-step-row={entry.step}
 >
   {#snippet leading()}
-    <span class="ib-step-row__status">
-      <StatusDot status={status.dot} label={status.label} live={false} />
-    </span>
+    <!-- hidden-label-allowed: every step but one that succeeded says its status at the row's end -->
+    <StatusDot status={status.dot} label={status.label} labelVisible={false} live={false} />
   {/snippet}
   {#snippet title()}
-    <span class="ib-step-row__name">{name.readable}</span>
-  {/snippet}
-  {#snippet description()}
-    {#if name.raw !== undefined}
-      <span class="ib-step-row__raw"
-        >{#each name.raw.split(/(?<=[a-z\d])(?=[A-Z])|(?<=[_./:-])/) as part, index (index)}{#if index > 0}<wbr
-            />{/if}{part}{/each}</span
-      >
-    {/if}
-    <span class="ib-step-row__track" role="img" aria-label={barLabel} data-waterfall>
-      {#if bar !== undefined}
-        <span
-          class="ib-step-row__bar"
-          data-status={entry.status === 'running' && !open ? 'ended' : entry.status}
-          data-open={bar.open ? '' : undefined}
-          data-instant={bar.instant ? '' : undefined}
-          style={`inset-inline-start: ${bar.offset}%; inline-size: ${bar.width}%`}
-        ></span>
+    <span class="ib-step-row__title">
+      <span class="ib-step-row__number">{number ?? ''}</span>
+      <span class="ib-step-row__name">{name.readable}</span>
+      {#if tryNumber !== undefined}
+        <span class="ib-step-row__try">{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
+      {/if}
+      {#if entry.status !== 'completed' && !endingUnrecorded}
+        <!-- The dot already says it to a screen reader. -->
+        <span class="ib-step-row__word" data-tone={status.dot} aria-hidden="true"
+          >{status.label}</span
+        >
       {/if}
     </span>
   {/snippet}
-  {#snippet meta()}
-    {#if duration !== undefined}
-      <span class="ib-step-row__duration">{duration}</span>
+  {#snippet description()}
+    {#if endingUnrecorded}
+      <span class="ib-step-row__none">{RUN_STEPS_COPY.endingUnrecorded}</span>
+    {:else}
+      <span class="ib-step-row__time">
+        <span class="ib-step-row__track" role="img" aria-label={barLabel} data-waterfall>
+          {#if bar !== undefined}
+            <span
+              class="ib-step-row__bar"
+              data-status={entry.status}
+              data-open={bar.open ? '' : undefined}
+              data-instant={bar.instant ? '' : undefined}
+              style={`--start: ${barStart}%; inline-size: ${bar.width + bar.offset - barStart}%`}
+            ></span>
+          {/if}
+        </span>
+        <span class="ib-step-row__duration"
+          >{length === undefined ? '' : formatDuration(length)}</span
+        >
+      </span>
     {/if}
   {/snippet}
 </SelectableRow>
 
 <style>
-  /* As wide as "Succeeded", so names and bars start on one line down the list. */
-  .ib-step-row__status {
-    display: inline-flex;
-    min-inline-size: 5.75rem;
+  .ib-step-row__title {
+    display: flex;
+    align-items: baseline;
   }
 
-  .ib-step-row__name,
-  .ib-step-row__raw {
-    display: block;
-    min-width: 0;
-    overflow-wrap: anywhere;
+  /* As wide as the list's longest number, so the names share an edge; a row without one keeps the
+   * space, and a list with none has no column. */
+  .ib-step-row__number {
+    flex: none;
+    inline-size: calc(var(--ib-step-number-digits, 0) * 1ch);
+    margin-inline-end: min(var(--cinder-space-2), var(--ib-step-number-digits, 0) * 1ch);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--cinder-text-muted);
+    text-align: end;
   }
 
   /* A step its file gives no title is named by the whole question it asks: the row keeps three
    * lines of it, and the open step's heading has it all. */
   .ib-step-row__name {
     display: -webkit-box;
+    min-width: 0;
     overflow: hidden;
+    overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
   }
 
-  .ib-step-row__raw {
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    color: var(--cinder-text-subtle);
+  .ib-step-row__try {
+    flex: none;
+    margin-inline-start: var(--cinder-space-2);
+    font-size: var(--cinder-text-xs);
+    font-weight: 400;
+    color: var(--cinder-text-muted);
+  }
+
+  .ib-step-row__word {
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: var(--cinder-space-3);
+    font-size: var(--cinder-text-xs);
+    font-weight: 600;
+    color: var(--cinder-text-muted);
+  }
+
+  .ib-step-row__word[data-tone='danger'] {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .ib-step-row__time,
+  .ib-step-row__none {
+    margin-block-start: var(--cinder-space-1);
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+  }
+
+  .ib-step-row__none {
+    display: block;
+  }
+
+  .ib-step-row__time {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-3);
+    min-block-size: 1lh;
   }
 
   .ib-step-row__track {
     position: relative;
-    display: block;
-    inline-size: 100%;
-    block-size: var(--cinder-space-2);
-    margin-block-start: var(--cinder-space-1);
+    flex: 1;
+    block-size: var(--cinder-space-1-5);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface-inset);
     overflow: hidden;
   }
 
+  /* The shortest step is still a mark as wide as it is tall, wherever in the run it falls. */
   .ib-step-row__bar {
     position: absolute;
     inset-block: 0;
+    inset-inline-start: min(var(--start), 100% - var(--cinder-space-1-5));
+    min-inline-size: var(--cinder-space-1-5);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-status-success-solid);
   }
@@ -138,12 +206,7 @@
     background: var(--cinder-status-danger-solid);
   }
 
-  .ib-step-row__bar[data-status='running'] {
-    background: var(--cinder-accent-solid);
-  }
-
-  .ib-step-row__bar[data-status='cancelled'],
-  .ib-step-row__bar[data-status='ended'] {
+  .ib-step-row__bar[data-status='cancelled'] {
     background: var(--cinder-text-disabled);
   }
 
@@ -152,9 +215,12 @@
     background: linear-gradient(to right, var(--cinder-accent-solid), transparent);
   }
 
+  /* One width down the list, so every track is as long as the next and the bars share a scale. */
   .ib-step-row__duration {
-    font-size: var(--cinder-text-xs);
-    color: var(--cinder-text-subtle);
+    flex: none;
+    min-inline-size: 3.5rem;
+    text-align: end;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 </style>

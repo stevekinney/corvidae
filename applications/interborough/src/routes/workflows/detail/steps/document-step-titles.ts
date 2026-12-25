@@ -10,7 +10,12 @@
 import type { WorkflowTimelineEntry, WorkflowTimelineOperationDetail } from '@lostgradient/weft';
 
 import { RUN_STEPS_COPY } from '~/src/application/copy/runs.ts';
-import { canonicalSteps, instanceStepName, type InstanceStep } from '../../runs/run-instance.ts';
+import {
+  canonicalSteps,
+  instanceStepName,
+  type InstanceStep,
+  type InstanceTimelineNames,
+} from '../../runs/run-instance.ts';
 
 /** One field of the step at `index`, from zero, among a file's steps in the engine's order. */
 function fieldAt(ordered: readonly unknown[], index: number, field: string): unknown {
@@ -142,6 +147,104 @@ function sameOperation(one: WorkflowTimelineEntry, other: WorkflowTimelineEntry)
 }
 
 /**
+ * The file's step each of `entries` stands for, counted from zero, by the entry's `step` (its key in
+ * the list). `reachedAt` is the step the run's history last started, counted from one. An entry that
+ * is no step of the file, or could be several, is left out.
+ */
+function documentSteps(
+  entries: readonly WorkflowTimelineEntry[],
+  ordered: readonly unknown[],
+  reachedAt: number | null | undefined,
+): ReadonlyMap<number, number> {
+  const found = new Map<number, number>();
+  const reached = reachedAt === undefined || reachedAt === null ? undefined : reachedAt - 1;
+  for (const [position, issued] of entries.entries()) {
+    // An operation issued more than once is named by its last entry, the one that has its branches.
+    const last = entries.findLastIndex((other) => other === issued || sameOperation(other, issued));
+    const entry = entries[last] ?? issued;
+    const before = operationBefore(entries, position);
+    // The step last started says where the run is, which is its last entry and no earlier one.
+    const here = last === entries.length - 1 ? reached : undefined;
+    const step = stepOfEntry(entry, before, ordered, here);
+    if (step !== undefined) found.set(issued.step, step);
+  }
+  return found;
+}
+
+/** The entry before the one at `position` that is another operation. */
+function operationBefore(
+  entries: readonly WorkflowTimelineEntry[],
+  position: number,
+): WorkflowTimelineEntry | undefined {
+  const issued = entries[position];
+  if (issued === undefined) return undefined;
+  return entries.slice(0, position).findLast((other) => !sameOperation(other, issued));
+}
+
+/**
+ * The number of each of `entries`, by its `step`: the one the rest of the app means by "failed at
+ * step 2". In a workflow file's run that is the step's place in the file, so every try of a step has
+ * its number, and a pause between tries has none. A code workflow has no file, and a step's number is
+ * its durable step's, as on the schedule that started it.
+ */
+export function stepNumbers(
+  entries: readonly WorkflowTimelineEntry[],
+  names: InstanceTimelineNames | undefined,
+  ofFile: boolean,
+): ReadonlyMap<number, number> {
+  const steps = ofFile
+    ? documentSteps(entries, canonicalSteps(names?.steps ?? []), names?.reachedAt)
+    : new Map(
+        entries.flatMap((entry) =>
+          entry.stepIndex === undefined ? [] : [[entry.step, entry.stepIndex] as const],
+        ),
+      );
+  return new Map([...steps].map(([key, index]) => [key, index + 1]));
+}
+
+/**
+ * Which try of its step each of `entries` is, by its `step`, from the second on. The engine keeps a
+ * try that failed and adds the next one as a later entry of the same step. An entry a restart left
+ * behind never failed, and the check before a step's workflow is another operation, so neither is a
+ * try. Only a workflow file's run gives the tries of a step one number to be known by.
+ */
+export function tryNumbers(
+  entries: readonly WorkflowTimelineEntry[],
+  numbers: ReadonlyMap<number, number>,
+  ofFile: boolean,
+): ReadonlyMap<number, number> {
+  const tries = new Map<number, number>();
+  if (!ofFile) return tries;
+  const failed = new Map<string, number>();
+  for (const entry of entries) {
+    const number = numbers.get(entry.step);
+    if (number === undefined) continue;
+    const operation = `${String(number)} ${entry.operationType}`;
+    const before = failed.get(operation) ?? 0;
+    if (before > 0) tries.set(entry.step, before + 1);
+    if (entry.status === 'failed' || entry.status === 'timed-out')
+      failed.set(operation, before + 1);
+  }
+  return tries;
+}
+
+/**
+ * How many steps `entries` are, counted as their `numbers` count them: every try of a step is that
+ * one step, and in a workflow file's run the pause between tries is none.
+ */
+export function countSteps(
+  entries: readonly WorkflowTimelineEntry[],
+  numbers: ReadonlyMap<number, number>,
+  ofFile: boolean,
+): number {
+  const numbered = new Set(entries.flatMap((entry) => numbers.get(entry.step) ?? []));
+  const others = entries.filter(
+    (entry) => !numbers.has(entry.step) && !(ofFile && entry.operationType === 'sleep'),
+  );
+  return numbered.size + others.length;
+}
+
+/**
  * The titles of `entries`, by each entry's `step` (its key in the list). `reachedAt` is the step the
  * run's history last started, counted from one. The pause the engine takes after a failed try is no
  * step of the file, and says what it is.
@@ -154,15 +257,10 @@ export function documentStepTitles(
   const titles = new Map<number, string>();
   if (steps === undefined) return titles;
   const ordered = canonicalSteps(steps);
-  const reached = reachedAt === undefined || reachedAt === null ? undefined : reachedAt - 1;
-  for (const [position, issued] of entries.entries()) {
-    // An operation issued more than once is named by its last entry, the one that has its branches.
-    const last = entries.findLastIndex((other) => other === issued || sameOperation(other, issued));
-    const entry = entries[last] ?? issued;
-    const before = entries.slice(0, position).findLast((other) => !sameOperation(other, issued));
-    // The step last started says where the run is, which is its last entry and no earlier one.
-    const here = last === entries.length - 1 ? reached : undefined;
-    const step = stepOfEntry(entry, before, ordered, here);
+  const found = documentSteps(entries, ordered, reachedAt);
+  for (const [position, entry] of entries.entries()) {
+    const step = found.get(entry.step);
+    const before = operationBefore(entries, position);
     const pause =
       step === undefined &&
       entry.operationType === 'sleep' &&
@@ -173,7 +271,7 @@ export function documentStepTitles(
       : step === undefined
         ? undefined
         : titleOf(steps, ordered, step, entry.operationType);
-    if (title !== undefined) titles.set(issued.step, title);
+    if (title !== undefined) titles.set(entry.step, title);
   }
   return titles;
 }
