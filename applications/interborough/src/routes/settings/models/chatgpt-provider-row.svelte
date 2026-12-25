@@ -12,9 +12,11 @@
   import { showToast } from '~/src/application/toast-host.svelte';
   import {
     cancelChatgptSignIn,
+    ChatgptRequestError,
     getChatgptConnection,
     signOutOfChatgpt,
     openChatgptSignIn,
+    type ChatgptConnection,
   } from '~/src/lib/host-chatgpt.ts';
   import { queryKeys } from '~/src/lib/query.ts';
 
@@ -44,21 +46,53 @@
   const current = $derived(connection.data);
   const blocked = $derived(locked || current?.available !== true);
   const pending = $derived(current?.pending === true || active !== undefined);
-  const expired = $derived(current?.expired === true || current?.issue === 'sign-in-again');
+  // Unknown is not signed out: the host could not read the account, or never answered at all. The
+  // error count stands while a later read is under way, so the row does not flicker signed out.
+  const unknown = $derived(
+    current?.accountUnknown === true || (current === undefined && connection.errorUpdateCount > 0),
+  );
+  const expired = $derived(current?.expired === true);
   const notGranted = $derived(
     current?.planUse === 'not_granted' || current?.issue === 'not-eligible',
   );
   const limited = $derived(current?.issue === 'usage-limit');
 
+  /** What a saved account the host's policy refuses says, and what it offers beside Sign out. */
+  type Denial = {
+    readonly status: string;
+    readonly message: string;
+    readonly offers?: 'sign-in' | 'retry';
+  };
+  const unusable: Denial = { status: 'Plan unavailable', message: 'This plan can’t be used here.' };
+  const denials: Record<NonNullable<ChatgptConnection['denied']>, Denial> = {
+    selection: {
+      status: 'Plan not chosen',
+      message: 'Sign in again to choose the plan, so agents can run on it.',
+      offers: 'sign-in',
+    },
+    unavailable: {
+      status: 'Plan not checked',
+      message: 'The plan couldn’t be checked, so agents can’t run on it now.',
+      offers: 'retry',
+    },
+    deployment: unusable,
+    permission: unusable,
+    workload: unusable,
+    billing: unusable,
+    unsupported: unusable,
+  };
+  const denial = $derived(current?.denied === undefined ? undefined : denials[current.denied]);
+
   function refreshModels(): void {
     void queryClient.invalidateQueries({ queryKey: queryKeys.hostProviders() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.decisionModels() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agents.catalog() });
     void queryClient.invalidateQueries({ queryKey: ['agents', 'models'] });
   }
 
   // Status may change through OAuth in another tab, during a reload, or on the host.
   const catalogVisibility = $derived(
-    current === undefined
+    current === undefined || unknown
       ? undefined
       : notGranted
         ? 'hidden'
@@ -105,8 +139,23 @@
       const started = await openChatgptSignIn();
       active = started.attemptId;
       await connection.refetch();
-    } catch {
-      failure = 'ChatGPT sign-in didn’t finish. Try again.';
+    } catch (error) {
+      // Refused: another member holds the plan, or this session may not write. Neither is said.
+      failure =
+        error instanceof ChatgptRequestError && error.status === 403
+          ? 'You can’t sign in to ChatGPT here.'
+          : 'ChatGPT sign-in didn’t finish. Try again.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function retry(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    failure = '';
+    try {
+      await connection.refetch();
     } finally {
       busy = false;
     }
@@ -189,20 +238,32 @@
         { label: 'Cancel', changes: true, disabled: busy, onclick: () => void cancel() },
       ];
     }
-    if (expired)
-      return [
-        { ...signOutAction, disabled: busy },
-        {
-          label: 'Sign in again',
-          variant: 'primary',
-          changes: true,
-          disabled: busy,
-          onclick: () => void start(),
-        },
-      ];
-    if (current?.signedIn === true || notGranted) {
-      return [keyAction, { ...signOutAction, disabled: busy }];
+    const signOutNow = { ...signOutAction, disabled: busy };
+    const retryAction: GroupedListItemAction = {
+      label: 'Retry',
+      disabled: busy,
+      onclick: () => void retry(),
+    };
+    const signInAgain: GroupedListItemAction = {
+      label: 'Sign in again',
+      variant: 'primary',
+      changes: true,
+      disabled: busy,
+      onclick: () => void start(),
+    };
+    if (unknown) return [keyAction, retryAction];
+    if (expired) return [signOutNow, signInAgain];
+    if (notGranted) return [keyAction, signOutNow];
+    if (denial !== undefined) {
+      const offered =
+        denial.offers === 'sign-in'
+          ? [signInAgain]
+          : denial.offers === 'retry'
+            ? [retryAction]
+            : [];
+      return [keyAction, signOutNow, ...offered];
     }
+    if (current?.signedIn === true) return [keyAction, signOutNow];
     return [
       keyAction,
       {
@@ -225,6 +286,9 @@
   {#snippet subtitle()}
     {#if pending}
       <InlineLoading status="active" description="Waiting for you to sign in in your browser" />
+    {:else if unknown}
+      <StatusDot status="warning" label="Not checked" labelVisible />
+      <span class="account">Your ChatGPT account couldn’t be checked.</span>
     {:else if expired}
       <StatusDot status="warning" label="Sign in again" labelVisible />
       <span class="account">
@@ -251,6 +315,11 @@
         <a href="https://chatgpt.com/#settings/usage" target="_blank" rel="noreferrer"
           >Manage usage</a
         >
+      </span>
+    {:else if denial !== undefined}
+      <StatusDot status="warning" label={denial.status} labelVisible />
+      <span class="account">
+        {current?.email ? `Signed in as ${current.email}. ` : ''}{denial.message}
       </span>
     {:else if current?.signedIn}
       <StatusDot status="success" label="Connected" labelVisible />, GPT models on your ChatGPT plan

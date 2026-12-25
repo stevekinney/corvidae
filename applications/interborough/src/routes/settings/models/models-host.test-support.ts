@@ -45,6 +45,11 @@ export type FakeHost = {
    */
   readStatusAfterWrite?: number;
   readonly requests: HostRequest[];
+  /**
+   * Answers the plan's routes (`/host/chatgpt*`) while set. What it leaves unanswered is the status
+   * of a home nobody has signed in on.
+   */
+  chatgpt?: (method: string, path: string) => Response | undefined;
   restore(): void;
 };
 
@@ -127,6 +132,10 @@ export function installFakeHost(initial: {
   };
   const restore = installFetchImplementation(async (input, init) => {
     const path = new URL(urlOf(input), 'http://localhost').pathname;
+    if (path.startsWith('/host/chatgpt')) {
+      const answered = host.chatgpt?.(init?.method ?? 'GET', path);
+      if (answered !== undefined) return answered;
+    }
     if (path === '/host/chatgpt' && (init?.method ?? 'GET') === 'GET') {
       return Response.json({
         available: host.lockReason !== 'deployment',

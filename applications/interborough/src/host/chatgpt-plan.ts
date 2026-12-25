@@ -198,8 +198,11 @@ export type ChatgptStatus = {
   readonly denied?: SafeExplanation;
   /** Whether a sign-in the host started is waiting for its callback. */
   readonly pending: boolean;
+  /** The sign-in under way, or else the last one and how it ended. */
   readonly attempt?: { readonly id: string; readonly outcome: 'pending' | 'completed' | 'failed' };
+  /** Whether the saved sign-in stopped working, so the person signs in again. */
   readonly expired?: boolean;
+  /** What a call to the plan last failed on that the person can see to. */
   readonly issue?: 'usage-limit' | 'not-eligible';
   /** Whether the plan can be used now: signed in, with the plan granted. */
   readonly signedIn: boolean;

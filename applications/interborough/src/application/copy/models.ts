@@ -27,6 +27,8 @@ export const MODELS_COPY = {
     gemini: 'Gemini',
     openrouter: 'OpenRouter',
   } as Readonly<Record<string, string>>,
+  /** The ChatGPT plan's name where it must be told apart from OpenAI's API (COR-3255). */
+  planName: 'ChatGPT plan',
   /** What each provider's models are called, under its name. A provider not listed here shows nothing. */
   providerTaglines: {
     anthropic: 'Claude models',

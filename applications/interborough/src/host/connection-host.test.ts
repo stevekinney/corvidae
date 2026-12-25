@@ -265,7 +265,10 @@ describe('the plan’s status', () => {
 
 describe('a sign-in that finishes late', () => {
   /** Another administrator's sign-in, asked for while nobody held the plan and begun after. */
-  async function started(home: Awaited<ReturnType<typeof host>>, meanwhile: () => Promise<void>) {
+  async function started(
+    home: Awaited<ReturnType<typeof host>>,
+    meanwhile: () => Promise<unknown>,
+  ) {
     const reached = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     home.signingIn.hold = async () => {

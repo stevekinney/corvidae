@@ -5,6 +5,7 @@
  * and the Playwright suite (`tests/e2e/models.spec.ts`).
  */
 import { HttpClient } from '@lostgradient/weft';
+import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -23,6 +24,7 @@ import {
   type FakePluginHost,
   type PluginFixture,
 } from '~/src/lib/plugins-host.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
@@ -82,6 +84,13 @@ function open(
     contributedProviders?: { plugin: string; name: string }[];
     /** The models OpenRouter offers once connected; two when left out. */
     openrouterModels?: ReturnType<typeof model>[];
+    /** Answers the plan's routes (`/host/chatgpt*`). */
+    chatgpt?: FakeHost['chatgpt'];
+    /** The models each provider offers, in place of the page's usual ones. */
+    offered?: Parameters<typeof installFakeHost>[0]['offered'];
+    keyless?: string[];
+    /** Handed the query client the page reads through. */
+    onQueryClient?: (queryClient: QueryClient) => void;
   } = {},
 ) {
   const agents = options.agents ?? {};
@@ -140,21 +149,24 @@ function open(
   });
   host = installFakeHost({
     keys: options.keys ?? { anthropic: true, openai: false, gemini: false },
-    offered: {
+    offered: options.offered ?? {
       anthropic: [SONNET, HAIKU],
       openai: [GPT],
       gemini: [],
       openrouter: options.openrouterModels ?? [OPENROUTER_SONNET, OPENROUTER_HAIKU],
     },
+    ...(options.keyless === undefined ? {} : { keyless: options.keyless }),
     ...(options.catalog === undefined ? {} : { catalog: options.catalog }),
     ...(options.lockReason === undefined ? {} : { lockReason: options.lockReason }),
   });
+  if (options.chatgpt !== undefined) host.chatgpt = options.chatgpt;
   if (options.plugins !== undefined) pluginHost = installFakePluginHost(options.plugins);
   landAt(options.at ?? '/settings/models');
   return render(RouteOutletHarness, {
     props: {
       client: new HttpClient({ baseUrl: 'http://localhost/api' }),
       scopes: AUTHORIZATION_SCOPES,
+      ...(options.onQueryClient === undefined ? {} : { onQueryClient: options.onQueryClient }),
     },
   } as never);
 }
@@ -1512,5 +1524,218 @@ describe('OpenRouter (COR-2861)', () => {
     await waitFor(() =>
       expect(opened.textContent).toContain(MODELS_COPY.keyTest.noCredits('OpenAI')),
     );
+  });
+});
+
+describe('the ChatGPT row (COR-3255)', () => {
+  const EMAIL = 'ada@example.test';
+  const usable = { available: true, pending: false, signedIn: true, models: [] };
+
+  /** A host whose ChatGPT routes answer what the test holds. */
+  function chatgptHost(initial: Response | object) {
+    const plan = {
+      status: initial,
+      start: undefined as Response | undefined,
+      signOuts: 0,
+    };
+    const answer = (method: string, path: string) => {
+      if (path === '/host/chatgpt/sign-in') return plan.start;
+      if (method === 'DELETE') {
+        plan.signOuts += 1;
+        plan.status = { available: true, pending: false, signedIn: false, models: [] };
+        return Response.json({ clearedLocally: true, revocation: 'confirmed' });
+      }
+      return plan.status instanceof Response ? plan.status.clone() : Response.json(plan.status);
+    };
+    return { plan, answer };
+  }
+
+  const text = (element: Element | null | undefined) =>
+    element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const actionsOf = (row: HTMLElement) =>
+    within(row)
+      .queryAllByRole('button')
+      .map((button) => text(button));
+  const row = (container: HTMLElement) => providerOf(container, 'openai')!;
+  const press = (container: HTMLElement, name: string) =>
+    fireEvent.click(within(row(container)).getByRole('button', { name }));
+
+  async function openWith(status: Response | object, options: Parameters<typeof open>[0] = {}) {
+    const chatgpt = chatgptHost(status);
+    const view = open({ ...options, chatgpt: chatgpt.answer });
+    await loaded(view.container);
+    return { ...view, plan: chatgpt.plan };
+  }
+
+  const unchecked = 'Your ChatGPT account couldn’t be checked.';
+
+  test.each([
+    [
+      'the host could not read the account',
+      { ...usable, signedIn: false, accountUnknown: true, email: EMAIL },
+    ],
+    ['the first status read failed', new Response(null, { status: 500 })],
+  ])('offers only Retry on the account when %s', async (_why, status) => {
+    const { container, plan } = await openWith(status);
+
+    await waitFor(() => expect(text(row(container))).toContain(unchecked));
+    expect(actionsOf(row(container))).toEqual(['Use an API key', 'Retry']);
+    expect(text(row(container))).not.toContain(EMAIL);
+    expect(text(row(container))).not.toContain('on a ChatGPT plan');
+
+    plan.status = { ...usable, email: EMAIL };
+    await press(container, 'Retry');
+
+    await waitFor(() => expect(text(row(container))).toContain(`Signed in as ${EMAIL}.`));
+    expect(actionsOf(row(container))).toEqual(['Use an API key', 'Sign out']);
+    expect(text(row(container))).not.toContain(unchecked);
+  });
+
+  test('keeps a pending sign-in’s actions while the account is unknown', async () => {
+    const { container } = await openWith({
+      available: true,
+      pending: true,
+      signedIn: false,
+      accountUnknown: true,
+      attempt: { id: 'attempt', outcome: 'pending' },
+      models: [],
+    });
+
+    await waitFor(() =>
+      expect(actionsOf(row(container))).toEqual(['Open the sign-in page again', 'Cancel']),
+    );
+  });
+
+  const refused = { ...usable, signedIn: false, planUse: 'granted', email: EMAIL };
+
+  test.each([
+    [
+      'selection',
+      'Sign in again to choose the plan',
+      ['Use an API key', 'Sign out', 'Sign in again'],
+    ],
+    ['unavailable', 'The plan couldn’t be checked', ['Use an API key', 'Sign out', 'Retry']],
+    ['permission', 'This plan can’t be used here.', ['Use an API key', 'Sign out']],
+  ])('never reads a plan denied for %s as signed out', async (denied, says, actions) => {
+    const { container } = await openWith({ ...refused, denied });
+
+    await waitFor(() => expect(text(row(container))).toContain(says));
+    expect(text(row(container))).toContain(`Signed in as ${EMAIL}.`);
+    expect(actionsOf(row(container))).toEqual(actions);
+  });
+
+  test.each([
+    ['selection', ['Use an API key', 'Sign out', 'Sign in again']],
+    [undefined, ['Use an API key', 'Sign out']],
+  ])('keeps the usage limit’s words when the plan is denied: %s', async (denied, actions) => {
+    const { container } = await openWith({
+      ...refused,
+      signedIn: denied === undefined,
+      issue: 'usage-limit',
+      ...(denied === undefined ? {} : { denied }),
+    });
+
+    await waitFor(() => expect(text(row(container))).toContain('Plan limit reached'));
+    expect(text(row(container))).toContain('until the limit resets');
+    expect(actionsOf(row(container))).toEqual(actions);
+  });
+
+  test('says the person cannot sign in here when the start is refused', async () => {
+    const opened = window.open;
+    window.open = () =>
+      ({ location: { replace: () => undefined }, close: () => undefined }) as never;
+    try {
+      const { container, plan } = await openWith({ ...usable, signedIn: false });
+      plan.start = Response.json({ error: 'forbidden' }, { status: 403 });
+      await waitFor(() =>
+        expect(
+          within(row(container))
+            .getByRole('button', { name: 'Continue with ChatGPT' })
+            .getAttribute('aria-disabled'),
+        ).toBeNull(),
+      );
+
+      await press(container, 'Continue with ChatGPT');
+
+      await waitFor(() =>
+        expect(text(row(container))).toContain('You can’t sign in to ChatGPT here.'),
+      );
+      expect(text(row(container))).not.toMatch(/try again|member|someone/i);
+    } finally {
+      window.open = opened;
+    }
+  });
+
+  test('reads the agent catalog again after a sign-out, and writes no setting', async () => {
+    let queries: QueryClient | undefined;
+    const served = servedSettings();
+    served.values['decisions.model'] = 'chatgpt/gpt-5';
+    const { container, plan } = await openWith(
+      { ...usable, email: EMAIL },
+      { served, onQueryClient: (client) => (queries = client) },
+    );
+    await waitFor(() => expect(actionsOf(row(container))).toContain('Sign out'));
+    const decision = () => container.querySelector('[data-setting="decisions.model"]');
+    await waitFor(() => expect(text(decision())).toContain('can’t answer'));
+    queries!.setQueryData(queryKeys.agents.catalog(), { models: [], tools: [] });
+    const invalidated = () => queries!.getQueryState(queryKeys.agents.catalog())?.isInvalidated;
+    expect(invalidated()).toBe(false);
+
+    await press(container, 'Sign out');
+
+    await waitFor(() => expect(invalidated()).toBe(true));
+    expect(plan.signOuts).toBe(1);
+    expect(stub?.callsTo('bureau.settings.update')).toEqual([]);
+    expect(writes()).toEqual([]);
+    expect(served.values['decisions.model']).toBe('chatgpt/gpt-5');
+    expect(text(decision())).toContain('can’t answer');
+  });
+
+  test('saves a key that failed to save on the next Connect, without it being typed again', async () => {
+    const { container } = open();
+    await loaded(container);
+    await fireEvent.click(within(row(container)).getByRole('button', { name: 'Use an API key' }));
+    const dialog = await dialogOf(container);
+    const field = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
+    await fireEvent.input(field, { target: { value: KEY } });
+    host!.refuseNext = Response.json({ error: 'failed', message: '' }, { status: 500 });
+    const connect = () =>
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: MODELS_COPY.connectDialog.connect }),
+      );
+    await connect();
+    await within(dialog).findByTestId('provider-connect-failure');
+    expect(printed(container)).not.toContain(KEY);
+
+    await connect();
+
+    await within(dialog).findByTestId('provider-connect-success');
+    const saves = writes().filter((request) => request.method === 'PUT');
+    expect(saves.map((request) => request.body)).toMatchObject([{ apiKey: KEY }, { apiKey: KEY }]);
+    expect(printed(container)).not.toContain(KEY);
+  });
+
+  test('names the plan and the API apart in the table only where they share a model', async () => {
+    const { container } = open({
+      keys: { anthropic: true, openai: true, chatgpt: true },
+      offered: {
+        anthropic: [SONNET],
+        openai: [GPT, model('openai', 'gpt-5-mini')],
+        chatgpt: [model('chatgpt', 'gpt-5')],
+        ollama: [model('ollama', 'claude-sonnet-5')],
+      },
+      keyless: ['ollama'],
+    });
+    await loaded(container);
+    await waitFor(() => expect(rowOf(container, 'chatgpt/gpt-5')).not.toBeNull());
+
+    const named = (name: string) =>
+      text(rowOf(container, name)?.querySelector('.ib-models__provider'));
+    expect(named('chatgpt/gpt-5')).toBe('ChatGPT plan');
+    expect(named('openai/gpt-5')).toBe('OpenAI');
+    expect(named('anthropic/claude-sonnet-5')).toBe('Anthropic');
+    expect(named('ollama/claude-sonnet-5')).toBe('ollama');
+    expect(named('openai/gpt-5-mini')).toBe('');
+    expect(container.querySelectorAll('thead th')).toHaveLength(4);
   });
 });

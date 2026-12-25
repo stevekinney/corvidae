@@ -35,6 +35,17 @@ export function providerDisplayName(provider: string): string {
     : provider;
 }
 
+/**
+ * A provider's name where it sits beside another offering the same thing: the ChatGPT plan, which
+ * is otherwise named OpenAI as the API is, says it is the plan. Model pickers keep OpenAI.
+ */
+export function distinctProviderName(
+  provider: string,
+  name: (provider: string) => string = providerDisplayName,
+): string {
+  return provider === 'chatgpt' ? MODELS_COPY.planName : name(provider);
+}
+
 /** What a provider's models are called ("Claude models"), or `undefined` for one the page has no words for. */
 export function providerTagline(provider: string): string | undefined {
   return Object.hasOwn(MODELS_COPY.providerTaglines, provider)
