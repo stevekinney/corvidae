@@ -23,6 +23,10 @@
   import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
   import Divider from '@lostgradient/divider/components/divider/divider.svelte';
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { createFormSubmission } from '@lostgradient/foundation/utilities/form-submission.svelte.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
@@ -87,9 +91,21 @@
     mounted = true;
   });
 
-  let address = $state(untrack(() => attempt.email ?? ''));
+  // Read before the template writes state over what a person typed into server HTML. PinInput does
+  // the same for the one-time code.
+  const typedAddress = untrack(() => unhydratedElement(`${id}-email`, 'input')?.value);
+  const typedRecoveryCode = untrack(() => unhydratedElement(`${id}-recovery`, 'input')?.value);
+
+  let address = $state(untrack(() => typedAddress ?? attempt.email ?? ''));
+  let recoveryCode = $state(typedRecoveryCode ?? '');
+  // The first run must not put the server's address back over the one typed.
+  let keepsTypedAddress = typedAddress !== undefined;
   $effect(() => {
     const next = attempt.email;
+    if (keepsTypedAddress) {
+      keepsTypedAddress = false;
+      return;
+    }
     if (next !== undefined) untrack(() => (address = next));
   });
 
@@ -294,6 +310,7 @@
             label={emailLabel}
             required
             bind:value={address}
+            {...mounted ? {} : { [UNHYDRATED_ATTRIBUTE]: '' }}
           />
           <Button
             type="submit"
@@ -356,7 +373,8 @@
               spellcheck={false}
               label={recoveryCodeLabel}
               required
-              value=""
+              bind:value={recoveryCode}
+              {...mounted ? {} : { [UNHYDRATED_ATTRIBUTE]: '' }}
               {...recoveryError === undefined ? {} : { error: recoveryError }}
             />
             <Button

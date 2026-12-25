@@ -36,6 +36,32 @@ const html = await renderSvelteOnServer(
   { methods, attempt },
 );
 
+const typedProps = {
+  methods: [...methods, { kind: 'recovery', action: '/auth/recovery' } satisfies SignInMethod],
+  attempt: { ...attempt, email: 'ada@example.com' },
+};
+const typedHtml = await renderSvelteOnServer(
+  new URL('./sign-in-form.svelte', import.meta.url).pathname,
+  typedProps,
+);
+
+test('hydration keeps what was typed into the server HTML, over a supplied address', async () => {
+  const field = (name: string) =>
+    requiredInstance(document.querySelector(`input[name="${name}"]`), HTMLInputElement);
+  const hydrated = hydrateServerHtml(SignInForm, typedHtml, typedProps, (container) => {
+    document.body.append(container);
+    field('email').value = 'grace@example.com';
+    field('code').value = 'abcd-efgh';
+  });
+  await tick();
+  try {
+    expect(field('email').value).toBe('grace@example.com');
+    expect(field('code').value).toBe('abcd-efgh');
+  } finally {
+    await hydrated.cleanup();
+  }
+});
+
 test('hydration enables the passkey button and asks for a passkey once (AC7)', async () => {
   const onPasskey = mock();
   let served: boolean | undefined;

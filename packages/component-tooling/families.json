@@ -4,7 +4,7 @@
     "packages": 219,
     "multiComponentFamilies": 26,
     "singleComponentFamilies": 190,
-    "layerSizes": [2, 79, 28, 16, 51, 21, 10, 7, 4, 1]
+    "layerSizes": [2, 79, 29, 16, 50, 21, 10, 7, 4, 1]
   },
   "layers": [
     ["foundation", "tokens"],
@@ -111,6 +111,7 @@
       "preview-panel",
       "quota-meter",
       "selection-popover",
+      "shortcut-field",
       "shortcut-hint",
       "skip-link",
       "speed-dial",
@@ -182,7 +183,6 @@
       "section-heading",
       "select",
       "setting-row",
-      "shortcut-field",
       "side-navigation",
       "sign-in-form",
       "sortable-list",
@@ -2356,7 +2356,7 @@
     },
     "shortcut-field": {
       "kind": "family",
-      "layer": 4,
+      "layer": 2,
       "components": ["shortcut-field"],
       "dependencies": ["form-field", "foundation", "kbd"],
       "modules": []
