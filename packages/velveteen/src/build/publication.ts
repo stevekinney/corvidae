@@ -74,6 +74,15 @@ const assertBrowserModule = (
   }
 };
 
+/** Every stylesheet a document can link for a route, successful or not. */
+const routedStylesheets = (manifest: ProductionManifest): string[] => [
+  ...Object.values(manifest.routes).flatMap((route) => [
+    ...route.stylesheets,
+    ...(route.errorStylesheets?.flatMap((urls) => urls ?? []) ?? []),
+  ]),
+  ...(manifest.unmatchedStylesheets ?? []),
+];
+
 const assertServerModule = (
   module: ServerModule,
   outputs: Map<string, ProductionOutput>,
@@ -173,14 +182,12 @@ const assertManifestShape = (manifest: ProductionManifest): void => {
           new Map(manifest.outputs.map((output) => [output.file, output])),
         );
   }
-  for (const route of Object.values(manifest.routes)) {
-    for (const stylesheet of route.stylesheets) {
-      const css = assets.get(stylesheet);
-      if (!css || !css.contentType.startsWith("text/css"))
-        throw new Error(
-          `stylesheet does not identify a CSS asset: ${stylesheet}`,
-        );
-    }
+  for (const stylesheet of routedStylesheets(manifest)) {
+    const css = assets.get(stylesheet);
+    if (!css || !css.contentType.startsWith("text/css"))
+      throw new Error(
+        `stylesheet does not identify a CSS asset: ${stylesheet}`,
+      );
   }
 };
 
@@ -258,13 +265,11 @@ const validateGenerationFiles = async (
         referencedFiles.add(asset.file);
     }
   }
-  for (const route of Object.values(manifest.routes)) {
-    for (const stylesheet of route.stylesheets) {
-      const asset = manifest.assets.find(
-        (candidate) => candidate.url === stylesheet,
-      );
-      if (asset) referencedFiles.add(asset.file);
-    }
+  for (const stylesheet of routedStylesheets(manifest)) {
+    const asset = manifest.assets.find(
+      (candidate) => candidate.url === stylesheet,
+    );
+    if (asset) referencedFiles.add(asset.file);
   }
   for (const file of referencedFiles) {
     const path = await assertWithinGeneration(directory, file);

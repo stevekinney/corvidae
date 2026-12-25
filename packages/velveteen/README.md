@@ -172,6 +172,8 @@ The build also writes a `_headers` rule at the root of the public files so that 
 
 An unexpected server failure answers 500 with a message that carries no detail. Pass `handleError` in `hooks` to record it and choose the public error. Without that hook, Velveteen writes the failure to `console.error`. Errors raised with `error()` and `redirect()` are deliberate and are not logged.
 
+A document that renders `+error.svelte` links that component's stylesheets and those of the layouts around it, not the failed page's. An address no route matches links the root error component's. Client navigation does the same, whether the load or the render failed on the server or in the browser. Hot updates keep owning their styles.
+
 ## Cloudflare Workers
 
 Build the application with `runtime: "workers"` before bundling a Worker, then make the Worker entry import the build-output modules. That runtime resolves packages to their Workers builds (the `workerd` and `worker` export conditions); the default, `"bun"`, suits Bun or Node through a Fetch host. The entry constructs `createApplication` with the generated `manifest` and `registry`, and passes `fetchAssetSource(env.ASSETS)` for the Worker static-assets binding. It can also pass `env` as `platform`, mount Fetch services, and export Durable Object classes normally:

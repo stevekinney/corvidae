@@ -28,6 +28,15 @@
      * keeps its own overflow clipping. */
     overflow: visible;
     user-select: none;
+    /* Between Copy and the picture button that `enhance` adds. */
+    --_cinder-code-block-copy-gap: var(--cinder-space-1);
+  }
+
+  /* Under a finger the two buttons' centers stand a 44px touch target apart. */
+  @media (any-pointer: coarse) {
+    .cinder-code-block {
+      --_cinder-code-block-copy-gap: var(--cinder-space-5);
+    }
   }
 
   /* The panel hairline keeps the block's extent visible without outweighing the card around it.
@@ -58,6 +67,21 @@
    * before it: the language takes the space after it, and without one the action pushes itself. */
   .cinder-code-block__meta > :first-child:not(.cinder-code-block__language) {
     margin-inline-start: auto;
+  }
+
+  /* Copy's place: held in the server's HTML, where no button can work yet, and filled by hydration
+   * or by `@lostgradient/cinder/enhance`, which adds a second button beside it. */
+  .cinder-code-block__copy-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--_cinder-code-block-copy-gap);
+    min-inline-size: 1.5rem;
+    /* The button's own height in the bar: its 1rem icon inside its padding and border. */
+    min-block-size: calc(1rem + 2 * var(--cinder-space-1) + 2 * var(--cinder-border-width));
+  }
+
+  .cinder-code-block--floating-meta .cinder-code-block__copy-slot {
+    min-block-size: var(--_cinder-code-block-float-size);
   }
 
   /* Only the language gives way in a narrow block; Copy keeps its size. */
@@ -920,6 +944,11 @@
       var(--_cinder-code-block-float-target-size),
       var(--_cinder-code-block-float-meta-width, 0px)
     );
+    /* The rail with two buttons in it. */
+    --_cinder-code-block-float-pair-size: calc(
+      2 * var(--_cinder-code-block-float-size) + var(--_cinder-code-block-copy-gap) + 2 *
+        var(--_cinder-code-block-float-inset)
+    );
     /* The distance from the block's top to the middle of the first line: the block's padding plus
      * half a line box. The button is centred on it and, in a wrapping block, so is the end of the
      * rail's reservation. */
@@ -933,6 +962,22 @@
     /* The strip behind the copy button is the code's own surface, so no tinted column shows
      * where the button sits. */
     background: var(--cinder-code-block-background);
+  }
+
+  /* A second floating button (`@lostgradient/cinder/enhance`) takes its width and gap too. */
+  .cinder-code-block--floating-meta:has([data-cinder-enhance='image']) {
+    --_cinder-code-block-float-meta-width: var(--_cinder-code-block-float-pair-size);
+  }
+
+  /* A wrapped line that the rail shortened would break elsewhere when the rail grew, so a copyable
+   * wrapped block with no header keeps the room for both buttons from the start: in the server's
+   * HTML, hydrated, and enhanced. A block that scrolls only narrows its scrollport, which moves no
+   * code. */
+  .cinder-code-block--floating-meta.cinder-code-block--wrap[data-cinder-copy] {
+    --_cinder-code-block-float-reserve: max(
+      var(--_cinder-code-block-float-pair-size),
+      var(--_cinder-code-block-float-meta-width, 0px)
+    );
   }
 
   /* The block is at least as tall as Copy's target, so the clipped root never cuts it off. */
@@ -962,6 +1007,50 @@
     float: inline-end;
     inline-size: var(--_cinder-code-block-float-reserve);
     block-size: var(--_cinder-code-block-first-line-centre);
+  }
+
+  /* A language label floats beside the buttons, and no length says how wide its text is. A box that
+   * holds the same text unseen, styled as the label, does: in a wrapping block the float beside the
+   * first line, in a scrolling one a column beside the scrollport. It is there in the server's
+   * HTML, so hydration and `enhance` change nothing. */
+  .cinder-code-block--floating-meta[data-cinder-float-label]::before,
+  .cinder-code-block--floating-meta.cinder-code-block--wrap:has(> .cinder-code-block__meta)
+    .cinder-code-block__viewport[data-cinder-float-label]::before {
+    content: attr(data-cinder-float-label);
+    visibility: hidden;
+    inline-size: auto;
+    padding-inline-end: calc(var(--_cinder-code-block-float-pair-size) + var(--cinder-space-2));
+    font-size: var(--cinder-text-xs);
+    font-family: var(--cinder-font-mono);
+    letter-spacing: var(--cinder-tracking-wide);
+    white-space: nowrap;
+  }
+
+  .cinder-code-block--floating-meta[data-cinder-float-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  /* A scrolling block moves no code when its rail grows, so it holds one button's room until
+   * there is a second. */
+  .cinder-code-block--floating-meta[data-cinder-float-label]::before {
+    grid-area: 1 / 2;
+    padding-inline-end: calc(var(--_cinder-code-block-float-target-size) + var(--cinder-space-2));
+  }
+
+  .cinder-code-block--floating-meta[data-cinder-float-label]:has(
+      [data-cinder-enhance='image']
+    )::before {
+    padding-inline-end: calc(var(--_cinder-code-block-float-pair-size) + var(--cinder-space-2));
+  }
+
+  .cinder-code-block--floating-meta[data-cinder-float-label]:not(.cinder-code-block--wrap):has(
+      > .cinder-code-block__meta
+    )
+    > .cinder-code-block__viewport {
+    grid-area: 1 / 1;
+    scroll-padding-inline-end: 0;
+    margin-inline-end: 0;
   }
 
   /* The end cue. The shared fade is a sticky pseudo-element of the scroller with a width and no
