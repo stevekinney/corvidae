@@ -45,7 +45,7 @@
 
   .pair {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--cinder-space-4) * 18)), 1fr));
     align-items: start;
     gap: var(--cinder-space-4);
   }

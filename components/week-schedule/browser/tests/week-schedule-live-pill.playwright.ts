@@ -53,7 +53,7 @@ function windowsOf(page: Page, testId: string) {
         words: words?.toJSON() as DOMRect | undefined,
         descriptionHeight: description.getBoundingClientRect().height,
         overflow: row.scrollWidth - row.clientWidth,
-        text: row.textContent!.replaceAll(/\s+/g, ' ').trim(),
+        text: row.textContent.replaceAll(/\s+/g, ' ').trim(),
       };
     });
   });
@@ -88,7 +88,9 @@ test('a screen reader reads the pill after the time and before the description',
   expect(custom[1]!.text).toMatch(/2:00 pm – 8:00 pm Open ?Open studio/);
 });
 
-test('in a 358px column the live description starts and wraps like the others', async ({ page }) => {
+test('in a 358px column the live description starts and wraps like the others', async ({
+  page,
+}) => {
   await open(page, 1280);
   const windows = await windowsOf(page, 'column');
   const [plain, live, , bare, late] = windows;
@@ -139,7 +141,8 @@ test('at 320px a long live range stays whole and its pill wraps below', async ({
       expect(window.rangeHeight).toBeLessThan(window.lineHeight * 1.5);
     }
   }
-  const late = (await windowsOf(page, 'column'))[4]!;
+  const column = await windowsOf(page, 'column');
+  const late = column[4]!;
   expect(late.pill!.top).toBeGreaterThanOrEqual(late.range.bottom - 1);
   expect(late.words!.top).toBeGreaterThanOrEqual(late.pill!.bottom - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

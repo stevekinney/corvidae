@@ -62,14 +62,14 @@
   }
 
   .column {
-    inline-size: min(100%, 358px);
+    inline-size: min(100%, calc(var(--cinder-space-1) * 89.5));
   }
 
   .middle {
-    inline-size: min(100%, 27rem);
+    inline-size: min(100%, calc(var(--cinder-space-4) * 27));
   }
 
   .wide {
-    inline-size: min(100%, 45rem);
+    inline-size: min(100%, calc(var(--cinder-space-4) * 45));
   }
 </style>

@@ -71,28 +71,32 @@ for (const theme of ['light', 'dark'] as const) {
       expect(after.size).toEqual(before.size);
       expect(after.options.map(({ box, padding, reach, fill }) => [box, padding, reach, fill]))
         // The same control with its lines, option for option.
-        .toEqual(before.options.map(({ box, padding, reach, fill }) => [box, padding, reach, fill]));
+        .toEqual(
+          before.options.map(({ box, padding, reach, fill }) => [box, padding, reach, fill]),
+        );
     });
   }
 }
 
+/** Whether each option of one control draws a line. */
+async function lines(page: Page, column: 'divided' | 'undivided') {
+  const control = await options(page, column, 'first');
+  return control.options.map((option) => option.line);
+}
+
 test('the default still draws a line between two unchosen neighbours', async ({ page }) => {
   await open(page);
-  expect((await options(page, 'divided', 'first')).options.map((option) => option.line)).toEqual([
-    false,
-    false,
-    true,
-  ]);
+  expect(await lines(page, 'divided')).toEqual([false, false, true]);
 });
 
 test('hover and keyboard focus bring no line back', async ({ page }) => {
   await open(page);
   const control = page.getByTestId('undivided').locator('[data-case="first"]');
   await control.locator(OPTION).nth(2).hover();
-  expect((await options(page, 'undivided', 'first')).options.some((o) => o.line)).toBe(false);
+  expect(await lines(page, 'undivided')).not.toContain(true);
   await control.locator(OPTION).first().focus();
   await page.keyboard.press('ArrowRight');
-  expect((await options(page, 'undivided', 'first')).options.some((o) => o.line)).toBe(false);
+  expect(await lines(page, 'undivided')).not.toContain(true);
 });
 
 test('a host that draws its own separator does not override divided={false}', async ({ page }) => {
@@ -100,7 +104,7 @@ test('a host that draws its own separator does not override divided={false}', as
   await page.getByTestId('undivided').evaluate((column) => {
     column.style.setProperty('--_cinder-segmented-control-separator', "''");
   });
-  expect((await options(page, 'undivided', 'first')).options.some((o) => o.line)).toBe(false);
+  expect(await lines(page, 'undivided')).not.toContain(true);
 });
 
 for (const name of ['first', 'last', 'vertical', 'multiple', 'navigation'] as const) {

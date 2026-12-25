@@ -357,7 +357,7 @@
     display: grid;
     justify-items: start;
     gap: var(--cinder-space-4);
-    min-inline-size: 16rem;
+    min-inline-size: calc(var(--cinder-space-4) * 16);
   }
 
   .compact-column {
