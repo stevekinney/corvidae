@@ -29,10 +29,16 @@
     "test:browser": "bun browser/harness.ts prepare && bun ../../scripts/chef/ci-replay.ts isolated -- bun --bun playwright test --config browser/playwright.config.ts --project=chromium --workers=4"
   },
   "dependencies": {
-    "@lostgradient/checkbox": "workspace:*",
+    "@lostgradient/button": "workspace:*",
     "@lostgradient/combobox": "workspace:*",
+    "@lostgradient/confirm-dialog": "workspace:*",
+    "@lostgradient/dropdown": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
+    "@lostgradient/input": "workspace:*",
+    "@lostgradient/popover": "workspace:*",
+    "@lostgradient/segmented-control": "workspace:*",
     "@lostgradient/select": "workspace:*",
+    "@lostgradient/sortable-list": "workspace:*",
     "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },

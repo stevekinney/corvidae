@@ -15,15 +15,31 @@
 </script>
 
 <script lang="ts">
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import Check from '@lucide/svelte/icons/check';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
-  import { tick } from 'svelte';
+  import Trash from '@lucide/svelte/icons/trash-2';
+  import { tick, type Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
+  import Button from '@lostgradient/button/components/button/button.svelte';
   import Combobox from '@lostgradient/combobox/components/combobox/combobox.svelte';
+  import ConfirmDialog from '@lostgradient/confirm-dialog/components/confirm-dialog/confirm-dialog.svelte';
+  import Dropdown from '@lostgradient/dropdown/components/dropdown/dropdown.svelte';
+  import DropdownItem from '@lostgradient/dropdown/components/dropdown-item/dropdown-item.svelte';
+  import DropdownMenu from '@lostgradient/dropdown/components/dropdown-menu/dropdown-menu.svelte';
+  import DropdownTrigger from '@lostgradient/dropdown/components/dropdown-trigger/dropdown-trigger.svelte';
+  import Input from '@lostgradient/input/components/input/input.svelte';
+  import Popover from '@lostgradient/popover/components/popover/popover.svelte';
+  import Segment from '@lostgradient/segmented-control/components/segment/segment.svelte';
+  import SegmentedControl from '@lostgradient/segmented-control/components/segmented-control/segmented-control.svelte';
   import Select from '@lostgradient/select/components/select/select.svelte';
+  import SortableList from '@lostgradient/sortable-list/components/sortable-list/sortable-list.svelte';
   import type {
     InvocationRule,
-    InvocationRuleAction,
     InvocationRuleBuilderProps,
     InvocationRuleChange,
     InvocationRuleCondition,
@@ -37,14 +53,14 @@
   /**
    * Fixed operator vocabulary for conditions-only mode (`mode="conditions"`).
    * Cinder supplies these with default labels; the `operatorOptions` prop is
-   * not accepted in this mode.
+   * not accepted in this mode. Each label reads on from the field's name: "Retries is at least 3".
    */
   const CONDITIONS_ONLY_OPERATOR_OPTIONS: InvocationRuleOption[] = [
-    { value: 'eq', label: 'equals' },
-    { value: 'gt', label: 'greater than' },
-    { value: 'lt', label: 'less than' },
-    { value: 'gte', label: 'greater than or equal' },
-    { value: 'lte', label: 'less than or equal' },
+    { value: 'eq', label: 'is' },
+    { value: 'gt', label: 'is more than' },
+    { value: 'lt', label: 'is less than' },
+    { value: 'gte', label: 'is at least' },
+    { value: 'lte', label: 'is at most' },
   ];
 
   let {
@@ -79,6 +95,9 @@
       : rules,
   );
 
+  /** The builder's name is drawn as its heading, with Add rule beside it. */
+  const headingVisible = $derived(!flatConditions && label !== undefined && label !== '');
+
   /**
    * The operator options actually rendered and used for new conditions.
    * Fixed in conditions-only mode; consumer-supplied in full mode.
@@ -108,7 +127,7 @@
     const type = fieldValueType(fieldValue);
     switch (type) {
       case 'boolean':
-        // Matches the checkbox's own read: `checked={condition.value === 'true'}`.
+        // Matches the value the Yes and No control reads: anything but 'true' is No.
         return 'false';
       case 'enum':
         return fieldEnumOptions(fieldValue)[0]?.value ?? '';
@@ -287,43 +306,41 @@
     const change: InvocationRuleChange = { type: 'add-rule', ruleId };
     emitChange(nextRules, change);
     announce('Rule added.');
+    renamingRuleId = ruleId;
   }
 
-  /**
-   * The rule whose Remove button was pressed once. A rule that holds conditions or actions is lost
-   * whole with no undo, so the first press only arms the button ("Confirm"); a second press removes.
-   * Leaving the button, or Escape, disarms it. An empty rule has nothing to lose and goes at once.
-   */
-  let armedRemoveRuleId = $state<string | null>(null);
+  /** The rule the dialog asks about, and its name, which the closing dialog still shows. */
+  let removingRule = $state.raw<InvocationRule | null>(null);
+  let removingName = $state('');
+  let confirmingRuleId = '';
 
+  /** A rule that holds something is lost whole with no undo, so it asks. An empty one goes at once. */
   function handleRemoveRule(rule: InvocationRule, ruleIndex: number): void {
-    if (armedRemoveRuleId !== rule.id && (rule.conditions.length > 0 || rule.actions.length > 0)) {
-      armedRemoveRuleId = rule.id;
-      announce(`Press Confirm to remove ${rule.label} and everything in it.`);
+    if (rule.conditions.length > 0 || rule.actions.length > 0) {
+      removingName = rule.label;
+      confirmingRuleId = rule.id;
+      removingRule = rule;
       return;
     }
-    armedRemoveRuleId = null;
     removeRule(rule.id, rule.label, ruleIndex);
+    void tick().then(settleFocus);
+  }
+
+  function confirmRemoveRule(): void {
+    const ruleIndex = renderedRules.findIndex((rule) => rule.id === confirmingRuleId);
+    if (ruleIndex >= 0) removeRule(confirmingRuleId, removingName, ruleIndex);
   }
 
   function removeRule(ruleId: string, ruleLabel: string, ruleIndex: number): void {
+    const neighbour = renderedRules[ruleIndex > 0 ? ruleIndex - 1 : 1];
     const nextRules = renderedRules.filter((rule) => rule.id !== ruleId);
     const change: InvocationRuleChange = { type: 'remove-rule', ruleId };
     emitChange(nextRules, change);
     announce(`${ruleLabel} removed.`);
-
-    // Move focus to the previous rule's remove button, or the add-rule button.
-    void tick().then(() => {
-      const targetIndex = ruleIndex > 0 ? ruleIndex - 1 : 0;
-      const ruleElements = document.querySelectorAll<HTMLElement>(
-        `[data-irb-region="${baseId}"] [data-irb-rule-remove]`,
-      );
-      const targetButton =
-        ruleElements[targetIndex] ??
-        document.querySelector<HTMLElement>(`[data-irb-region="${baseId}"] [data-irb-add-rule]`);
-      targetButton?.focus();
-      return undefined;
-    });
+    focusNext = () => [
+      ...(neighbour ? ruleButtons(neighbour.id) : []),
+      region?.querySelector<HTMLElement>('[data-irb-add-rule]'),
+    ];
   }
 
   function handleMoveRule(ruleId: string, fromIndex: number, direction: -1 | 1): void {
@@ -348,6 +365,27 @@
     emitChange(nextRules, change);
   }
 
+  /** The rule whose name is a field right now. */
+  let renamingRuleId = $state<string | null>(null);
+
+  function finishRename(rule: InvocationRule, nextLabel: string, returnFocus: boolean): void {
+    renamingRuleId = null;
+    handleRenameRule(rule.id, nextLabel);
+    if (!returnFocus) return;
+    focusNext = () => ruleButtons(rule.id);
+    void tick().then(settleFocus);
+  }
+
+  /** The menu gives focus back to its button as it closes; the name field opens after that. */
+  function renameAfterMenu(ruleId: string): void {
+    setTimeout(() => (renamingRuleId = ruleId));
+  }
+
+  const focusAndSelect: Attachment<HTMLTextAreaElement> = (field) => {
+    field.focus();
+    field.select();
+  };
+
   function ruleLabelDraft(rule: InvocationRule): string {
     const draft = ruleLabelDrafts[rule.id];
     return draft?.baseLabel === rule.label ? draft.value : rule.label;
@@ -357,7 +395,7 @@
   // Condition handlers
   // ---------------------------------------------------------------------------
 
-  function handleAddCondition(ruleId: string): void {
+  function handleAddCondition(ruleId: string): string {
     const conditionId = generateId();
     const firstField = fieldOptions[0]?.value ?? '';
     const firstOperator = resolvedOperatorOptions[0]?.value ?? '';
@@ -375,14 +413,10 @@
     const change: InvocationRuleChange = { type: 'add-condition', ruleId, conditionId };
     emitChange(nextRules, change);
     announce('Condition added.');
+    return conditionId;
   }
 
-  function handleRemoveCondition(
-    ruleId: string,
-    conditionId: string,
-    conditionIndex: number,
-    ruleIndex: number,
-  ): void {
+  function handleRemoveCondition(ruleId: string, conditionId: string): void {
     const nextRules = updateRules(ruleId, (rule) => ({
       ...rule,
       conditions: rule.conditions.filter((condition) => condition.id !== conditionId),
@@ -390,18 +424,6 @@
     const change: InvocationRuleChange = { type: 'remove-condition', ruleId, conditionId };
     emitChange(nextRules, change);
     announce('Condition removed.');
-
-    void tick().then(() => {
-      const ruleEl = document.querySelector<HTMLElement>(
-        `[data-irb-region="${baseId}"] [data-irb-rule="${ruleIndex}"]`,
-      );
-      const removeButtons = ruleEl?.querySelectorAll<HTMLElement>('[data-irb-condition-remove]');
-      const addBtn = ruleEl?.querySelector<HTMLElement>('[data-irb-add-condition]');
-      const targetButton =
-        (removeButtons && removeButtons[conditionIndex > 0 ? conditionIndex - 1 : 0]) ?? addBtn;
-      targetButton?.focus();
-      return undefined;
-    });
   }
 
   function handleUpdateCondition(
@@ -444,7 +466,7 @@
   // Action handlers
   // ---------------------------------------------------------------------------
 
-  function handleAddAction(ruleId: string): void {
+  function handleAddAction(ruleId: string): string {
     const actionId = generateId();
     const firstTarget = resolvedActionOptions[0]?.value ?? '';
     const nextRules = updateRules(ruleId, (rule) => ({
@@ -454,14 +476,10 @@
     const change: InvocationRuleChange = { type: 'add-action', ruleId, actionId };
     emitChange(nextRules, change);
     announce('Action added.');
+    return actionId;
   }
 
-  function handleRemoveAction(
-    ruleId: string,
-    actionId: string,
-    actionIndex: number,
-    ruleIndex: number,
-  ): void {
+  function handleRemoveAction(ruleId: string, actionId: string): void {
     const nextRules = updateRules(ruleId, (rule) => ({
       ...rule,
       actions: rule.actions.filter((action) => action.id !== actionId),
@@ -469,18 +487,6 @@
     const change: InvocationRuleChange = { type: 'remove-action', ruleId, actionId };
     emitChange(nextRules, change);
     announce('Action removed.');
-
-    void tick().then(() => {
-      const ruleEl = document.querySelector<HTMLElement>(
-        `[data-irb-region="${baseId}"] [data-irb-rule="${ruleIndex}"]`,
-      );
-      const removeButtons = ruleEl?.querySelectorAll<HTMLElement>('[data-irb-action-remove]');
-      const addBtn = ruleEl?.querySelector<HTMLElement>('[data-irb-add-action]');
-      const targetButton =
-        (removeButtons && removeButtons[actionIndex > 0 ? actionIndex - 1 : 0]) ?? addBtn;
-      targetButton?.focus();
-      return undefined;
-    });
   }
 
   function handleUpdateAction(ruleId: string, actionId: string, target: string): void {
@@ -513,418 +519,706 @@
     return resolvedActionOptions.find((option) => option.value === value)?.label ?? value;
   }
 
-  function conditionSummary(condition: InvocationRuleCondition): string {
-    return `${fieldLabel(condition.field)} ${operatorLabel(condition.operator)} "${condition.value}"`;
+  /** What a stored value reads as in the sentence. */
+  function conditionValueLabel(condition: InvocationRuleCondition): string {
+    if (!conditionsOnly) return condition.value;
+    switch (fieldValueType(condition.field)) {
+      case 'boolean':
+        return condition.value === 'true' ? 'yes' : 'no';
+      case 'enum':
+        return (
+          fieldEnumOptions(condition.field).find((option) => option.value === condition.value)
+            ?.label ?? condition.value
+        );
+      case 'number':
+      case 'string':
+        return condition.value;
+    }
   }
 
-  function actionSummary(action: InvocationRuleAction): string {
-    return `Invoke ${actionTargetLabel(action.target)}`;
+  /** The field already chosen is the text in the box, so until it is changed the list shows every
+      field rather than that one alone. */
+  function fieldMatches(option: InvocationRuleOption, query: string): boolean {
+    const typed = query.trim().toLowerCase();
+    return (
+      typed === fieldLabel(editedCondition?.field ?? '').toLowerCase() ||
+      option.label.toLowerCase().includes(typed)
+    );
+  }
+
+  /** A path, a glob, a file name or a dotted key: one word that holds a separator. */
+  const CODE_PATTERN = /^\S*([/*_]|\w\.[a-z])\S*$/i;
+
+  function valueIsCode(condition: InvocationRuleCondition): boolean {
+    return (
+      (!conditionsOnly || fieldValueType(condition.field) === 'string') &&
+      CODE_PATTERN.test(condition.value)
+    );
+  }
+
+  /** A field typed in rather than chosen has no name of its own, so its key is what shows. */
+  function fieldIsCode(field: string): boolean {
+    return CODE_PATTERN.test(fieldLabel(field));
+  }
+
+  /** Says a read-only rule with no conditions applies every time, in the place of "When". */
+  const noConditionsWord = 'Always';
+
+  // ---------------------------------------------------------------------------
+  // The editor: one panel, opened from the part it edits
+  // ---------------------------------------------------------------------------
+
+  type PartKind = 'condition' | 'action';
+  type Part = { kind: PartKind; ruleId: string; id: string };
+
+  let region = $state<HTMLElement>();
+  let editing = $state.raw<Part | null>(null);
+  let editorOpen = $state(false);
+  let editorAnchor = $state.raw<HTMLElement | null>(null);
+  /** A part just added and not changed yet: backing out of the editor takes it away again. */
+  let untouchedId: string | null = null;
+
+  const editedRule = $derived(renderedRules.find((rule) => rule.id === editing?.ruleId));
+  const editedCondition = $derived(
+    editedRule?.conditions.find((condition) => condition.id === editing?.id),
+  );
+  const editedAction = $derived(editedRule?.actions.find((action) => action.id === editing?.id));
+  const editorTitle = $derived(editing?.kind === 'action' ? 'Action' : 'Condition');
+
+  // The part can also go away from outside, with its rule or by the page: the editor goes with it.
+  $effect(() => {
+    if (editorOpen && !editedCondition && !editedAction) editorOpen = false;
+  });
+
+  function togglePart(part: Part, anchor: HTMLElement): void {
+    if (editorOpen && editing?.id === part.id) {
+      editorOpen = false;
+      return;
+    }
+    untouchedId = null;
+    editing = part;
+    editorAnchor = anchor;
+    editorOpen = true;
+  }
+
+  async function addPart(rule: InvocationRule, kind: PartKind): Promise<void> {
+    const id = kind === 'condition' ? handleAddCondition(rule.id) : handleAddAction(rule.id);
+    await tick();
+    // A page that turned the addition down, or has yet to answer, has no part to edit.
+    const anchor = partButton(id);
+    if (!anchor) return;
+    untouchedId = id;
+    editing = { kind, ruleId: rule.id, id };
+    editorAnchor = anchor;
+    editorOpen = true;
+  }
+
+  /** The part being edited, which from here on has been changed. */
+  function touch(): Part | null {
+    untouchedId = null;
+    return editing;
+  }
+
+  function updateEdited(field: 'field' | 'operator' | 'value', value: string): void {
+    if (editedCondition?.[field] === value) return;
+    const part = touch();
+    if (part) handleUpdateCondition(part.ruleId, part.id, field, value);
+  }
+
+  function dismissEditor(): void {
+    if (editing !== null && untouchedId === editing.id) removeEdited();
+    editorOpen = false;
+  }
+
+  function removeEdited(): void {
+    if (!editing) return;
+    const { kind, ruleId, id } = editing;
+    const parts = kind === 'condition' ? editedRule?.conditions : editedRule?.actions;
+    const index = parts?.findIndex((part) => part.id === id) ?? -1;
+    const neighbour = parts?.[index > 0 ? index - 1 : 1];
+    editorOpen = false;
+    untouchedId = null;
+    if (kind === 'condition') handleRemoveCondition(ruleId, id);
+    else handleRemoveAction(ruleId, id);
+    focusNext = () => [
+      neighbour && partButton(neighbour.id),
+      ruleElement(ruleId)?.querySelector<HTMLElement>(`[data-irb-add="${kind}"]`),
+    ];
+    void tick().then(settleFocus);
+  }
+
+  /** An existing condition opens on its value, the part most often changed. On touch that would
+      raise the keyboard over the sheet, so nothing is focused for it there. */
+  function editorFocus(panel: HTMLElement): HTMLElement | null {
+    if (untouchedId !== null || window.matchMedia('(pointer: coarse)').matches) return null;
+    const control = [...panel.querySelectorAll<HTMLElement>('[id]')].find(
+      (element) => element.id === `${baseId}-editor-value`,
+    );
+    return control?.querySelector<HTMLElement>('[aria-checked="true"]') ?? control ?? null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Focus after something is removed
+  // ---------------------------------------------------------------------------
+
+  type FocusCandidates = Array<HTMLElement | null | undefined>;
+
+  /** Where focus goes once the thing that held it is gone. Read again when a panel finishes closing,
+      because a modal sheet keeps the page inert until then. */
+  let focusNext: (() => FocusCandidates) | null = null;
+
+  function settleFocus(): void {
+    if (!focusNext) return;
+    for (const candidate of focusNext()) {
+      candidate?.focus();
+      if (candidate && document.activeElement === candidate) {
+        focusNext = null;
+        return;
+      }
+    }
+  }
+
+  function byData(attribute: string, value: string): HTMLElement | null {
+    const all = region?.querySelectorAll<HTMLElement>(`[${attribute}]`) ?? [];
+    return [...all].find((element) => element.getAttribute(attribute) === value) ?? null;
+  }
+
+  const partButton = (id: string) => byData('data-irb-part', id);
+  const ruleElement = (id: string) => (flatConditions ? region : byData('data-irb-rule', id));
+
+  /** The rule's own buttons. A narrow card shows its menu in place of the pencil. */
+  function ruleButtons(ruleId: string): FocusCandidates {
+    const element = ruleElement(ruleId);
+    return ['[data-irb-rule-rename]', '[data-irb-rule-menu]'].map((selector) =>
+      element?.querySelector<HTMLElement>(selector),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Moving a rule without a drag
+  // ---------------------------------------------------------------------------
+
+  let moving = $state<string | null>(null);
+  let moveAnchor = $state.raw<HTMLElement | null>(null);
+  const movingIndex = $derived(renderedRules.findIndex((rule) => rule.id === moving));
+
+  /** A press on the grip that never became a drag opens Move up and Move down. */
+  function pressWithoutDragging(ruleId: string): Attachment<HTMLElement> {
+    return (grip) => {
+      let start: { x: number; y: number } | null = null;
+      const press = (event: PointerEvent) => {
+        start = { x: event.clientX, y: event.clientY };
+      };
+      const release = (event: MouseEvent) => {
+        const still =
+          start !== null && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4;
+        start = null;
+        if (!still) return;
+        moveAnchor = grip.querySelector('button');
+        moving = moving === ruleId ? null : ruleId;
+      };
+      grip.addEventListener('pointerdown', press);
+      grip.addEventListener('click', release);
+      return () => {
+        grip.removeEventListener('pointerdown', press);
+        grip.removeEventListener('click', release);
+      };
+    };
+  }
+
+  function moveWithButton(direction: -1 | 1): void {
+    const ruleId = moving;
+    if (ruleId === null) return;
+    moving = null;
+    handleMoveRule(ruleId, movingIndexOf(ruleId), direction);
+  }
+
+  function movingIndexOf(ruleId: string): number {
+    return renderedRules.findIndex((rule) => rule.id === ruleId);
   }
 </script>
 
-<section
-  {...rest}
-  class={classNames('cinder-invocation-rule-builder', className)}
-  aria-label={sectionAriaLabel}
-  aria-labelledby={ariaLabelledby}
-  data-irb-region={baseId}
-  data-irb-flat={flatConditions || undefined}
->
-  {#each renderedRules as rule, ruleIndex (rule.id)}
-    <div class="cinder-invocation-rule-builder__rule" data-irb-rule={ruleIndex}>
-      {#if !flatConditions}
-        <div class="cinder-invocation-rule-builder__rule-header">
-          {#if effectiveReadonly}
-            <h3 class="cinder-invocation-rule-builder__rule-label">{rule.label}</h3>
-          {:else}
-            <label class="cinder-invocation-rule-builder__rule-label-field">
-              <span class="cinder-sr-only">Rule name</span>
-              <!-- A one-row textarea that grows with the name (field-sizing), so a long name wraps and
-                   is read whole, never scrolled out of sight in a single-line box. Enter commits, so
-                   the name stays one line of text. -->
-              <textarea
-                class="cinder-invocation-rule-builder__rule-label-input"
-                rows="1"
-                value={ruleLabelDraft(rule)}
-                title={ruleLabelDraft(rule)}
-                aria-label={`Rule name for ${rule.label}`}
-                oninput={(event) =>
-                  (ruleLabelDrafts = {
-                    ...ruleLabelDrafts,
-                    [rule.id]: {
-                      baseLabel: rule.label,
-                      value: (event.target as HTMLTextAreaElement).value.replace(/\s*\n\s*/g, ' '),
-                    },
-                  })}
-                onblur={(event) =>
-                  handleRenameRule(rule.id, (event.target as HTMLTextAreaElement).value)}
-                onkeydown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    (event.currentTarget as HTMLTextAreaElement).blur();
-                  }
-                }}></textarea>
-            </label>
-          {/if}
+{#snippet conditionWords(condition: InvocationRuleCondition)}
+  {const value = $derived(conditionValueLabel(condition))}
+  <span class={fieldIsCode(condition.field) ? 'cinder-invocation-rule-builder__code' : undefined}
+    >{fieldLabel(condition.field) || 'Field'}</span
+  >
+  <span class="cinder-invocation-rule-builder__test">{operatorLabel(condition.operator)}</span>
+  {#if value !== ''}
+    <span
+      class={classNames(
+        'cinder-invocation-rule-builder__value',
+        valueIsCode(condition) && 'cinder-invocation-rule-builder__code',
+      )}>{value}</span
+    >
+  {:else if conditionsOnly}
+    <span class="cinder-invocation-rule-builder__test" aria-hidden="true">…</span>
+    <span class="cinder-sr-only">no value yet</span>
+  {/if}
+{/snippet}
 
-          {#if !effectiveReadonly}
-            <div class="cinder-invocation-rule-builder__rule-controls">
-              <button
-                type="button"
-                class="cinder-invocation-rule-builder__icon-btn"
-                aria-label={`Move ${rule.label} up`}
-                disabled={ruleIndex === 0}
-                onclick={() => handleMoveRule(rule.id, ruleIndex, -1)}
-              >
-                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                  <path d="M8 3l5 6H3z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="cinder-invocation-rule-builder__icon-btn"
-                aria-label={`Move ${rule.label} down`}
-                disabled={ruleIndex === renderedRules.length - 1}
-                onclick={() => handleMoveRule(rule.id, ruleIndex, 1)}
-              >
-                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                  <path d="M8 13l-5-6h10z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="cinder-invocation-rule-builder__icon-btn"
-                aria-label={armedRemoveRuleId === rule.id
-                  ? `Confirm removing ${rule.label} and everything in it`
-                  : `Remove ${rule.label}`}
-                data-irb-rule-remove
-                data-irb-armed={armedRemoveRuleId === rule.id || undefined}
-                onclick={() => handleRemoveRule(rule, ruleIndex)}
-                onblur={() => {
-                  if (armedRemoveRuleId === rule.id) armedRemoveRuleId = null;
-                }}
-                onkeydown={(event) => {
-                  if (event.key === 'Escape' && armedRemoveRuleId === rule.id) {
-                    armedRemoveRuleId = null;
-                  }
-                }}
-              >
-                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" fill="none" />
-                </svg>
-                <!-- Removing a whole rule takes its conditions and actions with it, so the button
-                     says so in words, and is not the same bare X that removes one condition. -->
-                <span class="cinder-invocation-rule-builder__icon-btn-label" aria-hidden="true"
-                  >{armedRemoveRuleId === rule.id ? 'Confirm' : 'Remove'}</span
-                >
-              </button>
-            </div>
-          {/if}
-        </div>
-      {:else}
-        <h3 class="cinder-sr-only">Conditions</h3>
-      {/if}
+{#snippet part(kind: PartKind, ruleId: string, id: string, words: Snippet)}
+  {const open = $derived(editorOpen && editing?.id === id)}
+  <button
+    type="button"
+    class="cinder-invocation-rule-builder__part"
+    data-irb-part={id}
+    data-irb-open={open ? '' : undefined}
+    aria-haspopup="dialog"
+    aria-expanded={open}
+    onclick={(event) => togglePart({ kind, ruleId, id }, event.currentTarget)}
+  >
+    {@render words()}
+  </button>
+{/snippet}
 
-      <!-- Conditions section -->
-      <div>
-        <span
-          id={`${baseId}-rule-${ruleIndex}-conditions-label`}
-          class="cinder-invocation-rule-builder__section-heading"
-        >
-          Conditions
-        </span>
-        {#if !effectiveReadonly && rule.conditions.length === 0}
-          <p class="cinder-invocation-rule-builder__validation" role="status">
-            {flatConditions
-              ? 'Add at least one condition.'
-              : 'Add at least one condition or this rule will always fire.'}
-          </p>
-        {/if}
+{#snippet addButton(rule: InvocationRule, kind: PartKind)}
+  {const words = $derived(kind === 'condition' ? addConditionLabel : addActionLabel)}
+  {const empty = $derived(
+    kind === 'condition' ? rule.conditions.length === 0 : rule.actions.length === 0,
+  )}
+  {const name = $derived(flatConditions ? words : `${words} to ${rule.label}`)}
+  {#if empty}
+    <Button
+      variant="secondary"
+      aria-label={name}
+      data-irb-add={kind}
+      onclick={() => addPart(rule, kind)}
+    >
+      {#snippet leadingIcon()}<Plus aria-hidden="true" />{/snippet}
+      {words}
+    </Button>
+  {:else}
+    <Button
+      iconOnly
+      variant="ghost"
+      aria-label={name}
+      title={words}
+      data-irb-add={kind}
+      onclick={() => addPart(rule, kind)}
+    >
+      <Plus aria-hidden="true" />
+    </Button>
+  {/if}
+{/snippet}
 
-        {#if effectiveReadonly}
-          <div
-            class="cinder-invocation-rule-builder__summary"
-            aria-label={flatConditions ? 'Conditions' : `Conditions for ${rule.label}`}
-          >
-            {#if rule.conditions.length === 0}
-              <p class="cinder-invocation-rule-builder__empty">
-                {flatConditions ? 'No conditions.' : 'No conditions — rule always fires.'}
-              </p>
-            {:else}
-              {#each rule.conditions as condition (condition.id)}
-                <div class="cinder-invocation-rule-builder__summary-row">
-                  {conditionSummary(condition)}
-                </div>
-              {/each}
+{#snippet clause(rule: InvocationRule, kind: PartKind)}
+  {const items = $derived(kind === 'condition' ? rule.conditions : rule.actions)}
+  {const keyword = $derived(
+    kind === 'action' ? 'Run' : effectiveReadonly && items.length === 0 ? noConditionsWord : 'When',
+  )}
+  {const listLabel = $derived(
+    flatConditions
+      ? 'Conditions'
+      : `${kind === 'condition' ? 'Conditions' : 'Actions'} for ${rule.label}`,
+  )}
+  <div class="cinder-invocation-rule-builder__clause" data-irb-clause={kind}>
+    {#if !flatConditions}
+      <span class="cinder-invocation-rule-builder__keyword">{keyword}</span>
+    {/if}
+    {#if items.length > 0}
+      <ul class="cinder-invocation-rule-builder__parts" role="list" aria-label={listLabel}>
+        {#each items as item, index (item.id)}
+          <li class="cinder-invocation-rule-builder__item" role="listitem">
+            {#if index > 0 && !flatConditions}
+              <span class="cinder-invocation-rule-builder__joiner">and</span>
             {/if}
-          </div>
-        {:else}
-          <div
-            class="cinder-invocation-rule-builder__conditions"
-            data-cinder-columns=""
-            role="list"
-            aria-labelledby={`${baseId}-rule-${ruleIndex}-conditions-label`}
-          >
-            {#each rule.conditions as condition, conditionIndex (condition.id)}
-              <div class="cinder-invocation-rule-builder__condition" role="listitem">
-                {#if conditionsOnly}
-                  <Combobox
-                    id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-field`}
-                    value={condition.field}
-                    options={fieldOptions}
-                    customValueAllowed
-                    aria-label={`Field for condition ${conditionIndex + 1} of ${rule.label}`}
-                    onValueChange={(value) =>
-                      handleUpdateCondition(rule.id, condition.id, 'field', value)}
-                    class="cinder-invocation-rule-builder__condition-combobox"
-                  />
-                {:else}
-                  <span class="cinder-invocation-rule-builder__condition-select">
-                    <Select
-                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-field-select`}
-                      options={fieldOptions}
-                      size="sm"
-                      aria-label={`Field for condition ${conditionIndex + 1} of ${rule.label}`}
-                      value={condition.field}
-                      onchange={(event) =>
-                        handleUpdateCondition(
-                          rule.id,
-                          condition.id,
-                          'field',
-                          (event.target as HTMLSelectElement).value,
-                        )}
-                    />
-                  </span>
-                {/if}
-
-                {#if conditionsOnly && fieldValueType(condition.field) === 'boolean'}
-                  <!-- A yes-or-no value has one comparison, so the operator is said, not chosen. -->
-                  <span class="cinder-invocation-rule-builder__condition-fixed-operator">is</span>
-                {:else}
-                  <span class="cinder-invocation-rule-builder__condition-select">
-                    <Select
-                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-operator-select`}
-                      options={resolvedOperatorOptions}
-                      size="sm"
-                      aria-label={`Operator for condition ${conditionIndex + 1} of ${rule.label}`}
-                      value={displayOperator(condition.operator)}
-                      onchange={(event) =>
-                        handleUpdateCondition(
-                          rule.id,
-                          condition.id,
-                          'operator',
-                          (event.target as HTMLSelectElement).value,
-                        )}
-                    />
-                  </span>
-                {/if}
-
-                {#if conditionsOnly && fieldValueType(condition.field) === 'number'}
-                  <input
-                    type="number"
-                    class="cinder-invocation-rule-builder__condition-value"
-                    aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
-                    placeholder="Value to compare"
-                    value={condition.value}
-                    oninput={(event) =>
-                      handleUpdateCondition(
-                        rule.id,
-                        condition.id,
-                        'value',
-                        (event.target as HTMLInputElement).value,
-                      )}
-                  />
-                {:else if conditionsOnly && fieldValueType(condition.field) === 'boolean'}
-                  <span class="cinder-invocation-rule-builder__condition-value-boolean">
-                    <!-- "True" states what a ticked box means, so the row reads "Flaky is True". -->
-                    <Checkbox
-                      label="True"
-                      aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
-                      checked={condition.value === 'true'}
-                      onCheckedChange={(next) =>
-                        handleUpdateCondition(rule.id, condition.id, 'value', String(next))}
-                    />
-                  </span>
-                {:else if conditionsOnly && fieldValueType(condition.field) === 'enum'}
-                  <span
-                    class="cinder-invocation-rule-builder__condition-select cinder-invocation-rule-builder__condition-value-select"
+            <span class="cinder-invocation-rule-builder__item-body">
+              {#snippet words()}
+                {#if 'target' in item}
+                  <span class="cinder-invocation-rule-builder__value"
+                    >{actionTargetLabel(item.target)}</span
                   >
-                    <Select
-                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-value-select`}
-                      options={fieldEnumOptions(condition.field)}
-                      size="sm"
-                      aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
-                      {...fieldEnumOptions(condition.field).some(
-                        (option) => option.value === condition.value,
-                      )
-                        ? { value: condition.value }
-                        : {}}
-                      onchange={(event) =>
-                        handleUpdateCondition(
-                          rule.id,
-                          condition.id,
-                          'value',
-                          (event.target as HTMLSelectElement).value,
-                        )}
-                    />
-                  </span>
                 {:else}
-                  <input
-                    type="text"
-                    class="cinder-invocation-rule-builder__condition-value"
-                    aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
-                    placeholder="Value to compare"
-                    value={condition.value}
-                    oninput={(event) =>
-                      handleUpdateCondition(
-                        rule.id,
-                        condition.id,
-                        'value',
-                        (event.target as HTMLInputElement).value,
-                      )}
-                  />
+                  {@render conditionWords(item)}
                 {/if}
-
-                <button
-                  type="button"
-                  class="cinder-invocation-rule-builder__icon-btn"
-                  aria-label={`Remove condition ${conditionIndex + 1} of ${rule.label}`}
-                  data-irb-condition-remove
-                  onclick={() =>
-                    handleRemoveCondition(rule.id, condition.id, conditionIndex, ruleIndex)}
-                >
-                  <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                    <path
-                      d="M4 4l8 8M12 4l-8 8"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      fill="none"
-                    />
-                  </svg>
-                </button>
-              </div>
-            {/each}
-          </div>
-
-          <button
-            type="button"
-            class="cinder-invocation-rule-builder__add-btn"
-            aria-label={`${addConditionLabel} to ${rule.label}`}
-            data-irb-add-condition
-            onclick={() => handleAddCondition(rule.id)}
-          >
-            <Plus size={14} strokeWidth={2.25} aria-hidden="true" />
-            {addConditionLabel}
-          </button>
+              {/snippet}
+              {#if effectiveReadonly}
+                <span class="cinder-invocation-rule-builder__words">{@render words()}</span>
+              {:else}
+                {@render part(kind, rule.id, item.id, words)}
+                <!-- The + shares the last part's box, so it never wraps onto a line of its own. -->
+                {#if index === items.length - 1}
+                  {@render addButton(rule, kind)}
+                {/if}
+              {/if}
+            </span>
+            <!-- A line of filters has no column for "and", so it ends each part instead, and every
+                 part that wraps starts at the same edge. -->
+            {#if flatConditions && index < items.length - 1}
+              <span class="cinder-invocation-rule-builder__joiner">and</span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {:else if !effectiveReadonly}
+      <div class="cinder-invocation-rule-builder__empty">
+        {@render addButton(rule, kind)}
+        {#if kind === 'condition' && !flatConditions}
+          <span class="cinder-invocation-rule-builder__note">
+            {conditionsOnly
+              ? 'Without one, this rule matches everything.'
+              : 'Without one, this rule always runs.'}
+          </span>
         {/if}
       </div>
+    {:else if kind === 'action' || flatConditions}
+      <span class="cinder-invocation-rule-builder__note">
+        {kind === 'action' ? 'Nothing' : 'No conditions'}
+      </span>
+    {/if}
+  </div>
+{/snippet}
 
-      <!-- Actions section — hidden entirely in conditions-only mode. -->
-      {#if mode === 'full'}
-        <div>
-          <span
-            id={`${baseId}-rule-${ruleIndex}-actions-label`}
-            class="cinder-invocation-rule-builder__section-heading"
-          >
-            Actions
-          </span>
-          {#if !effectiveReadonly && rule.actions.length === 0}
-            <p class="cinder-invocation-rule-builder__validation" role="status">
-              Add at least one action for this rule.
-            </p>
-          {/if}
-
-          {#if effectiveReadonly}
-            <div
-              class="cinder-invocation-rule-builder__summary"
-              aria-label={`Actions for ${rule.label}`}
+{#snippet ruleCard(rule: InvocationRule, ruleIndex: number, handleButton?: Snippet)}
+  {const renaming = $derived(renamingRuleId === rule.id)}
+  <div class="cinder-invocation-rule-builder__rule" data-irb-rule={rule.id}>
+    <div class="cinder-invocation-rule-builder__rule-header">
+      {#if renaming}
+        <!-- A one-row textarea that grows with the name, so a long name wraps and is read whole.
+             Enter commits, so the name stays one line of text. -->
+        <textarea
+          class="cinder-invocation-rule-builder__rule-name-input"
+          rows="1"
+          value={ruleLabelDraft(rule)}
+          aria-label={`Rule name for ${rule.label}`}
+          {@attach focusAndSelect}
+          oninput={(event) =>
+            (ruleLabelDrafts = {
+              ...ruleLabelDrafts,
+              [rule.id]: {
+                baseLabel: rule.label,
+                value: event.currentTarget.value.replace(/\s*\n\s*/g, ' '),
+              },
+            })}
+          onblur={(event) => {
+            if (renamingRuleId === rule.id) finishRename(rule, event.currentTarget.value, false);
+          }}
+          onkeydown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              finishRename(rule, event.currentTarget.value, true);
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              event.stopPropagation();
+              finishRename(rule, rule.label, true);
+            }
+          }}></textarea>
+      {:else}
+        <svelte:element
+          this={headingVisible ? 'h4' : 'h3'}
+          class="cinder-invocation-rule-builder__rule-name">{rule.label}</svelte:element
+        >
+      {/if}
+      {#if !effectiveReadonly}
+        <div class="cinder-invocation-rule-builder__rule-controls">
+          {#if renaming}
+            <Button
+              iconOnly
+              variant="ghost"
+              aria-label={`Save the name of ${rule.label}`}
+              title="Save name"
+              onmousedown={(event) => event.preventDefault()}
+              onclick={() => finishRename(rule, ruleLabelDraft(rule), true)}
             >
-              {#if rule.actions.length === 0}
-                <p class="cinder-invocation-rule-builder__empty">No actions configured.</p>
-              {:else}
-                {#each rule.actions as action (action.id)}
-                  <div class="cinder-invocation-rule-builder__summary-row">
-                    {actionSummary(action)}
-                  </div>
-                {/each}
-              {/if}
-            </div>
+              <Check aria-hidden="true" />
+            </Button>
           {:else}
-            <div
-              class="cinder-invocation-rule-builder__actions"
-              role="list"
-              aria-labelledby={`${baseId}-rule-${ruleIndex}-actions-label`}
+            <Button
+              iconOnly
+              variant="ghost"
+              aria-label={`Rename ${rule.label}`}
+              title="Rename"
+              data-irb-rule-rename
+              onclick={() => (renamingRuleId = rule.id)}
             >
-              {#each rule.actions as action, actionIndex (action.id)}
-                <div class="cinder-invocation-rule-builder__action" role="listitem">
-                  <span class="cinder-invocation-rule-builder__action-select">
-                    <Select
-                      id={`${baseId}-rule-${ruleIndex}-action-${actionIndex}-select`}
-                      options={resolvedActionOptions}
-                      size="sm"
-                      aria-label={`Action ${actionIndex + 1} target for ${rule.label}`}
-                      value={action.target}
-                      onchange={(event) =>
-                        handleUpdateAction(
-                          rule.id,
-                          action.id,
-                          (event.target as HTMLSelectElement).value,
-                        )}
-                    />
-                  </span>
-
-                  <button
-                    type="button"
-                    class="cinder-invocation-rule-builder__icon-btn"
-                    aria-label={`Remove action ${actionIndex + 1} of ${rule.label}`}
-                    data-irb-action-remove
-                    onclick={() => handleRemoveAction(rule.id, action.id, actionIndex, ruleIndex)}
-                  >
-                    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                      <path
-                        d="M4 4l8 8M12 4l-8 8"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        fill="none"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              {/each}
-            </div>
-
-            <button
-              type="button"
-              class="cinder-invocation-rule-builder__add-btn"
-              aria-label={`${addActionLabel} to ${rule.label}`}
-              data-irb-add-action
-              onclick={() => handleAddAction(rule.id)}
-            >
-              <Plus size={14} strokeWidth={2.25} aria-hidden="true" />
-              {addActionLabel}
-            </button>
+              <Pencil aria-hidden="true" />
+            </Button>
           {/if}
+          <Button
+            iconOnly
+            variant="ghost-danger"
+            aria-label={`Remove ${rule.label}`}
+            title="Remove"
+            data-irb-rule-remove
+            onclick={() => handleRemoveRule(rule, ruleIndex)}
+          >
+            <Trash aria-hidden="true" />
+          </Button>
+          {#if handleButton}
+            <span
+              class="cinder-invocation-rule-builder__grip"
+              {@attach pressWithoutDragging(rule.id)}
+            >
+              {@render handleButton()}
+            </span>
+          {/if}
+        </div>
+        <div class="cinder-invocation-rule-builder__rule-menu">
+          <Dropdown id={`${baseId}-menu-${ruleIndex}`} placement="bottom-end">
+            <DropdownTrigger
+              iconOnly
+              caretVisible={false}
+              variant="ghost"
+              title="Rename, move or remove"
+              data-irb-rule-menu
+            >
+              <span class="cinder-sr-only">Change {rule.label}</span>
+              <Ellipsis size={16} aria-hidden="true" />
+            </DropdownTrigger>
+            <DropdownMenu>
+              <DropdownItem onclick={() => renameAfterMenu(rule.id)}>
+                <Pencil size={16} aria-hidden="true" />Rename
+              </DropdownItem>
+              {#if renderedRules.length > 1}
+                <DropdownItem
+                  disabled={ruleIndex === 0}
+                  onclick={() => handleMoveRule(rule.id, ruleIndex, -1)}
+                >
+                  <ArrowUp size={16} aria-hidden="true" />Move up
+                </DropdownItem>
+                <DropdownItem
+                  disabled={ruleIndex === renderedRules.length - 1}
+                  onclick={() => handleMoveRule(rule.id, ruleIndex, 1)}
+                >
+                  <ArrowDown size={16} aria-hidden="true" />Move down
+                </DropdownItem>
+              {/if}
+              <DropdownItem variant="danger" onclick={() => handleRemoveRule(rule, ruleIndex)}>
+                <Trash size={16} aria-hidden="true" />Remove
+              </DropdownItem>
+            </DropdownMenu>
+          </Dropdown>
         </div>
       {/if}
     </div>
-  {/each}
+    {@render clause(rule, 'condition')}
+    {#if mode === 'full'}
+      {@render clause(rule, 'action')}
+    {/if}
+  </div>
+{/snippet}
 
-  {#if !effectiveReadonly && !flatConditions}
-    <button
-      type="button"
-      class="cinder-invocation-rule-builder__add-btn cinder-invocation-rule-builder__add-rule-btn"
-      data-irb-add-rule
-      onclick={handleAddRule}
-    >
-      <Plus size={14} strokeWidth={2.25} aria-hidden="true" />
-      {addRuleLabel}
-    </button>
-  {/if}
-
-  {#if renderedRules.length === 0 && effectiveReadonly}
-    <p class="cinder-invocation-rule-builder__empty">No rules configured.</p>
+<section
+  {...rest}
+  bind:this={region}
+  class={classNames('cinder-invocation-rule-builder', className)}
+  aria-label={sectionAriaLabel}
+  aria-labelledby={ariaLabelledby}
+  data-irb-flat={flatConditions || undefined}
+>
+  {#if flatConditions}
+    <h3 class="cinder-sr-only">Conditions</h3>
+    {#each renderedRules as rule (rule.id)}
+      {@render clause(rule, 'condition')}
+    {/each}
+  {:else}
+    {#if headingVisible || !effectiveReadonly}
+      <div class="cinder-invocation-rule-builder__header">
+        {#if headingVisible}
+          <h3 class="cinder-invocation-rule-builder__heading">{label}</h3>
+        {/if}
+        {#if !effectiveReadonly}
+          <Button variant="secondary" data-irb-add-rule onclick={handleAddRule}>
+            {#snippet leadingIcon()}<Plus aria-hidden="true" />{/snippet}
+            {addRuleLabel}
+          </Button>
+        {/if}
+      </div>
+    {/if}
+    {#if effectiveReadonly}
+      {#each renderedRules as rule, ruleIndex (rule.id)}
+        {@render ruleCard(rule, ruleIndex)}
+      {:else}
+        <p class="cinder-invocation-rule-builder__note">No rules configured.</p>
+      {/each}
+    {:else if renderedRules.length > 0}
+      <SortableList
+        items={renderedRules}
+        getKey={(rule) => rule.id}
+        getItemLabel={(rule) => rule.label}
+        formatHandleLabel={(ruleLabel) => `Move ${ruleLabel}`}
+        handlePlacement="content"
+        reorderMode={renderedRules.length > 1 ? 'handle' : 'buttons'}
+        onReorder={(nextRules, { itemKey, fromIndex, toIndex }) =>
+          emitChange(nextRules, {
+            type: 'move-rule',
+            ruleId: String(itemKey),
+            fromIndex,
+            toIndex,
+          })}
+        label="Rules"
+        class="cinder-invocation-rule-builder__rules"
+      >
+        {#snippet children(rule, context)}
+          {@render ruleCard(rule, renderedRules.indexOf(rule), context.handleButton)}
+        {/snippet}
+      </SortableList>
+    {/if}
   {/if}
 </section>
+
+{#if !effectiveReadonly}
+  <Popover
+    id={`${baseId}-editor`}
+    open={editorOpen}
+    onOpenChange={(open) => {
+      if (!open) dismissEditor();
+    }}
+    triggerRef={editorAnchor}
+    label={editorTitle}
+    wireTriggerAria={false}
+    closeButtonVisible={false}
+    initialFocus={editorFocus}
+    outsideClickIgnoreRefs={[() => document.getElementById(`${baseId}-editor-field-panel`)]}
+    class="cinder-invocation-rule-builder__editor-panel"
+    onExitComplete={settleFocus}
+  >
+    {#key editing?.id}
+      <div class="cinder-invocation-rule-builder__editor">
+        {#if editing?.kind === 'action' && editedAction}
+          <Select
+            id={`${baseId}-editor-action`}
+            label="Action"
+            options={resolvedActionOptions}
+            value={editedAction.target}
+            onchange={(event) => {
+              const part = touch();
+              if (part) handleUpdateAction(part.ruleId, part.id, event.currentTarget.value);
+            }}
+          />
+        {:else if editedCondition}
+          {const type = $derived(conditionsOnly ? fieldValueType(editedCondition.field) : 'string')}
+          <div class="cinder-invocation-rule-builder__editor-row">
+            {#if conditionsOnly}
+              <Combobox
+                id={`${baseId}-editor-field`}
+                label="Field"
+                value={editedCondition.field}
+                options={fieldOptions}
+                customValueAllowed
+                filter={fieldMatches}
+                onValueChange={(value) => updateEdited('field', value)}
+              />
+            {:else}
+              <Select
+                id={`${baseId}-editor-field`}
+                label="Field"
+                options={fieldOptions}
+                value={editedCondition.field}
+                onchange={(event) => updateEdited('field', event.currentTarget.value)}
+              />
+            {/if}
+            {#if type === 'boolean'}
+              <!-- A yes-or-no value has one comparison, so there is no test to choose. -->
+              <SegmentedControl
+                id={`${baseId}-editor-value`}
+                label="Value"
+                fullWidth
+                value={editedCondition.value === 'true' ? 'true' : 'false'}
+                onValueChange={(value) => updateEdited('value', value)}
+              >
+                <Segment value="true">Yes</Segment>
+                <Segment value="false">No</Segment>
+              </SegmentedControl>
+            {:else}
+              <Select
+                id={`${baseId}-editor-test`}
+                label="Test"
+                options={resolvedOperatorOptions}
+                value={displayOperator(editedCondition.operator)}
+                onchange={(event) => updateEdited('operator', event.currentTarget.value)}
+              />
+            {/if}
+          </div>
+          {#if type === 'enum'}
+            {const choices = $derived(fieldEnumOptions(editedCondition.field))}
+            <Select
+              id={`${baseId}-editor-value`}
+              label="Value"
+              options={choices}
+              {...choices.some((option) => option.value === editedCondition.value)
+                ? { value: editedCondition.value }
+                : {}}
+              onchange={(event) => updateEdited('value', event.currentTarget.value)}
+            />
+          {:else if type !== 'boolean'}
+            <Input
+              id={`${baseId}-editor-value`}
+              label="Value"
+              type={type === 'number' ? 'number' : 'text'}
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck={false}
+              value={editedCondition.value}
+              oninput={(event) => updateEdited('value', event.currentTarget.value)}
+              onkeydown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  editorOpen = false;
+                }
+              }}
+            />
+          {/if}
+        {/if}
+        <div class="cinder-invocation-rule-builder__editor-actions">
+          <Button
+            variant="secondary"
+            class="cinder-invocation-rule-builder__remove"
+            onclick={removeEdited}
+          >
+            {#snippet leadingIcon()}<Trash aria-hidden="true" />{/snippet}
+            Remove
+          </Button>
+          <Button variant="primary" onclick={() => (editorOpen = false)}>Done</Button>
+        </div>
+      </div>
+    {/key}
+  </Popover>
+
+  <Popover
+    id={`${baseId}-move`}
+    open={moving !== null}
+    onOpenChange={(open) => {
+      if (!open) moving = null;
+    }}
+    triggerRef={moveAnchor}
+    label="Move this rule"
+    role="group"
+    placement="bottom-end"
+    wireTriggerAria={false}
+    sheetBelow={false}
+    class="cinder-invocation-rule-builder__move-panel"
+  >
+    <Button variant="ghost" disabled={movingIndex <= 0} onclick={() => moveWithButton(-1)}>
+      {#snippet leadingIcon()}<ArrowUp aria-hidden="true" />{/snippet}
+      Move up
+    </Button>
+    <Button
+      variant="ghost"
+      disabled={movingIndex < 0 || movingIndex === renderedRules.length - 1}
+      onclick={() => moveWithButton(1)}
+    >
+      {#snippet leadingIcon()}<ArrowDown aria-hidden="true" />{/snippet}
+      Move down
+    </Button>
+  </Popover>
+
+  <ConfirmDialog
+    open={removingRule !== null}
+    onOpenChange={(open) => {
+      if (!open) removingRule = null;
+    }}
+    title={`Remove ${removingName}?`}
+    description={conditionsOnly
+      ? 'Its conditions go with it.'
+      : 'Its conditions and actions go with it.'}
+    confirmLabel="Remove rule"
+    destructive
+    onConfirm={confirmRemoveRule}
+    onExitComplete={settleFocus}
+  />
+{/if}
 
 <!-- Live region stays in DOM always; content toggled so screen readers re-announce. -->
 <div

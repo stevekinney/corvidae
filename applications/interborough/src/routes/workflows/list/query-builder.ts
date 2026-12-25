@@ -49,15 +49,6 @@ export function nextQueryConditionRowId(): string {
   return `condition-${rowIdCounter}`;
 }
 
-function emptyRow(): QueryConditionRow {
-  return { id: nextQueryConditionRowId(), key: '', operator: 'eq', value: '' };
-}
-
-/** A single fresh, empty condition row — the "Add condition" affordance. */
-export function createEmptyQueryConditionRow(): QueryConditionRow {
-  return emptyRow();
-}
-
 /**
  * Same scalar-inference rule the URL layer uses (`attribute-filters.ts`
  * `inferAttributeScalar`) — kept as a private copy rather than imported so

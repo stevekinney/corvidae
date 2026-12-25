@@ -4,10 +4,10 @@ import { appendAttributeFilter, parseAttributeFilters } from '~/src/lib/attribut
 import {
   attributeFiltersToInvocationConditions,
   attributeFiltersToQueryConditionRows,
-  createEmptyQueryConditionRow,
   invocationConditionsToAttributeFilters,
   invocationConditionsToFailureFilters,
   invocationConditionsToRawPreview,
+  nextQueryConditionRowId,
   QUERY_FAILURE_FIELD_OPTIONS,
   queryConditionRowsToAttributeFilters,
   queryConditionRowsToRawPreview,
@@ -19,7 +19,7 @@ function row(
   operator: QueryConditionRow['operator'],
   value: string,
 ): QueryConditionRow {
-  return { id: createEmptyQueryConditionRow().id, key, operator, value };
+  return { id: nextQueryConditionRowId(), key, operator, value };
 }
 
 /** The values of the two built-in fields, which no search attribute's name starts with. */
@@ -28,7 +28,7 @@ const RETRYING_FIELD = '@retrying';
 
 describe('the built-in fields, Failed at step and Retrying (COR-2535)', () => {
   const condition = (field: string, operator: string, value: string) => ({
-    id: createEmptyQueryConditionRow().id,
+    id: nextQueryConditionRowId(),
     field,
     operator,
     value,
@@ -202,16 +202,5 @@ describe('queryConditionRowsToRawPreview', () => {
 
   test('empty rows produce an empty AND list', () => {
     expect(queryConditionRowsToRawPreview([])).toEqual({ and: [] });
-  });
-});
-
-describe('createEmptyQueryConditionRow', () => {
-  test('produces a blank eq row with a unique id', () => {
-    const a = createEmptyQueryConditionRow();
-    const b = createEmptyQueryConditionRow();
-    expect(a.key).toBe('');
-    expect(a.operator).toBe('eq');
-    expect(a.value).toBe('');
-    expect(a.id).not.toBe(b.id);
   });
 });

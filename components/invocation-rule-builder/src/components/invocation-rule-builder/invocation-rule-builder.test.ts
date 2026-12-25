@@ -1,9 +1,8 @@
 /// <reference lib="dom" />
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 
 import { readComponentSchema } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom } from '@lostgradient/testing';
 import Ajv2020 from 'ajv/dist/2020';
 import type {
   InvocationRule,
@@ -16,9 +15,7 @@ import type {
 
 setupHappyDom();
 
-const stylesheet = readFileSync(new URL('./invocation-rule-builder.css', import.meta.url), 'utf8');
-
-const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
 const { default: InvocationRuleBuilder } = await import('./invocation-rule-builder.svelte');
 const invocationRuleBuilderSchema = readComponentSchema('invocation-rule-builder');
 
@@ -125,10 +122,57 @@ function renderFlatConditionsBuilder(
   return { ...result, onValueChange };
 }
 
-async function commitField(container: HTMLElement, value: string): Promise<void> {
-  const fieldInput = container.querySelector<HTMLInputElement>(
-    '[aria-label="Field for condition 1 of PR Review Rule"]',
+/** The words of the builder, with the whitespace between its elements closed up. */
+function sentence(container: HTMLElement): string {
+  return (container.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Presses a condition or an action and returns the editor it opens. */
+async function openPart(container: HTMLElement, id: string): Promise<HTMLElement> {
+  await fireEvent.click(container.querySelector<HTMLElement>(`[data-irb-part="${id}"]`)!);
+  return document.querySelector<HTMLElement>('.cinder-invocation-rule-builder__editor')!;
+}
+
+/** The controls in the first condition's editor. */
+async function openCondition(container: HTMLElement) {
+  const editor = await openPart(container, 'c1');
+  return {
+    editor,
+    field: editor.querySelector<HTMLInputElement>('[id$="-editor-field"]')!,
+    test: editor.querySelector<HTMLSelectElement>('[id$="-editor-test"]')!,
+    value: editor.querySelector<HTMLInputElement>('[id$="-editor-value"]')!,
+  };
+}
+
+/** A button of the editor by its words. */
+function editorButton(editor: HTMLElement, name: string): HTMLButtonElement {
+  return [...editor.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === name,
   )!;
+}
+
+/** A builder whose page keeps what it is told, as a real page does. */
+function renderKept(initial: InvocationRule[], overrides: Record<string, unknown> = {}) {
+  let rules = initial;
+  const onValueChange = mock((next: InvocationRule[]) => {
+    rules = next;
+    void view.rerender({ rules: next });
+  });
+  const view = renderBuilder(initial, { ...overrides, onValueChange });
+  return { ...view, onValueChange, rules: () => rules };
+}
+
+const editorIsOpen = (container: HTMLElement) =>
+  container.querySelector('[data-irb-part][aria-expanded="true"]') !== null;
+
+/** Presses the pencil and returns the name's field. */
+async function startRename(container: HTMLElement): Promise<HTMLTextAreaElement> {
+  await fireEvent.click(container.querySelector<HTMLElement>('[data-irb-rule-rename]')!);
+  return container.querySelector('textarea')!;
+}
+
+async function commitField(container: HTMLElement, value: string): Promise<void> {
+  const { field: fieldInput } = await openCondition(container);
   await fireEvent.input(fieldInput, { target: { value } });
   await fireEvent.keyDown(fieldInput, { key: 'Enter' });
 }
@@ -341,21 +385,6 @@ describe('InvocationRuleBuilder', () => {
       expect(container.querySelector('[data-irb-add-rule]')).not.toBeNull();
     });
 
-    test('renders Lucide icons without text glyphs in add controls', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const controls = [
-        ['[data-irb-add-condition]', 'Add condition'],
-        ['[data-irb-add-action]', 'Add action'],
-        ['[data-irb-add-rule]', 'Add rule'],
-      ] as const;
-
-      for (const [selector, label] of controls) {
-        const control = container.querySelector<HTMLButtonElement>(selector);
-        expect(control?.querySelector('svg')).not.toBeNull();
-        expect(control?.textContent?.trim()).toBe(label);
-      }
-    });
-
     test('does not render add-rule button in readonly mode', () => {
       const { container } = renderBuilder([makeRule()], { readonly: true });
       expect(container.querySelector('[data-irb-add-rule]')).toBeNull();
@@ -366,10 +395,10 @@ describe('InvocationRuleBuilder', () => {
 
       expect(container.querySelector('[data-irb-add-rule]')).toBeNull();
       expect(
-        container.querySelector('.cinder-invocation-rule-builder__rule-label-input'),
+        container.querySelector('.cinder-invocation-rule-builder__rule-name-input'),
       ).toBeNull();
       expect(container.textContent).toContain('PR Review Rule');
-      expect(container.textContent).toContain('Path matches "src/**"');
+      expect(sentence(container)).toContain('Path matches src/**');
       expect(container.textContent).toContain('Security Review');
     });
 
@@ -412,93 +441,27 @@ describe('InvocationRuleBuilder', () => {
       expect(container.querySelectorAll('.cinder-invocation-rule-builder__rule').length).toBe(2);
     });
 
-    test('displays rule label in the header', () => {
-      const { container } = renderBuilder([makeRule()]);
-      expect(
-        container.querySelector<HTMLTextAreaElement>(
-          'textarea[aria-label="Rule name for PR Review Rule"]',
-        )?.value,
-      ).toBe('PR Review Rule');
-    });
-
-    test('renders condition rows for each condition', () => {
-      const { container } = renderBuilder([makeRule()]);
-      expect(container.querySelectorAll('.cinder-invocation-rule-builder__condition').length).toBe(
-        1,
-      );
-    });
-
-    test('renders action rows for each action', () => {
-      const { container } = renderBuilder([makeRule()]);
-      expect(container.querySelectorAll('.cinder-invocation-rule-builder__action').length).toBe(1);
-    });
-
-    test('renders editable condition and action collections as labeled lists', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const conditions = container.querySelector('.cinder-invocation-rule-builder__conditions');
-      const actions = container.querySelector('.cinder-invocation-rule-builder__actions');
-
-      expect(conditions?.getAttribute('role')).toBe('list');
-      expect(actions?.getAttribute('role')).toBe('list');
-      expect(conditions?.querySelectorAll('[role="listitem"]').length).toBe(1);
-      expect(actions?.querySelectorAll('[role="listitem"]').length).toBe(1);
-    });
-
-    test('a rule card lays its conditions on the same column grid as the conditions-only list', () => {
-      const rule = makeRule({ conditions: [makeCondition({ field: 'label' })] });
-      const { container } = renderBuilder([rule]);
-      expect(
-        container
-          .querySelector('.cinder-invocation-rule-builder__conditions')
-          ?.hasAttribute('data-cinder-columns'),
-      ).toBe(true);
-    });
-
-    test('remove reads as destructive at rest and a disabled move button reads as disabled', () => {
-      expect(stylesheet).toMatch(
-        /\[data-irb-rule-remove\]:not\(:disabled\),[^{]*\{\s*color: var\(--cinder-status-danger-text\);/,
-      );
-      expect(stylesheet).toMatch(
-        /__icon-btn:disabled \{[^}]*background: var\(--cinder-control-background-disabled\);/,
-      );
-    });
-
-    test('every select is a Cinder Select, so it wears the same chrome as the other fields', () => {
-      const rule = makeRule({ conditions: [makeCondition({ field: 'label' })] });
-      const { container } = renderBuilder([rule]);
-      const selects = container.querySelectorAll('select');
-      expect(selects.length).toBeGreaterThan(0);
-      for (const select of selects) {
-        expect(select.classList.contains('cinder-select')).toBe(true);
-      }
-    });
-
-    test('condition field select reflects the current field value from props', () => {
+    test('condition field select reflects the current field value from props', async () => {
       // Verifies that <select value={condition.field}> correctly pre-selects the option
       // matching the incoming prop — not just that options are rendered.
       const rule = makeRule({ conditions: [makeCondition({ field: 'label' })] });
       const { container } = renderBuilder([rule]);
-      const fieldSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Field for condition 1 of PR Review Rule"]',
-      )!;
+      const { field: fieldSelect } = await openCondition(container);
       expect(fieldSelect.value).toBe('label');
     });
 
-    test('condition operator select reflects the current operator value from props', () => {
+    test('condition operator select reflects the current operator value from props', async () => {
       const rule = makeRule({ conditions: [makeCondition({ operator: 'is-not' })] });
       const { container } = renderBuilder([rule]);
-      const operatorSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Operator for condition 1 of PR Review Rule"]',
-      )!;
+      const { test: operatorSelect } = await openCondition(container);
       expect(operatorSelect.value).toBe('is-not');
     });
 
-    test('action target select reflects the current target value from props', () => {
+    test('action target select reflects the current target value from props', async () => {
       const rule = makeRule({ actions: [makeAction({ target: 'code-review' })] });
       const { container } = renderBuilder([rule]);
-      const targetSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Action 1 target for PR Review Rule"]',
-      )!;
+      const editor = await openPart(container, 'a1');
+      const targetSelect = editor.querySelector<HTMLSelectElement>('select')!;
       expect(targetSelect.value).toBe('code-review');
     });
   });
@@ -518,25 +481,9 @@ describe('InvocationRuleBuilder', () => {
       expect(typeof change.ruleId).toBe('string');
     });
 
-    test('remove-rule button calls onValueChange with remove-rule change', async () => {
-      const { container, onValueChange } = renderBuilder([makeRule()]);
-      const removeBtn = container.querySelector<HTMLElement>('[data-irb-rule-remove]')!;
-
-      await fireEvent.click(removeBtn);
-      await fireEvent.click(removeBtn);
-
-      expect(onValueChange).toHaveBeenCalledTimes(1);
-      const [nextRules, change] = onValueChange.mock.calls[0]!;
-      expect(nextRules.length).toBe(0);
-      expect(change.type).toBe('remove-rule');
-      expect(change.ruleId).toBe('r1');
-    });
-
     test('editing a rule name keeps the draft value until blur commits it', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const ruleNameInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Rule name for PR Review Rule"]',
-      )!;
+      const ruleNameInput = await startRename(container);
 
       await fireEvent.input(ruleNameInput, { target: { value: 'Security Rule' } });
 
@@ -554,9 +501,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('blurring an unchanged rule name does not emit a rename change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const ruleNameInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Rule name for PR Review Rule"]',
-      )!;
+      const ruleNameInput = await startRename(container);
 
       await fireEvent.blur(ruleNameInput);
 
@@ -566,9 +511,7 @@ describe('InvocationRuleBuilder', () => {
     test('external rule label updates clear stale in-progress drafts', async () => {
       const rule = makeRule();
       const { container, rerender } = renderBuilder([rule]);
-      const ruleNameInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Rule name for PR Review Rule"]',
-      )!;
+      const ruleNameInput = await startRename(container);
 
       await fireEvent.input(ruleNameInput, { target: { value: 'Draft label' } });
       expect(ruleNameInput.value).toBe('Draft label');
@@ -589,7 +532,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('add-condition button calls onValueChange with add-condition change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+      const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
       await fireEvent.click(addCondBtn);
 
@@ -602,7 +545,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('remove-condition button calls onValueChange with remove-condition change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const removeCondBtn = container.querySelector<HTMLElement>('[data-irb-condition-remove]')!;
+      const removeCondBtn = editorButton(await openPart(container, 'c1'), 'Remove');
 
       await fireEvent.click(removeCondBtn);
 
@@ -616,7 +559,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('add-action button calls onValueChange with add-action change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const addActionBtn = container.querySelector<HTMLElement>('[data-irb-add-action]')!;
+      const addActionBtn = container.querySelector<HTMLElement>('[data-irb-add="action"]')!;
 
       await fireEvent.click(addActionBtn);
 
@@ -629,7 +572,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('remove-action button calls onValueChange with remove-action change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const removeActionBtn = container.querySelector<HTMLElement>('[data-irb-action-remove]')!;
+      const removeActionBtn = editorButton(await openPart(container, 'a1'), 'Remove');
 
       await fireEvent.click(removeActionBtn);
 
@@ -643,9 +586,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('updating condition field calls onValueChange with update-condition change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const fieldSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Field for condition 1 of PR Review Rule"]',
-      )!;
+      const { field: fieldSelect } = await openCondition(container);
 
       await fireEvent.change(fieldSelect, { target: { value: 'label' } });
 
@@ -658,9 +599,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('updating condition operator calls onValueChange with update-condition change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const operatorSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Operator for condition 1 of PR Review Rule"]',
-      )!;
+      const { test: operatorSelect } = await openCondition(container);
 
       await fireEvent.change(operatorSelect, { target: { value: 'is-not' } });
 
@@ -672,9 +611,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('updating condition value calls onValueChange with update-condition change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const valueInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
+      const { value: valueInput } = await openCondition(container);
 
       await fireEvent.input(valueInput, { target: { value: 'packages/**' } });
 
@@ -686,9 +623,8 @@ describe('InvocationRuleBuilder', () => {
 
     test('updating action target calls onValueChange with update-action change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
-      const targetSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Action 1 target for PR Review Rule"]',
-      )!;
+      const editor = await openPart(container, 'a1');
+      const targetSelect = editor.querySelector<HTMLSelectElement>('select')!;
 
       await fireEvent.change(targetSelect, { target: { value: 'code-review' } });
 
@@ -698,46 +634,12 @@ describe('InvocationRuleBuilder', () => {
       expect(change.type).toBe('update-action');
     });
 
-    test('move-rule-down button calls onValueChange with move-rule change', async () => {
-      const rules = [makeRule(), { ...makeRule(), id: 'r2', label: 'Second Rule' }];
-      const { container, onValueChange } = renderBuilder(rules);
-      const moveDownBtn = container.querySelector<HTMLElement>(
-        '[aria-label="Move PR Review Rule down"]',
-      )!;
-
-      await fireEvent.click(moveDownBtn);
-
-      expect(onValueChange).toHaveBeenCalledTimes(1);
-      const [nextRules, change] = onValueChange.mock.calls[0]!;
-      expect(nextRules[0].id).toBe('r2');
-      expect(nextRules[1].id).toBe('r1');
-      expect(change.type).toBe('move-rule');
-      expect(change.fromIndex).toBe(0);
-      expect(change.toIndex).toBe(1);
-    });
-
-    test('move-rule-up button is disabled for the first rule', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const moveUpBtn = container.querySelector<HTMLButtonElement>(
-        '[aria-label="Move PR Review Rule up"]',
-      )!;
-      expect(moveUpBtn.disabled).toBe(true);
-    });
-
-    test('move-rule-down button is disabled for the last rule', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const moveDownBtn = container.querySelector<HTMLButtonElement>(
-        '[aria-label="Move PR Review Rule down"]',
-      )!;
-      expect(moveDownBtn.disabled).toBe(true);
-    });
-
     test('does not mutate the input rules array on add-condition', async () => {
       const originalRules = [makeRule()];
       const originalConditionsRef = originalRules[0]!.conditions;
       const { container, onValueChange } = renderBuilder(originalRules);
 
-      const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+      const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
       await fireEvent.click(addCondBtn);
 
       const [nextRules] = onValueChange.mock.calls[0]!;
@@ -749,19 +651,6 @@ describe('InvocationRuleBuilder', () => {
   });
 
   describe('readonly mode', () => {
-    test('renders condition summaries as text in readonly mode', () => {
-      const { container } = renderBuilder([makeRule()], { readonly: true });
-      // Should show field, operator, value text
-      expect(container.textContent).toContain('Path');
-      expect(container.textContent).toContain('matches');
-      expect(container.textContent).toContain('src/**');
-    });
-
-    test('renders action summaries as text in readonly mode', () => {
-      const { container } = renderBuilder([makeRule()], { readonly: true });
-      expect(container.textContent).toContain('Security Review');
-    });
-
     test('does not render any editable controls in readonly mode', () => {
       const { container } = renderBuilder([makeRule()], { readonly: true });
       expect(container.querySelector('select')).toBeNull();
@@ -769,92 +658,14 @@ describe('InvocationRuleBuilder', () => {
       expect(container.querySelector('[data-irb-condition-remove]')).toBeNull();
       expect(container.querySelector('[data-irb-action-remove]')).toBeNull();
     });
-
-    test('shows empty messages for rules with no conditions/actions in readonly mode', () => {
-      const emptyRule: InvocationRule = {
-        id: 'r1',
-        label: 'Empty Rule',
-        conditions: [],
-        actions: [],
-      };
-      const { container } = renderBuilder([emptyRule], { readonly: true });
-      expect(container.textContent).toContain('No conditions');
-      expect(container.textContent).toContain('No actions configured');
-    });
   });
 
   describe('accessibility', () => {
-    test('condition field select has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const fieldSelect = container.querySelector(
-        '[aria-label="Field for condition 1 of PR Review Rule"]',
-      );
-      expect(fieldSelect).not.toBeNull();
-    });
-
-    test('condition operator select has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const operatorSelect = container.querySelector(
-        '[aria-label="Operator for condition 1 of PR Review Rule"]',
-      );
-      expect(operatorSelect).not.toBeNull();
-    });
-
-    test('condition value input has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const valueInput = container.querySelector(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      );
-      expect(valueInput).not.toBeNull();
-    });
-
-    test('empty condition value is not marked invalid by the builder', () => {
+    test('empty condition value is not marked invalid by the builder', async () => {
       const rule = makeRule({ conditions: [makeCondition({ value: '' })] });
       const { container } = renderBuilder([rule]);
-      const valueInput = container.querySelector(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      );
+      const { value: valueInput } = await openCondition(container);
       expect(valueInput?.hasAttribute('aria-invalid')).toBe(false);
-    });
-
-    test('condition remove button has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const removeBtn = container.querySelector(
-        '[aria-label="Remove condition 1 of PR Review Rule"]',
-      );
-      expect(removeBtn).not.toBeNull();
-    });
-
-    test('action target select has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const targetSelect = container.querySelector(
-        '[aria-label="Action 1 target for PR Review Rule"]',
-      );
-      expect(targetSelect).not.toBeNull();
-    });
-
-    test('action remove button has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const removeBtn = container.querySelector('[aria-label="Remove action 1 of PR Review Rule"]');
-      expect(removeBtn).not.toBeNull();
-    });
-
-    test('rule move-up button has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const moveBtn = container.querySelector('[aria-label="Move PR Review Rule up"]');
-      expect(moveBtn).not.toBeNull();
-    });
-
-    test('rule move-down button has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const moveBtn = container.querySelector('[aria-label="Move PR Review Rule down"]');
-      expect(moveBtn).not.toBeNull();
-    });
-
-    test('rule remove button has descriptive aria-label', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const removeBtn = container.querySelector('[aria-label="Remove PR Review Rule"]');
-      expect(removeBtn).not.toBeNull();
     });
 
     test('live region is present in the DOM', () => {
@@ -863,82 +674,19 @@ describe('InvocationRuleBuilder', () => {
       const liveRegion = document.querySelector('[role="status"][aria-live="polite"]');
       expect(liveRegion).not.toBeNull();
     });
-
-    test('condition list has accessible label via aria-labelledby', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const conditionsList = container.querySelector('.cinder-invocation-rule-builder__conditions');
-      const labelId = conditionsList?.getAttribute('aria-labelledby');
-      expect(labelId).toBeTruthy();
-      const labelEl = container.querySelector(`#${labelId}`);
-      expect(labelEl?.textContent?.trim()).toBe('Conditions');
-      expect(conditionsList?.getAttribute('role')).toBe('list');
-    });
-
-    test('actions list has accessible label via aria-labelledby', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const actionsList = container.querySelector('.cinder-invocation-rule-builder__actions');
-      const labelId = actionsList?.getAttribute('aria-labelledby');
-      expect(labelId).toBeTruthy();
-      const labelEl = container.querySelector(`#${labelId}`);
-      expect(labelEl?.textContent?.trim()).toBe('Actions');
-      expect(actionsList?.getAttribute('role')).toBe('list');
-    });
-
-    /**
-     * Keyboard activation is guaranteed by construction — every interactive control
-     * is rendered as `<button type="button">`.  Native `<button>` elements fire a
-     * click event on Space and Enter without any JS handler, so asserting the element
-     * type is a more honest and reliable proof than synthesising keydown events in
-     * happy-dom (which does NOT dispatch a synthetic click on keydown the way real
-     * browsers do).
-     */
-    test('keyboard: add-condition control is a native button (guarantees Enter/Space activation)', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
-      expect(addCondBtn.tagName).toBe('BUTTON');
-      expect(requiredInstance(addCondBtn, HTMLButtonElement).type).toBe('button');
-    });
-
-    test('keyboard: add-action control is a native button (guarantees Enter/Space activation)', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const addActionBtn = container.querySelector<HTMLElement>('[data-irb-add-action]')!;
-      expect(addActionBtn.tagName).toBe('BUTTON');
-      expect(requiredInstance(addActionBtn, HTMLButtonElement).type).toBe('button');
-    });
-
-    test('keyboard: remove-condition control is a native button (guarantees Enter/Space activation)', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const removeBtn = container.querySelector<HTMLElement>('[data-irb-condition-remove]')!;
-      expect(removeBtn.tagName).toBe('BUTTON');
-      expect(requiredInstance(removeBtn, HTMLButtonElement).type).toBe('button');
-    });
-
-    test('keyboard: remove-action control is a native button (guarantees Enter/Space activation)', () => {
-      const { container } = renderBuilder([makeRule()]);
-      const removeBtn = container.querySelector<HTMLElement>('[data-irb-action-remove]')!;
-      expect(removeBtn.tagName).toBe('BUTTON');
-      expect(requiredInstance(removeBtn, HTMLButtonElement).type).toBe('button');
-    });
-
-    test('keyboard: add-rule control is a native button (guarantees Enter/Space activation)', () => {
-      const { container } = renderBuilder();
-      const addBtn = container.querySelector<HTMLElement>('[data-irb-add-rule]')!;
-      expect(addBtn.tagName).toBe('BUTTON');
-      expect(requiredInstance(addBtn, HTMLButtonElement).type).toBe('button');
-    });
   });
 
   describe('conditions-only mode', () => {
     test('defaults to full mode (conditions + actions) when the mode prop is omitted', () => {
       const { container } = renderBuilder([makeRule()]);
-      expect(container.querySelector('[data-irb-add-action]')).not.toBeNull();
-      expect(container.textContent).toContain('Actions');
+      expect(container.querySelector('[data-irb-add="action"]')).not.toBeNull();
+      expect(sentence(container)).toContain('Run Security Review');
     });
 
     test('hides action controls entirely in editable conditions-only mode', () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'label' })] });
       const { container } = renderConditionsOnlyBuilder([rule]);
-      expect(container.querySelector('[data-irb-add-action]')).toBeNull();
+      expect(container.querySelector('[data-irb-add="action"]')).toBeNull();
       expect(container.querySelector('[data-irb-action-remove]')).toBeNull();
       expect(container.querySelector('select[aria-label*="target"]')).toBeNull();
       expect(container.querySelector('.cinder-invocation-rule-builder__actions')).toBeNull();
@@ -955,25 +703,21 @@ describe('InvocationRuleBuilder', () => {
       expect(container.textContent).not.toContain('No actions configured.');
     });
 
-    test('constrains the operator select to the fixed eq/gt/lt/gte/lte set with default labels', () => {
+    test('constrains the operator select to the fixed eq/gt/lt/gte/lte set with default labels', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'label', operator: 'eq' })] });
       const { container } = renderConditionsOnlyBuilder([rule]);
-      const operatorSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Operator for condition 1 of PR Review Rule"]',
-      )!;
+      const { test: operatorSelect } = await openCondition(container);
       const values = Array.from(operatorSelect.options).map((option) => option.value);
       expect(values).toEqual(['eq', 'gt', 'lt', 'gte', 'lte']);
-      expect(operatorSelect.options[0]?.textContent).toBe('equals');
+      expect(operatorSelect.options[0]?.textContent).toBe('is');
     });
 
-    test('ignores a consumer-supplied operatorOptions prop in conditions-only mode', () => {
+    test('ignores a consumer-supplied operatorOptions prop in conditions-only mode', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'label', operator: 'eq' })] });
       const { container } = renderConditionsOnlyBuilder([rule], {
         operatorOptions: [{ value: 'custom', label: 'Custom operator' }],
       });
-      const operatorSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Operator for condition 1 of PR Review Rule"]',
-      )!;
+      const { test: operatorSelect } = await openCondition(container);
       const values = Array.from(operatorSelect.options).map((option) => option.value);
       expect(values).toEqual(['eq', 'gt', 'lt', 'gte', 'lte']);
     });
@@ -981,9 +725,7 @@ describe('InvocationRuleBuilder', () => {
     test('commits an arbitrary field value through the field combobox', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'label', operator: 'eq' })] });
       const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-      const fieldInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Field for condition 1 of PR Review Rule"]',
-      )!;
+      const { field: fieldInput } = await openCondition(container);
 
       await fireEvent.input(fieldInput, { target: { value: 'custom.attribute' } });
       await fireEvent.keyDown(fieldInput, { key: 'Enter' });
@@ -994,23 +736,19 @@ describe('InvocationRuleBuilder', () => {
       expect(change).toMatchObject({ type: 'update-condition', field: 'field' });
     });
 
-    test('shows a persisted custom field value in the combobox', () => {
+    test('shows a persisted custom field value in the combobox', async () => {
       const rule = makeRule({
         conditions: [makeCondition({ field: 'team.owner', operator: 'eq' })],
       });
       const { container } = renderConditionsOnlyBuilder([rule]);
-      const fieldInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Field for condition 1 of PR Review Rule"]',
-      )!;
+      const { field: fieldInput } = await openCondition(container);
       expect(fieldInput.value).toBe('team.owner');
     });
 
     test('blur commits an exact suggested field label as its canonical field value', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'label', operator: 'eq' })] });
       const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-      const fieldInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Field for condition 1 of PR Review Rule"]',
-      )!;
+      const { field: fieldInput } = await openCondition(container);
 
       await fireEvent.input(fieldInput, { target: { value: 'Enabled' } });
       await fireEvent.blur(fieldInput, { relatedTarget: null });
@@ -1023,7 +761,7 @@ describe('InvocationRuleBuilder', () => {
     test('add-condition seeds the new condition with the fixed operator set default (eq)', async () => {
       const rule = makeRule({ conditions: [] });
       const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-      const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+      const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
       await fireEvent.click(addCondBtn);
 
@@ -1032,112 +770,60 @@ describe('InvocationRuleBuilder', () => {
       expect(nextRules[0].conditions[0].operator).toBe('eq');
     });
 
-    test('renders a numeric input for a number-typed field', () => {
+    test('renders a numeric input for a number-typed field', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'retries', value: '3' })] });
       const { container } = renderConditionsOnlyBuilder([rule]);
-      const valueInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
+      const { value: valueInput } = await openCondition(container);
       expect(valueInput.tagName).toBe('INPUT');
       expect(valueInput.type).toBe('number');
       expect(valueInput.value).toBe('3');
     });
 
-    test('renders a checkbox for a boolean-typed field', () => {
+    test('a yes-or-no field offers Yes and No, and no test to choose', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'enabled', value: 'true' })] });
       const { container } = renderConditionsOnlyBuilder([rule]);
-      const valueInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
-      expect(valueInput.tagName).toBe('INPUT');
-      expect(valueInput.type).toBe('checkbox');
-      expect(valueInput.checked).toBe(true);
+      expect(sentence(container)).toContain('Enabled is yes');
+
+      const { editor, test: operator } = await openCondition(container);
+
+      expect(operator).toBeNull();
+      const choices = [...editor.querySelectorAll('[role="radio"]')];
+      expect(choices.map((choice) => choice.textContent?.trim())).toEqual(['Yes', 'No']);
+      expect(choices.map((choice) => choice.getAttribute('aria-checked'))).toEqual([
+        'true',
+        'false',
+      ]);
     });
 
-    test('a boolean value states what a ticked box means, with a visible "True" label', () => {
-      const rule = makeRule({ conditions: [makeCondition({ field: 'enabled', value: 'true' })] });
-      const { container } = renderConditionsOnlyBuilder([rule]);
-      const wrapper = container.querySelector(
-        '.cinder-invocation-rule-builder__condition-value-boolean',
-      );
-      expect(wrapper?.textContent?.trim()).toBe('True');
-    });
-
-    test('a boolean row says its operator as plain text instead of offering a select (COR-2535)', () => {
-      const rule = makeRule({
-        conditions: [
-          makeCondition({ id: 'c1', field: 'enabled', value: 'true' }),
-          makeCondition({ id: 'c2', field: 'label', value: 'foo' }),
-        ],
-      });
-      const { container } = renderConditionsOnlyBuilder([rule]);
-      expect(
-        container.querySelector('[aria-label="Operator for condition 1 of PR Review Rule"]'),
-      ).toBeNull();
-      expect(
-        container.querySelector('.cinder-invocation-rule-builder__condition-fixed-operator')
-          ?.textContent,
-      ).toBe('is');
-      // The other row keeps its operator select.
-      expect(
-        container.querySelector('[aria-label="Operator for condition 2 of PR Review Rule"]'),
-      ).not.toBeNull();
-    });
-
-    test('a boolean value is a Cinder Checkbox, and its operator is always emitted as eq', async () => {
+    test('choosing Yes emits the value as a string, with its operator as eq', async () => {
       const rule = makeRule({
         conditions: [makeCondition({ field: 'enabled', operator: 'gt', value: 'false' })],
       });
       const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-      const checkbox = container.querySelector<HTMLInputElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
-      expect(checkbox.classList.contains('cinder-checkbox')).toBe(true);
 
-      await fireEvent.click(checkbox);
+      const { editor } = await openCondition(container);
+      await fireEvent.click(editor.querySelector('[role="radio"]')!);
 
-      const [nextRules] = onValueChange.mock.calls[0]!;
-      expect(nextRules[0].conditions[0].value).toBe('true');
-      expect(nextRules[0].conditions[0].operator).toBe('eq');
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      const [nextRules, change] = onValueChange.mock.calls[0]!;
+      expect(nextRules[0].conditions[0]).toMatchObject({ value: 'true', operator: 'eq' });
+      expect(change).toMatchObject({ type: 'update-condition', field: 'value' });
     });
 
-    test('every condition row of a conditions-only list shares one column grid, and full mode keeps its own rows', () => {
-      const rule = makeRule({
-        conditions: [
-          makeCondition({ id: 'c1', field: 'enabled', value: 'true' }),
-          makeCondition({ id: 'c2', field: 'label', value: 'foo' }),
-        ],
-      });
-      const { container } = renderConditionsOnlyBuilder([rule]);
-      const list = container.querySelector('.cinder-invocation-rule-builder__conditions');
-      expect(list?.hasAttribute('data-cinder-columns')).toBe(true);
-      // Four cells in each row (field, operator, value, remove), so the subgrid columns line up.
-      for (const row of container.querySelectorAll('.cinder-invocation-rule-builder__condition')) {
-        expect(row.children).toHaveLength(4);
-      }
-      expect(stylesheet).toMatch(
-        /__conditions\[data-cinder-columns\]\s*>\s*\.cinder-invocation-rule-builder__condition\s*\{[^}]*grid-template-columns:\s*subgrid/,
-      );
-    });
-
-    test('renders a select with declared options for an enum-typed field', () => {
+    test('renders a select with declared options for an enum-typed field', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'severity', value: 'high' })] });
       const { container } = renderConditionsOnlyBuilder([rule]);
-      const valueSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
-      expect(valueSelect.tagName).toBe('SELECT');
+      const { editor } = await openCondition(container);
+      const valueSelect = editor.querySelector<HTMLSelectElement>('select[id$="-editor-value"]')!;
       expect(valueSelect.value).toBe('high');
       const optionValues = Array.from(valueSelect.options).map((option) => option.value);
       expect(optionValues).toEqual(['low', 'high']);
     });
 
-    test('renders a text input for a string-typed (or untyped) field', () => {
+    test('renders a text input for a string-typed (or untyped) field', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'label', value: 'foo' })] });
       const { container } = renderConditionsOnlyBuilder([rule]);
-      const valueInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
+      const { value: valueInput } = await openCondition(container);
       expect(valueInput.tagName).toBe('INPUT');
       expect(valueInput.type).toBe('text');
     });
@@ -1145,9 +831,7 @@ describe('InvocationRuleBuilder', () => {
     test('editing a numeric condition value emits update-condition with the raw string value', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'retries', value: '3' })] });
       const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-      const valueInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
+      const { value: valueInput } = await openCondition(container);
 
       await fireEvent.input(valueInput, { target: { value: '5' } });
 
@@ -1158,28 +842,10 @@ describe('InvocationRuleBuilder', () => {
       expect(change.field).toBe('value');
     });
 
-    test('toggling a boolean condition value emits update-condition with a stringified boolean', async () => {
-      const rule = makeRule({ conditions: [makeCondition({ field: 'enabled', value: 'false' })] });
-      const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-      const valueInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
-
-      await fireEvent.click(valueInput);
-
-      expect(onValueChange).toHaveBeenCalledTimes(1);
-      const [nextRules, change] = onValueChange.mock.calls[0]!;
-      expect(nextRules[0].conditions[0].value).toBe('true');
-      expect(change.type).toBe('update-condition');
-      expect(change.field).toBe('value');
-    });
-
     test('selecting an enum condition value emits update-condition with the chosen option value', async () => {
       const rule = makeRule({ conditions: [makeCondition({ field: 'severity', value: 'low' })] });
       const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-      const valueSelect = container.querySelector<HTMLSelectElement>(
-        '[aria-label="Value for condition 1 of PR Review Rule"]',
-      )!;
+      const { value: valueSelect } = await openCondition(container);
 
       await fireEvent.change(valueSelect, { target: { value: 'high' } });
 
@@ -1221,7 +887,7 @@ describe('InvocationRuleBuilder', () => {
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule], {
           fieldOptions: [{ value: 'enabled', label: 'Enabled', type: 'boolean' }],
         });
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1244,7 +910,7 @@ describe('InvocationRuleBuilder', () => {
             },
           ],
         });
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1257,7 +923,7 @@ describe('InvocationRuleBuilder', () => {
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule], {
           fieldOptions: [{ value: 'retries', label: 'Retries', type: 'number' }],
         });
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1270,7 +936,7 @@ describe('InvocationRuleBuilder', () => {
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule], {
           fieldOptions: [{ value: 'label', label: 'Label' }],
         });
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1343,9 +1009,7 @@ describe('InvocationRuleBuilder', () => {
       test('full mode never resets the condition value when the field changes (conditions-only-only behavior)', async () => {
         const rule = makeRule({ conditions: [makeCondition({ field: 'path', value: 'src/**' })] });
         const { container, onValueChange } = renderBuilder([rule]);
-        const fieldSelect = container.querySelector<HTMLSelectElement>(
-          '[aria-label="Field for condition 1 of PR Review Rule"]',
-        )!;
+        const { field: fieldSelect } = await openCondition(container);
 
         await fireEvent.change(fieldSelect, { target: { value: 'label' } });
 
@@ -1361,7 +1025,7 @@ describe('InvocationRuleBuilder', () => {
           actions: [makeAction()],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([ruleWithActions]);
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1386,7 +1050,9 @@ describe('InvocationRuleBuilder', () => {
           editedRule,
           untouchedRule,
         ]);
-        const addCondBtn = container.querySelectorAll<HTMLElement>('[data-irb-add-condition]')[0]!;
+        const addCondBtn = container.querySelectorAll<HTMLElement>(
+          '[data-irb-add="condition"]',
+        )[0]!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1398,7 +1064,7 @@ describe('InvocationRuleBuilder', () => {
       test('full mode still preserves actions on edit (does not strip them)', async () => {
         const rule = makeRule({ actions: [makeAction()] });
         const { container, onValueChange } = renderBuilder([rule]);
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1414,7 +1080,7 @@ describe('InvocationRuleBuilder', () => {
           actions: [makeAction()],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([ruleWithLegacyOperator]);
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1429,7 +1095,7 @@ describe('InvocationRuleBuilder', () => {
           conditions: [makeCondition({ field: 'label', operator: 'gte', value: 'foo' })],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1442,7 +1108,7 @@ describe('InvocationRuleBuilder', () => {
           conditions: [makeCondition({ field: 'path', operator: 'matches', value: 'src/**' })],
         });
         const { container, onValueChange } = renderBuilder([rule]);
-        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add-condition]')!;
+        const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
 
@@ -1459,18 +1125,16 @@ describe('InvocationRuleBuilder', () => {
           onValueChange: undefined,
         });
 
-        expect(container.textContent).toContain('equals');
+        expect(container.textContent?.replace(/\s+/g, ' ')).toContain('Label is foo');
         expect(container.textContent).not.toContain('matches');
       });
 
-      test('the editable operator select shows "eq" selected for a legacy operator, before any edit', () => {
+      test('the editable operator select shows "eq" selected for a legacy operator, before any edit', async () => {
         const rule = makeRule({
           conditions: [makeCondition({ field: 'label', operator: 'matches', value: 'foo' })],
         });
         const { container } = renderConditionsOnlyBuilder([rule]);
-        const operatorSelect = container.querySelector<HTMLSelectElement>(
-          '[aria-label="Operator for condition 1 of PR Review Rule"]',
-        )!;
+        const { test: operatorSelect } = await openCondition(container);
 
         expect(operatorSelect.value).toBe('eq');
         expect(operatorSelect.selectedOptions[0]?.value).toBe('eq');
@@ -1495,9 +1159,7 @@ describe('InvocationRuleBuilder', () => {
           actions: [makeAction()],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-        const ruleNameInput = container.querySelector<HTMLInputElement>(
-          '[aria-label="Rule name for PR Review Rule"]',
-        )!;
+        const ruleNameInput = await startRename(container);
 
         await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
         await fireEvent.blur(ruleNameInput);
@@ -1516,9 +1178,7 @@ describe('InvocationRuleBuilder', () => {
           ],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-        const ruleNameInput = container.querySelector<HTMLInputElement>(
-          '[aria-label="Rule name for PR Review Rule"]',
-        )!;
+        const ruleNameInput = await startRename(container);
 
         await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
         await fireEvent.blur(ruleNameInput);
@@ -1534,9 +1194,7 @@ describe('InvocationRuleBuilder', () => {
           ],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-        const ruleNameInput = container.querySelector<HTMLInputElement>(
-          '[aria-label="Rule name for PR Review Rule"]',
-        )!;
+        const ruleNameInput = await startRename(container);
 
         await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
         await fireEvent.blur(ruleNameInput);
@@ -1550,9 +1208,7 @@ describe('InvocationRuleBuilder', () => {
           conditions: [makeCondition({ field: 'path', operator: 'matches', value: 'not-a-bool' })],
         });
         const { container, onValueChange } = renderBuilder([rule]);
-        const ruleNameInput = container.querySelector<HTMLInputElement>(
-          '[aria-label="Rule name for PR Review Rule"]',
-        )!;
+        const ruleNameInput = await startRename(container);
 
         await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
         await fireEvent.blur(ruleNameInput);
@@ -1570,9 +1226,7 @@ describe('InvocationRuleBuilder', () => {
             ],
           });
           const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-          const ruleNameInput = container.querySelector<HTMLInputElement>(
-            '[aria-label="Rule name for PR Review Rule"]',
-          )!;
+          const ruleNameInput = await startRename(container);
 
           await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
           await fireEvent.blur(ruleNameInput);
@@ -1591,9 +1245,7 @@ describe('InvocationRuleBuilder', () => {
             ],
           });
           const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-          const ruleNameInput = container.querySelector<HTMLInputElement>(
-            '[aria-label="Rule name for PR Review Rule"]',
-          )!;
+          const ruleNameInput = await startRename(container);
 
           await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
           await fireEvent.blur(ruleNameInput);
@@ -1617,9 +1269,7 @@ describe('InvocationRuleBuilder', () => {
             ],
           });
           const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-          const ruleNameInput = container.querySelector<HTMLInputElement>(
-            '[aria-label="Rule name for PR Review Rule"]',
-          )!;
+          const ruleNameInput = await startRename(container);
 
           await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
           await fireEvent.blur(ruleNameInput);
@@ -1634,9 +1284,7 @@ describe('InvocationRuleBuilder', () => {
           conditions: [makeCondition({ id: 'c1', field: 'retries', operator: 'is', value: '42' })],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-        const ruleNameInput = container.querySelector<HTMLInputElement>(
-          '[aria-label="Rule name for PR Review Rule"]',
-        )!;
+        const ruleNameInput = await startRename(container);
 
         await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
         await fireEvent.blur(ruleNameInput);
@@ -1654,9 +1302,7 @@ describe('InvocationRuleBuilder', () => {
             ],
           });
           const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-          const ruleNameInput = container.querySelector<HTMLInputElement>(
-            '[aria-label="Rule name for PR Review Rule"]',
-          )!;
+          const ruleNameInput = await startRename(container);
 
           await fireEvent.input(ruleNameInput, { target: { value: 'Renamed Rule' } });
           await fireEvent.blur(ruleNameInput);
@@ -1671,9 +1317,7 @@ describe('InvocationRuleBuilder', () => {
           conditions: [makeCondition({ id: 'c1', field: 'retries', operator: 'is', value: '1' })],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
-        const valueInput = container.querySelector<HTMLInputElement>(
-          '[aria-label="Value for condition 1 of PR Review Rule"]',
-        )!;
+        const { value: valueInput } = await openCondition(container);
 
         await fireEvent.input(valueInput, { target: { value: '1.' } });
 
@@ -1707,19 +1351,18 @@ describe('InvocationRuleBuilder', () => {
       expect(invalidProps.rules).toHaveLength(1);
     });
 
-    test('renders condition controls without add, rename, move, or remove rule controls', () => {
+    test('reads as one line of filters, with no rule to name, move or remove', () => {
       const { container } = renderFlatConditionsBuilder([
         makeCondition({ field: 'label', operator: 'eq', value: 'security' }),
+        makeCondition({ id: 'c2', field: 'retries', operator: 'gte', value: '3' }),
       ]);
 
+      expect(sentence(container)).toBe('Conditions Label is security and Retries is at least 3');
+      expect(container.querySelector('[data-irb-rule]')).toBeNull();
       expect(container.querySelector('[data-irb-add-rule]')).toBeNull();
-      expect(container.querySelector('[data-irb-rule-remove]')).toBeNull();
-      expect(container.querySelector('.cinder-invocation-rule-builder__rule-header')).toBeNull();
-      expect(
-        container.querySelector('.cinder-invocation-rule-builder__rule-label-input'),
-      ).toBeNull();
-      expect(container.querySelector('[data-irb-add-condition]')).not.toBeNull();
-      expect(container.querySelector('[data-irb-condition-remove]')).not.toBeNull();
+      expect(container.querySelector('[data-irb-add]')?.getAttribute('aria-label')).toBe(
+        'Add condition',
+      );
     });
 
     test('keeps a semantic heading for screen-reader section navigation', () => {
@@ -1729,32 +1372,11 @@ describe('InvocationRuleBuilder', () => {
       expect(heading?.textContent).toBe('Conditions');
     });
 
-    test('uses rule-agnostic empty-state copy and accessible names', () => {
-      const editable = renderFlatConditionsBuilder([]);
-      expect(editable.container.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-        'Add at least one condition.',
-      );
-
-      const readonly = renderFlatConditionsBuilder([], { readonly: true });
-      expect(
-        readonly.container
-          .querySelector('.cinder-invocation-rule-builder__summary')
-          ?.getAttribute('aria-label'),
-      ).toBe('Conditions');
-      expect(
-        readonly.container
-          .querySelector('.cinder-invocation-rule-builder__empty')
-          ?.textContent?.trim(),
-      ).toBe('No conditions.');
-    });
-
     test('emits the direct conditions array and a change without rule metadata', async () => {
       const { container, onValueChange } = renderFlatConditionsBuilder([
         makeCondition({ field: 'label', operator: 'eq', value: 'security' }),
       ]);
-      const valueInput = container.querySelector<HTMLInputElement>(
-        '[aria-label="Value for condition 1 of Conditions"]',
-      )!;
+      const { value: valueInput } = await openCondition(container);
 
       await fireEvent.input(valueInput, { target: { value: 'backend' } });
 
@@ -1776,7 +1398,7 @@ describe('InvocationRuleBuilder', () => {
       const added = renderFlatConditionsBuilder([]);
 
       await fireEvent.click(
-        added.container.querySelector<HTMLElement>('[data-irb-add-condition]')!,
+        added.container.querySelector<HTMLElement>('[data-irb-add="condition"]')!,
       );
 
       const [addedConditions, addChange] = added.onValueChange.mock.calls[0]!;
@@ -1788,9 +1410,7 @@ describe('InvocationRuleBuilder', () => {
 
       cleanup();
       const removed = renderFlatConditionsBuilder([initialCondition]);
-      await fireEvent.click(
-        removed.container.querySelector<HTMLElement>('[data-irb-condition-remove]')!,
-      );
+      await fireEvent.click(editorButton(await openPart(removed.container, 'c1'), 'Remove'));
 
       expect(removed.onValueChange.mock.calls[0]?.[0]).toEqual([]);
       expect(removed.onValueChange.mock.calls[0]?.[1]).toEqual({
@@ -1800,119 +1420,218 @@ describe('InvocationRuleBuilder', () => {
     });
   });
 
-  describe('CSS snapshot', () => {
-    test('icon button glyphs follow the button colour, so they stay visible in dark', () => {
-      expect(stylesheet).toMatch(/__icon-btn svg \{\s*fill: currentcolor;/);
-    });
+  describe('reading a rule', () => {
+    test('a rule reads as a sentence: when these hold, run this', () => {
+      const rule = makeRule({
+        conditions: [
+          makeCondition(),
+          makeCondition({ id: 'c2', field: 'label', operator: 'is', value: 'security' }),
+        ],
+      });
+      const { container } = renderBuilder([rule], { label: 'Pull request rules' });
 
-    test('icon buttons and fields share one control height; fields grow with the text', () => {
-      expect(stylesheet).toMatch(
-        /__icon-btn \{[^}]*inline-size: var\(--cinder-control-height-sm[^}]*block-size: var\(--cinder-control-height-sm/,
+      expect(sentence(container)).toEndWith(
+        ' When Path matches src/** and Label is security Run Security Review',
       );
-      expect(stylesheet).not.toMatch(
-        /\n\s+block-size: var\(--cinder-control-height-sm, 1\.75rem\);\n\s+padding-inline/,
+      expect(container.querySelector('h3')?.textContent).toBe('Pull request rules');
+      expect(container.querySelector('h4')?.textContent).toBe('PR Review Rule');
+    });
+
+    test.each([
+      ['src/auth/**', true],
+      ['package.json', true],
+      ['node_modules', true],
+      ['security', false],
+      ['needs review', false],
+      ['1.5', false],
+      ['Dr. Smith', false],
+    ])('the value %s is set as code: %p', (value, code) => {
+      const { container } = renderBuilder([makeRule({ conditions: [makeCondition({ value })] })]);
+      expect(container.querySelector('.cinder-invocation-rule-builder__code') !== null).toBe(code);
+    });
+
+    test('an empty rule says in words what it can hold and that it always runs', () => {
+      const { container } = renderBuilder([makeRule({ conditions: [], actions: [] })]);
+      expect(sentence(container)).toContain(
+        'When Add condition Without one, this rule always runs. Run Add action',
       );
-      expect(stylesheet).not.toMatch(/block-size: 2rem/);
     });
 
-    test('the rule remove button sits apart from the reorder pair', () => {
-      expect(stylesheet).toMatch(
-        /\[data-irb-rule-remove\] \{\s*margin-inline-start: var\(--cinder-space-3\)/,
+    test('read only is the sentence with nothing to press', () => {
+      const { container } = renderBuilder(
+        [makeRule(), makeRule({ id: 'r2', label: 'Catch-all', conditions: [], actions: [] })],
+        { readonly: true },
+      );
+      expect(sentence(container)).toBe(
+        'PR Review Rule When Path matches src/** Run Security Review Catch-all Always Run Nothing',
+      );
+      expect(container.querySelector('button, input, select, textarea')).toBeNull();
+    });
+  });
+
+  describe('the editor', () => {
+    test('pressing a condition opens its editor, and pressing it again closes it', async () => {
+      const { container } = renderBuilder([makeRule()]);
+      const part = container.querySelector<HTMLElement>('[data-irb-part="c1"]')!;
+      expect(part.getAttribute('aria-haspopup')).toBe('dialog');
+
+      const editor = await openPart(container, 'c1');
+      expect(part.getAttribute('aria-expanded')).toBe('true');
+      expect(
+        [...editor.querySelectorAll('label')].map((label) => label.textContent?.trim()),
+      ).toEqual(['Field', 'Test', 'Value']);
+
+      await fireEvent.click(part);
+      expect(part.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('backing out of a condition just added takes it away again', async () => {
+      const { container, rules } = renderKept([makeRule()]);
+      await fireEvent.click(container.querySelector('[data-irb-add="condition"]')!);
+      await waitFor(() => expect(editorIsOpen(container)).toBe(true));
+      expect(rules()[0]?.conditions).toHaveLength(2);
+
+      await fireEvent.keyDown(document, { key: 'Escape' });
+
+      await waitFor(() => expect(rules()[0]?.conditions).toHaveLength(1));
+      expect(editorIsOpen(container)).toBe(false);
+    });
+
+    test('a condition just added stays once it is changed, or when Done is pressed', async () => {
+      const { container, rules } = renderKept([makeRule()]);
+      for (const [index, keep] of ['change', 'done'].entries()) {
+        await fireEvent.click(container.querySelector('[data-irb-add="condition"]')!);
+        await waitFor(() => expect(editorIsOpen(container)).toBe(true));
+        const editor = document.querySelector<HTMLElement>(
+          '.cinder-invocation-rule-builder__editor',
+        )!;
+        if (keep === 'change') {
+          await fireEvent.input(editor.querySelector('input')!, { target: { value: 'docs' } });
+          await fireEvent.keyDown(document, { key: 'Escape' });
+        } else {
+          await fireEvent.click(editorButton(editor, 'Done'));
+        }
+        await waitFor(() => expect(editorIsOpen(container)).toBe(false));
+        expect(rules()[0]?.conditions).toHaveLength(index + 2);
+      }
+    });
+
+    test('removing a condition moves focus to the one before it, and the last one to Add', async () => {
+      const { container, rules } = renderKept([
+        makeRule({ conditions: [makeCondition(), makeCondition({ id: 'c2' })] }),
+      ]);
+      await fireEvent.click(editorButton(await openPart(container, 'c2'), 'Remove'));
+      await waitFor(() => expect(document.activeElement?.getAttribute('data-irb-part')).toBe('c1'));
+      await fireEvent.click(editorButton(await openPart(container, 'c1'), 'Remove'));
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-irb-add')).toBe('condition'),
+      );
+      expect(rules()[0]?.conditions).toEqual([]);
+    });
+
+    test('the editor closes when the page takes its condition away', async () => {
+      const { container, rerender } = renderBuilder([makeRule()]);
+      await openPart(container, 'c1');
+      await rerender({ rules: [makeRule({ conditions: [] })] });
+      await waitFor(() =>
+        expect(document.querySelectorAll('.cinder-invocation-rule-builder__editor').length).toBe(0),
       );
     });
 
-    test('a narrow condition row keeps DOM order and gives the operator the full width', () => {
-      const narrow = stylesheet.slice(
-        stylesheet.indexOf('@container cinder-invocation-rule-builder-rule'),
-      );
-      expect(narrow).toContain('grid-template-columns: minmax(0, 1fr) auto;');
-      expect(narrow).not.toMatch(/grid-row:/);
+    test('the field list offers every field until something is typed', async () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'label', operator: 'eq' })] });
+      const { container } = renderConditionsOnlyBuilder([rule]);
+      const { field } = await openCondition(container);
+      const listed = () =>
+        [...document.querySelectorAll('[role="option"]')].map((option) =>
+          option.textContent?.trim(),
+        );
+
+      await fireEvent.click(field);
+      await waitFor(() => expect(listed()).toEqual(['Retries', 'Enabled', 'Severity', 'Label']));
+      await fireEvent.input(field, { target: { value: 'sev' } });
+      await waitFor(() => expect(listed()).toEqual(['Severity']));
+    });
+  });
+
+  describe('naming, moving and removing a rule', () => {
+    const second = () => makeRule({ id: 'r2', label: 'Second Rule' });
+
+    test('Enter keeps a new name and Escape keeps the old one, both back on the pencil', async () => {
+      const { container, rules } = renderKept([makeRule()]);
+      for (const [key, name] of [
+        ['Escape', 'PR Review Rule'],
+        ['Enter', 'Renamed'],
+      ] as const) {
+        const field = await startRename(container);
+        expect(document.activeElement).toBe(field);
+        await fireEvent.input(field, { target: { value: 'Renamed' } });
+        await fireEvent.keyDown(field, { key });
+        expect(container.querySelector('textarea')).toBeNull();
+        expect(rules()[0]?.label).toBe(name);
+        await waitFor(() =>
+          expect(document.activeElement?.getAttribute('aria-label')).toBe(`Rename ${name}`),
+        );
+      }
     });
 
-    test('CSS file exists and is non-empty', async () => {
-      const { readFileSync } = await import('node:fs');
-      const css = readFileSync(new URL('./invocation-rule-builder.css', import.meta.url), 'utf8');
-      expect(css).toContain('cinder-invocation-rule-builder');
-      expect(css).toContain('@layer cinder.components');
+    test('a rule name never holds a line break', async () => {
+      const { container } = renderBuilder([makeRule()]);
+      const field = await startRename(container);
+      await fireEvent.input(field, { target: { value: 'Long\nname' } });
+      expect(field.value).toBe('Long name');
     });
-  });
-});
 
-describe('InvocationRuleBuilder narrow layout and rule removal (round three)', () => {
-  test('removing a whole rule is a labelled button, not the bare X that removes one condition', () => {
-    const { container } = renderBuilder([makeRule()]);
-    const ruleRemove = container.querySelector('[data-irb-rule-remove]');
-    expect(ruleRemove?.textContent?.trim()).toBe('Remove');
-    expect(ruleRemove?.getAttribute('aria-label')).toBe('Remove PR Review Rule');
-    const conditionRemove = container.querySelector('[data-irb-condition-remove]');
-    expect(conditionRemove?.textContent?.trim()).toBe('');
-    expect(stylesheet).toMatch(
-      /\.cinder-invocation-rule-builder__icon-btn\[data-irb-rule-remove\] \{[^}]*inline-size: auto;/,
-    );
-  });
+    test('a new rule opens its name for typing', async () => {
+      const { container } = renderKept([]);
+      await fireEvent.click(container.querySelector('[data-irb-add-rule]')!);
+      await waitFor(() => expect(document.activeElement?.tagName).toBe('TEXTAREA'));
+    });
 
-  test('the rule name takes its own row on a narrow rule and grows to wrap a long name, with a title', () => {
-    const { container } = renderBuilder([makeRule()]);
-    const input = container.querySelector('.cinder-invocation-rule-builder__rule-label-input');
-    expect(input?.tagName).toBe('TEXTAREA');
-    expect(input?.getAttribute('title')).toBe('PR Review Rule');
-    expect(stylesheet).toMatch(
-      /max-inline-size: 28rem\) \{\s*\.cinder-invocation-rule-builder__rule-label-field \{\s*flex-basis: 100%;/,
-    );
-    expect(stylesheet).toMatch(/__rule-label-input \{[^}]*field-sizing: content;/);
-    expect(stylesheet).not.toMatch(/__rule-label-input \{[^}]*text-overflow: ellipsis;/);
-  });
+    test('pressing the grip without dragging offers Move up and Move down', async () => {
+      const { container, onValueChange } = renderBuilder([makeRule(), second()]);
+      const grip = container.querySelector<HTMLElement>('[aria-label="Move PR Review Rule"]')!;
+      await fireEvent.pointerDown(grip, { clientX: 5, clientY: 5 });
+      await fireEvent.pointerUp(grip, { clientX: 5, clientY: 5 });
+      await fireEvent.click(grip, { clientX: 5, clientY: 5 });
 
-  test('a rule name never holds a line break', async () => {
-    const { container } = renderBuilder([makeRule()]);
-    const input = container.querySelector<HTMLTextAreaElement>(
-      '.cinder-invocation-rule-builder__rule-label-input',
-    )!;
-    await fireEvent.input(input, { target: { value: 'Long\nname' } });
-    expect(input.value).toBe('Long name');
-  });
+      const panel = document.querySelector<HTMLElement>(
+        '.cinder-invocation-rule-builder__move-panel',
+      )!;
+      expect(editorButton(panel, 'Move up').disabled).toBe(true);
+      await fireEvent.click(editorButton(panel, 'Move down'));
 
-  test('a disabled move arrow draws the dashed disabled edge', () => {
-    expect(stylesheet).toMatch(/__icon-btn:disabled \{[^}]*border-style: dashed;/);
-  });
+      const [nextRules, change] = onValueChange.mock.calls[0]!;
+      expect(nextRules.map((rule: InvocationRule) => rule.id)).toEqual(['r2', 'r1']);
+      expect(change).toEqual({ type: 'move-rule', ruleId: 'r1', fromIndex: 0, toIndex: 1 });
+    });
 
-  test('removing a rule that holds conditions needs a second, confirming press', async () => {
-    const { container, onValueChange } = renderBuilder([makeRule()]);
-    const removeBtn = container.querySelector<HTMLElement>('[data-irb-rule-remove]')!;
-    await fireEvent.click(removeBtn);
-    expect(onValueChange).not.toHaveBeenCalled();
-    expect(removeBtn.textContent?.trim()).toBe('Confirm');
-    await fireEvent.keyDown(removeBtn, { key: 'Escape' });
-    expect(removeBtn.textContent?.trim()).toBe('Remove');
-    await fireEvent.click(removeBtn);
-    await fireEvent.click(removeBtn);
-    expect(onValueChange).toHaveBeenCalledTimes(1);
-    expect(onValueChange.mock.calls[0]![1].type).toBe('remove-rule');
-  });
+    test('one rule alone has no grip', () => {
+      const { container } = renderBuilder([makeRule()]);
+      expect(container.querySelector('.cinder-sortable-handle')).toBeNull();
+    });
 
-  test('an empty rule is removed with one press', async () => {
-    const { container, onValueChange } = renderBuilder([makeRule({ conditions: [], actions: [] })]);
-    await fireEvent.click(container.querySelector<HTMLElement>('[data-irb-rule-remove]')!);
-    expect(onValueChange).toHaveBeenCalledTimes(1);
-  });
+    test('removing a rule that holds something asks first', async () => {
+      const { container, onValueChange } = renderBuilder([makeRule(), second()]);
+      await fireEvent.click(container.querySelector('[aria-label="Remove PR Review Rule"]')!);
+      expect(onValueChange).not.toHaveBeenCalled();
+      const dialog = document.querySelector<HTMLElement>('[role="alertdialog"], dialog')!;
+      expect(dialog.textContent).toContain('Remove PR Review Rule?');
 
-  test('stacked conditions are parted by a hairline, not by a gap alone', () => {
-    expect(stylesheet).toMatch(
-      /__condition\s*\+\s*\.cinder-invocation-rule-builder__condition \{\s*padding-block-start: var\(--cinder-space-3\);\s*border-block-start: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
-    );
-  });
+      await fireEvent.click(editorButton(dialog, 'Remove rule'));
 
-  test('the fixed "is" operator is drawn as a field of the same height, not loose text', () => {
-    expect(stylesheet).toMatch(
-      /__condition-fixed-operator \{[^}]*min-block-size: var\(--cinder-control-height-sm, 1\.75rem\);[^}]*background: var\(--cinder-surface-inset\);/,
-    );
-    // The dashed edge of a disabled field, so it is not a stray label; the disabled move buttons take the
-    // disabled colour tokens and are never faded with an opacity (COR-2303).
-    expect(stylesheet).toMatch(
-      /__condition-fixed-operator \{[^}]*border: var\(--cinder-border-width\) dashed var\(--cinder-control-border-disabled\);/,
-    );
-    const disabledButton = /__icon-btn:disabled \{([^}]*)\}/.exec(stylesheet)?.[1] ?? '';
-    expect(disabledButton).toContain('color: var(--cinder-text-disabled);');
-    expect(disabledButton).not.toContain('opacity');
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      const [nextRules, change] = onValueChange.mock.calls[0]!;
+      expect(nextRules).toHaveLength(1);
+      expect(change).toEqual({ type: 'remove-rule', ruleId: 'r1' });
+    });
+
+    test('an empty rule is removed at once', async () => {
+      const { container, onValueChange } = renderBuilder([
+        makeRule({ conditions: [], actions: [] }),
+      ]);
+      await fireEvent.click(container.querySelector('[data-irb-rule-remove]')!);
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+    });
   });
 });

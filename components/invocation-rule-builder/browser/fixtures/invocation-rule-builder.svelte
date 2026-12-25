@@ -35,7 +35,7 @@
       label: 'Security review for sensitive paths',
       conditions: [
         { id: 'c1', field: 'path', operator: 'matches', value: 'src/auth/**' },
-        { id: 'c2', field: 'path', operator: 'matches', value: 'src/crypto/**' },
+        { id: 'c2', field: 'label', operator: 'is', value: 'security' },
       ],
       actions: [{ id: 'a1', target: 'security-reviewer' }],
     },
@@ -58,5 +58,5 @@
   {fieldOptions}
   {operatorOptions}
   {actionOptions}
-  label="PR routing rules"
+  label="Pull request rules"
 />

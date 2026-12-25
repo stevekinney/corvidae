@@ -2712,10 +2712,16 @@
     "components/invocation-rule-builder": {
       "name": "@lostgradient/invocation-rule-builder",
       "dependencies": {
-        "@lostgradient/checkbox": "workspace:*",
+        "@lostgradient/button": "workspace:*",
         "@lostgradient/combobox": "workspace:*",
+        "@lostgradient/confirm-dialog": "workspace:*",
+        "@lostgradient/dropdown": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/input": "workspace:*",
+        "@lostgradient/popover": "workspace:*",
+        "@lostgradient/segmented-control": "workspace:*",
         "@lostgradient/select": "workspace:*",
+        "@lostgradient/sortable-list": "workspace:*",
         "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },

@@ -1,6 +1,6 @@
 # InvocationRuleBuilder
 
-A presentation component for building and reviewing conditional automation rules. Each rule is composed of one or more conditions (field / operator / value) and one or more actions (a target agent or service). Cinder renders the UI and reports every edit through a callback — it owns no rule execution, persistence, or validation semantics.
+A presentation component for building and reviewing conditional automation rules. Each rule reads as a sentence, such as "When Path matches `src/auth/**` and Label is security, Run Security Reviewer". Pressing a condition or an action opens a small editor beside it, or a sheet on a phone. Each rule is composed of one or more conditions (field / operator / value) and one or more actions (a target agent or service). Cinder renders the UI and reports every edit through a callback — it owns no rule execution, persistence, or validation semantics.
 
 ## Ownership boundary
 
@@ -48,7 +48,7 @@ Cinder does not execute, validate, or persist rules. The consumer provides the c
   {fieldOptions}
   {operatorOptions}
   {actionOptions}
-  label="PR routing rules"
+  label="Pull request rules"
 />
 ```
 
@@ -77,6 +77,16 @@ type InvocationRuleAction = {
 
 A rule fires when ALL of its conditions match (implicit AND). Boolean grouping, OR logic, and nested condition trees are out of scope for this component.
 
+## Editing
+
+- **Conditions and actions**: pressing one opens its editor. Every change is reported as it is made, so Done only closes the editor. Remove takes the condition or action out.
+- **Adding**: the plus after the last condition or action adds one and opens its editor. Closing that editor with Escape or a press outside, before changing anything, takes the new one out again.
+- **The rule's name**: the pencil turns the name into a field. Enter or leaving the field keeps the new name, and Escape keeps the old one. A new rule opens its name straight away.
+- **Order**: drag a rule by its grip, or press the grip to choose Move up or Move down. One rule alone has no grip.
+- **Removing a rule**: a rule that holds a condition or an action asks first. An empty rule goes at once.
+
+In a card narrower than 32rem, conditions stack one to a line and renaming, moving and removing share one menu. A value or an unlisted field that looks like a path, a glob or an identifier is set in monospace.
+
 ## Modes
 
 Pass `readonly={true}` to render a read-only summary instead of editable controls. Schema-driven usage is read-only because callbacks are not representable in JSON Schema. Runtime consumers can render editable controls by passing `onValueChange` and leaving `readonly` false.
@@ -86,9 +96,9 @@ Pass `readonly={true}` to render a read-only summary instead of editable control
 Pass `mode="conditions"` to render conditions without actions — for example, a saved-search or alert-filter builder that has nothing to invoke. In this mode:
 
 - Action controls are hidden entirely. Rules never render or emit action descriptors (`add-action`, `remove-action`, `update-action`), and any actions on incoming rules are stripped from emitted rules. In the TypeScript props, `operatorOptions`, `actionOptions`, and `addActionLabel` are typed `never` in conditions-only mode, so passing them is a compile-time error. (The schema-driven surface and the runtime are more lenient — they treat those props as optional and simply ignore them in conditions-only mode, which is why the generated props table below lists them as optional.)
-- The operator set is fixed to `eq` (equals), `gt` (greater than), `lt` (less than), `gte` (greater than or equal), and `lte` (less than or equal). Cinder supplies these five with default labels.
+- The operator set is fixed to `eq`, `gt`, `lt`, `gte` and `lte`, which read "is", "is more than", "is less than", "is at least" and "is at most".
 - The field control is a free-text combobox. `fieldOptions` remain typeahead suggestions and provide type metadata, but a user can press Enter or leave the field after typing a key that is not in the list.
-- The value control for each condition is inferred from the matching `fieldOptions` entry's optional `type`: a numeric text input for `'number'`, a checkbox for `'boolean'`, a `<select>` populated from that option's `options` for `'enum'`, and a plain text input for `'string'` or an omitted `type`.
+- The value control for each condition is inferred from the matching `fieldOptions` entry's optional `type`: a numeric text input for `'number'`, Yes and No for `'boolean'` (with no test to choose), a `<select>` populated from that option's `options` for `'enum'`, and a plain text input for `'string'` or an omitted `type`.
 
 ```svelte
 <script lang="ts">
@@ -157,7 +167,9 @@ A rule created in this mode still has an `actions` array on its data shape (so `
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-button-border`
+- `--cinder-button-foreground`
+
 <!-- generated:variables:end -->
 
 ## Subcomponents
@@ -170,10 +182,10 @@ None.
 
 ## Accessibility
 
-Each condition's field selector, operator selector, value input, and remove button carry accessible labels that identify which condition and rule they belong to (e.g. "Field for condition 2 of Rule 1"). Each action's target selector and remove button are similarly labeled. Rule reorder buttons are labeled "Move Rule 1 up" and "Move Rule 1 down". Add buttons describe their destination rule. A live region announces add, remove, and move events to screen reader users.
+Each condition and action is a button named by its own words, such as "Path matches src/auth/**", and opens a dialog labeled "Condition" or "Action". The add buttons name their rule ("Add condition to Dependency changes"), as do Rename, Remove and the grip ("Move Dependency changes"). A live region announces what was added, removed or moved.
 
-In readonly mode all controls are replaced by visible text, so no interaction is possible and keyboard navigation follows the natural document order.
+The `label` is the heading of the region, and each rule's name is a heading below it. Conditions and actions are lists named after their rule.
 
-Focus management on remove: when a condition or action row is removed, focus moves to the preceding row's remove button, or to the "Add condition" / "Add action" button if the removed row was the last one.
+When a condition or an action is removed, focus moves to the one before it, then to the next, then to the add button. Closing an editor returns focus to the button that opened it.
 
-The component uses semantic HTML: the root is a `section` with an `aria-label`, condition and action lists use `role="list"` with `aria-labelledby` pointing to the "Conditions" / "Actions" section heading, and each row uses `role="listitem"`. In conditions-only modes, each field combobox keeps the per-condition accessible name (for example, "Field for condition 2 of Rule 1").
+In readonly mode the same sentence is plain text with nothing to press.
