@@ -1692,8 +1692,9 @@ test.describe('model connections', () => {
   }
 
   /**
-   * What scrolls or reaches sideways: the document, the shell's outlet (which is what scrolls), and
-   * anything on a provider's row that reaches past the row.
+   * What does not fit: the document or the shell's outlet (which is what scrolls) scrolling
+   * sideways, anything on a provider's row reaching past the row, and a word of a row's button
+   * broken across lines.
    */
   function sidewaysOverflow(page: Page): Promise<string[]> {
     return page.evaluate(() => {
@@ -1708,6 +1709,17 @@ test.describe('model connections', () => {
             found.push(`${inner.tagName} reaches past its row`);
           }
         }
+        for (const button of row.querySelectorAll('button')) {
+          const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+            for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(text, word.index);
+              range.setEnd(text, word.index + word[0].length);
+              if (range.getClientRects().length > 1) found.push(`${word[0]} breaks in its button`);
+            }
+          }
+        }
       }
       return found;
     });
@@ -1716,7 +1728,7 @@ test.describe('model connections', () => {
   test('shows an API key alone as connected', async ({ page }) => {
     await connect(page, { plan: SIGNED_OUT, key: true });
     const row = await openConnections(page);
-    await expect(row).toContainText(MODELS_COPY.providers.connected);
+    await expect(row).toContainText('Connected, GPT models');
     await expect(row.getByRole('button')).toHaveText(['Manage', 'Continue with ChatGPT']);
     await pictured(page, 'connections-key-only');
   });

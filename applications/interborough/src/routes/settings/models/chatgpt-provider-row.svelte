@@ -280,7 +280,7 @@
   data-provider="openai"
   data-chatgpt-pending={pending || undefined}
   {actions}
-  actionsTogether
+  actionsTogether={actions.length < 3}
 >
   {#snippet title()}OpenAI{/snippet}
   {#snippet subtitle()}
@@ -328,7 +328,7 @@
         {#if hasKey}The saved API key is used for OpenAI API models.{/if}
       </span>
     {:else}
-      {#if hasKey}<StatusDot status="success" label="Connected" labelVisible />,
+      {#if hasKey}<StatusDot status="success" label="Connected" labelVisible />,{' '}
       {/if}GPT models, on a ChatGPT plan or an API key
       {#if current?.available === false}
         <span class="account"
