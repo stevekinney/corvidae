@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
 import { readDataResponse } from "../../src/data/transport.ts";
+import { prerender } from "../../src/prerender/index.ts";
 import { createApplication } from "../../src/server/index.ts";
 
 type Run = { path: string; routeId: string | null; params: number };
@@ -59,6 +60,13 @@ const projects = {
       "<script>let { status } = $props();</script><p>Error page {status}</p>",
     "routes/+page.svelte": "<h1>Home</h1>",
   },
+  withRootEndpoint: {
+    "routes/+layout.svelte": layout,
+    "routes/+layout.server.ts": serverLoad,
+    "routes/+error.svelte": errorPage,
+    "routes/+server.ts":
+      "export const ssr = false; export const csr = false; export const GET = () => new Response();",
+  },
   loadWithoutLayoutComponent: {
     "routes/+layout.server.ts": serverLoad,
     "routes/+layout.ts":
@@ -73,6 +81,10 @@ type Application = Awaited<ReturnType<typeof createApplication>>;
 const origin = "https://example.test";
 let directory: string;
 const applications = new Map<string, Application>();
+const generations = new Map<
+  string,
+  Awaited<ReturnType<typeof buildProduction>>
+>();
 const failures: unknown[] = [];
 
 beforeAll(async () => {
@@ -91,6 +103,7 @@ beforeAll(async () => {
       outputDirectory: join(project, "output"),
       ...(basePath ? { basePath } : {}),
     });
+    generations.set(key, generation);
     applications.set(
       key,
       await createApplication({
@@ -249,6 +262,7 @@ describe("an address no route matches", () => {
         headers: { origin },
         body: "a=1",
       }),
+      await request("/no-such-page", { method: "OPTIONS", accept: "*/*" }),
     ]) {
       expect(response.status).toBe(404);
       expect(await markup(response)).not.toContain("Site header");
@@ -283,6 +297,29 @@ describe("an address no route matches", () => {
     expect(html).toContain("Error page 404 Not Found for Ada");
     expect(html).not.toContain("<script");
     expect(runs()).toBe(1);
+  });
+
+  test("takes no options from an endpoint beside the root layout", async () => {
+    const response = await request("/no-such-page", {
+      application: "withRootEndpoint",
+    });
+    expect(response.status).toBe(404);
+    const html = await response.text();
+    expect(html).toContain("Error page 404 Not Found for Ada");
+    expect(html).toContain("<script");
+  });
+
+  test("is never published by prerendering", async () => {
+    const output = join(directory, "static");
+    await expect(
+      prerender({
+        generation: generations.get("complete")!,
+        outputDirectory: output,
+        entries: ["/no-such-page"],
+      }),
+    ).rejects.toThrow("does not match a route");
+    expect(await Bun.file(join(output, "current.json")).exists()).toBe(false);
+    expect(runs()).toBe(0);
   });
 
   test("works under a base path, and only there", async () => {

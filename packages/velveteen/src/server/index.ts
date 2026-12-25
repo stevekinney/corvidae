@@ -147,7 +147,7 @@ const htmlRequest = (request: Request) =>
  * run for. A missing script or file, or a stray write, gets the bare error page and runs nothing.
  */
 const pageRequest = (request: Request, url: URL, base: string) => {
-  if (!isRead(request)) return false;
+  if (request.method === "OPTIONS" || !isRead(request)) return false;
   if (dataRequest(request)) return true;
   if (url.pathname.startsWith(`${base}/_assets/`) || !htmlRequest(request))
     return false;
