@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3247",
+  "branch": "steve/cor-3247-worker-enrollment",
+  "checkedAt": "3f259131f4182b3dad93f3277515699afd7575ab",
+  "briefVersion": "7f8f6e534ec3",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC1 describe"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC2 describe"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, both AC3 describes"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC4 describe"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC5 describe"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC6 describe"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC7 describe"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, one test per table row titled with its first cell"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC9 describe"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC10 describe"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, AC11 describe, on a one-person home"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "AC12 describe, host-route-policy and scope-gate tests, workspace-conformance.slow on a Sprite"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.integration.test.ts on a Sprite"
+    }
+  ]
+}
