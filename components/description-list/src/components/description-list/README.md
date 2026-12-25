@@ -27,7 +27,7 @@ The `two-column` variant sets a muted term on the left and the value on the righ
 
 ### Without lines
 
-`divided={false}` draws no line between or around the rows in any variant, in forced colors too: none between `default` rows, none under `fields` rows, none above and below `facts`, and no edge on a narrow `framed` group, which keeps the tint a wide one has so it still reads as a group. The rows stay apart by the space they already have.
+`divided={false}` draws no line between or around the rows in any variant: none between `default` rows, none under `fields` rows, none above and below `facts`, and no edge on a narrow `framed` group, which keeps the tint a wide one has so it still reads as a group. The rows stay apart by the space they already have. Forced colors draws no row line either, but it drops the tint, so there a `framed` group, narrow or wide, keeps a border around it.
 
 In the `default` variant that also gives a term list of bold terms in the default text color above muted definitions, such as the definitions on an About page:
 
@@ -143,7 +143,7 @@ A definition can be a value the list formats, so every list shows timestamps, ID
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-description-list` root element. |
 | `density` | `"comfortable"` \| `"compact"` | no | `"comfortable"` | How close the rows sit. `compact` draws the `two-column` rows a line apart, for a few short facts read together inside a card or a sentence's flow. Has no effect on any other variant. |
-| `divided` | `boolean` | no | `true` | Draws the lines a variant has between or around its rows: between the rows of `default`, under each row of `fields`, above and below `facts`, and the edge of a `framed` group narrower than 700px. Set `false` for a list with none, whose rows are set apart by space. The other variants draw no line either way. |
+| `divided` | `boolean` | no | `true` | Draws the lines a variant has between or around its rows: between the rows of `default`, under each row of `fields`, above and below `facts`, and the edge of a `framed` group narrower than 700px. Set `false` for a list with none, whose rows are set apart by space; a `framed` group then keeps its tint at every width, and under forced colors, which drops the tint, a border around the group. The other variants draw no line either way. |
 | `framed` | `boolean` | no | `false` | Keeps the tinted, rounded frame around the `fields` variant. The variant is flat by default, so a record inside a pane or a card never draws a box inside a box; set this where the list stands alone on the page canvas. While the list is narrower than 700px of its own width the frame takes the raised fill of a grouped list, as an Inspector's group does below 700px of its own. Has no effect on any other variant. |
 | `sideBySide` | `boolean` | no | `false` | Keeps each term and its value on one line however narrow the list is, for a short list of facts (a cause and a count of tries) whose terms are one or two words. On a phone the term column is as wide as the longest term and the value takes the rest. Only the `two-column` variant stacks at narrow widths, so only it is affected; `stack` wins when both are set. |
 | `stack` | `boolean` | no | `false` | Puts every term above its value at any width. The `two-column` variant already stacks once its own container is narrower than 28rem; `stack` stacks it regardless, for a list whose page has already chosen its phone layout. Has no effect on `narrow`, whose terms stay visually hidden. |

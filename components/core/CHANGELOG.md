@@ -18,7 +18,7 @@
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
 - `SelectableRow` accepts `selectedIndicator`. `tint` draws a selected row with its tint and no accent bar, with a `Highlight` border under forced colors. The default, `bar`, looks as before.
-- `Footer` and `DescriptionList` accept `divided`, `true` by default. With `divided={false}` a `Footer` draws no line across its top or above its legal row, and a `DescriptionList` draws none between or around its rows in any variant, a narrow `framed` group's edge included. Forced colors draws none either. The default `DescriptionList` then reads as bold terms above muted definitions.
+- `Footer` and `DescriptionList` accept `divided`, `true` by default. With `divided={false}` a `Footer` draws no line across its top or above its legal row, and a `DescriptionList` draws none between or around its rows in any variant, a narrow `framed` group's edge included. Forced colors draws no line either, but keeps a border around a `framed` group, whose tint it drops. The default `DescriptionList` then reads as bold terms above muted definitions.
 
 ## 0.41.0
 

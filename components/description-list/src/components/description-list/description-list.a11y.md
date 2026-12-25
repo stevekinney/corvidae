@@ -10,7 +10,7 @@ This component renders actions **inside `<dd>`** (wrapped in a `<div class="cind
 
 ## Lines
 
-The lines between and around rows are decoration and carry no meaning for assistive technology. `divided={false}` removes them in every mode, forced colors included. The terms and definitions are read as before.
+The lines between and around rows are decoration and carry no meaning for assistive technology. `divided={false}` removes the row lines in every mode, forced colors included. Forced colors drops a `framed` group's tint, so there the group keeps a `CanvasText` border at every width, which is what shows where it starts and ends. The terms and definitions are read as before.
 
 ## Two-Column Variant
 

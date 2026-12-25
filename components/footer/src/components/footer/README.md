@@ -22,7 +22,7 @@ A marketing footer adds four optional props. `logo` is a snippet drawn above the
 
 ## Lines
 
-A footer draws a line across its top and, when it has a main region, another above the legal row. `divided={false}` draws neither, in forced colors too. The footer's padding and the gap above the legal row keep its parts apart.
+A footer draws a line across its top and, when it has a main region, another above the legal row. `divided={false}` draws neither, in forced colors too. The footer's padding and the gap above the legal row keep its parts apart. Without the top line, the footer's surface sets it apart only from a page of another color. On a page of the same color, as in the default light theme, only space does, and the page supplies that space.
 
 ```svelte
 <Footer brand="Acme" {groups} copyright="© 2026 Acme" divided={false} />
@@ -38,7 +38,7 @@ A footer draws a line across its top and, when it has a main region, another abo
 | `class` | `string` | no | — | Additional classes merged on the root element. |
 | `copyright` | `string` | no | — | Copyright text in the legal row. |
 | `description` | `string` | no | — | Optional supporting copy rendered under brand. |
-| `divided` | `boolean` | no | `true` | Draws a line across the footer's top and above its legal row. Set `false` for a footer with neither, set apart by its surface and space alone. |
+| `divided` | `boolean` | no | `true` | Draws a line across the footer's top and above its legal row. Set `false` for a footer with neither. Its surface then sets it apart only from a page of another color; on a page of the same color, as in the default light theme, only space does, and the page supplies that space. |
 | `label` | `string` | no | — | Accessible label for the footer landmark. |
 | `layout` | `"columns"` \| `"centered"` | no | `"columns"` | How the footer lays out its content: `columns` or `centered`. The `centered` layout draws one row of links: every link of every group, in order, followed by the legal links. Group titles are not drawn. |
 | `aside` | `(opaque)` | no | — | Extra content such as a `NewsletterSignup` or a short call to action. In the `columns` layout it ends the main region: a column of its own once the footer is wide enough, and below the link groups on a narrow footer. In the `centered` layout it sits under the row of links. Not expressible in JSON Schema; see the component types for the signature. |

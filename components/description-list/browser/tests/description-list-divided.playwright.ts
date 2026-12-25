@@ -16,9 +16,9 @@ const VARIANTS = [
 ] as const;
 const RULED: readonly string[] = ['default', 'fields', 'framed', 'facts'];
 
-/** Every border width drawn on the list, its rows and the `framed` group's fill. */
-function lines(host: Locator) {
-  return host.locator('.cinder-description-list').evaluate((list) => {
+/** Every border width drawn on the list and its rows, and on the `framed` group's fill if asked. */
+function lines(host: Locator, { fill }: { fill: boolean }) {
+  return host.locator('.cinder-description-list').evaluate((list, includeFill) => {
     const widths = new Set<string>();
     const read = (element: Element, pseudo?: string) => {
       const style = getComputedStyle(element, pseudo);
@@ -27,9 +27,22 @@ function lines(host: Locator) {
       }
     };
     read(list);
-    read(list, '::before');
+    if (includeFill) read(list, '::before');
     for (const row of list.children) read(row);
     return [...widths].toSorted();
+  }, fill);
+}
+
+/** The `framed` group's own width, and the border drawn around its fill. */
+function frame(host: Locator) {
+  return host.locator('.cinder-description-list').evaluate((list) => {
+    const style = getComputedStyle(list, '::before');
+    return {
+      width: list.getBoundingClientRect().width,
+      border: (['Top', 'Right', 'Bottom', 'Left'] as const).map(
+        (side) => style[`border${side}Width`],
+      ),
+    };
   });
 }
 
@@ -62,11 +75,24 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, forcedColors });
       await open(page, colorScheme);
       for (const variant of VARIANTS) {
-        expect(await lines(page.getByTestId(`${variant}-undivided`)), variant).toEqual(['0px']);
-        expect(await lines(page.getByTestId(`${variant}-divided`)), variant).toEqual(
+        // The `framed` group's border is read below: forced colors keeps one there.
+        const undivided = page.getByTestId(`${variant}-undivided`);
+        expect(await lines(undivided, { fill: variant !== 'framed' }), variant).toEqual(['0px']);
+        const divided = page.getByTestId(`${variant}-divided`);
+        expect(await lines(divided, { fill: true }), variant).toEqual(
           RULED.includes(variant) ? ['0px', '1px'] : ['0px'],
         );
       }
+      const wide = page.getByTestId('framed-wide-undivided');
+      expect(await lines(wide, { fill: false })).toEqual(['0px']);
+      // Without forced colors the tint marks the group; with them, which drop it, a border does.
+      const width = forcedColors === 'active' ? '1px' : '0px';
+      const narrowFrame = await frame(page.getByTestId('framed-undivided'));
+      const wideFrame = await frame(wide);
+      expect(narrowFrame.width).toBeLessThan(684);
+      expect(wideFrame.width).toBeGreaterThan(700);
+      expect(narrowFrame.border).toEqual([width, width, width, width]);
+      expect(wideFrame.border).toEqual([width, width, width, width]);
       const { between, within } = await spacing(page.getByTestId('default-undivided'));
       expect(between).toBeGreaterThanOrEqual(16);
       expect(between).toBeGreaterThan(within);

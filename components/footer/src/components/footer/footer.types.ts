@@ -67,7 +67,8 @@ export type FooterProps = Omit<HTMLAttributes<HTMLElement>, 'children' | 'class'
   layout?: FooterLayout;
   /**
    * Draws a line across the footer's top and above its legal row. Set `false` for a footer with
-   * neither, set apart by its surface and space alone.
+   * neither. Its surface then sets it apart only from a page of another color; on a page of the
+   * same color, as in the default light theme, only space does, and the page supplies that space.
    *
    * @default true
    */

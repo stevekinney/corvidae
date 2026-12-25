@@ -210,8 +210,9 @@ export type DescriptionListProps = Omit<HTMLAttributes<HTMLDListElement>, 'class
   /**
    * Draws the lines a variant has between or around its rows: between the rows of `default`, under
    * each row of `fields`, above and below `facts`, and the edge of a `framed` group narrower than
-   * 700px. Set `false` for a list with none, whose rows are set apart by space. The other variants
-   * draw no line either way.
+   * 700px. Set `false` for a list with none, whose rows are set apart by space; a `framed` group
+   * then keeps its tint at every width, and under forced colors, which drops the tint, a border
+   * around the group. The other variants draw no line either way.
    *
    * @default true
    */

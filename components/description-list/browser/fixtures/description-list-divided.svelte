@@ -40,11 +40,22 @@
   {/each}
 </div>
 
+<!-- A `framed` group wider than 700px, which takes the tint and no edge of its own. -->
+<div class="description-list-divided-wide" data-testid="framed-wide-undivided">
+  <DescriptionList {items} variant="fields" framed divided={false} />
+</div>
+
 <style>
   .description-list-divided-fixture {
     display: grid;
     gap: var(--cinder-space-8);
     max-inline-size: calc(var(--cinder-space-24) * 6);
+    padding-inline: var(--cinder-space-4);
+  }
+
+  .description-list-divided-wide {
+    inline-size: calc(var(--cinder-space-24) * 8);
+    margin-block-start: var(--cinder-space-8);
     padding-inline: var(--cinder-space-4);
   }
 </style>
