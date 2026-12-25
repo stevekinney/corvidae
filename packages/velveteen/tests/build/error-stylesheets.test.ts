@@ -85,9 +85,7 @@ const names = [
 const rules = async (urls: string[], from = application) => {
   const sheets = await Promise.all(
     urls.map(async (url) =>
-      (
-        await from.fetch(new Request(`https://example.test${url}`))
-      ).text(),
+      (await from.fetch(new Request(`https://example.test${url}`))).text(),
     ),
   );
   return sheets.flatMap((sheet) =>
@@ -160,7 +158,7 @@ const failures = [
     path: "/nowhere",
     status: 404,
     component: "root-error",
-    expected: ["shared-rule", "root-error"],
+    expected: ["shared-rule", "root-layout", "root-error"],
   },
 ];
 
