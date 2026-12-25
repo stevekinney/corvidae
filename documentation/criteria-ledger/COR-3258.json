@@ -1,0 +1,84 @@
+{
+  "issue": "COR-3258",
+  "branch": "steve/cor-3258-weft-worker-adapter",
+  "checkedAt": "4b0d2ecd395a060acf411ec1698275025aac0665",
+  "briefVersion": "bec41adad9d5",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "weft-worker.test.ts AC1, both transports"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "AC2 tests"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "AC3 test"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "AC4 table test; the over-8-KiB case rewrites the wire on WebSocket, because Weft records no header over 4096 bytes"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "AC5, both transports"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "AC6, three refusals on both transports"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "AC7, both transports"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "AC8, both transports"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "AC9, both transports"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "AC10 tests"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "AC11, both transports"
+    },
+    {
+      "id": "AC12",
+      "status": "needs-decision",
+      "evidence": "Every other row is tested on both transports; the refused-registration row's rejection record exists only for a refused register message, not for an auth refusal"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "AC13 matrix, both transports"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "AC14 canary test"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "weft-import-boundary.test.ts"
+    }
+  ]
+}
