@@ -931,6 +931,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       trailing: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-3557: a `grouped` surface with no line between its rows.
       divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      // COR-3613: a `grouped` surface with no edge, as GroupedList's.
+      edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       // COR-3558: a `grouped` row drawn as a time-led GroupedListItem.
       timed: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       chevronColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },

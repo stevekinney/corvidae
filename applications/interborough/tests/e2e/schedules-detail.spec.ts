@@ -1,14 +1,14 @@
 /**
- * (The file-defined schedule and the run in progress of `ScheduleDetail`, rows 73c, 73d, 73e, 73i
- * and 73j, are asserted after the Release notes digest's failed run.)
+ * (The file-defined schedule and the run in progress of `ScheduleDetail` are asserted after the
+ * Release notes digest's failed run.)
  * (The runs timeline of `ScheduleDetail`, rows 72k, 72v, 72w, 72x to 72z, 73a, 73b, 73f, 73g, 73h,
  * 73k, 73l, 73m and 73p, is asserted at the end of this file.)
  *
  * One schedule's page on the sample world's four schedules (`fixtures/sample-world-seed.ts`, the
  * showcase host; COR-2018, the heading, its actions and the details card of `ScheduleDetail`, rows
  * 72a to 72g, 72l to 72q, 72s to 72u and 73r to 73t): the Active switch named with its visible label
- * first beside the one status word, the sentence under the heading, Edit and Run now and a menu that
- * holds Delete schedule, a schedule whose workflow is paused, Run now held off for a workflow that
+ * first beside the one status word, the sentence under the heading and nothing else before the runs
+ * that they already say, Edit and Run now and a menu that holds Delete schedule, a schedule whose workflow is paused, Run now held off for a workflow that
  * cannot load, and the details card beside the runs at a desktop width and below them under 1024
  * pixels. Nothing here leaves the world every other specification reads changed: Delete is only
  * asked, the run that Run now starts is answered by the specification (the Bureau's
@@ -18,12 +18,13 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -88,8 +89,17 @@ async function openSchedule(page: Page, name: string): Promise<void> {
   await expect(page.locator('main').getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
+/** The header stands alone: nothing is drawn between it and the runs with the details beside them. */
+async function expectNothingBetweenHeaderAndRuns(page: Page): Promise<void> {
+  const between = await page.locator('main .cinder-page-header').evaluate((header) => {
+    const follows = header.nextElementSibling;
+    return follows?.classList.contains('ib-schedule__layout') ? null : follows?.outerHTML;
+  });
+  expect(between).toBeNull();
+}
+
 for (const width of WIDTHS) {
-  test(`Daily summary has its heading, sentence, summary line and details card, at ${width} pixels`, async ({
+  test(`Daily summary has its heading, sentence and details card, at ${width} pixels`, async ({
     page,
     checkA11y,
   }) => {
@@ -102,11 +112,12 @@ for (const width of WIDTHS) {
     await expect(page.getByRole('navigation', { name: /breadcrumb/i })).toContainText(
       'Daily summary',
     );
-    // The heading row: the switch (named visible label first), a divider, one status word.
+    // The heading row: the switch (named visible label first) and one status word. How many runs were
+    // missed is the Runs list's to say.
     const toggle = main.getByRole('switch', { name: 'Active, Daily summary schedule' });
     await expect(toggle).toBeVisible();
     await expect(toggle).toBeChecked();
-    await expect(main.locator('.cinder-page-header')).toContainText(/Missed runs\s*4/);
+    await expect(main.locator('.cinder-page-header [data-status-word]')).toHaveText('Missed runs');
     // The actions: secondary Edit and Run now, and the menu.
     for (const name of ['Edit', 'Run now']) {
       await expect(main.getByRole('button', { name })).toContainClass('button-variant-secondary');
@@ -127,16 +138,14 @@ for (const width of WIDTHS) {
     } else {
       expect(editBox.y).toBeLessThan(titleBox.y + titleBox.height);
     }
-    // The sentence, and the line that says when it runs next and when it last ran.
-    const sentence = main.getByTestId('schedule-status-line');
+    // The sentence, in the header, and then the runs, which alone say when it runs next and last ran.
+    const sentence = main.locator('.cinder-page-header').getByTestId('schedule-status-line');
     await expect(sentence).toContainText(
       'Runs Chat with an agent with Assistant every day at 3:00\u00a0AM (9:00\u00a0AM UTC).',
     );
     await expect(sentence.getByRole('link', { name: 'Chat with an agent' })).toBeVisible();
     await expect(sentence.getByRole('link', { name: 'Assistant' })).toBeVisible();
-    const summary = main.getByTestId('schedule-summary');
-    await expect(summary).toContainText('Next Tue Nov 3, 3:00\u00a0AM');
-    await expect(summary).toContainText('Last ran Oct 29 and finished');
+    await expectNothingBetweenHeaderAndRuns(page);
     await expect(main.getByRole('heading', { level: 2, name: 'Runs' })).toBeVisible();
     await expect(main.getByTestId('schedule-zone')).toHaveText(
       'Upcoming above, past below, times in Central time',
@@ -213,7 +222,7 @@ test.describe('the workflow-version explanation on a coarse phone', () => {
       const main = page.locator('main');
       const card = page.getByTestId('schedule-details');
       const info = card.getByRole('button', { name: 'About the workflow version' });
-      const run = main.getByTestId('schedule-summary').getByRole('link', { name: 'Open run' });
+      const run = main.locator(`a[href="/runs/${GOING_RUN}"]`).first();
       await run.scrollIntoViewIfNeeded();
       expect(
         await run.evaluate((element) => {
@@ -341,8 +350,6 @@ test('Inbox triage is paused and its workflow is paused too,with the link that r
   await expect(page.locator(`[id="${described}"]`)).toContainText(
     'Resuming this schedule would schedule runs that won’t start',
   );
-  // Paused is said by the status and the sentence above; the summary only says when it last ran.
-  await expect(main.getByTestId('schedule-summary')).toHaveText('Last ran Oct 24 and finished');
   // Edit opens the workflow's editor, so it is a link; the rest are buttons.
   await expect(
     main.locator('.cinder-page-header').getByRole('link', { name: 'Edit' }),
@@ -377,7 +384,6 @@ test('Weekly refund audit holds Run now off with its reason as its description, 
   );
   // A schedule that will not start is held: the header says what it needs, not that it is on.
   await expect(main.locator('.cinder-page-header')).toContainText('Needs attention');
-  await expect(main.getByTestId('schedule-summary')).toContainText('Due ');
 
   await captureForDesignReview(page, {
     route: '/schedules/:schedule',
@@ -558,7 +564,9 @@ test('Run now on Release notes digest says so in a toast that opens the run, and
   await checkA11y('schedule detail, run now toast');
   await expect(toast).toBeHidden();
 
-  await runNow.click();
+  // The run it started is going now, so the same button says a press starts another.
+  await expect(runNow).toHaveCount(0);
+  await main.getByRole('button', { name: 'Start a second run' }).click();
   await expect(page.getByText('Started Release notes digest.')).toBeVisible();
   await page.getByRole('button', { name: 'Open run' }).click();
   await expect(page).toHaveURL(/\/runs\/run-release-notes-now$/);
@@ -754,7 +762,9 @@ for (const width of WIDTHS) {
       await expect(
         page.getByRole('switch', { name: 'Active, Daily summary schedule' }),
       ).toBeChecked();
-      await expect(page.locator('main')).toContainText(/Missed runs\s*4/);
+      await expect(page.locator('.cinder-page-header [data-status-word]')).toHaveText(
+        'Missed runs',
+      );
       await expect(list.locator('li[data-cinder-kind="now"]')).toContainText(
         'Mon Nov 2, 10:46\u00a0AM',
       );
@@ -902,7 +912,7 @@ test('Release notes digest: a failed run says where it stopped and why, in one l
 });
 
 for (const width of WIDTHS) {
-  test(`Release notes digest, defined in its file: Active, the chip, and Open file and Run now only, at ${width} pixels`, async ({
+  test(`Release notes digest, set in its file: Active, one sentence, and Open file and Run now only, at ${width} pixels`, async ({
     page,
     checkA11y,
   }) => {
@@ -914,31 +924,16 @@ for (const width of WIDTHS) {
     const toggle = main.getByRole('switch', { name: 'Active, Release notes digest schedule' });
     await expect(toggle).toBeChecked();
     await expect(toggle).toHaveAttribute('aria-readonly', 'true');
-    await expect(toggle).toHaveAccessibleDescription('Defined in workflows/release-notes.json');
+    await expect(toggle).toHaveAccessibleDescription('Set in the workflow’s file.');
     // The switch says Active, so the heading row draws no second status word.
     await expect(main.locator('.cinder-page-header [data-status-word]')).toHaveCount(0);
     // The file's trigger says America/Chicago, the viewer's own zone, so no second time follows.
     await expect(main.getByTestId('schedule-status-line')).toHaveText(
-      'Runs Release notes every Friday at 11:00\u00a0AM.',
+      'Runs Release notes every Friday at 11:00\u00a0AM, set in the workflow’s file.',
     );
-    // The chip: the path relative to the home, the full path on hover, no callout.
-    const chip = main.getByTestId('schedule-file');
-    await expect(chip).toHaveText('Defined in workflows/release-notes.json');
-    await expect(chip.locator('svg')).toBeVisible();
-    await expect(chip.getByTestId('schedule-file-path')).toHaveAttribute(
-      'title',
-      /\/workflows\/release-notes\.json$/,
-    );
-    await expect(chip.getByTestId('schedule-file-path')).toHaveCSS(
-      'font-family',
-      /mono|Menlo|Courier/i,
-    );
-    const identifierSize = await chip.getByTestId('schedule-file-path').evaluate((element) => ({
-      identifier: parseFloat(getComputedStyle(element).fontSize),
-      surrounding: parseFloat(getComputedStyle(element.parentElement!).fontSize),
-    }));
-    expect(identifierSize.identifier).toBe(identifierSize.surrounding);
-    await expect(main.locator('.cinder-callout')).toHaveCount(0);
+    // The file's path is a machine value: Open file goes to it, and the header never spells it out.
+    await expect(main.locator('.cinder-page-header')).not.toContainText('.json');
+    await expectNothingBetweenHeaderAndRuns(page);
     // The only actions: Open file and Run now, both secondary.
     await expect(main.getByRole('link', { name: 'Open file' })).toBeVisible();
     await expect(main.getByRole('button', { name: 'Run now' })).toContainClass(
@@ -946,12 +941,6 @@ for (const width of WIDTHS) {
     );
     await expect(main.getByRole('button', { name: 'Edit' })).toHaveCount(0);
     await expect(main.getByRole('button', { name: 'More actions' })).toHaveCount(0);
-    await expect(main.getByTestId('schedule-run-now-second')).toHaveCount(0);
-    // Nothing is going, so the summary line leads with the next run.
-    const summary = main.getByTestId('schedule-summary');
-    await expect(summary).toContainText('Next Fri Nov 6, 11:00\u00a0AM');
-    await expect(summary).toContainText('Last ran Oct 30');
-    await expect(summary).toContainText('failed at step 2');
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',
       state: 'file-defined',
@@ -1081,7 +1070,7 @@ async function answerGoingRun(page: Page): Promise<void> {
 }
 
 for (const width of WIDTHS) {
-  test(`Release notes digest while a run is going: Running, Running now with a link, and Run now beside its note, at ${width} pixels`, async ({
+  test(`Release notes digest while a run is going: the button says it starts a second run, and only the runs say one is going, at ${width} pixels`, async ({
     page,
     checkA11y,
   }) => {
@@ -1090,49 +1079,32 @@ for (const width of WIDTHS) {
     await openSchedule(page, 'Release notes digest');
     const main = page.locator('main');
 
-    // The status reads Running in the info tone; the switch is still the read-only Active.
-    await expect(main.locator('.cinder-page-header [data-status-word]')).toHaveAttribute(
-      'data-status-word',
-      'Running',
-    );
+    // The button carries the warning itself: a press starts a second run beside the one going.
+    const header = main.locator('.cinder-page-header');
+    const second = header.getByRole('button', { name: 'Start a second run' });
+    await expect(second).toBeEnabled();
+    await expect(second).toContainClass('button-variant-secondary');
+    await expect(main.getByRole('button', { name: 'Run now' })).toHaveCount(0);
+    await expect(header.getByRole('link', { name: 'Open file' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+    // Both actions share one row, at a phone's width too.
+    const boxes = await readBoxes(page, {
+      open: header.getByRole('link', { name: 'Open file' }),
+      second,
+    });
+    expect(Math.abs(boxes.open.y - boxes.second.y)).toBeLessThanOrEqual(1);
+
+    // The header says nothing of the run: the schedule is Active, as it was, and the list has the rest.
     const toggle = main.getByRole('switch', { name: 'Active, Release notes digest schedule' });
     await expect(toggle).toBeChecked();
     await expect(toggle).toHaveAttribute('aria-readonly', 'true');
+    await expect(header.locator('[data-status-word]')).toHaveCount(0);
+    await expect(header).not.toContainText(/running|open run/i);
     await expect(main.getByTestId('schedule-status-line')).toHaveText(
-      'Runs Release notes every Friday at 11:00\u00a0AM.',
+      'Runs Release notes every Friday at 11:00\u00a0AM, set in the workflow’s file.',
     );
-    // The chip, and Open file and Run now only, with the note beside Run now.
-    await expect(main.getByTestId('schedule-file')).toHaveText(
-      'Defined in workflows/release-notes.json',
-    );
-    await expect(main.getByRole('link', { name: 'Open file' })).toBeVisible();
-    const runNow = main.getByRole('button', { name: 'Run now' });
-    await expect(runNow).toBeEnabled();
-    await expect(runNow).toContainClass('button-variant-secondary');
-    await expect(main.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-    await expect(main.getByRole('button', { name: 'More actions' })).toHaveCount(0);
-    const note = main.getByTestId('schedule-run-now-second');
-    await expect(note).toHaveText('Another run is going; this starts a second one.');
-    // The note sits under the buttons, at the right edge of the actions.
-    const noteBox = await note.boundingBox();
-    const runNowBox = await runNow.boundingBox();
-    if (noteBox === null || runNowBox === null) throw new Error('the note and Run now are drawn');
-    expect(noteBox.y).toBeGreaterThan(runNowBox.y + runNowBox.height - 1);
-    expect(noteBox.x + noteBox.width).toBeGreaterThan(runNowBox.x + runNowBox.width - 2);
-
-    // The summary line: the going run, in the info tone with a live link, then next and last.
-    const summary = main.getByTestId('schedule-summary');
-    await expect(summary).toContainText('Running now');
-    await expect(summary).toContainText('started 38 seconds ago');
-    await expect(summary).toContainText('Next Fri Nov 6, 11:00\u00a0AM');
-    await expect(summary).toContainText('Last ran Oct 30');
-    await expect(summary).toContainText('failed at step 2');
-    await expect(main.getByTestId('schedule-running-now')).toHaveText('Running now');
-    await expect(main.getByTestId('schedule-running-now')).toHaveAttribute('data-tone', 'info');
-    await expect(summary.getByRole('link', { name: 'Open run' })).toHaveAttribute(
-      'href',
-      `/runs/${GOING_RUN}`,
-    );
+    await expectNothingBetweenHeaderAndRuns(page);
 
     // The Runs list: the upcoming run, Now, the run that is going, then the one that failed.
     const list = runsList(page);
@@ -1144,12 +1116,132 @@ for (const width of WIDTHS) {
     await expect(going).toContainText('38 s so far');
     await expect(list.locator('li[data-cinder-kind="run"]').last()).toContainText('Failed');
 
+    // The pointer rests where it opened the schedule, over a row, which the capture would tint.
+    await page.mouse.move(0, 0);
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',
       state: 'file-defined run in progress',
       source: SOURCE,
     });
+    // The card's rule is for the runs the schedule starts, so it doesn't contradict the button.
+    await expect(main.getByTestId('schedule-overlap')).toHaveText('Skip the scheduled one');
     await checkA11y(`schedule detail, a run in progress, at ${width}px`);
+  });
+}
+
+/**
+ * Answers Daily summary, which skips an overlapping run, as the engine does while the run it last
+ * started is going, until `ended` says that run finished.
+ */
+async function answerCurrentRun(page: Page, ended: () => boolean): Promise<void> {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  const scheduleId = world.schedules.dailySummary;
+  const startedAt = SAMPLE_NOW_MILLISECONDS - 38_000;
+  await page.route('**/jsonrpc', async (route: Route) => {
+    const request = route.request().postDataJSON() as {
+      method?: string;
+      params?: { scheduleId?: string; id?: string };
+    };
+    const { method, params } = request;
+    if (method === 'weft.schedules.get') {
+      const response = await route.fetch();
+      const body = (await response.json()) as { result: { id: string } };
+      await route.fulfill({
+        response,
+        json:
+          body.result.id === scheduleId
+            ? { ...body, result: { ...body.result, currentWorkflowId: GOING_RUN } }
+            : body,
+      });
+      return;
+    }
+    if (method === 'weft.workflows.list' && params?.scheduleId === scheduleId) {
+      const response = await route.fetch();
+      const body = (await response.json()) as { result: { items: unknown[]; total: number } };
+      const run = {
+        id: GOING_RUN,
+        type: 'agentRun',
+        status: ended() ? 'completed' : 'running',
+        version: '1',
+        createdAt: startedAt,
+        updatedAt: startedAt,
+      };
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          result: {
+            ...body.result,
+            items: [run, ...body.result.items],
+            total: body.result.total + 1,
+          },
+        },
+      });
+      return;
+    }
+    await route.fallback();
+  });
+}
+
+for (const width of [375, 1280]) {
+  test(`Daily summary while its run is going: the button is off and says so, and is Run now again once the run ends, at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    let ended = false;
+    await resizeAndSettle(page, { width, height: 1000 });
+    await answerCurrentRun(page, () => ended);
+    await openSchedule(page, 'Daily summary');
+    const header = page.locator('main .cinder-page-header');
+
+    const runNow = header.getByRole('button', { name: 'Run now' });
+    const waiting = header.getByRole('button', { name: 'A run is going' });
+    await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+    await expect(waiting).toBeInViewport({ ratio: 1 });
+    await expect(runNow).toHaveCount(0);
+    await expect(runsList(page)).toContainText('Running');
+    // The longer label keeps the actions on one row, at a phone's width too.
+    const boxes = await readBoxes(page, {
+      edit: header.getByRole('button', { name: 'Edit' }),
+      waiting,
+      more: header.getByRole('button', { name: 'More actions' }),
+    });
+    expect(Math.abs(boxes.edit.y - boxes.waiting.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(boxes.more.y - boxes.waiting.y)).toBeLessThanOrEqual(2);
+
+    await page.mouse.move(0, 0);
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'run now waits for the run going',
+      source: SOURCE,
+    });
+    await checkA11y(`schedule detail, Run now waits for a run, at ${width}px`);
+
+    // The missed runs offer no second button for what the header's is waiting to do.
+    await runsList(page)
+      .getByRole('button', { name: /Show each/ })
+      .click();
+    await expect(runsList(page).getByRole('button', { name: /Hide/ })).toBeVisible();
+    await expect(runsList(page).getByRole('button', { name: 'Run once now' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'A run is going' })).toHaveCount(1);
+    // The Runs list links to the run that is going, so the card does not name it again.
+    await expect(page.getByTestId('schedule-details')).not.toContainText('Running now');
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'missed runs opened while a run is going',
+      source: SOURCE,
+    });
+
+    ended = true;
+    await page.reload();
+    await expect(header).toBeVisible();
+    await expect(runsList(page)).not.toContainText('Running');
+    await expect(runNow).toBeEnabled();
+    await expect(waiting).toHaveCount(0);
+    await runsList(page)
+      .getByRole('button', { name: /Show each/ })
+      .click();
+    await expect(runsList(page).getByRole('button', { name: 'Run once now' })).toBeEnabled();
   });
 }
 
@@ -1173,9 +1265,6 @@ for (const width of WIDTHS) {
     await expect(reasons.nth(1).getByRole('link', { name: 'Connect a provider' })).toHaveAttribute(
       'href',
       '/settings/models',
-    );
-    await expect(main.getByTestId('schedule-summary')).toHaveText(
-      'Due today, 11:00\u00a0AM (in 14 minutes) Never run',
     );
 
     // The reasons above say why it will not start once; the runs only list both fires.
@@ -1211,7 +1300,7 @@ for (const width of WIDTHS) {
   });
 }
 
-test('Daily summary shown stale: the summary drops "in 16 hours", the runs are as they were, and Skip is inert (73p)', async ({
+test('Daily summary shown stale: the header and the runs are as they were, and Skip is inert (73p)', async ({
   page,
   pageErrors,
   checkA11y,
@@ -1226,10 +1315,8 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Daily summary');
   const main = page.locator('main');
-  const summary = main.getByTestId('schedule-summary');
-  await expect(summary).toHaveText(
-    'Next Tue Nov 3, 3:00\u00a0AM (in 16 hours) Last ran Oct 29 and finished',
-  );
+  const sentence = main.getByTestId('schedule-status-line');
+  await expect(sentence).toContainText('every day at 3:00\u00a0AM');
   const upcoming = runsList(page).locator('li[data-cinder-tone="pending"]');
   const rows = await upcoming.count();
   const skip = main.getByRole('button', { name: /^Skip Tue Nov 3, 3:00\sAM/ });
@@ -1241,8 +1328,8 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('Can’t reach the Interborough server.');
 
-  // Old data, controls inert: no relative time it can no longer keep, the same runs, Skip held.
-  await expect(summary).toHaveText('Next Tue Nov 3, 3:00\u00a0AM Last ran Oct 29 and finished');
+  // Old data, controls inert: the same sentence, the same runs, Skip held.
+  await expect(sentence).toContainText('every day at 3:00\u00a0AM');
   await expect(upcoming).toHaveCount(rows);
   await expect(skip).toBeDisabled();
   await expect(runsList(page).locator('li[data-cinder-kind="now"]')).toBeVisible();
