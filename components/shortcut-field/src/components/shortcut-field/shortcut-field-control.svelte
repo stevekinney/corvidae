@@ -8,11 +8,10 @@
    */
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import Lock from '@lucide/svelte/icons/lock';
+  import X from '@lucide/svelte/icons/x';
   import Kbd from '@lostgradient/kbd/components/kbd/kbd.svelte';
 
   import { isApplePlatform } from '@lostgradient/foundation/utilities/shortcut-keys.ts';
-
-  import Button from '@lostgradient/button/components/button/button.svelte';
 
   let {
     value = $bindable<string[]>([]),
@@ -28,6 +27,7 @@
 
   const context = getFormFieldContext();
 
+  let controlElement = $state<HTMLDivElement>();
   let armed = $state(false);
   let message = $state('');
   const modifierNames = new Set(['Meta', 'Control', 'Alt', 'Shift']);
@@ -104,6 +104,8 @@
     onValueChange?.([]);
     message = 'Shortcut cleared';
     validationError = '';
+    // The button leaves with the value, so focus goes to the field, which listens for the next one.
+    controlElement?.focus();
   }
 
   function arm(): void {
@@ -112,6 +114,7 @@
 </script>
 
 <div
+  bind:this={controlElement}
   id={context?.controlId}
   role="textbox"
   tabindex={context?.disabled ? -1 : 0}
@@ -141,10 +144,13 @@
       class="cinder-shortcut-field__lock"
     />{/if}
 </div>
-{#if value.length && !context?.disabled}<Button
-    variant="secondary"
+<!-- Drawn inside the field's end, as SearchField draws its own, but a sibling of the textbox: a
+     textbox holds no other control. -->
+{#if value.length && !context?.disabled}<button
+    type="button"
     class="cinder-shortcut-field__clear"
     aria-label="Clear shortcut"
-    onclick={clear}>Clear</Button
+    title="Clear shortcut"
+    onclick={clear}><X size={16} aria-hidden="true" /></button
   >{/if}
 <div class="cinder-sr-only" aria-live="polite">{message}</div>

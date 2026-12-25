@@ -5,13 +5,14 @@ const ALLOWED_MEDIA_PROTOCOLS: ReadonlySet<string> = new Set(['https:', 'http:',
 
 /**
  * Whether `src` resolves to a URL whose scheme is `https:`, `http:`, or `blob:`.
- * Relative sources resolve against the document's base URL; a source that does
- * not parse is not playable.
+ * Relative sources resolve against the document's base URL, or on a server, which has no document,
+ * against a stand-in: a page is served over HTTP, so its relative sources are playable and belong
+ * in its HTML. A source that does not parse is not playable.
  */
 export function isPlayableMediaSource(src: string | undefined): boolean {
   if (src === undefined || src.trim() === '') return false;
   try {
-    const base = typeof document === 'undefined' ? undefined : document.baseURI;
+    const base = typeof document === 'undefined' ? 'http://localhost/' : document.baseURI;
     return ALLOWED_MEDIA_PROTOCOLS.has(new URL(src, base).protocol);
   } catch {
     return false;

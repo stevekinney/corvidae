@@ -2,6 +2,8 @@
 
 ## 0.42.0
 
+- `Drawer` and `Modal` accept `divided`: with `divided={false}` neither draws a rule under its header or over its footer, scrolling or not, and content that scrolls behind the header fades out under it instead. Forced colors draws no line and no fade under the header, as for a `GroupedList` with `divided={false}`.
+- A time-led `GroupedListItem` with no chevron, chevron column or action ends its subtitle and trailing value 16px from the group's edge, as it starts, where it ended 8px short of it. `Skeleton variant="grouped" timed trailing` ends its bars there too.
 - Breaking: `NavigationBar` is now `Navigation`, with no alias. Its types, the `@lostgradient/cinder/navigation-bar` subpaths, the `cinder-navigation-bar` classes and the container name are renamed the same way; `MIGRATION.md` lists each. `Navigation` from the package root is now the component, where it was the icon; `@lostgradient/cinder/icons` keeps the icon under that name.
 - `Navigation`'s collapsed menu opens with no script: it is a native popover, the toggle's attributes carry `popovertarget`, and the server HTML writes no `aria-expanded`. The open menu is no longer moved to `document.body`, so the `__portal-scope` and `__items-owner` elements are gone. A press outside the menu now closes it, and in the collapsed menu the first Escape closes an open `MegaMenu` panel before the second closes the menu.
 - `Navigation` accepts `overflow="wrap"`, so a bar with no `menuToggle` wraps its links instead of running off a narrow screen.
@@ -17,7 +19,24 @@
 - `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
+- `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
+- The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
+- An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
+- `ShareCard` puts copy and share beside the value as icon buttons. A copy that fails still says "Copy failed". A page's own `actions` keep their labels.
+- `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
+- `VideoPlayer` keeps its buttons on one row on a 390px phone, where the full-screen button dropped to a line of its own.
+- `InvocationRuleBuilder`'s selects are as tall on a touch screen as the text fields and buttons beside them.
+- `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
+- `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
+- The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
+- `NewsletterSignup` draws no required mark on its one field.
+- `Toolbar` sets two groups further apart than the controls inside one.
+- `ParameterField` draws its bar only beside a value that was changed. An inherited value has none.
+- `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.
+- `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
+- A `SegmentedControl` in the actions of an accent or night `PageHeader` hero is readable: a translucent track with no border or separators, a white pill with the primary button's indigo label for the chosen option, and white labels for the rest, dimmed and in regular weight when disabled. A wholly disabled control keeps a fainter track, a press darkens the accent band and lightens the night one, and asking for more contrast brings the edges back. A tab list there draws white labels too, with a white indicator under the chosen tab.
 - `SelectableRow` accepts `selectedIndicator`. `tint` draws a selected row with its tint and no accent bar, with a `Highlight` border under forced colors. The default, `bar`, looks as before.
+- `Footer` and `DescriptionList` accept `divided`, `true` by default. With `divided={false}` a `Footer` draws no line across its top or above its legal row, and a `DescriptionList` draws none between or around its rows in any variant, a narrow `framed` group's edge included. Forced colors draws no line either, but keeps a border around a `framed` group, whose tint it drops. The default `DescriptionList` then reads as bold terms above muted definitions.
 
 ## 0.41.0
 

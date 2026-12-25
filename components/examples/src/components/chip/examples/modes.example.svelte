@@ -1,5 +1,6 @@
 <script lang="ts" module>
   export const title = 'Chip modes';
+  export const featured = true;
   export const description =
     'A display chip is a label. A toggle chip is outlined while off and tinted with a check while on. A removable chip ends in a remove button.';
 </script>

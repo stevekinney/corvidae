@@ -555,25 +555,25 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/segmented-control/src/components/segmented-control/segmented-control.css': [
-    // Detached and pressed segments keep their own inset edge.
+    // Selected and pressed pills draw this as their edge unless a host turns it off.
     {
-      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      declaration: 'var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));',
       category: 'hairline',
-    },
-    // Attached selections share one border-width with the edge of the track.
-    {
-      declaration: 'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
-      category: 'hairline',
+      occurrences: 2,
     },
     // Keyboard focus moves the selection edge inside the focus ring.
     {
-      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
+      declaration: 'var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast))',
+      category: 'hairline',
+    },
+    // A detached option's one-border-width edge, wrapped onto the border's second line.
+    {
+      declaration: 'var(--_cinder-segmented-control-option-edge, var(--cinder-border-control));',
       category: 'hairline',
     },
     // The resting track's inner edge, one border-width wide.
     {
-      declaration:
-        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);',
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control)',
       category: 'hairline',
     },
   ],

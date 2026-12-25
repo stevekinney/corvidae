@@ -42,6 +42,12 @@ describe('SegmentedControl width', () => {
   });
 });
 
+/** A value as one line, however the formatter wrapped it. */
+const oneLine = (value: string | undefined): string => (value ?? '').replace(/\s+/g, ' ');
+
+/** The contrast edge a chosen option draws unless a host turns it off (COR-3592). */
+const PILL_EDGE = 'var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast))';
+
 describe('SegmentedControl selection indicator', () => {
   test('the selected edge covers the track padding without a second inset or drop shadow', () => {
     const track = declarationsFor(css, '.cinder-segmented-control');
@@ -51,8 +57,8 @@ describe('SegmentedControl selection indicator', () => {
         css,
         `.cinder-segmented-control-option[data-cinder-${attribute}]`,
       );
-      expect(option.get('box-shadow')).toBe(
-        '0 0 0 var(--cinder-border-width) var(--cinder-border-contrast)',
+      expect(oneLine(option.get('box-shadow'))).toBe(
+        `0 0 0 var(--cinder-border-width) ${PILL_EDGE}`,
       );
     }
   });
@@ -63,8 +69,8 @@ describe('SegmentedControl selection indicator', () => {
       '.cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option[data-cinder-selected]',
       '.cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option[data-cinder-current]',
     ]) {
-      expect(declarationsFor(css, selector).get('box-shadow')).toContain(
-        'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast)',
+      expect(oneLine(declarationsFor(css, selector).get('box-shadow'))).toContain(
+        `inset 0 0 0 var(--cinder-border-width) ${PILL_EDGE}`,
       );
     }
   });

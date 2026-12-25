@@ -99,6 +99,16 @@ test('at 375px under touch, each control, marker, and chapter keeps its own 44px
     await expect(review.getByRole('button', { name: 'Comment at 0:19' })).toBeVisible();
     await review.scrollIntoViewIfNeeded();
 
+    // At the width a phone's page leaves the player, its buttons keep to one row.
+    const tops = await page.getByTestId('video-player-playable').evaluate((player) => {
+      (player as HTMLElement).style.inlineSize = '316px';
+      return [...player.querySelectorAll('.cinder-media-controls__row button')]
+        .filter((button) => button.getClientRects().length > 0)
+        .map((button) => Math.round(button.getBoundingClientRect().top));
+    });
+    expect(tops.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(tops).size).toBe(1);
+
     const markerCenters = await review
       .locator('.cinder-video-player__marker')
       .evaluateAll((markers) =>
