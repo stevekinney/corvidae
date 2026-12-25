@@ -636,7 +636,8 @@ for (const theme of THEMES) {
       const first = page.locator('.cinder-navigation-item').first();
       await first.focus();
       await first.press('Tab');
-      const projects = page.getByRole('button', { name: 'Projects' });
+      // The group's header is a `summary`, so it opens before JavaScript.
+      const projects = page.locator('summary').filter({ hasText: 'Projects' });
       await projects.click();
       await expect(page.locator('.cinder-navigation-item:visible')).toHaveCount(3);
       await expect(page.getByRole('link', { name: 'Standalone second' })).toHaveCount(0);
