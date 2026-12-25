@@ -211,6 +211,8 @@
 /* The status line's chat count reads as the line's own words. Its dotted underline says it has
  * more to say, which its tooltip does. */
 .ib-agent__status .ib-agent__chat-count {
+  /* The link button keeps a clear border, which forced colors would paint as a box. */
+  border: 0;
   color: inherit;
   text-decoration: underline dotted;
   cursor: help;

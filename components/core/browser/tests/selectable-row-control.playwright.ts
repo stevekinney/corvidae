@@ -71,7 +71,11 @@ test('a tinted selection draws no bar, and keeps a system-color border under for
 
   await expect(paint('bar', '::before')).resolves.toMatchObject({ content: '""' });
   await expect(paint('tint', '::before')).resolves.toMatchObject({ content: 'none' });
-  expect(await fill('tint')).toBe(await fill('bar'));
+  const tinted = await fill('tint');
+  expect(tinted).toBe(await fill('bar'));
+  // Without a bar, the tint is what tells the row apart, so hover leaves it.
+  await row('tint').hover();
+  await expect(row('tint')).toHaveCSS('background-color', tinted);
   await expect(row('tint').getByRole('button')).toHaveAttribute('aria-current', 'true');
 
   await page.emulateMedia({ forcedColors: 'active' });

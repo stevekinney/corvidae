@@ -208,7 +208,10 @@
   }
 
   @media (hover: hover) {
-    .cinder-selectable-row:hover:has(> .cinder-selectable-row__primary:not(:disabled)) {
+    /* A tint-only selection has no bar to tell it apart, so hover leaves its tint. */
+    .cinder-selectable-row:hover:not([data-cinder-selected-indicator='tint']):has(
+        > .cinder-selectable-row__primary:not(:disabled)
+      ) {
       background: var(--cinder-surface-hover);
     }
   }
