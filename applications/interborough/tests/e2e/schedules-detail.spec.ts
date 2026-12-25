@@ -965,7 +965,7 @@ const GOING_RUN = 'run-release-notes-going';
 
 /**
  * Makes the Release notes digest's runs as the captioned state draws them: one that Run now
- * started 38 seconds ago and that is on "Collecting merged changes", ahead of the runs the host
+ * started 38 seconds ago and that is on "Collect merged changes", ahead of the runs the host
  * holds. The world has no run going (`tmp/design-review/decisions.md`: "Captioned state outside the
  * sample world"), so the specification answers the reads the page makes of it.
  */
@@ -974,6 +974,8 @@ async function answerGoingRun(page: Page): Promise<void> {
   const startedAt = clock - 38_000;
   const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
   const scheduleId = world.schedules.releaseNotesDigest;
+  // The version of the last run the host holds, whose steps name the one this run is on.
+  let version: string | undefined;
   await page.route('**/jsonrpc', async (route: Route) => {
     const request = route.request().postDataJSON() as {
       id?: unknown;
@@ -982,7 +984,10 @@ async function answerGoingRun(page: Page): Promise<void> {
     };
     if (request.method === 'weft.workflows.list' && request.params?.scheduleId === scheduleId) {
       const response = await route.fetch();
-      const body = (await response.json()) as { result: { items: unknown[]; total: number } };
+      const body = (await response.json()) as {
+        result: { items: { version?: string }[]; total: number };
+      };
+      version = body.result.items[0]?.version;
       await route.fulfill({
         response,
         json: {
@@ -994,7 +999,7 @@ async function answerGoingRun(page: Page): Promise<void> {
                 id: GOING_RUN,
                 type: 'release-notes',
                 status: 'running',
-                version: '1',
+                version,
                 createdAt: startedAt,
                 updatedAt: startedAt,
               },
@@ -1019,7 +1024,9 @@ async function answerGoingRun(page: Page): Promise<void> {
               step: 1,
               stepIndex: 1,
               status: 'running',
-              operationLabel: 'Collecting merged changes',
+              // What the engine calls every step that asks an agent.
+              operationLabel: 'agent',
+              documentStep: 1,
               operationType: 'activity',
               inputSummary: '',
               timestamp: startedAt,
@@ -1039,7 +1046,7 @@ async function answerGoingRun(page: Page): Promise<void> {
             type: 'release-notes',
             status: 'running',
             input: {},
-            versionTuple: { workflowVersion: '1' },
+            versionTuple: { workflowVersion: version },
             createdAt: startedAt,
             updatedAt: startedAt,
           },
@@ -1133,7 +1140,7 @@ for (const width of WIDTHS) {
     const going = list.locator('li[data-cinder-kind="run"]').first();
     await expect(going).toContainText('Running');
     await expect(going).toContainText('Mon Nov 2, 10:45\u00a0AM');
-    await expect(going).toContainText('Started with Run now. Collecting merged changes');
+    await expect(going).toContainText('Started with Run now. Current step: Collect merged changes');
     await expect(going).toContainText('38 s so far');
     await expect(list.locator('li[data-cinder-kind="run"]').last()).toContainText('Failed');
 

@@ -4,11 +4,12 @@
  * own headers. The certificate is generated for the run.
  */
 import { runWithHangGuard } from "@lostgradient/testing/hang-guard";
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serveFront } from "../../src/development/front.ts";
+import { createApplication } from "../../src/server/index.ts";
 
 type Echo = { headers: Record<string, string>; path: string };
 
@@ -223,4 +224,109 @@ describe("velveteen dev forwarding a WebSocket", () => {
       expect(closes.at(-1)).toBe(code);
     },
   );
+});
+
+/**
+ * The same front server with a real application behind it: the upstream admits an upgrade only
+ * when the application does, so the headers the front server carries decide it.
+ */
+describe("velveteen dev forwarding a WebSocket to an application", () => {
+  let application: Awaited<ReturnType<typeof createApplication>>;
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request, server) {
+      const admitted = await application.fetch(request);
+      if (admitted.status !== 200) return admitted;
+      return server.upgrade(request) ? undefined : new Response("no");
+    },
+    websocket: {
+      open(socket) {
+        socket.send("live");
+      },
+      message() {},
+    },
+  });
+  const served = serveFront({
+    hostname: "127.0.0.1",
+    port: 0,
+    upstream: upstream.url,
+    shell: new Response("shell") as unknown as Bun.HTMLBundle,
+    current: async () => ({ id: 1 }) as never,
+    revision: { id: 1 } as never,
+  }).server;
+  const publicOrigin = `http://localhost:${served.port}`;
+
+  beforeAll(async () => {
+    application = await createApplication({
+      publicOrigin,
+      generation: {
+        directory,
+        manifest: {
+          version: 1,
+          basePath: "",
+          routing: { version: 1, nodes: [], routes: [] },
+          client: {
+            file: "client.js",
+            url: "/client.js",
+            stylesheets: [],
+            nodes: {},
+          },
+          server: { file: "server.js", nodes: {} },
+          routes: {},
+          assets: [],
+          outputs: [],
+        },
+      },
+      registry: {
+        manifest: { version: 1, nodes: [], routes: [] },
+        nodes: [],
+        Root: {} as never,
+        render: () => ({ body: "", head: "" }),
+      },
+      mounts: { "/live": () => () => new Response("admitted") },
+    });
+  });
+  afterAll(async () => {
+    await Promise.all([served.stop(true), upstream.stop(true)]);
+    await application.dispose();
+  });
+
+  /** Whether the socket carried the feed's first message, or was refused. */
+  function connect(headers: Record<string, string>, host = "localhost") {
+    const socket = new WebSocket(`ws://${host}:${served.port}/live`, {
+      headers,
+    } as never);
+    const outcome = Promise.withResolvers<string>();
+    socket.onmessage = ({ data }) => outcome.resolve(String(data));
+    socket.onclose = () => outcome.resolve("refused");
+    return outcome.promise.finally(() => socket.close());
+  }
+
+  test.each<[string, Record<string, string>]>([
+    [
+      "the page's own Origin and a cookie",
+      { origin: publicOrigin, cookie: "a=1" },
+    ],
+    ["a browser saying same-origin", { "sec-fetch-site": "same-origin" }],
+    ["neither header and no cookie", {}],
+  ])("connects a live feed with %s", async (_name, headers) => {
+    expect(await connect(headers)).toBe("live");
+  });
+
+  test.each<[string, Record<string, string>]>([
+    ["another Origin", { origin: "https://elsewhere.example.test" }],
+    ["a null Origin", { origin: "null" }],
+    ["a cookie and neither header", { cookie: "a=1" }],
+    [
+      "a browser saying cross-site",
+      { origin: publicOrigin, "sec-fetch-site": "cross-site" },
+    ],
+  ])("refuses a socket with %s", async (_name, headers) => {
+    expect(await connect(headers)).toBe("refused");
+  });
+
+  test("refuses a socket opened at another host", async () => {
+    expect(await connect({}, "127.0.0.1")).toBe("refused");
+  });
 });

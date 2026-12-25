@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3529",
+  "branch": "steve/cor-3529-velveteen-public-origin",
+  "checkedAt": "72d139c5ffa535dfdc1003e8d6593e236e58f1e4",
+  "briefVersion": "2755871781f6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/tests/server/security.test.ts and applications/interborough/src/host/applications-by-address.test.ts, exit 0. Coordinator accepted 2026-12-24: with shared sign-in on, loopback answers 401; Interborough localhost pages keep redirecting to 127.0.0.1; the playground answers only at localhost, 127.0.0.1 and [::1]."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/tests/server/security.test.ts, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "security.test.ts matrix of 7056 cells, the upgrade case in tests/workerd/worker.integration.test.ts, tests/development/websocket-forwarding.integration.test.ts and packages/backchannel-mcp/catalog-mount.test.ts, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Owner decision 2026-12-23: AC3 wins, machineFormPaths is removed from Velveteen and Backchannel's MCP group, and server.test.ts assertions follow AC3. A client with no cookie and neither header still reaches the handler: a captured MCP SDK client sent neither and connected."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "security.test.ts, mount start receives publicOrigin and mountPath, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "security.test.ts background work tests, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "tests/prerender/contracts.test.ts, exit 0, and tests/development/develop.integration.test.ts on a Sprite at 2c06f87ad7, which asserts localhost and the replaced PUBLIC_ORIGIN"
+    }
+  ]
+}

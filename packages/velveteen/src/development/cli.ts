@@ -4,7 +4,7 @@ import { developApplication } from "./develop.ts";
 
 const usage = `Usage: velveteen dev [options] [-- wrangler dev arguments]
 
-  --port <number>          where the browser connects (8787)
+  --port <number>          visit http://localhost:<number> (8787)
   --ip <address>           address to listen on (127.0.0.1)
   --config <file>          Wrangler configuration (wrangler.jsonc, .json or .toml)
   --routes <directory>     routes (src/routes, or routes)

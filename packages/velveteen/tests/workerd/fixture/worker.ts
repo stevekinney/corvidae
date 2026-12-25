@@ -20,6 +20,11 @@ type Environment = {
   };
 };
 
+declare const WebSocketPair: new () => Record<
+  string,
+  { accept(): void; send(message: string): void }
+>;
+
 export class Counter {
   constructor(private readonly state: DurableObjectState) {}
 
@@ -32,19 +37,33 @@ export class Counter {
 
 let application: ReturnType<typeof createApplication> | undefined;
 
-const getApplication = (environment: Environment) =>
+// The harness delivers every request at the runtime's own loopback address, whose port is not
+// known before it starts, so this fixture takes its origin from the first request. A deployed
+// Worker names its origin in its configuration.
+const getApplication = (request: Request, environment: Environment) =>
   (application ??= createApplication({
+    publicOrigin: new URL(request.url).origin,
     generation: { directory: "", manifest },
     registry,
     assets: fetchAssetSource(environment.ASSETS),
     platform: environment,
     mounts: {
       "/mounted": () => () => new Response("mounted Fetch service"),
+      // An accepted WebSocket upgrade, which the application must hand to workerd untouched.
+      "/socket": () => () => {
+        const [client, server] = Object.values(new WebSocketPair());
+        server!.accept();
+        server!.send("connected");
+        return new Response(null, {
+          status: 101,
+          webSocket: client,
+        } as ResponseInit);
+      },
     },
   }));
 
 export default {
   async fetch(request: Request, environment: Environment): Promise<Response> {
-    return (await getApplication(environment)).fetch(request);
+    return (await getApplication(request, environment)).fetch(request);
   },
 };

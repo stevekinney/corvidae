@@ -181,6 +181,21 @@ async function rendered(path: string) {
 }
 const rebuilds = () => output.split("velveteen: Worker rebuilt").length - 1;
 
+test("serves localhost and gives the Worker that address, whatever is configured", async () => {
+  expect(url.hostname).toBe("localhost");
+  // The Worker redirects another host to the address it was given.
+  const other = new URL(url);
+  other.hostname = "127.0.0.1";
+  const response = await fetch(other, {
+    headers: { accept: "text/html" },
+    redirect: "manual",
+  });
+  expect([response.status, response.headers.get("location")]).toEqual([
+    307,
+    url.href,
+  ]);
+});
+
 test("serves the application with its bindings and hydrates it", async () => {
   await open("/");
   await text("#count", "count 0");

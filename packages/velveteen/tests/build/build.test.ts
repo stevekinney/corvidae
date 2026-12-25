@@ -30,12 +30,20 @@ test("development generations reuse Svelte compilation without hot-update styles
     const entries = new Map(compileCache);
     const second = await buildProduction(options);
     expect(compileCache.size).toBe(entries.size);
-    for (const [key, entry] of entries) expect(compileCache.get(key)).toBe(entry);
+    for (const [key, entry] of entries)
+      expect(compileCache.get(key)).toBe(entry);
     expect(second.manifest.routes).toEqual(first.manifest.routes);
     expect(second.manifest.routes["/"]?.stylesheets.length).toBeGreaterThan(0);
-    const application = await createApplication({ generation: second });
+    const application = await createApplication({
+      publicOrigin: "https://example.test",
+      generation: second,
+    });
     try {
-      expect(await (await application.fetch(new Request("https://example.test/"))).text()).toContain("First: 0");
+      expect(
+        await (
+          await application.fetch(new Request("https://example.test/"))
+        ).text(),
+      ).toContain("First: 0");
     } finally {
       await application.dispose();
     }
@@ -101,6 +109,7 @@ test("D05: build output exports a manifest and server registry for host-owned ru
     );
     expect(manifestModule.manifest).toEqual(generation.manifest);
     const application = await createApplication({
+      publicOrigin: "https://example.test",
       generation: {
         directory: join(root, "missing-generation"),
         manifest: manifestModule.manifest,
@@ -348,10 +357,7 @@ for (const runtime of ["bun", "workers"] as const) {
         join(routes, "+layout.svelte"),
         "<script>let {children}=$props();</script>{@render children()}",
       );
-      await Bun.write(
-        join(routes, "+error.svelte"),
-        "<h1>Boundary</h1>",
-      );
+      await Bun.write(join(routes, "+error.svelte"), "<h1>Boundary</h1>");
       await Bun.write(join(routes, "target/+page.svelte"), "<h1>Target</h1>");
       await Bun.write(
         join(routes, "redirected/+page.svelte"),
@@ -361,7 +367,10 @@ for (const runtime of ["bun", "workers"] as const) {
         join(routes, "redirected/+page.ts"),
         `import { redirect } from ${JSON.stringify(entry)};\nexport const load = ({ url }: { url: URL }) => { redirect(307, \`/target\${url.search}\`); };`,
       );
-      await Bun.write(join(routes, "failed/+page.svelte"), "<h1>Unreachable</h1>");
+      await Bun.write(
+        join(routes, "failed/+page.svelte"),
+        "<h1>Unreachable</h1>",
+      );
       await Bun.write(
         join(routes, "failed/+page.ts"),
         `import { error } from ${JSON.stringify(entry)};\nexport const load = () => { error(418, "Short and stout"); };`,
@@ -372,7 +381,10 @@ for (const runtime of ["bun", "workers"] as const) {
         outputDirectory: join(root, "output"),
         runtime,
       });
-      const application = await createApplication({ generation });
+      const application = await createApplication({
+        publicOrigin: "https://example.test",
+        generation,
+      });
       try {
         const redirected = await application.fetch(
           new Request("https://example.test/redirected?seed=7", {
