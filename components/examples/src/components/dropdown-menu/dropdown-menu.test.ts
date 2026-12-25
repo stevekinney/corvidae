@@ -296,7 +296,7 @@ describe('DropdownMenu', () => {
   // below) means `context.supportsPopover` never resolves `true` in this
   // suite, so the native-popover escape-stack branch can't be exercised
   // behaviorally here — it's covered by integration tests in a real browser.
-  // Assert the source directly instead (mirrors navigation-bar.test.ts's
+  // Assert the source directly instead (mirrors navigation.test.ts's
   // CIN-376 guard), so a future edit that collapses the two effects back
   // into one calling `dismissMenu` unconditionally fails loudly: that would
   // call `event.preventDefault()` for a Popover-API-backed menu, cancelling

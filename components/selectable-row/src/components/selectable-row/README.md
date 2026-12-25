@@ -60,6 +60,7 @@ Pass the `meta` snippet unconditionally. When it renders no text or elements, it
 | `layout` | `"default"` \| `"status"` | no | `"default"` | Visual arrangement of the primary content. `status` uses a compact two-line status-first grid. |
 | `rel` | `string` \| `null` | no | — | `rel` forwarded to the primary anchor and de-duplicated case-insensitively; `noopener noreferrer` is merged when `target="_blank"`. |
 | `selected` | `boolean` | no | `false` | Whether the primary action represents the selected or current row. |
+| `selectedIndicator` | `"bar"` \| `"tint"` | no | `"bar"` | How a selected row is drawn: `bar` is the tint with an accent bar at the inline start, `tint` is the tint alone, with a system-color border under forced colors. |
 | `selectedState` | `"pressed"` \| `"current"` | no | `"pressed"` | Accessible state mapping for selected button rows. Links always use `aria-current`. |
 | `style` | `string` | no | — | Inline style string applied to the `.cinder-selectable-row` root. |
 | `type` | `"button"` \| `"submit"` \| `"reset"` | no | `"button"` | Native button type. |

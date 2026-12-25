@@ -33,15 +33,15 @@
   /* The bar runs the row's full height, so the corners it touches are square. Bun lowers logical
      corners to a list of languages, so each direction names its own. */
   .cinder-selectable-row[data-cinder-selected]:where(
-      :not([dir='rtl'], [dir='rtl'] *),
-      [dir='rtl'] [dir='ltr'],
-      [dir='rtl'] [dir='ltr'] *
-    ) {
+      :not([data-cinder-selected-indicator='tint'])
+    ):where(:not([dir='rtl'], [dir='rtl'] *), [dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *) {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
   }
 
   .cinder-selectable-row[data-cinder-selected]:where(
+      :not([data-cinder-selected-indicator='tint'])
+    ):where(
       :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     ) {
     border-top-right-radius: 0;
@@ -57,6 +57,11 @@
     margin-inline-end: auto;
     background: var(--cinder-accent-solid);
     pointer-events: none;
+  }
+
+  /* A list whose open row is also shown beside it asks for the tint alone. */
+  .cinder-selectable-row[data-cinder-selected][data-cinder-selected-indicator='tint']::before {
+    content: none;
   }
 
   .cinder-selectable-row__primary {
@@ -258,7 +263,10 @@
   }
 
   @media (hover: hover) {
-    .cinder-selectable-row:hover:has(> .cinder-selectable-row__primary:not(:disabled)) {
+    /* A tint-only selection has no bar to tell it apart, so hover leaves its tint. */
+    .cinder-selectable-row:hover:where(:not([data-cinder-selected-indicator='tint'])):has(
+        > .cinder-selectable-row__primary:not(:disabled)
+      ) {
       background: var(--cinder-surface-hover);
     }
   }
@@ -371,6 +379,17 @@
 
     .cinder-selectable-row[data-cinder-selected] {
       outline: 1px solid Highlight;
+    }
+
+    /* The tint is lost here and the focus ring takes the row's outline, so a tinted selection keeps
+       a border of its own: a focused selected row still differs from a focused one. */
+    .cinder-selectable-row[data-cinder-selected][data-cinder-selected-indicator='tint']::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 2px solid Highlight;
+      border-radius: inherit;
+      pointer-events: none;
     }
   }
 }

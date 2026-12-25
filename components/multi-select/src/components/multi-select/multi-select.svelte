@@ -169,7 +169,7 @@
     // native <dialog> or open [popover] ancestor's top layer, since regular DOM
     // content can never out-stack the top layer regardless of z-index. Prefer the
     // nearest enclosing open top-layer container (matching Popover/SpeedDial/
-    // NavigationBar) and fall back to document.body only when there isn't one.
+    // Navigation) and fall back to document.body only when there isn't one.
     target: () => {
       if (!triggerElement) return document.body;
       try {

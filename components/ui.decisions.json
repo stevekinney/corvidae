@@ -228,7 +228,7 @@
     },
     {
       "id": "no-accent-stripe",
-      "decision": "A status surface is a tint and an icon inside one edge and a selected navigation row is a tint only; a selected list row (SelectableRow, ActionRow, GroupedList, TransferList, Autocomplete) may add an accent bar only down its full height, with square corners where the bar runs (owner, 2026-12-24). No accent stripe (a thicker or saturated border-inline-start) remains on Callout, vertical NavigationItem, RunStepTimeline panels and lanes, CapabilityGate's callout, NavigationBar's mobile active row or JsonSchemaEditor's invalid row.",
+      "decision": "A status surface is a tint and an icon inside one edge and a selected navigation row is a tint only; a selected list row (SelectableRow, ActionRow, GroupedList, TransferList, Autocomplete) may add an accent bar only down its full height, with square corners where the bar runs (owner, 2026-12-24). No accent stripe (a thicker or saturated border-inline-start) remains on Callout, vertical NavigationItem, RunStepTimeline panels and lanes, CapabilityGate's callout, Navigation's mobile active row or JsonSchemaEditor's invalid row.",
       "kind": "owner",
       "source": "COR-1821; components/core/src/styles/accent-stripe.test.ts (guard)",
       "decidedBy": "owner",

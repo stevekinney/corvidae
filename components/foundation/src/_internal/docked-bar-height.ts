@@ -4,7 +4,7 @@ import { readKeyboardInset } from './keyboard-inset.ts';
  * The CSS custom property that carries how far from the bottom of the viewport the bars docked
  * there reach, in pixels, safe area included: the distance from the viewport's bottom edge (above
  * the on-screen keyboard) to the top edge of the highest docked bar, and never less than the
- * tallest tracked bar's own height. A DockedActionBar, docked FormActions, a bottom NavigationBar
+ * tallest tracked bar's own height. A DockedActionBar, docked FormActions, a bottom Navigation
  * (a phone's tab bar) and any surface marked with the `dockedToBottom()` attachment are tracked.
  * The toast region reads it to sit above them, and a page can read it to pad its own content. It
  * is set on the document element while a tracked bar is drawn and removed after.

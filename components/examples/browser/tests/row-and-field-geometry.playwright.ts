@@ -39,6 +39,23 @@ for (const [slug, selector] of [
   }
 }
 
+test('selectable-row: a row drawn with the tint alone keeps its round corners', async ({
+  page,
+}) => {
+  await openFixture(page, 'selectable-row');
+  const selector = '.cinder-selectable-row[data-cinder-selected]';
+  await page
+    .locator(selector)
+    .first()
+    .evaluate((row) => row.setAttribute('data-cinder-selected-indicator', 'tint'));
+  for (const direction of ['ltr', 'rtl']) {
+    await page.evaluate((value) => (document.documentElement.dir = value), direction);
+    const { start, end } = await barAndRow(page, selector);
+    expect(start).not.toBe('0px');
+    expect(end).toBe(start);
+  }
+});
+
 test('selectable-row: buttons that drop under the words start where the words start', async ({
   page,
 }) => {

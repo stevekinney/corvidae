@@ -13,7 +13,7 @@
     InlineConfirm,
     Modal,
     MultiSelect,
-    NavigationBar,
+    Navigation,
     Pagination,
     Popover,
     RadioGroup,
@@ -124,11 +124,11 @@
   />
 {:else if component === 'ToolCallPanel'}
   <ToolCallPanel bind:open={flag} name="Send email" status="done" onOpenChange={report} />
-{:else if component === 'NavigationBar'}
-  <NavigationBar bind:mobileMenuOpen={flag} onMobileMenuOpenChange={report}>
+{:else if component === 'Navigation'}
+  <Navigation bind:mobileMenuOpen={flag} onMobileMenuOpenChange={report}>
     {#snippet menuToggle(attributes)}<button {...attributes}>Menu</button>{/snippet}
     {#snippet items()}Items{/snippet}
-  </NavigationBar>
+  </Navigation>
 {:else if component === 'RadioGroup'}
   <RadioGroup name="fruit" label="Fruit" bind:value={text} onValueChange={report}>
     <RadioGroup.Option id="a" value="a" label="Apple" />

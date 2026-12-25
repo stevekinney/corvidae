@@ -960,7 +960,7 @@ describe('Popover — outside mousedown', () => {
   });
 
   test('mousedown inside a descendant portal (nested overlay) does not close', async () => {
-    // A descendant Popover/SpeedDial/collapsed NavigationBar resolves its own
+    // A descendant Popover/SpeedDial/collapsed Navigation resolves its own
     // portal target to this panel's `${panelId}-scope` container, so it lands
     // as a *sibling* of the panel element under that scope — not inside the
     // panel itself. Simulate that by appending a node directly to the portal

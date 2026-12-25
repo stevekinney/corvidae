@@ -1472,7 +1472,7 @@
         "@lostgradient/modal": "workspace:*",
         "@lostgradient/modal-region": "workspace:*",
         "@lostgradient/multi-select": "workspace:*",
-        "@lostgradient/navigation-bar": "workspace:*",
+        "@lostgradient/navigation": "workspace:*",
         "@lostgradient/navigation-item": "workspace:*",
         "@lostgradient/newsletter-signup": "workspace:*",
         "@lostgradient/number-input": "workspace:*",
@@ -3335,8 +3335,8 @@
         "typescript": "catalog:",
       },
     },
-    "components/navigation-bar": {
-      "name": "@lostgradient/navigation-bar",
+    "components/navigation": {
+      "name": "@lostgradient/navigation",
       "dependencies": {
         "@floating-ui/dom": "catalog:",
         "@lostgradient/foundation": "workspace:*",
@@ -7377,7 +7377,7 @@
 
     "@lostgradient/multi-select": ["@lostgradient/multi-select@workspace:components/multi-select"],
 
-    "@lostgradient/navigation-bar": ["@lostgradient/navigation-bar@workspace:components/navigation-bar"],
+    "@lostgradient/navigation": ["@lostgradient/navigation@workspace:components/navigation"],
 
     "@lostgradient/navigation-item": ["@lostgradient/navigation-item@workspace:components/navigation-item"],
 

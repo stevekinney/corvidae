@@ -103,7 +103,7 @@ export type NavigationItemProps = NavigationItemSharedHtmlAttributes &
      * Controls item geometry. Emitted as `data-variant`. Default `'horizontal'`.
      *
      * - `'horizontal'`: top-rounded radius, accent bottom-border active indicator.
-     *   Used inside `NavigationBar` and similar horizontal tab-bar contexts.
+     *   Used inside `Navigation` and similar horizontal tab-bar contexts.
      * - `'mobile'`: stacked full-width layout when an owning navigation surface
      *   enters its narrow container mode.
      * - `'vertical'`: a 30px rounded row (44px under a coarse pointer), a neutral hover tint, and a flat soft accent-tinted fill (`--cinder-selected-background`, no shadow), default text and semibold weight as the active indicator.
@@ -113,7 +113,7 @@ export type NavigationItemProps = NavigationItemSharedHtmlAttributes &
     variant?: 'horizontal' | 'mobile' | 'vertical';
     /**
      * The item's icon, drawn before the label in every placement: beside it in a horizontal tab
-     * or a vertical row, above it in a bottom `NavigationBar` tab. The wrapper is `aria-hidden`,
+     * or a vertical row, above it in a bottom `Navigation` tab. The wrapper is `aria-hidden`,
      * so the icon is decoration and the label names the item. The label is wrapped in a
      * `[data-cinder-navigation-label]` element, so a bottom bar's `labelsVisible` can hide it
      * visually and keep it in the accessibility tree. Without an icon the children render as they
