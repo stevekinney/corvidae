@@ -1,0 +1,275 @@
+/// <reference lib="dom" />
+/**
+ * COR-3592: a SegmentedControl in the actions of an accent or night hero. Every label is at least
+ * 4.5:1 against the lightest and the darkest pixel behind it, measured from the rendered page with
+ * the text hidden, because the band is a gradient with a dot pattern and the track is translucent,
+ * which computed colours cannot see and axe reports as incomplete.
+ */
+
+import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+const TONES = ['accent', 'night'] as const;
+const WIDTHS = [320, 390, 1280] as const;
+/** WCAG 1.4.3 for text of this size. */
+const TEXT_CONTRAST = 4.5;
+const OPTION = '.cinder-segmented-control-option';
+
+async function open(page: Page, width: number, theme: 'light' | 'dark' = 'light') {
+  await page.addInitScript((value) => localStorage.setItem('browser-fixture-theme', value), theme);
+  await page.emulateMedia({ colorScheme: theme });
+  await resizeAndSettle(page, { width, height: 900 });
+  await page.goto(`${fixtureRoute('page-header')}&hero-segmented=1`);
+  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(page.getByTestId('segmented-accent')).toBeVisible();
+}
+
+/**
+ * The lowest contrast of the option's own text colour against any pixel behind its text: the text
+ * is made transparent, the box of the text is captured, and each captured pixel is compared.
+ */
+async function labelContrast(page: Page, option: Locator): Promise<number> {
+  await option.scrollIntoViewIfNeeded();
+  // The label's text alone: a stacked row also holds a radio, which is not behind any text.
+  const { color, clip } = await option.evaluate((element) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const boxes: DOMRect[] = [];
+    for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+      if (node.textContent?.trim() === '') continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      boxes.push(range.getBoundingClientRect());
+    }
+    const x = Math.min(...boxes.map((box) => box.left));
+    const y = Math.min(...boxes.map((box) => box.top));
+    return {
+      color: getComputedStyle(element).color,
+      clip: {
+        x,
+        y,
+        width: Math.max(...boxes.map((box) => box.right)) - x,
+        height: Math.max(...boxes.map((box) => box.bottom)) - y,
+      },
+    };
+  });
+  const hidden = await page.addStyleTag({
+    content: `${OPTION}, ${OPTION} * { color: transparent !important; }`,
+  });
+  const png = await page.screenshot({ clip });
+  await hidden.evaluate((node) => (node as Element).remove());
+  return page.evaluate(
+    async ({ base64, foreground }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (context === null) throw new Error('No 2D canvas.');
+      const luminance = ([red = 0, green = 0, blue = 0]: ArrayLike<number> & number[]) => {
+        const linear = (channel: number) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+      };
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, image.width, image.height).data;
+      let lowest = Number.POSITIVE_INFINITY;
+      for (let index = 0; index < pixels.length; index += 4) {
+        const behind = [pixels[index]!, pixels[index + 1]!, pixels[index + 2]!];
+        // A translucent label colour is painted over the pixel before it is compared.
+        context.fillStyle = `rgb(${behind.join(' ')})`;
+        context.fillRect(0, 0, 1, 1);
+        context.fillStyle = foreground;
+        context.fillRect(0, 0, 1, 1);
+        const text = Array.from(context.getImageData(0, 0, 1, 1).data.subarray(0, 3));
+        const [light, dark] = [luminance(text), luminance(behind)].toSorted((a, b) => b - a);
+        lowest = Math.min(lowest, (light! + 0.05) / (dark! + 0.05));
+      }
+      return lowest;
+    },
+    { base64: png.toString('base64'), foreground: color },
+  );
+}
+
+/** Every option's contrast in one tone, keyed by control and label. */
+async function contrasts(page: Page, tone: string): Promise<Record<string, number>> {
+  const options = page.getByTestId(`segmented-${tone}`).locator(OPTION);
+  const readings: Record<string, number> = {};
+  for (const option of await options.all()) {
+    const key = await option.evaluate(
+      (element) =>
+        `${element.closest('.cinder-segmented-control')?.id.split('-').at(-1)} ${element.textContent?.trim()}`,
+    );
+    readings[key] = Math.round((await labelContrast(page, option)) * 100) / 100;
+  }
+  return readings;
+}
+
+for (const width of WIDTHS) {
+  for (const tone of TONES) {
+    test(`every label on the ${tone} hero is readable at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await open(page, width);
+      const readings = await contrasts(page, tone);
+      await testInfo.attach('contrast', {
+        body: JSON.stringify(readings),
+        contentType: 'application/json',
+      });
+      console.log(`contrast ${tone} ${width} ${JSON.stringify(readings)}`);
+      expect(Object.keys(readings)).toHaveLength(18);
+      expect(Object.entries(readings).filter(([, ratio]) => ratio < TEXT_CONTRAST)).toStrictEqual(
+        [],
+      );
+    });
+  }
+}
+
+const CHOSEN = `${OPTION}:is([data-cinder-selected], [data-cinder-current], [data-cinder-pressed])`;
+
+/** What an option or control paints. Fill and label are read back as sRGB, so that the same
+ * colour written in two colour spaces compares equal. */
+function paint(locator: Locator) {
+  return locator.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (context === null) throw new Error('No 2D canvas.');
+    const srgb = (color: string): string => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return Array.from(context.getImageData(0, 0, 1, 1).data).join(' ');
+    };
+    const style = getComputedStyle(element);
+    return {
+      background: srgb(style.backgroundColor),
+      color: srgb(style.color),
+      edge: srgb(style.borderTopColor),
+      shadow: style.boxShadow,
+      separator: getComputedStyle(element, '::before').content,
+    };
+  });
+}
+
+for (const tone of TONES) {
+  test(`the ${tone} hero draws a white pill on a track with no edge or separators`, async ({
+    page,
+  }) => {
+    await open(page, 1280);
+    const section = page.getByTestId(`segmented-${tone}`);
+    const primary = await paint(section.getByRole('button', { name: 'Reserve' }));
+    // `current` (navigation), `selected` (radio group, detached) and `pressed` (multiple).
+    for (const control of ['days', 'radio', 'pressed', 'detached']) {
+      const chosen = section.locator(`#segmented-${tone}-${control}`).locator(CHOSEN);
+      await expect(chosen).toHaveCount(1);
+      const pill = await paint(chosen);
+      expect({ control, background: pill.background, color: pill.color }).toStrictEqual({
+        control,
+        background: primary.background,
+        color: primary.color,
+      });
+    }
+    for (const control of ['days', 'radio', 'pressed', 'detached', 'off']) {
+      const root = section.locator(`#segmented-${tone}-${control}`);
+      const track = await paint(root);
+      expect(track.shadow, `${control} track edge`).toBe('none');
+      await expect(root).toHaveCSS('border-top-width', '0px');
+      for (const option of await root.locator(OPTION).all()) {
+        const { separator } = await paint(option);
+        expect(separator, `${control} separator`).toBe('none');
+      }
+    }
+    // A detached option has a border of its own, transparent on the band.
+    for (const option of await section.locator(`#segmented-${tone}-detached ${OPTION}`).all()) {
+      const { edge } = await paint(option);
+      expect(edge.endsWith(' 0'), 'detached edge').toBe(true);
+    }
+  });
+
+  test(`hover, press and focus read on the ${tone} hero`, async ({ page }) => {
+    await open(page, 1280);
+    const section = page.getByTestId(`segmented-${tone}`);
+    const days = section.locator(`#segmented-${tone}-days`);
+    const idle = days.getByRole('link', { name: 'Sun' });
+    const resting = await paint(idle);
+
+    await idle.hover();
+    const hovered = await paint(idle);
+    expect(hovered.background).not.toBe(resting.background);
+    expect(await labelContrast(page, idle)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+
+    await idle.hover();
+    await page.mouse.down();
+    await expect(idle).not.toHaveCSS('background-image', 'none');
+    expect(await labelContrast(page, idle)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+
+    const chosen = days.locator(CHOSEN);
+    await chosen.hover();
+    expect(await labelContrast(page, chosen)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    await page.mouse.down();
+    await expect(chosen).not.toHaveCSS('background-image', 'none');
+    expect(await labelContrast(page, chosen)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+
+    // The white ring, on the chosen pill and on an idle option.
+    await page.keyboard.press('Tab');
+    for (const option of [chosen, idle]) {
+      await option.focus();
+      await expect(option).toBeFocused();
+      const focused = await paint(option);
+      expect(focused.shadow).toContain('oklch(1 0 0) 0px 0px 0px 2px');
+    }
+    // The white ring merges into the white pill, so the chosen option also rings itself inside.
+    await chosen.focus();
+    const ringed = await paint(chosen);
+    expect(ringed.shadow).toContain('oklch(0.42 0.2 272) 0px 0px 0px 2px inset');
+  });
+
+  test(`forced colors keep the choice and the options apart on the ${tone} hero`, async ({
+    page,
+  }) => {
+    await open(page, 1280);
+    await page.emulateMedia({ forcedColors: 'active' });
+    const days = page.getByTestId(`segmented-${tone}`).locator(`#segmented-${tone}-days`);
+    const chosen = await paint(days.locator(CHOSEN));
+    const idle = days.getByRole('link', { name: 'Mon' });
+    const resting = await paint(idle);
+    expect(chosen.background).not.toBe(resting.background);
+    await expect(idle).toHaveCSS('outline-style', 'solid');
+    // The band's colours are not set here, so the control keeps its own forced-colors treatment.
+    await expect(days).not.toHaveCSS('box-shadow', /oklch/);
+    expect(resting.separator).toBe('""');
+  });
+}
+
+test('a stacked, focused choice keeps a readable label on its pill', async ({ page }) => {
+  await open(page, 320);
+  const radio = page.locator('#segmented-accent-radio');
+  await radio.evaluate((element) => {
+    // Narrower than the options, so the control falls back to its stacked radio list.
+    element.closest<HTMLElement>('.cinder-page-header__hero-actions')!.style.inlineSize =
+      'var(--cinder-space-24)';
+  });
+  await expect(radio).toHaveAttribute('data-cinder-orientation', 'vertical');
+  const chosen = radio.locator(CHOSEN);
+  expect(await labelContrast(page, chosen)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+  await page.keyboard.press('Tab');
+  await chosen.focus();
+  expect(await labelContrast(page, chosen)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+});
+
+test('the tint hero keeps the control it had', async ({ page }) => {
+  await open(page, 1280);
+  const days = page.locator('#segmented-tint-days');
+  const track = await paint(days);
+  expect(track.shadow).toContain('inset');
+  const option = await paint(days.getByRole('link', { name: 'Tue' }));
+  expect(option.separator).toBe('""');
+});

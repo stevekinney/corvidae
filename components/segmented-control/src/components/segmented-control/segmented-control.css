@@ -115,6 +115,10 @@
 
   /* ── Attached (default) ─────────────────────────────────────────────────── */
 
+  /* A host that draws the control on a band of its own (PageHeader's accent and night heroes) sets
+     the private `--_cinder-segmented-control-*` hooks read below. Unset, each falls back to the
+     value the control has everywhere else (COR-3592). */
+
   .cinder-segmented-control {
     display: inline-flex;
     align-items: center;
@@ -127,8 +131,11 @@
        round three). */
     border: 0;
     border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface-inset);
-    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
+    background: var(--_cinder-segmented-control-track, var(--cinder-surface-inset));
+    box-shadow: var(
+      --_cinder-segmented-control-track-shadow,
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control)
+    );
     /* As wide as its options and no wider (COR-2312): a column container or a
        stretching grid cell never widens the track, and the options never wrap.
        The container scrolls when this is wider than the room it has. */
@@ -214,6 +221,23 @@
     color: var(--cinder-text-default);
   }
 
+  /* The focused chosen row keeps the raised pill, so its label takes the pill's colour. */
+  .cinder-segmented-control-container[data-cinder-stacked]
+    .cinder-segmented-control
+    .cinder-segmented-control-option[role='radio'][data-cinder-selected]:focus-visible:not(
+      :disabled
+    ):not([aria-disabled='true']) {
+    color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
+  }
+
+  /* A stacked row has no padding around its label, so a host's inner focus ring would cross it;
+     the pill that appears with focus already marks the row. */
+  .cinder-segmented-control-container[data-cinder-stacked]
+    .cinder-segmented-control
+    .cinder-segmented-control-option[role='radio'] {
+    --_cinder-segmented-control-pill-focus-inset: initial;
+  }
+
   /* A stacked row is drawn at RadioGroup's rhythm: a row as tall as its label's line, a gap of
      space-2 between rows. The touch target is the hit area (an invisible box 44px tall centred on
      the row), never the drawn height, so a phone's list of choices reads like the RadioGroups
@@ -261,14 +285,15 @@
     gap: var(--cinder-space-1);
     padding: 0;
     border: none;
-    background: transparent;
+    background: var(--_cinder-segmented-control-track, transparent);
     box-shadow: none;
   }
 
   /* Each detached option is its own control, so its resting edge is the control edge, not the
      structural one that is exempt from 3:1. */
   .cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option {
-    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid
+      var(--_cinder-segmented-control-option-edge, var(--cinder-border-control));
     border-radius: var(--cinder-radius-md);
   }
 
@@ -299,7 +324,7 @@
        so its options are not nested inside anything and take the full radius. */
     border-radius: calc(var(--cinder-radius-md) - var(--cinder-border-width));
     background: transparent;
-    color: var(--cinder-text-muted);
+    color: var(--_cinder-segmented-control-label, var(--cinder-text-muted));
     cursor: pointer;
     font-weight: var(--cinder-font-medium);
     /* Room for a label that wraps at large text: with lines one em apart the glyphs of a second
@@ -315,7 +340,7 @@
   /* Separator between attached options */
   .cinder-segmented-control:not([data-cinder-detached])
     .cinder-segmented-control-option:not(:first-child)::before {
-    content: '';
+    content: var(--_cinder-segmented-control-separator, '');
     position: absolute;
     block-size: 60%;
     border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
@@ -547,8 +572,11 @@
     .cinder-segmented-control-option:hover:not(:disabled):not([aria-disabled='true']):not(
         [data-cinder-selected]
       ):not([data-cinder-current]):not([data-cinder-pressed]) {
-      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-      color: var(--cinder-text-default);
+      background: var(
+        --_cinder-segmented-control-hover,
+        color-mix(in oklch, var(--cinder-accent-solid), transparent 90%)
+      );
+      color: var(--_cinder-segmented-control-label-hover, var(--cinder-text-default));
     }
 
     /* Selected/pressed segments get hover feedback too, so they don't read as
@@ -574,6 +602,26 @@
         var(--cinder-accent-solid) 9%
       );
     }
+  }
+
+  /* ── Press ──────────────────────────────────────────────────────────────── */
+
+  /* A wash over whatever the option is filled with, for a host whose hover alone does not show a
+     press. An image, `none` unless the host sets one, so it draws nothing elsewhere. */
+  .cinder-segmented-control:not([data-cinder-variant='tablist'])
+    .cinder-segmented-control-option:active:not(:disabled):not([aria-disabled='true']):not(
+      [data-cinder-selected]
+    ):not([data-cinder-current]):not([data-cinder-pressed]) {
+    background-image: var(--_cinder-segmented-control-press, none);
+  }
+
+  .cinder-segmented-control:not([data-cinder-variant='tablist'])
+    .cinder-segmented-control-option:is(
+      [data-cinder-selected],
+      [data-cinder-current],
+      [data-cinder-pressed]
+    ):active:not(:disabled):not([aria-disabled='true']) {
+    background-image: var(--_cinder-segmented-control-pill-press, none);
   }
 
   /* ── Focus ──────────────────────────────────────────────────────────────── */
@@ -613,8 +661,9 @@
   .cinder-segmented-control-option[data-cinder-selected],
   .cinder-segmented-control-option[data-cinder-current] {
     background: var(--_cinder-segmented-control-pill);
-    color: var(--cinder-text-default);
-    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
+    color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
+    box-shadow: 0 0 0 var(--cinder-border-width)
+      var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));
   }
 
   .cinder-segmented-control-option-icon {
@@ -647,10 +696,11 @@
     .cinder-segmented-control-option[data-cinder-current],
   .cinder-segmented-control-option[data-cinder-pressed] {
     background: var(--_cinder-segmented-control-pill);
-    color: var(--cinder-text-default);
+    color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
     box-shadow:
       var(--cinder-shadow-sm),
-      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
+      inset 0 0 0 var(--cinder-border-width)
+        var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));
   }
 
   /* Keep the keyboard ring above the resting selection styles, including detached options. */
@@ -663,7 +713,11 @@
     /* The pill is a surface shift, not a fill (focus-ring-policy.md), so it keeps the tight ring.
        Move the contrast edge inside the pill to leave room for the focus indicator. */
     box-shadow:
-      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),
+      var(
+        --_cinder-segmented-control-pill-focus-inset,
+        inset 0 0 0 var(--cinder-border-width)
+          var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast))
+      ),
       0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
       0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
         var(--_cinder-segmented-control-ring, var(--cinder-ring-color));
@@ -750,7 +804,7 @@
   .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist']
     .cinder-segmented-control-option[data-cinder-selected] {
     background: transparent;
-    color: var(--cinder-accent-text);
+    color: var(--_cinder-segmented-control-tab-label, var(--cinder-accent-text));
   }
 
   /* The base `[data-cinder-selected]` rule paints the selection edge via
@@ -802,7 +856,7 @@
     .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist']
       .cinder-segmented-control-option[data-cinder-selected]:hover {
       background: transparent;
-      color: var(--cinder-accent-text);
+      color: var(--_cinder-segmented-control-tab-label, var(--cinder-accent-text));
     }
   }
 
@@ -818,7 +872,7 @@
     inset-inline: 0;
     inset-block-end: 0;
     block-size: 2px;
-    background: var(--cinder-accent-solid);
+    background: var(--_cinder-segmented-control-tab-indicator, var(--cinder-accent-solid));
     border-radius: var(--cinder-radius-full);
   }
 
@@ -854,7 +908,17 @@
   .cinder-segmented-control .cinder-segmented-control-option:disabled,
   .cinder-segmented-control .cinder-segmented-control-option[aria-disabled='true'],
   .cinder-segmented-control[aria-disabled='true'] .cinder-segmented-control-option {
-    color: var(--cinder-text-disabled);
+    color: var(--_cinder-segmented-control-disabled-label, var(--cinder-text-disabled));
+  }
+
+  /* No more specific than the rules above, so the forced-colors rules still outrank it. */
+  .cinder-segmented-control
+    .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):where(
+      [data-cinder-selected],
+      [data-cinder-current],
+      [data-cinder-pressed]
+    ) {
+    color: var(--_cinder-segmented-control-disabled-pill-label, var(--cinder-text-disabled));
   }
 
   /* An unavailable idle choice drops to regular weight, a cue that does not depend on colour and
@@ -874,13 +938,13 @@
      inside. */
   .cinder-segmented-control {
     --_cinder-segmented-control-disabled-edge: 0 0 0 var(--cinder-border-width)
-      var(--cinder-control-border-disabled);
+      var(--_cinder-segmented-control-disabled-edge-color, var(--cinder-control-border-disabled));
   }
 
   .cinder-segmented-control[data-cinder-detached],
   .cinder-segmented-control-option[data-cinder-pressed] {
     --_cinder-segmented-control-disabled-edge: inset 0 0 0 var(--cinder-border-width)
-      var(--cinder-control-border-disabled);
+      var(--_cinder-segmented-control-disabled-edge-color, var(--cinder-control-border-disabled));
   }
 
   /* A disabled control reads as disabled at a glance (s2#15): the inset track loses its fill for
@@ -890,7 +954,10 @@
       [data-cinder-detached]
     ) {
     background: transparent;
-    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
+    box-shadow: var(
+      --_cinder-segmented-control-track-shadow,
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled)
+    );
   }
 
   .cinder-segmented-control[aria-disabled='true']:not([data-cinder-variant='tablist'])
@@ -899,7 +966,7 @@
       [data-cinder-current],
       [data-cinder-pressed]
     ) {
-    background: var(--cinder-fill-disabled);
+    background: var(--_cinder-segmented-control-disabled-pill, var(--cinder-fill-disabled));
     box-shadow: var(--_cinder-segmented-control-disabled-edge);
   }
 
@@ -912,7 +979,7 @@
       [data-cinder-current],
       [data-cinder-pressed]
     ) {
-    background: var(--cinder-fill-disabled);
+    background: var(--_cinder-segmented-control-disabled-pill, var(--cinder-fill-disabled));
   }
 
   /* Its flat edge gives way to the focus ring while the segment has keyboard focus: an unavailable

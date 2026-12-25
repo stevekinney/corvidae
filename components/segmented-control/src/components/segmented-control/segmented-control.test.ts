@@ -205,10 +205,10 @@ describe('SegmentedControl — single mode', () => {
   test('group-level disabled: the track and the chosen segment take the disabled look', () => {
     const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
     expect(css).toMatch(
-      /\.cinder-segmented-control\[aria-disabled='true'\]:not\(\[data-cinder-variant='tablist'\]\):not\(\s*\[data-cinder-detached\]\s*\) \{\s*background: transparent;\s*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
+      /\.cinder-segmented-control\[aria-disabled='true'\]:not\(\[data-cinder-variant='tablist'\]\):not\(\s*\[data-cinder-detached\]\s*\) \{\s*background: transparent;\s*box-shadow: var\(\s*--_cinder-segmented-control-track-shadow,\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\)\s*\);/,
     );
     expect(css).toMatch(
-      /\[data-cinder-pressed\]\s*\) \{\s*background: var\(--cinder-fill-disabled\);\s*box-shadow: var\(--_cinder-segmented-control-disabled-edge\);/,
+      /\[data-cinder-pressed\]\s*\) \{\s*background: var\(--_cinder-segmented-control-disabled-pill, var\(--cinder-fill-disabled\)\);\s*box-shadow: var\(--_cinder-segmented-control-disabled-edge\);/,
     );
   });
 
@@ -1278,7 +1278,7 @@ describe('SegmentedControl — pressed neighbours and the focused selected pill'
   test('the focus ring of a chosen option keeps the resting inset contrast edge under it', () => {
     const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
     expect(css).toMatch(
-      /\[data-cinder-current\]:focus-visible \{[^}]*box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-contrast\),/s,
+      /\[data-cinder-current\]:focus-visible \{[^}]*box-shadow:\s*var\(\s*--_cinder-segmented-control-pill-focus-inset,\s*inset 0 0 0 var\(--cinder-border-width\)\s*var\(--_cinder-segmented-control-pill-edge, var\(--cinder-border-contrast\)\)\s*\),/s,
     );
   });
 });
@@ -1308,7 +1308,9 @@ describe('SegmentedControl — the selected segment is a raised surface pill', (
     const rules = declarations.join('\n');
 
     expect(rules).toContain('background: var(--_cinder-segmented-control-pill);');
-    expect(rules).toContain('color: var(--cinder-text-default);');
+    expect(rules).toContain(
+      'color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));',
+    );
     expect(rules).not.toContain('--cinder-accent-solid');
     expect(rules).not.toContain('--cinder-accent-contrast');
   });
@@ -1513,7 +1515,9 @@ describe('SegmentedControl — disabled option face', () => {
       ".cinder-segmented-control .cinder-segmented-control-option[aria-disabled='true']",
       ".cinder-segmented-control[aria-disabled='true'] .cinder-segmented-control-option",
     ]) {
-      expect(declarationsFor(css, selector).get('color')).toBe('var(--cinder-text-disabled)');
+      expect(declarationsFor(css, selector).get('color')).toBe(
+        'var(--_cinder-segmented-control-disabled-label, var(--cinder-text-disabled))',
+      );
     }
   });
 });
