@@ -2,7 +2,7 @@
   export const title = 'Editable override';
   export const featured = true;
   export const description =
-    'With a numeric editor as its children, the field shows a boxed input. Changing the value makes it a local override: the rail turns accent and a reset returns to the inherited value.';
+    'With a numeric editor as its children, the field shows a boxed input. Changing the value makes it a local override: a bar marks it and a reset returns to the inherited value.';
 </script>
 
 <script lang="ts">

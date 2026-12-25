@@ -354,7 +354,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
     props: {
       title: 'Invite a teammate',
       description: 'Anyone with this link can join the project until you turn it off.',
-      value: 'https://app.example.com/invite/abc123xyz',
+      value: 'example.com/i/k7m2',
     },
   },
   'shortcut-field': { props: { label: 'Open command palette', value: ['Control', 'K'] } },
