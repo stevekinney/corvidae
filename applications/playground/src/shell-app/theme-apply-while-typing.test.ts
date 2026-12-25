@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, waitUntil } from '@lostgradient/testing';
 
 import { catalogueRowByPath } from './theme-builder-catalogue.ts';
 import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -93,7 +93,8 @@ describe('a value typed while Apply is still checking', () => {
     await settle();
     await typeInto(field, newer);
     release();
-    for (let turn = 0; turn < 20; turn += 1) await settle();
+    await waitUntil(() => controller.history!.entries.length === 1);
+    await settle();
 
     expect(controller.history!.entries).toHaveLength(1);
     expect(field().value).toBe(newer);
@@ -101,7 +102,8 @@ describe('a value typed while Apply is still checking', () => {
     expect(apply().disabled).toBe(false);
 
     apply().click();
-    for (let turn = 0; turn < 20; turn += 1) await settle();
+    await waitUntil(() => controller.history!.entries.length === 2);
+    await settle();
     expect(controller.history!.entries).toHaveLength(2);
     expect(controller.draft!.inputBuffer).toEqual({});
     expect(field().value).toBe(newer);
