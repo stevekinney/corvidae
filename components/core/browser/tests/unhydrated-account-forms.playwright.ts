@@ -228,8 +228,9 @@ test.describe('under a coarse pointer', () => {
   test('both row controls take a touch across 44 pixels', async ({ page }) => {
     await openServerRenderedPage(page, rendered, { path: PATH });
     for (const control of rowControls(page)) {
-      await control.scrollIntoViewIfNeeded();
       const hit = await control.evaluate((element) => {
+        // Centred, since a point outside the viewport hits nothing.
+        element.scrollIntoView({ block: 'center' });
         const { x, y, width, height } = element.getBoundingClientRect();
         // Just inside the edges of a 44 pixel square on the control's centre.
         return [-21.5, 21.5].flatMap((across) =>
