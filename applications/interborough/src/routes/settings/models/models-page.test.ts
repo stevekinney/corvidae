@@ -86,6 +86,8 @@ function open(
     openrouterModels?: ReturnType<typeof model>[];
     /** Answers the plan's routes (`/host/chatgpt*`). */
     chatgpt?: FakeHost['chatgpt'];
+    /** Who the host says the session is; every scope when left out. */
+    session?: FakeHost['session'];
     /** The models each provider offers, in place of the page's usual ones. */
     offered?: Parameters<typeof installFakeHost>[0]['offered'];
     keyless?: string[];
@@ -160,6 +162,7 @@ function open(
     ...(options.lockReason === undefined ? {} : { lockReason: options.lockReason }),
   });
   if (options.chatgpt !== undefined) host.chatgpt = options.chatgpt;
+  if (options.session !== undefined) host.session = options.session;
   if (options.plugins !== undefined) pluginHost = installFakePluginHost(options.plugins);
   landAt(options.at ?? '/settings/models');
   return render(RouteOutletHarness, {
@@ -1568,6 +1571,146 @@ describe('the ChatGPT row (COR-3255)', () => {
   }
 
   const unchecked = 'Your ChatGPT account couldn’t be checked.';
+  const member = { subject: 'person', scopes: ['schedules:read'] as const };
+
+  test.each([
+    ['unknown', { accountUnknown: true }, `${unchecked} Retry.`],
+    ['refused', { denied: 'permission' }, 'Agents can’t run on this plan here.'],
+  ])(
+    'points an %s account at no API key for one who may not write',
+    async (_which, status, says) => {
+      const { container } = await openWith(
+        { ...usable, signedIn: false, planUse: 'granted', ...status },
+        { session: member },
+      );
+
+      await waitFor(() => expect(text(row(container))).toContain(says));
+      expect(text(row(container))).not.toMatch(/use an API key(\.| instead)/i);
+    },
+  );
+
+  const writer = { subject: 'person', scopes: ['settings:write'] as const };
+  const STARTED = {
+    attemptId: 'attempt',
+    authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
+  };
+
+  test.each([
+    ['the person may write', writer, ' Use an API key instead.'],
+    ['the person may not write', member, ''],
+  ])(
+    'holds sign-in after a refusal until the member changes, when %s',
+    async (_who, session, then) => {
+      const opened = window.open;
+      window.open = () =>
+        ({ location: { replace: () => undefined }, close: () => undefined }) as never;
+      try {
+        let queries: QueryClient | undefined;
+        const { container, plan } = await openWith(
+          { ...usable, signedIn: false },
+          {
+            session,
+            onQueryClient: (client) => (queries = client),
+          },
+        );
+        plan.start = Response.json({ error: 'forbidden' }, { status: 403 });
+        const button = () =>
+          within(row(container)).getByRole('button', { name: 'Continue with ChatGPT' });
+        await waitFor(() => expect(button().getAttribute('aria-disabled')).toBeNull());
+        await waitFor(() => expect(queries!.getQueryData(queryKeys.hostSession())).toBeDefined());
+
+        await press(container, 'Continue with ChatGPT');
+
+        // The words first: the button is also held while the start is under way.
+        await waitFor(() =>
+          expect(text(row(container))).toContain(`You can’t sign in to ChatGPT here.${then}`),
+        );
+        expect(button().getAttribute('aria-disabled')).toBe('true');
+        expect(text(row(container))).not.toMatch(/try again|member|someone/i);
+        if (then === '') expect(text(row(container))).not.toContain('API key instead');
+
+        queries!.setQueryData(queryKeys.hostSession(), {
+          subject: 'another',
+          scopes: ['settings:write'],
+        });
+
+        await waitFor(() => expect(button().getAttribute('aria-disabled')).toBeNull());
+        expect(text(row(container))).not.toContain('You can’t sign in');
+      } finally {
+        window.open = opened;
+      }
+    },
+  );
+
+  test('never says Connected and that the sign-in did not finish together', async () => {
+    const opened = window.open;
+    window.open = () =>
+      ({ location: { replace: () => undefined }, close: () => undefined }) as never;
+    try {
+      const { container, plan } = await openWith({ ...usable, signedIn: false });
+      plan.start = Response.json(STARTED);
+      await waitFor(() => expect(actionsOf(row(container))).toContain('Continue with ChatGPT'));
+      plan.status = {
+        ...usable,
+        planUse: 'granted',
+        email: EMAIL,
+        attempt: { id: 'attempt', outcome: 'failed' },
+      };
+
+      await press(container, 'Continue with ChatGPT');
+
+      await waitFor(() => expect(text(row(container))).toContain('Connected'));
+      expect(text(row(container))).not.toContain('didn’t finish');
+    } finally {
+      window.open = opened;
+    }
+  });
+
+  test.each([
+    ['the saved sign-in expires', { expired: true, signedIn: false }],
+    ['the plan’s use is lost', { planUse: 'not_granted', signedIn: false }],
+  ])('reads the agent catalog again when %s', async (_why, change) => {
+    let queries: QueryClient | undefined;
+    const { container, plan } = await openWith(
+      { ...usable, email: EMAIL },
+      { onQueryClient: (client) => (queries = client) },
+    );
+    await waitFor(() => expect(actionsOf(row(container))).toContain('Sign out'));
+    queries!.setQueryData(queryKeys.agents.catalog(), { models: [], tools: [] });
+    const invalidated = () => queries!.getQueryState(queryKeys.agents.catalog())?.isInvalidated;
+    expect(invalidated()).toBe(false);
+
+    plan.status = { ...usable, email: EMAIL, ...change };
+    await queries!.refetchQueries({ queryKey: ['host', 'chatgpt'] });
+
+    await waitFor(() => expect(invalidated()).toBe(true));
+  });
+
+  test('reads the agent catalog again after a sign-in that changes nothing else it shows', async () => {
+    const opened = window.open;
+    window.open = () =>
+      ({ location: { replace: () => undefined }, close: () => undefined }) as never;
+    try {
+      let queries: QueryClient | undefined;
+      // Signed out to the catalog before and after, so only the completed attempt tells.
+      const denied = { ...usable, signedIn: false, planUse: 'granted', denied: 'selection' };
+      const { container, plan } = await openWith(denied, {
+        onQueryClient: (client) => (queries = client),
+      });
+      plan.start = Response.json(STARTED);
+      await waitFor(() => expect(actionsOf(row(container))).toContain('Sign in again'));
+      queries!.setQueryData(queryKeys.agents.catalog(), { models: [], tools: [] });
+      const invalidated = () => queries!.getQueryState(queryKeys.agents.catalog())?.isInvalidated;
+      expect(invalidated()).toBe(false);
+      plan.status = { ...denied, attempt: { id: 'attempt', outcome: 'completed' } };
+
+      await press(container, 'Sign in again');
+
+      await waitFor(() => expect(invalidated()).toBe(true));
+    } finally {
+      window.open = opened;
+    }
+  });
 
   test.each([
     [
@@ -1615,7 +1758,11 @@ describe('the ChatGPT row (COR-3255)', () => {
       ['Use an API key', 'Sign out', 'Sign in again'],
     ],
     ['unavailable', 'The plan couldn’t be checked', ['Use an API key', 'Sign out', 'Retry']],
-    ['permission', 'This plan can’t be used here.', ['Use an API key', 'Sign out']],
+    [
+      'permission',
+      'Agents can’t run on this plan here. Use an API key instead.',
+      ['Use an API key', 'Sign out'],
+    ],
   ])('never reads a plan denied for %s as signed out', async (denied, says, actions) => {
     const { container } = await openWith({ ...refused, denied });
 
@@ -1625,9 +1772,17 @@ describe('the ChatGPT row (COR-3255)', () => {
   });
 
   test.each([
-    ['selection', ['Use an API key', 'Sign out', 'Sign in again']],
-    [undefined, ['Use an API key', 'Sign out']],
-  ])('keeps the usage limit’s words when the plan is denied: %s', async (denied, actions) => {
+    [
+      'selection',
+      'Your ChatGPT plan reached its limit. After it resets, sign in again so agents can use it.',
+      ['Use an API key', 'Sign out', 'Sign in again'],
+    ],
+    [
+      undefined,
+      'Runs on your ChatGPT plan stop until the limit resets.',
+      ['Use an API key', 'Sign out'],
+    ],
+  ])('says what a plan at its limit needs, denied: %s', async (denied, says, actions) => {
     const { container } = await openWith({
       ...refused,
       signedIn: denied === undefined,
@@ -1636,34 +1791,8 @@ describe('the ChatGPT row (COR-3255)', () => {
     });
 
     await waitFor(() => expect(text(row(container))).toContain('Plan limit reached'));
-    expect(text(row(container))).toContain('until the limit resets');
+    expect(text(row(container))).toContain(says);
     expect(actionsOf(row(container))).toEqual(actions);
-  });
-
-  test('says the person cannot sign in here when the start is refused', async () => {
-    const opened = window.open;
-    window.open = () =>
-      ({ location: { replace: () => undefined }, close: () => undefined }) as never;
-    try {
-      const { container, plan } = await openWith({ ...usable, signedIn: false });
-      plan.start = Response.json({ error: 'forbidden' }, { status: 403 });
-      await waitFor(() =>
-        expect(
-          within(row(container))
-            .getByRole('button', { name: 'Continue with ChatGPT' })
-            .getAttribute('aria-disabled'),
-        ).toBeNull(),
-      );
-
-      await press(container, 'Continue with ChatGPT');
-
-      await waitFor(() =>
-        expect(text(row(container))).toContain('You can’t sign in to ChatGPT here.'),
-      );
-      expect(text(row(container))).not.toMatch(/try again|member|someone/i);
-    } finally {
-      window.open = opened;
-    }
   });
 
   test('reads the agent catalog again after a sign-out, and writes no setting', async () => {

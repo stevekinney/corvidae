@@ -50,6 +50,8 @@ export type FakeHost = {
    * of a home nobody has signed in on.
    */
   chatgpt?: (method: string, path: string) => Response | undefined;
+  /** Answers `GET /host/session` with this while set, as for a member who may do less. */
+  session?: { subject: string; scopes: readonly string[] };
   restore(): void;
 };
 
@@ -132,6 +134,7 @@ export function installFakeHost(initial: {
   };
   const restore = installFetchImplementation(async (input, init) => {
     const path = new URL(urlOf(input), 'http://localhost').pathname;
+    if (path === '/host/session' && host.session !== undefined) return Response.json(host.session);
     if (path.startsWith('/host/chatgpt')) {
       const answered = host.chatgpt?.(init?.method ?? 'GET', path);
       if (answered !== undefined) return answered;

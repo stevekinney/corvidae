@@ -1588,8 +1588,10 @@ test.describe('model connections', () => {
     plan: Record<string, unknown>;
     /** Whether OpenAI holds an API key. */
     key?: boolean;
-    /** Whether the plan is connected, with a model. */
-    planProvider?: boolean;
+    /** Whether the plan lists a model; `'limited'` lists it on a plan that cannot run it for now. */
+    planProvider?: boolean | 'limited';
+    /** What the plan answers once a sign-in starts; a pending attempt when left out. */
+    started?: Record<string, unknown>;
     /** Whether a local provider with no key lists the same model. */
     local?: boolean;
     locked?: boolean;
@@ -1626,7 +1628,7 @@ test.describe('model connections', () => {
       if (fake.startStatus !== undefined) {
         return route.fulfill({ status: fake.startStatus, json: { error: 'refused' } });
       }
-      fake.plan = {
+      fake.plan = fake.started ?? {
         ...SIGNED_OUT,
         pending: true,
         attempt: { id: 'attempt', outcome: 'pending' },
@@ -1645,7 +1647,7 @@ test.describe('model connections', () => {
         models: { provider: string }[];
       };
       const added = [
-        ...(fake.planProvider === true ? ['chatgpt'] : []),
+        ...(fake.planProvider === undefined || fake.planProvider === false ? [] : ['chatgpt']),
         ...(fake.local === true ? ['ollama'] : []),
       ];
       const offering = [...added, ...(fake.key === true ? ['openai'] : [])];
@@ -1662,7 +1664,14 @@ test.describe('model connections', () => {
                 ? { ...provider, hasKey: true, configured: true, connected: true }
                 : provider,
             ),
-            ...added.map((name) => ({ name, hasKey: false, configured: false, connected: true })),
+            ...added.map((name) => ({
+              name,
+              hasKey: false,
+              configured: false,
+              ...(name === 'chatgpt' && fake.planProvider === 'limited'
+                ? { connected: false, showModelsWhenUnavailable: true }
+                : { connected: true }),
+            })),
           ],
           models: [...body.models, ...offering.map(sharedModel)],
         },
@@ -1680,11 +1689,11 @@ test.describe('model connections', () => {
   }
 
   /**
-   * Captures the state at both widths and then holds that nothing scrolls sideways. The capture
+   * Captures the state at each width and then holds that nothing scrolls sideways. The capture
    * comes first, so the same state can be pictured on a build that draws it otherwise.
    */
   async function pictured(page: Page, state: string, route: string = ROUTE) {
-    for (const width of [320, 1280] as const) {
+    for (const width of [320, 375, 768, 1280] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await captureForDesignReview(page, { route, state, source: SOURCE });
       expect(await sidewaysOverflow(page), `${state} at ${String(width)}`).toEqual([]);
@@ -1766,11 +1775,38 @@ test.describe('model connections', () => {
     const row = await openConnections(page);
     await pictured(page, 'chatgpt-limit-denied');
     await expect(row).toContainText('Plan limit reached');
+    await expect(row).toContainText('After it resets, sign in again so agents can use it.');
     await expect(row.getByRole('button')).toHaveText([
       'Use an API key',
       'Sign out',
       'Sign in again',
     ]);
+  });
+
+  test('keeps a limited plan’s models listed', async ({ page }) => {
+    await connect(page, {
+      plan: { ...REFUSED, issue: 'usage-limit', denied: 'selection' },
+      planProvider: 'limited',
+    });
+    const row = await openConnections(page);
+    const table = page.getByRole('table', { name: MODELS_COPY.models.tableLabel });
+    await expect(table).toBeVisible();
+    await pictured(page, 'chatgpt-limit-denied-models-listed');
+    await expect(row).toContainText('Plan limit reached');
+    await expect(table.locator('[data-model="chatgpt/gpt-5"]')).toBeVisible();
+  });
+
+  test('never says Connected beside a sign-in that did not finish', async ({ page }) => {
+    await connect(page, {
+      plan: SIGNED_OUT,
+      started: { ...SIGNED_IN, attempt: { id: 'attempt', outcome: 'failed' } },
+    });
+    const row = await openConnections(page);
+    await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+    await expect(row.getByRole('button')).toHaveText(['Use an API key', 'Sign out']);
+    await pictured(page, 'chatgpt-connected-after-unfinished-attempt');
+    await expect(row).toContainText('Connected');
+    await expect(row).not.toContainText('didn’t finish');
   });
 
   test('says an unknown account could not be checked and reads it again on Retry', async ({
@@ -1781,7 +1817,9 @@ test.describe('model connections', () => {
     });
     const row = await openConnections(page);
     await pictured(page, 'chatgpt-account-unknown');
-    await expect(row).toContainText('Your ChatGPT account couldn’t be checked.');
+    await expect(row).toContainText(
+      'Your ChatGPT account couldn’t be checked. Retry, or use an API key.',
+    );
     await expect(row).not.toContainText(LONG_EMAIL);
     await expect(row.getByRole('button')).toHaveText(['Use an API key', 'Retry']);
 
@@ -1803,7 +1841,7 @@ test.describe('model connections', () => {
     },
     {
       reason: 'permission',
-      says: 'This plan can’t be used here.',
+      says: 'Agents can’t run on this plan here. Use an API key instead.',
       actions: ['Use an API key', 'Sign out'],
     },
   ]) {
@@ -1829,7 +1867,8 @@ test.describe('model connections', () => {
     await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
     await expect(row.getByRole('status').last()).toBeVisible();
     await pictured(page, 'chatgpt-sign-in-refused');
-    await expect(row).toContainText('You can’t sign in to ChatGPT here.');
+    await expect(row).toContainText('You can’t sign in to ChatGPT here. Use an API key instead.');
+    await expect(row.getByRole('button', { name: 'Continue with ChatGPT' })).toBeDisabled();
   });
 
   test('keeps an ineligible account signed in', async ({ page }) => {

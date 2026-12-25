@@ -18,6 +18,7 @@
     openChatgptSignIn,
     type ChatgptConnection,
   } from '~/src/lib/host-chatgpt.ts';
+  import { getHostSession } from '~/src/lib/host-session.ts';
   import { queryKeys } from '~/src/lib/query.ts';
 
   interface Props {
@@ -30,6 +31,7 @@
   let active = $state<string>();
   let busy = $state(false);
   let failure = $state('');
+  const UNFINISHED = 'ChatGPT sign-in didn’t finish. Try again.';
 
   const queryClient = useQueryClient();
   const connectionKey = ['host', 'chatgpt'] as const;
@@ -42,6 +44,29 @@
       refetchInterval: (query) => (query.state.data?.pending === true ? 1000 : 5000),
     }),
     undefined,
+  );
+  // A session the host does not answer is not held back, because the host refuses the write itself.
+  const session = createQuery(
+    () => ({
+      queryKey: queryKeys.hostSession(),
+      queryFn: ({ signal }) => getHostSession({ signal }),
+      retry: false,
+    }),
+    undefined,
+  );
+  const canWrite = $derived(
+    session.data === undefined || session.data.scopes.includes('settings:write'),
+  );
+  // The words point at the API-key action only where this person can use it.
+  const keyOffered = $derived(!locked && canWrite);
+  const cannotSignIn = $derived(
+    `You can’t sign in to ChatGPT here.${keyOffered ? ' Use an API key instead.' : ''}`,
+  );
+  /** Who was refused a sign-in: the host refuses them again, until they or the page change. */
+  let refused = $state<{ readonly subject: string | undefined }>();
+  const signInRefused = $derived(
+    refused !== undefined &&
+      (refused.subject === undefined || refused.subject === session.data?.subject),
   );
   const current = $derived(connection.data);
   const blocked = $derived(locked || current?.available !== true);
@@ -63,8 +88,11 @@
     readonly message: string;
     readonly offers?: 'sign-in' | 'retry';
   };
-  const unusable: Denial = { status: 'Plan unavailable', message: 'This plan can’t be used here.' };
-  const denials: Record<NonNullable<ChatgptConnection['denied']>, Denial> = {
+  const unusable = $derived<Denial>({
+    status: 'Plan unavailable',
+    message: `Agents can’t run on this plan here.${keyOffered ? ' Use an API key instead.' : ''}`,
+  });
+  const denials = $derived<Record<NonNullable<ChatgptConnection['denied']>, Denial>>({
     selection: {
       status: 'Plan not chosen',
       message: 'Sign in again to choose the plan, so agents can run on it.',
@@ -80,7 +108,7 @@
     workload: unusable,
     billing: unusable,
     unsupported: unusable,
-  };
+  });
   const denial = $derived(current?.denied === undefined ? undefined : denials[current.denied]);
 
   function refreshModels(): void {
@@ -126,13 +154,13 @@
         refreshModels();
         void showToast('Signed in to ChatGPT');
       } else if (attempt?.id === started || attempt === undefined) {
-        failure = 'ChatGPT sign-in didn’t finish. Try again.';
+        failure = UNFINISHED;
       }
     });
   });
 
   async function start(): Promise<void> {
-    if (busy || blocked) return;
+    if (busy || blocked || signInRefused) return;
     failure = '';
     busy = true;
     try {
@@ -141,10 +169,11 @@
       await connection.refetch();
     } catch (error) {
       // Refused: another member holds the plan, or this session may not write. Neither is said.
-      failure =
-        error instanceof ChatgptRequestError && error.status === 403
-          ? 'You can’t sign in to ChatGPT here.'
-          : 'ChatGPT sign-in didn’t finish. Try again.';
+      if (error instanceof ChatgptRequestError && error.status === 403) {
+        refused = { subject: session.data?.subject };
+      } else {
+        failure = UNFINISHED;
+      }
     } finally {
       busy = false;
     }
@@ -167,7 +196,7 @@
     try {
       await openChatgptSignIn(attemptId);
     } catch {
-      failure = 'ChatGPT sign-in didn’t finish. Try again.';
+      failure = UNFINISHED;
       await connection.refetch();
     }
   }
@@ -248,7 +277,8 @@
       label: 'Sign in again',
       variant: 'primary',
       changes: true,
-      disabled: busy,
+      disabled: busy || signInRefused,
+      ...(signInRefused ? { disabledReason: cannotSignIn } : {}),
       onclick: () => void start(),
     };
     if (unknown) return [keyAction, retryAction];
@@ -269,7 +299,8 @@
       {
         label: 'Continue with ChatGPT',
         changes: true,
-        disabled: blocked || busy,
+        disabled: blocked || busy || signInRefused,
+        ...(signInRefused ? { disabledReason: cannotSignIn } : {}),
         onclick: () => void start(),
       },
     ];
@@ -288,7 +319,11 @@
       <InlineLoading status="active" description="Waiting for you to sign in in your browser" />
     {:else if unknown}
       <StatusDot status="warning" label="Not checked" labelVisible />
-      <span class="account">Your ChatGPT account couldn’t be checked.</span>
+      <span class="account">
+        Your ChatGPT account couldn’t be checked. {keyOffered
+          ? 'Retry, or use an API key.'
+          : 'Retry.'}
+      </span>
     {:else if expired}
       <StatusDot status="warning" label="Sign in again" labelVisible />
       <span class="account">
@@ -310,8 +345,10 @@
     {:else if limited}
       <StatusDot status="warning" label="Plan limit reached" labelVisible />
       <span class="account">
-        {current?.email ? `Signed in as ${current.email}. ` : ''}Runs on your ChatGPT plan stop
-        until the limit resets.
+        {current?.email ? `Signed in as ${current.email}. ` : ''}
+        {current?.denied === 'selection'
+          ? 'Your ChatGPT plan reached its limit. After it resets, sign in again so agents can use it.'
+          : 'Runs on your ChatGPT plan stop until the limit resets.'}
         <a href="https://chatgpt.com/#settings/usage" target="_blank" rel="noreferrer"
           >Manage usage</a
         >
@@ -337,7 +374,11 @@
         >
       {/if}
     {/if}
-    {#if failure !== ''}<span class="account failure" role="status">{failure}</span>{/if}
+    {#if signInRefused && current?.signedIn !== true}
+      <span class="account failure" role="status">{cannotSignIn}</span>
+    {:else if failure !== '' && !(failure === UNFINISHED && current?.signedIn === true)}
+      <span class="account failure" role="status">{failure}</span>
+    {/if}
   {/snippet}
 </GroupedListItem>
 
