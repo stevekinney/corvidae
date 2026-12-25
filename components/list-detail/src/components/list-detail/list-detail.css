@@ -291,10 +291,10 @@
   }
 
   /* Rows sit inset in the pane, as side navigation and menu rows sit in theirs: a fill or a ring
-   * rounds all four corners clear of both pane edges and of a group heading's rule, wherever the
-   * row is. The row's own inline padding drops to match, so its text stays on the header's edge.
-   * The padding, not the global `li` margin, sets the pitch, so the first row under a heading
-   * and the last above the next get the same space. */
+   * keeps its corners clear of both pane edges and of a group heading's rule, wherever the row is.
+   * The row's own inline padding drops to match, so its text stays on the header's edge. The
+   * padding, not the global `li` margin, sets the pitch, so the first row under a heading and the
+   * last above the next get the same space. */
   .cinder-list-detail__row {
     margin: 0;
     padding: var(--cinder-space-0-5) var(--cinder-space-2);

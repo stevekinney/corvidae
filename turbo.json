@@ -509,7 +509,7 @@
       "inputs": [
         "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
         "$TURBO_ROOT$/components/examples/browser/fixture-support/**",
-        "$TURBO_ROOT$/packages/component-tooling/browser-spec-placement.json",
+        "$TURBO_ROOT$/testing/testing/src/browser/own-suite-specs.ts",
         "$TURBO_ROOT$/components/*/browser/**",
         "$TURBO_ROOT$/packages/*/browser/**",
         "!$TURBO_ROOT$/{components,packages}/*/browser/{.playwright,test-results}/**",
@@ -629,12 +629,12 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
-        "$TURBO_ROOT$/packages/component-tooling/browser-file-placement.json",
-        "$TURBO_ROOT$/packages/component-tooling/browser-spec-placement.json",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/environment-configuration.ts"
       ],
-      "outputs": []
+      "outputs": [
+        "$TURBO_ROOT$/components/examples/browser/fixture-support/test-results/fixture-screenshots/size-containers/**"
+      ]
     },
     "@lostgradient/credentials#test:browser": {
       "dependsOn": ["transit", "^metadata"],
@@ -671,8 +671,6 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
-        "$TURBO_ROOT$/packages/component-tooling/browser-file-placement.json",
-        "$TURBO_ROOT$/packages/component-tooling/browser-spec-placement.json",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/environment-configuration.ts"
       ],
@@ -697,8 +695,6 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/scripts/chef/ci-replay.ts",
-        "$TURBO_ROOT$/packages/component-tooling/browser-file-placement.json",
-        "$TURBO_ROOT$/packages/component-tooling/browser-spec-placement.json",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/environment-configuration.ts"
       ],
