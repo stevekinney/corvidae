@@ -1,9 +1,9 @@
 {
   "issue": "COR-3536",
   "branch": "steve/cor-3536-sign-in-components",
-  "checkedAt": "15cb870a6539700d017e9e6adfd00d284c10e308",
+  "checkedAt": "21aaf9772167e6860816bce3c80a5186cf1f8d2d",
   "briefVersion": "a32bd85704ee",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -87,8 +87,8 @@
     },
     {
       "id": "AC17",
-      "status": "not-met",
-      "evidence": "No design review has passed; the reviewer's findings are corrected and await that reviewer."
+      "status": "met-on-branch",
+      "evidence": "The design reviewer approved PR 2035 at 606afb76ffa217d961ed3dc6c9c36069e0bbd83b with nothing open, as relayed by the coordinator."
     },
     {
       "id": "AC18",
