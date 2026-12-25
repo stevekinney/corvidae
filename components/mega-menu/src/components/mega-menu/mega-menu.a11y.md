@@ -14,7 +14,7 @@
 
 `viewportPlacement="overlay"` takes the open panel out of flow and anchors it under the trigger row, for a MegaMenu in a header or another fixed-height container. The disclosure model is unchanged: `aria-expanded`, `aria-controls`, Escape restoring focus to the trigger, and focus leaving the menu closing it all behave as they do inline. The panel paints over later content, so it carries `z-index: var(--cinder-z-dropdown)`. Use `inline` inside a collapsed mobile menu panel, which is a scrolling surface that would clip an overlay.
 
-A MegaMenu inside NavigationBar is a nested labelled `nav` landmark. Give it a distinct `label` such as `Products`, never the default `Main navigation` that the bar already uses.
+A MegaMenu inside Navigation is a nested labelled `nav` landmark. Give it a distinct `label` such as `Products`, never the default `Main navigation` that the bar already uses.
 
 ## Nested submenu (master/detail) review
 

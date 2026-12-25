@@ -54,7 +54,7 @@ The title is an `h1` by default and names the section; set `headingLevel={2}` wh
 
 `tone` sets the surface: `plain` draws none, `tint` a faint accent wash, and `glow` two soft accent glows at opposite corners. The glow is hidden from assistive technology and is not drawn when the person asks for more contrast or forces colours; in those modes a backdrop's scrim becomes opaque. The hero's height comes from its content, never the viewport, and its layout answers to its own width through a container query.
 
-Content after the actions, such as small print or a row of customer logos, goes in the default snippet. Page navigation is not part of the hero: put a `NavigationBar` above it.
+Content after the actions, such as small print or a row of customer logos, goes in the default snippet. Page navigation is not part of the hero: put a `Navigation` above it.
 
 ## Title settings
 

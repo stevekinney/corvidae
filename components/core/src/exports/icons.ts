@@ -55,7 +55,6 @@ export {
   MessageCircle,
   MessageSquare,
   MoreHorizontal,
-  Navigation,
   Paperclip,
   Pencil,
   Pilcrow,

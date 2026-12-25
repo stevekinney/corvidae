@@ -10,8 +10,8 @@
   ],
   "avoidWhen": [
     { "reason": "Grouping controls with arrow-key navigation between them — use toolbar." },
-    { "reason": "Switching between an app's top-level sections — use navigation-bar." }
+    { "reason": "Switching between an app's top-level sections — use navigation." }
   ],
-  "related": ["page-header", "toolbar", "navigation-bar"],
-  "rationale": "Nearest alternatives: Toolbar is the WAI-ARIA roving-tabindex control group and NavigationBar is a bar of navigation items; neither is a material bar that carries the page's title."
+  "related": ["page-header", "toolbar", "navigation"],
+  "rationale": "Nearest alternatives: Toolbar is the WAI-ARIA roving-tabindex control group and Navigation is a bar of navigation items; neither is a material bar that carries the page's title."
 }
