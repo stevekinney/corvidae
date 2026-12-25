@@ -28,8 +28,9 @@ async function pressAndKeepPending(page: Page, state: string, path: string): Pro
   await button.scrollIntoViewIfNeeded();
   const box = await button.boundingBox();
   if (box === null) throw new Error(`The submit button of ${path} is not drawn`);
+  // The request, not its answer: Firefox reports no response for a form post answered with 204.
   await Promise.all([
-    page.waitForResponse(new URL(path, FIXTURE_ORIGIN).href),
+    page.waitForRequest(new URL(path, FIXTURE_ORIGIN).href),
     page.mouse.click(box.x + box.width / 2, box.y + box.height / 2),
   ]);
   await expect(button).toHaveAttribute('aria-busy', 'true');

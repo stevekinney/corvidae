@@ -102,8 +102,8 @@
   />
 </div>
 
-<!-- A start step for which the server already knows the address. It stays last: the scriptless
-     specs click the blocks above where they stand. -->
+<!-- A start step for which the server already knows the address. It stays last: placed above the
+     code step, the scriptless "the code form posts the code" never saw its button hold still. -->
 <div data-testid="supplied">
   <SignInForm {methods} attempt={{ purpose: 'sign-in', step: 'start', email: 'ada@example.com' }} />
 </div>

@@ -9,7 +9,6 @@
 
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
-import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   openServerRenderedPage,
@@ -207,13 +206,18 @@ test.describe('layout of the server HTML', () => {
     });
   }
 
-  test('the add button does not span a phone', async ({ page }) => {
-    await resizeAndSettle(page, { width: 320, height: 900 });
-    const list = page.getByTestId('passkeys');
-    const add = list.getByRole('button', { name: 'Add a passkey' });
-    const [added, listed] = await Promise.all([box(add), box(list)]);
-    expect(added.width).toBeLessThan(listed.width);
-    expect(await right(add)).toBeCloseTo(await right(list), 0);
+  // Loaded at this width, not resized to it: with JavaScript off, Firefox never finishes the
+  // animation `resizeAndSettle` waits on.
+  test.describe('at a phone width', () => {
+    test.use({ viewport: { width: 320, height: 900 } });
+
+    test('the add button does not span a phone', async ({ page }) => {
+      const list = page.getByTestId('passkeys');
+      const add = list.getByRole('button', { name: 'Add a passkey' });
+      const [added, listed] = await Promise.all([box(add), box(list)]);
+      expect(added.width).toBeLessThan(listed.width);
+      expect(await right(add)).toBeCloseTo(await right(list), 0);
+    });
   });
 });
 

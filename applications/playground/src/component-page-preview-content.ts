@@ -256,7 +256,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   },
   pagination: { props: { totalPages: 12, currentPage: 3 } },
   'parameter-field': { props: { label: 'Request timeout', base: 30, unit: 'seconds' } },
-  // The next three, and `sign-in-form` below, draw no passkey, session or method without content.
+  // This, `session-list` and `sign-in-form` draw no passkey, session or method without content.
   'passkey-list': {
     props: {
       passkeys: [
