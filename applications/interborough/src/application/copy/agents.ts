@@ -696,9 +696,11 @@ export const AGENT_PAGE_COPY = {
     noChats: 'No chats yet',
     /**
      * The status line's count reads as the agent list's does ("4 chats", rows 38b and 46g). It
-     * covers only the chats the person started, and says so on the count itself.
+     * covers only the chats the person started, and says so on the count itself, with how the
+     * Chats tab's own count differs: theirs from every origin, archived ones left out.
      */
-    chatsStartedNote: 'Counts only the chats you started.',
+    chatsStartedNote:
+      'Counts only the chats you started. The Chats tab also counts schedule and goal chats, but not archived ones.',
     /** Before the link that fixes it. */
     needsProvider: 'Needs a model provider.',
     connectProvider: 'Connect a provider',
