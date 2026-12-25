@@ -87,6 +87,9 @@ function otherBorderedCases(): FrameCase[] {
   const tagInput = (page: Page) => page.locator('.cinder-tag-input__input').first();
   const tagControl = (page: Page) => page.locator('.cinder-tag-input__control').first();
   const combobox = (page: Page) => page.locator('.cinder-combobox__input').first();
+  // PinInput is one input over drawn cells: the input takes focus and the caret's cell is the
+  // frame that rings.
+  const pinEntry = (page: Page) => page.locator('.cinder-pin-input__input').first();
   const pinSegment = (page: Page) => page.locator('.cinder-pin-input__segment').first();
   const multiSelect = (page: Page) => page.locator('.cinder-multi-select__trigger').first();
   const search = (page: Page) => page.locator('.cinder-search-field__input').first();
@@ -148,14 +151,14 @@ function otherBorderedCases(): FrameCase[] {
       control: 'PinInput segment',
       state: 'default',
       slug: 'pin-input',
-      focusTarget: pinSegment,
+      focusTarget: pinEntry,
       frame: pinSegment,
     },
     {
       control: 'PinInput segment',
       state: 'invalid',
       slug: 'pin-input',
-      focusTarget: pinSegment,
+      focusTarget: pinEntry,
       frame: pinSegment,
       prepare: setAttribute(
         (page) => page.locator('.cinder-pin-input').first(),

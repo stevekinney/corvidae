@@ -11,6 +11,8 @@
 - The visible label rendered by the `label` prop sits in a `<label for={id}>`. Consumers without a visible label should pass the first-class `aria-label` prop.
 - `description` and `error` are wired via the shared `field-control.ts` contract: the input carries `aria-describedby` pointing at the rendered helper paragraph(s), and `aria-invalid="true"` when `error` is set.
 
+In server HTML that no script has hydrated, the text input points at a `datalist` of the enabled option labels, which the browser presents. The attribute is removed at mount, so the listbox is the only list.
+
 ## Keyboard
 
 | Key       | Behavior                                                            |

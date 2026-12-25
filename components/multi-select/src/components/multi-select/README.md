@@ -46,6 +46,12 @@ Give items a `group` name to render them under headings. Ungrouped items come fi
 
 The options list stays anchored to the field at every viewport width inside an open modal dialog, including a bottom sheet.
 
+## Native forms
+
+With `name`, a submitted form carries one `name` entry per selected item, mounted or not. Unhydrated (server HTML that no script has hydrated) the options are native checkboxes in a native popover, and the entries are in item order. Mounted, hidden inputs send them in the order they were selected. A selected item that is disabled is still sent; a disabled field sends nothing. Boxes checked before hydration stay checked.
+
+Without the script, `filterable` draws no filter field, arrow keys do not move between options (Tab does), the trigger keeps showing the selection the server rendered, the clear button is hidden, and `required` is not enforced. A browser without popover support does not hide the server-rendered list until the script runs.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -62,7 +68,7 @@ The options list stays anchored to the field at every viewport width inside an o
 | `filterable` | `boolean` | no | — | Enables the filter input rendered above the options list. |
 | `id` | `string` | yes | — | Unique identifier — required for label association and ARIA wiring. |
 | `label` | `string` | no | — | Visible label rendered in a `<label>` associated via `for`. |
-| `name` | `string` | no | — | Native form field name. Emits one hidden input per selected id. |
+| `name` | `string` | no | — | Native form field name. Submits one entry per selected id. |
 | `placeholder` | `string` | no | — | Placeholder text when nothing is selected. |
 | `readonly` | `boolean` | no | — | Prevents changing selection while still allowing viewing current selections. |
 | `required` | `boolean` | no | — | Marks the field required and shows the required marker on the label. |

@@ -201,14 +201,7 @@ function commitTerminalFromCompleting(
           ? { dispositionReason: input.error }
           : {}),
       })),
-      ...buildTerminalResolutionWrites(
-        nextRecord.workflowId,
-        nextRecord.operationId,
-        input.status === 'completed'
-          ? { status: 'completed', value: input.value }
-          : { status: 'failed', error: input.error ?? 'Remote activity failed' },
-        nextRecord.workflowExecutionToken,
-      ),
+      ...buildTerminalResolutionWrites(nextRecord, input.value),
     ],
   );
 }
@@ -347,16 +340,7 @@ async function resolveCooperativeCancellation(
         disposition: 'cancelled',
         dispositionAt: now,
       })),
-      ...buildTerminalResolutionWrites(
-        nextRecord.workflowId,
-        nextRecord.operationId,
-        {
-          status: 'failed',
-          error: nextRecord.cancellationReason,
-          failureCategory: 'cancellation',
-        },
-        nextRecord.workflowExecutionToken,
-      ),
+      ...buildTerminalResolutionWrites(nextRecord),
     ],
   );
   if (!committed.ok) return committed;

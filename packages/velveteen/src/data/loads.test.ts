@@ -7,7 +7,7 @@ import type { PagePayload, RuntimeRegistry } from "./contract.ts";
 import { runUniversalLoads } from "./loads.ts";
 import { emptyUses, shouldRerun, trackLoad } from "./tracking.ts";
 import { LoadFailure, createErrorPayload } from "./errors.ts";
-import { assertRegistryPayload } from "./validate.ts";
+import { assertPayload, assertRegistryPayload } from "./validate.ts";
 import { selectServerLoads } from "../client/load-selection.ts";
 const payload = (url = "https://app.test/items/one?x=1"): PagePayload => ({
   version: 1,
@@ -397,4 +397,14 @@ test("a component starts importing before the universal modules arrive, and its 
   await requested.promise;
   universal.resolve({});
   expect(await rejectionOf(work)).toBe(missing);
+});
+
+test("malformed error page stylesheets are rejected before they reach the document", () => {
+  for (const errorStylesheets of [{}, [1], [[1]]])
+    expect(() => assertPayload({ ...payload(), errorStylesheets })).toThrow(
+      "Invalid page payload",
+    );
+  expect(() =>
+    assertPayload({ ...payload(), errorStylesheets: [null, ["/a.css"]] }),
+  ).not.toThrow();
 });

@@ -136,7 +136,10 @@ function examplePath(component: string, id: string): string {
 
 /** Server-render output carries hydration markers; a static page needs none of them. */
 function stripHydrationMarkers(html: string): string {
-  return html.replaceAll(/<!--[\s\S]*?-->/g, '').replaceAll(/>\s+</g, '> <');
+  return html
+    .replaceAll(/<!--[\s\S]*?-->/g, '')
+    .replaceAll(/\sdata-cinder-adopt="[^"]*"/g, '')
+    .replaceAll(/>\s+</g, '> <');
 }
 
 /** Every class the markup uses, base classes before modifier classes, each once. */

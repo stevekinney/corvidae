@@ -12,25 +12,35 @@
      * read as a spinner. */
     min-inline-size: 1rem;
     min-block-size: 1rem;
+    vertical-align: -0.125em;
+    flex-shrink: 0;
+    /* The box stays still and only what it holds turns (the ring below, or the arc's SVG). A turning
+       square reaches past its own box by its corners, which made a small slot scroll; this clips
+       those empty corners, which clipping the turning element itself would not. */
+    position: relative;
+    overflow: clip;
+    /* Turns nothing here: the ring inherits it, so a page that stills every element's motion (a
+       screenshot run, a `*` reset) still stills the ring, which no `*` selector reaches. */
+    animation-duration: var(--cinder-duration-spin);
+  }
+
+  /* The ring. `capability-gate` draws one on a bare `.cinder-spinner`, so this asks only that the
+     variant is not `arc`. */
+  .cinder-spinner:not([data-cinder-variant='arc'])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
     /* The track is the indicator's own colour at under a third of its strength, so the arc reads against
      * it on any surface, in either theme, inside a filled button or beside a line of text. The
      * neutral border token the track once used was nearly the indicator's colour, and a still
      * frame looked like an empty radio button. */
-    border: 2px solid
+    border: var(--_cinder-spinner-stroke, 2px) solid
       var(--cinder-spinner-track, color-mix(in oklch, currentColor 30%, transparent));
     border-top-color: var(--cinder-spinner-indicator, currentColor);
     border-radius: 50%;
-    vertical-align: -0.125em;
     animation: cinder-spinner-spin var(--cinder-duration-spin) linear infinite;
-    flex-shrink: 0;
-  }
-
-  .cinder-spinner[data-cinder-variant='arc'] {
-    /* Only the circular track rotates. Contain the empty corners of the SVG's
-       rotated square so they cannot create scrollable overflow in a small slot. */
-    overflow: clip;
-    border: 0;
-    animation: none;
+    animation-duration: inherit;
   }
 
   .cinder-spinner__arc {
@@ -95,7 +105,7 @@
      not as a closed ring, which looks like an empty radio button. */
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
-      .cinder-spinner {
+      .cinder-spinner::before {
       animation: none;
     }
 
@@ -112,7 +122,8 @@
     }
   }
 
-  :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on']) .cinder-spinner {
+  :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on'])
+    .cinder-spinner::before {
     animation: none;
   }
 
@@ -134,16 +145,16 @@
     --cinder-spinner-size: var(--cinder-spinner-size-sm, 1rem);
     /* No thinner than 2px: at 1.5px the top arc of a 16px ring was a hairline a person could not
      * tell from the track in a still frame. */
-    border-width: 2px;
+    --_cinder-spinner-stroke: 2px;
   }
 
   .cinder-spinner[data-cinder-size='md'] {
     --cinder-spinner-size: var(--cinder-spinner-size-md, 1.5rem);
-    border-width: 3px;
+    --_cinder-spinner-stroke: 3px;
   }
 
   .cinder-spinner[data-cinder-size='lg'] {
     --cinder-spinner-size: var(--cinder-spinner-size-lg, 2rem);
-    border-width: 4px;
+    --_cinder-spinner-stroke: 4px;
   }
 }

@@ -424,6 +424,29 @@ export const CONTRACT: Record<string, ComponentContract> = {
     },
   },
 
+  'grouped-list': {
+    kind: 'intersection',
+    html_attrs: 'HTMLUListElement',
+    props: {
+      header: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      footer: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      more: { optional: true, type_kind: 'TSTypeLiteral', default: NO_DEFAULT },
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      // COR-3589: the group with no line around it, tinted in light.
+      edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      onItemAdd: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
+      method: { optional: true, type_kind: 'TSUnionType', default: L('post') },
+      hiddenFields: { optional: true, type_kind: 'TSTypeReference', default: L({}) },
+      addLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Add an item') },
+      addPlaceholder: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      addSubmitLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Add') },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
+    },
+    snippets: {
+      children: s0(true),
+    },
+  },
+
   'grouped-list-item': {
     kind: 'intersection',
     html_attrs: 'HTMLLiAttributes',

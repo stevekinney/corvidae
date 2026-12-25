@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
+
   import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import type { PinInputProps } from './pin-input.types.ts';
 
@@ -15,6 +17,10 @@
     errorId as buildErrorId,
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import './pin-input.css';
 
@@ -63,16 +69,10 @@
     return out;
   }
 
-  // Segments are a pure projection of the bound value: filter to allowed
-  // characters, then pad to the normalized length. Every writer (commit,
-  // distributeFrom, handleKeyDown) drives `value`, so deriving segments keeps
-  // a single source of truth instead of a $state + sync-$effect pair.
-  // `normalizedValue` is the canonical form — always filtered and truncated.
-  // It is what gets displayed in segments and stored in the hidden input.
+  // What the input shows and submits: always filtered and truncated, without writing the
+  // normalized form back to the bound prop.
   const normalizedValue = $derived(filterValue(value ?? ''));
-  const segments = $derived(
-    Array.from({ length: normalizedLength }, (_, index) => normalizedValue[index] ?? ''),
-  );
+  const cells = $derived(Array.from({ length: normalizedLength }, (_, index) => index));
 
   const groupLabelId = $derived(label ? `${id}-label` : undefined);
   const defaultDescriptionId = $derived(describeId(id, !!description));
@@ -117,136 +117,77 @@
     }
   });
 
-  function segmentId(index: number): string {
-    return `${id}-segment-${index}`;
+  // The cell the caret is in, while the mounted input has focus.
+  let activeIndex = $state<number | null>(null);
+  // False in server HTML and until mount.
+  let mounted = $state(false);
+  // Read before the template writes the input's value over what a person typed into server HTML.
+  const typedBeforeHydration = untrack(() => unhydratedElement(id, 'input')?.value);
+
+  function commit(next: string): void {
+    if (next !== value) value = next;
+    onValueChange?.(next);
   }
 
-  function segmentLabelId(index: number): string {
-    return `${id}-segment-${index}-label`;
+  $effect(() => {
+    mounted = true;
+    if (typedBeforeHydration === undefined) return;
+    untrack(() => {
+      const next = filterValue(typedBeforeHydration);
+      if (next !== normalizedValue) commit(next);
+    });
+  });
+
+  function readCaret(input: HTMLInputElement): void {
+    activeIndex = Math.min(input.selectionStart ?? input.value.length, normalizedLength - 1);
   }
 
-  /**
-   * When a DOM-backed group label exists, segments use `aria-labelledby` that
-   * references both the group label and a visually-hidden positional span.
-   * When the group's only name source is the consumer's `aria-label`, segments
-   * fall back to a computed `aria-label` instead — `aria-labelledby` would
-   * override `aria-label`, dropping the consumer's group name.
-   */
-  function segmentLabelledBy(index: number): string | undefined {
-    if (resolvedGroupLabelledBy) {
-      return `${resolvedGroupLabelledBy} ${segmentLabelId(index)}`;
+  /** Writes a filtered code into the input, puts the caret at `caret` and commits it. */
+  function write(input: HTMLInputElement, next: string, caret: number): void {
+    if (input.value !== next) {
+      input.value = next;
+      input.setSelectionRange(caret, caret);
     }
-    if (ariaLabelledBy) {
-      return `${ariaLabelledBy} ${segmentLabelId(index)}`;
-    }
-    return undefined;
+    if (next !== normalizedValue) commit(next);
+    readCaret(input);
   }
 
-  function segmentAriaLabel(index: number): string | undefined {
-    if (resolvedGroupLabelledBy || ariaLabelledBy) return undefined;
-    const base = ariaLabel ?? 'Code';
-    return `${base} character ${index + 1} of ${normalizedLength}`;
+  function handleInput(event: Event & { currentTarget: HTMLInputElement }): void {
+    const input = event.currentTarget;
+    const raw = input.value;
+    const caret = filterValue(raw.slice(0, input.selectionStart ?? raw.length)).length;
+    write(input, filterValue(raw), caret);
   }
 
-  function commit(nextSegments: string[]): void {
-    // Writing `value` re-derives `segments`; no separate segment write needed.
-    const joined = nextSegments.join('');
-    if (joined !== value) {
-      value = joined;
-    }
-    onValueChange?.(joined);
-  }
-
-  function focusSegment(index: number): void {
-    if (typeof document === 'undefined') return;
-    const clamped = Math.max(0, Math.min(normalizedLength - 1, index));
-    const element = document.getElementById(segmentId(clamped));
-    if (element instanceof HTMLInputElement) {
-      element.focus();
-      element.select();
-    }
-  }
-
-  function distributeFrom(startIndex: number, rawInput: string): void {
-    const filtered = filterValue(rawInput);
-    if (filtered.length === 0) return;
-    const next = segments.slice();
-    let cursor = startIndex;
-    for (const character of filtered) {
-      if (cursor >= normalizedLength) break;
-      next[cursor] = character;
-      cursor++;
-    }
-    commit(next);
-    focusSegment(Math.min(cursor, normalizedLength - 1));
-  }
-
-  function handleInput(event: Event, index: number): void {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) return;
-    const rawValue = target.value;
-    // Reset the field to whatever segments has — we treat the raw input
-    // as the source of new characters via `distributeFrom`.
-    if (rawValue.length === 0) {
-      const next = segments.slice();
-      next[index] = '';
-      commit(next);
-      return;
-    }
-    target.value = segments[index] ?? '';
-    distributeFrom(index, rawValue);
-  }
-
-  function handleKeyDown(event: KeyboardEvent, index: number): void {
-    if (event.key === 'Backspace') {
-      const current = segments[index] ?? '';
-      if (current === '') {
-        if (index > 0) {
-          const next = segments.slice();
-          next[index - 1] = '';
-          commit(next);
-          focusSegment(index - 1);
-          event.preventDefault();
-        }
-      } else {
-        const next = segments.slice();
-        next[index] = '';
-        commit(next);
-        event.preventDefault();
-      }
-      return;
-    }
-    if (event.key === 'ArrowLeft' && index > 0) {
+  // A full code takes no more characters, so typing inside it replaces the character at the caret.
+  function handleBeforeInput(event: InputEvent & { currentTarget: HTMLInputElement }): void {
+    const input = event.currentTarget;
+    const start = input.selectionStart;
+    if (!event.inputType.startsWith('insert') || start === null) return;
+    // A character the code refuses changes nothing: no digit is selected for it to replace.
+    // Composed text cannot be cancelled, so a full input is left to refuse it itself.
+    if (event.data !== null && filterValue(event.data) === '') {
       event.preventDefault();
-      focusSegment(index - 1);
       return;
     }
-    if (event.key === 'ArrowRight' && index < normalizedLength - 1) {
-      event.preventDefault();
-      focusSegment(index + 1);
-      return;
-    }
-    if (event.key === 'Home') {
-      event.preventDefault();
-      focusSegment(0);
-      return;
-    }
-    if (event.key === 'End') {
-      event.preventDefault();
-      focusSegment(normalizedLength - 1);
-      return;
-    }
+    if (start !== input.selectionEnd || input.value.length < normalizedLength) return;
+    if (start < normalizedLength) input.setSelectionRange(start, start + 1);
   }
 
-  function handlePaste(event: ClipboardEvent, index: number): void {
-    const text = event.clipboardData?.getData('text') ?? '';
-    if (text.length === 0) return;
+  // Filtered before `maxlength` can cut it, so "123-456" pastes as the whole code.
+  function handlePaste(event: ClipboardEvent & { currentTarget: HTMLInputElement }): void {
+    const inserted = filterValue(event.clipboardData?.getData('text') ?? '');
+    if (inserted.length === 0) return;
     event.preventDefault();
-    distributeFrom(index, text);
+    const input = event.currentTarget;
+    const start = input.selectionStart ?? input.value.length;
+    const rest = Math.max(input.selectionEnd ?? start, start + inserted.length);
+    const next = filterValue(input.value.slice(0, start) + inserted + input.value.slice(rest));
+    write(input, next, Math.min(start + inserted.length, next.length));
   }
 
-  const segmentType = $derived(masked ? 'password' : mode === 'numeric' ? 'tel' : 'text');
-  const segmentInputMode = $derived<'numeric' | 'text'>(mode === 'numeric' ? 'numeric' : 'text');
+  const inputType = $derived(masked ? 'password' : mode === 'numeric' ? 'tel' : 'text');
+  const inputModeHint = $derived<'numeric' | 'text'>(mode === 'numeric' ? 'numeric' : 'text');
 </script>
 
 <div
@@ -254,8 +195,9 @@
   data-cinder-disabled={resolvedDisabled || undefined}
 >
   {#if label}
-    <span
+    <label
       id={groupLabelId}
+      for={id}
       class={classNames('cinder-pin-input-field__label', !labelVisible && 'cinder-sr-only')}
       data-disabled={resolvedDisabled || undefined}
     >
@@ -263,15 +205,13 @@
       {#if resolvedRequired}
         <RequiredMarker />
       {/if}
-    </span>
+    </label>
   {/if}
 
   <!--
-    aria-invalid on the role="group" wrapper is a deliberate, tested signal:
-    pin-input.test.ts asserts it lives on the group (not the segments, to avoid
-    screen-reader double-announcement) with the visible error referenced via
-    aria-describedby. ARIA does not list aria-invalid for role=group, so the
-    lint rule is a false positive for this documented tradeoff.
+    aria-invalid on the role="group" wrapper is a deliberate, tested signal with the visible
+    error referenced via aria-describedby. ARIA does not list aria-invalid for role=group, so
+    the lint rule is a false positive for this documented tradeoff.
   -->
   <!-- svelte-ignore a11y_role_supports_aria_props -->
   <div
@@ -282,44 +222,53 @@
     aria-describedby={describedBy}
     aria-invalid={resolvedAriaInvalid}
     aria-disabled={resolvedDisabled || undefined}
+    data-cinder-length={normalizedLength}
+    data-cinder-caret={activeIndex === null ? undefined : ''}
   >
-    {#each Array.from({ length: normalizedLength }, (_, i) => i) as index (index)}
-      <span id={segmentLabelId(index)} class="cinder-sr-only">
-        Character {index + 1} of {normalizedLength}
-      </span>
+    <!-- The cells are drawn behind the input and hold nothing: the input's own characters land on
+         them, so the code reads the same with no script. -->
+    <div class="cinder-pin-input__cells" aria-hidden="true">
+      {#each cells as index (index)}
+        <span
+          class="cinder-pin-input__segment"
+          data-cinder-pin-segment={index}
+          data-cinder-active={activeIndex === index || undefined}
+          data-cinder-disabled={resolvedDisabled || undefined}
+        ></span>
+      {/each}
+    </div>
+    <div class="cinder-pin-input__entry">
       <input
-        id={segmentId(index)}
-        class="cinder-pin-input__segment"
-        type={segmentType}
-        inputmode={segmentInputMode}
-        autocomplete={index === 0 ? autocomplete : 'off'}
+        {id}
+        {name}
+        class="cinder-pin-input__input"
+        type={inputType}
+        inputmode={inputModeHint}
+        {autocomplete}
         autocapitalize="none"
         spellcheck="false"
-        maxlength="1"
-        value={segments[index] ?? ''}
+        maxlength={normalizedLength}
+        value={normalizedValue}
         disabled={resolvedDisabled}
         required={resolvedRequired}
-        aria-labelledby={segmentLabelledBy(index)}
-        aria-label={segmentAriaLabel(index)}
+        pattern={resolvedRequired ? `.{${normalizedLength}}` : undefined}
+        aria-labelledby={resolvedGroupLabelledBy}
+        aria-label={resolvedGroupLabelledBy ? undefined : (ariaLabel ?? 'Code')}
         aria-describedby={describedBy}
+        aria-invalid={resolvedAriaInvalid}
         aria-required={resolvedRequired || undefined}
-        data-cinder-pin-segment={index}
-        oninput={(event) => handleInput(event, index)}
-        onkeydown={(event) => handleKeyDown(event, index)}
-        onpaste={(event) => handlePaste(event, index)}
+        {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
+        oninput={handleInput}
+        onbeforeinput={handleBeforeInput}
+        onpaste={handlePaste}
+        onfocus={(event) => readCaret(event.currentTarget)}
+        onclick={(event) => readCaret(event.currentTarget)}
+        onkeyup={(event) => readCaret(event.currentTarget)}
+        onselect={(event) => readCaret(event.currentTarget)}
+        onblur={() => (activeIndex = null)}
       />
-    {/each}
+    </div>
   </div>
-
-  {#if name}
-    <input
-      type="hidden"
-      {name}
-      value={normalizedValue}
-      required={resolvedRequired}
-      disabled={resolvedDisabled}
-    />
-  {/if}
 
   {#if description}
     <p id={ownDescriptionId} class="cinder-pin-input-field__description">

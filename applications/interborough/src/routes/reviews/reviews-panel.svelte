@@ -49,6 +49,7 @@
   } from '~/src/lib/format/clock.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { holdDroppedFocus } from '~/src/lib/keep-focus-when-emptied.svelte.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
   import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
@@ -257,6 +258,8 @@
    * not "no longer waiting" then, it is decided.
    */
   let advancingKey = $state<string | null>(null);
+  /** Whether the last review was decided with focus in the panel, which the empty state takes. */
+  let focusOwed = $state(false);
   $effect(() => {
     // A refusal is written to `outcome`: the review stays, so nothing is being advanced from it.
     if (outcome !== undefined) untrack(() => (advancingKey = null));
@@ -397,6 +400,7 @@
   function advancer(key: string, message: string): () => void {
     const next = neighbourKey(visible, key);
     advancingKey = key;
+    const held = frameElement?.contains(document.activeElement) === true;
     return () => {
       if (advancingKey === key) advancingKey = null;
       decided.add(key);
@@ -407,6 +411,7 @@
         selectedKey = target;
         void armDecisionKeysWhenSeen();
         if (target !== null) void focusRow(target);
+        else focusOwed = held;
       }
     };
   }
@@ -557,6 +562,24 @@
     if (days === 1) return { key: 'yesterday', label: REVIEWS_COPY.day.yesterday, detail };
     return { key: `day-${String(calendarDay(at, zone))}`, label: dateLine(at, zone), detail };
   }
+
+  /** Whether the empty state is the panel: nothing is listed and no review is open or named. */
+  const emptied = $derived(
+    phase === 'ready' &&
+      visible.length === 0 &&
+      selectedKey === null &&
+      selection.read('review') === null &&
+      !(mode === 'waiting' && hasSupplementalWaiting),
+  );
+  /*
+   * A decision takes the focused button away before the panel is redrawn as the empty state, so
+   * whether focus was in the panel is read when the decision is sent (COR-3457).
+   */
+  $effect(() => {
+    if (!emptied || !focusOwed) return;
+    focusOwed = false;
+    void holdDroppedFocus(() => document.querySelector('[data-list-empty="reviews"]'));
+  });
 </script>
 
 <!-- Said politely when a decision lands or a review leaves, so it is told whatever the screen shows
@@ -579,7 +602,7 @@
   <p class="ib-reviews__hint">{REVIEWS_COPY.keysHint}</p>
 {/snippet}
 
-{#if phase === 'ready' && visible.length === 0 && selectedKey === null && selection.read('review') === null && !(mode === 'waiting' && hasSupplementalWaiting)}
+{#if emptied}
   <!-- The one list-page empty state (owner report, 2026-11-19), with the Reviews icon. Nothing is
        made here, so it has no create action. -->
   {#if mode === 'waiting'}

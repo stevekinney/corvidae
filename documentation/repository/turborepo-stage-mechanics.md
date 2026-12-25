@@ -36,3 +36,5 @@ Keep cache keys scoped to what a task can observe, so a change reruns only the p
 ## Type-check references
 
 A consumer whose `tsconfig.json` lists a library's `tsconfig.source.json` under `references` reads the library's declarations (built into the ignored `.types/`) instead of type-checking the library's source again. It type-checks with `tsc -b tsconfig.json`, which rebuilds stale declarations first, and its `typecheck` task depends on its dependencies' `types` tasks, whose declarations it reads.
+
+A package that imports itself by name (examples and browser fixtures do) reads its own `.types/` through its `exports`, so `typecheck` and `lint` also depend on the package's own `types`. Without that, turbo can run them while `types` is still writing or restoring the directory: `index.d.ts` lands before the files it re-exports, and every `export *` name goes missing. An absent `.types/` hides the problem, because TypeScript then falls back to source. A `lint` or `typecheck` override restates `types`, and `scripts/task-cache.integration.test.ts` fails a self-importing package whose task does not.

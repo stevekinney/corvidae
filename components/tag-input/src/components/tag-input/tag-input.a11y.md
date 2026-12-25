@@ -34,6 +34,7 @@ Inline duplicate, max-cap, and validation failures render below the control and 
 ## Form submission and reset
 
 - When `name` is provided, the component renders one hidden input per tag using the same field name so native form submission preserves free-form values without lossy delimiter encoding.
+- Until mounted the text input carries that name too, so a form nothing has hydrated sends what was typed as one more tag.
 - Set `commitOnSubmit` when the parent form should commit a non-empty pending draft before submission. The submit-time commit uses the same validation, duplicate, and max-tag checks as Enter and delimiter commits; invalid drafts keep focusable form state in place and prevent submission.
 - In uncontrolled mode, native form reset restores `value`, clears the pending input buffer, and clears inline validation errors.
 - Controlled mode does not mutate itself on reset; the parent remains the source of truth.

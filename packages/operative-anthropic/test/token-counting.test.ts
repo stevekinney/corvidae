@@ -38,7 +38,10 @@
  * `batches.test.ts` rather than `mock.module()`, which mutates the
  * process-global module registry and races other files in this suite.
  */
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { ProviderError } from '@lostgradient/operative/provider-kit';
 import type {
@@ -236,6 +239,36 @@ describe('createAnthropicTokenCounter — injected client', () => {
   });
 });
 
+/** Every variable the SDK can take a credential, a profile or an endpoint from. */
+const CREDENTIAL_VARIABLES = [
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_CONFIG_DIR',
+  'ANTHROPIC_CUSTOM_HEADERS',
+  'ANTHROPIC_FEDERATION_RULE_ID',
+  'ANTHROPIC_IDENTITY_TOKEN',
+  'ANTHROPIC_IDENTITY_TOKEN_FILE',
+  'ANTHROPIC_ORGANIZATION_ID',
+  'ANTHROPIC_PROFILE',
+  'ANTHROPIC_SCOPE',
+  'ANTHROPIC_SERVICE_ACCOUNT_ID',
+  'ANTHROPIC_WORKSPACE_ID',
+];
+
+/** Sets each variable, `undefined` removing it, and returns what puts them all back. */
+function setEnvironment(values: Record<string, string | undefined>): () => void {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
+  const apply = (next: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(next)) {
+      if (value === undefined) delete Bun.env[name];
+      else Bun.env[name] = value;
+    }
+  };
+  apply(values);
+  return () => apply(saved);
+}
+
 describe('createAnthropicTokenCounter — SDK construction', () => {
   it('constructs a real @anthropic-ai/sdk client from apiKey and baseURL, lazily', async () => {
     const server = createRecordingServer(COUNT_RESPONSE);
@@ -276,8 +309,18 @@ describe('createAnthropicTokenCounter — SDK construction', () => {
     // Unlike the Gemini counter, this factory has no eager key resolver: the
     // SDK constructor itself rejects a missing key, from inside the same try
     // that guards the request. Either way the caller sees a ProviderError.
-    const previousKey = process.env['ANTHROPIC_API_KEY'];
-    delete process.env['ANTHROPIC_API_KEY'];
+    const requests = spyOn(globalThis, 'fetch').mockImplementation((() =>
+      Promise.reject(new Error('no request belongs here'))) as unknown as typeof fetch);
+    // The SDK looks for a signed-in profile under the home folder, so it gets an empty one, and no
+    // `ANTHROPIC_` variable. Without this the call would use whoever runs the test.
+    const emptyHome = mkdtempSync(join(tmpdir(), 'anthropic-no-profile-'));
+    const restoreEnvironment = setEnvironment({
+      HOME: emptyHome,
+      USERPROFILE: emptyHome,
+      APPDATA: emptyHome,
+      XDG_CONFIG_HOME: emptyHome,
+      ...Object.fromEntries(CREDENTIAL_VARIABLES.map((name) => [name, undefined])),
+    });
     try {
       const counter = createAnthropicTokenCounter();
       const error = await counter
@@ -289,8 +332,11 @@ describe('createAnthropicTokenCounter — SDK construction', () => {
 
       expect(error).toBeInstanceOf(ProviderError);
       expect((error as ProviderError).provider).toBe('anthropic');
+      expect(requests).not.toHaveBeenCalled();
     } finally {
-      if (previousKey !== undefined) process.env['ANTHROPIC_API_KEY'] = previousKey;
+      requests.mockRestore();
+      restoreEnvironment();
+      rmSync(emptyHome, { recursive: true, force: true });
     }
   });
 });

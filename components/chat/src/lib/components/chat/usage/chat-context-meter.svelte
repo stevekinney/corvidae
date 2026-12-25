@@ -37,13 +37,15 @@
 </script>
 
 {#if report !== undefined}
-  {@const use = windowUse(report.usedTokens, report.maxTokens)}
-  {@const used = formatTokens(use.used)}
-  {@const max = use.max === null ? null : formatTokens(use.max)}
-  {@const shortUsed = formatCompactTokens(use.used)}
-  {@const shortMax = use.max === null ? null : formatCompactTokens(use.max)}
+  {const use = $derived(windowUse(report.usedTokens, report.maxTokens))}
+  {const used = $derived(formatTokens(use.used))}
+  {const max = $derived(use.max === null ? null : formatTokens(use.max))}
+  {const shortUsed = $derived(formatCompactTokens(use.used))}
+  {const shortMax = $derived(use.max === null ? null : formatCompactTokens(use.max))}
   <!-- One bar: each category in a chart series colour, then the capacity still free. -->
-  {@const parts = windowParts(report.categories, report.usedTokens, report.maxTokens, labels.free)}
+  {const parts = $derived(
+    windowParts(report.categories, report.usedTokens, report.maxTokens, labels.free),
+  )}
   <Popover bind:open placement="top-end" label={labels.window} focusManagement="preserve">
     {#snippet trigger()}
       <Tooltip text={labels.tooltip(shortUsed, shortMax)} describe={false}>

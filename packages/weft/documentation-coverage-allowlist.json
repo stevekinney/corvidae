@@ -9,7 +9,6 @@
     ". DeploymentSelectionResult",
     ". InFlightTask",
     ". LongPollWorker",
-    ". LongPollWorkerOptions",
     ". RoutingOptions",
     ". WORKER_DEPLOYMENT_ROUTING_PREFIX",
     ". WORKER_DEPLOYMENT_VERSION_PREFIX",
