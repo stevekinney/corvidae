@@ -24,7 +24,7 @@ test.describe('floating surfaces escape component containment', () => {
     const action = actions.locator('.cinder-speed-dial-action').first();
 
     await expect(actions).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(actions).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    await expect(actions).toHaveCSS('border-top-width', '0px');
     await expect(actions).toHaveCSS('box-shadow', 'none');
     await expect(actions).toHaveCSS('overflow-y', 'hidden');
     await expect(actions).toHaveCSS('opacity', '1');

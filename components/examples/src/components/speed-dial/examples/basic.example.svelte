@@ -12,21 +12,21 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import X from '@lucide/svelte/icons/x';
 
-  let lastAction = $state('None');
   let open = $state(false);
 </script>
 
-<div style="min-height: 12rem; display: grid; place-items: center;">
+<!-- The actions open upward, so the trigger stands at the bottom of the room they need. -->
+<div style="min-height: 17rem; display: grid; place-items: end center;">
   <SpeedDial aria-label="Quick actions" bind:open>
     {#snippet trigger()}
       {#if open}<X size={24} aria-hidden="true" />{:else}<Plus size={24} aria-hidden="true" />{/if}
     {/snippet}
 
-    <SpeedDial.Action label="Create" onclick={() => (lastAction = 'Create')}>
+    <SpeedDial.Action label="Create">
       {#snippet icon()}<FilePlus size={16} aria-hidden="true" />{/snippet}
     </SpeedDial.Action>
 
-    <SpeedDial.Action label="Share" onclick={() => (lastAction = 'Share')}>
+    <SpeedDial.Action label="Share">
       {#snippet icon()}<Share2 size={16} aria-hidden="true" />{/snippet}
     </SpeedDial.Action>
 
@@ -35,5 +35,3 @@
     </SpeedDial.Action>
   </SpeedDial>
 </div>
-
-<p>Last action: {lastAction}</p>

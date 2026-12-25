@@ -16,6 +16,35 @@ async function expectScrollableThroughout(page: Page): Promise<void> {
   await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
 }
 
+test('the speed dial opens every action inside its preview', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/page/speed-dial');
+  const canvas = page.locator('.dx-playground .dx-stage__canvas');
+  await canvas.getByRole('button', { name: 'Quick actions' }).click();
+  const actions = page.locator('.cinder-speed-dial__actions[data-cinder-open] button');
+  await expect(actions).toHaveCount(3);
+  const top = await canvas.evaluate((element) => element.getBoundingClientRect().top);
+  for (const action of await actions.all()) {
+    expect((await action.boundingBox())!.y).toBeGreaterThanOrEqual(top);
+  }
+});
+
+test('two toolbar groups stand further apart than one group’s own controls', async ({ page }) => {
+  await page.goto('/page/toolbar');
+  const groups = page.locator('.dx-playground .cinder-toolbar__group');
+  await expect(groups).toHaveCount(2);
+  const gaps = await groups.evaluateAll((all) => {
+    const [first, second] = all.map((group) =>
+      [...group.querySelectorAll('button')].map((button) => button.getBoundingClientRect()),
+    );
+    return {
+      inside: first![1]!.left - first![0]!.right,
+      between: second![0]!.left - first!.at(-1)!.right,
+    };
+  });
+  expect(gaps.between).toBeGreaterThanOrEqual(gaps.inside * 1.5);
+});
+
 test('the component navigation stays within reach at the bottom edge', async ({ page }) => {
   await page.goto('/page/action-row');
   const navigation = page.getByRole('navigation', { name: 'Components' });

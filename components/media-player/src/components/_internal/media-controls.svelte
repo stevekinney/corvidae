@@ -19,7 +19,6 @@
     unavailable = false,
     progress,
     progressLabel = 'Playback progress',
-    layout = 'compact',
     onPlay,
     onPause,
     onReplay,
@@ -48,7 +47,6 @@
   const durationText = $derived(formatMediaTime(duration ?? 0));
 
   const isDisabled = $derived(disabled || loading || unavailable);
-  const iconOnly = $derived(layout === 'compact');
   // A non-finite progress (NaN/Infinity) is treated as "no progress" rather than
   // rendering a progressbar with NaN aria values — `typeof NaN === 'number'` is
   // true, so the finite check is what actually guards the bar.
@@ -146,7 +144,6 @@
 <div
   {...rest}
   class={classNames('cinder-media-controls', customClassName)}
-  data-cinder-layout={layout}
   data-cinder-playing={playing ? '' : undefined}
   data-cinder-loading={loading ? '' : undefined}
   data-cinder-unavailable={unavailable ? '' : undefined}
@@ -185,6 +182,7 @@
     type="button"
     class="cinder-media-controls__button"
     aria-label={primaryLabel}
+    title={primaryLabel}
     aria-pressed={primaryPressed}
     aria-disabled={isDisabled ? 'true' : undefined}
     aria-busy={loading ? 'true' : undefined}
@@ -215,9 +213,6 @@
           <path d="M21 12a9 9 0 1 1-6.219-8.56" />
         </svg>
       </span>
-      {#if !iconOnly}
-        <span class="cinder-media-controls__label">Loading</span>
-      {/if}
     {:else if unavailable}
       <!-- Unavailable state -->
       <span class="cinder-media-controls__icon" aria-hidden="true">
@@ -235,9 +230,6 @@
           <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
         </svg>
       </span>
-      {#if !iconOnly}
-        <span class="cinder-media-controls__label">Unavailable</span>
-      {/if}
     {:else if replay}
       <!-- Replay icon -->
       <span class="cinder-media-controls__icon" aria-hidden="true">
@@ -255,9 +247,6 @@
           <path d="M3 3v5h5" />
         </svg>
       </span>
-      {#if !iconOnly}
-        <span class="cinder-media-controls__label">Replay</span>
-      {/if}
     {:else if playing}
       <!-- Pause icon -->
       <span class="cinder-media-controls__icon" aria-hidden="true">
@@ -271,9 +260,6 @@
           <rect x="14" y="4" width="4" height="16" rx="1" />
         </svg>
       </span>
-      {#if !iconOnly}
-        <span class="cinder-media-controls__label">Pause</span>
-      {/if}
     {:else}
       <!-- Play icon -->
       <span class="cinder-media-controls__icon" aria-hidden="true">
@@ -286,9 +272,6 @@
           <polygon points="5,3 19,12 5,21" />
         </svg>
       </span>
-      {#if !iconOnly}
-        <span class="cinder-media-controls__label">Play</span>
-      {/if}
     {/if}
   </button>
 {/snippet}
@@ -299,6 +282,7 @@
       type="button"
       class="cinder-media-controls__action"
       aria-label="Back 5 seconds"
+      title="Back 5 seconds"
       aria-disabled={isDisabled ? 'true' : undefined}
       data-cinder-action="back"
       onclick={handleBack}
@@ -372,6 +356,7 @@
       type="button"
       class="cinder-media-controls__action"
       aria-label="Mute"
+      title="Mute"
       aria-pressed={muted ? 'true' : 'false'}
       aria-disabled={disabled ? 'true' : undefined}
       data-cinder-action="mute"
@@ -405,6 +390,7 @@
       type="button"
       class="cinder-media-controls__action"
       aria-label="Full screen"
+      title="Full screen"
       aria-pressed={fullscreen ? 'true' : 'false'}
       aria-disabled={disabled ? 'true' : undefined}
       data-cinder-action="fullscreen"

@@ -1,9 +1,6 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
-/** Layout mode: compact icon-only or expanded icon+label. */
-export type MediaControlsLayout = 'compact' | 'expanded';
-
 /** Props for the private MediaControls that AudioPlayer and VideoPlayer render. */
 export type MediaControlsProps = Omit<
   HTMLAttributes<HTMLDivElement>,
@@ -23,8 +20,6 @@ export type MediaControlsProps = Omit<
   progress?: number | undefined;
   /** Human-readable accessible label for the progress bar. @default "Playback progress" */
   progressLabel?: string;
-  /** Layout mode: `compact` renders icon-only, `expanded` renders icon+label. @default "compact" */
-  layout?: MediaControlsLayout;
   /** Called when the user triggers playback. */
   onPlay?: () => void;
   /** Called when the user pauses playback. */

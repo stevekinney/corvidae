@@ -29,7 +29,6 @@
     "test:browser": "bun browser/harness.ts prepare && bun ../../scripts/chef/ci-replay.ts isolated -- bun --bun playwright test --config browser/playwright.config.ts --project=chromium --workers=4"
   },
   "dependencies": {
-    "@lostgradient/button": "workspace:*",
     "@lostgradient/form-field": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/kbd": "workspace:*",
