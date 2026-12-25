@@ -25,8 +25,7 @@
 
   let exporting = $state(false);
   const hasTheme = $derived((controller?.draft ?? null) !== null);
-  // An older theme that can't update can't be exported either: the notice's own action leads, and
-  // Export still opens and says why.
+  // An older theme that can't update can't be exported either; the notice says why and what to do.
   const exportBlocked = $derived(
     controller?.baseNotice?.kind === 'blocked' &&
       controller.baseNotice.themeId === controller.library.activeId,
@@ -54,9 +53,9 @@
   <Button
     label="Export"
     leadingIcon={exportIcon}
-    variant={exportBlocked ? 'secondary' : 'primary'}
+    variant="primary"
     size="sm"
-    disabled={!hasTheme}
+    disabled={!hasTheme || exportBlocked}
     onclick={() => (exporting = true)}
     data-testid="open-export"
   />

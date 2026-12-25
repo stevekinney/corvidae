@@ -114,13 +114,12 @@
       <div data-testid="base-blocked-notice">
         <Callout
           variant="warning"
-          title="This theme uses an older Cinder"
+          title="Update this theme to export it"
           actionLayout="stacked-start"
         >
-          It can’t be exported until it is updated.
           {base.paths.length === 1
-            ? 'This change doesn’t fit the current Cinder:'
-            : 'These changes don’t fit the current Cinder:'}
+            ? 'You changed a setting that works differently in today’s Cinder, or is gone:'
+            : 'You changed settings that work differently in today’s Cinder, or are gone:'}
           <ul class="notices__paths">
             {#each base.paths as path (path)}
               <li><code>{path}</code></li>

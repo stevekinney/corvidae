@@ -123,18 +123,18 @@ describe('opening a theme made with an older Cinder', () => {
     expect(controller.draftValues.get('--cinder-radius-md')).toBe('7px');
   });
 
-  test('Export steps back while the theme can’t be exported, and leads again once it can', async () => {
+  test('Export is off while the theme can’t be exported, and on again once it can', async () => {
     const { controller } = await reopen((old) => ({
       ...old,
       overrides: { ...old.overrides, shared: { radius: { retired: px(3) } } },
     }));
     const bar = mount(ThemeInterchange, { target: document.body, props: { controller } });
     await tick();
-    const button = document.querySelector('[data-testid="open-export"]')!;
-    expect(button.classList.contains('button-variant-primary')).toBe(false);
+    const button = document.querySelector<HTMLButtonElement>('[data-testid="open-export"]')!;
+    expect(button.disabled).toBe(true);
     await controller.dropUnfitChanges();
     await tick();
-    expect(button.classList.contains('button-variant-primary')).toBe(true);
+    expect(button.disabled).toBe(false);
     await unmount(bar);
   });
 
