@@ -399,7 +399,9 @@
   }
 
   .cinder-button.cinder-invocation-rule-builder__remove {
+    /* @runtime-state */
     --cinder-button-foreground: var(--cinder-status-danger-text);
+    /* @runtime-state */
     --cinder-button-border: var(--cinder-status-danger-text);
   }
 

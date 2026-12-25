@@ -167,9 +167,7 @@ A rule created in this mode still has an `actions` array on its data shape (so `
 
 <!-- generated:variables:start -->
 
-- `--cinder-button-border`
-- `--cinder-button-foreground`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents
