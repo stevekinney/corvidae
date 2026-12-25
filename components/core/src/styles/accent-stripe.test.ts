@@ -79,7 +79,7 @@ describe('no accent stripe remains on the listed components', () => {
   test('Navigation mobile active rows are a tint with a forced-colors cue, never a stripe', () => {
     expect(stripeRules(navigation)).toEqual([]);
     expect(navigation).toMatch(
-      /\.cinder-navigation-item\[data-variant='mobile'\]\[data-active='true'\]\s*\{[^}]*background-color:\s*var\(--cinder-surface-inset\)/s,
+      /\.cinder-navigation-item\[data-variant='mobile'\]\[data-active='true'\]\s*\{[^}]*background-color:\s*var\(--cinder-selected-background\)/s,
     );
     expect(navigation).toMatch(
       /@media \(forced-colors: active\)\s*\{[^@]*?\.cinder-navigation-item\[data-variant='mobile'\]\[data-active='true'\]\s*\{[^}]*background-color:\s*SelectedItem;[^}]*color:\s*SelectedItemText/s,
