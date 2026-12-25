@@ -1,16 +1,30 @@
 <script lang="ts">
-  import { Button, Drawer, Modal } from '@lostgradient/cinder';
+  import {
+    Button,
+    Checkbox,
+    Chip,
+    Drawer,
+    GroupedList,
+    GroupedListItem,
+    Modal,
+    Segment,
+    SegmentedControl,
+    SettingRow,
+    Toggle,
+  } from '@lostgradient/cinder';
 
   // COR-3598: one Drawer and one Modal, opened with or without their rules, over a body that
-  // scrolls or one that fits.
+  // scrolls or one that fits, holding plain text or a filter sheet's controls.
   type Kind = 'bottom' | 'side' | 'beside' | 'modal';
   const kinds: Kind[] = ['bottom', 'side', 'beside', 'modal'];
 
   let shown = $state<Kind>();
   let divided = $state(true);
   let long = $state(true);
+  let controls = $state(false);
 
-  function show(kind: Kind, rules: boolean, scrolls: boolean): void {
+  function show(kind: Kind, rules: boolean, scrolls: boolean, filters = false): void {
+    controls = filters;
     divided = rules;
     long = scrolls;
     shown = kind;
@@ -21,10 +35,48 @@
   };
 </script>
 
-{#snippet rows()}
-  {#each { length: long ? 40 : 1 }, index}
+{#snippet paragraphs(count: number)}
+  {#each { length: count }, index}
     <p>Filter option {index + 1}: open late, dogs welcome and a patio.</p>
   {/each}
+{/snippet}
+
+<!-- Controls that paint as positioned boxes, which a fade must cover as it does text. -->
+{#snippet filters()}
+  {@render paragraphs(48)}
+  <GroupedList aria-label="Places">
+    <GroupedListItem href="/place/ship" title={groupedTitle} trailing={groupedTrailing} />
+    <GroupedListItem href="/place/pier" title={groupedTitle} trailing={groupedTrailing} />
+  </GroupedList>
+  <SegmentedControl id="sort" label="Sort by" value="distance">
+    <Segment value="distance">Distance</Segment>
+    <Segment value="price">Price</Segment>
+  </SegmentedControl>
+  <SettingRow id="open-now" label="Open now">
+    {#snippet control()}<Toggle
+        id="open-now"
+        label="Open now"
+        labelVisible={false}
+        checked
+      />{/snippet}
+  </SettingRow>
+  <div class="chips">
+    <Chip mode="toggle" label="Patio" pressed />
+    <Chip mode="toggle" label="Dogs welcome" pressed />
+  </div>
+  <Checkbox id="late" label="Open late" checked />
+  {@render paragraphs(48)}
+{/snippet}
+
+{#snippet groupedTitle()}Sunken Ship{/snippet}
+{#snippet groupedTrailing()}1.3 mi{/snippet}
+
+{#snippet rows()}
+  {#if controls}
+    {@render filters()}
+  {:else}
+    {@render paragraphs(long ? 40 : 1)}
+  {/if}
 {/snippet}
 
 {#snippet actions()}
@@ -37,6 +89,7 @@
     <Button label="Open {kind}" onclick={() => show(kind, true, true)} />
     <Button label="Open {kind} undivided" onclick={() => show(kind, false, true)} />
     <Button label="Open {kind} undivided short" onclick={() => show(kind, false, false)} />
+    <Button label="Open {kind} undivided controls" onclick={() => show(kind, false, true, true)} />
   {/each}
 </div>
 
@@ -65,6 +118,11 @@
   .example-frame {
     display: flex;
     flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+  }
+
+  .chips {
+    display: flex;
     gap: var(--cinder-space-2);
   }
 </style>

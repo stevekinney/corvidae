@@ -208,8 +208,32 @@
 
   /* What scrolls behind the header fades out under it instead. The fade reaches back over the
    * body's start padding to the header's edge. */
+  /* Keyboard focus scrolls a control clear of both fades, so neither hides its ring. A fade is
+   * `--cinder-space-6` tall, as the shared recipe draws it. */
+  .cinder-modal__body.cinder-_scroll-fade-start {
+    scroll-padding-block: var(--cinder-space-6)
+      calc(var(--cinder-space-6) + var(--_cinder-scroll-fade-end-padding));
+  }
+
+  /* Grouped rows, segmented options, switches and checkboxes paint as positioned boxes at up to
+   * `z-index: 1`, which would sit over the fades and end hard at a header or footer that has no
+   * rule. 2 covers them and stays under a menu or popover. */
+  .cinder-modal__body.cinder-_scroll-fade-start::before,
+  .cinder-modal__body.cinder-_scroll-fade-start::after {
+    z-index: 2;
+  }
+
+  /* The recipe's scroll timeline ramps over a tenth of the scroll range, which leaves a long body
+   * with almost no fade for hundreds of pixels. With no rule, this start fade is full after
+   * scrolling its own height instead: the recipe's keyframe sits at 10% of the range. */
   .cinder-modal__body.cinder-_scroll-fade-start::before {
     inset-block-start: calc(var(--cinder-space-3) * -1);
+    animation-range: 0 calc(var(--cinder-space-6) * 10);
+  }
+
+  /* The fade covers the top of the body's own inset focus ring, so it draws that edge. */
+  .cinder-modal__body.cinder-_scroll-fade-start:focus-visible::before {
+    box-shadow: inset 0 var(--cinder-ring-width) 0 var(--cinder-ring-color);
   }
 
   /* The shared recipe's forced-colours rule is outranked by its own attribute rule, which would
@@ -419,6 +443,11 @@
   :root[data-cinder-input-modality='pointer'] .cinder-modal__body:focus {
     /* cinder-focus-ring-owner: parent */
     outline: none;
+    box-shadow: none;
+  }
+
+  :root[data-cinder-input-modality='pointer']
+    .cinder-modal__body.cinder-_scroll-fade-start:focus::before {
     box-shadow: none;
   }
 
