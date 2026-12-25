@@ -586,13 +586,19 @@
   let editorOpen = $state(false);
   let editorAnchor = $state.raw<HTMLElement | null>(null);
   /** A part just added and not changed yet: backing out of the editor takes it away again. */
-  let untouchedId = $state<string | null>(null);
+  let untouched = $state.raw<Part | null>(null);
 
   const editedRule = $derived(renderedRules.find((rule) => rule.id === editing?.ruleId));
   const editedCondition = $derived(
-    editedRule?.conditions.find((condition) => condition.id === editing?.id),
+    editing?.kind === 'condition'
+      ? editedRule?.conditions.find((condition) => condition.id === editing?.id)
+      : undefined,
   );
-  const editedAction = $derived(editedRule?.actions.find((action) => action.id === editing?.id));
+  const editedAction = $derived(
+    editing?.kind === 'action'
+      ? editedRule?.actions.find((action) => action.id === editing?.id)
+      : undefined,
+  );
   const editorTitle = $derived(editing?.kind === 'action' ? 'Action' : 'Condition');
 
   // The part can also go away from outside, with its rule or by the page: the editor goes with it.
@@ -600,12 +606,17 @@
     if (editorOpen && !editedCondition && !editedAction) editorOpen = false;
   });
 
+  /** An id is only unique among one rule's conditions or actions, so it never names a part alone. */
+  function samePart(one: Part | null, other: Part | null): boolean {
+    return one?.ruleId === other?.ruleId && one?.kind === other?.kind && one?.id === other?.id;
+  }
+
   function togglePart(part: Part, anchor: HTMLElement): void {
-    if (editorOpen && editing?.id === part.id) {
+    if (editorOpen && samePart(editing, part)) {
       dismissEditor();
       return;
     }
-    untouchedId = null;
+    untouched = null;
     editing = part;
     editorAnchor = anchor;
     editorOpen = true;
@@ -615,17 +626,18 @@
     const id = kind === 'condition' ? handleAddCondition(rule.id) : handleAddAction(rule.id);
     await tick();
     // A page that turned the addition down, or has yet to answer, has no part to edit.
-    const anchor = partButton(id);
+    const added: Part = { kind, ruleId: rule.id, id };
+    const anchor = partButton(added);
     if (!anchor) return;
-    untouchedId = id;
-    editing = { kind, ruleId: rule.id, id };
+    untouched = added;
+    editing = added;
     editorAnchor = anchor;
     editorOpen = true;
   }
 
   /** The part being edited, which from here on has been changed. */
   function touch(): Part | null {
-    untouchedId = null;
+    untouched = null;
     return editing;
   }
 
@@ -636,7 +648,7 @@
   }
 
   function dismissEditor(): void {
-    if (editing !== null && untouchedId === editing.id) removeEdited();
+    if (editing !== null && samePart(untouched, editing)) removeEdited();
     editorOpen = false;
   }
 
@@ -647,11 +659,11 @@
     const index = parts?.findIndex((part) => part.id === id) ?? -1;
     const neighbour = parts?.[index > 0 ? index - 1 : 1];
     editorOpen = false;
-    untouchedId = null;
+    untouched = null;
     if (kind === 'condition') handleRemoveCondition(ruleId, id);
     else handleRemoveAction(ruleId, id);
     focusNext = () => [
-      neighbour && partButton(neighbour.id),
+      neighbour && partButton({ kind, ruleId, id: neighbour.id }),
       ruleElement(ruleId)?.querySelector<HTMLElement>(`[data-irb-add="${kind}"]`),
     ];
     void tick().then(settleFocus);
@@ -682,7 +694,7 @@
   /** An existing condition opens on its value, the part most often changed. On touch that would
       raise the keyboard over the sheet, so nothing is focused for it there. */
   function editorFocus(panel: HTMLElement): HTMLElement | null {
-    if (untouchedId !== null || window.matchMedia('(pointer: coarse)').matches) return null;
+    if (untouched !== null || window.matchMedia('(pointer: coarse)').matches) return null;
     const control = [...panel.querySelectorAll<HTMLElement>('[id]')].find(
       (element) => element.id === `${baseId}-editor-value`,
     );
@@ -715,8 +727,12 @@
     return [...all].find((element) => element.getAttribute(attribute) === value) ?? null;
   }
 
-  const partButton = (id: string) => byData('data-irb-part', id);
   const ruleElement = (id: string) => (flatConditions ? region : byData('data-irb-rule', id));
+
+  function partButton({ kind, ruleId, id }: Part): HTMLElement | null {
+    const parts = ruleElement(ruleId)?.querySelectorAll<HTMLElement>(`[data-irb-kind="${kind}"]`);
+    return [...(parts ?? [])].find((part) => part.dataset['irbPart'] === id) ?? null;
+  }
 
   /** The rule's own buttons. A narrow card shows its menu in place of the pencil. */
   function ruleButtons(ruleId: string): FocusCandidates {
@@ -770,7 +786,7 @@
   }
 </script>
 
-{#snippet conditionWords(condition: InvocationRuleCondition)}
+{#snippet conditionWords(ruleId: string, condition: InvocationRuleCondition)}
   {const value = $derived(conditionValueLabel(condition))}
   <span class={fieldIsCode(condition.field) ? 'cinder-invocation-rule-builder__code' : undefined}
     >{fieldLabel(condition.field) || 'Field'}</span
@@ -783,7 +799,7 @@
         valueIsCode(condition) && 'cinder-invocation-rule-builder__code',
       )}>{value}</span
     >
-  {:else if conditionsOnly || untouchedId === condition.id}
+  {:else if conditionsOnly || samePart(untouched, { kind: 'condition', ruleId, id: condition.id })}
     <!-- A named test such as "failed" can stand without a value, so only a new one is unfinished. -->
     <span class="cinder-invocation-rule-builder__test" data-irb-unfinished aria-hidden="true"
       >…</span
@@ -793,11 +809,12 @@
 {/snippet}
 
 {#snippet part(kind: PartKind, ruleId: string, id: string, words: Snippet)}
-  {const open = $derived(editorOpen && editing?.id === id)}
+  {const open = $derived(editorOpen && samePart(editing, { kind, ruleId, id }))}
   <button
     type="button"
     class="cinder-invocation-rule-builder__part"
     data-irb-part={id}
+    data-irb-kind={kind}
     data-irb-open={open ? '' : undefined}
     aria-haspopup="dialog"
     aria-expanded={open}
@@ -865,7 +882,7 @@
                     >{actionTargetLabel(item.target)}</span
                   >
                 {:else}
-                  {@render conditionWords(item)}
+                  {@render conditionWords(rule.id, item)}
                 {/if}
               {/snippet}
               {#if effectiveReadonly}
@@ -1105,7 +1122,7 @@
     class="cinder-invocation-rule-builder__editor-panel"
     onExitComplete={settleFocus}
   >
-    {#key editing?.id}
+    {#key editing}
       <div class="cinder-invocation-rule-builder__editor">
         {#if editing?.kind === 'action' && editedAction}
           <Select

@@ -1670,6 +1670,44 @@ describe('InvocationRuleBuilder', () => {
       expect(change).toEqual({ type: 'move-rule', ruleId: 'r1', fromIndex: 0, toIndex: 1 });
     });
 
+    test('parts that share an id across rules and kinds are edited apart', async () => {
+      const shared = [
+        makeRule({
+          conditions: [{ ...makeCondition(), id: 'x', value: 'one' }],
+          actions: [{ ...makeAction(), id: 'x' }],
+        }),
+        makeRule({
+          id: 'r2',
+          label: 'Second rule',
+          conditions: [{ ...makeCondition(), id: 'x', value: 'two' }],
+          actions: [],
+        }),
+      ];
+      const { container, onValueChange } = renderBuilder(shared);
+      const [first, action, other] = [
+        ...container.querySelectorAll<HTMLElement>('[data-irb-part="x"]'),
+      ];
+      const open = () =>
+        [first, action, other].map((part) => part?.getAttribute('aria-expanded') === 'true');
+      const editor = () =>
+        document.querySelector<HTMLElement>('.cinder-invocation-rule-builder__editor')!;
+
+      await fireEvent.click(first!);
+      expect(open()).toEqual([true, false, false]);
+
+      await fireEvent.click(action!);
+      expect(open()).toEqual([false, true, false]);
+      expect(editor().querySelector('[id$="-editor-action"]')).not.toBeNull();
+
+      await fireEvent.click(other!);
+      expect(open()).toEqual([false, false, true]);
+      expect(editor().querySelector<HTMLInputElement>('[id$="-editor-value"]')!.value).toBe('two');
+
+      await fireEvent.click(editorButton(editor(), 'Remove'));
+      const [, change] = onValueChange.mock.calls[0]!;
+      expect(change).toEqual({ type: 'remove-condition', ruleId: 'r2', conditionId: 'x' });
+    });
+
     test('one rule alone has no grip', () => {
       const { container } = renderBuilder([makeRule()]);
       expect(container.querySelector('.cinder-sortable-handle')).toBeNull();
