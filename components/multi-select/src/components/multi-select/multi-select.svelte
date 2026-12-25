@@ -523,10 +523,10 @@
 </script>
 
 {#snippet itemRow(item: MultiSelectItem<T>, index: number)}
-  {@const selected = selectedSet.has(item.id)}
+  {const selected = $derived(selectedSet.has(item.id))}
   <!-- A disabled option that is already selected, and a read-only field, still submit with no
        script: their checkboxes are inert rather than disabled. -->
-  {@const locked = readonly || !!item.disabled}
+  {const locked = $derived(readonly || !!item.disabled)}
   <li
     id="{id}-option-{index}"
     role={mounted ? 'option' : undefined}

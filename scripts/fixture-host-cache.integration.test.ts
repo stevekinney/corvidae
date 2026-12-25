@@ -28,6 +28,9 @@ const cacheKeys = await outcomeOf(async () => {
       }),
     );
     write('turbo.json', JSON.stringify({ tasks: { 'fixtures:compile': { inputs } } }));
+    // As in the repository. Without it `$TURBO_DEFAULT$` lists saved pictures itself, and on Linux
+    // the exclusions written from the root don't reach that list.
+    write('.gitignore', 'test-results/\n');
     write(
       'components/examples/package.json',
       JSON.stringify({
@@ -78,6 +81,12 @@ const cacheKeys = await outcomeOf(async () => {
       'browser/test-results/last.json',
     ])
       write(`packages/backchannel-svelte/${path}`, 'generated');
+    // `reviewPicturePath` saves here during a package's browser suite, one level below the package's
+    // own `browser/`. In the key, it made the suite that ran next miss the cache it had just written.
+    write(
+      'components/examples/browser/fixture-support/test-results/fixture-screenshots/chat/picture.png',
+      'generated',
+    );
     expect(await hash()).toBe(before);
     write('components/tokens/src/authored.ts', 'export const value = 2;\n');
     expect(await hash()).not.toBe(before);
