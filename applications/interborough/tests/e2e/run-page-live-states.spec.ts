@@ -366,7 +366,7 @@ for (const width of WIDTHS) {
 
         const header = page.locator('[data-run-header]');
         await expect(header).toContainText('Waiting');
-        await expect(header).toContainText('Waiting for signal');
+        await expect(header).toContainText('Waiting for a signal');
         // What it waits for, and nothing of its step (56g).
         await expect(header).not.toContainText('step 2 of 4');
         await expect(header).toContainText('notes-approved');
@@ -406,7 +406,7 @@ for (const width of WIDTHS) {
         // What happened says when it started to the second, and the call after the start (06b).
         const happened = page.locator('[data-section="what-happened"]');
         await expect(happened).toContainText('Started 10:45:50\u00a0AM');
-        await expect(happened.locator('.ib-run-happened__offset').first()).toHaveText('+4 s');
+        await expect(happened.locator('.ib-run-happened__offset').first()).toHaveText('+4s');
         await expect(happened).toContainText('Not run yet');
         // The bar is docked: on the screen without scrolling, above the tab bar on a phone.
         const bar = page.getByRole('group', { name: 'Message the run' });
