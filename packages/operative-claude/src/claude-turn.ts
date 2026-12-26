@@ -277,7 +277,9 @@ export async function superviseClaudeTurn(
     try {
       await mkdir(join(configuration.stateRoot, 'home'), { recursive: true, mode: 0o700 });
       await mkdir(join(configuration.stateRoot, 'config'), { recursive: true, mode: 0o700 });
-      if (!live) return refusal;
+      // The last wait before a process is started with the key: a sign-out since the credential
+      // was read, or while the folders were made, starts none.
+      if (!(await authorized())) return refusal;
       handle = configuration.query({ prompt: prompt(), options: queryOptions() });
     } catch {
       return unavailable;
