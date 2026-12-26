@@ -511,7 +511,7 @@ describe('an instance of a workflow file opened from the Runs list', () => {
 
     const block = await view.findByTestId('run-step-failure');
     await waitFor(() => expect(block.querySelector('[data-explanation="summary"]')).not.toBeNull());
-    expect(block.querySelector('dl')?.textContent).toMatch(/Tries\s*\d+, 3s in all/);
+    expect(block.querySelector('dl')?.textContent).toMatch(/Tries\s*\d+ in 3s/);
     expect(block.textContent).toContain('Step 2, Collect merged changes, failed after 3 tries');
     // The step's message is in none of the words: only the stack, behind its disclosure.
     expect(block.textContent).not.toContain('GitHub did not answer');

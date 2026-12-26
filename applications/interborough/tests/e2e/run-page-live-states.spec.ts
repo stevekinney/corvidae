@@ -539,7 +539,7 @@ for (const width of WIDTHS) {
         // The tries are in the explanation's Tries row, with how long they took in all (row 55b),
         // and the step's message is in none of the words: only the stack, behind its disclosure.
         await expect(block.locator('[data-explanation="root"] dl')).toContainText(
-          /Tries\s*3, 3s in all/,
+          /Tries\s*3 in 3s/,
         );
         await expect(block).not.toContainText('GitHub did not answer');
         await captureForDesignReview(page, {
