@@ -585,7 +585,13 @@ export interface RunAccounting {
    * charged (`reported`), or both (`mixed`). Absent when no request was priced.
    */
   costBasis?: 'estimated' | 'reported' | 'mixed' | undefined;
-  /** Part or all of a model call's cost is known to be missing from the run's cost. */
+  /**
+   * Part or all of a model call's cost is known to be missing from the run's cost. A cache count
+   * the provider leaves out cannot be detected and does not set this. The estimate is then low
+   * where cache tokens are counted apart from input (Anthropic), and usually high where they are
+   * part of input and so priced at the full input rate (OpenAI, Gemini, and OpenRouter when it
+   * reports no cost).
+   */
   costIncomplete?: true | undefined;
   /** Who the run's model calls bill, sorted and unique. A call that states none adds `unknown`. */
   billing?: ReadonlyArray<NonNullable<TokenUsage['billing']>> | undefined;

@@ -37,6 +37,7 @@ import {
   type ModelConnectionRequest,
 } from './providers/connection-binding';
 import { ProviderStopError } from './providers/provider-stop';
+import { runAccounting } from './run-accounting';
 import type { RunnableAgent } from './runnable-agent';
 import { drainMicrotasks } from './testing/drain-microtasks.test-support';
 import type { GenerateResponse, RunAccounting, RunOptions, RunResult, SteeringGate } from './types';
@@ -651,6 +652,24 @@ describe('a durable run', () => {
       billing: ['api-key', 'unknown'],
     });
     expect(resumed.costEstimate?.totalCost).toBeCloseTo(2 * pricedCost, 10);
+  });
+});
+
+describe('a restored total with no accumulated cost', () => {
+  it.each([
+    [
+      'marks a total with an unstated count incomplete',
+      { ...counts, unstated: ['completion' as const] },
+      { costBasis: 'estimated', costIncomplete: true },
+    ],
+    ['does not mark a fully stated total', counts, { costBasis: 'estimated' }],
+  ])('%s', (_name, totalUsage, expected) => {
+    const accounting = runAccounting({ totalUsage }, costEstimation);
+
+    expect(accounting).toStrictEqual({
+      ...expected,
+      ...('unstated' in totalUsage ? { tokensUnstated: true } : {}),
+    } as RunAccounting);
   });
 });
 
