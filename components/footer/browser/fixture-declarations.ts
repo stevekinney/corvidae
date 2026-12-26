@@ -5,4 +5,5 @@
 export const appFixtureDeclarations = {
   footer: ['assertion'],
   'footer-divided': ['assertion'],
+  'footer-list-items': ['assertion'],
 } as const satisfies Record<string, readonly string[]>;

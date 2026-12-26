@@ -376,6 +376,11 @@
     color: var(--cinder-text-muted);
   }
 
+  /* The value is the content: it reads as text under its muted term (COR-3602). */
+  .cinder-description-list[data-cinder-variant='facts'] dd {
+    color: var(--cinder-text-default);
+  }
+
   /* A wide item takes the whole row of a column variant: a long value, several lines or code. */
   .cinder-description-list:is([data-cinder-variant='facts'], [data-cinder-variant='grid'])
     .cinder-description-list__row[data-cinder-wide] {
