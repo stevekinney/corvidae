@@ -614,6 +614,13 @@ describe('returnTo', () => {
     '/a%00',
     '/a%0d%0a',
     '/%',
+    // Each is a path until the URL parser has resolved it, and then starts with two slashes.
+    '/..//evil.test',
+    '/.//evil.test',
+    '/%2e%2e//evil.test',
+    '/a/..//evil.test',
+    '/..%2F%2Fevil.test',
+    `/${'a'.repeat(2048)}`,
   ])('%p is refused with 400', async (returnTo) => {
     const made = await world();
     for (const path of ['/checkout', '/portal']) {
@@ -622,6 +629,13 @@ describe('returnTo', () => {
       expect(response.headers.get('cache-control')).toBe('no-store');
     }
     expect(made.watch.made).toEqual([]);
+  });
+
+  test('of 2,048 characters is kept', async () => {
+    const made = await world();
+    const returnTo = `/${'a'.repeat(2047)}`;
+    expect(isCheckout(destination(await press(made.billing, 'pro.monthly', returnTo)))).toBe(true);
+    expect((await made.shop.record('ada')).checkout!.returnTo).toBe(returnTo);
   });
 
   test('keeps its query, unchecked, with billing set', async () => {
@@ -777,6 +791,7 @@ describe('when Stripe fails', () => {
     expect(destination(response)).toBe(`${ORIGIN}/a?billing=failed`);
     const way = await billing.fetch(get('/return?cancelled=1'));
     expect(way.status).toBe(500);
+    expect(codes(made.shop)).toEqual(['checkout-failed', 'checkout-failed']);
     expectNothingTold(made.shop, response, way);
   });
 });

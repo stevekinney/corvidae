@@ -1,6 +1,6 @@
 /** The webhook route: what it takes to be Stripe's, and what an event makes billing do. */
 
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, jest, test } from 'bun:test';
 import { Stripe } from 'stripe';
 import {
   createShop,
@@ -94,6 +94,53 @@ describe('the signature', () => {
     const asked = shop.standIn.requests.length;
     expect(await statusOf(shop, payload)).toBe(400);
     expect(shop.standIn.requests).toHaveLength(asked);
+  });
+
+  /** A body that gives nothing until it is asked, and then never gives anything. */
+  function stalled() {
+    const asked = Promise.withResolvers<void>();
+    const seen = { pulled: false, cancelled: false, asked: asked.promise };
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull() {
+          seen.pulled = true;
+          asked.resolve();
+        },
+        cancel() {
+          seen.cancelled = true;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    return { body, seen };
+  }
+
+  test('missing gets 400 before the body is read', async () => {
+    const shop = await createShop();
+    const { body, seen } = stalled();
+    const response = await shop.billing.fetch(webhook(body, {}));
+    expect(response.status).toBe(400);
+    expect(seen.pulled).toBe(false);
+  });
+
+  test('of a body that stops arriving gets 408 after 10 seconds', async () => {
+    const shop = await createShop();
+    const { body, seen } = stalled();
+    jest.useFakeTimers();
+    try {
+      let status: number | undefined;
+      const answered = shop.billing
+        .fetch(webhook(body, { 'stripe-signature': 't=1,v1=a' }))
+        .then((response) => (status = response.status));
+      await seen.asked;
+      jest.advanceTimersByTime(9999);
+      expect(status).toBeUndefined();
+      jest.advanceTimersByTime(1);
+      expect(await answered).toBe(408);
+      expect(seen.cancelled).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('of another secret, or not one at all, gets 400', async () => {
@@ -441,16 +488,47 @@ describe('the event types', () => {
       ['owned', true],
       ['disputed', false],
     ]);
-    shop.standIn.settleDispute(dispute, 'under_review');
-    expect(await change(shop, 'charge.dispute.updated', dispute)).toEqual([
-      ['disputed', false],
-      ['disputed', false],
-    ]);
     shop.standIn.settleDispute(dispute, 'won');
-    expect(await change(shop, 'charge.dispute.closed', dispute)).toEqual([
+    expect(await change(shop, 'charge.dispute.updated', dispute)).toEqual([
       ['disputed', false],
       ['owned', true],
     ]);
+    shop.standIn.settleDispute(dispute, 'lost');
+    expect(await change(shop, 'charge.dispute.closed', dispute)).toEqual([
+      ['owned', true],
+      ['refunded', false],
+    ]);
+  });
+
+  test('is not held up by an onPurchase that never returns for an earlier one', async () => {
+    const told = Promise.withResolvers<void>();
+    let calls = 0;
+    const shop = await createShop({
+      onPurchase: () => {
+        calls += 1;
+        if (calls > 1) return;
+        told.resolve();
+        return new Promise<void>(() => {});
+      },
+    });
+    const { session, charge } = await shop.buy('ada', 'themes.lifetime');
+    void send(shop, 'checkout.session.completed', session);
+    await told.promise;
+    shop.standIn.refund(charge);
+    expect(await send(shop, 'charge.refunded', charge)).toBe(200);
+    expect((await shop.billing.summary('ada')).features).toEqual([]);
+  });
+
+  test('for a closed account reopens nothing', async () => {
+    const shop = await createShop();
+    await shop.buy('ada', 'themes.lifetime');
+    await shop.billing.closeAccount('ada');
+    const { closedAt } = await shop.record('ada');
+    const { subscription } = await shop.buy('ada', 'pro.monthly');
+    expect(await send(shop, 'customer.subscription.created', subscription)).toBe(200);
+    expect((await shop.billing.summary('ada')).features).toEqual([]);
+    expect((await shop.record('ada')).closedAt).toBe(closedAt!);
+    expect((await shop.stripe.subscriptions.retrieve(subscription)).status).toBe('canceled');
   });
 
   test('customer.deleted', async () => {

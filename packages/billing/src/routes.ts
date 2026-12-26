@@ -81,8 +81,14 @@ function isLocalPath(value: unknown): value is string {
   } catch {
     return false;
   }
-  return [path, decoded].every((form) => !form.startsWith('//') && !/[\\\p{Cc}]/u.test(form));
+  const forms = [path, decoded];
+  if (!forms.every((form) => !form.startsWith('//') && !/[\\\p{Cc}]/u.test(form))) return false;
+  // The URL parser resolves `..`, which can leave two slashes at the front.
+  return forms.every((form) => !new URL(`https://x.test${form}`).pathname.startsWith('//'));
 }
+
+/** The longest `returnTo` a checkout saves. */
+const RETURN_LIMIT = 2048;
 
 export function checkSite(options: {
   origin: string;
@@ -110,7 +116,7 @@ const redirect = (location: string): Response => answer(303, { location });
 
 export function createRoutes(
   context: BillingContext,
-  refresh: (accountId: string) => Promise<unknown>,
+  refresh: (accountId: string, onSaved?: () => void) => Promise<unknown>,
 ): BillingService {
   const { report, site, store } = context;
   const { origin, basePath, signInPage } = site;
@@ -172,7 +178,7 @@ export function createRoutes(
         return answer(400);
       }
       const returnTo = form.get('returnTo') ?? '/';
-      if (!isLocalPath(returnTo)) return answer(400);
+      if (!isLocalPath(returnTo) || returnTo.length > RETURN_LIMIT) return answer(400);
       let accountId: string | undefined;
       try {
         const account = await signedIn(request);
@@ -228,6 +234,7 @@ export function createRoutes(
     try {
       account = await signedIn(request);
     } catch {
+      report('checkout-failed', 'The way back from a checkout could not tell who was asking.');
       return answer(500);
     }
     const here = `${basePath === '/' ? '' : basePath}/return${search}`;

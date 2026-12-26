@@ -3,7 +3,14 @@
 import { describe, expect, test } from 'bun:test';
 import { createShop, DAY, type Shop } from './billing.test-support.ts';
 import type { Purchase } from './billing.ts';
-import { destination, isCheckout, press, sessionWatch } from './checkout.test-support.ts';
+import {
+  destination,
+  get,
+  isCheckout,
+  outcome,
+  press,
+  sessionWatch,
+} from './checkout.test-support.ts';
 
 /** A code that takes something off the products of these names. */
 async function code(
@@ -56,6 +63,17 @@ describe('a free purchase', () => {
     expect(summary.features).toEqual(['themes']);
     await shop.billing.refresh('ada');
     expect(told.map(({ product }) => product)).toEqual(['themes']);
+  });
+
+  test('comes back from checkout as paid', async () => {
+    const shop = await createShop();
+    const watch = sessionWatch(shop);
+    const { billing } = watch.caller();
+    await press(billing, 'themes.lifetime');
+    const free = await code(shop, { percent_off: 100 });
+    shop.standIn.completeSession(watch.made[0]!, { promotionCode: free.code });
+    const way = await billing.fetch(get(`/return?session=${watch.made[0]!}`));
+    expect(outcome(way)).toBe('paid');
   });
 
   test('stays owned when its customer is deleted after it was read', async () => {

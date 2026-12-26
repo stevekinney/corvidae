@@ -11,6 +11,7 @@ import {
   press,
   sessionWatch,
 } from './checkout.test-support.ts';
+import type { AccountRecord } from './records.ts';
 
 /** A shop whose account has paid for the theme pack and subscribes to Pro. */
 async function customer() {
@@ -44,13 +45,54 @@ describe('closeAccount', () => {
     expect(record.customers).toHaveLength(1);
   });
 
-  test('takes no saved email address with it', async () => {
+  test('asks Stripe for no last invoice and no refund of the period', async () => {
+    const { shop } = await customer();
+    const sent: Record<string, string>[] = [];
+    const { billing } = shop.connect({
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        if (request.method === 'DELETE') {
+          const body = new URLSearchParams(await request.clone().text());
+          sent.push(Object.fromEntries([...new URL(request.url).searchParams, ...body]));
+        }
+        return shop.standIn.fetch(request);
+      },
+    });
+    await billing.closeAccount('ada');
+    expect(sent).toEqual([{ invoice_now: 'false', prorate: 'false' }]);
+  });
+
+  test('saves the mark and removes the grants and the email address in one write', async () => {
     const shop = await createShop();
+    await shop.billing.grant('ada', { feature: 'themes', reason: 'Beta tester' });
     shop.standIn.failNextPost({ afterTheWork: false });
     await shop.customers.ensureCustomer({ id: 'ada', email: 'ada@example.com' }).catch(() => {});
-    await shop.billing.closeAccount('ada');
-    const record = await shop.record('ada');
-    expect(record.customerRequest?.email ?? null).toBeNull();
+    expect((await shop.record('ada')).customerRequest?.email).toBe('ada@example.com');
+    const written: AccountRecord[] = [];
+    const { billing } = shop.connect({
+      storage: {
+        capabilities: () => shop.storage.capabilities(),
+        get: (key) => shop.storage.get(key),
+        put: (key, value) => shop.storage.put(key, value),
+        delete: (key) => shop.storage.delete(key),
+        batch: (operations) => shop.storage.batch(operations),
+        scan: (prefix, options) => shop.storage.scan(prefix, options),
+        conditionalBatch: (conditions, operations) => {
+          for (const operation of operations) {
+            if (operation.type !== 'put' || operation.key !== shop.keys.account('ada')) continue;
+            written.push(JSON.parse(new TextDecoder().decode(operation.value)) as AccountRecord);
+          }
+          return shop.storage.conditionalBatch!(conditions, operations);
+        },
+        [Symbol.dispose]: () => {},
+      },
+    });
+    await billing.closeAccount('ada');
+    expect(written[0]).toMatchObject({
+      closedAt: Date.UTC(2027, 0, 1),
+      grants: [],
+      customerRequest: { email: null },
+    });
   });
 
   test('works for an account billing has never seen, and again', async () => {

@@ -342,11 +342,13 @@ async function tellOfPurchases(
 
 /**
  * Reads Stripe and saves what it says. A read is thrown away, and made again, if another caller
- * saved one after it began. Then `onPurchase` is told of what is waiting for it.
+ * saved one after it began. Then `onSaved` is called and `onPurchase` is told of what is waiting
+ * for it.
  */
 async function refreshAccount<Feature extends string>(
   context: BillingContext<Feature>,
   accountId: string,
+  onSaved?: () => void,
 ): Promise<BillingSummary<Feature>> {
   const { catalog, now, store, stripe } = context;
   const { application } = catalog;
@@ -374,6 +376,7 @@ async function refreshAccount<Feature extends string>(
       const operations = store.moveAttempt(accountId, loaded.record.attemptedAt, startedAt);
       if (await store.save(accountId, loaded, record, operations)) {
         reportRead(context, accountId, reading, record);
+        onSaved?.();
         const saved = await tellOfPurchases(context, accountId, record);
         return summarize(saved, catalog, now());
       }
@@ -400,7 +403,9 @@ export function billingFor<Feature extends string>(
   const forRoutes = { ...context, stripe: context.routeStripe };
   return {
     summary,
-    ...createRoutes(forRoutes, (accountId) => refreshAccount(forRoutes, accountId)),
+    ...createRoutes(forRoutes, (accountId, onSaved) =>
+      refreshAccount(forRoutes, accountId, onSaved),
+    ),
     ...createClosing(context, (accountId) => refreshAccount(context, accountId)),
     ...createGrants(context),
     refreshStale: (options) =>

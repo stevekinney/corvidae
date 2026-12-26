@@ -30,26 +30,43 @@ export const webhookEventTypes: readonly string[] = Object.freeze(
 );
 
 const LIMIT = 256 * 1024;
+/** How long a body may take to arrive. */
+const BODY_TIMEOUT = 10_000;
 
-/** The bytes of a body, or `undefined` once it is longer than the limit, leaving the rest. */
-async function bytesOf(request: Request): Promise<Uint8Array | undefined> {
+/**
+ * The bytes of a body, or the status that refuses it: 413 once it is longer than the limit, or 408
+ * once it has taken too long, leaving the rest unread.
+ */
+async function bytesOf(request: Request): Promise<Uint8Array | 408 | 413> {
   if (Number(request.headers.get('content-length')) > LIMIT) {
     await request.body?.cancel();
-    return undefined;
+    return 413;
   }
   if (request.body === null) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > LIMIT) {
-      await reader.cancel();
-      return undefined;
+  const late = Promise.withResolvers<'late'>();
+  const timer = setTimeout(() => late.resolve('late'), BODY_TIMEOUT);
+  /** Not waited for, since a sender that has stopped can keep it from settling. */
+  const abandon = () => void reader.cancel().catch(() => {});
+  try {
+    for (;;) {
+      const step = await Promise.race([reader.read(), late.promise]);
+      if (step === 'late') {
+        abandon();
+        return 408;
+      }
+      if (step.done) break;
+      size += step.value.byteLength;
+      if (size > LIMIT) {
+        abandon();
+        return 413;
+      }
+      chunks.push(step.value);
     }
-    chunks.push(value);
+  } finally {
+    clearTimeout(timer);
   }
   const bytes = new Uint8Array(size);
   let at = 0;
@@ -68,24 +85,31 @@ interface Notification {
 
 export function createWebhook(
   context: BillingContext,
-  refresh: (accountId: string) => Promise<unknown>,
+  refresh: (accountId: string, onSaved: () => void) => Promise<unknown>,
 ) {
   const { report, stripe, webhookSecret } = context;
   const { accountForCustomer } = createCustomers(context);
   const crypto = Stripe.createSubtleCryptoProvider();
-  /** The refresh each account has running, and the one more that waits for it. */
-  const refreshing = new Map<string, { running: Promise<unknown>; next?: Promise<unknown> }>();
+  /**
+   * The read each account has under way, and the one more refresh that waits for it to be saved.
+   * `onPurchase` runs after that, and is not waited for by the next one.
+   */
+  const refreshing = new Map<string, { reading: Promise<void>; next?: Promise<unknown> }>();
 
   function start(accountId: string): Promise<unknown> {
-    const entry: { running: Promise<unknown>; next?: Promise<unknown> } = {
-      running: refresh(accountId),
-    };
+    const saved = Promise.withResolvers<void>();
+    const done = refresh(accountId, saved.resolve);
+    // A refresh that saves nothing, or rejects, has finished its read too.
+    void done.then(
+      () => saved.resolve(),
+      () => saved.resolve(),
+    );
+    const entry: { reading: Promise<void>; next?: Promise<unknown> } = { reading: saved.promise };
     refreshing.set(accountId, entry);
-    const forget = () => {
+    void entry.reading.then(() => {
       if (refreshing.get(accountId) === entry && !entry.next) refreshing.delete(accountId);
-    };
-    void entry.running.then(forget, forget);
-    return entry.running;
+    });
+    return done;
   }
 
   /** A refresh of the account that begins after this call. */
@@ -93,8 +117,7 @@ export function createWebhook(
     const entry = refreshing.get(accountId);
     if (entry === undefined) return start(accountId);
     // One that is running may have read Stripe before the change, so one more follows it.
-    const then = () => start(accountId);
-    entry.next ??= entry.running.then(then, then);
+    entry.next ??= entry.reading.then(() => start(accountId));
     return entry.next;
   }
 
@@ -157,11 +180,12 @@ export function createWebhook(
   /** The status for a request to the webhook route. */
   return async function receive(request: Request): Promise<number> {
     const signature = request.headers.get('stripe-signature');
+    // Refused before anything of the body is read.
+    if (signature === null) return 400;
     let payload: string;
     try {
       const bytes = await bytesOf(request);
-      if (bytes === undefined) return 413;
-      if (signature === null) return 400;
+      if (typeof bytes === 'number') return bytes;
       // Exactly the bytes that were signed: nothing replaced, and a byte order mark kept.
       payload = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
       await stripe.webhooks.signature!.verifyHeaderAsync(
