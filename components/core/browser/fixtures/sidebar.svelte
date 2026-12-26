@@ -7,6 +7,7 @@
     SideNavigationItem,
     SIDEBAR_MOBILE_MEDIA_QUERY,
     Sidebar,
+    Spinner,
     Stack,
     Surface,
   } from '@lostgradient/cinder';
@@ -18,6 +19,11 @@
   $effect(() => {
     if (mobile.current) collapsed = true;
   });
+
+  // `?view=spinner` puts an animation that never ends in the drawer.
+  const spinning =
+    typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).get('view') === 'spinner';
 </script>
 
 <Stack>
@@ -54,6 +60,7 @@
       {/snippet}
 
       {#snippet footer()}
+        {#if spinning}<Spinner />{/if}
         <NavigationItem variant="vertical" href="#account">
           {#snippet children()}Account{/snippet}
         </NavigationItem>

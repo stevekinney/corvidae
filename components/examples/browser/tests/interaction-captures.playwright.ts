@@ -30,7 +30,7 @@ test(interactionCaptures.nestedMegaMenu.title, async ({ componentPage }) => {
     viewport: desktop,
   });
 
-  const products = page.getByRole('button', { name: 'Products' });
+  const products = page.locator('summary', { hasText: 'Products' });
   await products.focus();
   await products.press('ArrowDown');
 
@@ -42,11 +42,11 @@ test(interactionCaptures.nestedMegaMenu.title, async ({ componentPage }) => {
   await expect(designTokens).toBeFocused();
   await designTokens.press('Tab');
 
-  const frontend = page.getByRole('button', { name: 'Frontend' });
+  const frontend = page.locator('summary', { hasText: 'Frontend' });
   await expect(frontend).toBeFocused();
 
   await frontend.press('ArrowDown');
-  const backend = page.getByRole('button', { name: 'Backend' });
+  const backend = page.locator('summary', { hasText: 'Backend' });
   await expect(backend).toBeFocused();
 
   await backend.press('ArrowRight');
@@ -60,7 +60,7 @@ test(interactionCaptures.nestedMegaMenu.title, async ({ componentPage }) => {
 
   await backend.press('Escape');
   await expect(products).toBeFocused();
-  await expect(page.locator('.cinder-mega-menu__content')).toHaveCount(0);
+  await expect(page.locator('details[open] .cinder-mega-menu__content')).toHaveCount(0);
 });
 
 test(interactionCaptures.megaMenuAccessibility.title, async ({ componentPage }) => {

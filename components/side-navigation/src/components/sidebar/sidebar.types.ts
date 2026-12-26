@@ -9,8 +9,9 @@ export type SidebarProps = Omit<
    * Whether the sidebar is collapsed. Bindable via `bind:collapsed`. Default `false`.
    *
    * Above `mobileBreakpoint`, `collapsed=true` switches the sidebar to
-   * icon-only mode. At or below `mobileBreakpoint`, the sidebar renders inside a
-   * `<Drawer>` and `collapsed=true` means the drawer is closed.
+   * icon-only mode. At or below `mobileBreakpoint`, the sidebar is a `popover`
+   * drawer and `collapsed=true` means it is closed. It starts closed there, and
+   * sets a bound `collapsed` to `true`.
    */
   collapsed?: boolean;
   /**

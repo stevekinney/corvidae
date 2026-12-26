@@ -191,7 +191,9 @@ describe('vertical navigation item: keyboard focus (row 02o)', () => {
 });
 
 describe('side navigation item: indicators and the collapsed rail (rows 02q, 03b)', () => {
-  const COLLAPSED = '.cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]';
+  // The rail rules leave a row in an open drawer alone.
+  const COLLAPSED =
+    '.cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not( :where(.cinder-sidebar:popover-open *) )';
 
   test('the count is plain muted 13px text at the trailing edge, never a pill; the dot sits against the label', () => {
     const [count] = rulesFor(sideNavigationItemCss, '.cinder-side-navigation-item__count');
@@ -295,7 +297,7 @@ describe('side navigation group: shared reason (COR-2680)', () => {
   test('a collapsed rail clips the group reason and keeps it for its rows', () => {
     const [clipped] = rulesFor(
       groupCss,
-      '.cinder-side-navigation-group__reason[data-cinder-collapsed]',
+      '.cinder-side-navigation-group__reason[data-cinder-collapsed]:not( :where(.cinder-sidebar:popover-open *) )',
     );
     expect(declaration(clipped, 'position')).toBe('absolute');
     expect(declaration(clipped, 'clip')).toBe('rect(0, 0, 0, 0)');
