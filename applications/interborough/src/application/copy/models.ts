@@ -27,6 +27,8 @@ export const MODELS_COPY = {
     gemini: 'Gemini',
     openrouter: 'OpenRouter',
   } as Readonly<Record<string, string>>,
+  /** The ChatGPT plan's name where it must be told apart from OpenAI's API (COR-3255). */
+  planName: 'ChatGPT plan',
   /** What each provider's models are called, under its name. A provider not listed here shows nothing. */
   providerTaglines: {
     anthropic: 'Claude models',
@@ -42,6 +44,8 @@ export const MODELS_COPY = {
     heading: 'Providers',
     /** The reason there is no provider banner: while none is connected this says why agents can't answer. */
     description: 'Agents can’t answer until one is connected.',
+    /** Said instead where models are listed though no provider can run them, as for a limited plan. */
+    listedDescription: 'Agents can’t answer until a provider is ready to use.',
     connectedDescription: 'Connected providers offer their models to your agents.',
     listLabel: 'Providers',
     connected: 'Connected',

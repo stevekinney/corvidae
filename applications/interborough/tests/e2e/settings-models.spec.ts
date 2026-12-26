@@ -1574,3 +1574,384 @@ test('shows ChatGPT as unavailable on a remote home', async ({ page }) => {
   await expect(page.getByTestId('providers-locked')).toBeVisible();
   await captureAtEveryWidth(page, 'chatgpt-remote');
 });
+
+test.describe('model connections', () => {
+  /** An address long enough to force a horizontal scroll where it cannot break. */
+  const LONG_EMAIL =
+    'avery.thelongestaccountnameanyoneeverchose.withoutasingleplacetobreak@example.test';
+  const SIGNED_OUT = { available: true, pending: false, signedIn: false, models: [] };
+  const SIGNED_IN = { ...SIGNED_OUT, signedIn: true, planUse: 'granted', email: LONG_EMAIL };
+  const REFUSED = { ...SIGNED_OUT, planUse: 'granted', email: LONG_EMAIL };
+
+  type Fake = {
+    /** What `GET /host/chatgpt` answers. */
+    plan: Record<string, unknown>;
+    /** Whether OpenAI holds an API key. */
+    key?: boolean;
+    /** Whether the plan lists a model; `'limited'` lists it on a plan that cannot run it for now. */
+    planProvider?: boolean | 'limited';
+    /** What the plan answers once a sign-in starts; a pending attempt when left out. */
+    started?: Record<string, unknown>;
+    /** Whether a local provider with no key lists the same model. */
+    local?: boolean;
+    locked?: boolean;
+    /** The status a sign-in start is answered with; a pending attempt when left out. */
+    startStatus?: number;
+  };
+
+  const sharedModel = (provider: string) => ({
+    provider,
+    model: 'gpt-5',
+    aliases: [],
+    contextWindowTokens: 128_000,
+    maxOutputTokens: 16_384,
+    streaming: true,
+    tools: true,
+    structuredOutput: true,
+    images: false,
+    off: false,
+  });
+
+  /** Puts fake providers and a fake plan under the page, which the test may change as it goes. */
+  async function connect(page: Page, fake: Fake): Promise<Fake> {
+    await page
+      .context()
+      .route('https://auth.openai.com/api/accounts/authorize?*', (route) =>
+        route.fulfill({ contentType: 'text/html', body: 'ChatGPT sign-in fixture' }),
+      );
+    await page.route('**/host/chatgpt', (route) => route.fulfill({ json: fake.plan }));
+    await page.route('**/host/chatgpt/sign-in*', (route) => {
+      if (route.request().method() === 'DELETE') {
+        fake.plan = { ...SIGNED_OUT, attempt: { id: 'attempt', outcome: 'failed' } };
+        return route.fulfill({ json: {} });
+      }
+      if (fake.startStatus !== undefined) {
+        return route.fulfill({ status: fake.startStatus, json: { error: 'refused' } });
+      }
+      fake.plan = fake.started ?? {
+        ...SIGNED_OUT,
+        pending: true,
+        attempt: { id: 'attempt', outcome: 'pending' },
+      };
+      return route.fulfill({
+        json: {
+          attemptId: 'attempt',
+          authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
+        },
+      });
+    });
+    await page.route('**/host/providers', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        providers: { name: string }[];
+        models: { provider: string }[];
+      };
+      const added = [
+        ...(fake.planProvider === undefined || fake.planProvider === false ? [] : ['chatgpt']),
+        ...(fake.local === true ? ['ollama'] : []),
+      ];
+      const offering = [...added, ...(fake.key === true ? ['openai'] : [])];
+      return route.fulfill({
+        response,
+        json: {
+          ...body,
+          ...(fake.locked === true
+            ? { lockReason: 'deployment', credentialLockReason: 'deployment' }
+            : {}),
+          providers: [
+            ...body.providers.map((provider) =>
+              provider.name === 'openai' && fake.key === true
+                ? { ...provider, hasKey: true, configured: true, connected: true }
+                : provider,
+            ),
+            ...added.map((name) => ({
+              name,
+              hasKey: false,
+              configured: false,
+              ...(name === 'chatgpt' && fake.planProvider === 'limited'
+                ? { connected: false, showModelsWhenUnavailable: true }
+                : { connected: true }),
+            })),
+          ],
+          models: [...body.models, ...offering.map(sharedModel)],
+        },
+      });
+    });
+    return fake;
+  }
+
+  /** Opens the page and waits for the plan's first answer to reach the row. */
+  async function openConnections(page: Page) {
+    const answered = page.waitForResponse('**/host/chatgpt');
+    await open(page, E2E_SHOWCASE_URL);
+    await answered;
+    return providerRow(page, 'openai');
+  }
+
+  /**
+   * Captures the state at each width and then holds that nothing scrolls sideways. The capture
+   * comes first, so the same state can be pictured on a build that draws it otherwise.
+   */
+  async function pictured(page: Page, state: string, route: string = ROUTE) {
+    for (const width of [320, 375, 768, 1280] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await captureForDesignReview(page, { route, state, source: SOURCE });
+      expect(await sidewaysOverflow(page), `${state} at ${String(width)}`).toEqual([]);
+    }
+  }
+
+  /**
+   * What does not fit: the document or the shell's outlet (which is what scrolls) scrolling
+   * sideways, anything on a provider's row reaching past the row, and a word of a row's button
+   * broken across lines.
+   */
+  function sidewaysOverflow(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+      const outlet = document.querySelector('main.weft-shell-outlet');
+      const found = [document.documentElement, ...(outlet === null ? [] : [outlet])]
+        .filter((box) => box.scrollWidth > box.clientWidth + 1)
+        .map((box) => `${box.tagName} scrolls`);
+      for (const row of document.querySelectorAll('[data-provider]')) {
+        const edge = row.getBoundingClientRect().right + 1;
+        for (const inner of row.querySelectorAll('*')) {
+          if (inner.getBoundingClientRect().right > edge) {
+            found.push(`${inner.tagName} reaches past its row`);
+          }
+        }
+        for (const button of row.querySelectorAll('button')) {
+          const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+            for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(text, word.index);
+              range.setEnd(text, word.index + word[0].length);
+              if (range.getClientRects().length > 1) found.push(`${word[0]} breaks in its button`);
+            }
+          }
+        }
+      }
+      return found;
+    });
+  }
+
+  test('shows an API key alone as connected', async ({ page }) => {
+    await connect(page, { plan: SIGNED_OUT, key: true });
+    const row = await openConnections(page);
+    // The dot's own markup puts a space before the comma in the text, which is not drawn.
+    await expect(row).toContainText(/Connected ?, GPT models/);
+    await expect(row.getByRole('button')).toHaveText(['Manage', 'Continue with ChatGPT']);
+    await pictured(page, 'connections-key-only');
+  });
+
+  test('tells the plan and the API key apart where they offer the same model', async ({ page }) => {
+    await connect(page, { plan: SIGNED_IN, key: true, planProvider: true });
+    const row = await openConnections(page);
+    await expect(row).toContainText(LONG_EMAIL);
+    await pictured(page, 'models-same-name-providers');
+    const table = page.getByRole('table', { name: MODELS_COPY.models.tableLabel });
+    await expect(table.locator('[data-model="chatgpt/gpt-5"]')).toContainText('ChatGPT plan');
+    await expect(table.locator('[data-model="openai/gpt-5"]')).toContainText('OpenAI');
+
+    await page.goto(`${E2E_SHOWCASE_URL}/settings/allowed-models`);
+    const headings = page.locator('.weft-allowed__provider');
+    await expect(headings.first()).toBeVisible();
+    await pictured(page, 'allowed-models-same-name-providers', '/settings/allowed-models');
+    await expect(headings.filter({ hasText: 'ChatGPT plan' })).toHaveCount(1);
+    await expect(headings.filter({ hasText: /^OpenAI$/ })).toHaveCount(1);
+  });
+
+  test('names a local provider that shares a model identifier', async ({ page }) => {
+    await connect(page, { plan: SIGNED_OUT, key: true, local: true });
+    await openConnections(page);
+    const table = page.getByRole('table', { name: MODELS_COPY.models.tableLabel });
+    await expect(table).toBeVisible();
+    await pictured(page, 'models-local-provider-sharing-a-model');
+    await expect(table.locator('[data-model="ollama/gpt-5"]')).toContainText('ollama');
+    await expect(table.locator('[data-model="openai/gpt-5"]')).toContainText('OpenAI');
+  });
+
+  test('keeps a usage limit’s words when the plan is denied too', async ({ page }) => {
+    await connect(page, { plan: { ...REFUSED, issue: 'usage-limit', denied: 'selection' } });
+    const row = await openConnections(page);
+    await pictured(page, 'chatgpt-limit-denied');
+    await expect(row).toContainText('Plan limit reached');
+    await expect(row).toContainText('After it resets, sign in again so agents can use it.');
+    await expect(row.getByRole('button')).toHaveText([
+      'Use an API key',
+      'Sign out',
+      'Sign in again',
+    ]);
+  });
+
+  test('keeps a limited plan’s models listed', async ({ page }) => {
+    await connect(page, {
+      plan: { ...REFUSED, issue: 'usage-limit', denied: 'selection' },
+      planProvider: 'limited',
+    });
+    const row = await openConnections(page);
+    const table = page.getByRole('table', { name: MODELS_COPY.models.tableLabel });
+    await expect(table).toBeVisible();
+    await pictured(page, 'chatgpt-limit-denied-models-listed');
+    await expect(row).toContainText('Plan limit reached');
+    await expect(table.locator('[data-model="chatgpt/gpt-5"]')).toBeVisible();
+    await expect(page.getByText(MODELS_COPY.providers.listedDescription)).toBeVisible();
+  });
+
+  test('names a saved API key rather than suggesting one', async ({ page }) => {
+    await connect(page, { plan: { ...REFUSED, denied: 'permission' }, key: true });
+    const row = await openConnections(page);
+    await pictured(page, 'chatgpt-plan-denied-with-a-saved-key');
+    await expect(row).toContainText(
+      'Agents can’t run on this plan here. The saved API key is used for OpenAI API models.',
+    );
+    await expect(row.getByRole('button', { name: 'Manage OpenAI' })).toBeVisible();
+  });
+
+  test('never says Connected beside a sign-in that did not finish', async ({ page }) => {
+    await connect(page, {
+      plan: SIGNED_OUT,
+      started: { ...SIGNED_IN, attempt: { id: 'attempt', outcome: 'failed' } },
+      planProvider: true,
+    });
+    const row = await openConnections(page);
+    await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+    await expect(row.getByRole('button')).toHaveText(['Use an API key', 'Sign out']);
+    await pictured(page, 'chatgpt-connected-after-unfinished-attempt');
+    await expect(row).toContainText('Connected');
+    await expect(row).not.toContainText('didn’t finish');
+  });
+
+  test('says an unknown account could not be checked and reads it again on Retry', async ({
+    page,
+  }) => {
+    const fake = await connect(page, {
+      plan: { ...SIGNED_OUT, accountUnknown: true, email: LONG_EMAIL },
+    });
+    const row = await openConnections(page);
+    await pictured(page, 'chatgpt-account-unknown');
+    await expect(row).toContainText(
+      'Your ChatGPT account couldn’t be checked. Retry, or use an API key.',
+    );
+    await expect(row).not.toContainText(LONG_EMAIL);
+    await expect(row.getByRole('button')).toHaveText(['Use an API key', 'Retry']);
+
+    fake.plan = SIGNED_IN;
+    await row.getByRole('button', { name: 'Retry' }).click();
+    await expect(row.getByRole('button')).toHaveText(['Use an API key', 'Sign out']);
+  });
+
+  for (const denied of [
+    {
+      reason: 'selection',
+      says: 'Sign in again to choose the plan',
+      actions: ['Use an API key', 'Sign out', 'Sign in again'],
+    },
+    {
+      reason: 'unavailable',
+      says: 'The plan couldn’t be checked',
+      actions: ['Use an API key', 'Sign out', 'Retry'],
+    },
+    {
+      reason: 'permission',
+      says: 'Agents can’t run on this plan here. Use an API key instead.',
+      actions: ['Use an API key', 'Sign out'],
+    },
+  ]) {
+    test(`keeps a plan denied for ${denied.reason} signed in`, async ({ page }) => {
+      await connect(page, { plan: { ...REFUSED, denied: denied.reason } });
+      const row = await openConnections(page);
+      await pictured(page, `chatgpt-plan-denied-${denied.reason}`);
+      await expect(row).toContainText(denied.says);
+      await expect(row.getByRole('button')).toHaveText(denied.actions);
+    });
+  }
+
+  test('says the person cannot sign in here when the start is refused', async ({
+    page,
+    pageErrors,
+  }) => {
+    pageErrors.expect({
+      pattern: loggedFailedResponse(403, /\/host\/chatgpt\/sign-in/),
+      reason: 'the test refuses the sign-in as the host refuses one who may not',
+    });
+    await connect(page, { plan: SIGNED_OUT, startStatus: 403 });
+    const row = await openConnections(page);
+    await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+    await expect(row.getByRole('status').last()).toBeVisible();
+    await pictured(page, 'chatgpt-sign-in-refused');
+    await expect(row).toContainText('You can’t sign in to ChatGPT here. Use an API key instead.');
+    await expect(row.getByRole('button', { name: 'Continue with ChatGPT' })).toBeDisabled();
+  });
+
+  test('keeps an ineligible account signed in', async ({ page }) => {
+    await connect(page, { plan: { ...REFUSED, issue: 'not-eligible' } });
+    const row = await openConnections(page);
+    await expect(row).toContainText('Account not eligible');
+    await expect(row.getByRole('button')).toHaveText(['Use an API key', 'Sign out']);
+    await pictured(page, 'connections-not-eligible');
+  });
+
+  test('offers nothing to change on a remote home', async ({ page }) => {
+    await connect(page, {
+      plan: { ...SIGNED_OUT, available: false, reason: 'deployment' },
+      locked: true,
+    });
+    const row = await openConnections(page);
+    await expect(row).toContainText('it is unavailable on this host.');
+    await expect(row.getByRole('button', { name: 'Continue with ChatGPT' })).toBeDisabled();
+    await pictured(page, 'connections-remote-home');
+  });
+
+  /** Focus is on one of the row's own actions, not the document. */
+  const focusedAction = (row: Locator) => expect(row.locator('button:focus')).toHaveCount(1);
+
+  test('keeps focus on the row after Cancel, by keyboard', async ({ page }) => {
+    await connect(page, { plan: SIGNED_OUT });
+    const row = await openConnections(page);
+    await row.getByRole('button', { name: 'Continue with ChatGPT' }).press('Enter');
+    await row.getByRole('button', { name: 'Cancel' }).press('Enter');
+    await expect(row.getByRole('button', { name: 'Continue with ChatGPT' })).toBeEnabled();
+    await focusedAction(row);
+  });
+
+  test('keeps focus on the row after a start that fails, by keyboard', async ({
+    page,
+    pageErrors,
+  }) => {
+    pageErrors.expect({
+      pattern: loggedFailedResponse(500, /\/host\/chatgpt\/sign-in/),
+      reason: 'the test fails the sign-in start',
+    });
+    await connect(page, { plan: SIGNED_OUT, startStatus: 500 });
+    const row = await openConnections(page);
+    await row.getByRole('button', { name: 'Continue with ChatGPT' }).press('Enter');
+    await expect(row).toContainText('ChatGPT sign-in didn’t finish.');
+    await focusedAction(row);
+  });
+
+  for (const action of ['Open the sign-in page again', 'Cancel']) {
+    test(`keeps focus on the row when the attempt fails while ${action} is focused`, async ({
+      page,
+    }) => {
+      const fake = await connect(page, { plan: SIGNED_OUT });
+      const row = await openConnections(page);
+      await row.getByRole('button', { name: 'Continue with ChatGPT' }).press('Enter');
+      await row.getByRole('button', { name: action }).focus();
+      fake.plan = { ...SIGNED_OUT, attempt: { id: 'attempt', outcome: 'failed' } };
+      await expect(row).toContainText('ChatGPT sign-in didn’t finish.');
+      await focusedAction(row);
+    });
+  }
+
+  test('leaves focus where the person moved it when the attempt fails', async ({ page }) => {
+    const fake = await connect(page, { plan: SIGNED_OUT });
+    const row = await openConnections(page);
+    await row.getByRole('button', { name: 'Continue with ChatGPT' }).press('Enter');
+    await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    const elsewhere = providerRow(page, 'anthropic').getByRole('button').first();
+    await elsewhere.focus();
+    fake.plan = { ...SIGNED_OUT, attempt: { id: 'attempt', outcome: 'failed' } };
+    await expect(row).toContainText('ChatGPT sign-in didn’t finish.');
+    await expect(elsewhere).toBeFocused();
+  });
+});
