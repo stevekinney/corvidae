@@ -249,6 +249,12 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'every component, which it compiles with the oldest and a newer Svelte',
   },
   {
+    changed: ['packages/billing/README.md', 'testing/workerd/billing-consumer/'],
+    workspace: 'testing/workerd',
+    tests: ['testing/workerd/src/billing-guide.test.ts'],
+    reads: "the billing README's guide and every file of the application it builds",
+  },
+  {
     changed: ['package.json'],
     workspace: '',
     tests: ['scripts/chef/text-guards.test.ts', 'scripts/owner-rules.test.ts'],

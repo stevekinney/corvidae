@@ -126,7 +126,7 @@ A summary holds:
 
 A subscription gives nothing until its first invoice is paid, because Stripe calls it `active` before a slow bank payment arrives. It keeps giving its features while Stripe retries a failed renewal, and stops when Stripe marks it `canceled` or `unpaid`. A subscription set to end stops at that time, with or without a `refresh`.
 
-A refund or a dispute of a subscription payment does not end the plan, because a refund can be a courtesy. When it should end, cancel the subscription in Stripe as well. So that a disputed payment ends it without you, turn on [Manage disputed payments](https://docs.stripe.com/billing/subscriptions/cancel#configure-automatic-cancellation-after-a-dispute) in the Dashboard, under Billing's [automatic collection settings](https://dashboard.stripe.com/settings/billing/automatic), and choose to cancel the subscription. Stripe does this only for card payments disputed in full, and not on test clocks.
+A refund or a dispute of a subscription payment does not end the plan, because a refund can be a courtesy. When it should end, cancel the subscription in Stripe as well. So that a disputed payment ends it without you, choose in the Dashboard, under [Manage disputed payments](https://dashboard.stripe.com/settings/billing/automatic), to cancel the subscription, as [Stripe's guide](https://docs.stripe.com/billing/subscriptions/cancel#configure-automatic-cancellation-after-a-dispute) describes. Stripe does this only for card payments disputed in full, and not on test clocks.
 
 ### Free access
 
@@ -330,6 +330,623 @@ What stays after closing:
 - in Stripe: the customer with its email address and the account id in its metadata, and its Checkout Sessions, subscriptions, invoices, charges and disputes.
 
 A call to `onPurchase` that had begun when the account closed can still run or finish afterwards, for a purchase that was really paid, so your hook should check that its own account still exists.
+
+## A whole application
+
+This builds a small Velveteen application on Cloudflare Workers, with a D1 store, that sells one feature as a monthly plan and as a one-time purchase. It is the folder `testing/workerd/billing-consumer/` in this repository, whole, and its README says how to run and deploy it. Two accounts picked by a cookie stand in for your sign-in. Make each file in this order.
+
+`package.json` names the packages, and the commands that check, run and deploy.
+
+```json
+{
+  "name": "billing-consumer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "check": "bun build.ts && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "deploy": "bun build.ts && wrangler deploy",
+    "start": "bun build.ts && wrangler dev"
+  },
+  "dependencies": {
+    "@lostgradient/billing": "0.1.0",
+    "@lostgradient/cinder": "0.42.0",
+    "@lostgradient/storage": "0.1.0",
+    "@lostgradient/storage-d1": "0.3.0",
+    "@lostgradient/velveteen": "0.11.0",
+    "svelte": "5.61.1"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/node": "26.6.6",
+    "svelte-check": "4.7.8",
+    "typescript": "6.0.3",
+    "wrangler": "4.177.0"
+  }
+}
+```
+
+`tsconfig.json` lets each route import its generated `./$types`.
+
+```json
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "rootDirs": ["routes", ".velveteen/types"]
+  },
+  "include": ["*.ts", "routes/**/*.ts", "routes/**/*.svelte", ".velveteen/types/**/*.d.ts"]
+}
+```
+
+`.gitignore` keeps the keys and what a build makes out of Git.
+
+```gitignore
+.dev.vars
+.velveteen/
+.wrangler/
+artifact/
+node_modules/
+output/
+```
+
+`catalog.ts` is what you sell. Push it to your Stripe sandbox with `bunx --bun billing push --catalog catalog.ts`.
+
+```ts file=catalog.ts
+import { defineCatalog, monthly, once } from '@lostgradient/billing/catalog';
+
+const catalog = defineCatalog({
+  application: 'sketchbook',
+  currency: 'usd',
+  seller: 'stripe',
+  features: ['export'],
+  products: {
+    pro: {
+      name: 'Pro',
+      taxCode: 'txcd_10103001',
+      features: ['export'],
+      prices: { monthly: monthly(1200) },
+    },
+    'export-pack': {
+      name: 'Export pack',
+      taxCode: 'txcd_10302000',
+      features: ['export'],
+      prices: { lifetime: once(2500) },
+    },
+  },
+});
+
+export default catalog;
+
+/** What each feature is called on a page. */
+export const featureNames = { export: 'Export your drawings' };
+```
+
+`format.ts` says dates and prices in words.
+
+```ts file=format.ts
+const longDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+
+/** An ISO 8601 time as a date, such as "March 3, 2027". */
+export function inWords(time: string): string {
+  return longDate.format(new Date(time));
+}
+
+/** An amount in cents as money, such as "$12.00". For currencies that have cents. */
+export function money(amount: number, currency: string): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount / 100);
+}
+```
+
+`accounts.ts` is where your sign-in goes. Until then, anyone can pick either account.
+
+```ts file=accounts.ts
+/** Who is looking. */
+export interface Account {
+  id: string;
+  name: string;
+}
+
+// These two accounts and a cookie stand in for sign-in. Put your own sign-in here before you sell.
+export const accounts: [Account, Account] = [
+  { id: 'account-1', name: 'Ada' },
+  { id: 'account-2', name: 'Grace' },
+];
+
+/** The account the cookie names, or the first one. */
+export function signedIn(cookie: string | undefined): Account {
+  return accounts.find((account) => account.id === cookie) ?? accounts[0];
+}
+```
+
+`app.d.ts` types what the Worker puts on each request.
+
+```ts file=app.d.ts
+import type { Billing } from '@lostgradient/billing';
+import type { Account } from './accounts.ts';
+
+declare global {
+  // What the `handle` hook in `worker.ts` puts on every request.
+  interface VelveteenLocals {
+    account: Account;
+    billing: Billing<'export'>;
+  }
+}
+```
+
+`generated.d.ts` types the two modules the build generates.
+
+```ts file=generated.d.ts
+// What `build.ts` generates, so that the Worker type-checks before the first build.
+declare module '*/velveteen-manifest.js' {
+  export const manifest: import('@lostgradient/velveteen/server').ApplicationOptions['generation']['manifest'];
+}
+
+declare module '*/velveteen-registry.js' {
+  export const registry: import('@lostgradient/velveteen/server').ApplicationOptions['registry'];
+}
+```
+
+`worker.ts` makes billing, mounts its routes at `/billing`, and sends the content security policy with every page.
+
+```ts file=worker.ts
+import { createBilling } from '@lostgradient/billing';
+import { D1Storage, migrate, type D1Database } from '@lostgradient/storage-d1';
+import {
+  createApplication,
+  fetchAssetSource,
+  type AssetFetcher,
+  type BackgroundContext,
+} from '@lostgradient/velveteen/server';
+
+import { signedIn } from './accounts.ts';
+import catalog from './catalog.ts';
+import { manifest } from './velveteen-manifest.js';
+import { registry } from './velveteen-registry.js';
+
+interface Environment {
+  ASSETS: AssetFetcher;
+  DB: D1Database;
+  PUBLIC_ORIGIN: string;
+  STRIPE_SECRET_KEY: string;
+  STRIPE_WEBHOOK_SECRET: string;
+}
+
+// A form on these pages may only lead back here, or on to Stripe.
+const POLICY = "form-action 'self' https://checkout.stripe.com https://billing.stripe.com";
+
+async function start(env: Environment) {
+  await migrate(env.DB);
+  const billing = createBilling({
+    catalog,
+    storage: new D1Storage(env.DB),
+    origin: env.PUBLIC_ORIGIN,
+    stripe: { secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET },
+    account: (request) => {
+      const cookie = /(?:^|; )account=([^;]*)/.exec(request.headers.get('cookie') ?? '');
+      return { id: signedIn(cookie?.[1]).id, canManage: true };
+    },
+    // What goes wrong is read in the Worker's log.
+    onError: (error) => console.error(error.code, error.accountId, error.message),
+  });
+  return createApplication({
+    publicOrigin: env.PUBLIC_ORIGIN,
+    generation: { directory: '', manifest },
+    registry,
+    assets: fetchAssetSource(env.ASSETS),
+    mounts: { '/billing': billing },
+    hooks: {
+      handle: ({ event, resolve }) => {
+        event.setHeaders({ 'content-security-policy': POLICY });
+        event.locals.account = signedIn(event.cookies.get('account'));
+        event.locals.billing = billing;
+        return resolve(event);
+      },
+    },
+  });
+}
+
+let application: ReturnType<typeof start> | undefined;
+
+export default {
+  async fetch(request: Request, env: Environment, context: BackgroundContext): Promise<Response> {
+    application ??= start(env);
+    const running = await application;
+    return running.fetch(request, context);
+  },
+};
+```
+
+`routes/+layout.server.ts` gives every page the account, its own path and what billing said on the way back from Stripe.
+
+```ts
+import type { ServerLoadEvent } from '@lostgradient/velveteen/server';
+
+export function load({ locals, url }: ServerLoadEvent) {
+  return {
+    account: locals.account,
+    path: url.pathname,
+    // What billing added on the way back from Stripe. Anyone can type it, so it decides nothing.
+    outcome: url.searchParams.get('billing'),
+  };
+}
+```
+
+`routes/+layout.svelte` holds the navigation, the account picker and that message.
+
+```svelte
+<script lang="ts">
+  import '@lostgradient/cinder/styles';
+  import { Alert } from '@lostgradient/cinder/alert';
+  import { Button } from '@lostgradient/cinder/button';
+  import { ButtonGroup } from '@lostgradient/cinder/button-group';
+  import { Container } from '@lostgradient/cinder/container';
+  import { Navigation } from '@lostgradient/cinder/navigation';
+  import { NavigationItem } from '@lostgradient/cinder/navigation-item';
+  import { Stack } from '@lostgradient/cinder/stack';
+
+  import { accounts } from '../accounts.ts';
+  import type { LayoutProps } from './$types';
+
+  let { data, children }: LayoutProps = $props();
+
+  const pages = [
+    { href: '/', label: 'Pricing' },
+    { href: '/plan', label: 'Your plan' },
+    { href: '/export', label: 'Export' },
+  ];
+
+  const outcomes = new Map([
+    ['paid', 'Thank you for your payment.'],
+    ['processing', 'Your payment is still processing.'],
+    ['cancelled', 'You left checkout, and nothing was charged.'],
+    ['owned', 'You already have this.'],
+    ['disputed', 'That payment is disputed.'],
+    ['failed', 'That did not work, and nothing was charged. Try again.'],
+  ]);
+  const outcome = $derived(outcomes.get(data.outcome ?? ''));
+</script>
+
+<!-- The navigation pads itself, so this adds only what lines it up with the page below. -->
+<Container maxWidth="narrow" centered style="padding-inline: var(--cinder-space-1)">
+  <!-- No fill of its own, which in dark would stop at the column's edges. -->
+  <Navigation overflow="wrap" divided={false} style="background: transparent">
+    {#snippet items({ variant })}
+      {#each pages as page (page.href)}
+        <NavigationItem {variant} href={page.href} active={data.path === page.href}>
+          {page.label}
+        </NavigationItem>
+      {/each}
+    {/snippet}
+    {#snippet actions()}
+      <form method="post" action="/account">
+        <Stack direction="row" align="center" gap="var(--cinder-space-2)">
+          <span>Signed in as</span>
+          <ButtonGroup label="Signed in as">
+            {#each accounts as account (account.id)}
+              <Button
+                type="submit"
+                name="account"
+                value={account.id}
+                size="sm"
+                variant={account.id === data.account?.id ? 'primary' : 'secondary'}
+                aria-pressed={account.id === data.account?.id}
+              >
+                {account.name}
+              </Button>
+            {/each}
+          </ButtonGroup>
+        </Stack>
+      </form>
+    {/snippet}
+  </Navigation>
+</Container>
+
+<Container as="main" maxWidth="narrow" centered padded style="padding-block: var(--cinder-space-6)">
+  <Stack gap="var(--cinder-space-5)">
+    {#if outcome}
+      <Alert variant="neutral">{outcome}</Alert>
+    {/if}
+    {@render children()}
+  </Stack>
+</Container>
+```
+
+`routes/account/+server.ts` remembers which account was picked.
+
+```ts
+import { redirect, type RequestEvent } from '@lostgradient/velveteen/server';
+
+// Stands in for signing in: it remembers which of the two accounts was picked.
+export async function POST({ request, cookies, url }: RequestEvent) {
+  const form = await request.formData();
+  const account = form.get('account');
+  if (typeof account === 'string') {
+    // Some browsers drop a secure cookie from http://localhost, where you run this.
+    const secure = url.protocol === 'https:';
+    cookies.set('account', account, { path: '/', httpOnly: true, secure, sameSite: 'lax' });
+  }
+  redirect(303, '/plan');
+}
+```
+
+`routes/+page.svelte` is the pricing page. Each card is an ordinary form that posts to billing.
+
+```svelte
+<script lang="ts">
+  import { Grid } from '@lostgradient/cinder/grid';
+  import { PageHeader } from '@lostgradient/cinder/page-header';
+  import { PricingCard } from '@lostgradient/cinder/pricing-card';
+
+  import catalog, { featureNames } from '../catalog.ts';
+  import { money } from '../format.ts';
+
+  const { pro, 'export-pack': pack } = catalog.products;
+</script>
+
+<svelte:head>
+  <title>Pricing</title>
+</svelte:head>
+
+<PageHeader title="Pricing" description="Pay each month, or buy once and keep it." />
+
+<Grid minItemWidth="16rem" gap="var(--cinder-space-4)">
+  <PricingCard
+    headingLevel={2}
+    name={pro.name}
+    price={money(pro.prices.monthly.amount, catalog.currency)}
+    period="a month"
+    features={pro.features.map((feature) => featureNames[feature])}
+    callToActionLabel="Get Pro"
+    formAction={{
+      action: '/billing/checkout',
+      fields: { price: 'pro.monthly', returnTo: '/plan' },
+    }}
+  />
+  <PricingCard
+    headingLevel={2}
+    name={pack.name}
+    price={money(pack.prices.lifetime.amount, catalog.currency)}
+    period="once"
+    features={pack.features.map((feature) => featureNames[feature])}
+    callToActionLabel="Buy the pack"
+    formAction={{
+      action: '/billing/checkout',
+      fields: { price: 'export-pack.lifetime', returnTo: '/plan' },
+    }}
+  />
+</Grid>
+```
+
+`routes/plan/+page.server.ts` reads what the account has from the store, without asking Stripe.
+
+```ts
+import { error, type ServerLoadEvent } from '@lostgradient/velveteen/server';
+
+export async function load({ locals: { account, billing } }: ServerLoadEvent) {
+  if (!account || !billing) error(500, 'The handle hook did not run.');
+  return { summary: await billing.summary(account.id) };
+}
+```
+
+`routes/plan/+page.svelte` shows the plan and the one-time purchases.
+
+```svelte
+<script lang="ts">
+  import type { PlanState, PurchaseStatus } from '@lostgradient/billing';
+  import { GroupedList } from '@lostgradient/cinder/grouped-list';
+  import { GroupedListItem } from '@lostgradient/cinder/grouped-list-item';
+  import { PageHeader } from '@lostgradient/cinder/page-header';
+  import { PlanSummary } from '@lostgradient/cinder/plan-summary';
+
+  import catalog, { featureNames } from '../../catalog.ts';
+  import { inWords, money } from '../../format.ts';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+
+  const statuses: Record<PurchaseStatus, string> = {
+    owned: 'Yours',
+    processing: 'Processing',
+    disputed: 'Disputed',
+    refunded: 'Refunded',
+  };
+
+  function shown(plan: PlanState) {
+    const every = plan.price.interval === 'monthly' ? 'a month' : 'a year';
+    const date = plan.renewsAt ?? plan.endsAt;
+    // A plan that has ended, or is not paid yet, includes nothing.
+    const included = plan.status !== 'ended' && plan.status !== 'processing';
+    const product = Object.entries(catalog.products).find(([name]) => name === plan.product)?.[1];
+    return {
+      name: plan.name,
+      price: `${money(plan.price.amount, plan.price.currency)} ${every}`,
+      status: plan.status,
+      features: included ? (product?.features.map((feature) => featureNames[feature]) ?? []) : [],
+      ...(date === undefined ? {} : { date: inWords(date) }),
+    };
+  }
+
+  /** What to say when a discount makes the next bill differ from the price. */
+  function nextBill(plan: PlanState) {
+    const { nextAmount, renewsAt, price } = plan;
+    if (nextAmount === undefined || renewsAt === undefined) return {};
+    const amount = money(nextAmount, price.currency);
+    return {
+      statusDescription: () => `Renews on ${inWords(renewsAt)} for ${amount} before tax.`,
+    };
+  }
+
+  const plan = $derived(data.summary.plan);
+</script>
+
+<svelte:head>
+  <title>Your plan</title>
+</svelte:head>
+
+<PageHeader title="Your plan" />
+
+{#if plan}
+  <PlanSummary
+    plan={shown(plan)}
+    manageAction={{ action: '/billing/portal', fields: { returnTo: '/plan' } }}
+    {...nextBill(plan)}
+  />
+{:else}
+  <PlanSummary emptyCallToAction={{ label: 'See pricing', href: '/' }} />
+{/if}
+
+{#if data.summary.purchases.length > 0}
+  <GroupedList header="One-time purchases">
+    {#each data.summary.purchases as purchase (purchase.id)}
+      <GroupedListItem>
+        {#snippet title()}{purchase.name}{/snippet}
+        {#snippet subtitle()}Bought {inWords(purchase.purchasedAt)}{/snippet}
+        {#snippet trailing()}{statuses[purchase.status]}{/snippet}
+      </GroupedListItem>
+    {/each}
+  </GroupedList>
+{/if}
+```
+
+`routes/export/+page.server.ts` decides on the server whether the feature is open.
+
+```ts
+import { error, type ServerLoadEvent } from '@lostgradient/velveteen/server';
+
+export async function load({ locals: { account, billing } }: ServerLoadEvent) {
+  if (!account || !billing) error(500, 'The handle hook did not run.');
+  // Decide access on the server, and send a locked account nothing it has not paid for.
+  return { open: await billing.has(account.id, 'export') };
+}
+```
+
+`routes/export/+page.svelte` is the locked page.
+
+```svelte
+<script lang="ts">
+  import { Alert } from '@lostgradient/cinder/alert';
+  import { Link } from '@lostgradient/cinder/link';
+  import { PageHeader } from '@lostgradient/cinder/page-header';
+  import { UpgradePrompt } from '@lostgradient/cinder/upgrade-prompt';
+
+  import catalog from '../../catalog.ts';
+  import { money } from '../../format.ts';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+
+  const { pro, 'export-pack': pack } = catalog.products;
+</script>
+
+<svelte:head>
+  <title>Export</title>
+</svelte:head>
+
+<PageHeader title="Export" />
+
+{#if data.open}
+  <Alert variant="success">Exporting is open. Your drawings are ready.</Alert>
+{:else}
+  <UpgradePrompt
+    headingLevel={2}
+    title="Unlock exporting"
+    reason="Save your drawings as image files."
+    planName={pro.name}
+    price={`${money(pro.prices.monthly.amount, catalog.currency)} a month`}
+    callToActionLabel="Get Pro"
+    formAction={{
+      action: '/billing/checkout',
+      fields: { price: 'pro.monthly', returnTo: '/export' },
+    }}
+  />
+  <p>
+    Or <Link href="/" underline="always">buy the export pack</Link> once for
+    {money(pack.prices.lifetime.amount, catalog.currency)}.
+  </p>
+{/if}
+```
+
+`build.ts` generates the route types, builds the pages and bundles the Worker.
+
+```ts file=build.ts
+import { buildProduction } from '@lostgradient/velveteen/build';
+import { buildRouteManifest } from '@lostgradient/velveteen/routing';
+import { generateRouteTypes } from '@lostgradient/velveteen/types';
+import { cp, mkdir, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
+const project = import.meta.dir;
+const routesDirectory = join(project, 'routes');
+const artifact = join(project, 'artifact');
+
+// The `./$types` that each route imports.
+await generateRouteTypes(await buildRouteManifest(routesDirectory), {
+  outputDirectory: join(project, '.velveteen/types'),
+});
+
+const generation = await buildProduction({
+  projectDirectory: project,
+  routesDirectory,
+  outputDirectory: join(project, 'output'),
+  runtime: 'workers',
+});
+
+await rm(artifact, { recursive: true, force: true });
+const bundle = await Bun.build({
+  entrypoints: [join(project, 'worker.ts')],
+  outdir: join(artifact, 'worker'),
+  target: 'node',
+  format: 'esm',
+  conditions: ['workerd', 'worker'],
+  external: ['node:*', 'cloudflare:*'],
+  define: { 'process.env.NODE_ENV': '"production"' },
+  plugins: [
+    {
+      name: 'velveteen-generation',
+      setup(builder) {
+        builder.onResolve({ filter: /^\.\/velveteen-(manifest|registry)\.js$/ }, ({ path }) => ({
+          path: join(generation.directory, path),
+        }));
+      },
+    },
+  ],
+});
+if (!bundle.success) throw new AggregateError(bundle.logs, 'The Worker did not bundle');
+
+// The files a browser may ask for, at the paths they are asked for.
+for (const asset of generation.manifest.assets) {
+  const destination = join(artifact, 'public', asset.url);
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(join(generation.directory, asset.file), destination);
+}
+```
+
+`wrangler.jsonc` names the Worker, its files and its D1 database. `bun run start` runs it locally and `bun run deploy` deploys it.
+
+```jsonc
+{
+  "name": "billing-consumer",
+  "main": "artifact/worker/worker.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "artifact/public", "binding": "ASSETS" },
+  // Without a database id, the first `wrangler deploy` makes the database.
+  "d1_databases": [{ "binding": "DB", "database_name": "billing-consumer" }],
+  // The one address the application answers at. A deployment names its own.
+  "vars": { "PUBLIC_ORIGIN": "http://localhost:8787" },
+}
+```
 
 ## Testing
 

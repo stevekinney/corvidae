@@ -794,8 +794,10 @@
         "src/fixtures/environment-configuration.ts",
         "src/in-isolate/bun-test-standin.ts!",
         "src/in-isolate/runner-durable-object.ts!",
-        "scripts/test-consumer.ts!"
+        "scripts/test-consumer.ts!",
+        "scripts/verify-billing-consumer.ts!"
       ],
+      "ignoreDependencies": ["stripe"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
     "packages/storage-cloudflare": {
