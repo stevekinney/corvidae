@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Lists where a person is signed in, marks the current session and ends one or all the others through forms.",
+  "tags": ["session", "security", "account", "authentication"],
+  "useWhen": ["A security settings page where a person signs other devices out."],
+  "avoidWhen": [
+    { "reason": "Showing a history of past events.", "alternative": "timeline" },
+    { "reason": "Listing rows that cannot be ended.", "alternative": "data-list" }
+  ],
+  "related": ["passkey-list", "sign-in-form", "data-list"],
+  "rationale": "Nearest alternative: DataList. SessionList knows the current session cannot be ended from itself and posts the rest without a script.",
+  "exampleOrder": ["basic", "empty"]
+}

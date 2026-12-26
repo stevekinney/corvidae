@@ -45,6 +45,25 @@ describe('Portal', () => {
     expect(anchorIsInModalDialog(anchor, () => true)).toBe(false);
   });
 
+  // An open phone Sidebar is a modal popover, not a `<dialog>`: what opens from inside it has to
+  // stay inside it, or it is drawn behind the drawer.
+  test('treats an open popover that says it is modal as the modal around the anchor', () => {
+    const drawer = document.createElement('aside');
+    drawer.setAttribute('popover', 'auto');
+    drawer.setAttribute('aria-modal', 'true');
+    // This DOM has no `:popover-open`.
+    const matches = drawer.matches.bind(drawer);
+    drawer.matches = ((selector: string) =>
+      selector === ':popover-open' ? true : matches(selector)) as typeof drawer.matches;
+    const anchor = document.createElement('button');
+    drawer.append(anchor);
+    document.body.append(drawer);
+
+    expect(anchorIsInModalDialog(anchor)).toBe(true);
+    drawer.removeAttribute('aria-modal');
+    expect(anchorIsInModalDialog(anchor)).toBe(false);
+  });
+
   test('finds the innermost open dialog as the top-layer portal target', () => {
     const outerDialog = document.createElement('dialog');
     outerDialog.setAttribute('open', '');

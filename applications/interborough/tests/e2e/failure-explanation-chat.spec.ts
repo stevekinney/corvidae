@@ -159,6 +159,7 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
           signedIn: false,
           email: 'ada@example.test',
           planUse: 'not_granted',
+          models: [],
         },
       }),
     );
@@ -191,6 +192,7 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       signedIn: false,
       expired: true,
       attempt: { id: 'old-attempt', outcome: 'failed' },
+      models: [],
     };
     await page.route('**/host/chatgpt', (route) => route.fulfill({ json: connection }));
     await page.route('**/host/chatgpt/sign-in', (route) => {

@@ -6,6 +6,14 @@
 - On the `PageHeader` accent band the eyebrow and description are a translucent white. On the accent and night bands no `SegmentedControl` pill drops a shadow and radios are drawn for the band. The dot pattern ends above the actions row.
 - In forced colors every disabled `SegmentedControl` label is `GrayText`, and a disabled chosen option no longer takes the selection fill. A chosen tab keeps its bar there, enabled or disabled.
 - `PageHeader`'s `actionsNote` has a column at least 6rem wide, so it no longer wraps a few letters per line under an icon button. With a note, the create "+" keeps the edge it has without one.
+- Breaking: `Sidebar` is one `<aside popover>` in the server HTML, no longer a `Drawer` on a phone, so a `popovertarget` button opens it with no script. Below `mobileBreakpoint` it now starts closed and sets a bound `collapsed` to `true`. Styles aimed at the old drawer no longer match, and neither does a `dialog[open]` check: an open sidebar is found by `[aria-modal="true"]`. While it is open the rest of the page is `inert`, and above the breakpoint it is no longer a popover, so a `popovertarget` button does nothing there.
+- Breaking: a collapsible `SideNavigationGroup` is a `<details>` and `<summary>`, so a closed one opens with no script. The trigger is no longer a `button`, and a disabled one carries `aria-disabled`.
+- Breaking: `MegaMenu` keeps every section and link in the server HTML, one `<details>` each, so they open with no script. The triggers are `<summary>` elements, not buttons, and closed panels stay in the page.
+- In a right-to-left page a phone `Sidebar` opens from the right, the edge reading starts at, where the drawer it replaces opened from the left.
+- A focus trap and a roving toolbar skip what a closed `<details>` holds, so Tab no longer leaves a `Modal`, `Drawer` or sidebar that ends in a closed `Collapsible`, `AccordionItem` or group.
+- `SignInForm` signs a person in with an emailed code, a passkey, another service or a recovery code. Its forms and links work before the page hydrates and without JavaScript, and it never calls WebAuthn: the application passes `onPasskey`.
+- `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
+- `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
 
 ## 0.43.0
 

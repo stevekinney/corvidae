@@ -17,6 +17,7 @@ import type {
   WorkerBindingRefusal,
   WorkerBindingStatus,
   WorkerBindingSuccess,
+  WorkerControllerCheck,
   WorkerControllerView,
   WorkerCredential,
   WorkerDestination,
@@ -764,5 +765,45 @@ export function createWorkerBinding(
     });
   }
 
-  return { enroll, rotate, unpair, open, status };
+  /**
+   * Asks the controller once whether the active binding still stands. Nothing is written: a
+   * revocation it reports is not recorded, and an unfinished rotation or discarded secret is left.
+   * A binding that isn't active, is rotating or has no secret is refused with nothing sent.
+   */
+  function check(): Promise<WorkerControllerCheck> {
+    return answer<WorkerControllerCheck>(async () => {
+      const { record } = requireActive(await store.load());
+      const { binding } = record;
+      if (binding.staged) throw new Refusal('conflict');
+      const secret = await store.readSecret(binding.secretReference);
+      if (!secret) throw new Refusal('secret_unavailable');
+      let view: WorkerControllerView | undefined;
+      try {
+        view = await observeAttempt(controller, destinationOf(record), binding.attemptId, {
+          keyId: binding.keyId,
+          secret,
+        });
+      } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
+        const unreachable = error.code === 'controller_unavailable';
+        return { ok: true, controller: unreachable ? 'unreachable' : 'inconclusive' };
+      }
+      if (!view) return { ok: true, controller: 'not_recognized' };
+      const judgement = judgeActive(view, {
+        generation: record.generation,
+        principalId: binding.principalId,
+      });
+      if (judgement.kind === 'revoked') return { ok: true, controller: 'revoked' };
+      if (judgement.kind === 'superseded') return { ok: true, controller: 'replaced' };
+      // An answer that names no owner says nothing about who owns the binding.
+      if (judgement.kind === 'principal' && view.principalId !== undefined) {
+        return { ok: true, controller: 'owner_changed' };
+      }
+      if (judgement.kind === 'principal') return { ok: true, controller: 'inconclusive' };
+      if (judgement.kind === 'unusable') return { ok: true, controller: 'inconclusive' };
+      return { ok: true, controller: now() >= judgement.grantExpiresAt ? 'expired' : 'current' };
+    });
+  }
+
+  return { enroll, rotate, unpair, open, check, status };
 }

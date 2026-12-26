@@ -172,8 +172,16 @@ const cases = [
     parentWrites: { text: 'b' },
     act: () => fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'b' } }),
   },
-  { component: 'SideNavigationGroup', ...opened, act: press('Apple') },
-  { component: 'Sidebar', ...opened, act: press('Apple') },
+  {
+    component: 'SideNavigationGroup',
+    ...opened,
+    act: () => fireEvent.click(document.querySelector('summary')!),
+  },
+  {
+    component: 'Sidebar',
+    ...opened,
+    act: () => fireEvent.click(document.querySelector('summary')!),
+  },
   { component: 'StackedListItem', ...closed, act: press(/Show/) },
   { component: 'Text', ...opened, act: press('Show less') },
   {
