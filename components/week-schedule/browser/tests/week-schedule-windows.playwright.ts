@@ -84,7 +84,7 @@ function drawn(page: Page, testId: string) {
       const box = time.getBoundingClientRect();
       return {
         order: characters
-          .sort((a, b) => a.x - b.x)
+          .toSorted((a, b) => a.x - b.x)
           .map((entry) => entry.character)
           .join(''),
         left: box.left,
@@ -95,7 +95,7 @@ function drawn(page: Page, testId: string) {
 }
 
 /** A right-to-left word as it is drawn, read from the left. */
-const mirrored = (word: string) => [...word].reverse().join('');
+const mirrored = (word: string) => Array.from(word).toReversed().join('');
 
 for (const testId of ['scripts-dash', 'scripts-word'] as const) {
   test(`right to left, every time in ${testId} reads in its own order`, async ({ page }) => {
