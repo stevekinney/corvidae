@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3567",
+  "branch": "steve/cor-3567-billing-release",
+  "checkedAt": "94cf449660e480d5fcf040c140794dc869390250",
+  "briefVersion": "0ccadb3d3b47",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "The fixes are on the branch in eb0d5c8365. The review comment on the issue is the coordinator's and is not written."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "testing/workerd/billing-consumer/; test:billing-consumer --packed asserts the policy header on every page it reads."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "test:billing-consumer --packed exit 0; the outside-npm filters run without the allowance name exactly the two archives. The npm mode cannot run until billing is published."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "verify-billing-consumer.ts: the monthly plan passed, the one-time purchase passed."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "svelte-check 0 errors 0 warnings; no cast or any in the application."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "testing/workerd/src/billing-guide.test.ts fails on a changed file; billing release:check 19 blocks 0 problems."
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "The coordinator's deployment."
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "evidence": "The coordinator's. billing push now also reads /v1/account, which a restricted key with only the listed push permissions may be refused."
+    },
+    {
+      "id": "AC9",
+      "status": "not-met",
+      "evidence": "Publishing is the coordinator's."
+    },
+    {
+      "id": "AC10",
+      "status": "not-met",
+      "evidence": "Needs billing on npm."
+    },
+    {
+      "id": "AC11",
+      "status": "not-met",
+      "evidence": "The coordinator's clean-up."
+    }
+  ]
+}
