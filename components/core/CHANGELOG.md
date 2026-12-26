@@ -2,6 +2,11 @@
 
 ## 0.43.0
 
+- `GroupedList` accepts `timeColumn`. With `timeColumn="widest"` a time-led list has one time column as wide as its widest window or caption, so a long window no longer runs past a fixed width. `--cinder-grouped-list-item-time-column-min-width` sets its least width, and `Skeleton`'s timed rows accept the same `timeColumn`.
+- `GroupedListItem`'s stale age shares a baseline with the trailing value beside it, where the smaller age sat higher.
+- `Navigation` and `Footer` can line their contents up with a page's column while their surfaces still span it: set `--cinder-navigation-content-max-inline-size` or `--cinder-footer-content-max-inline-size`, and `--cinder-navigation-padding-inline` or `--cinder-footer-padding-inline` for the column's side padding.
+- A `DescriptionList` `definition` snippet receives its item, so rows built from data can share one.
+- A `breakable` `Chip` centers its leading icon on the label's first line. On one line the icon sat at the top of the chip.
 - `SelectableRow` accepts `opensDetail`. While its `ListDetail` shows one pane at a time, as on a phone, the row ends in an arrow that says pressing it opens the item.
 - A link in the `facts` of a hero `PageHeader`, such as a `KeyFacts` value with an `href`, is white on the accent and night bands, where it was too faint to read.
 - `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.

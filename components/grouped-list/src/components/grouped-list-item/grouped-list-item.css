@@ -378,6 +378,34 @@
     color: var(--cinder-text-muted);
   }
 
+  /* Beside a trailing value the age shares its baseline, not its box's top: the smaller text would
+     otherwise sit higher (COR-3629). The marker holds an empty strut in the value's own size and
+     line, so the two boxes have the same height and baseline however they are aligned, at the top of
+     the row or centered beside its buttons. The age's text sits on that baseline, and the clock
+     centers on it. */
+  .cinder-grouped-list-item
+    :has(> .cinder-grouped-list-item__trailing:not(:empty))
+    > .cinder-grouped-list-item__stale {
+    align-items: baseline;
+  }
+
+  .cinder-grouped-list-item
+    :has(> .cinder-grouped-list-item__trailing:not(:empty))
+    > .cinder-grouped-list-item__stale::before {
+    content: '\200b';
+    /* It takes no room in the line: the gap after it is taken back. */
+    margin-inline-end: calc(var(--cinder-space-1) * -1);
+    font-size: var(--cinder-text-sm);
+    line-height: max(var(--_cinder-grouped-list-item-title-line), 1.25em);
+  }
+
+  .cinder-grouped-list-item
+    :has(> .cinder-grouped-list-item__trailing:not(:empty))
+    > .cinder-grouped-list-item__stale
+    > svg {
+    align-self: center;
+  }
+
   /* A trailing value is one line ("Yesterday, 4:12 PM" never breaks), and it sits on the title's
      first line rather than the middle of the row, at the top of the content in a line one title
      line tall (COR-2329). The chevron centres on the row (COR-2688). */
@@ -905,6 +933,168 @@
     .cinder-grouped-list-item__subtitle {
     flex: 1 0 100%;
     order: 1;
+  }
+
+  /* ----------------------------------------
+ * `timeColumn="widest"`: one time column as wide as the list's widest window or caption
+ * ---------------------------------------- */
+
+  /* The list is a grid of the leading slot, the time and the rest, and each time-led row takes its
+     columns as a subgrid, with its lead beside its content (the component places it there). A row
+     that is a size container cannot be a subgrid, so here the list is the container the rows'
+     queries read. */
+  .cinder-grouped-list__group[data-cinder-time-column='widest'] {
+    display: grid;
+    grid-template-columns: auto max-content minmax(0, 1fr);
+    container: cinder-grouped-list-item / inline-size;
+  }
+
+  [data-cinder-time-column='widest'] > * {
+    grid-column: 1 / -1;
+  }
+
+  [data-cinder-time-column='widest'] > .cinder-grouped-list-item.cinder-grouped-list-item--timed {
+    display: grid;
+    grid-template-columns: subgrid;
+    container: none;
+  }
+
+  [data-cinder-time-column='widest']
+    > .cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__leading {
+    grid-area: 1 / 1;
+  }
+
+  /* The lead takes the content's block padding and draws its own stretch of the line under the
+     row, so the line starts where it does in any other list. */
+  [data-cinder-time-column='widest']
+    > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__lead {
+    grid-area: 1 / 2;
+    align-self: stretch;
+    inline-size: auto;
+    min-inline-size: calc(
+      var(--cinder-grouped-list-item-time-column-min-width, 0px) + var(--cinder-space-3)
+    );
+    margin: 0;
+    padding-block: var(--cinder-space-2-5);
+    padding-inline-end: var(--cinder-space-3);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
+  }
+
+  [data-cinder-time-column='widest']
+    > .cinder-grouped-list-item--timed:last-child
+    > .cinder-grouped-list-item__lead {
+    border-block-end-color: transparent;
+  }
+
+  [data-cinder-time-column='widest'][data-cinder-divided='false']
+    > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__lead {
+    padding-block: var(--cinder-space-3);
+    border-block-end-width: 0;
+  }
+
+  /* Suggested: the window starts where the name does, under the word's line. */
+  [data-cinder-time-column='widest']
+    > .cinder-grouped-list-item.cinder-grouped-list-item--timed[data-cinder-suggested]
+    > .cinder-grouped-list-item__lead {
+    padding-block-start: calc(
+      var(--cinder-space-2-5) + var(--cinder-text-sm) * var(--cinder-leading-snug) +
+        var(--cinder-space-0-5)
+    );
+  }
+
+  [data-cinder-time-column='widest'][data-cinder-divided='false']
+    > .cinder-grouped-list-item.cinder-grouped-list-item--timed[data-cinder-suggested]
+    > .cinder-grouped-list-item__lead {
+    padding-block-start: calc(
+      var(--cinder-space-3) + var(--cinder-text-sm) * var(--cinder-leading-snug) +
+        var(--cinder-space-0-5)
+    );
+  }
+
+  /* The content starts at the top, level with the lead, however tall the lead is. */
+  [data-cinder-time-column='widest']
+    > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__content {
+    grid-area: 1 / 3;
+    align-content: flex-start;
+  }
+
+  @media (forced-colors: active) {
+    [data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__lead {
+      border-block-end-color: GrayText;
+    }
+  }
+
+  /* The narrow row's grid counts its columns from the lead. With the lead outside, each column is
+     one earlier. */
+  @container cinder-grouped-list-item (width < 26rem) {
+    [data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    [data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo) {
+      /* A long window leaves less here than a fixed column does, so the photo gives up more of its
+         width before the row would run past its end. */
+      grid-template-columns: minmax(3rem, 1fr) minmax(0, calc(3.5rem + var(--cinder-space-3)));
+    }
+
+    [data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__actions {
+      grid-column: 1 / -1;
+    }
+
+    @container cinder-grouped-list-item (width < 20rem) {
+      [data-cinder-time-column='widest']
+        > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        :is(
+          .cinder-grouped-list-item__suggested,
+          .cinder-grouped-list-item__title,
+          .cinder-grouped-list-item__meta,
+          .cinder-grouped-list-item__subtitle
+        ) {
+        grid-column: 1;
+      }
+
+      [data-cinder-time-column='widest']
+        > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        .cinder-grouped-list-item__subtitle {
+        grid-column: 1 / -1;
+      }
+
+      [data-cinder-time-column='widest']
+        > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
+          .cinder-grouped-list-item__subtitle
+        )
+        > .cinder-grouped-list-item__photo {
+        grid-column: 2;
+      }
+    }
+  }
+
+  /* A Skeleton placeholder's timed row, which has no list to size its column: the column is its
+     bars, held to the list's minimum. */
+  .cinder-grouped-list-item.cinder-grouped-list-item--timed
+    .cinder-grouped-list-item__lead[data-cinder-time-column='widest'] {
+    inline-size: auto;
+    min-inline-size: var(--cinder-grouped-list-item-time-column-min-width, 0px);
   }
 
   /* ----------------------------------------

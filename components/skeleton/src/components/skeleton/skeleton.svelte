@@ -37,6 +37,7 @@
     timed = false,
     divided = true,
     edged = true,
+    timeColumn = 'fixed',
     chevronColumn = false,
     statusMarker = 'bar',
     statusColumn = true,
@@ -220,7 +221,10 @@
     )}
   >
     <div class="cinder-grouped-list-item__content">
-      <div class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed">
+      <div
+        class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed"
+        data-cinder-time-column={timeColumn === 'widest' ? 'widest' : undefined}
+      >
         <span class="cinder-grouped-list-item__lead-window"
           >&#8203;<span class="cinder-skeleton cinder-skeleton-window-bar"></span></span
         >
