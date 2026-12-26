@@ -22,6 +22,8 @@ const MAXIMUM_BODY_BYTES = 16 * 1024;
 const MAXIMUM_CODE_LENGTH = 512;
 
 const identifier = z.uuid();
+/** What a key secret may be: one a `Bearer` header can carry afterwards. */
+const KEY_SECRET = /^\S{1,4096}$/;
 const destinationShape = {
   origin: z.string().max(255),
   scopeId: identifier,
@@ -32,7 +34,7 @@ const observeBody = z.strictObject({ ...destinationShape, attemptId: identifier 
 const commandBody = z.strictObject({
   command: z.unknown(),
   replacement: z
-    .strictObject({ keyId: identifier, secret: z.string().min(1).max(4096) })
+    .strictObject({ keyId: identifier, secret: z.string().regex(KEY_SECRET) })
     .optional(),
 });
 
@@ -87,9 +89,11 @@ const reachedAs = (request: Request, origin: string): boolean =>
   origin === `http://${request.headers.get('host')}`;
 
 function machineKey(request: Request): MachineKey | undefined {
-  const secret = /^Bearer (\S{1,4096})$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  const secret = /^Bearer (.*)$/.exec(request.headers.get('authorization') ?? '')?.[1];
   const keyId = identifier.safeParse(request.headers.get('x-corvidae-key-id'));
-  return secret === undefined || !keyId.success ? undefined : { keyId: keyId.data, secret };
+  return secret === undefined || !KEY_SECRET.test(secret) || !keyId.success
+    ? undefined
+    : { keyId: keyId.data, secret };
 }
 
 /** The three routes over `enrollment`, keyed as `Bun.serve` takes them. */

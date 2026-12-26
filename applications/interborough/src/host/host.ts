@@ -2173,9 +2173,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       storage,
       directory: baseWorkspace,
       now: clock.now,
-      audit: async (entry) => {
-        await held.bureau?.internals.auditTrail?.record(entry);
-      },
+      auditTrail: () => held.bureau?.internals.auditTrail,
       pairingOrigin: () => (hosted === undefined ? hostOrigin : undefined),
     });
     const publicRoutes = {

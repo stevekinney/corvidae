@@ -4,9 +4,10 @@
  * with the row's first cell.
  */
 import { principalFromApiKey } from '@lostgradient/backchannel';
-import type {
-  WorkerActivityAttempt,
-  WorkerEngineAdapter,
+import {
+  parseWorkerPairingCommand,
+  type WorkerActivityAttempt,
+  type WorkerEngineAdapter,
 } from '@lostgradient/backchannel/worker-contracts';
 import { createManualRuntimeServices } from '@lostgradient/lifecycle';
 import { MemoryStorage } from '@lostgradient/storage';
@@ -22,7 +23,10 @@ import {
   startHostedHost,
 } from './hosted-access.test-support.ts';
 import type { SharedBrowserSignInOptions } from './shared-browser-sign-in.ts';
-import { workerEnrollmentOperations } from './worker-enrollment-operations.ts';
+import {
+  createHostWorkerEnrollment,
+  workerEnrollmentOperations,
+} from './worker-enrollment-operations.ts';
 import {
   barrier,
   createWorld,
@@ -1654,5 +1658,244 @@ describe('AC12 the machine routes have their own admission', () => {
       expect([401, 403]).toContain(response.status);
       await response.body?.cancel();
     }
+  });
+});
+
+/** An administrator as a resolved principal, for calls made to the operations directly. */
+function directMember(actorKind: 'user' | 'service') {
+  return {
+    version: 1 as const,
+    workspaceId: 'w-1',
+    actorId: 'admin',
+    actorKind,
+    owner: 'team:admin',
+    membershipRevision: 'revision-1',
+    capabilities: ['workspace:use', 'workspace:manage'] as ('workspace:use' | 'workspace:manage')[],
+  };
+}
+
+function directPrincipal(actorKind: 'user' | 'service') {
+  return {
+    ...principalFromApiKey({ subject: 'admin', scopes: [] }),
+    method: 'api-key' as const,
+    workspace: directMember(actorKind),
+  };
+}
+
+type Invokable = { name: string; invoke: unknown };
+
+function invoke(
+  operations: readonly Invokable[],
+  name: string,
+  input: object,
+  principal: object,
+): Promise<unknown> {
+  const operation = operations.find((entry) => entry.name === `interborough.workers.${name}`)!;
+  return (async () =>
+    (operation.invoke as (call: object) => unknown)({ input, principal }))() as Promise<unknown>;
+}
+
+describe('AC2 the operations check for a service actor themselves', () => {
+  test('a service actor holding `workspace:manage` is refused before anything is read', async () => {
+    const operations = workerEnrollmentOperations(() => {
+      throw new Error('Nothing may be read for a service actor.');
+    });
+    for (const operation of operations) {
+      const refused = invoke(
+        operations,
+        operation.name.replace('interborough.workers.', ''),
+        {},
+        directPrincipal('service'),
+      );
+      expect(await rejectionOf(refused)).toMatchObject({ code: 'Forbidden' });
+    }
+  });
+});
+
+describe('the origin a code is answered with', () => {
+  test('port 80 is left out, so the Worker accepts what `create` answers', async () => {
+    const operations = workerEnrollmentOperations(() => ({
+      enrollment: {
+        createCode: async () => ({ code: 'c', codeId: 'i', expiresAt: 1, scopeId: 's' }),
+      } as never,
+      current: async (actor) => actor,
+      pairingOrigin: () => 'http://127.0.0.1:80',
+    }));
+    const answered = await invoke(
+      operations,
+      'pairing.create',
+      { label: 'laptop' },
+      directPrincipal('user'),
+    );
+    expect(answered).toMatchObject({ origin: 'http://127.0.0.1' });
+    expect(
+      parseWorkerPairingCommand({
+        version: 1,
+        origin: (answered as { origin: string }).origin,
+        scopeId: crypto.randomUUID(),
+        installationId: crypto.randomUUID(),
+        kind: 'revoke',
+        generation: 1,
+      }).ok,
+    ).toBe(true);
+  });
+});
+
+describe('AC9 an audit record that cannot be written is said', () => {
+  /** Creates a code over a trail, and answers the warnings. */
+  async function createdOver(trail: { record(entry: object): Promise<void> } | undefined) {
+    const enrollment = createHostWorkerEnrollment({
+      storage: new MemoryStorage(),
+      now: Date.now,
+      directory: {
+        workspaceId: 'w-1',
+        resolveMembership: async () => directMember('user'),
+        resolveOwnerMembership: async () => directMember('user'),
+      },
+      auditTrail: () => trail,
+      pairingOrigin: () => 'http://127.0.0.1:4000',
+    });
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await invoke(
+        enrollment.operations,
+        'pairing.create',
+        { label: 'laptop' },
+        directPrincipal('user'),
+      );
+      return warn.mock.calls.map(([message]) => String(message));
+    } finally {
+      warn.mockRestore();
+    }
+  }
+
+  const unrecorded = 'Worker enrollment could not record worker.code-created.';
+
+  test('the trail is asked to refuse a record it would drop, and the refusal is logged', async () => {
+    const asked: object[] = [];
+    const warned = await createdOver({
+      record: async (entry) => {
+        asked.push(entry);
+        throw new Error('shutting down');
+      },
+    });
+    expect(asked).toEqual([expect.objectContaining({ strict: true })]);
+    expect(warned).toEqual([unrecorded]);
+  });
+
+  test('a host with no trail open logs the record it cannot write', async () => {
+    expect(await createdOver(undefined)).toEqual([unrecorded]);
+  });
+});
+
+describe('a damaged row is skipped, never granted and never replaced', () => {
+  const newer = (text: string) => text.replace('"version":1', '"version":2');
+
+  async function damage(world: World, key: string): Promise<Uint8Array> {
+    const text = new TextDecoder().decode((await world.storage().get(key))!);
+    const bytes = new TextEncoder().encode(newer(text));
+    await world.storage().put(key, bytes);
+    return bytes;
+  }
+
+  test('a damaged code row does not stop other codes being created or cancelled', async () => {
+    await using world = await createWorld();
+    const broken = await world.code();
+    const stored = await world.rows('code:');
+    const key = stored[0]![0];
+    const bytes = await damage(world, key);
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const other = await world.code();
+      const cancelled = await world.operation('admin', 'pairing.cancel', { codeId: other.codeId });
+      expect(cancelled.fault).toBeUndefined();
+      expect(warn.mock.calls.length).toBeGreaterThan(0);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(key.split(':').at(-1));
+    } finally {
+      warn.mockRestore();
+    }
+    expect(await pluck(peer(world, broken.scopeId).start(broken.code), 'status')).toBe(503);
+    expect(await world.storage().get(key)).toEqual(bytes);
+  });
+
+  test('a damaged revoked record stays out of `list`, blocks its installation and is not replaced', async () => {
+    await using world = await createWorld();
+    const first = await world.code();
+    const revoked = peer(world, first.scopeId);
+    await revoked.pair(first.code);
+    const second = await world.code();
+    const kept = peer(world, second.scopeId);
+    await kept.pair(second.code);
+    await world.revoke(revoked.installationId);
+    const key = `${ROWS}pairing:${revoked.installationId}`;
+    const bytes = await damage(world, key);
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect((await world.list()).map((entry) => entry.installationId)).toEqual([
+        kept.installationId,
+      ]);
+      expect(warn.mock.calls.flat().join(' ')).toContain(revoked.installationId);
+    } finally {
+      warn.mockRestore();
+    }
+    const fresh = await world.code();
+    revoked.attemptId = crypto.randomUUID();
+    revoked.key = newKey();
+    expect(await pluck(revoked.start(fresh.code, 1), 'status')).toBe(503);
+    expect(await pluck(revoked.observe(), 'status')).toBe(503);
+    expect(await pluck(revoked.generation(), 'status')).toBe(503);
+    expect(await world.storage().get(key)).toEqual(bytes);
+    await unspent(world, fresh.scopeId, fresh.code);
+  });
+});
+
+describe('secrets and stored digests', () => {
+  test('a replacement secret with a space is refused and the old key still proves', async () => {
+    await using world = await createWorld();
+    const { code, scopeId } = await world.code();
+    const client = peer(world, scopeId);
+    await client.pair(code);
+    for (const secret of ['two words', ' leading', 'tab\there']) {
+      const answered = await client.rotate({ keyId: crypto.randomUUID(), secret });
+      expect(answered.status).toBe(400);
+    }
+    expect(stateOf(await client.observe())).toBe('active');
+  });
+
+  test('a digest stored as the hexadecimal SHA-256 of a secret still proves', async () => {
+    await using world = await createWorld();
+    const { code, scopeId } = await world.code();
+    const client = peer(world, scopeId);
+    await client.pair(code);
+    const key = `${ROWS}pairing:${client.installationId}`;
+    const row = JSON.parse(new TextDecoder().decode((await world.storage().get(key))!));
+    // `shasum -a 256` of the secret below.
+    row.keyDigest = 'e7156a271502daf521843fe9fbc0102696ab6307c8cacc9dd5362b6abb64967c';
+    await world.storage().put(key, new TextEncoder().encode(JSON.stringify(row)));
+    client.key = { keyId: client.key.keyId, secret: 'sk-planted-worker-key-pinned' };
+    expect(stateOf(await client.observe())).toBe('active');
+  });
+});
+
+describe('AC8 await gaps: the storage deadline', () => {
+  test('`claim`: the attempt expires before the write lands, and storage refuses it', async () => {
+    // In-memory rows, whose deadline is judged by `Date.now`, which the test can move on.
+    await using world = await createWorld({ rows: new MemoryStorage() });
+    const { code, scopeId } = await world.code();
+    const client = peer(world, scopeId);
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
+    const gate = world.seams.hold('commit', 'pairing:');
+    const pending = client.claim();
+    await reached(gate, pending);
+    const wallClock = Date.now;
+    const later = spyOn(Date, 'now').mockImplementation(() => wallClock() + FIVE_MINUTES);
+    try {
+      gate.release();
+      expect(await pluck(pending, 'json')).toEqual(REFUSED);
+    } finally {
+      later.mockRestore();
+    }
+    const left = await world.record(client.installationId);
+    expect(left!.record.state).toBe('confirmed');
   });
 });

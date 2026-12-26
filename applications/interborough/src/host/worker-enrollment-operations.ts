@@ -156,8 +156,10 @@ export function workerEnrollmentOperations(host: () => WorkerEnrollmentOperation
       invoke: async ({ input, principal }) => {
         const actor = administratorOf(principal);
         return answering(async () => {
-          const origin = host().pairingOrigin();
-          if (origin === undefined) throw conflict('pairing-unavailable');
+          const bound = host().pairingOrigin();
+          if (bound === undefined) throw conflict('pairing-unavailable');
+          // Normalized, so port 80 is left out as the pairing contract requires.
+          const { origin } = new URL(bound);
           const issued = await host().enrollment.createCode(
             { owner: actor.owner, actorId: actor.actorId },
             input.label,
@@ -211,12 +213,18 @@ type HostWorkerEnrollmentOptions = {
   readonly now: () => number;
   /** The member directory: a one-person home's is its local owner alone. */
   readonly directory: WorkspaceMembershipOptions;
-  readonly audit: (entry: {
-    runId: string;
-    type: string;
-    principal: string;
-    detail: unknown;
-  }) => Promise<void>;
+  /** The Bureau's audit trail, or `undefined` while there is none to write to. */
+  readonly auditTrail: () =>
+    | {
+        record(entry: {
+          runId: string;
+          type: string;
+          principal: string;
+          detail: unknown;
+          strict: true;
+        }): Promise<void>;
+      }
+    | undefined;
   readonly pairingOrigin: () => string | undefined;
 };
 
@@ -247,8 +255,11 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     storage: options.storage,
     now: options.now,
     standing,
-    audit: async ({ type, actor, subject, installationId, generation, reason }) =>
-      options.audit({
+    // Strict, so a record the trail would drop (a shutdown) is refused and said rather than lost.
+    audit: async ({ type, actor, subject, installationId, generation, reason }) => {
+      const trail = options.auditTrail();
+      if (trail === undefined) throw new Error('No audit trail is open.');
+      await trail.record({
         runId: subject,
         type,
         principal: actor,
@@ -257,7 +268,9 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
           ...(generation === undefined ? {} : { generation }),
           reason,
         },
-      }),
+        strict: true,
+      });
+    },
   });
 
   const host: WorkerEnrollmentOperationsHost = {

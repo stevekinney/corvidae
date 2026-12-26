@@ -18,13 +18,14 @@ import {
   type WorkerPairingCommand,
   type WorkerPairingRecord,
 } from '@lostgradient/backchannel/worker-contracts';
+import { sha256HexSync as digest, timingSafeEqualHex } from '@lostgradient/cryptography';
 import {
   storageConditionalBatch,
   type BatchOperation,
   type ConditionalBatchCondition,
   type Storage,
 } from '@lostgradient/storage';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 /** Every stored enrollment row starts with this. The application manages the prefix. */
@@ -178,7 +179,6 @@ type CodeRow = z.infer<typeof codeRow>;
 type PairingRow = z.infer<typeof pairingRow>;
 type Held<Row> = { readonly key: string; readonly bytes: Uint8Array; readonly row: Row };
 
-const digest = (value: string): string => createHash('sha256').update(value).digest('hex');
 const scopeKey = `${WORKER_ENROLLMENT_PREFIX}scope`;
 const principalKey = (owner: string): string =>
   `${WORKER_ENROLLMENT_PREFIX}principal:${encodeURIComponent(owner)}`;
@@ -202,13 +202,7 @@ function parseRow<Row>(schema: z.ZodType<Row>, bytes: Uint8Array): Row {
 }
 
 function provedBy(row: PairingRow, key: MachineKey): boolean {
-  const presented = Buffer.from(digest(key.secret));
-  const stored = Buffer.from(row.keyDigest);
-  return (
-    row.record.keyId === key.keyId &&
-    presented.length === stored.length &&
-    timingSafeEqual(presented, stored)
-  );
+  return row.record.keyId === key.keyId && timingSafeEqualHex(digest(key.secret), row.keyDigest);
 }
 
 const sameDestination = (record: WorkerPairingRecord, destination: Destination): boolean =>
@@ -245,6 +239,11 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     return bytes === null ? undefined : { key, bytes, row: parseRow(schema, bytes) };
   }
 
+  /**
+   * Every row under `prefix` that this host can read. A damaged one, or one a newer version wrote,
+   * is left as it is and said, so it never stops the others being used. A request that names its
+   * row still reads it alone and is refused, so a skipped row is never taken for an absent one.
+   */
   async function readAll<Row>(prefix: string, schema: z.ZodType<Row>): Promise<Held<Row>[]> {
     const found: [string, Uint8Array][] = [];
     try {
@@ -252,7 +251,20 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     } catch {
       throw new EnrollmentUnavailableError();
     }
-    return found.map(([key, bytes]) => ({ key, bytes, row: parseRow(schema, bytes) }));
+    const readable: Held<Row>[] = [];
+    for (const [key, bytes] of found) {
+      try {
+        readable.push({ key, bytes, row: parseRow(schema, bytes) });
+      } catch {
+        // A code's key holds its digest, so only a pairing row is named.
+        console.warn(
+          prefix === pairingPrefix
+            ? `Worker enrollment skipped a damaged pairing row for ${key.slice(prefix.length)}.`
+            : 'Worker enrollment skipped a damaged code row.',
+        );
+      }
+    }
+    return readable;
   }
 
   /**
