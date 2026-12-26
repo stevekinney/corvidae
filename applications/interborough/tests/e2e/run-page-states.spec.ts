@@ -24,6 +24,7 @@ import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { logLine } from '~/src/routes/workflows/runs/run-log-cases.test-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { asStep, tellFailedRun, type FileStep, type ToldRun } from './failed-run-support.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 import { openHowItRan, openTab } from './workflow-support.ts';
@@ -555,6 +556,12 @@ const FAILED_STEP_VIEWS = [
   ['Error', 'JSON'],
 ] as const;
 
+/** The sample world's failed Release notes run, and its workflow. */
+const failedRunOf = (world: Awaited<ReturnType<typeof readSampleWorldRecords>>) => ({
+  run: world.runs.failed,
+  workflow: world.workflows.releaseNotes,
+});
+
 /** `entries` with the failed step tried `tries` times, a minute's pause after each but the last. */
 function triedAgain(
   entries: readonly WorkflowTimelineEntry[],
@@ -593,7 +600,10 @@ function triedAgain(
 }
 
 /** `entries` with the failed step's third try working, after waits of 10 and 40 seconds, and the step after it failing. */
-function workedAtLast(entries: readonly WorkflowTimelineEntry[]): WorkflowTimelineEntry[] {
+function workedAtLast(
+  entries: readonly WorkflowTimelineEntry[],
+  steps: readonly FileStep[],
+): WorkflowTimelineEntry[] {
   const failed = entries.find((entry) => entry.status === 'failed');
   const [done] = entries;
   if (failed?.stepIndex === undefined || failed.documentStep === undefined || done === undefined)
@@ -617,45 +627,84 @@ function workedAtLast(entries: readonly WorkflowTimelineEntry[]): WorkflowTimeli
     { ...pause, ...at(1, 30, 10) },
     { ...failed, ...at(2, 40, 30) },
     { ...pause, ...at(3, 70, 40) },
-    { ...done, ...at(4, 110, 30), documentStep },
-    { ...failed, ...at(5, 140, 20), documentStep: documentStep + 1 },
+    { ...asStep(done, documentStep, steps), ...at(4, 110, 30) },
+    { ...asStep(failed, documentStep + 1, steps), ...at(5, 140, 20) },
   ];
 }
 
-/** A run of twenty steps in a row, the fourteenth of which failed: too many for the list to show at once. */
-function inTwentySteps(entries: readonly WorkflowTimelineEntry[]): WorkflowTimelineEntry[] {
+/** What the long run reads the changes to, one step each. */
+const CHANGED_PARTS = [
+  'the checkout page',
+  'the cart',
+  'the product pages',
+  'the search results',
+  'the order emails',
+  'the refund form',
+  'the account page',
+  'the sign-in page',
+  'the shipping rates',
+  'the tax tables',
+  'the invoices',
+  'the reports',
+  'the stock counts',
+  'the supplier feeds',
+  'the coupons',
+  'the gift cards',
+  'the reviews',
+  'the help pages',
+  'the phone app',
+  'the public API',
+  'the import tools',
+  'the staging setup',
+];
+
+/**
+ * A run of twenty-two steps that failed at the twentieth: too many for the list to show at once. A
+ * run stops where it fails, so its last two steps never ran.
+ */
+function atStepTwenty(
+  entries: readonly WorkflowTimelineEntry[],
+  seeded: readonly FileStep[],
+): ToldRun {
   const failed = entries.find((entry) => entry.status === 'failed');
   const [done] = entries;
   if (failed === undefined || done === undefined) throw new Error('The seeded run has no steps.');
-  return Array.from({ length: 20 }, (_, at): WorkflowTimelineEntry => ({
-    ...(at === 13 ? failed : done),
-    step: at + 1,
-    stepIndex: at,
-    documentStep: at,
-    timestamp: done.timestamp + at * 60_000,
-    duration: 30_000,
+  const steps = CHANGED_PARTS.map((part) => ({
+    title: `Read the changes to ${part}`,
+    kind: 'activity',
+    handler: 'agent',
+    input: { agent: 'assistant', message: `List what changed in ${part}.` },
   }));
+  return {
+    steps,
+    entries: Array.from({ length: 20 }, (_, at): WorkflowTimelineEntry => ({
+      ...asStep(at === 19 ? failed : done, at, seeded, steps),
+      step: at + 1,
+      stepIndex: at,
+      timestamp: done.timestamp + at * 60_000,
+      duration: 30_000,
+    })),
+  };
 }
 
-/** Answers the read of `run`'s steps with what `change` makes of the seeded ones. */
-async function answerSteps(
+/** Every part of the page blames the same step, after the same tries: the header, the banner and the list. */
+async function expectOneFailure(
   page: Page,
-  run: string,
-  change: (entries: readonly WorkflowTimelineEntry[]) => WorkflowTimelineEntry[],
+  { at, of, title, tries }: { at: number; of: number; title: string; tries: number },
 ): Promise<void> {
-  await page.route('**/jsonrpc', async (route) => {
-    const call = route.request().postDataJSON() as {
-      method?: string;
-      params?: { workflowId?: string };
-    } | null;
-    if (call?.method !== 'weft.workflows.timeline.get' || call.params?.workflowId !== run) {
-      await route.fallback();
-      return;
-    }
-    const response = await route.fetch();
-    const reply = (await response.json()) as { result: WorkflowTimelineEntry[] };
-    await route.fulfill({ response, json: { ...reply, result: change(reply.result) } });
-  });
+  await expect(page.locator('[data-run-header]')).toContainText(
+    new RegExp(`Failed\\s+at step ${String(at)} of ${String(of)}`),
+  );
+  const banner = page.getByTestId('run-step-failure');
+  await expect(banner).toContainText(
+    `Step ${String(at)}, ${title}, failed${tries === 1 ? '' : ` after ${String(tries)} tries`}`,
+  );
+  await expect(banner.locator('[data-explanation="summary"]')).toHaveText(
+    `The step “${title}” failed because GitHub returned HTTP 503.`,
+  );
+  await expect(banner.locator('[data-explanation="root"] dl')).toContainText(
+    new RegExp(`Tries\\s*${String(tries)}(?!\\d)`),
+  );
 }
 
 /** The open step is whole in its list, and no part of a row's words is cut off at the list's top. */
@@ -868,13 +917,19 @@ test('/runs/:run a long list opens on whole rows with the failure in view, and s
   page,
 }) => {
   const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-  await answerSteps(page, world.runs.failed, inTwentySteps);
+  await tellFailedRun(page, failedRunOf(world), atStepTwenty);
   await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, 1280);
+  await expectOneFailure(page, {
+    at: 20,
+    of: 22,
+    title: 'Read the changes to the public API',
+    tries: 1,
+  });
   const how = await openHowItRan(page);
   const steps = how.getByTestId('run-steps');
   await expect(steps.locator('[data-step-row]')).toHaveCount(20);
-  await expect(steps.locator('article[data-step="14"]')).toBeVisible();
-  const failed = steps.locator('[data-step-row="14"]');
+  await expect(steps.locator('article[data-step="20"]')).toBeVisible();
+  const failed = steps.locator('[data-step-row="20"]');
   await expectWholeRows(page, steps, failed);
   await captureForDesignReview(page, {
     route: '/runs/:run',
@@ -901,8 +956,11 @@ for (const width of RETRIED_STEPS_WIDTHS) {
   }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     // The seeded run failed at its second step once. Here that step was tried eleven times.
-    await answerSteps(page, world.runs.failed, (entries) => triedAgain(entries, 11));
+    await tellFailedRun(page, failedRunOf(world), (entries) => ({
+      entries: triedAgain(entries, 11),
+    }));
     await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    await expectOneFailure(page, { at: 2, of: 4, title: 'Collect merged changes', tries: 11 });
     const how = await openHowItRan(page);
     const steps = how.getByTestId('run-steps');
     const rows = steps.locator('[data-step-row]');
@@ -923,7 +981,15 @@ for (const width of RETRIED_STEPS_WIDTHS) {
     });
     expect(Math.abs(step.x - tried.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(step.width - tried.width)).toBeLessThanOrEqual(1);
-    if (width >= 768) await expect(steps.locator('article[data-step]')).toBeVisible();
+    if (width >= 768) {
+      await expect(steps.locator('article[data-step]')).toBeVisible();
+      // How long the try took is never left on a line without when it started.
+      const lines = await steps
+        .locator('.ib-step-detail__times > span')
+        .evaluateAll((times) => times.map((time) => time.getBoundingClientRect().top));
+      expect(lines).toHaveLength(2);
+      expect(Math.abs(lines[0]! - lines[1]!)).toBeLessThanOrEqual(1);
+    }
     await captureForDesignReview(page, {
       route: '/runs/:run',
       state: 'long list of tries',
@@ -967,8 +1033,11 @@ for (const width of RETRIED_STEPS_WIDTHS) {
     page,
   }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-    await answerSteps(page, world.runs.failed, workedAtLast);
+    await tellFailedRun(page, failedRunOf(world), (entries, steps) => ({
+      entries: workedAtLast(entries, steps),
+    }));
     await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    await expectOneFailure(page, { at: 3, of: 4, title: 'Draft the notes', tries: 1 });
     const how = await openHowItRan(page);
     const steps = how.getByTestId('run-steps');
     const tries = steps.locator('[data-step-tries]');
@@ -1021,6 +1090,26 @@ for (const width of WIDTHS) {
       expect(caption.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
       await expect(page.locator('.weft-overview-tab__failure')).toHaveCount(1);
       await expect(page.locator('[data-version-state="older"]')).toBeVisible();
+      // Input and Output have one header: the same height, the same rule under it, and their words
+      // the same way down it, whether or not there is an output.
+      const headers = page.locator(
+        '[data-section="input-output"] .cinder-payload-inspector__header',
+      );
+      await expect(headers).toHaveCount(2);
+      const [input, output] = await headers.evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect();
+          const label = element.querySelector('.cinder-payload-inspector__label')!;
+          return {
+            height: box.height,
+            words: label.getBoundingClientRect().top - box.top,
+            rule: getComputedStyle(element).borderBlockEnd,
+          };
+        }),
+      );
+      expect(output!.rule).toBe(input!.rule);
+      expect(Math.abs(output!.height - input!.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(output!.words - input!.words)).toBeLessThanOrEqual(1);
       await captureForDesignReview(page, {
         route: '/runs/:run',
         state: 'failed instance',
@@ -1138,7 +1227,7 @@ for (const width of WIDTHS) {
       await openRun(page, `/runs/${encodeURIComponent(fire!.id)}`, width);
 
       await expect(page.getByRole('link', { name: 'Open schedule' })).toBeVisible();
-      await expect(page.locator('[data-run-header]')).toContainText('took 14 s');
+      await expect(page.locator('[data-run-header]')).toContainText('took 14s');
       const lineage = page.getByTestId('run-lineage');
       await expect(lineage).toContainText('Daily summary');
       await expect(lineage).toContainText('every day at');
