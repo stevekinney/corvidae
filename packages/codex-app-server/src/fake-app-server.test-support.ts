@@ -17,6 +17,13 @@ export interface FakeAppServerOptions {
   readonly waitForCommand?: () => Promise<void>;
   /** Called with each method the fake receives, in order. */
   readonly onReceived?: (method: string) => void;
+  /**
+   * Awaited before each request is answered, so a test can hold a turn start open with a promise
+   * of its own.
+   */
+  readonly before?: (method: string) => Promise<void> | undefined;
+  /** What a turn told to `exit` does instead of ending this process, for an in-process fake. */
+  readonly onExit?: () => void;
   /** Methods that are received and logged but never answered. */
   readonly unanswered?: readonly string[];
   /**
@@ -120,6 +127,7 @@ export class FakeAppServer {
 
   async #request(id: number, method: string, params: Message): Promise<void> {
     if (this.#options.unanswered?.includes(method) === true) return;
+    await this.#options.before?.(method);
     switch (method) {
       case 'initialize': {
         if (this.#options.credential?.includes('hang-handshake') === true) return;
@@ -296,6 +304,22 @@ export class FakeAppServer {
     };
   }
 
+  /** How a turn told to fail ends: an ordinary error, or a quota the account is over. */
+  #failTurn(turn: ActiveTurn, rateLimited: boolean): void {
+    this.#active.delete(turn.threadId);
+    this.#notify('turn/completed', {
+      threadId: turn.threadId,
+      turn: this.#turn(turn.turnId, 'failed', {
+        message: rateLimited ? 'exceeded retry limit, last status: 429' : 'the model stream failed',
+        codexErrorInfo: rateLimited
+          ? { responseTooManyFailedAttempts: { httpStatusCode: 429 } }
+          : 'other',
+        additionalDetails: null,
+        misalignment: null,
+      }),
+    });
+  }
+
   #notify(method: string, params: Message): void {
     this.send({ method, params });
   }
@@ -347,7 +371,7 @@ export class FakeAppServer {
     if (text === 'batched') this.#held.push(response);
     else this.send(response);
     this.#notify('turn/started', { threadId, turn: this.#turn(turn.turnId, 'inProgress') });
-    if (this.#options.credential?.includes('expired') === true) {
+    if (this.#options.credential?.includes('expired') === true || text === 'unauthorized') {
       this.#notify('error', {
         error: this.#unauthorized(),
         willRetry: false,
@@ -362,6 +386,10 @@ export class FakeAppServer {
       return;
     }
     if (text === 'hold') return;
+    if (text === 'fail' || text === 'rate-limit')
+      return this.#failTurn(turn, text === 'rate-limit');
+    if (text === 'interrupted-elsewhere') return this.#complete(turn, 'interrupted');
+    if (text === 'exit') return (this.#options.onExit ?? (() => process.exit(3)))();
     const wideOutput = text === 'run-command-wide';
     if (text === 'run-command-slow' || text === 'fail-command' || wideOutput) {
       const failed = text === 'fail-command';
