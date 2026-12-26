@@ -9,7 +9,12 @@
   let { active = 'phoenix', projectsExpanded = true }: FixtureProps = $props();
 </script>
 
-<div class="side-navigation-fixture">
+<!-- The test id is for the `collapsed` capture, which presses the first group's `<summary>`. -->
+<div
+  class="side-navigation-fixture"
+  {@attach (element) =>
+    element.querySelector('summary')?.setAttribute('data-testid', 'first-group-trigger')}
+>
   <SideNavigation ariaLabel="Workspace">
     <SideNavigation.Item href="/dashboard" active={active === 'dashboard'}>
       Dashboard

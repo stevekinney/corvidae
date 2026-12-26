@@ -176,7 +176,7 @@ test.describe('at a 375px phone viewport', () => {
 
   test('the sidebar folds into a drawer behind its toggle', async ({ page }) => {
     await page.goto(fixtureRoute('sidebar'));
-    await expect(page.locator('aside.cinder-sidebar')).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Workspace' })).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Workspace sections' })).toBeHidden();
 
     await page.getByRole('button', { name: 'Expand sidebar' }).click();

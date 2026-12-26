@@ -1,7 +1,8 @@
 # MegaMenu accessibility notes
 
 - Uses native `<nav>` semantics with explicit `aria-label`.
-- Top-level triggers expose `aria-expanded` and `aria-controls`.
+- Each section is a `<details>` under a shared `name`, so every link is in the server HTML, and unhydrated a section opens by pointer, `Enter` or `Space` and closes the one already open. Nested submenus work the same way.
+- Hydrated, the `<summary>` triggers expose `aria-expanded` and `aria-controls`. Before that the browser reports the state itself.
 - Top-level keyboard support:
   - `ArrowLeft` / `ArrowRight` for top-level trigger traversal
   - `Home` / `End` jump to first/last trigger

@@ -115,6 +115,35 @@ describe('FocusTrap', () => {
     expect(document.activeElement).not.toBe(getByTestId('negative-tabindex'));
   });
 
+  test('skips what a closed details holds, nested ones included, but not its summary', async () => {
+    const children = createRawSnippet(() => ({
+      render: () => `
+        <div>
+          <button data-testid="first-button">First</button>
+          <details>
+            <summary data-testid="closed-summary">Closed</summary>
+            <a href="#hidden">Hidden</a>
+            <details open>
+              <summary>Nested</summary>
+              <a href="#nested">Nested link</a>
+            </details>
+          </details>
+        </div>
+      `,
+    }));
+    const { getByTestId } = render(FocusTrap, { props: { children } });
+    const first = requiredInstance(getByTestId('first-button'), HTMLButtonElement);
+    const summary = requiredInstance(getByTestId('closed-summary'), HTMLElement);
+    await tick();
+
+    summary.focus();
+    await fireEvent.keyDown(summary, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+
+    await fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(summary);
+  });
+
   test('restores focus to the previously focused element on teardown', async () => {
     const trigger = document.createElement('button');
     document.body.appendChild(trigger);

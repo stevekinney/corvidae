@@ -34,6 +34,13 @@
     font-weight: var(--cinder-font-medium);
     line-height: 1.5385;
     cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+
+  .cinder-mega-menu__trigger::-webkit-details-marker,
+  .cinder-mega-menu__submenu-trigger::-webkit-details-marker {
+    display: none;
   }
 
   .cinder-mega-menu__chevron {
@@ -43,12 +50,15 @@
     transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  /* `details[open]` carries the state before hydration, when the trigger has no `aria-expanded`. */
+  .cinder-mega-menu__disclosure[open] > .cinder-mega-menu__trigger,
   .cinder-mega-menu__trigger[aria-expanded='true'] {
     background: var(--cinder-surface-hover);
     border-color: var(--cinder-border-muted);
     color: var(--cinder-text-default);
   }
 
+  .cinder-mega-menu__disclosure[open] > .cinder-mega-menu__trigger .cinder-mega-menu__chevron,
   .cinder-mega-menu__trigger[aria-expanded='true'] .cinder-mega-menu__chevron {
     transform: rotate(180deg);
   }
@@ -81,6 +91,9 @@
    */
   .cinder-mega-menu__indicator-track {
     position: relative;
+    /* Its own line, under the triggers and above the open panel. */
+    order: 1;
+    flex-basis: 100%;
     height: 2px;
     /* The same hairline tone as the bar a navigation item sits on: the track is quiet until the
        accent indicator runs along it, so the resting bar is not a heavy dark rule. */
@@ -240,11 +253,6 @@
     flex: 1 1 10rem;
   }
 
-  .cinder-mega-menu__sub > .cinder-mega-menu__submenu-panel {
-    flex: 999 1 12rem;
-    min-inline-size: 0;
-  }
-
   .cinder-mega-menu__submenu-trigger {
     appearance: none;
     display: inline-flex;
@@ -287,12 +295,126 @@
   }
 
   @media (forced-colors: active) {
+    /* A `<summary>` takes the link colour here unless told it is a button. The `[class]` outranks
+     * the open trigger's colour. */
+    .cinder-mega-menu .cinder-mega-menu__trigger[class],
+    .cinder-mega-menu .cinder-mega-menu__submenu-trigger[class] {
+      color: ButtonText;
+    }
+
     .cinder-mega-menu__trigger:focus-visible,
     .cinder-mega-menu__submenu-trigger:focus-visible,
     .cinder-mega-menu__link:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: var(--cinder-ring-width);
       box-shadow: none;
+    }
+  }
+
+  .cinder-mega-menu__submenu-disclosure[open] > .cinder-mega-menu__submenu-trigger {
+    border-color: transparent;
+    background: var(--cinder-selected-background);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /*
+   * One wrapping row of triggers with one shared place for the open panel under it: the list items
+   * and their `<details>` add no box, and the open section's content takes a later line. A browser
+   * without `::details-content` draws each panel under its own trigger.
+   */
+  @supports selector(::details-content) {
+    .cinder-mega-menu__item,
+    .cinder-mega-menu__disclosure,
+    .cinder-mega-menu__submenu-list > li,
+    .cinder-mega-menu__submenu-disclosure {
+      display: contents;
+    }
+
+    /* The foundation gives every list item room below it. The items add no box here, so their
+     * summaries keep it, and the track, which is an item too, takes none. */
+    .cinder-mega-menu__trigger,
+    .cinder-mega-menu__submenu-trigger {
+      margin-block-end: var(--cinder-space-1);
+    }
+
+    .cinder-mega-menu__indicator-track {
+      margin-block-end: 0;
+    }
+
+    /* A closed section takes no room in the row. */
+    .cinder-mega-menu__disclosure:not([open])::details-content,
+    .cinder-mega-menu__submenu-disclosure:not([open])::details-content {
+      position: absolute;
+    }
+
+    .cinder-mega-menu__disclosure[open]::details-content {
+      order: 2;
+      flex-basis: 100%;
+      min-inline-size: 0;
+    }
+
+    /* Overlay: the content covers the nav's box and takes no line; the panel hangs under it. */
+    .cinder-mega-menu__disclosure--overlay[open]::details-content {
+      position: absolute;
+      /* No inline inset: it keeps its place at the row's own start, in either direction. */
+      inset-block: 0;
+      inline-size: min(48rem, calc(100vw - 2 * var(--cinder-space-4)));
+      pointer-events: none;
+      z-index: var(--cinder-z-dropdown);
+    }
+
+    .cinder-mega-menu__disclosure--overlay .cinder-mega-menu__frame {
+      block-size: 100%;
+    }
+
+    .cinder-mega-menu__frame > * {
+      pointer-events: auto;
+    }
+
+    /* The list holds the entries and the open entry's panel: the panel beneath the entries, or
+     * beside them where there is room for both. The wrapper's width comes from the panel around
+     * it, so it can be asked. */
+    .cinder-mega-menu__sub {
+      display: block;
+      container: cinder-mega-menu-sub / inline-size;
+    }
+
+    .cinder-mega-menu__submenu-list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cinder-mega-menu__submenu-disclosure[open]::details-content {
+      order: 1;
+      min-inline-size: 0;
+    }
+
+    /* The list is pulled back by its rows' own padding; the panel stays on the text's column. */
+    .cinder-mega-menu__submenu-panel {
+      margin-block-start: var(--cinder-space-2);
+      margin-inline: var(--cinder-space-3);
+    }
+
+    /* 10rem of entries, the gap and 12rem of panel. */
+    @container cinder-mega-menu-sub (inline-size >= 21.5rem) {
+      .cinder-mega-menu__submenu-list {
+        grid-template-columns: 10rem minmax(0, 1fr);
+        grid-template-rows: repeat(var(--_cinder-mega-menu-submenu-count), auto) 1fr;
+        column-gap: var(--cinder-space-1);
+      }
+
+      .cinder-mega-menu__submenu-trigger {
+        grid-column: 1;
+      }
+
+      .cinder-mega-menu__submenu-disclosure[open]::details-content {
+        grid-column: 2;
+        grid-row: 1 / -1;
+      }
+
+      .cinder-mega-menu__submenu-panel {
+        margin-block-start: 0;
+        margin-inline-start: 0;
+      }
     }
   }
 

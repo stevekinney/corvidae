@@ -8,6 +8,7 @@
  * the caret reaches the matching boundary.
  */
 
+import { isInsideClosedDetails } from './focus.ts';
 import { handleRovingKeydown } from './roving-tabindex.ts';
 
 export type RovingToolbarOptions = {
@@ -187,6 +188,7 @@ export function createRovingToolbar(options: RovingToolbarOptions): RovingToolba
       return false;
     }
     if (element.closest('[inert]')) return false;
+    if (isInsideClosedDetails(element)) return false;
     if (isCssHidden(element, hiddenCache)) return false;
     const authoredTabIndex = element.getAttribute('tabindex');
     if (

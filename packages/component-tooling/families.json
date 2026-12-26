@@ -2384,7 +2384,14 @@
       "kind": "family",
       "layer": 4,
       "components": ["side-navigation", "side-navigation-group", "side-navigation-item", "sidebar"],
-      "dependencies": ["badge", "drawer", "foundation", "navigation-item", "status-dot", "tooltip"],
+      "dependencies": [
+        "badge",
+        "focus-trap",
+        "foundation",
+        "navigation-item",
+        "status-dot",
+        "tooltip"
+      ],
       "modules": [
         "src/_internal/sidebar-context.ts",
         "src/components/_internal/side-navigation-group-context.ts",

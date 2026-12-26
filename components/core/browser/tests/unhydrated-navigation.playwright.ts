@@ -559,7 +559,7 @@ test.describe('the open menu', () => {
 
   test('closes a MegaMenu panel on the first Escape and itself on the second', async ({ page }) => {
     const errors = await openSceneHydrated(page, 'mega');
-    const products = scene(page).getByRole('button', { name: 'Products' });
+    const products = scene(page).locator('summary', { hasText: 'Products' });
     await products.focus();
     await page.keyboard.press('Enter');
     await expect(products).toHaveAttribute('aria-expanded', 'true');
@@ -809,9 +809,9 @@ test.describe('open menu captures', () => {
         }
         if (shot.focus) await page.keyboard.press('Tab');
         if (shot.expand) {
-          const button = scene(page).getByRole('button', { name: shot.expand });
-          await button.click();
-          await expect(button).toHaveAttribute('aria-expanded', 'true');
+          const trigger = scene(page).locator('summary', { hasText: shot.expand });
+          await trigger.click();
+          await expect(trigger).toHaveAttribute('aria-expanded', 'true');
         }
         await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
         await capture(page, testInfo, `${shot.name}-${theme}`);

@@ -169,18 +169,28 @@
  * corner. A row without an icon draws its initial in an icon's place and sets
  * `data-cinder-has-icon` too, so it takes exactly the same rail rules: its label is clipped, never
  * wrapped letter by letter beside the initial (round two, the labels showed in a 40px column).
+ *
+ * A server that rendered `collapsed` marks its rows before any script runs, so the rules leave a
+ * row in an open drawer alone: the drawer draws its words. `:where` keeps them in a browser that
+ * has no `:popover-open`.
  * ---------------------------------------- */
 
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon] {
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    ) {
     inline-size: 2.5rem;
     margin-inline: auto;
     justify-content: center;
     padding-inline: 0;
   }
 
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__label,
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__text {
     position: absolute;
     inline-size: 1px;
@@ -196,7 +206,9 @@
   /* On the rail the count is a small dot on the icon's corner: the figure is hidden (`font-size: 0`,
    * and it stays in the row's name), and the dot is the accent colour, a count and not a
    * warning, so a row that wants attention reads at a glance. */
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__count {
     position: absolute;
     inset-block-start: 0.3125rem;
@@ -211,7 +223,9 @@
     /* A ring in the sidebar's own surface separates the dot from the icon beneath it. */
     box-shadow: 0 0 0 2px var(--cinder-surface);
   }
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__count:where(
       :not([dir='rtl'], [dir='rtl'] *),
       [dir='rtl'] [dir='ltr'],
@@ -219,7 +233,9 @@
     ) {
     right: 0.4375rem;
   }
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__count:where(
       :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     ) {
@@ -227,12 +243,16 @@
   }
 
   /* The rail has no room for a word: the badge steps aside and the tooltip says it. */
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__badge {
     display: none;
   }
 
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__dot {
     position: absolute;
     inset-block-start: 0.3125rem;
@@ -241,7 +261,9 @@
     box-shadow: 0 0 0 2px var(--cinder-surface);
   }
 
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__dot:where(
       :not([dir='rtl'], [dir='rtl'] *),
       [dir='rtl'] [dir='ltr'],
@@ -250,7 +272,9 @@
     right: 0.4375rem;
   }
 
-  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]:not(
+      :where(.cinder-sidebar:popover-open *)
+    )
     .cinder-side-navigation-item__dot:where(
       :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     ) {
