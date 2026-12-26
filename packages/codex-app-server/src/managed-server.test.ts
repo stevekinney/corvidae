@@ -55,7 +55,8 @@ test.each([
     const before = await stat(join(home, 'config.toml'));
     await removeManagedCodexProjects(home);
     expect(await read(home)).toBe(config);
-    expect((await stat(join(home, 'config.toml'))).ino).toBe(before.ino);
+    const after = await stat(join(home, 'config.toml'));
+    expect(after.ino).toBe(before.ino);
     expect(existsSync(join(home, OWED))).toBe(false);
   }),
 );

@@ -51,7 +51,10 @@ async function scenario(name: string, body: (host: Host) => Promise<void>): Prom
         await client.close();
       },
       trust: () => appendFile(config, PROJECTS),
-      trusted: async () => (await readFile(config, 'utf8')).includes('projects'),
+      async trusted() {
+        const written = await readFile(config, 'utf8');
+        return written.includes('projects');
+      },
       owed: () => existsSync(join(daemon.home, 'interborough-daemon-restart-owed')),
       async actions() {
         const all = await daemon.actions();
@@ -136,7 +139,8 @@ await scenario('an active thread is never restarted under', async (host) => {
 await scenario('connections that arrive together restart once', async (host) => {
   await host.trust();
   await Promise.all([host.connect('reuse'), host.connect('reuse')]);
-  expect((await host.actions()).filter((action) => action === 'restart')).toHaveLength(1);
+  const actions = await host.actions();
+  expect(actions.filter((action) => action === 'restart')).toHaveLength(1);
 });
 
 await scenario('a file another owner wrote is left alone', async (host) => {

@@ -12,7 +12,7 @@ import { WebSocketServer } from 'ws';
 
 import { PINNED_CODEX_VERSION } from './version.ts';
 
-export interface FakeRequest {
+interface FakeRequest {
   readonly method: string;
   readonly params: Record<string, unknown>;
 }
@@ -106,7 +106,8 @@ export async function startFakeDaemon(): Promise<FakeDaemon> {
     threads,
     async actions() {
       if (!existsSync(log)) return [];
-      return (await readFile(log, 'utf8')).trim().split('\n');
+      const logged = await readFile(log, 'utf8');
+      return logged.trim().split('\n');
     },
     failOnce(action) {
       writeFileSync(join(home, `fail-${action}`), '');

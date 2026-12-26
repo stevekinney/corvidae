@@ -501,7 +501,7 @@ export class CodexAppServerClient {
     try {
       checked = checkedParameters(method, params);
     } catch (error) {
-      return Promise.reject(error as Error);
+      return Promise.reject(error);
     }
     const gate = this.#gate;
     if (gate === undefined)
