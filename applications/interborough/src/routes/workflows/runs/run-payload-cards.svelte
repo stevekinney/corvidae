@@ -41,6 +41,10 @@
   const input = $derived(
     inputEnvelopeView(workflow !== undefined ? workflow.input : record?.trigger),
   );
+  const running = $derived(
+    workflow !== undefined &&
+      !['completed', 'failed', 'cancelled', 'timed-out'].includes(workflow.status),
+  );
   const failedWords = $derived(
     outputName !== undefined && failedAt !== undefined
       ? copy.noOutputFailedAt(failedAt, outputName)
@@ -71,7 +75,7 @@
             {...outputName === undefined ? {} : { labelCode: outputName }}
           >
             {#snippet empty()}
-              <p class="ib-run__note">
+              <p class={['ib-run__note', running && 'ib-run__pending']}>
                 {#if workflow.status === 'failed'}
                   {failedWords}
                 {:else if workflow.status === 'cancelled' || workflow.status === 'timed-out'}

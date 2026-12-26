@@ -461,6 +461,13 @@
   min-width: 0;
 }
 
+/* The spinner and its sentence share a center line. */
+.ib-run__pending {
+  display: flex;
+  align-items: center;
+  gap: var(--cinder-space-2);
+}
+
 /* Beside a card that only says why there is no output, the two are one height. Two cards that both
  * hold a payload are each as tall as what they hold. */
 .ib-run__payloads[data-no-output] > .ib-run__payload {
