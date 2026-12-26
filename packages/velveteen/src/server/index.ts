@@ -193,13 +193,25 @@ const pageRequest = (request: Request, url: URL, base: string) => {
 };
 
 /**
+ * Whether a `cache-control` value keeps a response out of shared caches: one of its directives is
+ * `private` or `no-store`, with no argument. Read by directive, so that `x-private`, a quoted
+ * string and `private="set-cookie"` do not count.
+ */
+const keptFromSharedCaches = (value: string) => {
+  const unquoted = value.replaceAll(/"(?:[^"\\]|\\.)*"/g, '""');
+  return unquoted
+    .split(",")
+    .some((directive) => /^\s*(private|no-store)\s*$/i.test(directive));
+};
+
+/**
  * A response `protect` did not clear for everyone must not be stored by a shared cache, and a
  * refusal by no cache, or it would outlive signing in.
  */
 const keepPrivate = (response: Response, exposure: Exposure | undefined) => {
   if (!exposure || response.status === 101) return response;
   const declared = response.headers.get("cache-control") ?? "";
-  if (exposure === "refused" || !/\b(private|no-store)\s*(,|$)/i.test(declared))
+  if (exposure === "refused" || !keptFromSharedCaches(declared))
     response.headers.set("cache-control", "private, no-store");
   for (const name of [
     "cdn-cache-control",
@@ -289,6 +301,9 @@ async function createGeneration(
     // Set only by `event.fetch`: the application's own request, which the write rule exempts.
     parent?: AbortController,
     background?: BackgroundContext,
+    // For `event.fetch`: tells the request that made this one that it used a private route, and
+    // answers whether that request's response can still be kept out of shared caches.
+    reachParent?: () => boolean,
   ): Promise<Response> => {
     const received =
       input instanceof Request && !init ? input : new Request(input, init);
@@ -395,7 +410,9 @@ async function createGeneration(
       url,
       controller.signal,
       (internalInput, internalOptions) =>
-        dispatch(internalInput, internalOptions, controller, background),
+        dispatch(internalInput, internalOptions, controller, background, () =>
+          expose("private"),
+        ),
       options,
       { original: received, waitUntil },
     );
@@ -420,9 +437,16 @@ async function createGeneration(
     // What `protect` needs of this request: its rules, what they passed and where events route.
     const rules: Rule[] = [];
     let exposure: Exposure | undefined;
+    // Set once a response that a shared cache may store has been handed to the host.
+    let sentToSharedCaches = false;
+    const expose = (next: Exposure): boolean => {
+      if (sentToSharedCaches) return false;
+      if (exposure !== "refused") exposure = next;
+      return reachParent?.() ?? true;
+    };
     const checked = new WeakMap<
       RequestEvent,
-      { href: string; request: Request }
+      { href: string; request: Request; rules: number }
     >();
     const routedPaths = new WeakMap<RequestEvent, string>();
     let page: ResolvedPage | undefined;
@@ -668,14 +692,21 @@ async function createGeneration(
         (!isData && !htmlRequest(request)));
     /** What `resolve` would dispatch this event to, in its order: mount, remote, route. */
     const describeTarget = async (event: RequestEvent): Promise<Target> => {
-      const reading = ["GET", "HEAD"].includes(request.method);
+      // One test for a matched route and an unknown address, so a refusal does not tell them apart.
+      const readsPage = pageRequest(request, event.url, base);
       const routedPath = async (path: string) => {
         if (!hooks?.reroute) return undefined;
         const address = {
           ...context.event,
           url: new URL(`${base}${path}`, url),
         };
-        await findRoute(address);
+        try {
+          await findRoute(address);
+        } catch (cause) {
+          // Not knowing where the sign-in address leads must not turn a refusal into a failure.
+          await publicError(cause, context.event);
+          return undefined;
+        }
         return routedPaths.get(address);
       };
       const nowhere = {
@@ -692,10 +723,7 @@ async function createGeneration(
         unroutable &&
         (event === context.event || event.url.href === unroutable.href)
       )
-        return {
-          ...nowhere,
-          readsPage: reading && pageRequest(request, event.url, base),
-        };
+        return { ...nowhere, readsPage };
       const mounted = findMount(
         owner.mounts,
         base,
@@ -715,7 +743,7 @@ async function createGeneration(
         return {
           ...nowhere,
           path: matched === null ? undefined : routedPaths.get(event),
-          readsPage: reading && pageRequest(request, event.url, base),
+          readsPage,
         };
       // `allow` sees the route that would answer.
       event.params = matched.params;
@@ -729,30 +757,37 @@ async function createGeneration(
           ? event.url.searchParams.getAll("/remote")
           : [],
         readsPage:
-          reading && route.leaf !== undefined && !servesEndpoint(route, event),
+          readsPage &&
+          route.leaf !== undefined &&
+          !servesEndpoint(route, event),
       };
-    };
-    const expose = (next: Exposure) => {
-      if (exposure !== "refused") exposure = next;
     };
     /** Run every `protect` rule that has not passed this event at this address. */
     const enforce = async (event: RequestEvent) => {
       if (!rules.length) return undefined;
       const passed = checked.get(event);
-      if (passed?.href === event.url.href && passed.request === event.request)
+      // A rule added since this event passed has not seen it.
+      if (
+        passed?.href === event.url.href &&
+        passed.request === event.request &&
+        passed.rules === rules.length
+      )
         return undefined;
       const target = await describeTarget(event);
       for (const rule of rules) {
         const refusal = await rule.refusal(event, target, expose);
         if (refusal) return refusal;
       }
-      checked.set(event, { href: event.url.href, request: event.request });
+      checked.set(event, {
+        href: event.url.href,
+        request: event.request,
+        rules: rules.length,
+      });
       return undefined;
     };
     const gate: Gate = {
       async protect(rule, event) {
         rules.push(rule);
-        checked.delete(event);
         return enforce(event);
       },
     };
@@ -971,6 +1006,11 @@ async function createGeneration(
         controller.signal,
       );
       const owned = keepPrivate(context.apply(response), exposure);
+      const declared = owned.headers.get("cache-control");
+      sentToSharedCaches =
+        declared !== null &&
+        !keptFromSharedCaches(declared) &&
+        ["GET", "HEAD"].includes(request.method);
       const status =
         isData && owned.headers.get("content-type")?.startsWith(dataMediaType)
           ? payload.status

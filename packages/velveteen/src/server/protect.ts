@@ -50,17 +50,22 @@ export type Target = {
 );
 /** How much the response to this request has to be kept out of caches. */
 export type Exposure = "private" | "refused";
+/**
+ * Records it. `false` when this request was made by one whose shared-cacheable response has
+ * already gone out, so nothing private may be read for it.
+ */
+type Expose = (exposure: Exposure) => boolean;
 export type Rule = {
   refusal(
     event: RequestEvent,
     target: Target,
-    expose: (exposure: Exposure) => void,
+    expose: Expose,
   ): Promise<Response | undefined>;
   /** Whether this caller may run every one of these remote functions. */
   permits(
     event: RequestEvent,
     names: readonly string[],
-    expose: (exposure: Exposure) => void,
+    expose: Expose,
   ): Promise<boolean>;
 };
 export type Gate = {
@@ -121,11 +126,11 @@ export function protect(
     const answer: unknown = await allow(event);
     return answer === true;
   };
-  const passes = async (
-    event: RequestEvent,
-    expose: (exposure: Exposure) => void,
-  ) => {
-    expose("private");
+  const passes = async (event: RequestEvent, expose: Expose) => {
+    if (!expose("private")) {
+      expose("refused");
+      return false;
+    }
     let passed = false;
     try {
       passed = await allows(event);

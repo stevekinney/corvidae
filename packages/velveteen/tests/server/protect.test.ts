@@ -816,3 +816,111 @@ describe("a public address rerouted to a private route", () => {
     await expectRefusal(await send(["/welcome"], ask), ask, refusal);
   });
 });
+
+describe("a private response's cache header", () => {
+  const declared = async (value: string) => {
+    const path = `${base}/header?cache=${encodeURIComponent(value)}`;
+    const { response } = await send([], get(path), true);
+    return response.headers.get("cache-control");
+  };
+  test.each([
+    "public, max-age=60, x-private",
+    "x-no-store, public",
+    'public, note="a, private, b"',
+    'public, private="set-cookie"',
+  ])("is replaced when %s", async (value) => {
+    expect(await declared(value)).toBe("private, no-store");
+  });
+  test.each(["private, max-age=60", "max-age=60, No-Store"])(
+    "is kept when %s",
+    async (value) => {
+      expect(await declared(value)).toBe(value);
+    },
+  );
+});
+
+describe("a listed page that reads a private route", () => {
+  test.each([
+    ["signed in", true],
+    ["signed out", false],
+  ] as const)("is not publicly cacheable, %s", async (_name, signed) => {
+    const result = await send(["/proxy"], get(`${base}/proxy`), signed);
+    expect(result.response.headers.get("cache-control")).toBe(
+      "private, no-store",
+    );
+  });
+  test("keeps its own header when what it reads is public", async () => {
+    const result = await send(
+      ["/proxy", "/cached"],
+      get(`${base}/proxy?public`),
+      true,
+    );
+    expect(result.response.headers.get("cache-control")).toBe(
+      "public, max-age=3600",
+    );
+  });
+  test("reads nothing private once its public headers have gone out", async () => {
+    const late = Promise.withResolvers<void>();
+    Object.assign(globalThis, { protectLate: late.promise });
+    const application = await listing(["/proxy"]);
+    const response = await application.fetch(
+      request(get(`${base}/proxy?late`, { headers: user })),
+    );
+    expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+    late.resolve();
+    const body = await response.text();
+    expect(body).not.toContain("endpoint api");
+    expect(probe.protectRuns).not.toContain("endpoint:api");
+  });
+});
+
+test("every protect handler applies to an earlier event resolved later", async () => {
+  let first: RequestEvent | undefined;
+  const application = await create([], {
+    handle: sequence(
+      // The first lets both pages through; only the second keeps one of them private.
+      protect({
+        public: ["/secret", "/open"],
+        allow: signedIn,
+        signIn: "/sign-in",
+      }),
+      ({ event, resolve: next }) => {
+        first = event;
+        return next({ ...event, url: new URL(`${base}/open`, event.url) });
+      },
+      protect({ public: ["/open"], allow: signedIn, signIn: "/sign-in" }),
+      ({ resolve: next }) => next(first),
+    ),
+  });
+  const response = await application.fetch(request(get(`${base}/secret`)));
+  expect(response.status).toBe(303);
+  expect(probe.protectRuns).toEqual([]);
+});
+
+test("a reroute that throws for the signIn address still refuses", async () => {
+  const failures: unknown[] = [];
+  const application = await create([], {
+    reroute: ({ url }) => {
+      if (url.pathname === `${base}/sign-in`) throw new Error("no locale");
+      return undefined;
+    },
+    handleError: ({ error }) => void failures.push(error),
+  });
+  const response = await application.fetch(request(get(`${base}/secret`)));
+  expect(response.status).toBe(303);
+  expect(await response.text()).not.toContain("no locale");
+  expect(probe.protectRuns).toEqual([]);
+  expect(failures).toHaveLength(1);
+});
+
+test.each(["image/png", "application/json"])(
+  "asking for %s, a private page is refused as an unknown address is",
+  async (accept) => {
+    const secret = await send([], get(`${base}/secret`, { accept }));
+    const unknown = await send([], get(`${base}/nowhere`, { accept }));
+    expect(secret.response.status).toBe(401);
+    expect(unknown.response.status).toBe(401);
+    expect(secret.body).toBe(unknown.body);
+    expect([...secret.response.headers]).toEqual([...unknown.response.headers]);
+  },
+);
