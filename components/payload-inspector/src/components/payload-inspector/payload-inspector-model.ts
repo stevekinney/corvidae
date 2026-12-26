@@ -148,26 +148,20 @@ export type HeaderCountOptions = {
   streaming?: boolean;
   /** The serialized size in bytes. It follows the count only above 1 KB. */
   bytes?: number | undefined;
-  /** How many of the fields the Fields view leaves out, so only the JSON view shows them. */
-  jsonOnly?: number | undefined;
 };
 
 /**
  * The header's count, in words: "1 field", "3 fields", "1 value" for a payload that is not an
- * object, "2 fields so far" while it arrives. Fields only the JSON view shows follow after a comma
- * ("3 fields, 1 in JSON only"). The size follows after a comma only when the payload is above 1 KB
- * ("2 fields, 1.4 KB").
+ * object, "2 fields so far" while it arrives. It counts the fields only the JSON view shows with the
+ * others and leaves the line that ends the Fields list to say how many they are. The size follows
+ * after a comma only when the payload is above 1 KB ("2 fields, 1.4 KB").
  */
 export function headerCount(value: unknown, options: HeaderCountOptions = {}): string {
   const count = describeContents(value);
   const counted = options.streaming === true ? `${count} so far` : count;
-  const hidden =
-    options.jsonOnly !== undefined && options.jsonOnly > 0
-      ? `${counted}, ${String(options.jsonOnly)} in JSON only`
-      : counted;
   return options.bytes !== undefined && options.bytes > 1024
-    ? `${hidden}, ${formatBytes(options.bytes)}`
-    : hidden;
+    ? `${counted}, ${formatBytes(options.bytes)}`
+    : counted;
 }
 
 /**

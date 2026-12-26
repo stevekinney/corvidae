@@ -108,9 +108,19 @@ Set `plain` to show a string as it is: text in a code block under the label, wit
 <PayloadInspector value={firstPartOfTheLog} label="Value, text, 2.1 MB" bare plain />
 ```
 
+### Saying why there is no payload
+
+Pass `empty` to keep the card and its header when `value` is `undefined`, with the reason as its body. Use it for a card that sits beside another, such as a run's output beside its input.
+
+```svelte
+<PayloadInspector value={undefined} label="Output">
+  {#snippet empty()}The run failed before it produced an output.{/snippet}
+</PayloadInspector>
+```
+
 ### Keeping internals in the JSON view
 
-Name top-level properties in `jsonOnly` to leave them out of the Fields view while the JSON view still shows every one. The Fields list ends with a muted "1 more in JSON" line so nothing hides silently, and the header counts all the top-level fields and says how many are JSON only.
+Name top-level properties in `jsonOnly` to leave them out of the Fields view while the JSON view still shows every one. The Fields list ends with a muted "1 more in JSON" line so nothing hides silently, and the header counts all the top-level fields.
 
 ```svelte
 <PayloadInspector
@@ -133,7 +143,7 @@ Name top-level properties in `jsonOnly` to leave them out of the Fields view whi
 | `failed` | `boolean` | no | — | True when the payload failed to load. The card keeps its header, hides the switch, disables Copy, and shows `failedMessage` with a Try again button. |
 | `failedMessage` | `string` | no | — | What a failed load says. Defaults to "Couldn't load the full result." |
 | `initialDepth` | `number` | no | — | Initial collapse depth. In the JSON view, nodes deeper than this start collapsed; in the Fields view, an object nested deeper than this starts collapsed. Defaults to 1. |
-| `jsonOnly` | `string`[] | no | — | Top-level property names the Fields view leaves out and only the JSON view shows, such as a run's identifier or other internals. The Fields list ends with a muted "1 more in JSON" line so nothing hides silently, and the header counts every top-level field and says how many are JSON only ("3 fields, 1 in JSON only"). A name the value does not have is ignored, and so is the list for a value that is not an object. |
+| `jsonOnly` | `string`[] | no | — | Top-level property names the Fields view leaves out and only the JSON view shows, such as a run's identifier or other internals. The Fields list ends with a muted "1 more in JSON" line so nothing hides silently, and the header counts every top-level field. A name the value does not have is ignored, and so is the list for a value that is not an object. |
 | `label` | `string` | no | — | A heading drawn at the left of the header row, before the Fields / JSON switch, such as "Input" or "Output". It also names the card for assistive technology; without one the card is named "Payload". |
 | `labelCode` | `string` | no | — | A name drawn a space after the label, set in code a weight lighter, such as an output's name: with `label` "Output" and `labelCode` "notes" the header reads "Output `notes`", with no comma, and the card is named "Output, notes". Ignored without a `label`. |
 | `maxBytes` | `number` | no | — | Maximum serialized size before nothing is rendered. A payload over it shows only its size, a Copy button and a Download JSON button. Defaults to 1,048,576 (1 MB). |
@@ -142,9 +152,10 @@ Name top-level properties in `jsonOnly` to leave them out of the Fields view whi
 | `redact` | `string`[] | no | — | Secret paths: values to hide in both views and in Copy, before anything is laid out. Each path is dot-separated property names from the root, array positions count from 1, and `*` stands for any one name or position (`headers.authorization`, `attachments.*.token`). Read them from a JSON Schema with `readSecretPaths`. When this is not passed, a property whose name reads as a secret (token, key, password, authorization) is hidden as a fallback; pass `[]` to hide nothing. |
 | `streaming` | `boolean` | no | — | True while the payload is still arriving. `value` is the JSON text received so far: fields appear as they complete, the last one shows "Receiving…", the count reads "so far", and Copy waits until the stream ends. |
 | `truncated` | `boolean` | no | — | When true, the payload has been truncated by the producer (e.g. because it exceeded a wire size limit). The inspector renders a truncation badge in the header. |
-| `value` | `unknown` | no | — | The payload value to inspect. Pass any JSON-serializable value — object, array, string, number, boolean, or null. Plain strings are rendered as string values; strings that look like serialized JSON are parsed, and one that does not parse is shown as text. Pass `undefined` when there is no payload, which draws one muted line and no card. While `streaming`, pass the JSON text received so far. |
+| `value` | `unknown` | no | — | The payload value to inspect. Pass any JSON-serializable value — object, array, string, number, boolean, or null. Plain strings are rendered as string values; strings that look like serialized JSON are parsed, and one that does not parse is shown as text. Pass `undefined` when there is no payload, which draws one muted line and no card, or the card with `empty` in it. While `streaming`, pass the JSON text received so far. |
 | `view` | `"fields"` \| `"json"` | no | `"fields"` | Which view the payload shows. `'fields'` lists each property with a sentence-case label; `'json'` shows the stored payload with its raw keys. Bindable, and switched by the Fields / JSON control in the header row. |
 | `viewSwitch` | `boolean` | no | `true` | Whether the header draws the Fields / JSON switch. Set `false` where one switch outside sets the `view` of several payloads read together, such as a step's output and its input. |
+| `empty` | `(opaque)` | no | — | What the card says when there is no payload, such as why a run has no output. With it the card keeps its frame and header (the label, and no count, switch or Copy) and draws this in muted text as its body, so it matches a card beside it that has a payload. Without it, `emptyLabel` is one muted line and there is no card. Not expressible in JSON Schema; see the component types for the signature. |
 | `formatValue` | `(opaque)` | no | — | Writes a value in the Fields view as the caller wants it, such as cents as dollars. It receives the path and the stored value; return `undefined` to keep the default. The JSON view and Copy always show the stored value. Not expressible in JSON Schema; see the component types for the signature. |
 | `linkFor` | `(opaque)` | no | — | Returns the address a value in the Fields view leads to, so a value that names something (a run, a workflow, a user) can link to it. Return `undefined` to leave the value as text. The JSON view is never linked. Not expressible in JSON Schema; see the component types for the signature. |
 | `onRetry` | `(opaque)` | no | — | Called when Try again is pressed after a failed load. Without it, no button is drawn. Not expressible in JSON Schema; see the component types for the signature. |

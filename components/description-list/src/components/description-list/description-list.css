@@ -563,7 +563,6 @@
 
   .cinder-description-list__system-tags,
   .cinder-description-list__empty {
-    font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
   }
 

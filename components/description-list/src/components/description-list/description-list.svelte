@@ -303,7 +303,8 @@
                 </span>
               {/if}
               {#if tags.onAddTag}
-                <Button size="xs" variant="ghost-accent" onclick={tags.onAddTag}>Add a tag</Button>
+                <!-- A link at the value's own size: a small button read as a lesser value beside it. -->
+                <Button variant="link" onclick={tags.onAddTag}>Add a tag</Button>
               {/if}
             </span>
           {/if}{#if (item.note !== undefined && item.note !== '') || (item.noteCode !== undefined && item.noteCode !== '')}{' '}<span

@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3604",
+  "branch": "steve/cor-3604-bands-and-segments",
+  "checkedAt": "05213f738a7533cacdccde67a0f2534859120179",
+  "briefVersion": "08c3847e0e53",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: an overflowing control fades only where options are hidden"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: same cases read both ends and a control that fits"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: chosen and focused options stay clear of the fade"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: clear on first render and after change, page does not scroll; narrowing case"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: 320 and 390, ltr and rtl, forced colors; failed on base"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "mask covers the padded box and ring room is at least the ring extent; same spec"
+    }
+  ]
+}

@@ -424,6 +424,18 @@
   let roomAfter = $state(0);
   /** The list as it was last opened, and how far down. */
   let revealed: { readonly list: HTMLElement; readonly top: number } | undefined;
+  /** That list, and how wide it is. The split narrows it a moment after the frame it sits in. */
+  let openedList = $state.raw<HTMLElement>();
+  let listWidth = $state(0);
+  $effect(() => {
+    const list = openedList;
+    if (list === undefined) return;
+    const observer = new ResizeObserver(() => {
+      listWidth = list.clientWidth;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  });
 
   /** Scrolls a long list, and never the page, to where `openingScroll` says it opens. */
   async function revealOpenRow(): Promise<void> {
@@ -455,8 +467,11 @@
     );
     roomAfter = room;
     await tick();
+    // The browser would move the list too when its names wrap, which reads as a person's own scroll.
+    list.style.setProperty('overflow-anchor', 'none');
     list.scrollTop = top;
     revealed = { list, top: list.scrollTop };
+    openedList = list;
   }
 
   // A list that changes size opens again, until a person scrolls it or chooses a step: its rows are
@@ -465,6 +480,7 @@
   $effect(() => {
     void frameWidth;
     void frameHeight;
+    void listWidth;
     if (revealed === undefined || automaticKey === null) return;
     const { list, top } = revealed;
     const furthest = list.scrollHeight - list.clientHeight;

@@ -412,7 +412,8 @@
         "src/push.test-support.ts",
         "src/workerd-fixture.ts",
         "src/billing.workerd-suite.ts",
-        "scripts/sandbox.ts"
+        "scripts/sandbox.ts",
+        "scripts/verify-consumer.ts"
       ],
       "project": [
         "src/**/*.ts!",

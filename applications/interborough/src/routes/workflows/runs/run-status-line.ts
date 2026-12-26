@@ -15,7 +15,7 @@ import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 import { SIGNAL_WAIT_WORD } from '~/src/application/copy/tasks.ts';
 import { isTerminalState, type TaskView } from '~/src/lib/bureau-tasks.ts';
 import type { StatusWord } from '~/src/lib/status.ts';
-import { durationWords, waitedWords } from './run-rows.ts';
+import { elapsedWords, waitingWords } from './run-durations.ts';
 
 /** What the status line is made from. */
 export type RunStatusLineInput = {
@@ -100,7 +100,7 @@ export function startedAgoPhrases(input: {
     return undefined;
   }
   return [
-    RUN_DETAIL_COPY.instance.startedAgo(durationWords(input.now - input.startedAt)),
+    RUN_DETAIL_COPY.instance.startedAgo(elapsedWords(input.now - input.startedAt)),
     input.stepPhrase,
   ];
 }
@@ -123,7 +123,7 @@ export function runStatusLine(input: RunStatusLineInput): RunStatusLine {
       word: 'Running, checking the result',
       phrases: [
         copy.attempt(attempt.number, attempt.of),
-        copy.agentTook(durationWords(agentMilliseconds(input))),
+        copy.agentTook(elapsedWords(agentMilliseconds(input))),
       ],
       signals: [],
     };
@@ -133,7 +133,7 @@ export function runStatusLine(input: RunStatusLineInput): RunStatusLine {
     return {
       word: input.status,
       phrases: [
-        copy.waiting(waitedWords(input.now - Date.parse(task.updatedAt))),
+        copy.waiting(waitingWords(input.now - Date.parse(task.updatedAt))),
         asksAnswer ? copy.needsAnswer : copy.needsApproval,
       ],
       signals: [],
@@ -148,7 +148,7 @@ export function runStatusLine(input: RunStatusLineInput): RunStatusLine {
   if (!input.over && input.status === 'Running') {
     return {
       word: input.status,
-      phrases: [copy.soFar(durationWords(input.now - input.startedAt))],
+      phrases: [copy.soFar(elapsedWords(input.now - input.startedAt))],
       signals: [],
     };
   }

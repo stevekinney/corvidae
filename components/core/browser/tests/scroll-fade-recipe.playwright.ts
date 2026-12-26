@@ -162,6 +162,36 @@ test.describe('scroll-fade recipe — real-browser scroll-driven animation', () 
     expect(maskImage).toBe('none');
   });
 
+  test('forced colors paint none of the four fades, even with the overflow attribute set', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await loadStyledPage(page);
+    const opacities = await page.evaluate(() => {
+      const edges = [
+        ['cinder-_scroll-fade', 'data-cinder-overflows', '::after'],
+        ['cinder-_scroll-fade-start', 'data-cinder-overflows-start', '::before'],
+        ['cinder-_scroll-fade-inline-end', 'data-cinder-overflows-inline-end', '::after'],
+        ['cinder-_scroll-fade-inline-start', 'data-cinder-overflows-inline-start', '::before'],
+      ] as const;
+      return edges.map(([name, attribute, pseudo]) => {
+        const scroller = document.createElement('div');
+        scroller.className = name;
+        scroller.setAttribute(attribute, '');
+        scroller.style.cssText =
+          'block-size: 100px; inline-size: 100px; overflow: auto; --_cinder-scroll-fade-color: white;';
+        document.body.appendChild(scroller);
+        return [name, getComputedStyle(scroller, pseudo).opacity];
+      });
+    });
+    expect(Object.fromEntries(opacities)).toEqual({
+      'cinder-_scroll-fade': '0',
+      'cinder-_scroll-fade-start': '0',
+      'cinder-_scroll-fade-inline-end': '0',
+      'cinder-_scroll-fade-inline-start': '0',
+    });
+  });
+
   test('forced-colors truly stops the scroll-driven animation, not just its opacity value', async ({
     browser,
   }) => {

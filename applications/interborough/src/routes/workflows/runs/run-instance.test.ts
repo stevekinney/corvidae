@@ -19,7 +19,6 @@ import {
   stepsOfVersion,
   triesAtStep,
   triesOfStep,
-  triesTookWords,
   versionStanding,
 } from './run-instance.ts';
 
@@ -323,16 +322,9 @@ describe('the tries of a failed step (COR-2424, row 55b)', () => {
     expect(triesOfStep(entries, 3)).toBeUndefined();
   });
 
-  test('says the time in tenths of a second under ten seconds', () => {
-    expect(triesTookWords(3_400)).toBe('3.4\u00a0s');
-    expect(triesTookWords(12_000)).toBe('12\u00a0s');
-  });
-
   test('says how often it was tried, and what a retry keeps and runs again', () => {
     const copy = RUN_DETAIL_COPY.instance;
-    expect(copy.triedIn(3, triesTookWords(3_400))).toBe(
-      'Interborough tried 3 times in 3.4\u00a0s.',
-    );
+    expect(copy.triedIn(3, '3s')).toBe('Interborough tried 3 times in 3s.');
     // COR-2489 design round: the version is said beside the block's button (14t) and under
     // the header's status (54z), not a third time in this sentence.
     expect(copy.retryKeeps(2)).toBe(

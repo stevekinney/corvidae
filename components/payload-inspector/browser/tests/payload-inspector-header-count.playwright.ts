@@ -60,7 +60,7 @@ test('the count sits beside the label on one line, with Copy at the end', async 
       countText: element.querySelector('.cinder-payload-inspector__size')?.textContent ?? '',
     };
   });
-  expect(read.countText).toContain('4 fields, 3 in JSON only');
+  expect(read.countText).toBe('4 fields');
   expect(
     Math.abs(read.title!.bottom - read.title!.top - (read.label!.bottom - read.label!.top)),
   ).toBeLessThanOrEqual(1);
@@ -95,6 +95,8 @@ test('in a 320px viewport the switch and Copy stay on the title’s row, Copy ne
     };
   });
   expect(read.switchInActions).toBe(true);
+  // The switch as well as Copy: the whole group is beside the title, not under it.
+  expect(read.actions!.top).toBeLessThan(read.label!.bottom);
   // Copy shares the title's row: it starts above the label's bottom and sits beside the title.
   expect(read.copy!.top).toBeLessThan(read.label!.bottom);
   expect(read.actions!.top).toBeLessThan(read.title!.bottom);
@@ -108,12 +110,32 @@ test('in a 320px viewport the switch and Copy stay on the title’s row, Copy ne
   expect(padding.paddingInlineEnd).toBe(padding.paddingBlockStart);
 });
 
-test('the count wraps below the label inside a 160px card', async ({ page }) => {
+test('in a 320px viewport a long unbroken name stays clear of the switch', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 800 });
+  await page.goto(`${fixtureRoute('payload-inspector')}&envelope=1`, { waitUntil: 'load' });
+  const card = page.locator('[data-testid="payload-envelope"]');
+  await card.waitFor({ state: 'visible' });
+  const read = await card.evaluate((element) => {
+    const label = element.querySelector('.cinder-payload-inspector__label')!;
+    label.textContent = 'Output release_summary_for_customers';
+    const words = document.createRange();
+    words.selectNodeContents(label);
+    return {
+      wordsRight: words.getBoundingClientRect().right,
+      actionsLeft: element
+        .querySelector('.cinder-payload-inspector__header-actions')!
+        .getBoundingClientRect().left,
+    };
+  });
+  expect(read.wordsRight).toBeLessThanOrEqual(read.actionsLeft);
+});
+
+test('the count wraps below the label inside a 100px card', async ({ page }) => {
   await page.goto(`${fixtureRoute('payload-inspector')}&envelope=1`, {
     waitUntil: 'load',
   });
   const wrapper = page.getByTestId('payload-envelope');
-  await setFixtureWidth(wrapper, '160px');
+  await setFixtureWidth(wrapper, '100px');
   const title = wrapper.locator('.cinder-payload-inspector__title');
   await expect(title).toBeVisible();
   const { label, count, right } = await title.evaluate((node) => ({
