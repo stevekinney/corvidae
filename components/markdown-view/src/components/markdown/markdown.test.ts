@@ -288,7 +288,7 @@ describe('Markdown node spacing', () => {
       new URL(import.meta.resolve('@lostgradient/foundation/utilities.css')),
     ).text();
     const paragraphRule =
-      /&:where\(p, ul, ol, blockquote, pre, table\) \{\s*margin-block: 0 (var\(--_cinder-prose-flow\));/.exec(
+      /&:where\(p, ul, ol, blockquote, pre:not\(:where\(\.cinder-code-block pre\)\), table\) \{\s*margin-block: 0 (var\(--_cinder-prose-flow\));/.exec(
         css,
       );
     const nodeRule =

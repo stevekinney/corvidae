@@ -50,6 +50,45 @@
   <ArticleHeader title="An article header" description="With a description." />
 {/snippet}
 
+{#snippet layout()}
+  <article class="cinder-article" data-testid="layout" style="max-inline-size: 52rem">
+    <p>Text that keeps the measure, long enough to wrap onto a second line of the paragraph.</p>
+    <ul class="contains-task-list">
+      <li class="task-list-item">
+        <input type="checkbox" disabled /> Give every image a <code>width</code> and a
+        <code>height</code>, and write the caption as a sentence that says what to look for.
+      </li>
+    </ul>
+    <math display="block"><mi>t</mi><mo>=</mo><mi>w</mi></math>
+    <table>
+      <thead>
+        <tr><th>Page</th><th align="right">Weight</th><th align="right">Last checked</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Front page</td><td align="right">212 kB</td><td align="right">2 December</td></tr>
+      </tbody>
+    </table>
+    <figure>
+      <img
+        alt="A rectangle"
+        width="200"
+        height="100"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='100'/%3E"
+      />
+      <figcaption>A caption.</figcaption>
+    </figure>
+    <pre><code>short</code></pre>
+    <CodeBlock code="short" language="bash" />
+  </article>
+{/snippet}
+
+{@render layout()}
+
+<div class="cinder-markdown-content" data-testid="custom-node">
+  <div class="cinder-note"><p>A paragraph in a custom node.</p></div>
+  <p class="cinder-note">A custom node at the end.</p>
+</div>
+
 <div data-testid="outside" style="inline-size: 46rem">{@render components()}</div>
 <article class="cinder-article" data-testid="inside" style="inline-size: 46rem">
   {@render components()}

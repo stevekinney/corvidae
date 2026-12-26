@@ -178,6 +178,13 @@ svg.cinder-icon-lg {
   --_cinder-prose-item-gap: var(--cinder-space-1);
   --_cinder-prose-task-display: grid;
   --_cinder-prose-task-gap: initial;
+  --_cinder-prose-task-box: initial;
+  --_cinder-prose-task-indent: initial;
+  --_cinder-prose-task-pull: initial;
+  --_cinder-prose-cell-wrap: initial;
+  --_cinder-prose-caption-gap: initial;
+  --_cinder-prose-figure-inline-size: initial;
+  --_cinder-prose-figure-block-size: initial;
   --_cinder-prose-heading-after: var(--cinder-space-2);
   --_cinder-prose-h1-size: initial;
   --_cinder-prose-h1-weight: initial;
@@ -276,6 +283,14 @@ svg.cinder-icon-lg {
   --_cinder-prose-item-gap: var(--cinder-space-2);
   --_cinder-prose-task-display: list-item;
   --_cinder-prose-task-gap: var(--cinder-space-2);
+  /* The checkbox hangs in the item's start padding, so wrapped text stays clear of it. */
+  --_cinder-prose-task-box: 1rem;
+  --_cinder-prose-task-indent: calc(1rem + var(--cinder-space-2));
+  --_cinder-prose-task-pull: calc(-1rem - var(--cinder-space-2));
+  --_cinder-prose-cell-wrap: nowrap;
+  --_cinder-prose-caption-gap: var(--cinder-space-2);
+  --_cinder-prose-figure-inline-size: 100%;
+  --_cinder-prose-figure-block-size: auto;
   --_cinder-prose-heading-after: var(--cinder-space-3);
   --_cinder-prose-h1-size: var(--cinder-reading-heading-1-font-size);
   --_cinder-prose-h1-weight: var(--cinder-reading-heading-1-font-weight);
@@ -357,45 +372,17 @@ svg.cinder-icon-lg {
   line-height: var(--_cinder-prose-line-height);
   letter-spacing: var(--_cinder-prose-letter-spacing, revert-layer);
 
-  /* Every element below the root, except a Cinder component and everything inside it: a
-   * component's own styles then win without an opt-out, although this layer is later than theirs.
-   * A component is an element with a class that starts `cinder-`; the wrappers Cinder's Markdown
-   * renderer adds are not. A Markdown block inside a component inside an article is still styled
-   * as Markdown. Only components below a root count, never the root or what surrounds it. */
+  /* Every element below the root, except a Cinder component below an article and everything
+   * inside it: a component's own styles then win without an opt-out, although this layer is later
+   * than theirs. A component is an element with a class that starts `cinder-`; the wrappers
+   * Cinder's Markdown renderer adds are not. Markdown is styled whole, wherever it is: a custom
+   * node may carry any class. */
   /* Every `:not()` here takes one argument. Bun lowers a list to `:-webkit-any()`, which drops a
    * selector with a combinator, and the whole skip then matches nothing. */
   &
     :where(
       :not(
         :where(
-          .cinder-markdown-content
-            :is([class^='cinder-'], [class*=' cinder-']):not(
-              :where(
-                .cinder-article,
-                .cinder-markdown-content,
-                .cinder-markdown-table,
-                .cinder-markdown-table-frame,
-                .cinder-markdown-table-scroller,
-                .cinder-markdown-table-cue,
-                .cinder-markdown-pending
-              )
-            ),
-          .cinder-markdown-content
-            :is([class^='cinder-'], [class*=' cinder-']):not(
-              :where(
-                .cinder-article,
-                .cinder-markdown-content,
-                .cinder-markdown-table,
-                .cinder-markdown-table-frame,
-                .cinder-markdown-table-scroller,
-                .cinder-markdown-table-cue,
-                .cinder-markdown-pending
-              )
-            )
-            *
-        )
-      ):not(
-        :where(
           .cinder-article
             :is([class^='cinder-'], [class*=' cinder-']):not(
               :where(
@@ -421,14 +408,7 @@ svg.cinder-icon-lg {
               )
             )
             *
-        ):not(
-          :where(
-            .cinder-article
-              :is([class^='cinder-'], [class*=' cinder-']):not(.cinder-markdown-content)
-              .cinder-markdown-content
-              *
-          )
-        )
+        ):not(:where(.cinder-markdown-content *))
       )
     ) {
     /* Text keeps the measure; code, tables and figures may be as wide as the container. */
@@ -452,7 +432,8 @@ svg.cinder-icon-lg {
       max-inline-size: var(--_cinder-prose-measure, revert-layer);
     }
 
-    &:where(p, ul, ol, blockquote, pre, table) {
+    /* A CodeBlock's own `pre` is CodeBlock's to style, in Markdown too. */
+    &:where(p, ul, ol, blockquote, pre:not(:where(.cinder-code-block pre)), table) {
       margin-block: 0 var(--_cinder-prose-flow);
     }
 
@@ -461,7 +442,7 @@ svg.cinder-icon-lg {
     }
 
     /* A component takes no margin of its own, so the block after it makes the space. */
-    :where([class^='cinder-'], [class*=' cinder-'])
+    :where(.cinder-article :is([class^='cinder-'], [class*=' cinder-']))
       + &:where(p, ul, ol, blockquote, pre, table, figure, dl, details) {
       margin-block-start: var(--_cinder-prose-after-component, revert-layer);
     }
@@ -581,6 +562,7 @@ svg.cinder-icon-lg {
       align-items: flex-start;
       column-gap: var(--cinder-space-2);
       list-style: none;
+      padding-inline-start: var(--_cinder-prose-task-indent, revert-layer);
     }
 
     :where(li[data-type='taskItem'], li.task-list-item, li[data-item-type='task'])
@@ -592,11 +574,16 @@ svg.cinder-icon-lg {
 
     :where(li.task-list-item) > &:where(input[type='checkbox']) {
       display: inline-block;
+      inline-size: var(--_cinder-prose-task-box, revert-layer);
+      block-size: var(--_cinder-prose-task-box, revert-layer);
+      margin-inline-start: var(--_cinder-prose-task-pull, revert-layer);
       margin-inline-end: var(--_cinder-prose-task-gap, revert-layer);
     }
 
     :where(li.task-list-item) > p:first-child > &:where(input[type='checkbox']) {
-      margin-inline-start: calc((1em + var(--cinder-space-2)) * -1);
+      inline-size: var(--_cinder-prose-task-box, revert-layer);
+      block-size: var(--_cinder-prose-task-box, revert-layer);
+      margin-inline-start: calc((var(--_cinder-prose-task-box, 1em) + var(--cinder-space-2)) * -1);
       margin-inline-end: var(--cinder-space-2);
     }
 
@@ -634,7 +621,7 @@ svg.cinder-icon-lg {
      * left to CodeBlock: this layer is later than the components layer, so the rule would
      * otherwise give the plain fallback a different padding from the highlighted `pre`, and the
      * block would move when highlighting arrives. */
-    &:where(pre) {
+    &:where(pre:not(:where(.cinder-code-block pre))) {
       padding: var(--_cinder-prose-pre-padding);
       overflow-x: auto;
       border-radius: var(--cinder-radius-md);
@@ -699,6 +686,12 @@ svg.cinder-icon-lg {
       text-align: right;
     }
 
+    /* A header or a value stays on one line, so a narrow table scrolls instead of doubling its
+     * rows. */
+    &:where(th, td[align='right']) {
+      white-space: var(--_cinder-prose-cell-wrap, revert-layer);
+    }
+
     &:where(th) {
       background: var(--cinder-surface-inset);
       font-weight: var(--cinder-font-semibold);
@@ -712,6 +705,12 @@ svg.cinder-icon-lg {
       margin-block-end: var(--_cinder-prose-flush, revert-layer);
     }
 
+    /* A picture in a figure fills the column, so it ends where code blocks do. */
+    :where(figure, figure > picture) > &:where(img, video) {
+      inline-size: var(--_cinder-prose-figure-inline-size, revert-layer);
+      block-size: var(--_cinder-prose-figure-block-size, revert-layer);
+    }
+
     /* These already have the block space, so an unset flush keeps it: `revert-layer` here would
      * take it away from a paragraph at the end of a Markdown quote. */
     :where(figure) > &:where(table, pre) {
@@ -719,7 +718,7 @@ svg.cinder-icon-lg {
     }
 
     &:where(figcaption) {
-      margin-block-start: var(--_cinder-prose-term-gap, revert-layer);
+      margin-block-start: var(--_cinder-prose-caption-gap, revert-layer);
       color: var(--_cinder-prose-muted, revert-layer);
       font-size: var(--_cinder-prose-small-size, revert-layer);
       line-height: var(--_cinder-prose-small-line-height, revert-layer);
@@ -779,8 +778,9 @@ svg.cinder-icon-lg {
       vertical-align: var(--_cinder-prose-key-align, revert-layer);
     }
 
+    /* An equation is centered on the text, not on the wider column. */
     &:where(math[display='block'], .katex-display) {
-      max-inline-size: var(--_cinder-prose-table-max-inline-size, revert-layer);
+      max-inline-size: var(--_cinder-prose-measure, revert-layer);
       overflow-x: var(--_cinder-prose-overflow, revert-layer);
       overflow-y: var(--_cinder-prose-overflow-block, revert-layer);
     }
@@ -801,10 +801,22 @@ svg.cinder-icon-lg {
   margin-block-end: var(--_cinder-prose-flow);
 }
 
-/* The last block adds no space under itself. A component keeps its own margin. */
-:is(.cinder-article, .cinder-markdown-content)
-  > :where(:last-child):where(:not([class*='cinder-']), .cinder-markdown-pending) {
+/* The last block adds no space under itself. In an article a component keeps its own margin; in
+ * Markdown a custom node may carry any class. */
+.cinder-article > :where(:last-child):where(:not([class*='cinder-']), .cinder-markdown-pending),
+.cinder-markdown-content > :where(:last-child) {
   margin-block-end: 0;
+}
+
+/* Forced colors drop the fill and the inset shadow that draw a code block's edge. An outline takes
+ * no space, and a focused `pre` keeps its focus ring. */
+@media (forced-colors: active) {
+  .cinder-article
+    :where(.cinder-code-block, pre:not(:where(.cinder-code-block pre))):where(
+      :not(:focus-visible)
+    ) {
+    outline: var(--cinder-border-width) solid CanvasText;
+  }
 }
 
 /* A table inside the Markdown table scroller: the frame draws the outer border, the cells stay on

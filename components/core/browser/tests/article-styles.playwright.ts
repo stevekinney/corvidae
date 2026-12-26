@@ -133,6 +133,99 @@ test('at 390px a wide table and a long code line scroll inside the article', asy
   ).toBeLessThanOrEqual(0);
 });
 
+test('a block equation is centered on the text, and a caption sits under its picture', async ({
+  page,
+}) => {
+  await open(page, 1280);
+  const layout = page.getByTestId('layout');
+  const right = (selector: string) =>
+    layout
+      .locator(selector)
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().right);
+  expect(await right(':scope > math')).toBeCloseTo(await right(':scope > p'), 0);
+  expect(
+    await layout
+      .locator('figcaption')
+      .evaluate((element) => getComputedStyle(element).marginBlockStart),
+  ).toBe('8px');
+});
+
+// A table is as wide as its cells: a block that scrolls cannot also be stretched.
+test('pictures in a figure and code blocks end at the same edge', async ({ page }) => {
+  await open(page, 1280);
+  const layout = page.getByTestId('layout');
+  const edges: number[] = [];
+  for (const selector of [':scope > figure > img', ':scope > pre', ':scope > .cinder-code-block']) {
+    edges.push(
+      await layout
+        .locator(selector)
+        .evaluate((element) => Math.round(element.getBoundingClientRect().right)),
+    );
+  }
+  expect(new Set(edges).size).toBe(1);
+});
+
+for (const direction of ['ltr', 'rtl']) {
+  test(`a wrapped task item keeps its indent, ${direction}`, async ({ page }) => {
+    await open(page, 390);
+    await page.evaluate((value) => document.documentElement.setAttribute('dir', value), direction);
+    const item = page.getByTestId('layout').locator('li.task-list-item');
+    const { lines, intruding } = await item.evaluate((element) => {
+      const box = element.querySelector('input')!.getBoundingClientRect();
+      // Text nodes only: a range over the whole item would also report the checkbox itself.
+      const text: DOMRect[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        text.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+      }
+      const rtl = getComputedStyle(element).direction === 'rtl';
+      return {
+        lines: new Set(text.map((rect) => Math.round(rect.top))).size,
+        intruding: text.filter((rect) =>
+          rtl ? rect.right > box.left + 1 : rect.left < box.right - 1,
+        ).length,
+      };
+    });
+    expect(lines).toBeGreaterThan(1);
+    expect(intruding).toBe(0);
+  });
+}
+
+test('table headers and right-aligned values stay on one line', async ({ page }) => {
+  await open(page, 390);
+  const cells = page.getByTestId('layout').locator(':scope > table :is(th, td[align="right"])');
+  expect(
+    await cells.evaluateAll((elements) =>
+      elements.map((element) => getComputedStyle(element).whiteSpace),
+    ),
+  ).toEqual(Array.from({ length: 5 }, () => 'nowrap'));
+});
+
+test('code blocks keep an edge in forced colors', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await open(page, 834);
+  const layout = page.getByTestId('layout');
+  for (const selector of [':scope > pre', ':scope > .cinder-code-block']) {
+    expect(
+      await layout.locator(selector).evaluate((element) => getComputedStyle(element).outlineStyle),
+    ).toBe('solid');
+  }
+});
+
+test('custom Markdown node content with a Cinder class is styled as Markdown', async ({ page }) => {
+  await open(page, 834);
+  const paragraphs = page.getByTestId('custom-node').locator('p');
+  expect(
+    await paragraphs.evaluateAll((elements) =>
+      elements.map((element) => getComputedStyle(element).marginBlockEnd),
+    ),
+  ).toEqual(['12px', '0px']);
+});
+
 test('a plain code block stays left to right on a right-to-left page', async ({ page }) => {
   await open(page, 834);
   await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));

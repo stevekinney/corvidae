@@ -253,7 +253,7 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
     // Nested under the rule Markdown and articles share, so each selector starts at `&`.
     const requiredSelectors = [
       ':is(.cinder-article, .cinder-markdown-content) {',
-      '&:where(p, ul, ol, blockquote, pre, table)',
+      '&:where(p, ul, ol, blockquote, pre:not(:where(.cinder-code-block pre)), table)',
       '&:where(h1, h2, h3, h4, h5, h6)',
       '&:where(ul, ol)',
       "&:where( ul[data-type='taskList'], ul.contains-task-list, ol.contains-task-list, ul:has(> li[data-item-type='task']), ol:has(> li[data-item-type='task']) )",
@@ -264,7 +264,7 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
       "&:where(li[data-item-type='task'])::before",
       "&:where(li[data-item-type='task'][data-checked='true'])::before",
       '&:where(blockquote)',
-      '&:where(pre)',
+      '&:where(pre:not(:where(.cinder-code-block pre)))',
       ':where(pre) > &:where(code)',
       '&:where(:not(pre) > code)',
       '&:where(table)',
