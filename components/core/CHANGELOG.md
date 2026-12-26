@@ -2,6 +2,9 @@
 
 ## 0.43.0
 
+- A `Tooltip` closes when its trigger is pressed, by mouse, touch or keyboard, until the pointer or focus leaves and returns. Only a press of a button, link or other control counts. `closeOnPress={false}` keeps it open, for a tooltip that announces what the press did or a button that only shows it; `CopyButton`, `PolicyLock` and the composer's read-only notice already pass it.
+- `PageHeader` accepts `narrowActions="hidden"`, which shows `actions` on a wide header only. A narrow one gives them no room, focus stop or announcement.
+- The `Tooltip` README says why axe's `region` rule is wrong about an open tooltip, and gives the `regionMatcher` that handles it.
 - `Section` accepts `size="large"`: a 24px title, and 20px when the section is narrower than 30rem, as on a phone. Its actions keep their size, centred on the title's line.
 - `Card` accepts `edged`: with `edged={false}` a `card` or `well` card is one fill with no line or shadow. A linked or clickable one deepens its fill on hover and press, and forced colors keeps an edge. A muted region there takes no tint or extra space.
 - `AppBar`: the focus ring of a link in the `title` snippet is no longer cut off.

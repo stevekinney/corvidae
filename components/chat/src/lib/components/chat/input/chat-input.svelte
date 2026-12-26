@@ -1891,6 +1891,7 @@
                 class="chat-input-tooltip"
                 placement="top"
                 triggerRef={noticeLabelRef}
+                closeOnPress={false}
               />
             {:else}
               {statusText}

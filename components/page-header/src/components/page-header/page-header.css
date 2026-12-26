@@ -1115,4 +1115,26 @@
       --_cinder-segmented-control-disabled-weight: var(--cinder-font-normal);
     }
   }
+
+  /* `narrowActions="hidden"`: the page's own actions show on a wide header only. Their box draws
+     nothing of its own, and `display: none` takes them out of the layout, the tab order and the
+     accessibility tree, in server-rendered markup as much as after hydration. */
+  .cinder-page-header__wide-actions {
+    display: contents;
+  }
+
+  @container cinder-page-header (max-width: 32rem) {
+    .cinder-page-header__wide-actions,
+    .cinder-page-header[data-cinder-narrow-actions='hidden'] [data-cinder-wide-only] {
+      display: none;
+    }
+
+    /* With the caption gone too, its grid keeps no third column for the actions, whose gap would
+       narrow the headline beside a create "+". */
+    .cinder-page-header__row:has(> .cinder-page-header__actions[data-cinder-wide-only]):has(
+        > .cinder-page-header__actions-note
+      ):has(> .cinder-page-header__create-slot) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
 }
