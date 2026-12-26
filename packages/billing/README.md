@@ -192,7 +192,7 @@ createBilling({
 });
 ```
 
-`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, or at once if it was free, which leaves no charge, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. Within one process, whatever finds a call running for a purchase waits for that call instead of making another. Telling it of a purchase, reading and saving the record included, is waited for 60 seconds. One still unfinished then is reported as `purchase-hook-failed`: the purchase goes on waiting and the next `refresh` tries again. A call that had begun is left to run, and marks the purchase done if it succeeds after all. So a slow `onPurchase` can run again while it is still going, as it can when two processes refresh the account at once or one stops at the wrong moment. Make it safe to repeat for one `purchaseId`. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later. One refunded in full, or lost to a dispute, before `onPurchase` was told of it is never passed to it either. What `onPurchase` handed out is not taken back by a refund.
+`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, or at once if it was free, which leaves no charge, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. Within one process, whatever finds a call running for a purchase waits for that call instead of making another. Telling it of a purchase, reading and saving the record included, is waited for 60 seconds. One still unfinished then is reported as `purchase-hook-failed`: the purchase goes on waiting and the next `refresh` tries again. A call that had begun is left to run, and marks the purchase done if it succeeds after all. So a slow `onPurchase` can run again while it is still going, as it can when two processes refresh the account at once or one stops at the wrong moment. Make it safe to repeat for one `purchaseId`. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later. One refunded in full, or lost to a dispute, before `onPurchase` was told of it is not passed to it while it stays so. If the buyer owns it again, as when a refund fails or a dispute is decided for you after all, it is passed then. What `onPurchase` handed out is not taken back by a refund.
 
 ### Errors
 
@@ -235,7 +235,7 @@ A call also rejects with `invalid-input` for an account id that is empty, longer
 | `GET /return` | Where Stripe's checkout leads back to. It redirects to `returnTo`. |
 | `POST /webhook` | Where Stripe sends its events. |
 
-Both posts are ordinary forms of your own pages: a request from another site gets 403, and so does an account whose `canManage` is `false`. A form over 16 KiB gets 413, and one that takes more than 10 seconds to arrive 408. `returnTo` is a path on the same origin of up to 2,048 characters, `/` unless given. The person comes back to it, from a checkout with `billing` added to its query:
+Both posts are ordinary forms of your own pages: a request from another site gets 403, and so does an account whose `canManage` is `false`. A form over 32 KiB gets 413, and one that takes more than 10 seconds to arrive 408. `returnTo` is a path on the same origin of up to 2,048 characters, `/` unless given. The person comes back to it, from a checkout with `billing` added to its query:
 
 | `billing` | Means |
 | --- | --- |
@@ -278,7 +278,7 @@ Any other server calls `billing.fetch(request)` for the paths under `basePath`.
 
 ### Discount codes
 
-Make coupons and promotion codes in Stripe; `billing push` makes none. Limit each to this application's products, or a code made for one application works in another that shares the account, and to a number of uses. A purchase made free has no payment, so it can't be refunded or taken back. It counts as a purchase, and `onPurchase` hears of it. Codes are typed on Stripe's checkout only, not in the portal.
+Make coupons and promotion codes in Stripe; `billing push` makes none. Limit each to this application's products, or a code made for one application works in another that shares the account. Cap how often it can be redeemed in all with `max_redemptions`. Stripe has no limit of uses per customer. A promotion code can instead be tied to one `customer`, or restricted with `restrictions.first_time_transaction` to a customer who has [no earlier transaction](https://docs.stripe.com/billing/subscriptions/coupons#limit-by-first-time-order): one who has started a PaymentIntent, even one never paid, or had a trial can't use it. That is per Stripe customer, so someone who opens a new account passes it. A purchase made free has no payment, so it can't be refunded or taken back. It counts as a purchase, and `onPurchase` hears of it. Codes are typed on Stripe's checkout only, not in the portal.
 
 ### Webhooks
 
@@ -313,16 +313,16 @@ The service and `billing push` each get their own restricted key: the service's 
 - Use a live key in production. A test key lets Stripe's test cards buy real features.
 - Decide access with `has()`, never from `?billing=paid`, which anyone can type.
 - Set Stripe to cancel a subscription or mark it unpaid when its [retries](https://docs.stripe.com/billing/revenue-recovery/smart-retries) end. A plan left `past_due` keeps its features.
-- Limit each discount code per customer as well as in total.
+- Cap each discount code in total, and restrict one meant for new buyers to them, since Stripe can't count its uses per customer.
 - Never use `MemoryStorage` outside tests.
 - A refund takes back nothing `onPurchase` handed out. Take it back yourself if it should be.
 - Rate limit the billing routes per account. Billing does not, and each press reads Stripe.
 
 ## Closing an account
 
-`closeAccount(accountId)` is for an account being deleted. It removes the grants and any saved email address, expires the open checkout, cancels at once every subscription of the account's own Stripe customers, whatever its metadata says, and leaves the account with no features for good. It can be run again, and has to be if it rejects. A subscription Stripe refuses to cancel does not stop the others from being canceled; the call rejects once all have been tried. It does not refund anything, send a last invoice or delete the Stripe customer, so the person can still reach their invoices through the portal. Refund in Stripe if money is owed. A closed account cannot be reopened: someone who comes back gets a new account id.
+`closeAccount(accountId)` is for an account being deleted. It removes the grants and any saved email address, expires the open checkout, cancels at once every subscription of the account's own Stripe customers, whatever its metadata says, and leaves the account with no features for good. It can be run again, and has to be if it rejects for any reason but `foreign-object`. A subscription Stripe refuses to cancel does not stop the others from being canceled; the call rejects once all have been tried. It does not refund anything, send a last invoice or delete the Stripe customer, so the person can still reach their invoices through the portal. Refund in Stripe if money is owed. A closed account cannot be reopened: someone who comes back gets a new account id.
 
-It rejects with `foreign-object` when a recorded customer still exists in Stripe and no longer names this application and account. Everything else is done, but nothing that customer subscribes to is canceled, because it may now be someone else's. Look at it in Stripe, and cancel what should be canceled.
+It rejects with `foreign-object` when a recorded customer still exists in Stripe and no longer names this application and account. Everything else is done, but nothing that customer subscribes to is canceled, because it may now be someone else's. A retry keeps rejecting until the customer's metadata is repaired or the customer is deleted in Stripe, so an automatic job should stop at this code and tell a person, who looks at the customer and cancels what should be canceled.
 
 What stays after closing:
 

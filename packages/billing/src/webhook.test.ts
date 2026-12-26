@@ -557,7 +557,7 @@ describe('the event types', () => {
     expect(calls).toBe(1);
     expect(codes(shop)).toEqual(['purchase-hook-failed']);
     // Refunded before the call ever finished, so nothing is left to tell.
-    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'done' }]);
+    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'not-due' }]);
   });
 
   /** How many reads of the account have been saved. */

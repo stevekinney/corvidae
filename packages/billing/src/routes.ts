@@ -92,7 +92,7 @@ function isLocalPath(value: unknown): value is string {
 /** The longest `returnTo` a checkout saves. */
 const RETURN_LIMIT = 2048;
 /** The longest body of a checkout or portal form. */
-const FORM_LIMIT = 16 * 1024;
+const FORM_LIMIT = 32 * 1024;
 
 export function checkSite(options: {
   origin: string;

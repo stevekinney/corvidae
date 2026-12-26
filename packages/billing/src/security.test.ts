@@ -131,7 +131,15 @@ describe('a checkout or portal form', () => {
     return { body, seen };
   }
 
-  test.each(routes)('over 16 KiB gets 413 from %s without being read on', async (path) => {
+  test('takes a return address of 2,048 Japanese characters', async () => {
+    const shop = await createShop();
+    const returnTo = `/${'あ'.repeat(2047)}`;
+    const response = await press(shop.billing, 'pro.monthly', returnTo);
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toStartWith('https://checkout.stripe.test/');
+  });
+
+  test.each(routes)('over 32 KiB gets 413 from %s without being read on', async (path) => {
     const shop = await createShop();
     const { body, seen } = endless();
     const asked = shop.standIn.requests.length;
@@ -139,11 +147,11 @@ describe('a checkout or portal form', () => {
     expect(response.status).toBe(413);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(seen.cancelled).toBe(true);
-    expect(seen.pulled).toBeLessThan(10);
+    expect(seen.pulled).toBeLessThan(12);
     expect(shop.standIn.requests).toHaveLength(asked);
   });
 
-  test('of exactly 16 KiB is read, and one byte more is not', async () => {
+  test('of exactly 32 KiB is read, and one byte more is not', async () => {
     const shop = await createShop();
     const sized = (bytes: number) => {
       const fields = 'price=pro.monthly&padding=';
@@ -152,8 +160,8 @@ describe('a checkout or portal form', () => {
         padding: 'a'.repeat(bytes - fields.length),
       });
     };
-    expect(await statusFor(shop.billing.fetch(sized(16 * 1024)))).toBe(303);
-    expect(await statusFor(shop.billing.fetch(sized(16 * 1024 + 1)))).toBe(413);
+    expect(await statusFor(shop.billing.fetch(sized(32 * 1024)))).toBe(303);
+    expect(await statusFor(shop.billing.fetch(sized(32 * 1024 + 1)))).toBe(413);
   });
 
   test('that stops arriving gets 408 after 10 seconds', async () => {
@@ -310,7 +318,7 @@ describe('a purchase refunded or lost before onPurchase was told', () => {
     undo(shop, charge);
     await shop.billing.refresh('ada');
     expect(hook.calls).toBe(0);
-    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'done' }]);
+    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'not-due' }]);
   });
 
   test.each(undone)('%s while it waits is done without another call', async (_how, undo) => {
@@ -319,6 +327,19 @@ describe('a purchase refunded or lost before onPurchase was told', () => {
     await shop.billing.refresh('ada');
     undo(shop, charge);
     hook.failing = false;
+    await shop.billing.refresh('ada');
+    expect(hook.calls).toBe(1);
+    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'not-due' }]);
+  });
+
+  test('is told of one owned again, once', async () => {
+    const { shop, hook, charge } = await hooked();
+    const dispute = shop.standIn.openDispute(charge);
+    shop.standIn.settleDispute(dispute, 'lost');
+    await shop.billing.refresh('ada');
+    expect(hook.calls).toBe(0);
+    shop.standIn.settleDispute(dispute, 'won');
+    await shop.billing.refresh('ada');
     await shop.billing.refresh('ada');
     expect(hook.calls).toBe(1);
     expect(await shop.sessions('ada')).toMatchObject([{ hook: 'done' }]);
@@ -334,6 +355,26 @@ describe('a purchase refunded or lost before onPurchase was told', () => {
 
 describe('closing an account', () => {
   const returnTo = '/people/jane-doe?invite=abc';
+
+  test.each(['its metadata is repaired', 'it is deleted'])(
+    'keeps rejecting over a foreign customer until %s',
+    async (repair) => {
+      const shop = await createShop();
+      const { customer } = await shop.buy('ada', 'pro.monthly');
+      const found = await shop.stripe.customers.retrieve(customer);
+      if (found.deleted) throw new Error('The customer is deleted already.');
+      const { metadata } = found;
+      shop.standIn.setMetadata(customer, {});
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        expect(await rejectionOf(shop.billing.closeAccount('ada'))).toMatchObject({
+          code: 'foreign-object',
+        });
+      }
+      if (repair === 'it is deleted') shop.standIn.deleteCustomer(customer);
+      else shop.standIn.setMetadata(customer, metadata);
+      await shop.billing.closeAccount('ada');
+    },
+  );
 
   test('clears where its checkout was to return', async () => {
     const shop = await createShop();
