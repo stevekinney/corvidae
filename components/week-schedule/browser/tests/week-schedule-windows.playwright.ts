@@ -66,3 +66,57 @@ test('in the wide schedule every day’s description starts at the same x', asyn
   expect(day!.width).toBeCloseTo(56, 0);
   for (const left of lefts) expect(left).toBeCloseTo(lefts[0]!, 0);
 });
+
+// COR-3623: each time keeps its own reading order in a right-to-left container.
+
+/** How each time is drawn: its characters from left to right, and the box it takes. */
+function drawn(page: Page, testId: string) {
+  return page.getByTestId(testId).evaluate((host) =>
+    [...host.querySelectorAll('time')].map((time) => {
+      const text = [...time.childNodes].find((node) => node.textContent) as Text;
+      const characters = Array.from({ length: text.length }, (_, index) => {
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + 1);
+        const box = range.getBoundingClientRect();
+        return { character: text.data[index]!, x: box.x + box.width / 2 };
+      });
+      const box = time.getBoundingClientRect();
+      return {
+        order: characters
+          .sort((a, b) => a.x - b.x)
+          .map((entry) => entry.character)
+          .join(''),
+        left: box.left,
+        right: box.right,
+      };
+    }),
+  );
+}
+
+/** A right-to-left word as it is drawn, read from the left. */
+const mirrored = (word: string) => [...word].reverse().join('');
+
+for (const testId of ['scripts-dash', 'scripts-word'] as const) {
+  test(`right to left, every time in ${testId} reads in its own order`, async ({ page }) => {
+    await resizeAndSettle(page, { width: 900, height: 900 });
+    await page.goto(fixtureRoute('week-schedule-windows'), { waitUntil: 'load' });
+    const times = await drawn(page, testId);
+    expect(times.map((time) => time.order)).toStrictEqual([
+      // English: the digits, then "pm".
+      '2:00 pm',
+      '8:00 pm',
+      // Hebrew and Arabic read from the right: the digits first, then the word to their left.
+      `${mirrored('אחה״צ')} 2:00`,
+      `${mirrored('בערב')} 8:00`,
+      'م ٢:٠٠',
+      'م ٨:٠٠',
+      '14:00',
+      '20:00',
+    ]);
+    // The range follows the container: the start is on the right, where reading begins.
+    for (let index = 0; index < times.length; index += 2) {
+      expect(times[index]!.left).toBeGreaterThanOrEqual(times[index + 1]!.right);
+    }
+  });
+}

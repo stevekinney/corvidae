@@ -17,6 +17,14 @@
       ],
     },
   ];
+
+  /** COR-3623: one range in each script, and one of digits alone. */
+  const scripts = [
+    { day: 'English', start: '2:00 pm', end: '8:00 pm' },
+    { day: 'Hebrew', start: '2:00 אחה״צ', end: '8:00 בערב' },
+    { day: 'Arabic', start: '٢:٠٠ م', end: '٨:٠٠ م' },
+    { day: 'Digits', start: '14:00', end: '20:00' },
+  ];
 </script>
 
 <!-- COR-3558: a day with two windows, in a phone-width container and a wide one. -->
@@ -29,6 +37,13 @@
   </div>
   <div data-testid="wide" class="wide">
     <WeekSchedule label="Every happy hour, wide" rangeLabel="to" {days} />
+  </div>
+  <!-- COR-3623: the same ranges right to left, with the dash and with a word between them. -->
+  <div data-testid="scripts-dash" class="narrow" dir="rtl">
+    <WeekSchedule label="Opening hours, right to left" days={scripts} />
+  </div>
+  <div data-testid="scripts-word" class="narrow" dir="rtl">
+    <WeekSchedule label="Opening hours with a word, right to left" rangeLabel="to" days={scripts} />
   </div>
 </div>
 
