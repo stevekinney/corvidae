@@ -437,3 +437,402 @@ test('the tint hero keeps the control it had', async ({ page }) => {
   const option = await paint(days.getByRole('link', { name: 'Tue' }));
   expect(option.separator).toBe('""');
 });
+
+// ── COR-3604: a control with more options than it can show ──────────────────
+
+/** Where the fade is, what is under it and where the page is, read from one scroll container. */
+function scrollState(control: Locator) {
+  return control.evaluate((element) => {
+    const container = element.parentElement!;
+    const style = getComputedStyle(container);
+    const frame = container.getBoundingClientRect();
+    // One and a half lines of the scroller, the recipe's fade.
+    const fade = 1.5 * Number.parseFloat(style.lineHeight);
+    const start = container.hasAttribute('data-cinder-overflows-inline-start');
+    const end = container.hasAttribute('data-cinder-overflows-inline-end');
+    const rtl = style.direction === 'rtl';
+    // The attributes name the inline ends; the clear area is in physical pixels.
+    const low = frame.left + ((rtl ? end : start) ? fade : 0);
+    const high = frame.right - ((rtl ? start : end) ? fade : 0);
+    // The box's padding is the room an option's focus ring takes past the option.
+    const ring = Number.parseFloat(style.paddingLeft);
+    const under = (option: Element) => {
+      const box = option.getBoundingClientRect();
+      return box.left - ring < low - 1 || box.right + ring > high + 1;
+    };
+    const chosen = element.querySelector(
+      '[data-cinder-selected], [data-cinder-current], [data-cinder-pressed]',
+    )!;
+    const focused = element.querySelector(':focus-visible');
+    return {
+      overflows: container.scrollWidth - container.clientWidth > 1,
+      start,
+      end,
+      mask: style.maskImage,
+      chosenUnder: under(chosen),
+      focusedUnder: focused === null ? null : under(focused),
+      pageScroll: window.scrollY,
+    };
+  });
+}
+
+/** One reading of {@link scrollState}. */
+async function stateOf<Key extends keyof Awaited<ReturnType<typeof scrollState>>>(
+  control: Locator,
+  key: Key,
+) {
+  const state = await scrollState(control);
+  return state[key];
+}
+
+/** Scrolls the control's container to one end or the middle of its range. */
+async function scrollControl(control: Locator, where: 'start' | 'middle' | 'end') {
+  await control.evaluate(async (element, to) => {
+    const container = element.parentElement!;
+    const range = container.scrollWidth - container.clientWidth;
+    const sign = getComputedStyle(container).direction === 'rtl' ? -1 : 1;
+    container.scrollLeft = sign * { start: 0, middle: range / 2, end: range }[to];
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, where);
+}
+
+/**
+ * How far the outermost column of pixels at one side of the control's container differs from the
+ * same column with the control hidden. A faded end lets the band through, so the two agree.
+ */
+async function edgeDifference(page: Page, control: Locator, side: 'left' | 'right') {
+  await control.scrollIntoViewIfNeeded();
+  const box = (await control.locator('xpath=..').boundingBox())!;
+  const clip = {
+    x: side === 'left' ? Math.ceil(box.x) : Math.floor(box.x + box.width) - 1,
+    y: box.y,
+    width: 1,
+    height: box.height,
+  };
+  const shown = await page.screenshot({ clip });
+  const hidden = await page.addStyleTag({
+    content: `#${await control.getAttribute('id')} { visibility: hidden !important; }`,
+  });
+  const behind = await page.screenshot({ clip });
+  await hidden.evaluate((node) => (node as Element).remove());
+  return page.evaluate(
+    async ([first, second]) => {
+      const pixels = async (base64: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${base64}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const [a, b] = [await pixels(first!), await pixels(second!)];
+      let most = 0;
+      for (let index = 0; index < a.length; index += 1) {
+        most = Math.max(most, Math.abs(a[index]! - b[index]!));
+      }
+      return most;
+    },
+    [shown.toString('base64'), behind.toString('base64')],
+  );
+}
+
+async function openOverflow(page: Page, width: number, direction: 'ltr' | 'rtl') {
+  await resizeAndSettle(page, { width, height: 700 });
+  await page.goto(`${fixtureRoute('page-header')}&segmented-overflow=1&direction=${direction}`);
+  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(page.locator('#overflow-days')).toBeVisible();
+}
+
+const OVERFLOWING = ['overflow-days', 'overflow-nights'] as const;
+
+for (const width of [320, 390]) {
+  for (const direction of ['ltr', 'rtl'] as const) {
+    for (const forcedColors of ['none', 'active'] as const) {
+      const name = `${width}px ${direction}, forced colors ${forcedColors}`;
+
+      test(`an overflowing control fades only where options are hidden, ${name}`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ forcedColors });
+        await openOverflow(page, width, direction);
+        const [startSide, endSide] =
+          direction === 'ltr' ? (['left', 'right'] as const) : (['right', 'left'] as const);
+        for (const id of OVERFLOWING) {
+          const control = page.locator(`#${id}`);
+          for (const [where, start, end] of [
+            ['start', false, true],
+            ['middle', true, true],
+            ['end', true, false],
+          ] as const) {
+            await scrollControl(control, where);
+            await expect
+              .poll(async () => {
+                const state = await scrollState(control);
+                return { start: state.start, end: state.end };
+              })
+              .toStrictEqual({ start, end });
+            expect(await stateOf(control, 'mask')).toContain('linear-gradient');
+            if (start) expect(await edgeDifference(page, control, startSide)).toBeLessThan(16);
+            if (end) expect(await edgeDifference(page, control, endSide)).toBeLessThan(16);
+          }
+        }
+        const fits = await scrollState(page.locator('#overflow-fits'));
+        expect(fits).toMatchObject({ overflows: false, start: false, end: false, mask: 'none' });
+      });
+
+      test(`the chosen and focused options stay clear of the fade, ${name}`, async ({ page }) => {
+        await page.emulateMedia({ forcedColors });
+        await openOverflow(page, width, direction);
+        // On first render, with the page where it was.
+        for (const id of OVERFLOWING) {
+          const control = page.locator(`#${id}`);
+          await expect.poll(() => stateOf(control, 'chosenUnder'), { message: id }).toBe(false);
+          expect(await stateOf(control, 'pageScroll')).toBe(0);
+        }
+        // After the choice changes from outside the control, to the other end.
+        await page
+          .getByRole('button', { name: 'First night' })
+          .evaluate((button) => (button as HTMLButtonElement).click());
+        const nights = page.locator('#overflow-nights');
+        await expect(nights.locator('[data-cinder-selected]')).toHaveText('Monday');
+        await expect.poll(() => stateOf(nights, 'chosenUnder')).toBe(false);
+        expect(await stateOf(nights, 'pageScroll')).toBe(0);
+        // Every option reached from the keyboard, forwards and back.
+        const days = page.locator('#overflow-days');
+        const links = days.getByRole('link');
+        const count = await links.count();
+        await links.first().focus();
+        await page.keyboard.press('Shift+Tab');
+        for (let index = 0; index < count; index += 1) {
+          await page.keyboard.press('Tab');
+          await expect(links.nth(index)).toBeFocused();
+          await expect.poll(() => stateOf(days, 'focusedUnder')).toBe(false);
+        }
+        for (let index = count - 2; index >= 0; index -= 1) {
+          await page.keyboard.press('Shift+Tab');
+          await expect.poll(() => stateOf(days, 'focusedUnder')).toBe(false);
+        }
+        await nights.locator('[data-cinder-selected]').focus();
+        for (let index = 0; index < 7; index += 1) {
+          await page.keyboard.press(direction === 'ltr' ? 'ArrowRight' : 'ArrowLeft');
+          await expect.poll(() => stateOf(nights, 'focusedUnder')).toBe(false);
+          await expect.poll(() => stateOf(nights, 'chosenUnder')).toBe(false);
+        }
+      });
+    }
+  }
+}
+
+// ── COR-3605: the bands' text, dots, pills and radios ───────────────────────
+
+/** A computed colour as sRGB channels and alpha, so two colour spaces compare equal. */
+function channels(locator: Locator, property: 'color' | 'backgroundColor' | 'borderTopColor') {
+  return locator.evaluate((element, name) => {
+    const context = document
+      .createElement('canvas')
+      .getContext('2d', { willReadFrequently: true })!;
+    context.fillStyle = getComputedStyle(element)[name];
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data);
+  }, property);
+}
+
+/** The WCAG contrast of two CSS colours, the first painted over the second. */
+function contrastOver(page: Page, foreground: string, backdrop: string): Promise<number> {
+  return page.evaluate(
+    ([over, under]) => {
+      const context = document.createElement('canvas').getContext('2d', {
+        willReadFrequently: true,
+      })!;
+      const luminance = () => {
+        const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
+        const linear = (channel: number) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+      };
+      context.fillStyle = under!;
+      context.fillRect(0, 0, 1, 1);
+      const behind = luminance();
+      context.fillStyle = over!;
+      context.fillRect(0, 0, 1, 1);
+      const front = luminance();
+      return (Math.max(front, behind) + 0.05) / (Math.min(front, behind) + 0.05);
+    },
+    [foreground, backdrop],
+  );
+}
+
+/** The two ends of the accent band's gradient. */
+function bandStops(header: Locator) {
+  return header.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return ['--_cinder-hero-from', '--_cinder-hero-to'].map((name) => style.getPropertyValue(name));
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`the accent band's eyebrow and description are a translucent white at ${width}px`, async ({
+    page,
+  }) => {
+    await open(page, width);
+    const header = page.getByTestId('segmented-accent').locator('.cinder-page-header');
+    const stops = await bandStops(header);
+    for (const part of ['eyebrow', 'description']) {
+      const text = header.locator(`.cinder-page-header__${part}`);
+      const [red, green, blue, alpha] = await channels(text, 'color');
+      expect({ part, white: Math.min(red!, green!, blue!) }).toStrictEqual({ part, white: 255 });
+      expect(alpha).toBeLessThan(255);
+      expect(alpha).toBeGreaterThan(0.77 * 255);
+      const color = await text.evaluate((element) => getComputedStyle(element).color);
+      for (const stop of stops) {
+        expect(await contrastOver(page, color, stop)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+      }
+    }
+  });
+
+  for (const direction of ['ltr', 'rtl'] as const) {
+    test(`no dot is drawn in a control of the actions row, ${width}px ${direction}`, async ({
+      page,
+    }) => {
+      await open(page, width);
+      await page.evaluate((value) => {
+        document.documentElement.dir = value;
+      }, direction);
+      for (const tone of TONES) {
+        const header = page.getByTestId(`segmented-${tone}`).locator('.cinder-page-header');
+        await header.scrollIntoViewIfNeeded();
+        const controls = header.locator('.cinder-page-header__hero-actions > *');
+        const shoot = async (target: Locator) => {
+          await target.scrollIntoViewIfNeeded();
+          const png = await target.screenshot();
+          return png.toString('base64');
+        };
+        const withDots: string[] = [];
+        for (const control of await controls.all()) withDots.push(await shoot(control));
+        const band = header.locator('.cinder-page-header__hero');
+        const whole = await shoot(band);
+        const hidden = await page.addStyleTag({
+          content: '.cinder-page-header__pattern { visibility: hidden !important; }',
+        });
+        const found = await controls.all();
+        for (const [index, control] of found.entries()) {
+          expect(await shoot(control), `${tone} control ${index}`).toBe(withDots[index]!);
+        }
+        // Dots elsewhere on the band stay: with the pattern hidden, the band as a whole changes.
+        expect(await shoot(band)).not.toBe(whole);
+        await hidden.evaluate((node) => (node as Element).remove());
+      }
+    });
+  }
+}
+
+for (const tone of TONES) {
+  test(`no pill on the ${tone} hero has a drop shadow`, async ({ page }) => {
+    await open(page, 1280);
+    const hero = page.getByTestId(`segmented-${tone}`);
+    // Read inside each band, because a dark band is a theme of its own with its own shadow.
+    const smallShadow = (within: Locator) =>
+      within.locator('.cinder-page-header__hero').evaluate((element) => {
+        const probe = element.appendChild(document.createElement('span'));
+        probe.style.boxShadow = 'var(--cinder-shadow-sm)';
+        const value = getComputedStyle(probe).boxShadow;
+        probe.remove();
+        return value;
+      });
+    const small = await smallShadow(hero);
+    expect(small).not.toBe('none');
+    for (const control of ['days', 'radio', 'pressed', 'detached']) {
+      const pill = hero.locator(`#segmented-${tone}-${control}`).locator(CHOSEN);
+      const { shadow } = await paint(pill);
+      expect(shadow, control).not.toContain(small);
+    }
+    // The tint band keeps the control it had.
+    const tint = await paint(page.locator('#segmented-tint-detached').locator(CHOSEN));
+    expect(tint.shadow).toContain(await smallShadow(page.getByTestId('segmented-tint')));
+    // Asked for more contrast, the pill still has its 1px inset edge.
+    await page.emulateMedia({ contrast: 'more' });
+    const detached = hero.locator(`#segmented-${tone}-detached`).locator(CHOSEN);
+    await expect(detached).toHaveCSS('box-shadow', /0px 0px 0px 1px inset/u);
+  });
+
+  test(`a radio on the ${tone} hero is translucent when empty and reads at 3:1`, async ({
+    page,
+  }) => {
+    await open(page, 320);
+    const hero = page.getByTestId(`segmented-${tone}`).locator('.cinder-page-header');
+    const stacked = page.locator(`#segmented-${tone}-radio`);
+    await stack(stacked);
+    const backdrops =
+      tone === 'accent'
+        ? await bandStops(hero)
+        : [
+            await hero.evaluate((element) =>
+              getComputedStyle(element).getPropertyValue('--_cinder-hero-night'),
+            ),
+          ];
+    for (const radios of [stacked, page.getByTestId(`segmented-${tone}`)]) {
+      const empty = radios.locator('.cinder-radio:not(:checked, [data-cinder-checked])').last();
+      const chosen = radios.locator('.cinder-radio:is(:checked, [data-cinder-checked])').last();
+      const [, , , alpha] = await channels(empty, 'backgroundColor');
+      expect(alpha).toBeLessThan(255);
+      const read = (locator: Locator, property: 'backgroundColor' | 'borderTopColor') =>
+        locator.evaluate((element, name) => getComputedStyle(element)[name], property);
+      const dot = await chosen.evaluate(
+        (element) => getComputedStyle(element.nextElementSibling!).backgroundColor,
+      );
+      const edge = await read(empty, 'borderTopColor');
+      const fill = await read(chosen, 'backgroundColor');
+      for (const backdrop of backdrops) {
+        expect(await contrastOver(page, edge, backdrop)).toBeGreaterThanOrEqual(3);
+        expect(await contrastOver(page, fill, backdrop)).toBeGreaterThanOrEqual(3);
+      }
+      expect(await contrastOver(page, dot, fill)).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
+test('a radio off the dark bands and in forced colors is drawn as before', async ({ page }) => {
+  await open(page, 1280);
+  const radio = page.locator('#segmented-tint-kind-wine');
+  const [, , , alpha] = await channels(radio, 'backgroundColor');
+  expect(alpha).toBe(255);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const band = page.locator('#segmented-accent-kind-wine');
+  expect(await channels(band, 'backgroundColor')).toStrictEqual(
+    await channels(radio, 'backgroundColor'),
+  );
+  expect(await channels(band, 'borderTopColor')).toStrictEqual(
+    await channels(radio, 'borderTopColor'),
+  );
+});
+
+// ── COR-3624: a disabled option in forced colors ────────────────────────────
+
+test('every disabled label on a hero is GrayText in forced colors', async ({ page }) => {
+  await open(page, 1280);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const gray = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'GrayText';
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  });
+  const disabled = page.locator(`${OPTION}:is(:disabled, [aria-disabled='true'])`);
+  expect(await disabled.count()).toBeGreaterThan(8);
+  for (const option of await disabled.all()) await expect(option).toHaveCSS('color', gray);
+});
+
+test('narrowing a wide control brings the chosen option into view', async ({ page }) => {
+  await openOverflow(page, 1280, 'ltr');
+  await resizeAndSettle(page, { width: 390, height: 700 });
+  const nights = page.locator('#overflow-nights');
+  await expect.poll(() => stateOf(nights, 'overflows')).toBe(true);
+  await expect.poll(() => stateOf(nights, 'chosenUnder')).toBe(false);
+});
