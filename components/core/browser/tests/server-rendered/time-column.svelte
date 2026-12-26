@@ -52,7 +52,7 @@
 
       <div data-testid="nested-{width}">
         <GroupedList aria-label="Outer {width}" timeColumn="widest">
-          <GroupedListItem timeWindow="10:30 pm–12:30 am">
+          <GroupedListItem timeWindow="10 pm–1 am">
             {#snippet title()}Outer{/snippet}
             {#snippet subtitle()}
               <GroupedList aria-label="Inner {width}">

@@ -41,7 +41,9 @@ for (const [size] of SIZES) {
 
     const failures = await page.evaluate(
       ({ widths, plain }) => {
-        const boxes = [...document.querySelectorAll<HTMLElement>('.sweep:not([data-testid="skeleton"])')];
+        const boxes = [
+          ...document.querySelectorAll<HTMLElement>('.sweep:not([data-testid^="skeleton"])'),
+        ];
         const found = new Map<string, string[]>();
         for (const width of widths) {
           for (const box of boxes) box.style.inlineSize = `${width}px`;
@@ -70,7 +72,8 @@ for (const [size] of SIZES) {
               [...lead.querySelectorAll('*')].some((element) => {
                 const rect = element.getBoundingClientRect();
                 return (
-                  rect.width > 0 && (rect.left < column.left - 0.5 || rect.right > column.right + 0.5)
+                  rect.width > 0 &&
+                  (rect.left < column.left - 0.5 || rect.right > column.right + 0.5)
                 );
               })
             )
@@ -124,8 +127,14 @@ for (const [size] of SIZES) {
         const name = box.querySelector('.cinder-grouped-list-item__title')!.getBoundingClientRect();
         return name.top >= lead.bottom - 1;
       };
-      return widths.filter(
-        (width) => stacked('skeleton', width) !== stacked('none none long', width),
+      return [
+        ['skeleton', 'none none long'],
+        ['skeleton-leading', 'glyph none long'],
+        ['skeleton-action', 'none action long'],
+      ].flatMap(([skeleton, list]) =>
+        widths
+          .filter((width) => stacked(skeleton!, width) !== stacked(list!, width))
+          .map((width) => `${skeleton} at ${width}px`),
       );
     }, WIDTHS);
 
@@ -143,4 +152,17 @@ test('a stacked one-line row keeps its name directly under its window', async ({
   const window_ = await row.locator('.cinder-grouped-list-item__lead-window').boundingBox();
   const name = await row.locator('.cinder-grouped-list-item__title').boundingBox();
   expect(name!.y - (window_!.y + window_!.height)).toBeLessThan(4);
+});
+
+test('a list with a button keeps two columns where its name has the room', async ({ page }) => {
+  await resizeAndSettle(page, { width: 900, height: 900 });
+  await openServerRenderedPage(page, rendered.get('plain')!, {
+    path: '/server-rendered/time-column-sweep-plain',
+  });
+
+  const box = page.getByTestId('none action short');
+  await box.evaluate((element) => (element.style.inlineSize = '328px'));
+  const lead = await box.locator('.cinder-grouped-list-item__lead').boundingBox();
+  const name = await box.locator('.cinder-grouped-list-item__title').boundingBox();
+  expect(name!.x).toBeGreaterThanOrEqual(lead!.x + lead!.width - 0.5);
 });

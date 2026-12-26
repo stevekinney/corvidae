@@ -1328,11 +1328,9 @@
     }
   }
 
-  /* A leading slot or a button beside the name takes a column of its own, so a list with either
-     stacks sooner. */
-  @container cinder-grouped-list-item (width < 22rem) {
+  /* A button beside the name takes room of its own, so a list with one stacks a little sooner. */
+  @container cinder-grouped-list-item (width < 19rem) {
     .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
-        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading,
         > .cinder-grouped-list-item > * > .cinder-grouped-list-item__action
       )
       > .cinder-grouped-list-item.cinder-grouped-list-item--timed
@@ -1346,7 +1344,6 @@
     }
 
     .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
-        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading,
         > .cinder-grouped-list-item > * > .cinder-grouped-list-item__action
       )
       > .cinder-grouped-list-item.cinder-grouped-list-item--timed:has(
@@ -1358,37 +1355,6 @@
     }
 
     .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
-        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading,
-        > .cinder-grouped-list-item > * > .cinder-grouped-list-item__action
-      )
-      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      > .cinder-grouped-list-item__leading {
-      grid-row: 1 / 3;
-    }
-
-    /* A leading picture gives up some width before a word of the name breaks. */
-    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
-        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading,
-        > .cinder-grouped-list-item > * > .cinder-grouped-list-item__action
-      )
-      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      > .cinder-grouped-list-item__leading[data-cinder-leading='media'] {
-      min-inline-size: min(3.5rem, 20cqi);
-    }
-
-    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
-        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading,
-        > .cinder-grouped-list-item > * > .cinder-grouped-list-item__action
-      )
-      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
-      > .cinder-grouped-list-item__leading[data-cinder-leading='media']
-      > :where(img, picture, svg) {
-      inline-size: min(3.5rem, 20cqi);
-      block-size: min(3.5rem, 20cqi);
-    }
-
-    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
-        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading,
         > .cinder-grouped-list-item > * > .cinder-grouped-list-item__action
       )
       > .cinder-grouped-list-item--timed
@@ -1400,7 +1366,6 @@
     }
 
     .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
-        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading,
         > .cinder-grouped-list-item > * > .cinder-grouped-list-item__action
       )
       > .cinder-grouped-list-item--timed
@@ -1412,8 +1377,91 @@
     }
 
     .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
-        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading,
         > .cinder-grouped-list-item > * > .cinder-grouped-list-item__action
+      )
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed[data-cinder-suggested]
+      > .cinder-grouped-list-item__lead {
+      padding-block-start: var(--cinder-space-2-5);
+    }
+  }
+
+  /* A leading slot takes a column of its own, so a list with one stacks sooner still. */
+  @container cinder-grouped-list-item (width < 22rem) {
+    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
+        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading
+      )
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__lead {
+      grid-area: 1 / 2 / 2 / -1;
+      align-items: flex-start;
+      padding-block-end: 0;
+      padding-inline-end: var(--cinder-space-2);
+      border-block-end-width: 0;
+      text-align: start;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
+        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading
+      )
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed:has(
+        > .cinder-grouped-list-item__lead
+      )
+      > .cinder-grouped-list-item__content {
+      grid-area: 2 / 2 / 3 / -1;
+      padding-block-start: var(--cinder-space-0-5);
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
+        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading
+      )
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__leading {
+      grid-row: 1 / 3;
+    }
+
+    /* A leading picture gives up some width before a word of the name breaks. */
+    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
+        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading
+      )
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__leading[data-cinder-leading='media'] {
+      min-inline-size: min(3.5rem, 20cqi);
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
+        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading
+      )
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__leading[data-cinder-leading='media']
+      > :where(img, picture, svg) {
+      inline-size: min(3.5rem, 20cqi);
+      block-size: min(3.5rem, 20cqi);
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
+        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading
+      )
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__lead
+      .cinder-grouped-list-item__lead-window-part {
+      /* A half moves down whole, and breaks at a space only where no line holds it. */
+      display: inline-block;
+      white-space: normal;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
+        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading
+      )
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__text
+      > .cinder-grouped-list-item__suggested {
+      margin-block-start: 0;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']:has(
+        > .cinder-grouped-list-item > .cinder-grouped-list-item__leading
       )
       > .cinder-grouped-list-item.cinder-grouped-list-item--timed[data-cinder-suggested]
       > .cinder-grouped-list-item__lead {
@@ -1433,8 +1481,9 @@
     );
   }
 
-  /* A placeholder stacks where a row does: 17rem of list is 16rem inside the row's start
-     padding, which is what its queries measure. */
+  /* A placeholder stacks where a row does. Its queries measure inside the row's start padding, so
+     each width is 1rem under the list's. It draws no leading slot or button, so it is told which of
+     the two its rows will have. */
   @container cinder-grouped-list-item (width < 16rem) {
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content:has(
@@ -1454,6 +1503,56 @@
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content:has(
         > .cinder-grouped-list-item__lead[data-cinder-time-column='widest']
+      )
+      > .cinder-grouped-list-item__heading {
+      grid-row: 2;
+    }
+  }
+
+  @container cinder-grouped-list-item (width < 18rem) {
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(
+        > .cinder-grouped-list-item__lead[data-cinder-time-column='widest'][data-cinder-beside]
+      ) {
+      grid-auto-flow: row;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__lead[data-cinder-time-column='widest'][data-cinder-beside] {
+      grid-row: 1;
+      align-items: flex-start;
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(
+        > .cinder-grouped-list-item__lead[data-cinder-time-column='widest'][data-cinder-beside]
+      )
+      > .cinder-grouped-list-item__heading {
+      grid-row: 2;
+    }
+  }
+
+  @container cinder-grouped-list-item (width < 21rem) {
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(
+        > .cinder-grouped-list-item__lead[data-cinder-time-column='widest'][data-cinder-beside='leading']
+      ) {
+      grid-auto-flow: row;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__lead[data-cinder-time-column='widest'][data-cinder-beside='leading'] {
+      grid-row: 1;
+      align-items: flex-start;
+    }
+
+    .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(
+        > .cinder-grouped-list-item__lead[data-cinder-time-column='widest'][data-cinder-beside='leading']
       )
       > .cinder-grouped-list-item__heading {
       grid-row: 2;

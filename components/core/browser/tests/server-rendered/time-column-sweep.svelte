@@ -45,14 +45,14 @@
         : undefined}
     >
       <GroupedListItem
-        href={item.trailing === 'link' ? '#row' : undefined}
-        leading={item.leading === 'none' ? undefined : item.leading === 'glyph' ? glyph : image}
-        leadingKind={item.leading === 'image' ? 'media' : 'icon'}
+        {...item.trailing === 'link' ? { href: '#row' } : {}}
+        {...item.leading === 'glyph' ? { leading: glyph } : {}}
+        {...item.leading === 'image' ? { leading: image, leadingKind: 'media' as const } : {}}
         timeWindow={item.window === 'long' ? '10:30 pm–12:30 am' : '3–6 pm'}
-        timeCaption={item.window === 'long' ? 'starts in 4 h 45 min' : undefined}
+        {...item.window === 'long' ? { timeCaption: 'starts in 4 h 45 min' } : {}}
         staleAge="11 wk"
-        photo={item.trailing.startsWith('photo') ? square : undefined}
-        action={item.trailing.endsWith('action') ? save : undefined}
+        {...item.trailing.startsWith('photo') ? { photo: square } : {}}
+        {...item.trailing.endsWith('action') ? { action: save } : {}}
       >
         {#snippet title()}Fern and Fig Neighborhood Kitchen{/snippet}
         {#snippet subtitle()}Cans and a pairing all night long{/snippet}
@@ -72,4 +72,11 @@
       {#snippet title()}Larimer Lantern{/snippet}
     </GroupedListItem>
   </GroupedList>
+</div>
+
+<div class="sweep" data-testid="skeleton-leading">
+  <Skeleton variant="grouped" timed timeColumn="widest" leading rows={1} />
+</div>
+<div class="sweep" data-testid="skeleton-action">
+  <Skeleton variant="grouped" timed timeColumn="widest" action rows={1} />
 </div>
