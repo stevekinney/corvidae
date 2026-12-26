@@ -405,9 +405,7 @@ test.describe('the sample world', () => {
         await expect(main.getByRole('heading', { level: 1, name: 'Health' })).toBeVisible();
         await expect(main.getByRole('heading', { level: 2, name: 'Workflow runs' })).toBeVisible();
         if (width === 375) {
-          await expect(main.getByRole('combobox', { name: 'Section' })).toHaveText(
-            /Section:\s*Runs/,
-          );
+          await expect(main.getByRole('combobox', { name: 'Section' })).toHaveText(/^\s*Runs\s*$/);
         } else {
           await expectTabOpen(main, 'Runs', 'Section');
         }
