@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
-import { NON_TEXT, type OklchColor } from '@lostgradient/tokens/runtime/contrast';
+import { NON_TEXT } from '@lostgradient/tokens/runtime/contrast';
 import {
   borderContrast,
   borderControl,
@@ -411,19 +411,12 @@ describe('Filled edge contrast (WCAG 1.4.11)', () => {
     }
   });
 
-  test("the contrast tier clears 3:1 against the comfortable density's deeper light inset fill", () => {
-    // foundation.css: `--cinder-surface-inset: light-dark(oklch(92.5% 0.005 265), ...)`.
-    const comfortableInset: OklchColor = { l: 0.925, c: 0.005, h: 265 };
-    expect(translucentContrastOn(borderContrast.light, comfortableInset)).toBeGreaterThanOrEqual(
-      NON_TEXT,
-    );
+  test('comfortable density fills with the same inset, so the edges above cover it too', () => {
     const foundation = readFileSync(
       new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
       'utf8',
     );
-    expect(foundation).toContain(
-      // The dark arm follows the shipped inset (Loupe audit round four, 2026-12-17: 21% to 19.5%).
-      '--cinder-surface-inset: light-dark(oklch(92.5% 0.005 265), oklch(19.5% 0.026 265));',
-    );
+    // COR-3601 (owner, 2026-12-26): no density redeclares the inset.
+    expect(foundation).not.toContain('--cinder-surface-inset:');
   });
 });
