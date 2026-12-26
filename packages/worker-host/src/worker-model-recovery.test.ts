@@ -532,7 +532,7 @@ describe('AC8', () => {
     expect(machine.state.events).toMatchObject([{ observation: { outcome: 'started' } }]);
   });
 
-  test('a call refused after a second process published its record still leaves none', async () => {
+  test('a call refused after a second process published its record keeps it, and is never sent', async () => {
     const machine = await createEnrolledMachine();
     const written = machine.callFaults.hold('write');
     const call = modelCall(machine);
@@ -543,8 +543,12 @@ describe('AC8', () => {
     written.release();
 
     expect(await first).toMatchObject({ dispatched: false });
-    expect(await recordOf(machine)).toBeUndefined();
+    expect(await recordOf(machine)).toMatchObject({ state: 'sending', published: true });
+    // Authority is back, and a send now could not publish anything but what already went out.
+    call.authority.current = { ok: true };
+    expect(await call.run()).toEqual(ambiguous);
     expect(machine.state.providerCalls).toHaveLength(0);
+    expect(machine.state.events).toHaveLength(1);
   });
 
   test('a sink that throws changes nothing, and a republish is the same event', async () => {

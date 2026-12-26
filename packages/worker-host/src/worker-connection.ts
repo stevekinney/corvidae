@@ -431,13 +431,13 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
   }
 
   /**
-   * Replaces the `sending` record a run wrote, or removes it with `undefined`. A process that
-   * started since may have published it, which changes that one field. Says which it replaced.
+   * Replaces the `sending` record a run wrote. A process that started since may have published it,
+   * which changes that one field. Returns the bytes written only when they are still to publish.
    */
   async function replaceSending(
     sending: NonNullable<Progress['sending']>,
-    next: (published: boolean) => Uint8Array | null,
-  ): Promise<Uint8Array | null | undefined> {
+    next: (published: boolean) => Uint8Array,
+  ): Promise<Uint8Array | undefined> {
     const key = modelCallKey(sending.record.operationId);
     const unpublished = next(false);
     if (await write(key, sending.bytes, unpublished)) return unpublished;
@@ -573,8 +573,11 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
 
   /** Removes the record of a call that was not sent. One that stays reads as ambiguous. */
   async function forget(progress: Progress): Promise<void> {
+    // A record another process has published stays: a later call under its `eventId` could not
+    // publish what it did.
+    const { record, bytes } = progress.sending!;
     try {
-      await replaceSending(progress.sending!, () => null);
+      await write(modelCallKey(record.operationId), bytes, null);
     } catch {
       // The next delivery finds `sending` and calls nothing.
     }
