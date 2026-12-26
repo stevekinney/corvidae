@@ -415,8 +415,9 @@
   .cinder-page-header__actions-note {
     grid-column: 2 / -1;
     grid-row: 2;
-    /* As wide as the actions above it, whatever its own length. */
-    inline-size: 0;
+    /* As wide as the column of actions above it, whatever its own length. It asks that column only
+       for its longest word, so a word is never broken to fit (COR-3636). */
+    inline-size: min-content;
     min-inline-size: 100%;
     margin: 0;
     color: var(--cinder-text-muted);
@@ -425,10 +426,37 @@
     text-align: end;
   }
 
+  /* Under an icon button the column would be a few letters wide, so the actions beside the title
+     keep a floor the caption can be read in (the create "+" when it is the only action). Their
+     buttons stay at the inline end (COR-3636). */
+  @container cinder-page-header (width > 40rem) {
+    .cinder-page-header__row:has(> .cinder-page-header__actions-note)
+      > .cinder-page-header__actions:not(.cinder-page-header__create-slot),
+    .cinder-page-header__row:has(> .cinder-page-header__actions-note):not(
+        :has(> .cinder-page-header__actions:not(.cinder-page-header__create-slot))
+      )
+      > .cinder-page-header__create-slot {
+      min-inline-size: var(--cinder-space-24);
+      justify-content: flex-end;
+    }
+
+    /* The "+" keeps the gap it has without a note, so the other actions keep their edge. */
+    .cinder-page-header__row:has(> .cinder-page-header__actions-note)
+      > .cinder-page-header__actions
+      + .cinder-page-header__create-slot {
+      margin-inline-start: calc(var(--cinder-space-2) - var(--cinder-space-3));
+    }
+  }
+
   /* Below 640px of header width the title takes the row, and the actions and their caption start
      the lines under it. */
   @container cinder-page-header (max-width: 40rem) {
-    .cinder-page-header__row:has(> .cinder-page-header__actions-note) {
+    /* The second selector outranks the wide three-column rule, whose empty third column kept a gap
+       that inset the create "+" (COR-3636). */
+    .cinder-page-header__row:has(> .cinder-page-header__actions-note),
+    .cinder-page-header__row:has(> .cinder-page-header__actions-note):has(
+        > .cinder-page-header__actions:not(.cinder-page-header__create-slot)
+      ):has(> .cinder-page-header__create-slot) {
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
@@ -668,16 +696,27 @@
   /* The decorative layer: dots that fade in from the inline end, and an optional large glyph. It
      is hidden from assistive technology in the markup, and not drawn at all when the person asks
      for more contrast or forces colours. */
+  /* The wrapper draws no box, so the dots can answer to the actions row, which is outside it. */
   .cinder-page-header__decor {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
+    display: contents;
+  }
+
+  /* COR-3605: the dots end above the actions row, so none is drawn behind a control. Where anchor
+     positioning is not supported the declaration is dropped and the dots cover the band. */
+  .cinder-page-header[data-cinder-variant='hero'] .cinder-page-header__hero-actions {
+    anchor-name: --_cinder-hero-actions;
   }
 
   .cinder-page-header__pattern {
     position: absolute;
     inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    /* The extra space clears the ring room a segmented control draws past the row. With no actions
+       the two cancel. */
+    inset-block-end: calc(
+      anchor(--_cinder-hero-actions top, calc(-1 * var(--cinder-space-2))) + var(--cinder-space-2)
+    );
     background-image: radial-gradient(currentColor 1px, transparent 1.5px);
     background-size: var(--cinder-space-4) var(--cinder-space-4);
     opacity: 0.16;
@@ -694,6 +733,8 @@
 
   .cinder-page-header__art {
     position: absolute;
+    z-index: -1;
+    pointer-events: none;
     inset-block-end: calc(-1 * var(--cinder-space-6));
     inline-size: min(40cqi, 14rem);
     block-size: min(40cqi, 14rem);
@@ -764,6 +805,14 @@
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
+  }
+
+  /* COR-3605: the muted gray read as drab on the accent band. A translucent white, above the 77% of
+     a disabled label so that one never outshines the description. */
+  .cinder-page-header[data-cinder-tone='accent']
+    :is(.cinder-page-header__eyebrow, .cinder-page-header__description) {
+    /* cinder-allow-raw-color: structural-pattern — translucent white text, 4.5:1 on the band */
+    color: oklch(100% 0 0 / 0.86);
   }
 
   /* A display title sized by the band's width, at weight 760; `titleSoft` beside it is 380. */
@@ -1048,6 +1097,8 @@
       /* cinder-allow-raw-color: structural-pattern — the white pill of the chosen option */
       --_cinder-segmented-control-pill: oklch(100% 0 0);
       --_cinder-segmented-control-pill-label: var(--_cinder-hero-on-white);
+      /* No pill drops a shadow on the band: the attached chosen one never did (COR-3605). */
+      --_cinder-segmented-control-pill-shadow: 0 0 0 0 transparent;
       /* A white ring alone merges into the white pill, so focus adds an indigo ring inside it. */
       --_cinder-segmented-control-pill-focus-inset: inset 0 0 0 var(--cinder-ring-width)
         var(--_cinder-hero-on-white);
@@ -1066,6 +1117,24 @@
       /* cinder-allow-raw-color: structural-pattern — the chosen option's pill, dimmed */
       --_cinder-segmented-control-disabled-pill: oklch(100% 0 0 / 0.7);
       --_cinder-segmented-control-disabled-pill-label: var(--_cinder-hero-on-white);
+    }
+
+    /* The radios of a RadioGroup and of a stacked segmented control: a translucent empty one and a
+       white chosen one with the indigo dot, each 3:1 on either band (COR-3605). */
+    :is(
+        .cinder-page-header[data-cinder-tone='accent'],
+        .cinder-page-header[data-cinder-tone='night']
+      )
+      .cinder-page-header__hero {
+      /* cinder-allow-raw-color: structural-pattern — the empty radio's translucent fill */
+      --_cinder-radio-fill: oklch(100% 0 0 / 0.12);
+      /* cinder-allow-raw-color: structural-pattern — the empty radio's edge */
+      --_cinder-radio-border: oklch(100% 0 0 / 0.7);
+      /* cinder-allow-raw-color: structural-pattern — the edge under the pointer */
+      --_cinder-radio-border-hover: oklch(100% 0 0);
+      /* cinder-allow-raw-color: structural-pattern — the chosen radio's white fill */
+      --_cinder-radio-checked-fill: oklch(100% 0 0);
+      --_cinder-radio-dot: var(--_cinder-hero-on-white);
     }
 
     /* A press has to show over hover and without it, and neither band can borrow the other's

@@ -616,8 +616,9 @@ export const RUN_DETAIL_COPY = {
       openStep: (at: number): string => `Open step ${String(at)}`,
       errorDetails: 'Error details',
       copyErrorDetails: 'Copy error details',
-      /** The Tries row of the explanation when the history says how long the tries took (row 55b). */
-      triesIn: (tries: string, took: string): string => `${tries}, ${took} in all`,
+      /** The Tries row of the explanation when the history says how long the tries took (row 55b):
+       * "11 in 15m 30s" (owner, 2026-12-26). */
+      triesIn: (tries: string, took: string): string => `${tries} in ${took}`,
     },
     /** The Version row: which version the run ran, and where it stands against the current one. */
     versionCurrent: 'Current version',

@@ -41,6 +41,7 @@ describe('PayloadInspector', () => {
 
       expect(payloadInspectorSchema.properties).toHaveProperty('value');
       expect(payloadInspectorSchema.metadata?.unsupportedProps?.map((prop) => prop.name)).toEqual([
+        'empty',
         'formatValue',
         'linkFor',
         'onRetry',
