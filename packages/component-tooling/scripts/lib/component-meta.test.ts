@@ -160,9 +160,18 @@ describe('authored component metadata', () => {
       { ...valid, a11y: { keyboard: [{ keys: 'Enter' }] } },
       { ...valid, compound: { parts: [] } },
       { ...valid, unexpected: true },
+      { ...valid, unhydratedExemptions: [] },
+      { ...valid, unhydratedExemptions: [{ rule: 'content-in-html' }] },
+      { ...valid, unhydratedExemptions: [{ rule: 'content-in-html', reason: '' }] },
+      { ...valid, unhydratedExemptions: [{ rule: 'no-such-rule', reason: 'Never.' }] },
     ]) {
       const result = parseComponentMeta(invalid, 'fixture', 'fixture.meta.json');
       expect(result.ok).toBe(false);
     }
+    const exempted = {
+      ...valid,
+      unhydratedExemptions: [{ rule: 'content-in-html', reason: 'Closed content is not drawn.' }],
+    };
+    expect(parseComponentMeta(exempted, 'fixture', 'fixture.meta.json').ok).toBe(true);
   });
 });
