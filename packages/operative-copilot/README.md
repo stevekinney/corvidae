@@ -32,16 +32,29 @@ const discovery = await binding.listModels();
 
 ## Versions and dates
 
-Checked against `@microsoft/copilot-sdk` 2.0.16, runtime 1.0.129, on 2026-12-26. `bun run live-check <path to the installed SDK>` repeats the check on a disposable machine with no account.
+Checked against `@microsoft/copilot-sdk` 2.0.16, runtime 1.0.129, on 2026-12-26. A new SDK or runtime version needs the check run again before these results apply to it. `bun run live-check <path to the installed SDK>` repeats it on a disposable machine with no account.
 
-### What the check showed, and what it did not
+### What was checked
 
-Every case used invalid tokens, so no case authenticated, and `getAuthStatus` and `listModels` answered identically in all of them: not authenticated, with no `authType` and no login. The one difference observed was a file the runtime writes when it tries a token, `home/.cache/copilot/copilot-user-cache.json`:
+The question was whether the runtime, told `useLoggedInUser: false`, leaves alone a GitHub token it was not handed. The check started the real runtime with made-up, invalid tokens and compared two signals: whether the runtime wrote `home/.cache/copilot/copilot-user-cache.json`, and which network hosts it connected to, traced with `strace -f -e trace=connect,sendto,sendmsg,sendmmsg,recvfrom,recvmsg`, one case per run, three runs each.
 
-- Written when a client token was passed, and when a token was planted in the child's environment with `useLoggedInUser: true` (the control).
-- Not written when nothing was planted, when a token was planted in the parent process, or planted in the child's environment with `useLoggedInUser: false`, or with `useLoggedInUser: true` and nothing planted.
+| Case | `useLoggedInUser` | Cache file | Connections per run to `api.github.com:443` |
+| --- | --- | --- | --- |
+| Nothing planted | `false` | absent | 0 |
+| Token planted in the parent process | `false` | absent | 0 |
+| Token planted in the child's environment | `false` | absent | 0 |
+| Token planted in the child, as the control | `true` | written | 8 |
+| Nothing planted | `true` | absent | 0 |
+| Client token | `false` | written | 4 |
+| Client token, and one planted in the child | `false` | written | 4 |
 
-So the runtime did not try the planted token when told not to. That rests on this side effect alone, not on anything the SDK reports. Which of the two tokens was tried when both were present could not be determined. The check recorded no `authType` for a client token, so the runner requires an authenticated status, the host's login, and a source that is neither `user` nor `gh-cli`. It does not pin the source further, and relies on the replaced environment and the login match.
+No other host was connected to. Both signals say the runtime used the planted token when allowed to and not when told not to.
+
+### What it cannot show
+
+Nothing was tested with a real account. No case authenticated, and `getAuthStatus` and `listModels` answered identically in all of them: not authenticated, with no `authType` and no login. The cache file is empty of anything naming a token, and the trace shows connections, not what was sent over them, so which token was tried when two were present is not known.
+
+The check found no `authType` for a client token, so the runner uses a fallback rule: the status must be authenticated, the login must be the host's, and the source must be neither `user` nor `gh-cli`. It does not pin the source further, and relies on the replaced environment and the login match.
 
 ## Supported deployments
 
