@@ -110,6 +110,26 @@ test('in a 320px viewport the switch and Copy stay on the title’s row, Copy ne
   expect(padding.paddingInlineEnd).toBe(padding.paddingBlockStart);
 });
 
+test('in a 320px viewport a long unbroken name stays clear of the switch', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 800 });
+  await page.goto(`${fixtureRoute('payload-inspector')}&envelope=1`, { waitUntil: 'load' });
+  const card = page.locator('[data-testid="payload-envelope"]');
+  await card.waitFor({ state: 'visible' });
+  const read = await card.evaluate((element) => {
+    const label = element.querySelector('.cinder-payload-inspector__label')!;
+    label.textContent = 'Output release_summary_for_customers';
+    const words = document.createRange();
+    words.selectNodeContents(label);
+    return {
+      wordsRight: words.getBoundingClientRect().right,
+      actionsLeft: element
+        .querySelector('.cinder-payload-inspector__header-actions')!
+        .getBoundingClientRect().left,
+    };
+  });
+  expect(read.wordsRight).toBeLessThanOrEqual(read.actionsLeft);
+});
+
 test('the count wraps below the label inside a 100px card', async ({ page }) => {
   await page.goto(`${fixtureRoute('payload-inspector')}&envelope=1`, {
     waitUntil: 'load',

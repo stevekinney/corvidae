@@ -74,6 +74,9 @@
   }
 
   .cinder-payload-inspector__label {
+    /* A long unbroken name breaks inside the title instead of running under the switch. */
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
