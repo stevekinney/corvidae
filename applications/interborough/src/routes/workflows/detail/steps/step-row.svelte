@@ -89,6 +89,19 @@
   );
 </script>
 
+{#snippet track()}
+  {#if endingUnrecorded}
+    <span class="ib-step-row__none">{RUN_STEPS_COPY.endingUnrecorded}</span>
+  {:else}
+    <StepTrack
+      marks={bar === undefined ? [] : [{ bar, status: entry.status }]}
+      label={barLabel}
+      duration={length === undefined ? '' : formatDuration(length)}
+    />
+  {/if}
+{/snippet}
+
+<!-- A try under a heading has no second line: the heading's bar shows when it ran. -->
 <SelectableRow
   selected={row.selected}
   selectedState="current"
@@ -96,6 +109,7 @@
   density="condensed"
   clampDescription={false}
   opensDetail
+  {...grouped === undefined ? { description: track } : {}}
   onclick={row.open}
   data-step-row={entry.step}
 >
@@ -129,19 +143,6 @@
         </span>
       {/if}
     </span>
-  {/snippet}
-  {#snippet description()}
-    {#if grouped !== undefined}
-      <!-- The heading's bar shows when it ran. -->
-    {:else if endingUnrecorded}
-      <span class="ib-step-row__none">{RUN_STEPS_COPY.endingUnrecorded}</span>
-    {:else}
-      <StepTrack
-        marks={bar === undefined ? [] : [{ bar, status: entry.status }]}
-        label={barLabel}
-        duration={length === undefined ? '' : formatDuration(length)}
-      />
-    {/if}
   {/snippet}
 </SelectableRow>
 {#if pauseWords !== undefined}

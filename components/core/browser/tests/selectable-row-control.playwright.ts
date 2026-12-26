@@ -112,3 +112,27 @@ test('a row that opens its item ends in an arrow only while the list and the ite
   await expect(button).toBeVisible();
   await expect(arrow).toBeHidden();
 });
+
+test('a one-line row keeps its leading mark level with its title at touch height', async ({
+  page,
+}) => {
+  await page.goto(`${route('selectable-row')}&oneLine=1`, { waitUntil: 'load' });
+  const row = page.getByRole('button', { name: /Nightly backup/ });
+  await expect(row).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--cinder-list-row-min-height', '44px');
+  });
+  const [height, mark, title] = await row.evaluate((element) => {
+    const middle = (selector: string) => {
+      const { top, bottom } = element.querySelector(selector)!.getBoundingClientRect();
+      return (top + bottom) / 2;
+    };
+    return [
+      element.getBoundingClientRect().height,
+      middle('.cinder-selectable-row__leading'),
+      middle('.cinder-selectable-row__title'),
+    ];
+  });
+  expect(height).toBe(44);
+  expect(Math.abs(mark - title)).toBeLessThanOrEqual(1);
+});

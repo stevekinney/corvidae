@@ -422,6 +422,10 @@ describe('TimelineTab', () => {
       expect(heading?.querySelectorAll('.ib-step-row__bar')).toHaveLength(11);
       expect(heading?.querySelector('.ib-step-row__duration')?.textContent).toBe('15m 30s');
       expect(view.queryByText(/before trying again/)).toBeNull();
+      // A line with nothing in it would push a try's words off its dot and arrow.
+      expect(view.container.querySelectorAll('.cinder-selectable-row__description')).toHaveLength(
+        0,
+      );
       // Three rows are no long list, folded or not.
       expect(view.queryByRole('radio', { name: 'Running' })).toBeNull();
 

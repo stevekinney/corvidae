@@ -183,8 +183,9 @@
     color: var(--cinder-text-muted);
   }
 
+  /* The button takes its line's height, which makes it tall enough to press. */
   .ib-step-tries__more {
-    margin-block-start: var(--cinder-space-1);
+    line-height: var(--cinder-space-6);
   }
 
   /* The open try has the whole reason. */
