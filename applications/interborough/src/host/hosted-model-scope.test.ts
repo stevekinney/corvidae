@@ -7,7 +7,7 @@ import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
 import { filesUnder } from './files-under.test-support.ts';
@@ -25,6 +25,7 @@ import {
   signingKey,
   startHostedHost,
 } from './hosted-access.test-support.ts';
+import { workspacePlugins } from './plugins.ts';
 
 const hosts: Host[] = [];
 const servers: Array<{ stop(force?: boolean): unknown }> = [];
@@ -232,29 +233,29 @@ describe('a hosted host on a local-disk home', () => {
 describe('a hosted host given another workspace’s directory', () => {
   test('does not start and serves nothing', async () => {
     const { home } = await fixtureHome();
-    const free = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
-    const port = free.port!;
-    await free.stop(true);
+    const actors = await actorsFile();
+    // Every listener the host opens is one of these.
+    const listen = spyOn(Bun, 'serve');
+    try {
+      const rejection = await rejectionOf(
+        startHost({
+          environment: { INTERBOROUGH_HOME: home, ...hostedVariables(actors) },
+          port: 0,
+          plugins: [],
+          workspaceAuthentication: hostedAuthentication(
+            'another-workspace',
+            hostedMembers('another-workspace'),
+          ),
+        }),
+      );
 
-    const rejection = await rejectionOf(
-      startHost({
-        environment: {
-          INTERBOROUGH_HOME: home,
-          ...hostedVariables(await actorsFile()),
-        },
-        port,
-        plugins: [],
-        workspaceAuthentication: hostedAuthentication(
-          'another-workspace',
-          hostedMembers('another-workspace'),
-        ),
-      }),
-    );
-
-    expect(rejection).toMatchObject({
-      message: 'Workspace authentication requires credentials and this workspace directory.',
-    });
-    await rejectionOf(fetch(`http://127.0.0.1:${port}/`));
+      expect(rejection).toMatchObject({
+        message: 'Workspace authentication requires credentials and this workspace directory.',
+      });
+      expect(listen).not.toHaveBeenCalled();
+    } finally {
+      listen.mockRestore();
+    }
   });
 });
 
@@ -262,7 +263,7 @@ describe('one person in two hosted workspaces', () => {
   /** A hosted workspace with a shared provider key, and its member's connection operations. */
   async function workspace() {
     // The built-in plugins, which hold the providers a key can be saved for.
-    const hosted = await startHostedHost({ plugins: undefined });
+    const hosted = await startHostedHost({ plugins: workspacePlugins() });
     const send = async (actor: 'member' | 'administrator', path: string, init: RequestInit) => {
       const headers = { origin: PUBLIC_ORIGIN, 'content-type': 'application/json' };
       const response = await hosted.request(path, await hosted.token(actor), { ...init, headers });
