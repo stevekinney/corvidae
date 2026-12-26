@@ -5,6 +5,7 @@
 - A `SegmentedControl` that scrolls fades each end that hides options, on any background. A focused option and the chosen one are scrolled clear of the fade, without scrolling the page.
 - On the `PageHeader` accent band the eyebrow and description are a translucent white. On the accent and night bands no `SegmentedControl` pill drops a shadow and radios are drawn for the band. The dot pattern ends above the actions row.
 - In forced colors every disabled `SegmentedControl` label is `GrayText`, and a disabled chosen option no longer takes the selection fill. A chosen tab keeps its bar there, enabled or disabled.
+- `PageHeader`'s `actionsNote` has a column at least 6rem wide, so it no longer wraps a few letters per line under an icon button. With a note, the create "+" keeps the edge it has without one.
 
 ## 0.43.0
 

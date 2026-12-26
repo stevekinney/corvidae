@@ -6,6 +6,7 @@
     KeyFacts,
     Link,
     PageHeader,
+    RadioGroup,
     Segment,
     SegmentedControl,
   } from '@lostgradient/cinder';
@@ -331,6 +332,44 @@
           {/snippet}
         </PageHeader>
       </div>
+    {/each}
+    <!-- COR-3636: each shape of actions with and without a note, at the two header widths where the
+         note's column was too narrow or an empty one inset the create "+". -->
+    {#snippet shareButton()}
+      <Button variant="secondary" size="sm" iconOnly label="Share">
+        <Share2 aria-hidden="true" />
+      </Button>
+    {/snippet}
+    {#snippet publishButton()}<Button
+        variant="secondary"
+        size="sm"
+        label="Publish this release"
+      />{/snippet}
+    {#each [760, 513] as inlineSize (inlineSize)}
+      {#each ['icon', 'create', 'icon-create', 'labeled-create', 'labeled', 'long-word'] as shape (shape)}
+        {#each [true, false] as noted (noted)}
+          <div
+            data-testid={`note-${inlineSize}-${shape}-${noted ? 'with' : 'without'}`}
+            style:inline-size={`${inlineSize}px`}
+          >
+            <PageHeader
+              title="Release notes for the whole of the autumn"
+              {...noted
+                ? {
+                    actionsNote:
+                      shape === 'long-word'
+                        ? 'Runs build 1.3.0.20261226.abcdefghijk today.'
+                        : 'Sharing sends the address of this page.',
+                  }
+                : {}}
+              {...shape.includes('create') ? { createAction: { label: 'New release' } } : {}}
+              {...shape === 'create'
+                ? {}
+                : { actions: shape.startsWith('labeled') ? publishButton : shareButton }}
+            />
+          </div>
+        {/each}
+      {/each}
     {/each}
   {/if}
 
