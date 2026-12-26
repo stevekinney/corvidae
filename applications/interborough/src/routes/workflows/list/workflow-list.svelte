@@ -281,16 +281,27 @@
       Runs of {humanizeName(scopedType)}
     {/if}
   {/snippet}
-  <!-- On a phone the Live updates switch is inside the Filter sheet, so the sentence says where. -->
+  <!-- On a phone the Live updates switch is inside the Filter sheet, so a sentence says where. -->
   {#snippet snapshot()}
     {liveController.enabled
       ? 'New runs appear here as they start.'
-      : phoneViewport.current
-        ? 'Turn on Live updates in Filter to see new runs.'
-        : 'This list does not refresh on its own. Turn on Live updates to see new runs as they start.'}{#if scopedType !== undefined}{' '}
+      : 'Turn on Live updates in Filter to see new runs.'}
+  {/snippet}
+  {#snippet workflowLink()}
+    {#if scopedType !== undefined}
       <a class="weft-workflow-list__workflow-link" href={router.href(workflowTypePath(scopedType))}
         >Open the workflow</a
-      >{/if}
+      >
+    {/if}
+  {/snippet}
+  {#snippet wideLiveSwitch()}
+    {#if !phoneViewport.current && !listGate.disabled}
+      <div class="weft-workflow-list__live">{@render liveToggle({ labelVisible: true })}</div>
+    {/if}
+  {/snippet}
+  {#snippet pageActions()}
+    {@render wideLiveSwitch()}
+    {@render headerActions()}
   {/snippet}
   {#snippet headerActions()}
     {#if scopedType === undefined}
@@ -318,10 +329,14 @@
   {/snippet}
   {#if headingLevel === 2}
     <!-- Under a page that already has its title (Health), the section says what it is for
-         assistive technology and shows the snapshot note and actions, with no second title. -->
+         assistive technology and shows the live switch and actions, with no second title. -->
     <div class="weft-workflow-list__section-intro">
       <h2 class="weft-workflow-list__section-title">{@render heading()}</h2>
-      <p class="weft-workflow-list__snapshot">{@render snapshot()}</p>
+      {#if phoneViewport.current}
+        <p class="weft-workflow-list__snapshot">{@render snapshot()}</p>
+      {:else}
+        {@render wideLiveSwitch()}
+      {/if}
       {@render headerActions()}
     </div>
   {:else}
@@ -330,8 +345,14 @@
     <PageHeader
       title={heading}
       {headingLevel}
-      {...phoneViewport.current && scopedType !== undefined ? {} : { description: snapshot }}
-      actions={headerActions}
+      {...phoneViewport.current
+        ? scopedType === undefined
+          ? { description: snapshot }
+          : {}
+        : scopedType === undefined
+          ? {}
+          : { description: workflowLink }}
+      actions={pageActions}
     />
   {/if}
 
@@ -347,7 +368,7 @@
       {queryBuilderOpen}
       onQueryBuilderOpenChange={(open) => (queryBuilderOpen = open)}
       activeConditionCount={conditionCount}
-      actions={liveToggle}
+      liveSwitch={sheetLiveSwitch}
       liveUpdatesOn={liveController.enabled}
     />
 
@@ -445,12 +466,17 @@
   {/if}
 </div>
 
+{#snippet sheetLiveSwitch()}
+  <!-- hidden-label-allowed: the Filter sheet's Live updates row names this switch above it -->
+  {@render liveToggle({ labelVisible: false })}
+{/snippet}
+
 {#snippet liveToggle({ labelVisible }: { labelVisible: boolean })}
   <!-- One switch named Live updates, as the phone's Filter sheet names its row (owner decision,
        2026-12-16). The switch says whether it is on, so the indicator draws only while it is: a
        "Live off" beside an off switch would say the same fact twice. In the sheet the row already
        says Live updates, so the switch keeps the name for a screen reader and hides it. Its label is
-       visible only in the filter row, which holds small controls, so there it takes their height
+       visible only in the header, whose buttons are small, so there it takes their height
        (COR-3171). -->
   {#if showConnectionIndicator && liveController.enabled}
     <ConnectionIndicator status={liveController.status} />

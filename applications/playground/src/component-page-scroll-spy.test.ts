@@ -4,46 +4,46 @@ import { computeActiveSection, type SectionOffset } from './component-page-scrol
 
 const sections: SectionOffset[] = [
   { id: 'overview', top: 0 },
-  { id: 'guidance', top: 600 },
-  { id: 'examples', top: 1200 },
-  { id: 'props', top: 1800 },
+  { id: 'guidance', top: 1000 },
+  { id: 'examples', top: 1300 },
+  { id: 'props', top: 2650 },
+  { id: 'related', top: 2900 },
 ];
+// 3,000 pixels tall on a 900 pixel screen, so the last scroll position is 2,100.
+const activeAt = (scrollY: number) => computeActiveSection(sections, scrollY, 900, 3000);
 
 describe('computeActiveSection', () => {
   test('returns null for an empty section list', () => {
-    expect(computeActiveSection([], 0, 800, 3000, 100)).toBeNull();
+    expect(computeActiveSection([], 0, 900, 3000)).toBeNull();
   });
 
   test('the first section is active at the top of the page', () => {
-    expect(computeActiveSection(sections, 0, 800, 3000, 100)).toBe('overview');
+    expect(activeAt(0)).toBe('overview');
   });
 
-  test('the last section whose top crosses the activation line wins', () => {
-    // scrollY 700 + activationLine 100 = 800; guidance (600) is above, examples
-    // (1200) is below, so guidance is active.
-    expect(computeActiveSection(sections, 700, 800, 3000, 100)).toBe('guidance');
+  test('a section that fills most of the screen is active before it reaches the top', () => {
+    // Examples starts 200 pixels down the screen and fills the rest of it.
+    expect(activeAt(1100)).toBe('examples');
   });
 
-  test('a section exactly on the activation line is active', () => {
-    // scrollY 500 + 100 = 600 === guidance.top.
-    expect(computeActiveSection(sections, 500, 800, 3000, 100)).toBe('guidance');
+  test('every section has its turn on the way to the end, the last one at the end', () => {
+    const seen = new Set<string | null>();
+    for (let scrollY = 0; scrollY <= 2100; scrollY += 10) seen.add(activeAt(scrollY));
+    expect([...seen]).toEqual(sections.map(({ id }) => id));
+    expect(activeAt(2100)).toBe('related');
   });
 
-  test('reaching the bottom of the document forces the last section active', () => {
-    // Even though props.top (1800) is far below the activation line, hitting the
-    // document bottom lights up the final section.
-    expect(computeActiveSection(sections, 2200, 800, 3000, 100)).toBe('props');
-  });
-
-  test('the activation line offsets which section is considered current', () => {
-    // A larger activation line activates later sections sooner.
-    expect(computeActiveSection(sections, 500, 800, 3000, 700)).toBe('examples');
-  });
-
-  test('a non-scrollable short page keeps the first section active at the top', () => {
-    // documentHeight (700) <= viewportHeight (800): the page cannot scroll, so
-    // `scrollY + viewportHeight >= documentHeight - 4` is already true at the
-    // top. The bottom-snap must NOT fire here — the first section stays active.
-    expect(computeActiveSection(sections, 0, 800, 700, 100)).toBe('overview');
+  test('a page that does not scroll keeps its first section', () => {
+    expect(
+      computeActiveSection(
+        [
+          { id: 'overview', top: 0 },
+          { id: 'related', top: 500 },
+        ],
+        0,
+        900,
+        700,
+      ),
+    ).toBe('overview');
   });
 });

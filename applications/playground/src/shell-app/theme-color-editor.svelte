@@ -467,7 +467,11 @@
         <div>
           <dt>Your value</dt>
           <dd>
-            <code data-testid="draft-value" data-css-value={draftCss}>{readableCss(draftCss)}</code>
+            <svelte:element
+              this={draftCss === controller.missingValue ? 'span' : 'code'}
+              data-testid="draft-value"
+              data-css-value={draftCss}>{readableCss(draftCss)}</svelte:element
+            >
           </dd>
         </div>
       </dl>
@@ -711,7 +715,7 @@
   .values > div {
     display: grid;
     /* The same columns as the token's path at the head of the editor. */
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: 5.75rem minmax(0, 1fr);
     gap: 8px;
   }
   dt {
@@ -748,14 +752,18 @@
     z-index: 1;
     margin-block-start: 12px;
     padding-block: 8px;
-    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
+    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it, and a little
+       past each end, where a slider's handle reaches outside its track. */
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+    box-shadow:
+      -10px 0 0 var(--_theme-editor-surface, var(--cinder-surface-raised)),
+      10px 0 0 var(--_theme-editor-surface, var(--cinder-surface-raised));
   }
   /* What scrolls under the pinned row fades out above it, so no line of text is sliced in half. */
   .actions--pinned::before {
     content: '';
     position: absolute;
-    inset-inline: 0;
+    inset-inline: -10px;
     inset-block-end: 100%;
     block-size: 24px;
     background: linear-gradient(

@@ -149,8 +149,9 @@
   {@render face()}
 {:else}
   <!-- The icon-only face shows its name in a tooltip; the button is already named by it. Once
-       copied the tooltip says so with the Check, rather than still offering to copy. -->
-  <Tooltip text={tooltipText} describe={false}>{@render face()}</Tooltip>
+       copied the tooltip says so with the Check, rather than still offering to copy, so the press
+       leaves it open. -->
+  <Tooltip text={tooltipText} describe={false} closeOnPress={false}>{@render face()}</Tooltip>
 {/if}
 
 <!-- Dedicated polite live region: announces the copy confirmation exactly once

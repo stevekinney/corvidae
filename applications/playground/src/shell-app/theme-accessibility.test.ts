@@ -373,6 +373,26 @@ describe('an invalid revision', () => {
     expect(exportReadiness(report, true, false)).toBe('blocked-invalid-source');
   });
 
+  // A value can fail one schema rule on two branches. The checks list keys each problem by its
+  // words, so a repeated one took the whole page down.
+  it('lists and counts a problem the validator reports twice once', () => {
+    const twice = { path: 'accent.solid', code: 'invalid-theme', message: 'Bad value.' } as const;
+    const report = buildAccessibilityReport({
+      themeId: 'shipped',
+      sourceRevision: 3,
+      evaluations: {
+        ...shippedEvaluations,
+        'light/default': {
+          revision: 3,
+          context: 'light/default',
+          ok: false,
+          diagnostics: [twice, { ...twice, path: 'text.default' }, { ...twice }],
+        },
+      },
+    });
+    expect(countReport(report)['invalid-source']).toBe(2);
+  });
+
   it('does not treat a missing context as checked', () => {
     const { 'dark/reduced': _omitted, ...partial } = shippedEvaluations;
     const report = buildAccessibilityReport({

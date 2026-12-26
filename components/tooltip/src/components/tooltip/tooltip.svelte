@@ -21,6 +21,7 @@
     text,
     placement = 'top',
     describe = true,
+    closeOnPress = true,
     class: className,
     triggerRef = null,
     children,
@@ -112,7 +113,32 @@
     '[tabindex]:not([tabindex="-1"])',
   ].join(', ');
 
+  // Controls whose press does something. A trigger that is none of these, such as cut text or a
+  // risk icon, has nothing to press: a tap is how a touch screen opens its tooltip. A field a
+  // person types in is left out too, so its hint stays while they type.
+  const PRESSABLE_SELECTOR = [
+    'button',
+    'a[href]',
+    'area[href]',
+    'select',
+    'summary',
+    'input:is([type="button"], [type="submit"], [type="reset"], [type="image"], [type="checkbox"], [type="radio"], [type="file"], [type="color"])',
+    '[role="button"]',
+    '[role="link"]',
+    '[role="menuitem"]',
+    '[role="menuitemcheckbox"]',
+    '[role="menuitemradio"]',
+    '[role="option"]',
+    '[role="tab"]',
+    '[role="switch"]',
+    '[role="checkbox"]',
+    '[role="radio"]',
+  ].join(', ');
+
   let visible = $state(false);
+  // The anchor last pressed, until the pointer or focus arrives again. Only the detached replay
+  // below reads it: every other way of showing is such an arrival.
+  let pressedAnchor: HTMLElement | null = null;
   let showTimer: ReturnType<typeof setTimeout> | undefined;
   let releasePendingEscapeListener: (() => void) | undefined;
   let wrapperElement: HTMLSpanElement | undefined = $state();
@@ -163,7 +189,21 @@
     visible = false;
   }
 
+  // Listened for in the capture phase, so a trigger that stops its click still closes the tooltip.
+  // An `aria-disabled` control does nothing when pressed, and its tooltip often says why.
+  function handlePress(event: Event) {
+    if (!closeOnPress || !(event.target instanceof Element)) return;
+    // `closest` climbs past the trigger: cut text inside a link or a tab has nothing of its own to
+    // press, so a control the trigger doesn't contain is not its control.
+    const control = event.target.closest(PRESSABLE_SELECTOR);
+    if (control === null || !(event.currentTarget as Node).contains(control)) return;
+    if (control.getAttribute('aria-disabled') === 'true') return;
+    pressedAnchor = anchorElement;
+    hide();
+  }
+
   function handleMouseEnter() {
+    pressedAnchor = null;
     show();
   }
 
@@ -174,10 +214,12 @@
   }
 
   function handleFocusIn() {
+    pressedAnchor = null;
     show();
   }
 
   function handleFocusOut() {
+    pressedAnchor = null;
     // Native `focusout` can fire SYNCHRONOUSLY as a side effect of Svelte
     // removing the still-focused trigger from the DOM — a consumer clearing
     // or swapping `triggerRef` via their own reactive state (COR-1219) is the
@@ -248,16 +290,19 @@
     trigger.addEventListener('mouseleave', handleMouseLeave);
     trigger.addEventListener('focusin', handleFocusIn);
     trigger.addEventListener('focusout', handleFocusOut);
+    trigger.addEventListener('click', handlePress, true);
     // A reactive detached anchor can be rebound while it already owns focus (for example when a
     // tool rail refreshes its canonical row). The new listener cannot observe the focusin that
-    // happened on the previous node, so replay the focus state at bind time.
-    if (document.activeElement === trigger) show();
+    // happened on the previous node, so replay the focus state at bind time. A trigger pressed since
+    // focus arrived stays closed.
+    if (document.activeElement === trigger && pressedAnchor !== trigger) show();
     return () => {
       teardownAriaDescribedBy?.();
       trigger.removeEventListener('mouseenter', handleMouseEnter);
       trigger.removeEventListener('mouseleave', handleMouseLeave);
       trigger.removeEventListener('focusin', handleFocusIn);
       trigger.removeEventListener('focusout', handleFocusOut);
+      trigger.removeEventListener('click', handlePress, true);
       // A hover/focus that started the pending (not-yet-visible) show timer,
       // immediately followed by the trigger itself being removed or swapped,
       // otherwise leaves that timer running with nothing left to cancel it —
@@ -294,8 +339,10 @@
     anchorElement = focusable;
     const teardownAriaDescribedBy =
       describe && hasText ? syncAriaDescribedBy(focusable) : undefined;
+    element.addEventListener('click', handlePress, true);
 
     return () => {
+      element.removeEventListener('click', handlePress, true);
       teardownAriaDescribedBy?.();
       // Same reasoning as the triggerRef effect's cleanup above: a wrapped
       // child removed while its hover/focus show is still pending (not yet
