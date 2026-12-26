@@ -13,15 +13,6 @@ import {
   type CodexHarness,
 } from './codex-processes.test-support.ts';
 
-const running = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** A workspace with members: chats use the plan and Codex uses the key. */
 const keyHome = { shared: true, key: true } as const;
 /** One person's machine with a key saved before the plan was signed in. */
