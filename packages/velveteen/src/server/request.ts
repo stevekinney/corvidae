@@ -71,7 +71,7 @@ export function createEvent(
     params: {},
     route: { id: null },
     locals: {},
-    platform: options.platform,
+    platform: options.platform as VelveteenPlatform,
     waitUntil: delivery.waitUntil,
     cookies: {
       get: (name) => jar.get(name) ?? undefined,
