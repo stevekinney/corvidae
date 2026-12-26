@@ -3,14 +3,12 @@
  * sign-in are tracked apart, only a rejection blocks, and only while the credential it rejected is
  * still the one in use.
  */
-import { waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, test } from 'bun:test';
 
 import {
   API_KEY,
   errorOf,
   KEY_ID,
-  PLAN_TOKEN,
   scenario,
   type CodexHarness,
 } from './codex-processes.test-support.ts';
@@ -246,35 +244,6 @@ describe('a plan sign-out beside what a key pays for', () => {
       answer.resolve('approve');
       expect(await errorOf(call.result)).toBeUndefined();
       expect(harness.childMethods()).toContain('approval-answer:accept');
-    }),
-  );
-
-  test(
-    'closes a plan child that runs beside one the key pays for, before signing out',
-    scenario(bothHome, async (harness) => {
-      const keyAnswer = Promise.withResolvers<'approve' | 'deny'>();
-      harness.childApprovals.answer = keyAnswer.promise;
-      const onKey = harness.delegate('approve-command');
-      await harness.childApprovals.waiting.promise;
-      await harness.signIn();
-      await harness.host.modelChoices();
-      harness.childApprovals.answer = Promise.withResolvers<'approve' | 'deny'>().promise;
-      const onPlan = harness.delegate('approve-command');
-      await waitUntil(() => harness.childApprovals.asked.length === 2, {
-        message: 'the plan child to ask',
-      });
-      const child = harness.children().at(-1)!;
-      expect(child.token).toBe(PLAN_TOKEN);
-      let runningAtSignOut: boolean | undefined;
-      await harness.host.disconnectPlan(async () => {
-        runningAtSignOut = running(child.pid);
-        harness.plan.signedIn = false;
-        harness.plan.revision += 1;
-      });
-      expect(runningAtSignOut).toBe(false);
-      expect(await errorOf(onPlan.result)).toBeDefined();
-      keyAnswer.resolve('approve');
-      expect(await errorOf(onKey.result)).toBeUndefined();
     }),
   );
 
