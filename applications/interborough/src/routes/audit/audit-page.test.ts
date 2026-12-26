@@ -640,7 +640,11 @@ describe('the filters', () => {
     await chooseFilter(getByLabelText(AUDIT_COPY.actionLabel), 'Removed');
 
     await waitFor(() =>
-      expect(queries().at(-1)?.['types']).toEqual(['tool.source.removed', 'provider.disconnected']),
+      expect(queries().at(-1)?.['types']).toEqual([
+        'tool.source.removed',
+        'provider.disconnected',
+        'worker.revoked',
+      ]),
     );
     expect(window.location.search).toContain('action=removed');
   });

@@ -104,6 +104,9 @@ export const BUREAU_METHOD_SCOPES: ReadonlyMap<string, ApiScope> = new Map<strin
   ['interborough.connections.disconnect', 'settings:write'],
   ['interborough.connections.grants.create', 'settings:write'],
   ['interborough.connections.grants.revoke', 'settings:write'],
+  ['interborough.workers.pairing.create', 'settings:write'],
+  ['interborough.workers.pairing.cancel', 'settings:write'],
+  ['interborough.workers.revoke', 'settings:write'],
   // COR-2188: cancelling the embedding switch changes what `memory.embedder` asked for.
   ['bureau.memory.embedding.cancel', 'settings:write'],
 ]);

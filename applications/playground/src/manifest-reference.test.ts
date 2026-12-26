@@ -8,6 +8,7 @@
  * bindable column and the validation paths deterministically.
  */
 import { describe, expect, it } from 'bun:test';
+import { join } from 'node:path';
 import { discoverComponentDefinitions } from './discover.ts';
 import {
   describeControlType,
@@ -332,6 +333,28 @@ describe('isComponentManifest — every real manifest survives the round trip', 
       .filter((manifest) => !isComponentManifest(JSON.parse(JSON.stringify(manifest))))
       .map((manifest) => manifest.kebabName);
     expect(rejected).toEqual([]);
+  });
+
+  it('lists props for every component whose schema has some', async () => {
+    // The table is read from the destructured `$props()`. Chip kept its props in one object, so its
+    // page had no Props section while its schema listed twelve.
+    const empty: string[] = [];
+    for (const definition of await discoverComponentDefinitions()) {
+      const schemaPath = join(
+        definition.source.packageRoot,
+        '.metadata',
+        definition.name,
+        'schema.json',
+      );
+      const schema = Bun.file(schemaPath);
+      if (!(await schema.exists())) continue;
+      const { properties = {} } = (await schema.json()) as { properties?: Record<string, unknown> };
+      const [manifest] = await readPreparedComponentFacts([definition]);
+      // The table leaves `class` out for every component.
+      const documented = Object.keys(properties).filter((name) => name !== 'class');
+      if (documented.length > 0 && manifest?.props.length === 0) empty.push(definition.name);
+    }
+    expect(empty).toEqual([]);
   });
 });
 
