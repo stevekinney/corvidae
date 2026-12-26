@@ -1,24 +1,24 @@
 {
   "issue": "COR-3567",
   "branch": "steve/cor-3567-billing-release",
-  "checkedAt": "980180611967c3ac222642d78b115ec61f1f5ca4",
+  "checkedAt": "0d1f81c3f2ffd58934a8e0b45e22df52008bcc2e",
   "briefVersion": "0ccadb3d3b47",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "not-met",
-      "evidence": "The fixes are on the branch in eb0d5c8365. The review comment on the issue is the coordinator's and is not written."
+      "evidence": "The fixes are on the branch. The review comment on the issue is the coordinator's and is not written."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "testing/workerd/billing-consumer/; test:billing-consumer --packed asserts the policy header on every page it reads."
+      "evidence": "testing/workerd/billing-consumer/; test:billing-consumer --packed asserts the policy header, frame-ancestors included, on every page it reads, signed-out ones too."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "test:billing-consumer --packed exit 0; the outside-npm filters run without the allowance name exactly the two archives. The npm mode cannot run until billing is published."
+      "evidence": "test:billing-consumer --packed exit 0; only the two packed archives come from outside npm. The npm mode cannot run until billing is published."
     },
     {
       "id": "AC4",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "testing/workerd/src/billing-guide.test.ts fails on a changed file; billing release:check 19 blocks 0 problems."
+      "evidence": "testing/workerd/src/billing-guide.integration.test.ts fails on a wrong block with no blank line above it, fenced with tildes or indented, and on a changed file; billing release:check 20 blocks 0 problems. It runs in the isolated lane (test:slow) and in focused-checks, not in test."
     },
     {
       "id": "AC7",
