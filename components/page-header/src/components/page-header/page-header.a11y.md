@@ -33,7 +33,7 @@ The caller owns semantics inside PageHeader's named snippets. Keep title and des
 
 ## Actions on wide pages only
 
-`narrowActions="hidden"` takes `actions` out of a narrow header with `display: none`, so they are out of the tab order and the accessibility tree there. Offer each of them somewhere else on that page, such as in the app bar, or a phone cannot do it at all. If a focused action is hidden because the header narrows, focus goes back to the document.
+`narrowActions="hidden"` takes `actions` out of a narrow header with `display: none`, so they are out of the tab order and the accessibility tree there. Offer each of them somewhere else on that page, such as in the app bar, or a phone cannot do it at all.
 
 ## Create action, status and title
 
