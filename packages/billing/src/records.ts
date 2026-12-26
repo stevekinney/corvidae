@@ -40,7 +40,8 @@ export interface SubscriptionFact {
   endedAt: number | null;
   /**
    * The plan's part of the next invoice, less its discounts and before tax, or `null` when it was
-   * not asked for.
+   * not asked for or is not known. A read that cannot preview it keeps it while the subscription's
+   * product, price and period are unchanged.
    */
   nextAmount?: number | null;
 }

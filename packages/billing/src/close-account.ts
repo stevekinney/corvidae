@@ -28,21 +28,28 @@ async function cancel(stripe: Stripe, id: string) {
 
 /**
  * Cancels every subscription a read of a closed account found running on its customers, whatever
- * its metadata says, and notes it in the read.
+ * its metadata says, and notes it in the read. One Stripe refuses to cancel does not stop the
+ * others, and its failure is thrown once all have been tried.
  */
 export async function cancelSubscriptions(stripe: Stripe, reading: Reading): Promise<void> {
+  const failures: unknown[] = [];
   for (const held of reading.held) {
     if (ENDED.includes(held.status)) continue;
-    const { status, ended_at: endedAt } = await cancel(stripe, held.id);
-    const index = reading.subscriptions.findIndex(({ id }) => id === held.id);
-    if (index === -1) continue;
-    reading.subscriptions[index] = {
-      ...reading.subscriptions[index]!,
-      status,
-      endedAt: endedAt === null ? null : endedAt * 1000,
-      nextAmount: null,
-    };
+    try {
+      const { status, ended_at: endedAt } = await cancel(stripe, held.id);
+      const index = reading.subscriptions.findIndex(({ id }) => id === held.id);
+      if (index === -1) continue;
+      reading.subscriptions[index] = {
+        ...reading.subscriptions[index]!,
+        status,
+        endedAt: endedAt === null ? null : endedAt * 1000,
+        nextAmount: null,
+      };
+    } catch (error) {
+      failures.push(error);
+    }
   }
+  if (failures.length > 0) throw failures[0];
 }
 
 export function createClosing(

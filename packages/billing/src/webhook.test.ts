@@ -1,5 +1,6 @@
 /** The webhook route: what it takes to be Stripe's, and what an event makes billing do. */
 
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, jest, test } from 'bun:test';
 import { Stripe } from 'stripe';
 import {
@@ -15,7 +16,7 @@ import {
   type Shop,
 } from './billing.test-support.ts';
 import { createBilling } from './billing.ts';
-import { destination, ORIGIN, press, sessionWatch } from './checkout.test-support.ts';
+import { destination, get, ORIGIN, outcome, press, sessionWatch } from './checkout.test-support.ts';
 import { webhookEventTypes } from './index.ts';
 
 const stripe = new Stripe(SECRET_KEY);
@@ -189,6 +190,21 @@ describe('the signature', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(cancelled).toBe(true);
     expect(pulled).toBeLessThan(10);
+  });
+});
+
+describe('a body declared too long', () => {
+  test.each([
+    ['never settles', () => new Promise<void>(() => {})],
+    ['rejects', () => Promise.reject(new Error('gone'))],
+  ])('gets 413 when its cancel %s', async (_what, cancel) => {
+    const shop = await createShop();
+    const body = new ReadableStream<Uint8Array>({ cancel }, { highWaterMark: 0 });
+    const headers = { 'stripe-signature': 't=1,v1=a', 'content-length': '999999' };
+    const request = webhook(body, headers);
+    expect(request.headers.get('content-length')).toBe('999999');
+    const response = await shop.billing.fetch(request);
+    expect(response.status).toBe(413);
   });
 });
 
@@ -500,13 +516,12 @@ describe('the event types', () => {
     ]);
   });
 
-  test('is not held up by an onPurchase that never returns for an earlier one', async () => {
+  test('is read and saved while an onPurchase for an earlier one never returns', async () => {
     const told = Promise.withResolvers<void>();
     let calls = 0;
     const shop = await createShop({
       onPurchase: () => {
         calls += 1;
-        if (calls > 1) return;
         told.resolve();
         return new Promise<void>(() => {});
       },
@@ -515,8 +530,82 @@ describe('the event types', () => {
     void send(shop, 'checkout.session.completed', session);
     await told.promise;
     shop.standIn.refund(charge);
-    expect(await send(shop, 'charge.refunded', charge)).toBe(200);
-    expect(await shop.billing.summary('ada')).toMatchObject({ features: [] });
+    void send(shop, 'charge.refunded', charge);
+    await waitUntil(async () => !(await shop.billing.has('ada', 'themes')));
+    // The later event's read found the call running, and made none of its own.
+    await quietFor(20);
+    expect(calls).toBe(1);
+  });
+
+  /** How many reads of the account have been saved. */
+  async function reads(shop: Shop) {
+    const { facts } = await shop.record('ada');
+    return facts?.readNumber ?? 0;
+  }
+
+  /** Starts a caller and returns once the read it made is saved. */
+  async function saved<Answer>(shop: Shop, start: () => Promise<Answer>) {
+    const before = await reads(shop);
+    const answer = start();
+    await waitUntil(async () => (await reads(shop)) > before);
+    return { answer };
+  }
+
+  test('shares a running onPurchase call with every caller for that purchase', async () => {
+    const gate = Promise.withResolvers<void>();
+    let calls = 0;
+    const shop = await createShop({
+      onPurchase: () => {
+        calls += 1;
+        return gate.promise;
+      },
+    });
+    const { session, subscription, invoice, charge } = await shop.buy('ada', 'pro.monthly');
+    const first = await saved(shop, () => send(shop, 'checkout.session.completed', session));
+    const events = [
+      ['customer.subscription.created', subscription],
+      ['invoice.paid', invoice],
+      ['charge.succeeded', charge],
+    ] as const;
+    const answers = [first.answer];
+    for (const [type, id] of events) {
+      const { answer } = await saved(shop, () => send(shop, type, id));
+      answers.push(answer);
+    }
+    const refreshed = await saved(shop, () => shop.billing.refresh('ada'));
+    const way = await saved(shop, () => shop.billing.fetch(get(`/return?session=${session}`)));
+    await quietFor(20);
+    expect(calls).toBe(1);
+    gate.resolve();
+    expect(await Promise.all(answers)).toEqual([200, 200, 200, 200]);
+    await refreshed.answer;
+    expect(outcome(await way.answer)).toBe('paid');
+    expect(calls).toBe(1);
+    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'done' }]);
+  });
+
+  test('has a shared onPurchase that throws reported once and made again later', async () => {
+    const gate = Promise.withResolvers<void>();
+    let calls = 0;
+    const shop = await createShop({
+      onPurchase: async () => {
+        calls += 1;
+        if (calls > 1) return;
+        await gate.promise;
+        throw new Error('no');
+      },
+    });
+    await shop.buy('ada', 'themes.lifetime');
+    const one = await saved(shop, () => shop.billing.refresh('ada'));
+    const two = await saved(shop, () => shop.billing.refresh('ada'));
+    await quietFor(20);
+    gate.resolve();
+    await Promise.all([one.answer, two.answer]);
+    expect([calls, codes(shop)]).toEqual([1, ['purchase-hook-failed']]);
+    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'waiting' }]);
+    await shop.billing.refresh('ada');
+    expect(calls).toBe(2);
+    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'done' }]);
   });
 
   test('for a closed account reopens nothing', async () => {

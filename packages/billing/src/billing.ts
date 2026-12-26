@@ -72,8 +72,10 @@ export interface BillingOptions<Feature extends string = string> {
   };
   /**
    * Told of each paid Checkout Session at least once, and never of a renewal or a plan switch. A
-   * call that throws is made again by the next `refresh`, so make it safe to repeat for one
-   * `purchaseId`. Don't call `refresh` for the same account from inside it.
+   * call that throws is made again by the next `refresh`. Within one process, whatever finds a
+   * call running for a purchase waits for it instead of making another, but two processes can
+   * both call, so make it safe to repeat for one `purchaseId`. Don't call `refresh` for the same
+   * account from inside it.
    */
   onPurchase?: (purchase: Purchase) => void | Promise<void>;
   /** Told of what went wrong, whether or not the call rejects. It can change no result. */
@@ -96,8 +98,9 @@ export interface Billing<Feature extends string = string> extends BillingService
   removeGrant(accountId: string, grantId: string): Promise<boolean>;
   /**
    * Closes an account for good: it has no features or grants, can start no checkout, and its
-   * subscriptions are canceled at once, with no refund and no last invoice. Run it again if it
-   * rejects. The account's invoices stay reachable through the portal.
+   * subscriptions are canceled at once, with no refund and no last invoice. One Stripe refuses
+   * to cancel does not stop the others, and the call rejects once all have been tried. Run it
+   * again if it rejects. The account's invoices stay reachable through the portal.
    */
   closeAccount(accountId: string): Promise<void>;
   /**
@@ -151,6 +154,8 @@ export function billingContext<Feature extends string>(
     catalog,
     report,
     onPurchase,
+    /** The `onPurchase` calls running now, by purchase and account. */
+    telling: new Map<string, Promise<void>>(),
     pause,
     webhookSecret,
     site: checkSite(options),
@@ -289,6 +294,50 @@ function told(record: AccountRecord, sessionId: string): AccountRecord | undefin
   return { ...record, facts: { ...facts, sessions } };
 }
 
+const isWaiting = (record: AccountRecord, sessionId: string): boolean =>
+  told(record, sessionId) !== undefined;
+
+/** Marks a waiting purchase as told of. */
+function markTold(context: BillingContext, accountId: string, sessionId: string): Promise<void> {
+  return context.store.update(accountId, (current) => {
+    const marked = told(current, sessionId);
+    return marked ? { record: marked, result: undefined } : { result: undefined };
+  });
+}
+
+/**
+ * Calls `onPurchase` for a purchase that still waits, and marks it told of if the call succeeds.
+ * A caller that finds a call for it running in this process shares that one.
+ */
+function tell(context: BillingContext, purchase: Purchase): Promise<void> {
+  const { onPurchase, report, store, telling } = context;
+  const { accountId, purchaseId } = purchase;
+  // A session's id has no space, so no two purchases share a key.
+  const key = `${purchaseId} ${accountId}`;
+  let running = telling.get(key);
+  if (running === undefined) {
+    const call = async () => {
+      // Read here, so that a call that has just ended is seen to have told of it.
+      const { record } = await store.load(accountId);
+      if (isClosed(record) || !isWaiting(record, purchaseId)) return;
+      try {
+        await onPurchase!(purchase);
+      } catch {
+        report(
+          'purchase-hook-failed',
+          `onPurchase failed for ${purchaseId}, so the next refresh calls it again.`,
+          accountId,
+        );
+        return;
+      }
+      await markTold(context, accountId, purchaseId);
+    };
+    running = call().finally(() => telling.delete(key));
+    telling.set(key, running);
+  }
+  return running;
+}
+
 /**
  * Tells `onPurchase` of each purchase still waiting. One that throws stays waiting for the next
  * `refresh`, and does not stop the others. A closed account's purchase is reported to `onError`
@@ -312,24 +361,10 @@ async function tellOfPurchases(
         `The account is closed and ${id} was paid for, so refund it in Stripe if it is owed.`,
         accountId,
       );
-    } else if (onPurchase === undefined) {
-      continue;
-    } else {
-      try {
-        await onPurchase({ accountId, purchaseId: id, product, price });
-      } catch {
-        report(
-          'purchase-hook-failed',
-          `onPurchase failed for ${id}, so the next refresh calls it again.`,
-          accountId,
-        );
-        continue;
-      }
+      await markTold(context, accountId, id);
+    } else if (onPurchase !== undefined) {
+      await tell(context, { accountId, purchaseId: id, product, price });
     }
-    await store.update(accountId, (current) => {
-      const marked = told(current, id);
-      return marked ? { record: marked, result: undefined } : { result: undefined };
-    });
   }
   try {
     const saved = await store.load(accountId);

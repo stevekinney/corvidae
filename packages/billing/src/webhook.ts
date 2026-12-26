@@ -39,7 +39,8 @@ const BODY_TIMEOUT = 10_000;
  */
 async function bytesOf(request: Request): Promise<Uint8Array | 408 | 413> {
   if (Number(request.headers.get('content-length')) > LIMIT) {
-    await request.body?.cancel();
+    // Not waited for either: nothing promises that it settles.
+    void request.body?.cancel().catch(() => {});
     return 413;
   }
   if (request.body === null) return new Uint8Array();

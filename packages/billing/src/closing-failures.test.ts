@@ -3,6 +3,7 @@
  * its metadata, and a checkout left without its session when the account closes.
  */
 
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 import { createShop, requestOf, stripeFailure, type Shop } from './billing.test-support.ts';
 import { destination, gated, get, outcome, press, sessionWatch } from './checkout.test-support.ts';
@@ -52,6 +53,26 @@ describe('a next bill that cannot be previewed', () => {
     expect(shop.errors[0]!.message).not.toContain('card@example.com');
   });
 
+  test('keeps the amount saved while the price, amount and period are unchanged', async () => {
+    const { shop, subscription } = await discounted();
+    await shop.billing.refresh('ada');
+    const { billing } = unpreviewable(shop);
+    expect(await billing.refresh('ada')).toMatchObject({ plan: { nextAmount: 600 } });
+    expect(shop.errors.map(({ code }) => code)).toEqual(['refresh-failed']);
+    // A renewal moves the period on, so the amount may no longer be what is billed.
+    shop.standIn.renewSubscription(subscription);
+    expect(await billing.refresh('ada')).not.toHaveProperty('plan.nextAmount');
+  });
+
+  test('saves no amount over one for another price', async () => {
+    const { shop, subscription } = await discounted();
+    await shop.billing.refresh('ada');
+    const { id } = await shop.priceId('pro.yearly');
+    shop.standIn.switchSubscription(subscription, id);
+    const { billing } = unpreviewable(shop);
+    expect(await billing.refresh('ada')).not.toHaveProperty('plan.nextAmount');
+  });
+
   test('does not stop the account closing', async () => {
     const { shop, subscription } = await discounted();
     const { billing, asked } = unpreviewable(shop);
@@ -96,6 +117,47 @@ describe('closing an account', () => {
     await shop.billing.refresh('ada');
     const after = await shop.stripe.subscriptions.retrieve(subscription);
     expect(after.status).toBe('canceled');
+  });
+
+  /** An account with two subscriptions, and a caller for which Stripe cancels only one. */
+  async function oneRefused(refused: 'first' | 'second') {
+    const shop = await createShop();
+    const one = await shop.buy('ada', 'pro.monthly');
+    const two = await shop.buy('ada', 'basic.monthly');
+    const [bad, other] =
+      refused === 'first'
+        ? [one.subscription, two.subscription]
+        : [two.subscription, one.subscription];
+    const { billing } = shop.connect({
+      fetch: async (input, init) =>
+        requestOf(input, init).startsWith(`DELETE /v1/subscriptions/${bad}`)
+          ? stripeFailure(400)
+          : shop.standIn.fetch(input, init),
+    });
+    const statusOf = async (id: string) => {
+      const { status } = await shop.stripe.subscriptions.retrieve(id);
+      return status;
+    };
+    return { shop, billing, bad, other, statusOf };
+  }
+
+  test.each(['first', 'second'] as const)(
+    'cancels the rest when Stripe refuses the %s, then rejects',
+    async (refused) => {
+      const { billing, bad, other, statusOf } = await oneRefused(refused);
+      expect(await rejectionOf(billing.closeAccount('ada'))).toMatchObject({ statusCode: 400 });
+      expect([await statusOf(bad), await statusOf(other)]).toEqual(['active', 'canceled']);
+    },
+  );
+
+  test('has a refresh of the closed account do the same', async () => {
+    // Stripe lists the newest first, so this one is tried before the other.
+    const { shop, billing, bad, other, statusOf } = await oneRefused('second');
+    await shop.customers.ensureCustomer({ id: 'ada' });
+    const record = await shop.record('ada');
+    await shop.put(shop.keys.account('ada'), { ...record, closedAt: 1 });
+    expect(await rejectionOf(billing.refresh('ada'))).toMatchObject({ statusCode: 400 });
+    expect([await statusOf(bad), await statusOf(other)]).toEqual(['active', 'canceled']);
   });
 
   test('expires a session it learns and does not save it', async () => {

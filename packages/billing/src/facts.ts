@@ -128,6 +128,15 @@ async function nextAmountOf(
   return line.amount - total(line.discount_amounts ?? []) - total(inclusive);
 }
 
+/** The next amount saved for a subscription, if nothing it was worked out from has changed. */
+function savedAmount(record: AccountRecord, read: SubscriptionFact): number | null {
+  const saved = record.facts?.subscriptions.find(({ id }) => id === read.id);
+  const unchanged = (['product', 'interval', 'currency', 'amount', 'periodEndsAt'] as const).every(
+    (field) => saved?.[field] === read[field],
+  );
+  return unchanged ? (saved?.nextAmount ?? null) : null;
+}
+
 /** A subscription's product is that of the price it is on, which a plan switch changes. */
 function subscriptionFact(
   subscription: Stripe.Subscription,
@@ -201,9 +210,9 @@ async function readCustomer(source: Source, customer: string, reading: Reading):
           // The next bill is only shown, so failing to read it costs nothing else.
           reading.problems.push({
             code: 'refresh-failed',
-            message: `The next bill of ${subscription.id} could not be read, so none is saved.`,
+            message: `The next bill of ${subscription.id} could not be read.`,
           });
-          return null;
+          return savedAmount(record, fact);
         });
     reading.subscriptions.push({ ...fact, nextAmount });
   }
