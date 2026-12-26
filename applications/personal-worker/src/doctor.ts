@@ -88,7 +88,7 @@ const repairs = {
   controller_replaced:
     'The controller holds a newer pairing: run `unpair`, revoke on the controller if it cannot confirm, then `pair`.',
   controller_owner_changed:
-    'Run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code: the controller keeps this installation for its former owner.',
+    'Run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code: the controller keeps this installation for another owner.',
   controller_not_recognized:
     'Check `pairing status` names the controller you expect, on the right port; if that controller no longer lists this installation, run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code.',
   controller_unreachable:

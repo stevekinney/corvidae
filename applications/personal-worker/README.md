@@ -34,7 +34,7 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 
 ## Diagnosing
 
-`doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. **`doctor --json` is the redacted report to share**: every value in it is a fixed word, a version or an installation identifier, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
+`doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. `doctor --json` is the redacted report to share: every value in it is a fixed word, a version or an installation identifier, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
 
 `doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, which holds account identifiers, never printed, and no token or key.
 
@@ -77,7 +77,7 @@ It contacts nobody unless `--check-controller` is given. Then, for a paired inst
 | `removal_unfinished` | Run `disconnect --provider <name>` to finish and report it; it also removes that provider’s current connection, so connect it again if you need it. |
 | `controller_revoked` | Run `unpair`, then `pair` with a new code. |
 | `controller_replaced` | The controller holds a newer pairing: run `unpair`, revoke on the controller if it cannot confirm, then `pair`. |
-| `controller_owner_changed` | Run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code: the controller keeps this installation for its former owner. |
+| `controller_owner_changed` | Run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code: the controller keeps this installation for another owner. |
 | `controller_not_recognized` | Check `pairing status` names the controller you expect, on the right port; if that controller no longer lists this installation, run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code. |
 | `controller_unreachable` | Start the controller at the recorded origin and run `doctor --check-controller` again; it may also be unable to confirm the administrator who paired this Worker. |
 | `controller_grant_expired` | The controller’s grant has already passed: check both computers’ clocks, then check again. |
