@@ -157,8 +157,11 @@ function createFakeProvider(): FakeProvider {
   return provider;
 }
 
-/** The SDK's `query`, pointed at the fake provider, and unprotected when asked. */
-function pointedAt(query: ClaudeQuery, url: string, asSent: boolean): ClaudeQuery {
+/**
+ * The SDK's `query`, pointed at the fake provider, unprotected when asked. `shell` also permits
+ * Bash, which the runner never does, to show what a slash command would then run.
+ */
+function pointedAt(query: ClaudeQuery, url: string, asSent: boolean, shell: boolean): ClaudeQuery {
   return ({ prompt, options }) => {
     async function* unprotected(): AsyncGenerator<unknown> {
       for await (const message of prompt) {
@@ -170,7 +173,13 @@ function pointedAt(query: ClaudeQuery, url: string, asSent: boolean): ClaudeQuer
       prompt: asSent ? prompt : unprotected(),
       options: {
         ...options,
-        env: { ...(options['env'] as Record<string, string>), ANTHROPIC_BASE_URL: url },
+        env: {
+          ...(options['env'] as Record<string, string>),
+          ANTHROPIC_BASE_URL: url,
+          // The runner passes no PATH, so without one the shell would not find `git`.
+          ...(shell ? { PATH: '/usr/bin:/bin' } : {}),
+        },
+        ...(shell ? { tools: ['Read', 'Bash'], allowedTools: ['Bash'] } : {}),
       },
     });
   };
@@ -213,6 +222,8 @@ interface TextCase {
   readonly turns: (folders: Folders) => readonly string[];
   /** The fake model reads this file in the last turn, so its text arrives as a tool result. */
   readonly reads?: string;
+  /** Bash is permitted, beyond anything the runner allows. */
+  readonly shell?: true;
 }
 
 const cases: readonly TextCase[] = [
@@ -224,6 +235,16 @@ const cases: readonly TextCase[] = [
   { label: 'slash command', turns: () => ['/security-review'] },
   { label: 'mention on a resumed turn', turns: (f) => ['hello', `see @${f.outside}/secret.txt`] },
   { label: 'slash command on a resumed turn', turns: () => ['hello', '/security-review'] },
+  { label: 'slash command with Bash permitted', turns: () => ['/security-review'], shell: true },
+  {
+    label: 'mention, then a tool call in the same turn',
+    turns: (f) => [`see @${join(f.outside, 'secret.txt')}`],
+    reads: 'note.txt',
+  },
+  {
+    label: 'mention, then a plain resumed turn',
+    turns: (f) => [`see @${join(f.outside, 'secret.txt')}`, 'go on'],
+  },
   { label: 'text in a tool result', turns: () => ['read the note'], reads: 'note.txt' },
   {
     label: 'turn after that tool result',
@@ -236,7 +257,8 @@ async function runCase(query: ClaudeQuery, each: TextCase, asSent: boolean): Pro
   const folders = await createFolders();
   const provider = createFakeProvider();
   try {
-    const runner = createRunner(pointedAt(query, provider.url, asSent), folders);
+    const pointed = pointedAt(query, provider.url, asSent, each.shell === true);
+    const runner = createRunner(pointed, folders);
     const messages = each.turns(folders);
     let state: JSONValue | undefined;
     let outcome = 'completed';
@@ -264,7 +286,7 @@ async function runCase(query: ClaudeQuery, each: TextCase, asSent: boolean): Pro
       }
     }
     const sent = provider.requests.join('\n');
-    return `${asSent ? 'as sent' : 'without'} | ${each.label} | ${outcome} | requests ${provider.requests.length} | reads ${reads} | outside file sent ${sent.includes(outsideMarker)} | shell output sent ${sent.includes(shellMarker)}`;
+    return `${asSent ? 'as sent' : 'without'} | ${each.label} | ${outcome} | requests ${provider.requests.length} | reads ${reads} | outside file sent ${sent.includes(outsideMarker)} | shell output sent ${sent.includes(shellMarker)} | message sent as written ${sent.includes(JSON.stringify(messages.at(-1)))}`;
   } finally {
     await provider.stop();
     await rm(folders.root, { recursive: true, force: true });
