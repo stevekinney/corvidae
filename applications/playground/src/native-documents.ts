@@ -15,6 +15,7 @@ import { createExampleUpdates } from './example-updates.ts';
 import { landingLooks } from './landing-looks.ts';
 import { exampleMetadataOnlyEdit } from './live-examples.ts';
 import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
+import { MISSING_ASSET_RELOAD } from './missing-asset-reload.ts';
 import type { DocumentServices, ProseDocumentData } from './native-document-data.ts';
 import {
   EXAMPLE_UPDATE_DIRECTORY,
@@ -37,6 +38,7 @@ const template = `<!DOCTYPE html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="${FAVICON_HREF}" />
+  ${MISSING_ASSET_RELOAD}
   <script>${PRE_PAINT_THEME_SCRIPT}</script>
   <style>
     @layer cinder.reset, cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
