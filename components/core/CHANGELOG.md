@@ -3,6 +3,7 @@
 ## 0.44.0
 
 - A `SegmentedControl` that scrolls fades each end that hides options, on any background. A focused option and the chosen one are scrolled clear of the fade, without scrolling the page.
+- On the `PageHeader` accent band the eyebrow and description are a translucent white. On the accent and night bands no `SegmentedControl` pill drops a shadow and radios are drawn for the band. The dot pattern ends above the actions row.
 
 ## 0.43.0
 

@@ -627,6 +627,191 @@ for (const width of [320, 390]) {
   }
 }
 
+// ── COR-3605: the bands' text, dots, pills and radios ───────────────────────
+
+/** A computed colour as sRGB channels and alpha, so two colour spaces compare equal. */
+function channels(locator: Locator, property: 'color' | 'backgroundColor' | 'borderTopColor') {
+  return locator.evaluate((element, name) => {
+    const context = document
+      .createElement('canvas')
+      .getContext('2d', { willReadFrequently: true })!;
+    context.fillStyle = getComputedStyle(element)[name];
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data);
+  }, property);
+}
+
+/** The WCAG contrast of two CSS colours, the first painted over the second. */
+function contrastOver(page: Page, foreground: string, backdrop: string): Promise<number> {
+  return page.evaluate(
+    ([over, under]) => {
+      const context = document.createElement('canvas').getContext('2d', {
+        willReadFrequently: true,
+      })!;
+      const luminance = () => {
+        const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
+        const linear = (channel: number) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+      };
+      context.fillStyle = under!;
+      context.fillRect(0, 0, 1, 1);
+      const behind = luminance();
+      context.fillStyle = over!;
+      context.fillRect(0, 0, 1, 1);
+      const front = luminance();
+      return (Math.max(front, behind) + 0.05) / (Math.min(front, behind) + 0.05);
+    },
+    [foreground, backdrop],
+  );
+}
+
+/** The two ends of the accent band's gradient. */
+function bandStops(header: Locator) {
+  return header.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return ['--_cinder-hero-from', '--_cinder-hero-to'].map((name) => style.getPropertyValue(name));
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`the accent band's eyebrow and description are a translucent white at ${width}px`, async ({
+    page,
+  }) => {
+    await open(page, width);
+    const header = page.getByTestId('segmented-accent').locator('.cinder-page-header');
+    const stops = await bandStops(header);
+    for (const part of ['eyebrow', 'description']) {
+      const text = header.locator(`.cinder-page-header__${part}`);
+      const [red, green, blue, alpha] = await channels(text, 'color');
+      expect({ part, white: Math.min(red!, green!, blue!) }).toStrictEqual({ part, white: 255 });
+      expect(alpha).toBeLessThan(255);
+      expect(alpha).toBeGreaterThan(0.77 * 255);
+      const color = await text.evaluate((element) => getComputedStyle(element).color);
+      for (const stop of stops) {
+        expect(await contrastOver(page, color, stop)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+      }
+    }
+  });
+
+  for (const direction of ['ltr', 'rtl'] as const) {
+    test(`no dot is drawn in a control of the actions row, ${width}px ${direction}`, async ({
+      page,
+    }) => {
+      await open(page, width);
+      await page.evaluate((value) => {
+        document.documentElement.dir = value;
+      }, direction);
+      for (const tone of TONES) {
+        const header = page.getByTestId(`segmented-${tone}`).locator('.cinder-page-header');
+        await header.scrollIntoViewIfNeeded();
+        const controls = header.locator('.cinder-page-header__hero-actions > *');
+        const shoot = async (target: Locator) => {
+          await target.scrollIntoViewIfNeeded();
+          const png = await target.screenshot();
+          return png.toString('base64');
+        };
+        const withDots: string[] = [];
+        for (const control of await controls.all()) withDots.push(await shoot(control));
+        const band = header.locator('.cinder-page-header__hero');
+        const whole = await shoot(band);
+        const hidden = await page.addStyleTag({
+          content: '.cinder-page-header__pattern { visibility: hidden !important; }',
+        });
+        const found = await controls.all();
+        for (const [index, control] of found.entries()) {
+          expect(await shoot(control), `${tone} control ${index}`).toBe(withDots[index]!);
+        }
+        // Dots elsewhere on the band stay: with the pattern hidden, the band as a whole changes.
+        expect(await shoot(band)).not.toBe(whole);
+        await hidden.evaluate((node) => (node as Element).remove());
+      }
+    });
+  }
+}
+
+for (const tone of TONES) {
+  test(`no pill on the ${tone} hero has a drop shadow`, async ({ page }) => {
+    await open(page, 1280);
+    const hero = page.getByTestId(`segmented-${tone}`);
+    // Read inside each band, because a dark band is a theme of its own with its own shadow.
+    const smallShadow = (within: Locator) =>
+      within.locator('.cinder-page-header__hero').evaluate((element) => {
+        const probe = element.appendChild(document.createElement('span'));
+        probe.style.boxShadow = 'var(--cinder-shadow-sm)';
+        const value = getComputedStyle(probe).boxShadow;
+        probe.remove();
+        return value;
+      });
+    const small = await smallShadow(hero);
+    expect(small).not.toBe('none');
+    for (const control of ['days', 'radio', 'pressed', 'detached']) {
+      const pill = hero.locator(`#segmented-${tone}-${control}`).locator(CHOSEN);
+      const { shadow } = await paint(pill);
+      expect(shadow, control).not.toContain(small);
+    }
+    // The tint band keeps the control it had.
+    const tint = await paint(page.locator('#segmented-tint-detached').locator(CHOSEN));
+    expect(tint.shadow).toContain(await smallShadow(page.getByTestId('segmented-tint')));
+    // Asked for more contrast, the pill still has its 1px inset edge.
+    await page.emulateMedia({ contrast: 'more' });
+    const detached = hero.locator(`#segmented-${tone}-detached`).locator(CHOSEN);
+    await expect(detached).toHaveCSS('box-shadow', /0px 0px 0px 1px inset/u);
+  });
+
+  test(`a radio on the ${tone} hero is translucent when empty and reads at 3:1`, async ({
+    page,
+  }) => {
+    await open(page, 320);
+    const hero = page.getByTestId(`segmented-${tone}`).locator('.cinder-page-header');
+    const stacked = page.locator(`#segmented-${tone}-radio`);
+    await stack(stacked);
+    const backdrops =
+      tone === 'accent'
+        ? await bandStops(hero)
+        : [
+            await hero.evaluate((element) =>
+              getComputedStyle(element).getPropertyValue('--_cinder-hero-night'),
+            ),
+          ];
+    for (const radios of [stacked, page.getByTestId(`segmented-${tone}`)]) {
+      const empty = radios.locator('.cinder-radio:not(:checked, [data-cinder-checked])').last();
+      const chosen = radios.locator('.cinder-radio:is(:checked, [data-cinder-checked])').last();
+      const [, , , alpha] = await channels(empty, 'backgroundColor');
+      expect(alpha).toBeLessThan(255);
+      const read = (locator: Locator, property: 'backgroundColor' | 'borderTopColor') =>
+        locator.evaluate((element, name) => getComputedStyle(element)[name], property);
+      const dot = await chosen.evaluate(
+        (element) => getComputedStyle(element.nextElementSibling!).backgroundColor,
+      );
+      const edge = await read(empty, 'borderTopColor');
+      const fill = await read(chosen, 'backgroundColor');
+      for (const backdrop of backdrops) {
+        expect(await contrastOver(page, edge, backdrop)).toBeGreaterThanOrEqual(3);
+        expect(await contrastOver(page, fill, backdrop)).toBeGreaterThanOrEqual(3);
+      }
+      expect(await contrastOver(page, dot, fill)).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
+test('a radio off the dark bands and in forced colors is drawn as before', async ({ page }) => {
+  await open(page, 1280);
+  const radio = page.locator('#segmented-tint-kind-wine');
+  const [, , , alpha] = await channels(radio, 'backgroundColor');
+  expect(alpha).toBe(255);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const band = page.locator('#segmented-accent-kind-wine');
+  expect(await channels(band, 'backgroundColor')).toStrictEqual(
+    await channels(radio, 'backgroundColor'),
+  );
+  expect(await channels(band, 'borderTopColor')).toStrictEqual(
+    await channels(radio, 'borderTopColor'),
+  );
+});
+
 test('narrowing a wide control brings the chosen option into view', async ({ page }) => {
   await openOverflow(page, 1280, 'ltr');
   await resizeAndSettle(page, { width: 390, height: 700 });

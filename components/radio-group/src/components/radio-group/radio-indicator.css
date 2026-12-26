@@ -7,9 +7,12 @@
     margin: 0;
     /* An unselected ring is only its edge, so it is the 3:1 contrast tier, not the quiet control
      edge a text field draws (owner decision, 2026-11-11). */
-    border: var(--cinder-border-width) solid var(--cinder-border-contrast);
+    /* A host that draws radios on a band of its own (PageHeader's accent and night heroes) sets the
+       private `--_cinder-radio-*` hooks. Unset, each falls back to the value used everywhere. */
+    border: var(--cinder-border-width) solid
+      var(--_cinder-radio-edge, var(--cinder-border-contrast));
     border-radius: var(--cinder-radius-full);
-    background: var(--cinder-control-background);
+    background: var(--_cinder-radio-fill, var(--cinder-control-background));
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -25,7 +28,7 @@
  * "stick" after tap on touch devices that emulate :hover. */
   @media (hover: hover) {
     .cinder-radio:hover:not(:disabled) {
-      border-color: var(--cinder-border-contrast-hover);
+      border-color: var(--_cinder-radio-edge-hover, var(--cinder-border-contrast-hover));
     }
   }
 
@@ -48,8 +51,8 @@
      carrying `.cinder-radio` and `data-cinder-checked` takes the input's checked look. */
   .cinder-radio:checked,
   .cinder-radio[data-cinder-checked] {
-    background: var(--cinder-accent-solid);
-    border-color: var(--cinder-accent-solid);
+    background: var(--_cinder-radio-checked-fill, var(--cinder-accent-solid));
+    border-color: var(--_cinder-radio-checked-fill, var(--cinder-accent-solid));
   }
 
   /* Sibling indicator: a circular dot cut with `clip-path` (a policy of
@@ -75,7 +78,7 @@
     z-index: 1;
     opacity: 0;
 
-    color: var(--cinder-accent-contrast);
+    color: var(--_cinder-radio-dot, var(--cinder-accent-contrast));
     background-color: currentColor;
     clip-path: circle(21.875%);
   }

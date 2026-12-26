@@ -734,7 +734,7 @@
     background: var(--_cinder-segmented-control-pill);
     color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
     box-shadow:
-      var(--cinder-shadow-sm),
+      var(--_cinder-segmented-control-pill-shadow, var(--cinder-shadow-sm)),
       inset 0 0 0 var(--cinder-border-width)
         var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));
   }

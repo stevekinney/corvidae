@@ -9,6 +9,7 @@
     Segment,
     SegmentedControl,
   } from '@lostgradient/cinder';
+  import Share2 from '@lucide/svelte/icons/share-2';
   import { SvelteSet } from 'svelte/reactivity';
 
   // COR-2327 B2: a narrow header's actions beside the status (`narrowActions="beside-status"`),
@@ -176,6 +177,11 @@
             <Segment value="off">Off</Segment>
           </SegmentedControl>
           <Button variant="primary">Reserve</Button>
+          <!-- COR-3605: the radios a RadioGroup draws on the band, one empty and one chosen. -->
+          <RadioGroup name={`segmented-${tone}-kind`} label="Kind" value="beer">
+            <RadioGroup.Option id={`segmented-${tone}-kind-beer`} value="beer" label="Beer" />
+            <RadioGroup.Option id={`segmented-${tone}-kind-wine`} value="wine" label="Wine" />
+          </RadioGroup>
         {/snippet}
       </PageHeader>
     </div>
