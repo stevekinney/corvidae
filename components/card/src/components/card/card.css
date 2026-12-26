@@ -518,15 +518,15 @@
     content: '';
   }
 
-  /* Forced colors drops the tint and its shadow, so an edge says it instead, as an unedged card's
-   * does. An outline is paint alone too: the box draws in from the block edges and the outline
-   * reaches back out to them, and past the words by the same space-3. */
+  /* Forced colors drops the tint and its shadow, and draws the card's transparent border as a box
+   * at rest. So hover and press thicken that box, in the highlight color: a second outline around
+   * it reads as a drawing fault. */
   @media (forced-colors: active) {
     .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:is(:hover, :active)::before {
-      inset-block: calc(var(--cinder-space-3) - var(--cinder-border-width));
-      border-radius: var(--cinder-radius-sm);
-      outline: var(--cinder-border-width) solid Highlight;
-      outline-offset: calc(var(--cinder-space-3) - var(--cinder-border-width));
+      inset: calc(-1 * var(--cinder-border-width));
+      border-radius: 0;
+      outline: var(--cinder-ring-width) solid Highlight;
+      outline-offset: calc(-1 * var(--cinder-border-width));
       clip-path: none;
     }
   }

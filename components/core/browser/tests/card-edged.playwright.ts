@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
 
@@ -153,14 +154,16 @@ function tint(locator: Locator) {
 }
 
 /**
- * Two-pixel columns at the card's mid-height, both sides: just inside the tint's reach (space-3 past
- * the words, which start one border-width in) and just beyond it.
+ * Columns at the card's mid-height, both sides: `edge` across the card's own side edge, two pixels
+ * just inside the tint's reach (space-3 past the words, which start one border-width in) and two
+ * just beyond it.
  */
 async function reach(page: Page, target: Locator) {
   const box = (await target.boundingBox())!;
-  const column = (x: number) =>
-    page.screenshot({ clip: { x, y: box.y + box.height / 2, width: 2, height: 2 } });
+  const column = (x: number, width = 2) =>
+    page.screenshot({ clip: { x, y: box.y + box.height / 2, width, height: 2 } });
   return {
+    edge: [await column(box.x - 2, 4), await column(box.x + box.width - 2, 4)],
     inside: [await column(box.x - 11), await column(box.x + box.width + 9)],
     beyond: [await column(box.x - 14), await column(box.x + box.width + 12)],
   };
@@ -233,9 +236,15 @@ for (const { mode, theme, forced } of [
         expect.soft(hover.tint.edge, `${name} draws no edge`).toBe('none');
       }
       for (const side of [0, 1]) {
+        // Forced colors thickens the card's own edge and reaches no further than it.
         expect
           .soft(hover.reach.inside[side]!.equals(rest.reach.inside[side]!), `${name} reaches`)
-          .toBe(false);
+          .toBe(forced);
+        if (forced) {
+          expect
+            .soft(hover.reach.edge[side]!.equals(rest.reach.edge[side]!), `${name} edge thickens`)
+            .toBe(false);
+        }
         expect
           .soft(hover.reach.beyond[side]!.equals(rest.reach.beyond[side]!), `${name} stops`)
           .toBe(true);
@@ -262,7 +271,7 @@ for (const { mode, theme, forced } of [
 
 for (const direction of ['ltr', 'rtl'] as const) {
   test(`the tint never makes a 320px ${direction} page scroll sideways`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 800 });
+    await resizeAndSettle(page, { width: 320, height: 800 });
     await open(page, 'light');
     await page.evaluate((value) => (document.documentElement.dir = value), direction);
     await card(page, 'unedged-plain-linked').hover();

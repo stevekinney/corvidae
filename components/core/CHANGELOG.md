@@ -3,7 +3,7 @@
 ## 0.44.0
 
 - Comfortable density no longer darkens the light inset fill: wells, filled fields and borderless lists draw the shared `--cinder-surface-inset`, `oklch(95.5% 0.002 265)`, in place of 92.5%. Dark is unchanged.
-- A linked or clickable `plain` `Card` now shows hover and press: a tint behind it, 12px past its words on both sides, and an edge there in forced colors. At rest it draws nothing, as before.
+- A linked or clickable `plain` `Card` now shows hover and press: a tint behind it, 12px past its words on both sides. In forced colors the card's own edge thickens in the highlight color instead. At rest it draws nothing, as before.
 - `AppBar`'s back chevron points right on a right-to-left page, where it pointed into the title. A left-to-right region inside one keeps it pointing left.
 - `WeekSchedule` keeps each time readable in a right-to-left container, where "2:00 pm" was drawn as "pm 2:00". Each `<time>` now takes its direction from its own words (`dir="auto"`); the two ends of a range still follow the container.
 - Breaking: `Sidebar` is one `<aside popover>` in the server HTML, no longer a `Drawer` on a phone, so a `popovertarget` button opens it with no script. Below `mobileBreakpoint` it now starts closed and sets a bound `collapsed` to `true`. Styles aimed at the old drawer no longer match, and neither does a `dialog[open]` check: an open sidebar is found by `[aria-modal="true"]`. While it is open the rest of the page is `inert`, and above the breakpoint it is no longer a popover, so a `popovertarget` button does nothing there.
