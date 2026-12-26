@@ -1405,7 +1405,7 @@ test.describe('Home on a tablet (05s)', () => {
     checkA11y,
   }) => {
     await openHome(page, 768);
-    await expect(page.locator('aside.weft-shell-sidebar')).toHaveCount(0);
+    await expect(page.locator('aside.weft-shell-sidebar')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
     await expect(
       page.getByRole('banner').getByRole('button', { name: /^Search everything/ }),

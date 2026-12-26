@@ -2,6 +2,11 @@
 
 ## 0.44.0
 
+- Breaking: `Sidebar` is one `<aside popover>` in the server HTML, no longer a `Drawer` on a phone, so a `popovertarget` button opens it with no script. Below `mobileBreakpoint` it now starts closed and sets a bound `collapsed` to `true`. Styles aimed at the old drawer no longer match, and neither does a `dialog[open]` check: an open sidebar is found by `[aria-modal="true"]`. While it is open the rest of the page is `inert`, and above the breakpoint it is no longer a popover, so a `popovertarget` button does nothing there.
+- Breaking: a collapsible `SideNavigationGroup` is a `<details>` and `<summary>`, so a closed one opens with no script. The trigger is no longer a `button`, and a disabled one carries `aria-disabled`.
+- Breaking: `MegaMenu` keeps every section and link in the server HTML, one `<details>` each, so they open with no script. The triggers are `<summary>` elements, not buttons, and closed panels stay in the page.
+- In a right-to-left page a phone `Sidebar` opens from the right, the edge reading starts at, where the drawer it replaces opened from the left.
+- A focus trap and a roving toolbar skip what a closed `<details>` holds, so Tab no longer leaves a `Modal`, `Drawer` or sidebar that ends in a closed `Collapsible`, `AccordionItem` or group.
 - Forced colors draws none of the shared scroll fades, on any edge, and none over a bottom `Drawer`'s footer. A scrolling box whose fade was on painted a themed band over the reader's own colors.
 - What scrolls under a `Drawer` or `Modal` body's fade now passes beneath it. Grouped rows, checkboxes, a multi-select's clear button and other raised controls painted over the bottom fade and ended hard at the footer. Keyboard focus also scrolls a control clear of that fade.
 - On a phone, the foot of a `Modal` sheet and of a bottom `Drawer` now match. The `Modal` leaves 32px (or the safe area) under its last button, where it left 44px, and below 760px a bottom `Drawer` stretches its last footer action and wraps it above the others when they do not fit, as the `Modal` does. A lone action fills the row.
