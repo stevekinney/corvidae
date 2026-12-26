@@ -43,7 +43,6 @@ import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import RunDetailEngineHarness from './run-detail-engine.test-harness.svelte';
 import RunInputOutputHarness from './run-input-output.test-harness.svelte';
-import { durationWords } from './run-rows.ts';
 
 let stub: BureauWorldStub | undefined;
 
@@ -301,9 +300,7 @@ describe('where a run came from', () => {
       ],
     });
 
-    await waitFor(() =>
-      expect(header(view.container)?.textContent).toContain(`took ${durationWords(125_000)}`),
-    );
+    await waitFor(() => expect(header(view.container)?.textContent).toContain('took 2m\u00a05s'));
   });
 });
 

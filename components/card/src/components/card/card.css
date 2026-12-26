@@ -486,6 +486,51 @@
     }
   }
 
+  /* A linked or clickable plain card rests as plain page content, so hover and press draw a tint
+   * behind it, reaching space-3 past both inline edges of the words and flush with its block edges
+   * (COR-3627). The reach is a shadow's spread, clipped to the card's own block edges: paint alone,
+   * so nothing moves and a card at the page's edge never lets the page scroll sideways. The card is
+   * its own stacking context, so the tint stays above whatever fills the page behind it. */
+  .cinder-card[data-cinder-variant='plain'][data-cinder-interactive] {
+    isolation: isolate;
+  }
+
+  .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]::before {
+    position: absolute;
+    inset-block: calc(-1 * var(--cinder-border-width));
+    inset-inline: 0;
+    z-index: -1;
+    background: var(--_cinder-card-plain-tint);
+    box-shadow: 0 0 0 var(--cinder-space-3) var(--_cinder-card-plain-tint);
+    clip-path: inset(0 calc(-1 * var(--cinder-space-3)) round var(--cinder-radius-control));
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:hover::before {
+      --_cinder-card-plain-tint: var(--cinder-surface-hover);
+      content: '';
+    }
+  }
+
+  .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:active::before {
+    --_cinder-card-plain-tint: var(--cinder-surface-pressed);
+    content: '';
+  }
+
+  /* Forced colors drops the tint and its shadow, and draws the card's transparent border as a box
+   * at rest. So hover and press thicken that box, in the highlight color: a second outline around
+   * it reads as a drawing fault. */
+  @media (forced-colors: active) {
+    .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:is(:hover, :active)::before {
+      inset: calc(-1 * var(--cinder-border-width));
+      border-radius: 0;
+      outline: var(--cinder-ring-width) solid Highlight;
+      outline-offset: calc(-1 * var(--cinder-border-width));
+      clip-path: none;
+    }
+  }
+
   @media (forced-colors: active) {
     .cinder-card[data-cinder-tone='danger'] {
       background: Canvas;

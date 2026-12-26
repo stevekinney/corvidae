@@ -132,20 +132,24 @@
           <span>{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
         {/if}
         <StatusDot status={status.dot} label={status.label} labelVisible live={false} />
-        {#if bar !== undefined}
-          <span>
-            {bar.startedAfter < WITH_THE_RUN_MILLISECONDS
-              ? RUN_STEPS_COPY.startedWithRun
-              : RUN_STEPS_COPY.startedAfter(formatDuration(bar.startedAfter))}
-          </span>
-        {:else}
-          <span>{RUN_STEPS_COPY.noStart}</span>
-        {/if}
-        {#if elapsed !== undefined}
-          <span>{RUN_STEPS_COPY.soFar(formatDuration(elapsed))}</span>
-        {:else if entry.duration !== undefined}
-          <span>{RUN_STEPS_COPY.took(formatDuration(entry.duration))}</span>
-        {/if}
+        <!-- When it started and how long it took wrap to the next line together, so neither is left
+             alone on one. -->
+        <span class="ib-step-detail__times">
+          {#if bar !== undefined}
+            <span>
+              {bar.startedAfter < WITH_THE_RUN_MILLISECONDS
+                ? RUN_STEPS_COPY.startedWithRun
+                : RUN_STEPS_COPY.startedAfter(formatDuration(bar.startedAfter))}
+            </span>
+          {:else}
+            <span>{RUN_STEPS_COPY.noStart}</span>
+          {/if}
+          {#if elapsed !== undefined}
+            <span>{RUN_STEPS_COPY.soFar(formatDuration(elapsed))}</span>
+          {:else if entry.duration !== undefined}
+            <span>{RUN_STEPS_COPY.took(formatDuration(entry.duration))}</span>
+          {/if}
+        </span>
         {#if name.raw !== undefined}
           <code class="ib-step-detail__raw">{name.raw}</code>
         {/if}
@@ -378,11 +382,15 @@
     overflow-wrap: anywhere;
   }
 
-  .ib-step-detail__status {
+  .ib-step-detail__status,
+  .ib-step-detail__times {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--cinder-space-1) var(--cinder-space-3);
+  }
+
+  .ib-step-detail__status {
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);

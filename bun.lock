@@ -5955,6 +5955,22 @@
         "typescript": "catalog:",
       },
     },
+    "packages/operative-copilot": {
+      "name": "@lostgradient/operative-copilot",
+      "dependencies": {
+        "@lostgradient/model-connections": "workspace:*",
+        "@lostgradient/operative": "workspace:*",
+        "armorer": "workspace:*",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/operative-gemini": {
       "name": "@lostgradient/operative-gemini",
       "dependencies": {
@@ -6846,7 +6862,7 @@
     "shiki": "^3.21.0",
     "smol-toml": "^1.9.0",
     "standardwebhooks": "^1.1.1",
-    "stripe": "^23.4.0",
+    "stripe": "~23.4.0",
     "svelte": "5.61.1",
     "svelte-check": "4.7.6",
     "svelte2tsx": "^0.7.33",
@@ -7488,6 +7504,8 @@
     "@lostgradient/operative-claude": ["@lostgradient/operative-claude@workspace:packages/operative-claude"],
 
     "@lostgradient/operative-codex": ["@lostgradient/operative-codex@workspace:packages/operative-codex"],
+
+    "@lostgradient/operative-copilot": ["@lostgradient/operative-copilot@workspace:packages/operative-copilot"],
 
     "@lostgradient/operative-gemini": ["@lostgradient/operative-gemini@workspace:packages/operative-gemini"],
 

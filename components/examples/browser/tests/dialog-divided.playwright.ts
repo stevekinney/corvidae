@@ -109,23 +109,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
-/** How far, in one colour channel, what shows in a strip strays from the dialog's surface. */
-async function strayFromSurface(
+/** How far, in one colour channel, what shows in a strip strays from a surface's colour. */
+async function strayFrom(
   page: Page,
   clip: { x: number; y: number; width: number; height: number },
-  panel: Locator,
+  reference: Locator,
 ): Promise<number> {
   const picture = await page.screenshot({ clip });
   // A non-modal drawer's header paints nothing of its own: the surface is the nearest one that does.
-  const surface = await panel
-    .locator('.cinder-drawer__header, .cinder-modal__header')
-    .evaluate((header) => {
-      let element: Element = header;
-      while (getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)') {
-        element = element.parentElement!;
-      }
-      return getComputedStyle(element).backgroundColor;
-    });
+  const surface = await reference.evaluate((start) => {
+    let element: Element = start;
+    while (getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)') {
+      element = element.parentElement!;
+    }
+    return getComputedStyle(element).backgroundColor;
+  });
   return page.evaluate(
     async ({ encoded, colour }) => {
       const response = await fetch(`data:image/png;base64,${encoded}`);
@@ -148,6 +146,13 @@ async function strayFromSurface(
   );
 }
 
+/** How far what shows in a strip strays from the dialog's own surface. */
+const strayFromSurface = (
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number },
+  panel: Locator,
+) => strayFrom(page, clip, panel.locator('.cinder-drawer__header, .cinder-modal__header'));
+
 /** What a filter sheet is made of, each of which paints as a positioned box. */
 const underTheEdge = [
   { name: 'a grouped row', selector: '.cinder-grouped-list-item__trailing' },
@@ -155,52 +160,215 @@ const underTheEdge = [
   { name: 'a switch', selector: '.cinder-setting-row .cinder-toggle input' },
   { name: 'a pressed chip', selector: '.cinder-chip' },
   { name: 'a checkbox', selector: 'input.cinder-checkbox' },
+  { name: 'a clear button at z-index 2', selector: '.cinder-multi-select__clear' },
 ] as const;
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const { name, kind, viewport, block } of surfaces) {
-    test(`${colorScheme}: ${name} with divided={false} fades every control under its header and footer`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-      await page.addInitScript(
-        (theme) => localStorage.setItem('browser-fixture-theme', theme),
-        colorScheme,
-      );
-      await resizeAndSettle(page, viewport);
-      const panel = await show(page, block, `Open ${kind} undivided controls`);
-      const body = panel.locator(`.cinder-${block}__body`);
-      await expect(body).toHaveAttribute('data-cinder-scrollable', '');
-      for (const edge of ['start', 'end'] as const) {
-        for (const control of underTheEdge) {
-          const target = body.locator(control.selector).first();
-          // Put the control's middle on the body's edge, so half of it has scrolled under.
-          const { straddles, ...clip } = await target.evaluate((element, side) => {
-            const scroller = element.closest('.cinder-drawer__body, .cinder-modal__body')!;
-            const own = element.getBoundingClientRect();
-            const outer = scroller.getBoundingClientRect();
-            const line = side === 'start' ? outer.top : outer.bottom;
-            scroller.scrollTop += own.top + own.height / 2 - line;
-            const moved = element.getBoundingClientRect();
-            return {
-              straddles: moved.top < line - 1 && moved.bottom > line + 1,
-              x: moved.x,
-              y: side === 'start' ? line : line - 1,
-              width: moved.width,
-              height: 1,
-            };
-          }, edge);
-          expect(straddles, `${control.name} stands across the ${edge} edge`).toBe(true);
-          await expect
-            .poll(() => strayFromSurface(page, clip, panel), {
-              message: `${control.name} at the ${edge} edge`,
-            })
-            .toBeLessThanOrEqual(16);
+    for (const { form, edges } of [
+      { form: 'undivided', edges: ['start', 'end'] },
+      // A divided body fades at its end only.
+      { form: 'divided', edges: ['end'] },
+    ] as const) {
+      test(`${colorScheme}: ${name}, ${form}, fades every control that scrolls under its fades`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        await page.addInitScript(
+          (theme) => localStorage.setItem('browser-fixture-theme', theme),
+          colorScheme,
+        );
+        await resizeAndSettle(page, viewport);
+        const panel = await show(page, block, `Open ${kind} ${form} controls`);
+        const body = panel.locator(`.cinder-${block}__body`);
+        await expect(body).toHaveAttribute('data-cinder-scrollable', '');
+        expect(
+          await body
+            .locator('.cinder-multi-select__clear')
+            .evaluate((element) => Number(getComputedStyle(element).zIndex)),
+        ).toBeGreaterThanOrEqual(2);
+        for (const edge of edges) {
+          for (const control of underTheEdge) {
+            const target = body.locator(control.selector).first();
+            // Put the control's middle on the body's edge, so half of it has scrolled under.
+            const { straddles, ...clip } = await target.evaluate((element, side) => {
+              const scroller = element.closest('.cinder-drawer__body, .cinder-modal__body')!;
+              const own = element.getBoundingClientRect();
+              const outer = scroller.getBoundingClientRect();
+              const line = side === 'start' ? outer.top : outer.bottom;
+              scroller.scrollTop += own.top + own.height / 2 - line;
+              const moved = element.getBoundingClientRect();
+              return {
+                straddles: moved.top < line - 1 && moved.bottom > line + 1,
+                x: moved.x,
+                y: side === 'start' ? line : line - 1,
+                width: moved.width,
+                height: 1,
+              };
+            }, edge);
+            expect(straddles, `${control.name} stands across the ${edge} edge`).toBe(true);
+            await expect
+              .poll(() => strayFromSurface(page, clip, panel), {
+                message: `${control.name} at the ${edge} edge`,
+              })
+              .toBeLessThanOrEqual(16);
+          }
         }
-      }
-    });
+      });
+    }
   }
 }
+
+for (const [kind, block, viewport] of [
+  ['side', 'drawer', desk],
+  ['modal', 'modal', desk],
+  ['bottom', 'drawer', phone],
+  ['modal', 'modal', phone],
+] as const) {
+  test(`a popover and a menu from the body of a ${kind} ${block} at ${viewport.width}px stand above the fade`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await resizeAndSettle(page, viewport);
+    for (const { name, overlay } of [
+      { name: 'Show hours', overlay: '.cinder-popover' },
+      { name: 'Order', overlay: '.cinder-dropdown-menu' },
+    ]) {
+      // A dialog of its own for each, so nothing the last one left open is in the way.
+      const panel = await show(page, block, `Open ${kind} divided controls`);
+      const body = panel.locator(`.cinder-${block}__body`);
+      await expect(body).toHaveAttribute('data-cinder-scrollable', '');
+      // The fades paint the dialog's surface, which an overlay shares, so give them a colour that
+      // would show on one.
+      await page.addStyleTag({
+        content: `.cinder-${block}__body, .cinder-${block}__footer {
+          --_cinder-scroll-fade-color: magenta !important;
+          --_cinder-drawer-footer-fade-color: magenta !important;
+        }`,
+      });
+      const trigger = body.getByRole('button', { name, exact: true });
+      // Just above the fade, so what opens below the trigger lies over it.
+      await trigger.evaluate((element) => {
+        const scroller = element.closest('.cinder-drawer__body, .cinder-modal__body')!;
+        const own = element.getBoundingClientRect();
+        const outer = scroller.getBoundingClientRect();
+        scroller.scrollTop += own.bottom - (outer.bottom - 24);
+      });
+      const edge = await body.evaluate((element) => element.getBoundingClientRect().bottom - 2);
+      await trigger.click();
+      const opened = page.locator(overlay).filter({ visible: true });
+      await expect(opened).toBeVisible();
+      await expect
+        .poll(async () => {
+          const box = (await opened.boundingBox())!;
+          return box.y < edge && box.y + box.height > edge;
+        }, `${name} lies across the fade`)
+        .toBe(true);
+      const box = (await opened.boundingBox())!;
+      await expect
+        .poll(
+          () => strayFrom(page, { x: box.x + 2, y: edge, width: 3, height: 1 }, opened),
+          `${name} is not faded`,
+        )
+        .toBeLessThanOrEqual(16);
+    }
+  });
+}
+
+for (const [kind, block, viewport] of [
+  ['bottom', 'drawer', phone],
+  ['side', 'drawer', desk],
+  ['modal', 'modal', phone],
+  ['modal', 'modal', desk],
+] as const) {
+  test(`Tab scrolls a control clear of the fade of a divided ${kind} ${block} at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await resizeAndSettle(page, viewport);
+    const panel = await show(page, block, `Open ${kind} divided controls`);
+    const chips = panel.locator(`.cinder-${block}__body button.cinder-chip`);
+    await chips.nth(1).evaluate((chip) => {
+      const scroller = chip.closest('.cinder-drawer__body, .cinder-modal__body')!;
+      scroller.scrollTop +=
+        chip.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + 2;
+    });
+    await chips.nth(0).evaluate((chip: HTMLElement) => chip.focus({ preventScroll: true }));
+    await page.keyboard.press('Tab');
+    await expect(chips.nth(1)).toBeFocused();
+    // The end fade is the body's own, or a bottom sheet footer's where the body draws none.
+    const clearance = await chips.nth(1).evaluate((chip) => {
+      const scroller = chip.closest('.cinder-drawer__body, .cinder-modal__body')!;
+      const own = getComputedStyle(scroller, '::after');
+      const fade =
+        own.content === 'none' ? getComputedStyle(scroller.nextElementSibling!, '::before') : own;
+      return (
+        scroller.getBoundingClientRect().bottom -
+        chip.getBoundingClientRect().bottom -
+        parseFloat(fade.height)
+      );
+    });
+    expect(clearance, 'clear of the fade').toBeGreaterThanOrEqual(-1);
+  });
+}
+
+/** Where each footer button sits inside its panel, and the space under the last of them. */
+async function foot(page: Page, block: string, label: string) {
+  const panel = await show(page, block, label);
+  const measured = await panel.evaluate((element, name) => {
+    const outer = element.getBoundingClientRect();
+    const footer = element.querySelector(`.cinder-${name}__footer`)!;
+    const buttons = [...footer.querySelectorAll('button')].map((button) => {
+      const box = button.getBoundingClientRect();
+      return {
+        x: Math.round(box.x - outer.x),
+        width: Math.round(box.width),
+        // Which line the button is on, from inside the footer's rule, which a bottom sheet
+        // does not draw.
+        line: Math.round(box.y - footer.getBoundingClientRect().y - footer.clientTop),
+        below: Math.round(outer.bottom - box.bottom),
+      };
+    });
+    return { paddingEnd: getComputedStyle(footer).paddingBottom, buttons };
+  }, block);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  return measured;
+}
+
+for (const width of [320, 390]) {
+  test(`at ${width}px a bottom sheet Drawer lays out its footer as a docked Modal does`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await resizeAndSettle(page, { width, height: 844 });
+    for (const form of ['', ' wordy']) {
+      const modal = await foot(page, 'modal', `Open modal${form}`);
+      const drawer = await foot(page, 'drawer', `Open bottom${form}`);
+      // The panel owns the space under a docked sheet's last button.
+      expect(modal.paddingEnd, `modal${form}`).toBe('0px');
+      expect(Math.min(...modal.buttons.map((button) => button.below)), `modal${form}`).toBe(32);
+      const layout = ({ buttons }: typeof modal) =>
+        buttons.map(({ x, width: size, line }) => ({ x, width: size, line }));
+      expect(layout(drawer), `drawer${form}`).toEqual(layout(modal));
+      const [reset, confirm] = drawer.buttons;
+      expect(confirm!.width, `the confirmation stretches${form}`).toBeGreaterThan(reset!.width);
+      if (form !== '') expect(confirm!.line, 'and wraps above').toBeLessThan(reset!.line);
+    }
+  });
+}
+
+test('from 760px a bottom Drawer keeps its compact footer actions at the end', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, stretched] of [
+    [759, true],
+    [760, false],
+  ] as const) {
+    await resizeAndSettle(page, { width, height: 844 });
+    const { buttons } = await foot(page, 'drawer', 'Open bottom');
+    expect(buttons[1]!.width > width / 2, `${width}px`).toBe(stretched);
+  }
+});
 
 for (const [kind, block, viewport] of [
   ['bottom', 'drawer', phone],
@@ -256,6 +424,49 @@ for (const [kind, block, viewport] of [
     const box = (await body.boundingBox())!;
     const clip = { x: box.x + box.width / 2, y: box.y, width: 8, height: 1 };
     await expect.poll(() => strayFromSurface(page, clip, panel)).toBeGreaterThan(16);
+  });
+}
+
+/** Whether an element's pseudo-element paints anything: it has content and is not transparent. */
+const paints = (target: Locator, pseudo: '::before' | '::after') =>
+  target.evaluate((element, name) => {
+    const style = getComputedStyle(element, name);
+    return style.content !== 'none' && Number(style.opacity) > 0;
+  }, pseudo);
+
+for (const [kind, block, viewport] of [
+  ['bottom', 'drawer', phone],
+  ['side', 'drawer', desk],
+  ['modal', 'modal', phone],
+  ['modal', 'modal', desk],
+] as const) {
+  test(`forced colors: a scrolling ${kind} ${block} at ${viewport.width}px paints no fade`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await resizeAndSettle(page, viewport);
+    for (const form of ['', ' undivided']) {
+      const panel = await show(page, block, `Open ${kind}${form}`);
+      const body = panel.locator(`.cinder-${block}__body`);
+      await body.evaluate((element) => {
+        element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
+      });
+      // Both attributes must be set, or nothing is being asked of the stylesheet.
+      await expect(body).toHaveAttribute('data-cinder-overflows', '');
+      if (form !== '') await expect(body).toHaveAttribute('data-cinder-overflows-start', '');
+      for (const pseudo of ['::before', '::after'] as const) {
+        await expect.poll(() => paints(body, pseudo), `body${form} ${pseudo}`).toBe(false);
+      }
+      const footer = panel.locator(`.cinder-${block}__footer`);
+      await expect.poll(() => paints(footer, '::before'), `footer${form}`).toBe(false);
+      // With no fade, the divided foot ends what scrolls under it at a line; undivided draws none.
+      await expect(footer, `footer edge${form}`).toHaveCSS(
+        'border-top-width',
+        form === '' ? '1px' : '0px',
+      );
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+    }
   });
 }
 

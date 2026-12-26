@@ -43,7 +43,8 @@
  * well sits at 0.955, neutral (chroma 0.002 since COR-2450, hue 265), so the faint hairline still
  * reads 1.1:1 on it. The order is inset < canvas < surface = raised: a white panel separates from the
  * page by fill, and a well recedes inside it. The comfortable density keeps its deeper steps
- * (canvas 0.955, well 0.925).
+ * (canvas 0.955, well 0.925); both are
+ * gone now (COR-2697 made the page white, COR-3601 gave comfortable the shared well).
  *
  * COR-2697 (owner, 2026-11-25: "I am tired of the drab Cinder background") made the page white in
  * both densities. The order is now inset < canvas = surface = raised: a white panel parts from the

@@ -185,8 +185,14 @@ describe('Button link variant', () => {
     expectDeclaration(block, 'text-decoration', 'underline');
     expectDeclaration(block, 'padding', '0');
     expectDeclaration(block, 'min-height', '0');
+    // A transparent border still takes its pixel, which starts the word to the right of the text above.
+    expectDeclaration(block, 'border', '0');
     expectDeclaration(block, 'font-size', 'inherit');
     expectDeclaration(block, 'line-height', 'inherit');
+    // The focus ring stands clear of the word, and focusing it moves nothing.
+    const focused = readCssRuleBlock(source, '.cinder-button.button-variant-link:focus-visible');
+    expectDeclaration(focused, 'padding-inline', 'var(--cinder-space-0-5)');
+    expectDeclaration(focused, 'margin-inline', 'calc(-1 * var(--cinder-space-0-5))');
     // The underline stays on hover (every other button drops it), and a coarse pointer's raised
     // height never reaches the word: its 44px is the hit area's pseudo-element.
     expectDeclaration(

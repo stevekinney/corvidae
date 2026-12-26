@@ -2,17 +2,34 @@
 
 ## 0.44.0
 
+- A `SegmentedControl` that scrolls fades each end that hides options, on any background. A focused option and the chosen one are scrolled clear of the fade, without scrolling the page.
+- On the `PageHeader` accent band the eyebrow and description are a translucent white. On the accent and night bands no `SegmentedControl` pill drops a shadow and radios are drawn for the band. The dot pattern ends above the actions row.
+- In forced colors every disabled `SegmentedControl` label is `GrayText`, and a disabled chosen option no longer takes the selection fill. A chosen tab keeps its bar there, enabled or disabled.
+- `PageHeader`'s `actionsNote` has a column at least 6rem wide, so it no longer wraps a few letters per line under an icon button. With a note, the create "+" keeps the edge it has without one.
+- A `PageHeader` title shown in full in a face taller than its line no longer gets a tooltip and a tab stop.
+- Comfortable density no longer darkens the light inset fill: wells, filled fields and borderless lists draw the shared `--cinder-surface-inset`, `oklch(95.5% 0.002 265)`, in place of 92.5%. Dark is unchanged.
+- A linked or clickable `plain` `Card` now shows hover and press: a tint behind it, 12px past its words on both sides. In forced colors the card's own edge thickens in the highlight color instead. At rest it draws nothing, as before.
+- `AppBar`'s back chevron points right on a right-to-left page, where it pointed into the title. A left-to-right region inside one keeps it pointing left.
+- `WeekSchedule` keeps each time readable in a right-to-left container, where "2:00 pm" was drawn as "pm 2:00". Each `<time>` now takes its direction from its own words (`dir="auto"`); the two ends of a range still follow the container.
 - Breaking: `Sidebar` is one `<aside popover>` in the server HTML, no longer a `Drawer` on a phone, so a `popovertarget` button opens it with no script. Below `mobileBreakpoint` it now starts closed and sets a bound `collapsed` to `true`. Styles aimed at the old drawer no longer match, and neither does a `dialog[open]` check: an open sidebar is found by `[aria-modal="true"]`. While it is open the rest of the page is `inert`, and above the breakpoint it is no longer a popover, so a `popovertarget` button does nothing there.
 - Breaking: a collapsible `SideNavigationGroup` is a `<details>` and `<summary>`, so a closed one opens with no script. The trigger is no longer a `button`, and a disabled one carries `aria-disabled`.
 - Breaking: `MegaMenu` keeps every section and link in the server HTML, one `<details>` each, so they open with no script. The triggers are `<summary>` elements, not buttons, and closed panels stay in the page.
 - In a right-to-left page a phone `Sidebar` opens from the right, the edge reading starts at, where the drawer it replaces opened from the left.
 - A focus trap and a roving toolbar skip what a closed `<details>` holds, so Tab no longer leaves a `Modal`, `Drawer` or sidebar that ends in a closed `Collapsible`, `AccordionItem` or group.
+- Forced colors draws none of the shared scroll fades, on any edge, and none over a bottom `Drawer`'s footer. A scrolling box whose fade was on painted a themed band over the reader's own colors. A bottom `Drawer` that draws dividers now draws one over its footer there.
+- What scrolls under a `Drawer` or `Modal` body's fade now passes beneath it. Grouped rows, checkboxes, a multi-select's clear button and other raised controls painted over the bottom fade and ended hard at the footer. Keyboard focus also scrolls a control clear of that fade.
+- On a phone, a `Modal` sheet and a bottom `Drawer` now lay out their footer actions alike. The `Modal` leaves 32px (or the safe area) under its last button, where it left 44px, and below 760px a bottom `Drawer` stretches its last footer action and wraps it above the others when they do not fit, as the `Modal` does. A lone action fills the row.
 - `SignInForm` signs a person in with an emailed code, a passkey, another service or a recovery code. Its forms and links work before the page hydrates and without JavaScript, and it never calls WebAuthn: the application passes `onPasskey`.
 - `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
 - `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
 
 ## 0.43.0
 
+- `PayloadInspector` accepts an `empty` snippet, which keeps the card and its header when there is no payload and says why in the body. A card's header is as tall without its switch as with it, so two cards side by side line up.
+- `PayloadInspector` counts its fields once: the header says "4 fields", and only the end of the Fields list says how many more are in JSON. In the one-line layout a field's label is muted, so it no longer reads as one phrase with its value.
+- A `DescriptionList` `tags` definition draws its counted system tags and its "Add a tag" at the size of the other values, and "Add a tag" is an underlined link. An absent value takes that size too.
+- A `Button` with `variant="link"` has no border, so its words start on the edge of the text above it.
+- New token `--cinder-fill-track-quiet`: a fainter `--cinder-fill-track`, for a list that repeats one bar on every row.
 - A `Timeline` with `variant="list"` whose events are all `plain` starts every row at the list's own edge. Its past runs kept room for a marker no row drew, and its band kept a dot in that room. What a band opens then starts under the band's title, and in every list a rule closes it when another row follows.
 - `Timeline` accepts `dateSize`, the least width of a date in a `variant="list"` row, so what follows the dates starts on one line. The dates a band opens are regular weight.
 - The line beside a `Timeline`'s Now marker is always 2px. It was 1.5px, which drew as one pixel or two depending on where the row fell.

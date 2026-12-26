@@ -36,6 +36,8 @@
     'detached-md': 'queued',
   });
   const showDisabled = query.has('disabled');
+  // COR-3624: every shape of control with a disabled option, chosen or not, for forced colors.
+  const showForcedDisabled = query.has('forcedDisabled');
   // COR-3348: a control that becomes a Select in a narrow column, in either direction.
   const showOverflowSelect = query.has('overflowSelect');
   const sections = ['Design', 'Library', 'Perform', 'Pedal', 'Guide'] as const;
@@ -115,6 +117,45 @@
       >
     </SegmentedControl>
     <span data-testid="disabled-following">Following content</span>
+  </div>
+{/if}
+
+{#if showForcedDisabled}
+  <div class="divided-columns">
+    {#each [true, false] as divided (divided)}
+      {@const key = divided ? 'divided' : 'undivided'}
+      <div class="divided-column" data-testid={`forced-${key}`}>
+        {#each [{ name: 'idle', value: 'one' }, { name: 'chosen', value: 'two' }] as choice (choice.name)}
+          {#each [{ name: 'attached' }, { name: 'detached', detached: true }, { name: 'tablist', variant: 'tablist' as const }, { name: 'stacked', narrow: true }, { name: 'wholly', disabled: true }] as shape (shape.name)}
+            <div class={shape.narrow ? 'narrow-column' : undefined}>
+              <SegmentedControl
+                id={`forced-${key}-${shape.name}-${choice.name}`}
+                label={`${shape.name} ${choice.name}`}
+                value={choice.value}
+                detached={shape.detached ?? false}
+                variant={shape.variant ?? 'radiogroup'}
+                disabled={shape.disabled ?? false}
+                {...divided ? {} : { divided }}
+              >
+                <Segment value="one">Morning</Segment>
+                <Segment value="two" disabled>Afternoon</Segment>
+                <Segment value="three">Evening</Segment>
+              </SegmentedControl>
+            </div>
+          {/each}
+          <SegmentedControl
+            id={`forced-${key}-navigation-${choice.name}`}
+            label={`navigation ${choice.name}`}
+            variant="navigation"
+            {...divided ? {} : { divided }}
+          >
+            <Segment href="#one" current={choice.value === 'one'}>Morning</Segment>
+            <Segment href="#two" current={choice.value === 'two'} disabled>Afternoon</Segment>
+            <Segment href="#three">Evening</Segment>
+          </SegmentedControl>
+        {/each}
+      </div>
+    {/each}
   </div>
 {/if}
 
@@ -260,7 +301,7 @@
   </div>
 {/if}
 
-{#if !showDivided && !showCompact && !showTouchReach && !showDisabled && !showOverflowSelect}
+{#if !showDivided && !showCompact && !showTouchReach && !showDisabled && !showOverflowSelect && !showForcedDisabled}
   <div class="example-grid gap-4">
     <SegmentedControl
       id="segmented-sizing-sm"
@@ -358,6 +399,11 @@
     justify-items: start;
     gap: var(--cinder-space-4);
     min-inline-size: calc(var(--cinder-space-4) * 16);
+  }
+
+  /* Narrower than three words, so a radio control stacks. */
+  .narrow-column {
+    inline-size: var(--cinder-space-24);
   }
 
   .compact-column {
