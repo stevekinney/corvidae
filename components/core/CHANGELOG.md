@@ -6,6 +6,7 @@
 - In a time-led `GroupedList`, an `action` button with words shares the name's first baseline.
 - A time-led list with a picture and an `action` in its rows puts every time above its name under `23rem`, so a wide font no longer breaks a word of the name or drops the button under it. With enlarged text in the narrowest list, "Suggested" wraps instead of widening its row.
 - A narrow time-led row with text `actions` has more room above them, and ends its trailing value 16px from the group's edge where no chevron or `action` stands there.
+- The `GroupedListItem` README's example of `--cinder-grouped-list-item-time-column-width` is `6.75rem`: its `6.5rem` was too narrow for "11 pm–2 am" at a 19px window.
 
 ## 0.43.0
 

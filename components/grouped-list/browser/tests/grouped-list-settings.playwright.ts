@@ -33,13 +33,13 @@ function measure(page: Page, testId: string) {
     });
 }
 
-test('a wide row takes a 104px lead and a 13px caption, and keeps its 15px subtitle', async ({
+test('a wide row takes a 108px lead and a 13px caption, and keeps its 15px subtitle', async ({
   page,
 }) => {
   await open(page);
   const row = await measure(page, 'wide-set');
   expect(row.row).toBe(608);
-  expect(row.lead).toBe(104);
+  expect(row.lead).toBe(108);
   expect(row.window).toBe(19);
   expect(row.caption).toBe(13);
   expect(row.subtitle).toBe(15);
@@ -49,7 +49,7 @@ test('a wide row takes a 104px lead and a 13px caption, and keeps its 15px subti
 test('a narrow row takes the same settings', async ({ page }) => {
   await open(page);
   const row = await measure(page, 'narrow-set');
-  expect(row.lead).toBe(104);
+  expect(row.lead).toBe(108);
   expect(row.caption).toBe(13);
 });
 
@@ -64,6 +64,38 @@ test('unset, the lead is 112px wide and 100px narrow, with its own caption sizes
   expect(narrow.lead).toBe(100);
   expect(narrow.caption).toBe(12);
 });
+
+// COR-3608: the README's width holds the longest window the list shows, at the default window size
+// and at the settings fixture's 19px.
+for (const testId of ['wide-set', 'narrow-set', 'wide-example', 'narrow-example']) {
+  test(`in ${testId}, the longest window ends inside its column`, async ({ page }) => {
+    await open(page);
+    const fit = await page
+      .getByTestId(testId)
+      .getByTestId('soon')
+      .evaluate((row) => {
+        const lead = row.querySelector('.cinder-grouped-list-item__lead')!;
+        const window_ = row.querySelector('.cinder-grouped-list-item__lead-window')!;
+        const range = document.createRange();
+        range.selectNodeContents(window_);
+        const text = range.getBoundingClientRect();
+        const style = getComputedStyle(lead);
+        const column = lead.getBoundingClientRect();
+        return {
+          text: window_.textContent.trim(),
+          size: getComputedStyle(window_).fontSize,
+          textWidth: text.width,
+          columnWidth: column.width - Number.parseFloat(style.paddingInlineEnd),
+          past: Math.max(
+            column.left - text.left,
+            text.right - (column.right - Number.parseFloat(style.paddingInlineEnd)),
+          ),
+        };
+      });
+    expect(fit.text).toBe('11 pm–2 am');
+    expect(fit.past).toBeLessThanOrEqual(0.5);
+  });
+}
 
 /** What a group draws: its fill, its border and the overlay that carries the page edge. */
 function surface(page: Page, testId: string) {
