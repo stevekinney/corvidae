@@ -19,11 +19,13 @@
     'actions',
   ] as const;
   const WINDOWS = ['short', 'long', 'minimum'] as const;
-  // A long name that wraps, and short ones with and without a stale age beside the value.
+  // A long name that wraps, short ones with and without a stale age beside the value, and one
+  // word longer than a narrow row.
   const NAMES = [
     { suffix: '', text: 'Fern and Fig Neighborhood Kitchen', stale: true },
     { suffix: ' short-name', text: 'Elm Hall', stale: true },
     { suffix: ' short-name fresh', text: 'Elm Hall', stale: false },
+    { suffix: ' one-word', text: 'Llanfairpwllgwyngyllgogerychwyrndrobwll', stale: true },
   ] as const;
   const CASES = LEADING.flatMap((leading) =>
     TRAILING.flatMap((trailing) =>
