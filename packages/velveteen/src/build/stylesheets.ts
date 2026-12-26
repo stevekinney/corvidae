@@ -6,7 +6,7 @@ import type {
   ProductionManifest,
 } from "./manifest-types.ts";
 import { publicAssetUrl } from "./paths.ts";
-import { rootErrorNode } from "../data/errors.ts";
+import { unmatchedRoute } from "../data/errors.ts";
 
 /** Only explicitly declared, unconditional global styles can move ahead of route CSS. */
 export async function buildSharedStylesheets(
@@ -122,6 +122,7 @@ export function routeStylesheets(
   };
   const layouts = (indexes: Array<number | null>) =>
     indexes.flatMap((index) => sheets(index, "layout"));
+  const unmatched = unmatchedRoute(options.manifest);
   return {
     routes: Object.fromEntries(
       options.manifest.routes.map((route) => [
@@ -143,6 +144,9 @@ export function routeStylesheets(
         },
       ]),
     ),
-    unmatchedStylesheets: sheets(rootErrorNode(options.manifest), "error"),
+    unmatchedStylesheets: ordered([
+      ...layouts(unmatched.layouts),
+      ...sheets(unmatched.errors[0], "error"),
+    ]),
   };
 }

@@ -1,21 +1,32 @@
 /**
  * The Weft adapter's criteria (COR-3258), against a loopback server with both of Weft's clients.
- * AC12 is the issue's binding outcome table, one test per row and transport.
+ * AC12 is the issue's binding outcome table, one test per row and transport. The tests that wait for
+ * a lease to run out or a drain deadline to pass are in `weft-worker.slow.test.ts`.
  */
-import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { quietFor, waitUntil } from '@lostgradient/testing';
 
 import type { WorkerHostPorts } from './types.ts';
 import {
-  createEngineRig,
-  createEnrolledMachine,
+  attemptOf,
+  connected,
   createHostRig,
-  createTap,
+  failureOf,
+  held,
   heldHeartbeats,
+  logs,
+  lose,
   PROVIDER_CREDENTIAL,
+  running,
+  serve,
   SERVER_KEY,
+  shutDown,
+  startEcho,
+  tap,
   TRANSPORTS,
+  useRigCleanup,
+  world,
   type EngineRig,
   type EngineRigOptions,
   type EnrolledMachine,
@@ -30,105 +41,17 @@ import {
 } from './weft-worker.ts';
 import { barrier, OWNER, SCOPE } from './worker-host.test-support.ts';
 
-const tap = createTap();
-const cleanups: (() => Promise<unknown>)[] = [];
-const logs: unknown[] = [];
-const spies: { mockRestore(): void }[] = [];
+const WEBSOCKET: readonly Transport[] = ['websocket'];
 
-beforeEach(() => {
-  tap.state.partitioned = false;
-  tap.state.dropAcknowledgement = false;
-  tap.state.dropped = 0;
-  tap.state.tasks = 0;
-  tap.state.rewrite = undefined;
-  tap.state.refused = false;
-  tap.install();
-  logs.length = 0;
-  for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-    spies.push(spyOn(console, method).mockImplementation((...args) => void logs.push(args)));
-  }
-});
-
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
-  for (const spy of spies.splice(0)) spy.mockRestore();
-  tap.restore();
-});
-
-async function world(options: EngineRigOptions = {}) {
-  const rig = await createEngineRig(options);
-  cleanups.push(() => rig.stop());
-  const machine = await createEnrolledMachine();
-  return { rig, machine };
-}
-
-function serve(options: HostRigOptions): HostRig {
-  const host = createHostRig(options);
-  cleanups.push(() => host.stop());
-  return host;
-}
-
-async function connected(
-  transport: Transport,
-  rig: EngineRig,
-  machine: EnrolledMachine,
-  options: Partial<HostRigOptions> = {},
-) {
-  const host = serve({ transport, rig, machine, ...options });
-  await host.ready();
-  return host;
-}
+useRigCleanup();
 
 const modelInput = { model: 'model-one', tools: [], input: { prompt: 'hello' } };
-
-/** Starts a plain Activity with a sound claim and waits for its task. */
-async function startEcho(rig: EngineRig, machine: EnrolledMachine, retry = false) {
-  rig.claims.header = machine.claim();
-  const handle = await rig.start('synthetic', { value: 1 }, retry);
-  const [operationId] = await rig.dispatched();
-  return { handle, operationId: operationId! };
-}
 
 async function startModel(rig: EngineRig, machine: EnrolledMachine) {
   rig.claims.header = machine.connectionClaim();
   const handle = await rig.start('model', modelInput);
   const [operationId] = await rig.dispatched();
   return { handle, operationId: operationId! };
-}
-
-async function failureOf(handle: { result(): Promise<unknown> }): Promise<string> {
-  return handle.result().then(
-    () => 'completed',
-    (error: Error) => error.message,
-  );
-}
-
-/** An Activity that runs until the test releases it, or until its signal aborts. */
-function held() {
-  const gate = barrier();
-  const seen = { signal: undefined as AbortSignal | undefined };
-  return {
-    ...gate,
-    seen,
-    honoring: async (input: unknown, context: { signal: AbortSignal }) => {
-      seen.signal = context.signal;
-      const aborted = new Promise<never>((_resolve, reject) => {
-        context.signal.addEventListener('abort', () => reject(new Error('aborted')));
-      });
-      await Promise.race([gate.pause(), aborted]);
-      return input;
-    },
-    ignoring: async (input: unknown, context: { signal: AbortSignal }) => {
-      seen.signal = context.signal;
-      await gate.pause();
-      return input;
-    },
-  };
-}
-
-async function attemptOf(rig: EngineRig, operationId: string) {
-  const task = await rig.task(operationId);
-  return task.attempt;
 }
 
 describe('AC1', () => {
@@ -350,13 +273,6 @@ describe('a retry that lists every exported failure', () => {
 });
 
 describe('a server shutdown during a call', () => {
-  /** Shuts the Worker down and waits until its client has given up on the call. */
-  async function shutDown(rig: EngineRig) {
-    // A host that reconnects at once would keep an unbounded wait for the disconnect going.
-    await rig.server.shutdownWorker('worker-test', { timeoutMs: 200 });
-    await waitUntil(() => logs.map(String).some((line) => line.includes('still in-flight')));
-  }
-
   /** A call that outlasts the client's disconnect timeout and then honors the abort. */
   async function calling(kind: 'model' | 'plain', options: EngineRigOptions) {
     const { rig, machine } = await world(options);
@@ -472,92 +388,6 @@ describe('a server shutdown during a call', () => {
     expect(await rig.operations()).toEqual([operationId]);
     expect(host.calls).toHaveLength(1);
   });
-
-  test('websocket: an Activity ignoring its signal is not called again when redelivered', async () => {
-    const { rig, machine } = await world({ leaseMilliseconds: 1500 });
-    const host = await connected('websocket', rig, machine);
-    const activity = held();
-    host.behaviour.echo = activity.ignoring;
-    const { handle } = await startEcho(rig, machine);
-    await activity.entered;
-
-    await shutDown(rig);
-    expect(await failureOf(handle)).toContain('unknown_outcome');
-    expect(host.calls).toHaveLength(1);
-    activity.release();
-    expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
-  });
-});
-
-describe('a drain whose reconnect is refused', () => {
-  test('websocket: waits longer between tries and stops at its deadline', async () => {
-    const { rig, machine } = await world();
-    const host = await connected('websocket', rig, machine);
-    const activity = held();
-    host.behaviour.echo = activity.ignoring;
-    const { handle } = await startEcho(rig, machine);
-    handle.result().catch(() => {});
-    await activity.entered;
-
-    const drained = host.host.drain(1500);
-    tap.state.refused = true;
-    const before = tap.state.opened;
-    tap.cut();
-    await waitUntil(() => tap.state.opened > before);
-    await quietFor(1000);
-    // A try every 25 ms would be about forty.
-    expect(tap.state.opened - before).toBeLessThanOrEqual(10);
-    await drained;
-    const atDeadline = tap.state.opened;
-    // Longer than the longest wait between tries.
-    await quietFor(1100);
-    expect(tap.state.opened).toBe(atDeadline);
-    activity.release();
-  });
-});
-
-describe('a task redelivered while its first delivery waits', () => {
-  test('long-poll: cancelling it loses no slot', async () => {
-    const { rig, machine } = await world({ leaseMilliseconds: 1500 });
-    const gate = barrier();
-    const host = serve({
-      transport: 'long-poll',
-      rig,
-      machine,
-      slots: 2,
-      link: (link) => heldHeartbeats(link, gate),
-    });
-    await gate.entered;
-    const { handle, operationId } = await startEcho(rig, machine);
-    handle.result().catch(() => {});
-    await rig.until(operationId, 'leased');
-    tap.state.partitioned = true;
-    await rig.until(operationId, 'queued');
-    tap.state.partitioned = false;
-    await waitUntil(() => tap.state.tasks === 2);
-    await rig.engine.cancel(handle.id);
-    await rig.until(operationId, 'terminal');
-    gate.release();
-    await host.ready();
-    // The released first delivery reports late, and the server refuses it.
-    await waitUntil(() =>
-      rig
-        .deliveries(operationId)
-        .then((found) => found.some((delivery) => delivery.outcome === 'rejected')),
-    );
-    expect(await rig.task(operationId)).toMatchObject({ disposition: 'cancelled' });
-
-    const activity = held();
-    host.behaviour.echo = activity.ignoring;
-    const both = [
-      await rig.start('synthetic', { value: 2 }),
-      await rig.start('synthetic', { value: 3 }),
-    ];
-    await waitUntil(() => host.calls.length === 2, { message: 'both slots' });
-    activity.release();
-    for (const each of both) await each.result();
-    expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });
-  });
 });
 
 describe('a registration the contract cannot carry', () => {
@@ -636,37 +466,6 @@ describe('AC7', () => {
 });
 
 describe('AC8', () => {
-  /** A running Activity, then the connection to the server lost. */
-  async function running(transport: Transport, options: EngineRigOptions) {
-    const { rig, machine } = await world(options);
-    const reconnect = barrier();
-    let registrations = 0;
-    const host = await connected(transport, rig, machine, {
-      link: (link) => ({
-        connect: async (events) => {
-          const connection = await link.connect(events);
-          return {
-            ...connection,
-            register: async (request) => {
-              if ((registrations += 1) > 1) await reconnect.pause();
-              return connection.register(request);
-            },
-          };
-        },
-      }),
-    });
-    const activity = held();
-    host.behaviour.echo = activity.ignoring;
-    const { handle, operationId } = await startEcho(rig, machine);
-    await activity.entered;
-    return { rig, machine, host, activity, handle, operationId, reconnect };
-  }
-
-  function lose(transport: Transport) {
-    if (transport === 'websocket') tap.cut();
-    else tap.state.partitioned = true;
-  }
-
   for (const transport of TRANSPORTS) {
     test(`${transport}: a dropped connection that resumes keeps the task`, async () => {
       const { host, activity, handle, operationId, reconnect, rig } = await running(transport, {
@@ -683,7 +482,9 @@ describe('AC8', () => {
       expect(host.calls).toHaveLength(1);
       expect(await attemptOf(rig, operationId)).toBe(1);
     });
+  }
 
+  for (const transport of WEBSOCKET) {
     test(`${transport}: a redelivery of a running operation shares its run`, async () => {
       const { host, activity, handle, operationId, reconnect, rig } = await running(transport, {
         leaseMilliseconds: 1500,
@@ -783,29 +584,26 @@ describe('AC10', () => {
       expect(host.calls).toHaveLength(1);
     });
   }
-
-  test('long-poll: stopping the client leaves a waiting task unsettled, so requeued', async () => {
-    const { rig, machine } = await world({ leaseMilliseconds: 1500 });
-    const gate = barrier();
-    const host = serve({
-      transport: 'long-poll',
-      rig,
-      machine,
-      link: (link) => heldHeartbeats(link, gate),
-    });
-    await gate.entered;
-    const { operationId } = await startEcho(rig, machine);
-    await rig.until(operationId, 'leased');
-
-    await host.stop();
-    gate.release();
-    await rig.until(operationId, 'queued');
-    expect(host.calls).toHaveLength(0);
-  });
 });
 
 describe('AC11', () => {
   for (const transport of TRANSPORTS) {
+    test(`${transport}: a drain deadline aborts what runs and reports it unknown`, async () => {
+      const { rig, machine } = await world();
+      const host = await connected(transport, rig, machine);
+      const activity = held();
+      host.behaviour.echo = activity.ignoring;
+      const { handle, operationId } = await startEcho(rig, machine);
+      await activity.entered;
+
+      void host.host.drain(1);
+      expect(await failureOf(handle)).toContain('unknown_outcome');
+      expect(activity.seen.signal!.aborted).toBe(true);
+      expect(await rig.task(operationId)).toMatchObject({ state: 'terminal', attempt: 1 });
+    });
+  }
+
+  for (const transport of WEBSOCKET) {
     test(`${transport}: a drain finishes what runs, holds what arrives, and loses neither`, async () => {
       const { rig, machine } = await world({ leaseMilliseconds: 1500 });
       const host = await connected(transport, rig, machine);
@@ -830,20 +628,6 @@ describe('AC11', () => {
       const next = await connected(transport, rig, machine);
       expect(await second.result()).toEqual({ value: 2 });
       expect(next.calls).toEqual([{ value: 2 }]);
-    });
-
-    test(`${transport}: a drain deadline aborts what runs and reports it unknown`, async () => {
-      const { rig, machine } = await world();
-      const host = await connected(transport, rig, machine);
-      const activity = held();
-      host.behaviour.echo = activity.ignoring;
-      const { handle, operationId } = await startEcho(rig, machine);
-      await activity.entered;
-
-      void host.host.drain(1);
-      expect(await failureOf(handle)).toContain('unknown_outcome');
-      expect(activity.seen.signal!.aborted).toBe(true);
-      expect(await rig.task(operationId)).toMatchObject({ state: 'terminal', attempt: 1 });
     });
   }
 });
@@ -982,69 +766,6 @@ describe('AC12', () => {
       if (transport === 'websocket') expect(recorded.length).toBeGreaterThan(0);
     });
 
-    for (const finishedFirst of [false, true]) {
-      const name = finishedFirst ? 'twice when the first run had finished' : 'once while it runs';
-      test(`${transport}: a disconnection not resumed in time calls ${name}`, async () => {
-        const { rig, machine } = await world({ leaseMilliseconds: 1500 });
-        const reconnect = barrier();
-        let registrations = 0;
-        const attempts: number[] = [];
-        const host = await connected(transport, rig, machine, {
-          adapter: (adapter) => ({
-            ...adapter,
-            start: (request, attempt, context) => {
-              attempts.push(attempt.attemptNumber);
-              return adapter.start(request, attempt, context);
-            },
-          }),
-          link: (link) => ({
-            connect: async (events) => {
-              const connection = await link.connect(events);
-              return {
-                ...connection,
-                register: async (request) => {
-                  if ((registrations += 1) > 1) await reconnect.pause();
-                  return connection.register(request);
-                },
-              };
-            },
-          }),
-        });
-        const activity = held();
-        host.behaviour.echo = activity.ignoring;
-        const { handle, operationId } = await startEcho(rig, machine);
-        await activity.entered;
-        if (transport === 'websocket') tap.cut();
-        else tap.state.partitioned = true;
-        if (finishedFirst) {
-          activity.release();
-          await waitUntil(() => host.host.status().inFlight === 0);
-        }
-        await rig.until(operationId, 'queued');
-        host.behaviour.echo = async (input) => input;
-        reconnect.release();
-        tap.state.partitioned = false;
-        if (!finishedFirst) {
-          await waitUntil(() => tap.state.tasks === 2);
-          activity.release();
-        }
-
-        expect(await handle.result()).toEqual({ value: 1 });
-        expect(host.calls).toHaveLength(finishedFirst ? 2 : 1);
-        expect(await attemptOf(rig, operationId)).toBe(2);
-        // The second run is the redelivery's, and the host is told which attempt it is.
-        expect(attempts).toEqual(finishedFirst ? [1, 2] : [1]);
-        if (finishedFirst) {
-          // The buffered result of the first attempt token is refused, whenever it arrives.
-          await waitUntil(async () =>
-            rig
-              .deliveries(operationId)
-              .then((found) => found.some((delivery) => delivery.outcome === 'rejected')),
-          );
-        }
-      });
-    }
-
     test(`${transport}: a task cancelled while queued never runs`, async () => {
       const { rig, machine } = await world();
       const { handle, operationId } = await startEcho(rig, machine);
@@ -1074,24 +795,6 @@ describe('AC12', () => {
       });
       activity.release();
       expect(host.calls).toHaveLength(1);
-    });
-
-    test(`${transport}: a task offered after the host stopped is run by the next host`, async () => {
-      const { rig, machine } = await world({ leaseMilliseconds: 1500 });
-      const gate = barrier();
-      const first = serve({ transport, rig, machine, link: (link) => heldHeartbeats(link, gate) });
-      await gate.entered;
-      const { handle, operationId } = await startEcho(rig, machine);
-      await rig.until(operationId, 'leased');
-      first.host.stop();
-      gate.release();
-      await first.stop();
-
-      const next = await connected(transport, rig, machine);
-      expect(await handle.result()).toEqual({ value: 1 });
-      expect(first.calls).toHaveLength(0);
-      expect(next.calls).toHaveLength(1);
-      expect(await attemptOf(rig, operationId)).toBe(2);
     });
 
     test(`${transport}: revocation while an Activity runs fails it as unknown`, async () => {
@@ -1179,31 +882,6 @@ describe('AC12', () => {
       expect(await second.result()).toEqual({ value: 2 });
     });
 
-    for (const reason of ['worker_draining', 'worker_not_active'] as const) {
-      test(`${transport}: a host that answers ${reason} holds the task`, async () => {
-        const { rig, machine } = await world({ leaseMilliseconds: 1500 });
-        const gate = barrier();
-        const host = await connected(transport, rig, machine, {
-          adapter: (adapter) => ({
-            ...adapter,
-            admit: async () => {
-              await gate.pause();
-              return { admitted: true };
-            },
-          }),
-        });
-        const { operationId } = await startEcho(rig, machine);
-        await gate.entered;
-        if (reason === 'worker_draining') await host.host.drain(60_000);
-        else host.host.stop();
-        gate.release();
-
-        await rig.until(operationId, 'queued');
-        expect(await rig.deliveries(operationId)).toHaveLength(0);
-        expect(host.calls).toHaveLength(0);
-      });
-    }
-
     test(`${transport}: a connection check that throws inside run completes with its value`, async () => {
       const { rig, machine } = await world();
       await connected(transport, rig, machine);
@@ -1236,6 +914,114 @@ describe('AC12', () => {
         expect(await failureOf(handle)).toContain('activity_failed');
         expect(host.calls).toHaveLength(listed ? 1 : 2);
         expect(await rig.operations()).toHaveLength(listed ? 1 : 2);
+      });
+    }
+  }
+
+  for (const transport of WEBSOCKET) {
+    for (const finishedFirst of [false, true]) {
+      const name = finishedFirst ? 'twice when the first run had finished' : 'once while it runs';
+      test(`${transport}: a disconnection not resumed in time calls ${name}`, async () => {
+        const { rig, machine } = await world({ leaseMilliseconds: 1500 });
+        const reconnect = barrier();
+        let registrations = 0;
+        const attempts: number[] = [];
+        const host = await connected(transport, rig, machine, {
+          adapter: (adapter) => ({
+            ...adapter,
+            start: (request, attempt, context) => {
+              attempts.push(attempt.attemptNumber);
+              return adapter.start(request, attempt, context);
+            },
+          }),
+          link: (link) => ({
+            connect: async (events) => {
+              const connection = await link.connect(events);
+              return {
+                ...connection,
+                register: async (request) => {
+                  if ((registrations += 1) > 1) await reconnect.pause();
+                  return connection.register(request);
+                },
+              };
+            },
+          }),
+        });
+        const activity = held();
+        host.behaviour.echo = activity.ignoring;
+        const { handle, operationId } = await startEcho(rig, machine);
+        await activity.entered;
+        if (transport === 'websocket') tap.cut();
+        else tap.state.partitioned = true;
+        if (finishedFirst) {
+          activity.release();
+          await waitUntil(() => host.host.status().inFlight === 0);
+        }
+        await rig.until(operationId, 'queued');
+        host.behaviour.echo = async (input) => input;
+        reconnect.release();
+        tap.state.partitioned = false;
+        if (!finishedFirst) {
+          await waitUntil(() => tap.state.tasks === 2);
+          activity.release();
+        }
+
+        expect(await handle.result()).toEqual({ value: 1 });
+        expect(host.calls).toHaveLength(finishedFirst ? 2 : 1);
+        expect(await attemptOf(rig, operationId)).toBe(2);
+        // The second run is the redelivery's, and the host is told which attempt it is.
+        expect(attempts).toEqual(finishedFirst ? [1, 2] : [1]);
+        if (finishedFirst) {
+          // The buffered result of the first attempt token is refused, whenever it arrives.
+          await waitUntil(async () =>
+            rig
+              .deliveries(operationId)
+              .then((found) => found.some((delivery) => delivery.outcome === 'rejected')),
+          );
+        }
+      });
+    }
+
+    test(`${transport}: a task offered after the host stopped is run by the next host`, async () => {
+      const { rig, machine } = await world({ leaseMilliseconds: 1500 });
+      const gate = barrier();
+      const first = serve({ transport, rig, machine, link: (link) => heldHeartbeats(link, gate) });
+      await gate.entered;
+      const { handle, operationId } = await startEcho(rig, machine);
+      await rig.until(operationId, 'leased');
+      first.host.stop();
+      gate.release();
+      await first.stop();
+
+      const next = await connected(transport, rig, machine);
+      expect(await handle.result()).toEqual({ value: 1 });
+      expect(first.calls).toHaveLength(0);
+      expect(next.calls).toHaveLength(1);
+      expect(await attemptOf(rig, operationId)).toBe(2);
+    });
+
+    for (const reason of ['worker_draining', 'worker_not_active'] as const) {
+      test(`${transport}: a host that answers ${reason} holds the task`, async () => {
+        const { rig, machine } = await world({ leaseMilliseconds: 1500 });
+        const gate = barrier();
+        const host = await connected(transport, rig, machine, {
+          adapter: (adapter) => ({
+            ...adapter,
+            admit: async () => {
+              await gate.pause();
+              return { admitted: true };
+            },
+          }),
+        });
+        const { operationId } = await startEcho(rig, machine);
+        await gate.entered;
+        if (reason === 'worker_draining') await host.host.drain(60_000);
+        else host.host.stop();
+        gate.release();
+
+        await rig.until(operationId, 'queued');
+        expect(await rig.deliveries(operationId)).toHaveLength(0);
+        expect(host.calls).toHaveLength(0);
       });
     }
   }

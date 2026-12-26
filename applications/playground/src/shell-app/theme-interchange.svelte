@@ -26,10 +26,7 @@
   let exporting = $state(false);
   const hasTheme = $derived((controller?.draft ?? null) !== null);
   // An older theme that can't update can't be exported either; the notice says why and what to do.
-  const exportBlocked = $derived(
-    controller?.baseNotice?.kind === 'blocked' &&
-      controller.baseNotice.themeId === controller.library.activeId,
-  );
+  const exportBlocked = $derived((controller?.unfitChanges ?? null) !== null);
 </script>
 
 {#snippet importIcon()}

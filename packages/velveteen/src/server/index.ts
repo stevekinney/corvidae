@@ -18,6 +18,7 @@ import {
   getControl,
   LoadFailure,
   rootErrorNode,
+  unmatchedRoute,
 } from "../data/errors.ts";
 import { createCapturedFetch } from "../data/fetch.ts";
 import { metadataOrigin } from "../data/metadata.ts";
@@ -136,10 +137,63 @@ const dataRequest = (request: Request) =>
     .get("accept")
     ?.split(",")
     .some((type) => type.trim().split(";")[0] === dataMediaType) ?? false;
-const htmlRequest = (request: Request) =>
-  !request.headers.has("accept") ||
-  request.headers.get("accept")!.includes("text/html") ||
-  request.headers.get("accept") === "*/*";
+
+/**
+ * How much a client wants HTML: the `q` of the most specific type in its `Accept` that covers
+ * `text/html`, and whether nothing else ranks above it. Google's inspection tool, for one, sends a
+ * wildcard among other types.
+ */
+const htmlPreference = (request: Request) => {
+  const accept = request.headers.get("accept");
+  if (accept === null) return { quality: 1, preferred: true };
+  const types = accept.split(",").map((entry) => {
+    const [type = "", ...parameters] = entry
+      .split(";")
+      .map((part) => part.trim().toLowerCase());
+    const weight = parameters.find((parameter) => parameter.startsWith("q="));
+    const quality = weight === undefined ? 1 : Number(weight.slice(2));
+    return { type, quality: Number.isNaN(quality) ? 0 : quality };
+  });
+  const quality =
+    ["text/html", "text/*", "*/*"]
+      .map((covering) => types.find(({ type }) => type === covering))
+      .find((entry) => entry !== undefined)?.quality ?? 0;
+  return {
+    quality,
+    preferred: quality > 0 && types.every((entry) => entry.quality <= quality),
+  };
+};
+const htmlRequest = (request: Request) => htmlPreference(request).quality > 0;
+
+/**
+ * Whether a request for an address no route matches is after a page, which the root layout's loads
+ * run for. A missing script or file, or a stray write, gets the bare error page and runs nothing.
+ */
+const pageRequest = (request: Request, url: URL, base: string) => {
+  if (request.method === "OPTIONS" || !isRead(request)) return false;
+  if (dataRequest(request)) return true;
+  if (url.pathname.startsWith(`${base}/_assets/`) || !htmlRequest(request))
+    return false;
+  const destination = request.headers.get("sec-fetch-dest");
+  return (
+    (destination === null && htmlPreference(request).preferred) ||
+    ["document", "iframe", "frame"].includes(destination ?? "") ||
+    !!request.headers.get("accept")?.includes("text/html")
+  );
+};
+
+/** A root layout's `cache-control` is meant for pages, and must not make a 404 cacheable. */
+const uncached = (event: RequestEvent): RequestEvent => ({
+  ...event,
+  setHeaders: (headers) =>
+    event.setHeaders(
+      Object.fromEntries(
+        Object.entries(headers).filter(
+          ([name]) => name.toLowerCase() !== "cache-control",
+        ),
+      ),
+    ),
+});
 
 /** The host owns its listener and injected ModuleGraph; the application owns requests until their bodies finish. */
 export async function createApplication(options: ApplicationOptions) {
@@ -508,11 +562,54 @@ async function createGeneration(
         throw cause;
       }
     };
+    /** The root error page inside the root layout, loaded and styled as a route's page is. */
+    const unmatched = async (event: RequestEvent) => {
+      const route = {
+        id: "/",
+        pattern: "",
+        params: [],
+        node: 0,
+        ...unmatchedRoute(registry.manifest),
+      };
+      const prepared = await preparePage(registry, route, event, base, {
+        stylesheets: payload.stylesheets,
+      });
+      payload = {
+        ...prepared.payload,
+        routeId: null,
+        status: 404,
+        error: { message: "Not Found" },
+        branch: [...prepared.payload.branch, ...payload.branch],
+      };
+      if (origin !== undefined) payload.origin = origin;
+      if (isData || payload.options.ssr)
+        await runServerLoads(
+          payload,
+          prepared.modules,
+          event,
+          undefined,
+          trace?.loads("server.load", event),
+        );
+      return respond(event);
+    };
     let preparedMatch: Awaited<ReturnType<typeof findRoute>>;
+    // Why the request's own address could not be routed. `handle` still runs, and `resolve`
+    // throws it for that address. `answered` says whether it ever did.
+    let unroutable:
+      { cause: unknown; href: string; answered: boolean } | undefined;
     const resolve = async (
       event: RequestEvent = context.event,
     ): Promise<Response> => {
       try {
+        // Ahead of the mounts, which an address that cannot be routed never reaches.
+        // A copy of the event is the same address; one given another URL is routed afresh.
+        if (
+          unroutable &&
+          (event === context.event || event.url.href === unroutable.href)
+        ) {
+          unroutable.answered = true;
+          throw unroutable.cause;
+        }
         const mounted = dispatchMount(
           owner.mounts,
           base,
@@ -534,7 +631,16 @@ async function createGeneration(
         const matched =
           event === context.event ? preparedMatch : await findRoute(event);
         if (matched === null) return new Response("Not Found", { status: 404 });
-        if (!matched) return respond(event);
+        if (!matched) {
+          if (!pageRequest(event.request, event.url, base))
+            return respond(event);
+          const restricted = uncached(event);
+          // Also what `getRequestEvent` answers in those loads.
+          event = restricted;
+          return await requestContext.run(restricted, () =>
+            unmatched(restricted),
+          );
+        }
         event.params = matched.params;
         event.route = { id: matched.route.id };
         const route = matched.route;
@@ -663,20 +769,39 @@ async function createGeneration(
       const response = await abortable(
         requestContext.run(context.event, async () => {
           try {
-            preparedMatch = context.event.url.pathname.startsWith(
-              `${base}/_remote/`,
-            )
-              ? null
-              : await findRoute(context.event);
+            try {
+              preparedMatch = context.event.url.pathname.startsWith(
+                `${base}/_remote/`,
+              )
+                ? null
+                : await findRoute(context.event);
+            } catch (cause) {
+              const { href } = context.event.url;
+              unroutable = { cause, href, answered: false };
+              // Its error page stays `private, no-store`, whatever `handle` declares.
+              context.event.setHeaders = uncached({
+                ...context.event,
+              }).setHeaders;
+            }
             if (preparedMatch) {
               context.event.params = preparedMatch.params;
               context.event.route = { id: preparedMatch.route.id };
             }
-            return await (hooks?.handle?.({
-              event: context.event,
-              resolve: (event = context.event) =>
-                requestContext.run(event, () => resolve(event)),
-            }) ?? resolve());
+            try {
+              return await (hooks?.handle?.({
+                event: context.event,
+                resolve: (event = context.event) =>
+                  requestContext.run(event, () => resolve(event)),
+              }) ?? resolve());
+            } finally {
+              // A hook that answered by itself would otherwise leave the failure unreported.
+              if (
+                unroutable &&
+                !unroutable.answered &&
+                !getControl(unroutable.cause)
+              )
+                await publicError(unroutable.cause, context.event);
+            }
           } catch (error) {
             return failed(error, context.event);
           }

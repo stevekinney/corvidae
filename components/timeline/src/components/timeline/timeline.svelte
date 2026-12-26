@@ -36,6 +36,7 @@
     weekStartsOn = 'monday',
     groupHeaderLevel = 3,
     gapThresholdMinutes,
+    dateSize,
     label,
     class: className,
     children,
@@ -138,6 +139,7 @@
 <ol
   {...rest}
   class={classNames('cinder-timeline', className)}
+  style:--_cinder-timeline-date-size={dateSize}
   data-cinder-orientation={shownOrientation}
   data-cinder-collapsed={shownOrientation !== orientation ? '' : undefined}
   data-cinder-variant={variant}

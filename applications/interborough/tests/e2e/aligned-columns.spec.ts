@@ -5,7 +5,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -53,45 +53,49 @@ for (const viewport of [DESKTOP, PHONE]) {
     expect(again.x - (edit.x + edit.width)).toBeLessThanOrEqual(16);
   });
 
-  test(`a schedule's markers sit on their dates ${at}`, async ({ page }) => {
-    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-    await open(page, `/schedules/${encodeURIComponent(world.schedules.dailySummary)}`, viewport);
-    const rows = page.getByTestId('schedule-runs').locator('.cinder-timeline-item__event');
-    await expect(rows.first()).toBeVisible();
-    const offsets = await rows.evaluateAll((elements) =>
-      elements.map((element) => {
-        const middle = (part: Element): number => {
-          const box = part.getBoundingClientRect();
-          return box.y + box.height / 2;
-        };
-        const marker = element.querySelector('.cinder-timeline-item__marker')!;
-        return Math.abs(middle(marker) - middle(element.querySelector('time')!));
-      }),
-    );
-    for (const offset of offsets) expect(offset).toBeLessThanOrEqual(1.5);
-  });
-
-  test(`the runs a schedule missed line up with its other runs ${at}`, async ({ page }) => {
+  test(`a schedule's runs start at their heading's edge, and its missed runs under the band's title ${at}`, async ({
+    page,
+    context,
+  }) => {
+    // On the sample world's day, or its upcoming runs are past and say nothing of how far off they are.
+    await context.clock.setFixedTime(SAMPLE_NOW);
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await open(page, `/schedules/${encodeURIComponent(world.schedules.dailySummary)}`, viewport);
     const runs = page.getByTestId('schedule-runs');
     await runs.getByRole('button', { name: /Show each/ }).click();
     const misses = page.getByTestId('schedule-misses');
     await expect(misses).toBeVisible();
-    // Every row's own date; the Now line's time sits at the end of its row.
-    const dates = runs.locator(
-      '.cinder-timeline-item__header time, .cinder-timeline-item__run time',
+    // The heading, every row's own date, the Now pill and the band's tint.
+    const heading = page.getByRole('heading', { level: 2, name: 'Runs' });
+    const rows = runs.locator(
+      [
+        '> li > .cinder-timeline-item__event time',
+        '> li > .cinder-timeline-item__run time',
+        '.cinder-timeline-item__now-label',
+        '.cinder-stacked-list-item__band-surface',
+      ].join(', '),
     );
-    const edges = await startEdges(dates);
-    expect(new Set(edges).size).toBe(1);
-    // With room to spare, a missed run stays on one line, like the runs around it.
-    if (viewport === DESKTOP) {
-      const { date, note } = await readBoxes(page, {
-        date: misses.locator('time').first(),
-        note: misses.locator('.cinder-timeline-item__title').first(),
-      });
-      expect(note.x).toBeGreaterThan(date.x + date.width);
-    }
+    const edges = [...(await startEdges(heading)), ...(await startEdges(rows))];
+    expect(edges.length).toBe(7);
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(1);
+    const inside = [
+      ...(await startEdges(runs.locator('.cinder-stacked-list-item__band-title'))),
+      ...(await startEdges(misses.locator('time'))),
+    ];
+    expect(inside.length).toBe(5);
+    expect(Math.max(...inside) - Math.min(...inside)).toBeLessThanOrEqual(1);
+    if (viewport === PHONE) return;
+    // Beside the dates, how far off each run is and how each one ended share a line too.
+    const beside = await startEdges(
+      runs.locator(
+        [
+          '> li > .cinder-timeline-item__event .cinder-timeline-item__title',
+          '> li > .cinder-timeline-item__run .cinder-status-dot',
+        ].join(', '),
+      ),
+    );
+    expect(beside.length).toBe(4);
+    expect(Math.max(...beside) - Math.min(...beside)).toBeLessThanOrEqual(1);
   });
 }
 

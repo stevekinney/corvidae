@@ -78,8 +78,13 @@ function sourceValidity(evaluations: ReportInput['evaluations']): {
     if (evaluation === undefined) {
       diagnostics.push({ context, path: '$', message: 'This context was not evaluated.' });
     } else if (!evaluation.ok) {
-      for (const diagnostic of evaluation.diagnostics) {
-        diagnostics.push({ context, path: diagnostic.path, message: diagnostic.message });
+      // The validator reports a value once for each schema branch it fails, often in the same words.
+      const seen = new Set<string>();
+      for (const { path, message } of evaluation.diagnostics) {
+        const problem = JSON.stringify([path, message]);
+        if (seen.has(problem)) continue;
+        seen.add(problem);
+        diagnostics.push({ context, path, message });
       }
     } else {
       evaluated.set(

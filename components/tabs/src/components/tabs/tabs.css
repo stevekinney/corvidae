@@ -55,6 +55,22 @@
     min-block-size: var(--cinder-touch-target-min);
   }
 
+  /* As wide as the label it shows, in the size of the text around it. Its trigger is a button, which
+     no phone zooms into, so it does not need the larger text a field takes under a finger. */
+  .cinder-tabs[data-cinder-collapse-width='auto'] > .cinder-tabs__collapse {
+    --_cinder-field-text-floor: 0px;
+
+    inline-size: fit-content;
+    max-inline-size: 100%;
+  }
+
+  /* With a mouse alone there is no finger to leave room for. */
+  @media not (any-pointer: coarse) {
+    .cinder-tabs[data-cinder-collapse-width='auto'] > .cinder-tabs__collapse .cinder-select {
+      min-block-size: var(--_cinder-painted-height-md);
+    }
+  }
+
   @media (any-pointer: coarse) {
     .cinder-tabs__collapse button[data-cinder-compact-touch] {
       min-block-size: var(--_cinder-painted-height-md);

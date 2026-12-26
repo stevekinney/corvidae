@@ -34,7 +34,7 @@ function isQueryConditionOperator(value: string): value is QueryConditionOperato
 }
 
 /** One condition row in the visual builder. `value` is always the raw text the operator input holds — type inference happens on export, mirroring the URL layer (`inferAttributeScalar`). */
-export interface QueryConditionRow {
+interface QueryConditionRow {
   readonly id: string;
   readonly key: string;
   readonly operator: QueryConditionOperator;
@@ -47,15 +47,6 @@ let rowIdCounter = 0;
 export function nextQueryConditionRowId(): string {
   rowIdCounter += 1;
   return `condition-${rowIdCounter}`;
-}
-
-function emptyRow(): QueryConditionRow {
-  return { id: nextQueryConditionRowId(), key: '', operator: 'eq', value: '' };
-}
-
-/** A single fresh, empty condition row — the "Add condition" affordance. */
-export function createEmptyQueryConditionRow(): QueryConditionRow {
-  return emptyRow();
 }
 
 /**

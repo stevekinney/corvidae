@@ -115,7 +115,7 @@ describe('TimelineTab remote task', () => {
       return { ...taskLedgerDetailFixture(), operationId };
     });
 
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     expect(reads).toEqual([]);
     await openStep(view, /Charge card/);
     await fireEvent.click(view.getByRole('button', { name: 'Remote task for chargeCard' }));
@@ -133,7 +133,7 @@ describe('TimelineTab remote task', () => {
       operationId,
     }));
 
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     await openStep(view, /Charge card/);
 
     expect(await view.findByRole('button', { name: 'Remote task for chargeCard' })).not.toBeNull();
@@ -151,7 +151,7 @@ describe('TimelineTab remote task', () => {
         return { ...taskLedgerDetailFixture(), operationId };
       },
     );
-    await waitFor(() => expect(view.getByText('second')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Second')).not.toBeNull());
     await openStep(view, /Second/);
 
     await fireEvent.click(await view.findByRole('button', { name: 'Remote task for second' }));
@@ -171,7 +171,7 @@ describe('TimelineTab remote task', () => {
         throw new HttpClientError(404, 'no such task');
       },
     );
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
 
     for (const step of [3, 4, 5]) {
       await openStepNumber(view.container, step);
@@ -182,7 +182,7 @@ describe('TimelineTab remote task', () => {
 
   test('omits the action when the client cannot read tasks', async () => {
     const view = renderTab([entry({})]);
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     await openStep(view, /Charge card/);
 
     expect(view.queryAllByRole('button', { name: /^Remote task for / })).toHaveLength(0);
@@ -192,7 +192,7 @@ describe('TimelineTab remote task', () => {
     const view = renderTab([entry({})], async () => {
       throw new HttpClientError(404, 'no such task');
     });
-    await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+    await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
     await openStep(view, /Charge card/);
 
     await fireEvent.click(await view.findByRole('button', { name: 'Remote task for chargeCard' }));
@@ -247,7 +247,7 @@ describe('TimelineTab remote task', () => {
       );
 
       // The ledger is asked when the step is opened, since its record is part of the step's detail.
-      await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+      await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
       await openStep(view, /Charge card/);
       await waitFor(() => expect(reads).toEqual([TOKEN]));
 
@@ -265,7 +265,7 @@ describe('TimelineTab remote task', () => {
         [PENDING],
       );
 
-      await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+      await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
       await openStep(view, /Charge card/);
 
       expect(view.queryAllByRole('button', { name: /^Remote task for / })).toHaveLength(0);
@@ -275,7 +275,7 @@ describe('TimelineTab remote task', () => {
       const reads: string[] = [];
       const view = renderTab([withoutTask({ status: 'running' })], ledgerKnowing(TOKEN, reads), []);
 
-      await waitFor(() => expect(view.getByText('chargeCard')).not.toBeNull());
+      await waitFor(() => expect(view.getByText('Charge card')).not.toBeNull());
       await openStep(view, /Charge card/);
 
       expect(reads).toEqual([]);

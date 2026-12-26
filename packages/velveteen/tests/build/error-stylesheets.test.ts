@@ -82,12 +82,10 @@ const names = [
 ];
 
 /** Which components' rules each sheet holds, in the order the sheets apply. */
-const rules = async (urls: string[]) => {
+const rules = async (urls: string[], from = application) => {
   const sheets = await Promise.all(
     urls.map(async (url) =>
-      (
-        await application.fetch(new Request(`https://example.test${url}`))
-      ).text(),
+      (await from.fetch(new Request(`https://example.test${url}`))).text(),
     ),
   );
   return sheets.flatMap((sheet) =>
@@ -160,7 +158,7 @@ const failures = [
     path: "/nowhere",
     status: 404,
     component: "root-error",
-    expected: ["shared-rule", "root-error"],
+    expected: ["shared-rule", "root-layout", "root-error"],
   },
 ];
 
@@ -207,6 +205,38 @@ describe("error page stylesheets", () => {
       "section-layout",
       "section-error",
     ]);
+  });
+
+  test("links the same styles under a base path", async () => {
+    const based = await createApplication({
+      publicOrigin: "https://example.test",
+      generation: await buildProduction({
+        projectDirectory: project,
+        routesDirectory: join(project, "routes"),
+        outputDirectory: join(project, "output-with-base"),
+        sharedStylesheets: ["./routes/shared.css"],
+        basePath: "/base",
+      }),
+    });
+    try {
+      for (const failure of failures) {
+        const response = await based.fetch(
+          new Request(`https://example.test/base${failure.path}`, {
+            headers: { accept: "text/html" },
+          }),
+        );
+        expect(response.status).toBe(failure.status);
+        const urls = [
+          ...(await response.text()).matchAll(
+            /<link rel="stylesheet" href="([^"]+)">/g,
+          ),
+        ].map((match) => match[1]!);
+        expect(urls.every((url) => url.startsWith("/base/"))).toBe(true);
+        expect(await rules(urls, based)).toEqual(failure.expected);
+      }
+    } finally {
+      await based.dispose();
+    }
   });
 
   test("leaves every route's styles to a hot-updating bundle", async () => {

@@ -778,6 +778,49 @@ describe('Popover — focus management', () => {
     }
   });
 
+  test.each([
+    ['docked', 'preserve'],
+    ['drawer', 'panel'],
+  ] as const)(
+    'the %s phone sheet draws its X unless closeButtonVisible is false',
+    async (_form, focusManagement) => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = (query: string) =>
+        ({
+          matches: query === '(width < 640px)',
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList;
+      const triggerInput = document.createElement('input');
+      attachScratch(triggerInput);
+      const closeButtons = () => document.querySelectorAll('button[aria-label^="Close"]').length;
+
+      try {
+        const { rerender } = render(Popover, {
+          props: {
+            open: true,
+            triggerRef: triggerInput,
+            label: 'Condition',
+            focusManagement,
+            sheetBelow: '640px',
+            children: focusableSnippet(),
+          },
+        });
+        await waitFor(() => expect(closeButtons()).toBe(1));
+
+        await rerender({ closeButtonVisible: false });
+        expect(closeButtons()).toBe(0);
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    },
+  );
+
   test('focusManagement="preserve" closes on Escape without stealing focus from the input', async () => {
     const triggerInput = document.createElement('input');
     triggerInput.type = 'text';

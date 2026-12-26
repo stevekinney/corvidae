@@ -86,6 +86,22 @@ export function clockTime(at: number, zone: string = viewerTimeZone()): string {
   );
 }
 
+/**
+ * The clock of an instant in a zone to the millisecond, on a twelve-hour clock: "10:42:11.007 AM".
+ * For lines of one log, which are often milliseconds apart.
+ */
+export function clockTimeWithMilliseconds(at: number, zone: string = viewerTimeZone()): string {
+  return keepMeridiemAttached(
+    new Intl.DateTimeFormat(LOCALE, {
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      fractionalSecondDigits: 3,
+      timeZone: zone,
+    }).format(at),
+  );
+}
+
 /** The clock of an instant in a zone to the second, on a twelve-hour clock: "10:42:11 AM". */
 export function clockTimeWithSeconds(at: number, zone: string = viewerTimeZone()): string {
   return keepMeridiemAttached(

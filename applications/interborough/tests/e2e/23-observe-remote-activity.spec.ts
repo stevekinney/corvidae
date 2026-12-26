@@ -167,8 +167,10 @@ async function openTimeline(page: Page, href: string): Promise<void> {
   await page.goto(href);
   // The steps are in How it ran, closed for a run that is over (row 54a).
   await openHowItRan(page);
-  await expect(page.getByRole('heading', { level: 3, name: 'Steps' })).toBeVisible();
-  await expect(page.getByText('reserveInventory').first()).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 3, name: /^\d+ steps? (ran|so far)$/ }),
+  ).toBeVisible();
+  await expect(page.getByText('Reserve inventory').first()).toBeVisible();
 }
 
 /** Opens a step by its number: a step's own record and provenance are in its detail, beside the list. */

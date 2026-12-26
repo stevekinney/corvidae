@@ -16,6 +16,11 @@ import { parse, type AtRule, type Declaration } from 'postcss';
 const FLOOR = '--_cinder-field-text-floor';
 /** The controls the UI-125 claim in `components/foundation/rules.meta.json` names. */
 const PINNED_CONTROLS = ['input', 'textarea', 'duration-field', 'select', 'combobox'];
+/**
+ * The components that set the floor back to nothing. Each must hold no element iOS zooms into:
+ * Tabs' collapsed picker is always a Select with `presentation="listbox"`, whose trigger is a button.
+ */
+const FLOOR_RESETS = ['tabs'];
 
 function read(path: string): string {
   return readFileSync(fileURLToPath(path), 'utf8');
@@ -110,13 +115,17 @@ describe('the field text floor (UI-125)', () => {
     // A read is `max(<floor>, <token>)`, or, last, `max(<token or 1em>, <floor>)`: a control that
     // inherits its row's size (the inline Select, tree items) says `1em`.
     // `field-text-floor-sweep.slow.test.ts` covers every text-entry rule.
+    const resets: string[] = [];
     for (const [id, css] of controls) {
-      const reads = [...css.matchAll(new RegExp(`${FLOOR}[^;]*;`, 'g'))].map((match) => match[0]);
+      const uses = [...css.matchAll(new RegExp(`${FLOOR}[^;]*;`, 'g'))].map((match) => match[0]);
+      const reads = uses.filter((use) => use !== `${FLOOR}: 0px;`);
+      if (reads.length < uses.length) resets.push(id);
       for (const read of reads) {
         expect(read, `${id} reads the floor`).toMatch(
           /^--_cinder-field-text-floor(?:, 0px\), var\(--cinder-text-[a-z0-9-]+\)|\))\);$/,
         );
       }
     }
+    expect(resets.toSorted()).toEqual(FLOOR_RESETS);
   });
 });

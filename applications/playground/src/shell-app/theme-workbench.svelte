@@ -51,16 +51,17 @@
   let layout = $state<WorkbenchLayout>('desktop');
   let announcement = $state('');
   let previewHeight = $state(0);
-  // On a phone only the frame and the row under it stay pinned; the controls above scroll away.
+  // On a phone the frame stays pinned with its one row of controls, so it can always be enlarged.
   // An enlarged preview can cover a token even after the browser centers it for focus, so
   // nothing pins when those would take half the small viewport. The small viewport is the
   // height with Safari's toolbar showing, so the answer does not change as the toolbar moves.
   let smallViewport = $state(0);
-  const pinnedHeight = $derived(Math.max(0, previewHeight - workbench.previewBarHeight));
   const pinPreview = $derived(
     !workbench.previewExpanded &&
-      (workbench.picking || smallViewport === 0 || pinnedHeight * 2 < smallViewport),
+      (workbench.picking || smallViewport === 0 || previewHeight * 2 < smallViewport),
   );
+  /** What stays over the top of the list: the strip, and the finder's bar while it is there. */
+  const coveredHeight = $derived(previewHeight + (workbench.picking ? workbench.pickBarHeight : 0));
   const compact = $derived(layout === 'mobile');
   const sheetHasNote = $derived(workbench.hasSheetNote);
   const selected = $derived(catalogueRowByPath(workbench.selectedTokenPath));
@@ -110,8 +111,7 @@
     id="theme-builder-main"
     aria-labelledby="theme-builder-heading"
     tabindex="-1"
-    style:--theme-pinned-preview={compact && pinPreview ? `${pinnedHeight}px` : '0px'}
-    style:--theme-preview-bar={`${workbench.previewBarHeight}px`}
+    style:--theme-pinned-preview={compact && pinPreview ? `${coveredHeight}px` : '0px'}
   >
     <div class="column column--tokens">
       <ThemeWorkbenchCatalogue {workbench} {layout} {controller} />
@@ -240,7 +240,7 @@
   @media (max-width: 767.98px) {
     .column--preview.pinned {
       position: sticky;
-      inset-block-start: calc(-1 * var(--theme-preview-bar, 0px));
+      inset-block-start: 0;
     }
   }
   /* The one start edge the app bar, the notices, the preview and the token list share. */
@@ -295,7 +295,7 @@
     }
     .body {
       grid-row: 3;
-      grid-template-columns: 280px minmax(0, 1fr);
+      grid-template-columns: 296px minmax(0, 1fr);
     }
     .column--tokens {
       border-inline-end: 1px solid var(--cinder-border);
@@ -312,7 +312,7 @@
       display: grid;
       /* A landscape phone can have less height left than the preview alone needs.
          Both panes keep usable space, and the stack can scroll to either one. */
-      grid-template-rows: minmax(18rem, 48%) minmax(16rem, 1fr);
+      grid-template-rows: minmax(18rem, 50%) minmax(16rem, 1fr);
       overflow: auto;
     }
     .column--editor {

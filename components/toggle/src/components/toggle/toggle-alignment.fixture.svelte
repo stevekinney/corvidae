@@ -23,6 +23,12 @@
   <div class="toggle-alignment__column" data-testid="touch">
     <Toggle id="alignment-touch" label="Archive receipts on touch" />
   </div>
+  <div class="toggle-alignment__column" data-testid="state-word">
+    <Toggle id="alignment-state" label="Archive" stateText={{ on: 'On', off: 'Off' }} />
+  </div>
+  <div class="toggle-alignment__column" data-testid="locked">
+    <Toggle id="alignment-locked" label="Archive" name="archive" checked readonly />
+  </div>
 </div>
 
 <style>

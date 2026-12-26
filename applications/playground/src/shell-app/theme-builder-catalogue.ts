@@ -66,7 +66,8 @@ function readable(text: string): string {
     .replaceAll('\u0000', '.');
 }
 
-function friendlyName(path: string): string {
+/** A token's name in words, for a path the catalogue lists or one Cinder no longer has. */
+export function friendlyName(path: string): string {
   const words = readable(path);
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -351,7 +352,7 @@ export function sectionsOf(rows: readonly CatalogueRow[]): readonly CatalogueSec
   for (const row of rows) {
     const id = row.component ?? row.path.split('.')[0]!;
     const rest = row.path.startsWith(`${id}.`) ? row.path.slice(id.length + 1) : row.path;
-    const label = rest.replaceAll(/(\d)-(\d)/g, '$1.$2');
+    const label = readable(rest);
     const list = sections.get(id) ?? [];
     list.push({ row, label });
     sections.set(id, list);
@@ -374,7 +375,10 @@ export function sectionsOf(rows: readonly CatalogueRow[]): readonly CatalogueSec
     return {
       id,
       label: words.charAt(0).toUpperCase() + words.slice(1),
-      rows: [...numeric, ...other],
+      rows: [...numeric, ...other].map(({ row, label }) => ({
+        row,
+        label: label.charAt(0).toUpperCase() + label.slice(1),
+      })),
     };
   });
 }

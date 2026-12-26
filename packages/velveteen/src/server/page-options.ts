@@ -97,7 +97,8 @@ export async function resolvePageOptions(
     apply(result, universal);
     if ("entries" in universal) entries = universal.entries;
     if ("entries" in server) entries = server.entries;
-  } else {
+  } else if (route.endpoint) {
+    // An unmatched address has neither a page nor an endpoint, only the root layout's options.
     const endpoint = await readModule(
       registryNode(registry, route.node).endpoint,
     );

@@ -420,12 +420,42 @@ for (const width of [1280, 375] as const) {
     });
     await page.goto('/health/runs?failed_step=charge-card&retrying=true');
     await sent;
-    // The builder opens on the two conditions, the step named in the first.
-    await expect(page.getByLabel(/Value for condition 1/).first()).toHaveValue('charge-card');
+    // The builder opens on the two conditions, each read as part of a sentence.
+    const step = page.getByRole('button', { name: 'Failed at step is charge-card' }).first();
+    await expect(step).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retrying is yes' }).first()).toBeVisible();
     await captureForDesignReview(page, {
       route: '/health/runs',
       state: 'failure filters in the query builder',
       source: SOURCE,
     });
+
+    // Pressing a condition opens its editor on the same step.
+    await step.click();
+    const editor = page.getByRole('dialog', { name: 'Condition' });
+    await expect(editor.getByLabel('Value')).toHaveValue('charge-card');
+    await captureForDesignReview(page, {
+      route: '/health/runs',
+      state: 'failure condition being edited',
+      source: SOURCE,
+    });
   });
 }
+
+test('filtering the workflow runs by status moves no column', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  const columns = async (address: string) => {
+    await page.goto(address);
+    const table = page.getByRole('table', { name: 'Workflows' });
+    await expect(table.locator('tbody tr').first()).toBeVisible();
+    return table
+      .locator('thead th')
+      .evaluateAll((headings) =>
+        headings.map((heading) => Math.round(heading.getBoundingClientRect().left)),
+      );
+  };
+  const everyRun = await columns('/health/runs');
+  expect(everyRun.length).toBeGreaterThan(4);
+  // One failed run: a shorter type and identifier than the full list holds.
+  expect(await columns('/health/runs?status=failed')).toEqual(everyRun);
+});

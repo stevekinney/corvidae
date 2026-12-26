@@ -5,7 +5,7 @@
 
 import type { BillingContext } from './billing.ts';
 import { BillingError } from './errors.ts';
-import { assertAccountId, type Grant } from './records.ts';
+import { assertAccountId, isClosed, type Grant } from './records.ts';
 import { grantState, type GrantState } from './summary.ts';
 
 /** What to give an account. */
@@ -59,10 +59,12 @@ export function createGrants<Feature extends string>(context: BillingContext<Fea
     }
     // Made once, so a write that is tried again adds the same grant.
     const entry: Grant = { id: crypto.randomUUID(), feature, reason, expiresAt: expires };
-    await store.update(accountId, (record) => ({
-      record: { ...record, grants: [...record.grants, entry] },
-      result: undefined,
-    }));
+    await store.update(accountId, (record) => {
+      if (isClosed(record)) {
+        throw new BillingError('account-closed', 'The account is closed.', accountId);
+      }
+      return { record: { ...record, grants: [...record.grants, entry] }, result: undefined };
+    });
     return grantState(entry);
   }
 

@@ -60,23 +60,23 @@ const STRUCTURAL_OPERATION_LABEL: Readonly<Record<string, string>> = {
   parallel: 'All (parallel)',
   speculate: 'Speculate',
   sleep: 'Sleep',
-  memo: 'Memo',
-  offload: 'Offload',
-  archive: 'Archive',
-  stream: 'Stream',
   'wait-condition': 'Wait for condition',
-  'state-read': 'Read state',
-  'state-commit': 'Write state',
   'wait-review': 'Human review',
 };
 
-/** Operation types whose `operationLabel` (via `getTimelineOperationLabel`) is already a meaningful name. */
+/** Operation types whose `operationLabel` (via `getTimelineOperationLabel`) is a meaningful name: the thing's own, or the key the workflow gave it. */
 const NAMED_OPERATION_PREFIX: Readonly<Record<string, string>> = {
   'wait-signal': 'Signal',
   'wait-update': 'Update',
   'child-workflow': 'Child',
   'get-version': 'Version check',
   load: 'Load',
+  memo: 'Memo',
+  offload: 'Offload',
+  archive: 'Archive',
+  stream: 'Stream',
+  'state-read': 'Read state',
+  'state-commit': 'Write state',
 };
 
 /** Best-effort `{ operationCount: number }` read out of a coordination entry's `inputSummary` JSON. `null` when absent or malformed — never guessed. */

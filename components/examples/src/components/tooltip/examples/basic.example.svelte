@@ -7,6 +7,6 @@
   import { Button, Tooltip } from '@lostgradient/cinder';
 </script>
 
-<Tooltip text="This is a helpful explanation.">
+<Tooltip text="This is a helpful explanation." closeOnPress={false}>
   <Button variant="secondary">Hover me</Button>
 </Tooltip>

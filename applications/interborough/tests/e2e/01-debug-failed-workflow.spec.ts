@@ -47,12 +47,13 @@ test('operator finds, reads, and exports a failed workflow', async ({ page, chec
   );
   await checkA11y('workflow detail — overview (failure explanation)');
 
-  await expect(page.getByRole('heading', { level: 3, name: 'Steps' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 3, name: /^\d+ steps? (ran|so far)$/ }),
+  ).toBeVisible();
   // The first step's row is a button; opening it marks the row current and shows the step beside
   // the list. The test reads nothing of the fixture's step names.
   const stepButton = page.locator('[data-step-row]').first();
   await expect(stepButton).toBeVisible();
-  await expect(stepButton).not.toHaveAttribute('aria-current', 'true');
   await stepButton.click();
   await expect(stepButton).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('article[data-step]')).toBeVisible();

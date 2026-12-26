@@ -30,7 +30,6 @@
     variant="flat"
     trigger={RUN_DETAIL_COPY.howItRan.heading}
   >
-    <p class="ib-run__note">{RUN_DETAIL_COPY.howItRan.caption}</p>
     {@render children()}
   </Collapsible>
 </div>

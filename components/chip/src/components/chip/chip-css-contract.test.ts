@@ -62,8 +62,23 @@ describe('Chip surface and CSS contracts', () => {
   // sign it could be pressed, so a toggle carries the control edge and a label does not.
   test('a resting toggle chip carries the control edge and a display chip does not', () => {
     expect(chipCss).toMatch(
-      /button\.cinder-chip\[data-cinder-variant='neutral'\]:not\(\[aria-pressed='true'\], :disabled\):not\(\s*:focus-visible\s*\) \{\s*border-color: var\(--cinder-border-control\);/,
+      /button\.cinder-chip:not\(\[aria-pressed='true'\], :disabled\):not\(:focus-visible\) \{\s*border-color: var\(--cinder-border-control\);/,
     );
+  });
+
+  // The hover and press overlays are the chip's background image, which the shorthand clears.
+  test('a resting toggle chip of any variant is unfilled and leaves the hover overlay alone', () => {
+    const body = cssRuleBody(
+      "button.cinder-chip[data-cinder-variant]:not([aria-pressed='true'], :disabled)",
+    );
+    expect(body).toContain('background-color: var(--cinder-surface-raised)');
+    expect(body).not.toMatch(/background(-image)?:/);
+  });
+
+  test('a disabled toggle that is off keeps a dimmed outline and no fill', () => {
+    const body = cssRuleBody("button.cinder-chip:disabled:not([aria-pressed='true'])");
+    expect(body).toContain('background: transparent');
+    expect(body).toContain('border-color: var(--cinder-border)');
   });
 
   test('an unselected display chip is filled with no edge (COR-2312)', () => {
@@ -187,36 +202,17 @@ describe('Chip disabled-label contrast guard', () => {
   });
 });
 
-// Source-level guard: pressed semantic chips must pair the solid accent
-// background with its readable *-contrast foreground token, never the soft
-// `*-bg` tint that rendered unreadable. Asserting `aria-pressed` alone would
-// not catch a foreground regression, so we read the stylesheet directly.
+// A pressed status chip was a solid fill: a pressed Failed filter read as a delete button and
+// outweighed the page's primary action (owner, 2026-12-25). It wears its status's tint instead.
 describe('Chip pressed-state foreground tokens', () => {
-  const css = readFileSync(new URL('./chip.css', import.meta.url), 'utf8');
-
-  test.each([
-    ['success', '--cinder-status-success-contrast', '--cinder-status-success-background'],
-    ['warning', '--cinder-status-warning-contrast', '--cinder-status-warning-background'],
-    ['danger', '--cinder-status-danger-contrast', '--cinder-status-danger-background'],
-    ['info', '--cinder-status-info-contrast', '--cinder-status-info-background'],
-  ] as const)(
-    'pressed %s chip uses the contrast token, not the soft tint',
-    (variant, contrastToken, softTint) => {
-      // Selector attribute order matters for this regex: [aria-pressed] then
-      // [data-cinder-variant]. The `[^}]*` body match assumes flat rules (no
-      // nesting), which holds for these pressed-state declarations.
-      const block = css.match(
-        new RegExp(
-          `\\.cinder-chip\\[aria-pressed='true'\\]\\[data-cinder-variant='${variant}'\\]\\s*\\{[^}]*\\}`,
-        ),
-      )?.[0];
-      expect(block).toBeDefined();
-      // Pin the assertion to the `color:` declaration specifically, so a stray
-      // mention of the banned token in a comment or another property can't
-      // produce a false pass/fail.
-      const colorDeclaration = block?.match(/\bcolor:\s*[^;]+;/)?.[0];
-      expect(colorDeclaration).toBe(`color: var(${contrastToken});`);
-      expect(colorDeclaration).not.toContain(softTint);
+  test.each(['success', 'warning', 'danger', 'info'])(
+    'a pressed %s chip is its status tint, never a solid fill',
+    (variant) => {
+      const body = cssRuleBody(`.cinder-chip[data-cinder-variant='${variant}']`);
+      expect(body).toContain(`background: var(--cinder-status-${variant}-background)`);
+      expect(body).toContain(`color: var(--cinder-status-${variant}-text)`);
+      expect(body).toContain(`border-color: var(--cinder-status-${variant}-border)`);
+      expect(chipCss).not.toContain(`--cinder-status-${variant}-solid`);
     },
   );
 });

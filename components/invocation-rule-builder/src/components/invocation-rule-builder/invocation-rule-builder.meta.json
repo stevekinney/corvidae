@@ -2,7 +2,7 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "form",
   "status": "beta",
-  "purpose": "Render and edit conditional automation rules composed of conditions and actions.",
+  "purpose": "Render and edit conditional automation rules that read as sentences of conditions and actions.",
   "tags": ["automation", "rules"],
   "useWhen": [
     "Building a UI for configuring which agents or services run based on event conditions.",

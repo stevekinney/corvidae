@@ -41,7 +41,8 @@
   {#if reasonVisible}
     {@render lock()}
   {:else}
-    <Tooltip text={description}>
+    <!-- Showing this is all the button does, and a tap is how a touch screen asks. -->
+    <Tooltip text={description} closeOnPress={false}>
       {@render lock()}
     </Tooltip>
   {/if}

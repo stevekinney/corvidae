@@ -12,6 +12,7 @@ import { namesAccount } from './facts.ts';
 import {
   assertAccountId,
   encodeRecord,
+  isClosed,
   parsePointer,
   type AccountRecord,
   type CustomerRequest,
@@ -20,7 +21,7 @@ import {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 /** Stripe can forget an idempotency key after 24 hours, so one is sent again for fewer. */
-const RESEND_FOR = 23 * HOUR;
+export const RESEND_FOR = 23 * HOUR;
 
 const liveCustomer = (record: AccountRecord): string | undefined =>
   record.customers.find((customer) => !customer.deleted)?.id;
@@ -40,6 +41,10 @@ export function createCustomers(context: BillingContext) {
     return store.update<Pending>(accountId, (record) => {
       const customer = liveCustomer(record);
       if (customer !== undefined) return { result: { customer } };
+      // Nothing that holds an email address is saved for a closed account.
+      if (isClosed(record)) {
+        throw new BillingError('account-closed', 'The account is closed.', accountId);
+      }
       const saved = record.customerRequest;
       if (saved !== null && saved.idempotencyKey !== replacing) {
         return { result: { request: saved } };
@@ -135,6 +140,15 @@ export function createCustomers(context: BillingContext) {
     }
   }
 
+  /** Records a customer that a saved request made and no caller lived to record. */
+  async function recover(accountId: string): Promise<void> {
+    const { record } = await store.load(accountId);
+    const { customerRequest: saved } = record;
+    if (saved === null || liveCustomer(record) !== undefined) return;
+    const found = await listed(accountId, saved.startedAt);
+    if (found !== undefined) await keep(accountId, found);
+  }
+
   /** The account's Stripe customer, made if there is none. */
   async function ensureCustomer(input: { id: string; email?: string }): Promise<string> {
     const { id: accountId, email = null } = input;
@@ -166,5 +180,5 @@ export function createCustomers(context: BillingContext) {
     return pointer.account;
   }
 
-  return { ensureCustomer, accountForCustomer };
+  return { ensureCustomer, accountForCustomer, recover };
 }
