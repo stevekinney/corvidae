@@ -162,6 +162,7 @@ import { sha256HexSync } from '@lostgradient/cryptography';
 import {
   chatgptEligibility,
   createCredentialEligibilityStore,
+  installationEnvironment,
   workloadOfRun,
 } from '@lostgradient/host-eligibility';
 import {
