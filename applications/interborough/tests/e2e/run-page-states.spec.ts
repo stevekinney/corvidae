@@ -1110,6 +1110,13 @@ for (const width of WIDTHS) {
       expect(output!.rule).toBe(input!.rule);
       expect(Math.abs(output!.height - input!.height)).toBeLessThanOrEqual(1);
       expect(Math.abs(output!.words - input!.words)).toBeLessThanOrEqual(1);
+      if (width >= 768) {
+        const cards = page.locator('[data-section="input-output"] .cinder-payload-inspector');
+        const [inputCard, outputCard] = await cards.evaluateAll((elements) =>
+          elements.map((element) => element.getBoundingClientRect().height),
+        );
+        expect(Math.abs(outputCard! - inputCard!)).toBeLessThanOrEqual(1);
+      }
       await captureForDesignReview(page, {
         route: '/runs/:run',
         state: 'failed instance',

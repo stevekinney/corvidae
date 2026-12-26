@@ -457,7 +457,10 @@
   }
 }
 
+/* A grid, so its card fills it and two cards side by side are one height. */
 .ib-run__payload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
