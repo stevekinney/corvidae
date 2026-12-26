@@ -6,8 +6,9 @@
  * The bundling lives here, not in the spec: `ci:browser-fixtures` keys this directory and every
  * component's source, so a cached result can never hide a change to what these builds read.
  */
-import { sveltePlugin } from '@lostgradient/testing';
 import { join, resolve } from 'node:path';
+
+import { buildHydrationScript } from './hydrate-script.ts';
 
 const core = resolve(import.meta.dirname, '../../../../core');
 
@@ -28,25 +29,8 @@ export async function buildEnhancePage(directory: string, fixture: string): Prom
     outdir: join(directory, 'styles'),
     naming: { entry: 'all.css', asset: '[name]-[hash].[ext]' },
   });
-  const hydration = join(directory, 'hydrate.ts');
-  const runtime = Bun.resolveSync('svelte', core).replace('index-server', 'index-client');
-  await Bun.write(
-    hydration,
-    `import { hydrate } from ${JSON.stringify(runtime)};
-import Fixture from ${JSON.stringify(fixture)};
-window.hydrateFixture = (props) => { hydrate(Fixture, { target: document.querySelector('#app'), props }); };
-`,
-  );
-  const client = await Bun.build({
-    entrypoints: [hydration],
-    outdir: join(directory, 'scripts'),
-    target: 'browser',
-    conditions: ['svelte', 'browser'],
-    plugins: [sveltePlugin({ generate: 'client', development: false })],
-    // Component stylesheets come out beside the script, under the same name.
-    naming: { entry: '[name].[ext]', asset: '[name]-[hash].[ext]' },
-  });
-  for (const result of [scripts, styles, client]) {
+  await buildHydrationScript(directory, fixture);
+  for (const result of [scripts, styles]) {
     if (!result.success) throw new AggregateError(result.logs, 'A bundle did not build.');
   }
   await Bun.write(

@@ -5,6 +5,9 @@
 - A linked or clickable `plain` `Card` now shows hover and press: a tint behind it, 12px past its words on both sides, and an edge there in forced colors. At rest it draws nothing, as before.
 - `AppBar`'s back chevron points right on a right-to-left page, where it pointed into the title. A left-to-right region inside one keeps it pointing left.
 - `WeekSchedule` keeps each time readable in a right-to-left container, where "2:00 pm" was drawn as "pm 2:00". Each `<time>` now takes its direction from its own words (`dir="auto"`); the two ends of a range still follow the container.
+- `SignInForm` signs a person in with an emailed code, a passkey, another service or a recovery code. Its forms and links work before the page hydrates and without JavaScript, and it never calls WebAuthn: the application passes `onPasskey`.
+- `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
+- `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
 
 ## 0.43.0
 

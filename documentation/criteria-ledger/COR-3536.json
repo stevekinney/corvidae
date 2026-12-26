@@ -1,0 +1,104 @@
+{
+  "issue": "COR-3536",
+  "branch": "steve/cor-3536-sign-in-components",
+  "checkedAt": "f06b23e4934b5495241c98a1ad25352ed39464fd",
+  "briefVersion": "a32bd85704ee",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "pin-input.test.ts \"one named input and a drawn cell for each of %i digits\""
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "pin-input-code.playwright.ts on a Sprite: the served HTML typed, pasted and submitted with JavaScript off and after its client bundle hydrates it, with the server input node still connected; pin-input tests pass"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "typecheck exit 0; sign-in-form.test.ts \"controls of each method\". An OAuth href is the method href plus returnTo in the query"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "sign-in-form.test.ts \"purpose (AC4)\""
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "sign-in-form.test.ts \"errors\"; sign-in-form.ssr.integration.test.ts \"the wait is said in UTC\""
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at 15cb870a65) AC6 tests Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit. Text typed before hydration is kept: sign-in-typed-before-hydration.playwright.ts (four of its tests failed in Chromium at 18882c25c0)."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "sign-in-form.ssr.integration.test.ts, sign-in-form.hydration.integration.test.ts, components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082)"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "sign-in-form.ssr.integration.test.ts email field; sign-in-form.test.ts \"onPasskey (AC8)\": each mounted form asks for autofill once, a replacement included"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "sign-in-form.test.ts \"the code step\"; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082) AC9 tests Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "components/account-security/src/components/passkey-list/passkey-list.test.ts AC10 tests"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "passkey-list.test.ts \"removing\"; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at 15cb870a65) AC11 tests Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "components/account-security/src/components/session-list/session-list.test.ts AC12 test"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "components/account-security/src/components/session-list/session-list.test.ts AC13 tests"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "sign-in-form.test.ts, components/account-security/src/components/passkey-list/passkey-list.test.ts, components/account-security/src/components/session-list/session-list.test.ts announce tests; components/core/browser/tests/unhydrated-account-forms.playwright.ts (Sprite, passed at bff231f082) focus test Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "three a11y.md files (each records no human reviewer); components/core/browser/tests/account-states.playwright.ts (Sprite, passed at bff231f082) runs axe with zero violations Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "account-states.playwright.ts (Sprite, passed at 15cb870a65): 33 states at three widths and on a phone under a touch pointer, both themes; all captures looked at by the implementer Re-run on a Sprite at f06b23e493 with the other account specs: 48 of 48 in Chromium, Firefox and WebKit."
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "The design reviewer approved PR 2035 at 606afb76ffa217d961ed3dc6c9c36069e0bbd83b with nothing open, as relayed by the coordinator."
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-branch",
+      "evidence": "the \"replaces every default string\" test in each of the three component test files"
+    },
+    {
+      "id": "AC19",
+      "status": "met-on-branch",
+      "evidence": "README, meta.json, example, playground entry and core index export for all three; core release:check exit 0"
+    }
+  ]
+}
