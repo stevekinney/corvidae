@@ -147,10 +147,23 @@ function tint(locator: Locator) {
     return {
       drawn: style.content !== 'none',
       fill: style.backgroundColor,
-      edge: style.borderTopStyle,
-      inset: [style.top, style.right, style.bottom, style.left],
+      edge: style.outlineStyle,
     };
   });
+}
+
+/**
+ * Two-pixel columns at the card's mid-height, both sides: just inside the tint's reach (space-3 past
+ * the words, which start one border-width in) and just beyond it.
+ */
+async function reach(page: Page, target: Locator) {
+  const box = (await target.boundingBox())!;
+  const column = (x: number) =>
+    page.screenshot({ clip: { x, y: box.y + box.height / 2, width: 2, height: 2 } });
+  return {
+    inside: [await column(box.x - 11), await column(box.x + box.width + 9)],
+    beyond: [await column(box.x - 14), await column(box.x + box.width + 12)],
+  };
 }
 
 /** Where every run of words sits. */
@@ -185,6 +198,7 @@ async function pointed(page: Page, target: Locator) {
     image: await pixels(page, target),
     tint: await tint(target),
     words: await words(target),
+    reach: await reach(page, target),
   });
   const rest = await read();
   await target.hover();
@@ -218,9 +232,14 @@ for (const { mode, theme, forced } of [
         expect.soft(press.tint.fill, `${name} press fill`).not.toBe(hover.tint.fill);
         expect.soft(hover.tint.edge, `${name} draws no edge`).toBe('none');
       }
-      expect
-        .soft(hover.tint.inset, `${name} reach`)
-        .toStrictEqual(['-1px', '-12px', '-1px', '-12px']);
+      for (const side of [0, 1]) {
+        expect
+          .soft(hover.reach.inside[side]!.equals(rest.reach.inside[side]!), `${name} reaches`)
+          .toBe(false);
+        expect
+          .soft(hover.reach.beyond[side]!.equals(rest.reach.beyond[side]!), `${name} stops`)
+          .toBe(true);
+      }
       expect.soft(hover.words, `${name} hover keeps its words`).toStrictEqual(rest.words);
       expect.soft(press.words, `${name} press keeps its words`).toStrictEqual(rest.words);
     }

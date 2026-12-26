@@ -488,9 +488,9 @@
 
   /* A linked or clickable plain card rests as plain page content, so hover and press draw a tint
    * behind it, reaching space-3 past both inline edges of the words and flush with its block edges
-   * (COR-3627). A pseudo-element with content only while pointed at draws it, so nothing moves and
-   * nothing widens the page at rest. The card is its own stacking context, so the tint stays above
-   * whatever fills the page behind it. */
+   * (COR-3627). The reach is a shadow's spread, clipped to the card's own block edges: paint alone,
+   * so nothing moves and a card at the page's edge never lets the page scroll sideways. The card is
+   * its own stacking context, so the tint stays above whatever fills the page behind it. */
   .cinder-card[data-cinder-variant='plain'][data-cinder-interactive] {
     isolation: isolate;
   }
@@ -498,28 +498,36 @@
   .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]::before {
     position: absolute;
     inset-block: calc(-1 * var(--cinder-border-width));
-    inset-inline: calc(-1 * var(--cinder-space-3));
+    inset-inline: 0;
     z-index: -1;
-    border-radius: var(--cinder-radius-control);
+    background: var(--_cinder-card-plain-tint);
+    box-shadow: 0 0 0 var(--cinder-space-3) var(--_cinder-card-plain-tint);
+    clip-path: inset(0 calc(-1 * var(--cinder-space-3)) round var(--cinder-radius-control));
     pointer-events: none;
   }
 
   @media (hover: hover) {
     .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:hover::before {
+      --_cinder-card-plain-tint: var(--cinder-surface-hover);
       content: '';
-      background: var(--cinder-surface-hover);
     }
   }
 
   .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:active::before {
+    --_cinder-card-plain-tint: var(--cinder-surface-pressed);
     content: '';
-    background: var(--cinder-surface-pressed);
   }
 
-  /* Forced colors drops the tint, so an edge says it instead, as an unedged card's does. */
+  /* Forced colors drops the tint and its shadow, so an edge says it instead, as an unedged card's
+   * does. An outline is paint alone too: the box draws in from the block edges and the outline
+   * reaches back out to them, and past the words by the same space-3. */
   @media (forced-colors: active) {
     .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:is(:hover, :active)::before {
-      border: var(--cinder-border-width) solid Highlight;
+      inset-block: calc(var(--cinder-space-3) - var(--cinder-border-width));
+      border-radius: var(--cinder-radius-sm);
+      outline: var(--cinder-border-width) solid Highlight;
+      outline-offset: calc(var(--cinder-space-3) - var(--cinder-border-width));
+      clip-path: none;
     }
   }
 
