@@ -298,6 +298,15 @@ describe('Timeline', () => {
     expect(container.querySelectorAll('.cinder-timeline-item__header').length).toBe(2);
   });
 
+  test('dateSize sets the least width of a date, and leaves no inline style when it is unset', async () => {
+    const { container, rerender } = render(Wrapper, { items, variant: 'list', dateSize: '10rem' });
+    const list = container.querySelector<HTMLElement>('ol.cinder-timeline');
+
+    expect(list?.style.getPropertyValue('--_cinder-timeline-date-size')).toBe('10rem');
+    await rerender({ dateSize: undefined });
+    expect(list?.style.getPropertyValue('--_cinder-timeline-date-size')).toBe('');
+  });
+
   test('the rows variant moves the connector with its two public properties', async () => {
     const css = await Bun.file(new URL('./timeline.css', import.meta.url).pathname).text();
     const flat = css.replace(/\s+/g, ' ');

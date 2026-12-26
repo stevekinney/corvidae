@@ -91,7 +91,8 @@ describe('WeekSchedule', () => {
         element.textContent?.trim(),
       );
     expect(texts('times')).toEqual(['3 pm – 6 pm', '10 pm – 1 am next day']);
-    expect(texts('description')).toEqual(['On now Wine', 'Late night']);
+    expect(texts('description')).toEqual(['Wine', 'Late night']);
+    expect(texts('when')).toEqual(['3 pm – 6 pm On now', '10 pm – 1 am next day']);
   });
 
   test('rangeLabel sets the words between a start and an end', () => {

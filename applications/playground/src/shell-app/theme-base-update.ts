@@ -21,13 +21,19 @@ import {
 import { checkPublicTargetTypes, forEachToken, isRegistryPath } from './theme-import-safety.ts';
 import { getNode, overriddenPaths, removeNode } from './theme-override-tree.ts';
 
+/**
+ * A change that cannot move to this build's Cinder: its token is `gone`, or the token is still here
+ * and Cinder takes no such `value` for it now.
+ */
+export type UnfitChange = { path: string; reason: 'gone' | 'value' };
+
 /** What the builder says about an older theme it opened. */
 export type BaseUpdateNotice =
   | { kind: 'updated'; themeId: string; previous: ThemeEnvelope }
-  | { kind: 'blocked'; themeId: string; paths: readonly string[] };
+  | { kind: 'blocked'; themeId: string; changes: readonly UnfitChange[] };
 
 export type BaseUpdate =
-  { ok: true; envelope: ThemeEnvelope } | { ok: false; paths: readonly string[] };
+  { ok: true; envelope: ThemeEnvelope } | { ok: false; changes: readonly UnfitChange[] };
 
 const isObject = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -128,7 +134,8 @@ export async function updateToShippedBase(
     );
     return evaluations.every(({ ok }) => ok);
   };
-  const unfit = [...new Set([...droppedTokens(envelope), ...retypedTokens(envelope)])];
+  const gone = new Set(droppedTokens(envelope));
+  const unfit = [...new Set([...gone, ...retypedTokens(envelope)])];
   const candidate: ThemeEnvelope = {
     ...envelope,
     ...withoutChanges(envelope, unfit),
@@ -136,5 +143,10 @@ export async function updateToShippedBase(
   };
   unfit.push(...(await refusedChanges(candidate, evaluates)));
   if (unfit.length === 0) return { ok: true, envelope: candidate };
-  return { ok: false, paths: unfit.toSorted() };
+  return {
+    ok: false,
+    changes: unfit
+      .toSorted()
+      .map((path) => ({ path, reason: gone.has(path) ? 'gone' : 'value' }) as const),
+  };
 }

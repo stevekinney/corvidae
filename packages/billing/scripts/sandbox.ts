@@ -42,8 +42,10 @@ const COLLECTIONS = [
   '/v1/subscriptions',
   '/v1/customers',
   '/v1/billing_portal/configurations',
+  '/v1/coupons',
   '/v1/prices',
   '/v1/products',
+  '/v2/core/event_destinations',
 ] as const;
 type Created = Record<(typeof COLLECTIONS)[number], Set<string>>;
 
@@ -185,6 +187,22 @@ async function cleanUp(
   write: (line: string) => void,
 ): Promise<boolean> {
   const steps: [string, () => Promise<unknown>][] = [
+    // Its case deletes it, so this is for a run that stopped first.
+    ...[...created['/v2/core/event_destinations']].map(
+      (id) =>
+        [
+          id,
+          async () => {
+            try {
+              await stripe.v2.core.eventDestinations.del(id);
+            } catch (error) {
+              // Its case deleted it, which the newer API says with a 404 and another code.
+              const gone = error instanceof Stripe.errors.StripeError && error.statusCode === 404;
+              if (!gone) throw error;
+            }
+          },
+        ] as const,
+    ),
     // A clock takes its customers and their subscriptions with it.
     ...[...created['/v1/test_helpers/test_clocks']].map(
       (id) => [id, () => stripe.testHelpers.testClocks.del(id)] as const,
@@ -208,6 +226,8 @@ async function cleanUp(
       (id) =>
         [id, () => stripe.billingPortal.configurations.update(id, { active: false })] as const,
     ),
+    // A deleted coupon takes its promotion codes out of use with it.
+    ...[...created['/v1/coupons']].map((id) => [id, () => stripe.coupons.del(id)] as const),
     // Products first: the default price of an active product cannot be archived.
     ...[...created['/v1/products']].map(
       (id) => [id, () => stripe.products.update(id, { active: false })] as const,

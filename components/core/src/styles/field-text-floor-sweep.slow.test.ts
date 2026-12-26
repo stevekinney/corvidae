@@ -41,7 +41,7 @@ const NAMED_CONTROLS: Array<[file: string, selector: string]> = [
   ['inspector/src/components/inspector-row/inspector-row.css', '.cinder-inspector-row__field'],
   [
     'invocation-rule-builder/src/components/invocation-rule-builder/invocation-rule-builder.css',
-    '.cinder-invocation-rule-builder__condition-value',
+    '.cinder-invocation-rule-builder__rule-name-input',
   ],
   ['grouped-list/src/components/grouped-list/grouped-list.css', '.cinder-grouped-list__add-input'],
   [

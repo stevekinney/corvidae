@@ -54,7 +54,7 @@ describe('the tables that hold long values', () => {
 
   test('the workflow revision keeps its shortened hash whole while a comparison badge wraps', async () => {
     const table = await read('../routes/workflows/list/workflow-table.svelte');
-    expect(table).toContain('label="Status" sizing="content"');
+    expect(table).toMatch(/label="Status"\s+sizing="content"/);
     expect(table).toContain('label="Revision" sizing="content"');
     expect(table).toContain('label="Updated" align="right" sizing="content"');
     const stylesheet = await read('./workflows.css');

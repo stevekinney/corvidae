@@ -7,12 +7,14 @@
 
   let {
     reorderMode = 'buttons',
+    handlePlacement = 'end',
     formatMoveUpLabel,
     initial = ['Ask an agent', 'Wait for a person', 'Send a message'],
     onChange,
     applyAfterTick = false,
   }: {
     reorderMode?: SortableListProps<Step>['reorderMode'];
+    handlePlacement?: SortableListProps<Step>['handlePlacement'];
     formatMoveUpLabel?: SortableListProps<Step>['formatMoveUpLabel'];
     initial?: string[];
     onChange?: (change: SortableReorderChange, titles: string[]) => void;
@@ -41,12 +43,14 @@
   getItemLabel={(step) => step.title}
   onReorder={handleReorder}
   {reorderMode}
+  {handlePlacement}
   {...formatMoveUpLabel ? { formatMoveUpLabel } : {}}
   label="Steps"
 >
   {#snippet children(step, context)}
     <div class="fixture-step">
       <span data-step-title>{step.title}</span>
+      {@render context.handleButton?.()}
       {@render context.moveButtons?.()}
       <Button
         iconOnly

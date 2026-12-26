@@ -36,6 +36,8 @@
     trailing = false,
     timed = false,
     divided = true,
+    edged = true,
+    timeColumn = 'fixed',
     chevronColumn = false,
     statusMarker = 'bar',
     statusColumn = true,
@@ -219,7 +221,11 @@
     )}
   >
     <div class="cinder-grouped-list-item__content">
-      <div class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed">
+      <div
+        class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed"
+        data-cinder-time-column={timeColumn === 'widest' ? 'widest' : undefined}
+        data-cinder-beside={leading ? 'leading' : action ? 'action' : undefined}
+      >
         <span class="cinder-grouped-list-item__lead-window"
           >&#8203;<span class="cinder-skeleton cinder-skeleton-window-bar"></span></span
         >
@@ -269,6 +275,7 @@
       <div
         class="cinder-skeleton-grouped"
         data-cinder-divided={divided ? undefined : 'false'}
+        data-cinder-edged={edged ? undefined : 'false'}
         aria-hidden="true"
       >
         {#each { length: rowCount } as _, index (index)}

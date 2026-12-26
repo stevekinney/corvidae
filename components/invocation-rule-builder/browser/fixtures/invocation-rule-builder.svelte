@@ -35,7 +35,7 @@
       label: 'Security review for sensitive paths',
       conditions: [
         { id: 'c1', field: 'path', operator: 'matches', value: 'src/auth/**' },
-        { id: 'c2', field: 'path', operator: 'matches', value: 'src/crypto/**' },
+        { id: 'c2', field: 'label', operator: 'is', value: 'security' },
       ],
       actions: [{ id: 'a1', target: 'security-reviewer' }],
     },
@@ -50,6 +50,15 @@
   function handleChange(nextRules: InvocationRule[], _change: InvocationRuleChange): void {
     rules = nextRules;
   }
+
+  let numberRules = $state<InvocationRule[]>([
+    {
+      id: 'rule-retries',
+      label: 'Many retries',
+      conditions: [{ id: 'n1', field: 'retries', operator: 'gte', value: '3' }],
+      actions: [],
+    },
+  ]);
 </script>
 
 <InvocationRuleBuilder
@@ -58,5 +67,16 @@
   {fieldOptions}
   {operatorOptions}
   {actionOptions}
-  label="PR routing rules"
+  label="Pull request rules"
 />
+
+<!-- A number is edited in a NumberInput, inside the same editor. -->
+<div data-testid="number-conditions" class="margin-block-start-4">
+  <InvocationRuleBuilder
+    rules={numberRules}
+    onValueChange={(nextRules) => (numberRules = nextRules)}
+    fieldOptions={[{ value: 'retries', label: 'Retry count', type: 'number' }]}
+    mode="conditions"
+    label="Alert conditions"
+  />
+</div>

@@ -5,10 +5,12 @@ import {
   chooseCategory,
   chromeSnapshot,
   closeChecks,
+  closePreviewSettings,
   hasNoHorizontalOverflow,
   inlineVariables,
   openBuilder,
   openChecks,
+  openPreviewSettings,
   postToPreview,
   previewFrame,
   selectContext,
@@ -110,9 +112,11 @@ test.describe('enlarged text', () => {
   }) => {
     await openBuilder(page, { width: 320, height: 900 });
     const enlarged = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await openPreviewSettings(page);
     const motion = page.getByRole('combobox', { name: 'Motion', exact: true });
     await expect(motion).toBeVisible();
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await closePreviewSettings(page);
     await enlarged.evaluate((style) => {
       document.head.removeChild(style);
     });
@@ -292,11 +296,12 @@ test.describe('enlarged text', () => {
         // CopyButton's icon face keeps a 24px mouse target outside its one-em box, which is
         // accepted in ui.rules.md (UI-002); it holds no words. A field drawn as a button (the
         // Show picker) ends a long value in an ellipsis, as Cinder's Select does, and names the
-        // whole value in its list; it is a field, not a button label.
+        // whole value in its list; it is a field, not a button label. An icon button shows no words:
+        // its name is for assistive technology only.
         const buttons = [...document.querySelectorAll<HTMLElement>('button')].filter(
           (button) =>
             button.getBoundingClientRect().width > 0 &&
-            !button.matches('.cinder-copy-button, [role="combobox"]'),
+            !button.matches('.cinder-copy-button, [role="combobox"], [data-cinder-icon-only]'),
         );
         for (const button of buttons) {
           const name = button.textContent.trim().slice(0, 30);
@@ -402,17 +407,19 @@ test.describe('responsive layout', () => {
     expect(overlaps).toBe(0);
   });
 
-  test('phone preview controls and actions share the token list gutter', async ({ page }) => {
+  test('phone preview controls and the token search share both edges', async ({ page }) => {
     await openBuilder(page, { width: 375, height: 667 });
-    const left = await Promise.all(
-      [
-        page.locator('#theme-builder-preview-show'),
-        page.locator('#theme-builder-color-mode'),
-        page.getByRole('button', { name: 'Find a token', exact: true }),
-        page.getByRole('radiogroup', { name: 'Token categories' }),
-      ].map(async (item) => (await item.boundingBox())!.x),
-    );
-    expect(Math.max(...left) - Math.min(...left)).toBeLessThanOrEqual(1);
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const left = [
+      await box('#theme-builder-preview-show'),
+      await box('#theme-builder-token-categories'),
+    ];
+    expect(Math.abs(left[0]!.x - left[1]!.x)).toBeLessThanOrEqual(1);
+    const right = [
+      await box('[data-testid="toggle-preview-size"]'),
+      await box('#theme-builder-token-categories'),
+    ].map(({ x, width }) => x + width);
+    expect(Math.abs(right[0]! - right[1]!)).toBeLessThanOrEqual(1);
   });
 
   for (const width of [1280, 1024]) {
@@ -564,6 +571,8 @@ test.describe('responsive layout', () => {
       'aria-current',
       'true',
     );
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBefore - 4);
+    await openPreviewSettings(page);
     await expect(
       page
         .getByRole('radiogroup', { name: 'Color mode', exact: true })
@@ -572,7 +581,6 @@ test.describe('responsive layout', () => {
     await expect(
       page.locator('#theme-builder-motion').getByRole('radio', { name: 'Reduced', exact: true }),
     ).toBeChecked();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBefore - 4);
   });
 
   test('changing the preview scene never changes the selected token', async ({ page }) => {

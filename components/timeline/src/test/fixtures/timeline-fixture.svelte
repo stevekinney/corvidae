@@ -19,6 +19,7 @@
     weekStartsOn?: 'sunday' | 'monday' | undefined;
     groupHeaderLevel?: 1 | 2 | 3 | 4 | 5 | 6 | undefined;
     gapThresholdMinutes?: number | undefined;
+    dateSize?: string | undefined;
   };
 </script>
 
@@ -33,6 +34,7 @@
     weekStartsOn = 'monday',
     groupHeaderLevel,
     gapThresholdMinutes,
+    dateSize,
   }: TimelineFixtureProps = $props();
 </script>
 
@@ -52,6 +54,7 @@
   {weekStartsOn}
   {groupHeaderLevel}
   {gapThresholdMinutes}
+  {dateSize}
 >
   {#snippet children(item)}
     {@const body = items.find((sourceItem) => sourceItem.id === item.id)?.body}

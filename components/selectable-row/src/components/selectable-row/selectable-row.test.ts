@@ -51,6 +51,23 @@ describe('SelectableRow selected indicator', () => {
   });
 });
 
+describe('SelectableRow arrow', () => {
+  const arrowIn = (props: Record<string, unknown>) =>
+    render(SelectableRow, {
+      props: { title: textSnippet('Title'), ...props },
+    }).container.querySelector('.cinder-selectable-row__primary .cinder-selectable-row__arrow');
+
+  test('is part of the primary action and adds nothing to its name', () => {
+    expect(arrowIn({ opensDetail: true })?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('is left out by default, beside trailing actions and in the status layout', () => {
+    expect(arrowIn({})).toBeNull();
+    expect(arrowIn({ opensDetail: true, trailingActions: textSnippet('Pin') })).toBeNull();
+    expect(arrowIn({ opensDetail: true, layout: 'status' })).toBeNull();
+  });
+});
+
 describe('SelectableRow description clamp', () => {
   function descriptionOf(container: Element) {
     return container.querySelector('.cinder-selectable-row__description');

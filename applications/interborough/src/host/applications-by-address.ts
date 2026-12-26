@@ -6,7 +6,9 @@
 
 /** The addresses besides the loopback listener. At most one of the two is configured. */
 export type HostAddresses = {
+  /** Hosted mode's public origin. When it is set, there is no loopback application. */
   readonly hosted?: string | undefined;
+  /** Shared browser sign-in's HTTPS address, served beside the loopback one. */
   readonly shared?:
     | {
         readonly origin: string;
@@ -23,6 +25,11 @@ type Opened = {
   dispose(): Promise<void>;
 };
 
+/**
+ * Opens the application once for each address and sends each request to the one that owns its host.
+ * The external application opens at once, and the loopback one when `listen` is given the port. A
+ * request that arrives before that waits for it.
+ */
 export async function openAtAddresses<Application extends Opened>(
   open: (publicOrigin: string) => Promise<Application>,
   { hosted, shared }: HostAddresses,

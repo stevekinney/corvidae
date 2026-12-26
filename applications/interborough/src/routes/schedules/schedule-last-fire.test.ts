@@ -37,13 +37,9 @@ function run(id: string, status: string, createdAt: number): Run {
   return { id, status, createdAt, updatedAt: createdAt + 1 };
 }
 
-/**
- * Just what the component reads of the engine's client: the schedule's runs, newest first, and for a
- * run that failed the steps it went through, which say where it stopped.
- */
+/** Just what the component reads of the engine's client: the schedule's runs, newest first. */
 function clientListing(
   history: { runs: Run[] },
-  failedStep?: { step: number; stepIndex: number },
   state?: Pick<WorkflowState, 'status' | 'waitingForSignals'>,
 ): HttpClient {
   return {
@@ -57,11 +53,7 @@ function clientListing(
         limit: 10,
       }),
       'weft.workflows.get': async () => state ?? null,
-      'weft.workflows.timeline.get': async () =>
-        failedStep === undefined
-          ? []
-          : [{ ...failedStep, status: 'failed', operationLabel: 'Collect' }],
-      'weft.workflows.scheduleprovenance.get': async () => null,
+      'weft.workflows.timeline.get': async () => [],
     },
   } as unknown as HttpClient;
 }
@@ -77,49 +69,15 @@ function frame(kind: string, workflowId?: string): FleetEventFrame {
   };
 }
 
-describe('ScheduleLastFire in the summary line of a schedule’s page', () => {
-  test('says Last ran with the date and how it ended: done, failed, and Never run', async () => {
-    const history = { runs: [run('run-1', 'completed', 1_000)] };
-    const { container, rerender } = render(ScheduleLastFireHarness, {
-      props: {
-        client: clientListing(history),
-        scheduleId: 'nightly',
-        lastFireAt: 1_000,
-        summary: true,
-      },
-    });
-    await waitFor(() =>
-      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and finished$/),
-    );
-
-    history.runs = [run('run-2', 'failed', 2_000), run('run-1', 'completed', 1_000)];
-    await rerender({ lastFireAt: 2_000 });
-    await waitFor(() =>
-      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and failed$/),
-    );
-
-    await rerender({ lastFireAt: undefined });
-    expect(textOf(container)).toBe('Never run');
-  });
-});
-
 describe('ScheduleLastFire names the run the last fire launched', () => {
-  test('uses a running status on the list without changing the detail summary', async () => {
-    const client = clientListing({ runs: [run('run-1', 'running', 1_000)] });
-    const { container, rerender } = render(ScheduleLastFireHarness, {
-      props: { client, scheduleId: 'nightly', lastFireAt: 1_000 },
-    });
-
-    await waitFor(() => expect(textOf(container)).toBe('Running'));
-    await rerender({ summary: true });
-    expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}$/);
-  });
-
   test('distinguishes a visible review on the same run from an external signal', async () => {
-    const client = clientListing({ runs: [run('run-1', 'suspended', 1_000)] }, undefined, {
-      status: 'suspended',
-      waitingForSignals: ['release-approved'],
-    });
+    const client = clientListing(
+      { runs: [run('run-1', 'suspended', 1_000)] },
+      {
+        status: 'suspended',
+        waitingForSignals: ['release-approved'],
+      },
+    );
     const { container, rerender } = render(ScheduleLastFireHarness, {
       props: {
         client,
@@ -151,10 +109,13 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
   });
 
   test('does not use a cached review without the reviews read scope', async () => {
-    const client = clientListing({ runs: [run('run-1', 'suspended', 1_000)] }, undefined, {
-      status: 'suspended',
-      waitingForSignals: ['release-approved'],
-    });
+    const client = clientListing(
+      { runs: [run('run-1', 'suspended', 1_000)] },
+      {
+        status: 'suspended',
+        waitingForSignals: ['release-approved'],
+      },
+    );
     const { container } = render(ScheduleLastFireHarness, {
       props: {
         client,
@@ -168,9 +129,12 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
   });
 
   test('keeps the date for a suspension with no known signal or review', async () => {
-    const client = clientListing({ runs: [run('run-1', 'suspended', 1_000)] }, undefined, {
-      status: 'suspended',
-    });
+    const client = clientListing(
+      { runs: [run('run-1', 'suspended', 1_000)] },
+      {
+        status: 'suspended',
+      },
+    );
     const { container, rerender } = render(ScheduleLastFireHarness, {
       props: {
         client,
@@ -184,27 +148,6 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
     expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}$/);
   });
 
-  test('says where a failed run stopped in the summary line, and only there', async () => {
-    const history = { runs: [run('run-2', 'failed', 2_000)] };
-    const client = clientListing(history, { step: 1, stepIndex: 1 });
-    const summary = render(ScheduleLastFireHarness, {
-      props: { client, scheduleId: 'nightly', lastFireAt: 2_000, summary: true },
-    });
-    await waitFor(() =>
-      expect(textOf(summary.container)).toMatch(
-        /^Last ran [A-Z][a-z]{2} \d{1,2} and failed at step 2$/,
-      ),
-    );
-    summary.unmount();
-
-    const list = render(ScheduleLastFireHarness, {
-      props: { client, scheduleId: 'nightly', lastFireAt: 2_000 },
-    });
-    await waitFor(() =>
-      expect(textOf(list.container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and failed$/),
-    );
-  });
-
   test('is not a run a person started after the fire, which is going or newer', async () => {
     // A run started with Run now two days after the last fire is the newest run, but not the fire's.
     const history = {
@@ -212,14 +155,13 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
     };
     const { container } = render(ScheduleLastFireHarness, {
       props: {
-        client: clientListing(history, { step: 1, stepIndex: 1 }),
+        client: clientListing(history),
         scheduleId: 'nightly',
         lastFireAt: 1_000,
-        summary: true,
       },
     });
     await waitFor(() =>
-      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and failed at step 2$/),
+      expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2} and failed$/),
     );
   });
 });

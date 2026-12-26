@@ -1,109 +1,75 @@
 /**
  * What a schedule's page says, worked out from what the engine and the Bureau say of the schedule,
  * with no DOM in it (COR-2018, the heading and the details card of `ScheduleDetail`): the sentence
- * under the heading, the line that says when it runs next and when it last ran, why Run now is
- * off, the rows of the details card, and the input it sends. The words a row of the Schedules list
+ * under the heading, what Run now is called and why it is off, the rows of the details card, and
+ * the input it sends. The words a row of the Schedules list
  * already says (the status word, the blockers, the agents, the workflow's name) come from
  * `scheduleRowOf`, so the list and the page never disagree about one schedule.
  */
-import {
-  describeScheduleFields,
-  formatDateTime,
-  formatRelativeTime,
-  formatTimeOfDay,
-  formatTimeZoneLabel,
-  humanizeIdentifier,
-  type ScheduleFieldSummary,
-} from '@lostgradient/cinder';
+import { formatTimeZoneLabel, humanizeIdentifier } from '@lostgradient/cinder';
 
-import type { ScheduleSummary } from '@lostgradient/weft';
+import type { ScheduleSummary, WorkflowSummary } from '@lostgradient/weft';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
-import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+import { AGENT_RUN_TYPE, type ScheduleKind } from '~/src/lib/schedule-kinds.ts';
 import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
-import { cadenceToScheduleValue, describeCadence } from './cadence.ts';
+import { describeCadence } from './cadence.ts';
 import { cadenceText } from './schedule-cadence-text.ts';
-import { cadenceClause } from './schedule-presentation.ts';
+import { cadenceClause, cadenceIdentifiers } from './schedule-presentation.ts';
 import type { RowBlocker, ScheduleRow } from './schedule-row-model.ts';
 
-/** The cadence as the end of the sentence under the heading: "every day at 3:00 AM (9:00 AM UTC)". */
+/**
+ * The cadence as the end of the sentence under the heading: "every day at 3:00 AM (9:00 AM UTC)".
+ * The sentence is the one place the page says it, so a cron expression shown as it is names the
+ * zone its hours are read in: "on cron 0 9,17 * * 1-5 in Central time".
+ */
 export function sentenceCadence(schedule: ScheduleSummary, now: number): string {
   const text = cadenceText(schedule, now);
   // A cadence with no single clock time is said in `describeCadence`'s words, as the sentence always has.
-  if (text.full === describeCadence(schedule)) return cadenceClause(schedule);
+  if (text.full === describeCadence(schedule)) {
+    const clause = cadenceClause(schedule);
+    // "every 15 minutes" is the same in every zone; an expression or a clock time is not.
+    const readInZone = cadenceIdentifiers(schedule).length > 0 || /\d{2}:\d{2}$/.test(clause);
+    if (!readInZone) return clause;
+    const zone = formatTimeZoneLabel(now, { style: 'long', timeZone: schedule.timeZone ?? 'UTC' });
+    return `${clause}${SCHEDULE_COPY.detail.sentence.inZone(zone)}`;
+  }
   return `${text.full.charAt(0).toLowerCase()}${text.full.slice(1)}`;
 }
 
-/**
- * How long ago a run that is going started, spelled out: "38 seconds ago", "5 minutes ago", "2 hours
- * ago". A run that has gone for under a minute still says its seconds, because the line it sits in is
- * the one that says it is going.
- */
-export function startedAgo(startedAt: number, now: number): string {
-  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
-  if (seconds < 60) {
-    return new Intl.RelativeTimeFormat('en-US', { numeric: 'always', style: 'long' }).format(
-      -seconds,
-      'second',
-    );
-  }
-  return formatRelativeTime(startedAt, { now, units: 'spelled' });
+/** Whether nothing more will run, though the schedule is not paused (which its status says). */
+export function hasNoNextRun(
+  schedule: Pick<ScheduleSummary, 'nextFireAt'>,
+  row: Pick<ScheduleRow, 'status'>,
+): boolean {
+  return row.status !== 'paused' && (row.status !== 'active' || schedule.nextFireAt === null);
 }
 
-/** One part of the line that says when the schedule runs next. */
-export type SummaryPart = {
-  readonly text: string;
-  /** `warning` is a run that is due and will not start. */
-  readonly tone?: 'warning';
-};
-
 /**
- * The first half of the summary line: when it runs next, and with what the viewer sees of it.
- * "Next Tue Nov 3, 3:00 AM (in 16 hours)", nothing while paused (the status says it), and for a schedule that is
- * due and will not start "Due today, 11:00 AM (in 14 minutes)" then "won't start", both in amber (row 72z).
+ * What Run now is called. While a run is going it says what pressing it does to that run, which
+ * follows how the schedule handles overlapping runs: it starts beside it, waits for it or replaces
+ * it. A schedule that skips an overlapping run is still "Run now" here: the page turns the button
+ * off, with its own label, while it waits for that run ({@link waitsForRun}). A workflow's file is
+ * started directly, whatever its trigger says of overlap.
  */
-export function nextSummary(
-  schedule: Pick<ScheduleSummary, 'nextFireAt'>,
-  row: Pick<ScheduleRow, 'status' | 'blockers'>,
-  now: number,
-  /**
-   * Leave out "in 16 hours". The page shows old data while the server cannot answer, which would
-   * make it a claim the page cannot keep, and a line that already says a run is going gives its
-   * words to that.
-   */
-  stale = false,
-): readonly SummaryPart[] {
-  // The status already says paused, so the line says nothing of a next run.
-  if (row.status === 'paused') return [];
-  if (row.status !== 'active' || schedule.nextFireAt === null) {
-    return [{ text: SCHEDULE_COPY.detail.summary.noNext }];
+export function runNowLabel(
+  overlap: ScheduleSummary['overlap'],
+  kind: ScheduleKind['kind'],
+  going: boolean,
+): string {
+  const { runNow, runNowWhileGoing } = SCHEDULE_COPY.detail;
+  if (!going) return runNow;
+  if (kind === 'workflow-file') return runNowWhileGoing.second;
+  switch (overlap) {
+    case 'allow':
+      return runNowWhileGoing.second;
+    case 'queue':
+      return runNowWhileGoing.queue;
+    case 'cancel-running':
+      return runNowWhileGoing.replace;
+    case 'skip':
+      return runNow;
   }
-  const at = schedule.nextFireAt;
-  const day = formatDateTime(at, { dayWords: false, now });
-  const relative = formatRelativeTime(at, { now, units: 'spelled' });
-  // Beyond the range of relative time the formatter answers with the date, which the line already
-  // says: the parenthetical is left out then, as it is when the page cannot keep a claim of "in 4 hours".
-  const saysRelative = !stale && relative.startsWith('in ');
-  if (row.blockers.length === 0) {
-    return [
-      {
-        text: !saysRelative
-          ? SCHEDULE_COPY.detail.summary.nextStale(day)
-          : SCHEDULE_COPY.detail.summary.next(day, relative),
-      },
-    ];
-  }
-  const today = formatDateTime(at, { dayWords: 'today', now }).startsWith('Today, ');
-  const due = today ? `today, ${formatTimeOfDay(at)}` : day;
-  // That it will not start is said once, by the reasons above this line.
-  return [
-    {
-      text: !saysRelative
-        ? SCHEDULE_COPY.detail.summary.dueStale(due)
-        : SCHEDULE_COPY.detail.summary.due(due, relative),
-      tone: 'warning',
-    },
-  ];
 }
 
 /**
@@ -151,30 +117,34 @@ function blockerReason(blocker: RowBlocker): string {
 
 /**
  * Why Run now is off, or `null` when it is on. A run cannot start while the workflow's file cannot
- * load or was deleted, or while no model provider is connected and an agent it runs needs a model;
- * a schedule on Assistant, which is scripted, is never held by a provider. Several reasons are said
- * in the order the row says them.
+ * load, was deleted or is paused (the Bureau starts nothing from a paused file), or while no model
+ * provider is connected and an agent it runs needs a model; a schedule on Assistant, which is
+ * scripted, is never held by a provider. The pause is said first, then the rest in the order the row
+ * says them.
  */
-export function runNowOffReason(row: Pick<ScheduleRow, 'allBlockers'>): string | null {
-  if (row.allBlockers.length === 0) return null;
-  return row.allBlockers.map(blockerReason).join(' ');
-}
-
-/** The rows of the When group: Repeats, At and Time zone, as the New schedule form words them. */
-export function whenRows(schedule: ScheduleSummary): readonly ScheduleFieldSummary[] {
-  return describeScheduleFields(cadenceToScheduleValue(schedule));
+export function runNowOffReason(
+  row: Pick<ScheduleRow, 'allBlockers' | 'workflowLabel'>,
+  filePaused: boolean,
+): string | null {
+  const reasons = [
+    ...(filePaused ? [SCHEDULE_COPY.detail.runNowOff.paused(row.workflowLabel)] : []),
+    ...row.allBlockers.map(blockerReason),
+  ];
+  return reasons.length === 0 ? null : reasons.join(' ');
 }
 
 /**
- * The sentence under When that says the same time in the viewer's zone: "That is 3:00 AM in
- * Central time." It says nothing for a schedule with no clock time, or one whose own zone reads
- * the same clock as the viewer's: the cadence's words carry the viewer's reading in front of the
- * schedule's own in parentheses only when the two differ.
+ * Whether Run now is off until a run ends, because the engine would skip a press. It skips one only
+ * for the schedule's own current run, so another run of it that is going holds nothing. The runs
+ * list says when that run ends, sooner than the schedule stops naming it.
  */
-export function viewerClockNote(schedule: ScheduleSummary, now: number): string | null {
-  const own = / at (\d{1,2}:\d{2}\s[AP]M) \(/.exec(cadenceText(schedule, now).full)?.[1];
-  if (own === undefined) return null;
-  return SCHEDULE_COPY.detail.card.viewerClock(own, formatTimeZoneLabel(now, { style: 'long' }));
+export function waitsForRun(
+  schedule: Pick<ScheduleSummary, 'overlap' | 'currentWorkflowId'>,
+  kind: ScheduleKind['kind'],
+  runs: readonly Pick<WorkflowSummary, 'id' | 'status'>[],
+): boolean {
+  if (schedule.overlap !== 'skip' || kind === 'workflow-file') return false;
+  return runs.some((run) => run.id === schedule.currentWorkflowId && run.status === 'running');
 }
 
 /** The fixed values a workflow file's trigger sends on every fire, or `undefined` when it sends none. */

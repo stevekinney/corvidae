@@ -16,6 +16,8 @@
     formatHandleLabel: (itemLabel: string) => string;
     /** How the row is reordered. Lists that never move a row by button leave it as `handle`. */
     reorderMode?: SortableReorderMode;
+    /** Where the handle goes: after the content, or wherever the content renders it. */
+    handlePlacement?: 'end' | 'content';
     formatMoveUpLabel?: (itemLabel: string) => string;
     formatMoveDownLabel?: (itemLabel: string) => string;
     children: Snippet<[SortableItemContext]>;
@@ -40,6 +42,7 @@
     itemLabel,
     formatHandleLabel,
     reorderMode = 'handle',
+    handlePlacement = 'end',
     formatMoveUpLabel = (label) => `Move ${label} up`,
     formatMoveDownLabel = (label) => `Move ${label} down`,
     children,
@@ -157,6 +160,9 @@
     },
     get moveButtons() {
       return showMoveButtons ? moveButtons : undefined;
+    },
+    get handleButton() {
+      return showHandle && handlePlacement === 'content' ? handleButton : undefined;
     },
   };
 
@@ -647,6 +653,44 @@
   </span>
 {/snippet}
 
+{#snippet handleButton()}
+  <button
+    bind:this={handleEl}
+    type="button"
+    class="cinder-sortable-handle"
+    aria-label={handleLabel}
+    aria-pressed={isLifted}
+    aria-describedby={instructionsId}
+    onkeydown={handleKeyDown}
+    onpointerdown={handlePointerDown}
+  >
+    {#if handle}
+      {@render handle({ pressed: isLifted, label: handleLabel })}
+    {:else}
+      <!-- Default drag handle icon (six-dot grip: a drag handle, never mistaken for a menu) -->
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="currentColor"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle
+          cx="5.5"
+          cy="8"
+          r="1.25"
+        /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle
+          cx="10.5"
+          cy="12.5"
+          r="1.25"
+        />
+      </svg>
+    {/if}
+  </button>
+{/snippet}
+
 <li
   bind:this={rowEl}
   data-sortable-row
@@ -666,41 +710,7 @@
 >
   {@render children(itemContext)}
 
-  {#if showHandle}
-    <button
-      bind:this={handleEl}
-      type="button"
-      class="cinder-sortable-handle"
-      aria-label={handleLabel}
-      aria-pressed={isLifted}
-      aria-describedby={instructionsId}
-      onkeydown={handleKeyDown}
-      onpointerdown={handlePointerDown}
-    >
-      {#if handle}
-        {@render handle({ pressed: isLifted, label: handleLabel })}
-      {:else}
-        <!-- Default drag handle icon (six-dot grip: a drag handle, never mistaken for a menu) -->
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="currentColor"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle
-            cx="5.5"
-            cy="8"
-            r="1.25"
-          /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle
-            cx="10.5"
-            cy="12.5"
-            r="1.25"
-          />
-        </svg>
-      {/if}
-    </button>
+  {#if showHandle && handlePlacement === 'end'}
+    {@render handleButton()}
   {/if}
 </li>

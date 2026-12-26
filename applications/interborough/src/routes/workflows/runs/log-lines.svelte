@@ -7,6 +7,7 @@
   import { Badge, type BadgeVariant } from '@lostgradient/cinder';
 
   import { RUN_LOGS_COPY } from '~/src/application/copy/runs.ts';
+  import { clockTimeWithMilliseconds } from '~/src/lib/format/clock.ts';
   import type { RunLogLine } from './run-logs-data.ts';
 
   interface LogLinesProps {
@@ -24,13 +25,6 @@
     error: 'danger',
   };
 
-  /** The clock time of a line, to the millisecond: lines of one run are often milliseconds apart. */
-  function clockTime(timestamp: number): string {
-    const date = new Date(timestamp);
-    const pad = (value: number, width = 2): string => String(value).padStart(width, '0');
-    return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
-  }
-
   function attributesText(attributes: Record<string, unknown> | undefined): string | undefined {
     if (attributes === undefined || Object.keys(attributes).length === 0) return undefined;
     return JSON.stringify(attributes);
@@ -42,9 +36,9 @@
     {@const attributes = attributesText(line.attributes)}
     <li class="ib-log-lines__line" data-level={line.level}>
       <span class="ib-log-lines__meta">
-        <time class="ib-log-lines__time" datetime={new Date(line.timestamp).toISOString()}
-          >{clockTime(line.timestamp)}</time
-        >
+        <time class="ib-log-lines__time" datetime={new Date(line.timestamp).toISOString()}>
+          {clockTimeWithMilliseconds(line.timestamp)}
+        </time>
         <Badge variant={LEVEL_VARIANT[line.level]} size="xs">{line.level}</Badge>
         {#if line.truncated}
           <span title={RUN_LOGS_COPY.truncatedTitle}>
@@ -62,6 +56,7 @@
 
 <style>
   .ib-log-lines {
+    container: ib-log-lines / inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-2);
@@ -97,6 +92,13 @@
     flex: 1 1 12rem;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  /* Too narrow for a readable column beside the time: the message has the whole width under it. */
+  @container ib-log-lines (max-width: 22rem) {
+    .ib-log-lines__message {
+      flex-basis: 100%;
+    }
   }
 
   .ib-log-lines__attributes {

@@ -5,11 +5,31 @@
 
   import TimelineTab from './timeline-tab.svelte';
 
-  let props: ComponentProps<typeof TimelineTab> = $props();
+  import RunHowItRanTabs from '../runs/run-how-it-ran-tabs.svelte';
+
+  let {
+    inTabs = false,
+    ...props
+  }: ComponentProps<typeof TimelineTab> & {
+    /** Shows the steps in the tabs of How it ran, as the run page does. */
+    inTabs?: boolean;
+  } = $props();
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 </script>
 
 <QueryClientProvider client={queryClient}>
-  <TimelineTab {...props} />
+  {#if inTabs}
+    <RunHowItRanTabs {steps} raw={other} />
+  {:else}
+    {@render steps()}
+  {/if}
 </QueryClientProvider>
+
+{#snippet steps()}
+  <TimelineTab {...props} />
+{/snippet}
+
+{#snippet other()}
+  <p>Raw</p>
+{/snippet}

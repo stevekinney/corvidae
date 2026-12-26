@@ -39,7 +39,7 @@
   class={classNames('cinder-section', className)}
   aria-labelledby={headingId}
   data-cinder-align={align === 'center' ? 'center' : undefined}
-  data-cinder-size={size === 'display' ? 'display' : undefined}
+  data-cinder-size={size === 'large' || size === 'display' ? size : undefined}
 >
   <div class="cinder-section__header">
     <div class="cinder-section__heading">

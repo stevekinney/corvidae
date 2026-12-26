@@ -125,6 +125,13 @@ export type CardProps = SharedHtmlAttributes &
      */
     edge?: CardEdge;
     /**
+     * With `false`, a `card` or `well` card is one fill, the `--cinder-surface-inset` tint (the danger tint under
+     * `tone="danger"`), with no line and no shadow, whatever `edge` says. A linked or clickable card deepens the
+     * fill on hover and press. Forced colors keeps an edge. A `plain` card has no box, so nothing changes.
+     * @default true
+     */
+    edged?: boolean;
+    /**
      * Draw a divider rule under the header. Off by default: the header is separated from the body
      * by its surface alone, and a divider is opt-in.
      */

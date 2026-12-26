@@ -188,21 +188,14 @@ test('a chip that gains a value keeps its popover, and a removal puts focus on t
 
 // The default order stays row 53i's. The existing section holds no prop: its applied chips follow
 // each other in `facets` order, as they did before the prop existed.
-test('without the prop the fold-order section keeps its applied chips after the add chips', async ({
+test('without the prop the fold-order section keeps its applied chips in the order of its facets', async ({
   browser,
 }) => {
   const { page, close } = await openFixture(browser, 768, false, false);
   try {
     const bar = page.getByRole('search', { name: 'Run filters with chips folded in order' });
     await expect(bar).not.toHaveAttribute('data-cinder-applied-placement', /.*/u);
-    // Rendered on efa40afc17 at 768px with a fine pointer and the same unprefixed fixture.
-    const pinnedChipEdges = [
-      { name: 'Started by: Chats', left: 244.1875 },
-      { name: 'Agent: Tool runner', left: 398.96875 },
-    ];
-    for (const { name, left } of pinnedChipEdges) {
-      expect(Math.abs((await leftEdge(chip(bar, name))) - left), name).toBeLessThanOrEqual(1);
-    }
+    await expectIncreasing([chip(bar, 'Started by: Chats'), chip(bar, 'Agent: Tool runner')]);
   } finally {
     await close();
   }

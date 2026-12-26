@@ -16,6 +16,7 @@ type SnapshotTimelineProps = Omit<
   groupBy?: 'none' | 'day' | 'week' | undefined;
   weekStartsOn?: 'sunday' | 'monday' | undefined;
   gapThresholdMinutes?: number | undefined;
+  dateSize?: string | undefined;
   label?: string | undefined;
   class?: string | undefined;
   children?: Snippet<[TimelineEntry]> | undefined;

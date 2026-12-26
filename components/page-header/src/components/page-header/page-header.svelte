@@ -127,6 +127,13 @@
     hasDecisions || actions !== undefined || menuOverflow.length > 0,
   );
   const hasActions = $derived(hasOtherActions || createAction !== undefined);
+  const hideActionsWhenNarrow = $derived(narrowActions === 'hidden' && actions !== undefined);
+  // Nothing else in the actions' box, so a narrow header drops the box, its row and its gap.
+  const actionsAlone = $derived(
+    hideActionsWhenNarrow && !hasDecisions && menuOverflow.length === 0,
+  );
+  // A hero draws the create "+" in the same box.
+  const boxHidesWhenNarrow = $derived(actionsAlone && (!hero || createAction === undefined));
   // The caption under the actions is drawn only with actions to explain, and describes their group.
   const hasActionsNote = $derived(hasActions && actionsNote !== undefined && actionsNote !== '');
   const resolvedActionsNoteId = $derived(actionsNoteId ?? `${headerId}-actions-note`);
@@ -277,7 +284,11 @@
 
 {#snippet actionsCaption()}
   {#if hasActionsNote}
-    <p id={resolvedActionsNoteId} class="cinder-page-header__actions-note">
+    <p
+      id={resolvedActionsNoteId}
+      class="cinder-page-header__actions-note"
+      data-cinder-wide-only={boxHidesWhenNarrow ? '' : undefined}
+    >
       {#if typeof actionsNote === 'string'}
         {actionsNote}
       {:else if actionsNote}
@@ -328,7 +339,12 @@
          is out of view and out of the tab order until the header is back. -->
     {@render decisionGroup(undefined, barCarriesDecisions && collapsed)}
   {/if}
-  {#if actions}{@render actions()}{/if}
+  {#if hideActionsWhenNarrow}
+    <!-- A box of its own that draws nothing, for the stylesheet to take out of a narrow header. -->
+    <div class="cinder-page-header__wide-actions">{@render actions?.()}</div>
+  {:else if actions}
+    {@render actions()}
+  {/if}
   {#if menuOverflow.length > 0}
     <Dropdown id={`${headerId}-overflow`} placement="bottom-end">
       <Dropdown.Trigger
@@ -381,7 +397,9 @@
   data-cinder-inset={inset ? 'true' : undefined}
   data-cinder-divider={divider ? 'true' : undefined}
   data-cinder-regular-actions={!useCompactActions && !hero ? '' : undefined}
-  data-cinder-narrow-actions={narrowActions === 'beside-status' ? 'beside-status' : undefined}
+  data-cinder-narrow-actions={narrowActions === 'beside-status' || narrowActions === 'hidden'
+    ? narrowActions
+    : undefined}
   data-cinder-title-lines={titleLines === 1 ? '1' : titleLines === 2 ? '2' : undefined}
   data-cinder-narrow-title={narrowTitle === 'visually-hidden' ? 'visually-hidden' : undefined}
   data-cinder-variant={resolvedVariant === 'default' ? undefined : resolvedVariant}
@@ -413,6 +431,7 @@
         {#if hasActions}
           <div
             class="cinder-page-header__hero-actions"
+            data-cinder-wide-only={boxHidesWhenNarrow ? '' : undefined}
             role={hasActionsNote ? 'group' : undefined}
             aria-describedby={hasActionsNote ? resolvedActionsNoteId : undefined}
           >
@@ -442,6 +461,7 @@
       {#if hasOtherActions}
         <div
           class="cinder-page-header__actions"
+          data-cinder-wide-only={boxHidesWhenNarrow ? '' : undefined}
           role={hasActionsNote ? 'group' : undefined}
           aria-describedby={hasActionsNote ? resolvedActionsNoteId : undefined}
         >

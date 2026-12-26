@@ -21,7 +21,13 @@
      * has no main region to be separated from.
      */
     gap: var(--cinder-space-8);
-    padding: var(--cinder-space-6) var(--cinder-space-4);
+    padding-block: var(--cinder-space-6);
+    /* The footer spans its parent; with a content width set, its contents sit in a centered column
+       of that width and padding (COR-3630). Unset, it is the padding alone. */
+    padding-inline: calc(
+      max(0px, (100% - var(--cinder-footer-content-max-inline-size, 100%)) / 2) +
+        var(--cinder-footer-padding-inline, var(--cinder-space-4))
+    );
     border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface);
   }

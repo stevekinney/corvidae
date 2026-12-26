@@ -25,6 +25,31 @@ The default variant draws only a hairline between rows, with no fill or frame, s
 
 The `two-column` variant sets a muted term on the left and the value on the right, with no row dividers and no inset at the start of a row, so the term sits on the text edge of what surrounds the list. The term column is 8.75rem wide, the same as the `fields` variant's, so sibling lists share one value column; below 28rem of the list's own width each term stacks above its value, close to it.
 
+### One snippet for many rows
+
+A `definition` snippet receives its item, so rows built from data can share one. A snippet that takes no argument still works.
+
+```svelte
+<script lang="ts">
+  import { DescriptionList } from '@lostgradient/cinder';
+  import type { DescriptionListItem } from '@lostgradient/cinder';
+
+  const owners = [
+    { name: 'Ada Lovelace', href: '/people/ada' },
+    { name: 'Grace Hopper', href: '/people/grace' },
+  ];
+  const items = $derived<DescriptionListItem[]>(
+    owners.map((owner) => ({ id: owner.href, term: owner.name, definition: profile })),
+  );
+</script>
+
+{#snippet profile(item: DescriptionListItem)}
+  <a href={item.id}>Profile of {item.term}</a>
+{/snippet}
+
+<DescriptionList {items} />
+```
+
 ### Without lines
 
 `divided={false}` draws no line between or around the rows in any variant: none between `default` rows, none under `fields` rows, none above and below `facts`, and no edge on a narrow `framed` group, which keeps the tint a wide one has so it still reads as a group. The rows stay apart by the space they already have. Forced colors draws no row line either, but it drops the tint, so there a `framed` group, narrow or wide, keeps a border around it.

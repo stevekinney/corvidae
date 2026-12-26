@@ -69,7 +69,7 @@
       ? row.shippedCssValue
       : (controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet'),
   );
-  const current = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
+  const current = $derived(controller.draftValues.get(row.cssProperty) ?? controller.missingValue);
   const overridden = $derived(controller.changedPaths.has(row.path));
   const options = $derived(scopeOptions(workbench.context));
 
@@ -198,7 +198,12 @@
     </div>
     <div>
       <dt>Your value</dt>
-      <dd><code data-testid="draft-value">{current}</code></dd>
+      <dd>
+        <svelte:element
+          this={current === controller.missingValue ? 'span' : 'code'}
+          data-testid="draft-value">{current}</svelte:element
+        >
+      </dd>
     </div>
   </dl>
 

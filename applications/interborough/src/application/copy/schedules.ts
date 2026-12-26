@@ -136,28 +136,30 @@ export const SCHEDULE_COPY = {
       failed: 'The workflow was not resumed',
     },
     /** The sentence under the heading: what the schedule runs, with which agent, and when. */
-    sentence: { runs: 'Runs', with: 'with' },
-    /** The line that says when it runs next and when it last ran. */
-    summary: {
-      next: (day: string, relative: string): string => `Next ${day} (${relative})`,
-      due: (day: string, relative: string): string => `Due ${day} (${relative})`,
-      /** The same lines while the page shows old data: no relative time, which would be a claim it cannot keep. */
-      nextStale: (day: string): string => `Next ${day}`,
-      dueStale: (day: string): string => `Due ${day}`,
-      noNext: 'No next run',
-      neverRun: 'Never run',
-      /** The start of the line while a run is going, in the info tone, then when it started and a link to it. */
-      runningNow: 'Running now',
-      startedAgo: (ago: string): string => `: started ${ago}`,
-      /** The summary line's own words for how the last run ended, with the step a failed run stopped at. */
-      failedAtStep: (step: number): string => ` and failed at step ${String(step)}`,
+    sentence: {
+      runs: 'Runs',
+      with: 'with',
+      /** After a cron expression, whose times are read in the schedule's own zone. */
+      inZone: (zone: string): string => ` in ${zone}`,
+      /** The end of the sentence for a schedule that is the trigger in a workflow's file. */
+      setInFile: ', set in the workflow’s file',
+      /** After the sentence of a schedule that is neither paused nor going to run again. */
+      noNextRun: 'No next run.',
     },
-    /** The chip under the sentence of a schedule that is the trigger in a workflow's file. */
-    definedIn: 'Defined in',
-    /** Said beside Run now while a run is going, because Run now then starts a second one. */
-    runNowSecond: 'Another run is going; this starts a second one.',
+    /** Why the switch of a schedule set in a workflow's file does not flip. */
+    setInFileSwitch: 'Set in the workflow’s file.',
+    /** What Run now is called while a run is going: what pressing it does to that run. */
+    runNowWhileGoing: {
+      second: 'Start a second run',
+      queue: 'Queue a run',
+      replace: 'Replace the current run',
+      /** Run now is off until the run ends, and this label is all that says so. */
+      wait: 'A run is going',
+    },
     runsHeading: 'Runs',
     runsNote: (zone: string): string => `Upcoming above, past below, times in ${zone}`,
+    /** The same for a schedule with nothing upcoming. */
+    runsNotePast: (zone: string): string => `Times in ${zone}`,
     /** The Runs list: upcoming runs, the Now marker, the missed runs, and what the schedule started. */
     runs: {
       label: 'Runs',
@@ -170,25 +172,22 @@ export const SCHEDULE_COPY = {
       soFar: (duration: string): string => `${duration} so far`,
       missedTitle: (count: number, since: string): string =>
         count === 1 ? `Missed once on ${since}` : `Missed ${String(count)} times since ${since}`,
-      /** Why a fire was missed, in the short words the band and each row say. */
-      missedReason: {
-        late: 'Interborough was off',
-        'dst-gap': 'The clock skipped this time',
-      },
-      /** Why, as the rest of the band's sentence after "Missed 4 times since Oct 30". */
+      /** Why, as the rest of the band's sentence after "Missed 4 times since Oct 30". A row repeats it only when the band has more than one reason. */
       missedBecause: {
         late: 'while Interborough was off',
         'dst-gap': 'because the clock skipped this time',
       },
-      missedRow: (count: number, reason: string): string =>
-        count > 1 ? `Missed ${String(count)} times, ${reason}` : `Missed, ${reason}`,
+      /** What a row adds when it stands for more than one missed run. */
+      missedCount: (count: number): string => `${String(count)} times`,
       showEach: 'Show each',
       hide: 'Hide',
-      runOnce: 'Run once now',
+      /** What an upcoming run says in place of how far off it is when the schedule cannot start. */
+      wontStart: 'Won’t start',
       dstEnded: (day: string): string => `Daylight saving time ended ${day}`,
       dstStarted: (day: string): string => `Daylight saving time started ${day}`,
       startedWith: (how: string): string => `Started with ${how}`,
-      failedAtStep: (step: number): string => `Failed at step ${String(step)}`,
+      /** Where a failed run stopped. Its status, on the line above, already says it failed. */
+      failedAtStep: (step: number): string => `At step ${String(step)}`,
       /** The step a run that is going is on, by its title in the workflow file. */
       currentStep: (name: string): string => `Current step: ${name}`,
       stepsLabel: (step: number): string => `Step ${String(step)}`,
@@ -212,6 +211,7 @@ export const SCHEDULE_COPY = {
     },
     /** Why Run now is off, said as the description of the disabled button. */
     runNowOff: {
+      paused: (workflow: string): string => `${workflow} is paused.`,
       cannotLoad: (workflow: string): string => `${workflow} can’t load.`,
       deleted: (workflow: string): string => `${workflow} was deleted.`,
       provider: 'No model provider is connected.',
@@ -231,26 +231,25 @@ export const SCHEDULE_COPY = {
     /** The details card beside the runs. */
     card: {
       label: 'Schedule details',
-      whatRuns: 'What runs',
-      workflow: 'Workflow',
-      builtIn: '(built in)',
-      agent: 'Agent',
-      agents: 'Agents',
       input: 'Input',
       inputView: 'Input view',
       fields: 'Fields',
       json: 'JSON',
       copyInput: 'Copy input',
       messageLabel: 'Message',
-      when: 'When',
-      whenEdit: 'Edit',
-      viewerClock: (time: string, zone: string): string => `That is ${time} in ${zone}.`,
       behaviour: 'Behavior',
       overlap: 'If a run is still going',
       /** What each policy is called, as the New schedule form words it. */
       overlapValue: {
         skip: 'Skip this one',
         queue: 'Queue this one',
+        'cancel-running': 'Cancel the run that is going',
+        allow: 'Start another run',
+      },
+      /** The policies of a schedule set in a workflow's file, which hold back scheduled runs and not Run now. */
+      overlapValueInFile: {
+        skip: 'Skip the scheduled one',
+        queue: 'Queue the scheduled one',
         'cancel-running': 'Cancel the run that is going',
         allow: 'Start another run',
       },
@@ -265,7 +264,6 @@ export const SCHEDULE_COPY = {
         'Scheduled runs start on the latest version of the workflow. A run that is already going keeps the version it started on.',
       revisionInfoPinned:
         'Every scheduled run starts on the version this schedule was pinned to. A run that is already going keeps the version it started on.',
-      runningNow: 'Running now',
       queued: 'Queued',
       created: (date: string): string => `Created ${date}`,
     },

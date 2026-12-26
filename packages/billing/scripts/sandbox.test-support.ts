@@ -38,6 +38,8 @@ export function sandboxAccount() {
   /** The methods made with a name and an email address, which Stripe confirms no other with. */
   const billed = new Set<string>();
   const payments = new Map<string, Payment>();
+  /** The code typed on each session's page. */
+  const typed = new Map<string, string>();
   const clockOfCustomer = new Map<string, string>();
   const subscribed = new Map<string, Subscribed>();
   const sessions = new Map<string, { customer: string; mode: string }>();
@@ -74,11 +76,16 @@ export function sandboxAccount() {
     const { customer, mode } = sessions.get(session)!;
     const kind = methods.get(method)!;
     const bank = kind.startsWith('000');
-    const done = standIn.completeSession(session, { payment: bank ? 'processing' : 'paid' });
+    const code = typed.get(session);
+    const done = standIn.completeSession(session, {
+      payment: bank ? 'processing' : 'paid',
+      ...(code === undefined ? {} : { promotionCode: code }),
+    });
     let intent = `pi_of_${session}`;
     if (mode === 'payment') {
       const { data } = await stripe.checkout.sessions.list({ customer });
-      intent = data.find(({ id }) => id === session)!.payment_intent as string;
+      // A free session has no intent.
+      intent = (data.find(({ id }) => id === session)!.payment_intent as string | null) ?? intent;
     }
     payments.set(intent, {
       session,
@@ -133,6 +140,10 @@ export function sandboxAccount() {
       await confirm(session, method);
       return { id: session };
     },
+    'POST /v1/payment_pages/*': (session, body) => {
+      typed.set(session, body.get('promotion_code')!);
+      return { id: session };
+    },
     'GET /v1/payment_intents/*': (id) => {
       const { status, charge } = payments.get(id)!;
       return { id, status, latest_charge: charge };
@@ -175,7 +186,7 @@ export function sandboxAccount() {
     },
     'GET /v1/test_helpers/test_clocks/*': (id) => ({ id, status: 'ready' }),
     'DELETE /v1/test_helpers/test_clocks/*': (id) => ({ id, deleted: true }),
-    'GET /v1/checkout/sessions/*': (id) => ({ id, status: 'complete' }),
+    'DELETE /v2/core/event_destinations/*': (id) => ({ id }),
   };
 
   const oldSubscription = () => ({
@@ -198,6 +209,11 @@ export function sandboxAccount() {
     const request = new Request(input, init);
     const { pathname, searchParams } = new URL(request.url);
     calls.push(`${request.method} ${pathname}`);
+    // Stripe's newer API takes JSON rather than a form.
+    if (request.method === 'POST' && pathname === '/v2/core/event_destinations') {
+      const { enabled_events } = (await request.clone().json()) as { enabled_events: string[] };
+      return Response.json({ id: 'ed_1', enabled_events });
+    }
     const found = route(request.method, pathname);
     if (found) {
       const [answer, id] = found;
