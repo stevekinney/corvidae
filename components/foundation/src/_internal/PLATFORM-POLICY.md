@@ -62,6 +62,20 @@ Every entry in the baseline was reviewed on 2026-11-16 (COR-2394). Banner, Empty
 
 When a new modern feature enters the codebase, add a row to the classification table above (with its tier and rule) in the same change. A feature with no row is unclassified and will be flagged in review.
 
+## Unhydrated pages
+
+A page is **unhydrated** when it has Cinder's server HTML and stylesheets and Cinder never hydrates it, whether JavaScript is off or the page runs other scripts. Before its script runs, or without one, every component meets these five rules:
+
+- **Content is there:** what a caller passes in is in the HTML and reachable, unless the caller asks for lazy rendering.
+- **A field submits:** a form control submits what the person entered.
+- **Own forms are native:** a component that draws its own form submits it natively.
+- **Destinations are links:** a control whose job is to go somewhere can be a link.
+- **Scripted interactions stay contained:** an interaction that needs a script, such as a modal, leaves the rest of the page usable.
+
+One set of markup serves the unhydrated and hydrated page. There is no `static` prop, and no fallback that hydration swaps out. A fix that applies only when scripting is off, such as `@media (scripting: none)` or `<noscript>`, does not count.
+
+The first three rules are tested on every example of every component: the server HTML by `components/examples/src/unhydrated-contract.integration.test.ts`, and the same HTML in a browser, with what its styles hide, by `components/core/browser/tests/unhydrated-contract.playwright.ts`. A component that cannot meet one records the rule and why in `unhydratedExemptions` in its `<name>.meta.json`; the rule names are `content-in-html`, `content-visible`, `field-submits` and `form-submits`. A test fails on an exemption with no reason and on one that is no longer needed. The last two rules are reviewed by hand.
+
 ## Field-control wiring
 
 Every form control that wraps a native form element (`<input>`, `<select>`, `<textarea>`, or a custom element that participates in form submission) **MUST** call `resolveFieldControl` from `src/_internal/field-control.ts` to resolve its `id`, `aria-describedby`, `aria-invalid`, `required`, and `disabled` attributes. Manually _re-deriving_ the base wiring (e.g. hand-rolling `describeId`/`errorId` + `composeDescribedBy` to reconstruct what `resolveFieldControl` already returns) is not permitted in new or modified form controls. Layering an _additional_ component-owned id on top of `field.describedBy` IS allowed — e.g. tag-input's component-generated inline validation error: `composeDescribedBy(field.describedBy, inlineErrorId)`.
