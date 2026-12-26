@@ -1,9 +1,9 @@
 {
   "issue": "COR-3603",
   "branch": "steve/cor-3599-dialog-edges",
-  "checkedAt": "6597b6b290a7ce1637a84640bc96d58fadfc829c",
+  "checkedAt": "e8d1f63c367979c6951c2edd02d13bf648a2bccf",
   "briefVersion": "3ff95a4e8b6a",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -17,8 +17,8 @@
     },
     {
       "id": "AC3",
-      "status": "needs-decision",
-      "evidence": "The ui.decisions.json entry bottom-drawer-footer-follows-docked-modal is added and no other entry changed. Captures at 320 and 390, light and dark, exist on disk but cannot be embedded in the pull request from this session; someone must attach them or accept the folder path."
+      "status": "met-on-branch",
+      "evidence": "The ui.decisions.json entry bottom-drawer-footer-follows-docked-modal is added and no other entry changed. An independent design reviewer read the before and after captures at 320 and 390, light and dark, from the capture folder and accepted them; the coordinator settled that they need not be embedded."
     },
     {
       "id": "AC4",
