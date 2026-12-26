@@ -86,7 +86,9 @@ for (const direction of DIRECTIONS) {
       const widest = Math.max(...rows.map((row) => row.widestText));
       for (const row of rows) {
         expect(row.column, 'one column for every row').toBeCloseTo(rows[0]!.column, 0);
-        expect(row.column, 'as wide as the widest text').toBeCloseTo(widest, 0);
+        // The column holds its widest text, and is never under 6rem less its 12px gap. At 360px
+        // the long window breaks, and whether its half fills that floor depends on the font.
+        expect(row.column, 'as wide as the widest text').toBeCloseTo(Math.max(widest, 84), 0);
         expect(row.nameStart, 'the names line up').toBeCloseTo(rows[0]!.nameStart, 0);
         expect(row.nameGap, 'the name clears the column').toBeCloseTo(12, 0);
         expect(row.overflows).toBe(false);
