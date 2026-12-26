@@ -87,8 +87,19 @@ try {
   // What the check above does not look for: git and URL dependencies, and another registry.
   const lockText = await Bun.file(join(project, 'bun.lock')).text();
   // A registry entry names its source in a string; an archive's second field is its manifest.
-  const lockfile: { packages: Record<string, [string, unknown]> } = Bun.JSONC.parse(lockText);
-  for (const [resolved, source] of Object.values(lockfile.packages)) {
+  const lockfile: unknown = Bun.JSONC.parse(lockText);
+  if (
+    typeof lockfile !== 'object' ||
+    lockfile === null ||
+    !('packages' in lockfile) ||
+    typeof lockfile.packages !== 'object' ||
+    lockfile.packages === null
+  ) {
+    throw new Error('bun.lock lists no packages');
+  }
+  for (const entry of Object.values(lockfile.packages)) {
+    const [resolved, source]: unknown[] = Array.isArray(entry) ? entry : [];
+    if (typeof resolved !== 'string') throw new Error('bun.lock has an entry with no name');
     const fromRegistry =
       /@\d+\.\d+\.\d+[^/:]*$/.test(resolved) &&
       (source === '' || (typeof source === 'string' && source.startsWith(registry)));
