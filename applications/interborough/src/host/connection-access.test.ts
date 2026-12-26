@@ -597,6 +597,31 @@ describe('use at dispatch', () => {
     });
   });
 
+  test.each([
+    [
+      'another member signed the plan in',
+      (home: Awaited<ReturnType<typeof workspace>>) => home.access.claim(home.plan, 'team:carol'),
+    ],
+    [
+      'the holder signed out',
+      (home: Awaited<ReturnType<typeof workspace>>) =>
+        home.access.end(home.directory.get('alice'), home.plan),
+    ],
+  ])(
+    'refuses a claim when %s since the sign-in began, and writes nothing',
+    async (_name, change) => {
+      const home = await workspace();
+      const atStart = await home.access.holderOf(home.plan);
+      await change(home);
+      const before = await stored(home);
+      // The claim's own check, with no read-back asked about first.
+      expect(await rejectionOf(home.access.claim(home.plan, 'team:bob', atStart))).toMatchObject({
+        code: 'conflict',
+      });
+      expect(await stored(home)).toEqual(before);
+    },
+  );
+
   test('judges a disconnect by the record its write replaces', async () => {
     const home = await workspace();
     // Nobody holds the plan, so an administrator may disconnect it.
