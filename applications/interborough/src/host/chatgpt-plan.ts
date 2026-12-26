@@ -170,13 +170,16 @@ export class ChatgptUnavailableError extends Error {
 const CHATGPT_RETRY_MESSAGE = CHATGPT_RUN_FAILURE['try-again'];
 
 /**
- * The failures of a plan call that spend the selection: a rejected sign-in, a used-up limit and an
- * account the plan does not serve. Anything else passes, and the next message runs.
+ * The failures of a plan call that spend the selection: a rejected sign-in, a used-up limit, an
+ * account the plan does not serve and a refusal nothing explains, which may have been billed. A
+ * failure that passes (a server error, an unavailable runtime, an account that changed under the
+ * call) spends nothing, and the next message runs.
  */
 export const CHATGPT_SPENDING_FAILURES = [
   'reauthorize',
   'quota-exhausted',
   'operation-denied',
+  'uncertain-completion',
 ] as const;
 
 /**

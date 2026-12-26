@@ -3,15 +3,26 @@
  * sign-in are tracked apart, only a rejection blocks, and only while the credential it rejected is
  * still the one in use.
  */
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, test } from 'bun:test';
 
 import {
   API_KEY,
   errorOf,
   KEY_ID,
+  PLAN_TOKEN,
   scenario,
   type CodexHarness,
 } from './codex-processes.test-support.ts';
+
+const running = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** A workspace with members: chats use the plan and Codex uses the key. */
 const keyHome = { shared: true, key: true } as const;
@@ -136,7 +147,7 @@ describe('a failed turn on the plan sign-in, with a saved key beside it', () => 
 });
 
 /** One ChatGPT chat that fails as `code`. */
-async function failedChat(harness: CodexHarness, code: 'transient' | 'uncertain-completion') {
+async function failedChat(harness: CodexHarness, code: 'transient' | 'runtime-unavailable') {
   const chat = await harness.chatCall();
   await chat.fail(code);
 }
@@ -159,7 +170,7 @@ describe('a failed chat beside Codex', () => {
   test(
     'a passing failure blocks neither Codex on the plan nor the chats',
     scenario({}, async (harness) => {
-      await failedChat(harness, 'uncertain-completion');
+      await failedChat(harness, 'runtime-unavailable');
       expect(await codexRuns(harness)).toEqual(RUNS);
       expect(await harness.chatsRun()).toBe(true);
     }),
@@ -180,6 +191,20 @@ describe('a failed chat beside Codex', () => {
       await rejectedChat(harness);
       expect(await harness.chatsRun()).toBe(false);
       expect(await codexRuns(harness)).toEqual(BLOCKED);
+    }),
+  );
+
+  test(
+    'a chat at the usage limit stops the sign-in, Codex on it too, and leaves the key alone',
+    scenario({}, async (harness) => {
+      const chat = await harness.chatCall();
+      await chat.fail('quota-exhausted');
+      expect(await harness.chatsRun()).toBe(false);
+      expect(await codexRuns(harness)).toEqual(BLOCKED);
+      await harness.signOut();
+      await harness.saveKey(API_KEY);
+      await harness.host.modelChoices();
+      expect(await codexRuns(harness)).toEqual(RUNS);
     }),
   );
 
@@ -221,6 +246,60 @@ describe('a plan sign-out beside what a key pays for', () => {
       answer.resolve('approve');
       expect(await errorOf(call.result)).toBeUndefined();
       expect(harness.childMethods()).toContain('approval-answer:accept');
+    }),
+  );
+
+  test(
+    'closes a plan child that runs beside one the key pays for, before signing out',
+    scenario(bothHome, async (harness) => {
+      const keyAnswer = Promise.withResolvers<'approve' | 'deny'>();
+      harness.childApprovals.answer = keyAnswer.promise;
+      const onKey = harness.delegate('approve-command');
+      await harness.childApprovals.waiting.promise;
+      await harness.signIn();
+      await harness.host.modelChoices();
+      harness.childApprovals.answer = Promise.withResolvers<'approve' | 'deny'>().promise;
+      const onPlan = harness.delegate('approve-command');
+      await waitUntil(() => harness.childApprovals.asked.length === 2, {
+        message: 'the plan child to ask',
+      });
+      const child = harness.children().at(-1)!;
+      expect(child.token).toBe(PLAN_TOKEN);
+      let runningAtSignOut: boolean | undefined;
+      await harness.host.disconnectPlan(async () => {
+        runningAtSignOut = running(child.pid);
+        harness.plan.signedIn = false;
+        harness.plan.revision += 1;
+      });
+      expect(runningAtSignOut).toBe(false);
+      expect(await errorOf(onPlan.result)).toBeDefined();
+      keyAnswer.resolve('approve');
+      expect(await errorOf(onKey.result)).toBeUndefined();
+    }),
+  );
+
+  test(
+    'lets a late rejection of a key replaced under the plan block nothing',
+    scenario(bothHome, async (harness) => {
+      const held = harness.holdFailure();
+      const streaming = Promise.withResolvers<void>();
+      const events = harness.resolveAgent().runTurn(harness.turnInput('unauthorized'));
+      const ended = harness.collect(
+        (async function* () {
+          for await (const event of events) {
+            if (JSON.stringify(event).includes('held')) streaming.resolve();
+            yield event;
+          }
+        })(),
+      );
+      await Promise.all([held.reached, streaming.promise]);
+      await harness.signIn();
+      await harness.saveKey(`${API_KEY}-new`);
+      await harness.signOut();
+      await harness.host.modelChoices();
+      held.release();
+      await ended;
+      expect(await codexRuns(harness)).toEqual(RUNS);
     }),
   );
 

@@ -159,6 +159,8 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
   const keyClients = new Map<CodexClientKind, Set<CodexAppServerClient>>();
   /** Advances each time the key is saved or removed. */
   let keyGeneration = 0;
+  /** The {@link keyGeneration} the key was last chosen at. */
+  let chosenGeneration = 0;
   let signingOut = 0;
   /** Advances with each sign-out, so one that started and ended during a child's start is seen. */
   let signOuts = 0;
@@ -504,17 +506,21 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
 
   /**
    * Records an explicit choice of the key: a save or a sign-out with no plan signed in. A sign-out
-   * keeps a choice that still works, so a turn running under it carries on.
+   * keeps a choice of the saved key that still works, so a turn running under it carries on.
    */
   async function chooseKey({ keepWorking }: { readonly keepWorking: boolean }): Promise<void> {
     const current = await account();
     if (current.key === undefined || current.billing === 'plan-token' || current.planNeedsAttention)
       return;
-    if (keepWorking) {
+    const generation = keyGeneration;
+    // A key saved while the plan was signed in has no choice of its own yet, and keeping the
+    // replaced key's would let that key's late rejection block it.
+    if (keepWorking && chosenGeneration === generation) {
       const decision = await keyPolicy.decide(facts.keyId, 'direct');
       if (decision.eligible) return;
     }
     await keyPolicy.select(facts.keyId);
+    chosenGeneration = generation;
   }
 
   /** Stops new connections while `stop` runs, but for runtimes with a key-paid client open. */
@@ -627,8 +633,10 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
             status.accountUnknown === true;
           if (!lendsPlan) return await signOut();
         }
-        for (const client of planClients) void client.close();
+        const closing = Array.from(planClients, (client) => client.close());
         const result = await disconnectAll(async () => {
+          // A runtime left running for a key-paid client still has its plan clients to finish.
+          await Promise.allSettled(closing);
           if (identityFile !== undefined) {
             await rm(identityFile, { force: true });
             savedIdentity = undefined;
