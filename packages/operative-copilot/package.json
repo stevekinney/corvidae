@@ -1,0 +1,29 @@
+{
+  "name": "@lostgradient/operative-copilot",
+  "private": true,
+  "description": "A GitHub Copilot SDK session as an Operative external runner: one authorized user's token, the host's tools only, and a person approving each call",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json && bun ../../scripts/check-inherited-key-reads.ts",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json",
+    "typecheck": "tsc -b tsconfig.json",
+    "test": "bun ../../scripts/bun-test-junit.ts",
+    "live-check": "bun scripts/live-check.ts"
+  },
+  "dependencies": {
+    "@lostgradient/model-connections": "workspace:*",
+    "@lostgradient/operative": "workspace:*",
+    "armorer": "workspace:*"
+  },
+  "devDependencies": {
+    "@lostgradient/testing": "workspace:*",
+    "@lostgradient/typescript": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}
