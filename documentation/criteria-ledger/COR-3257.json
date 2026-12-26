@@ -1,7 +1,7 @@
 {
   "issue": "COR-3257",
   "branch": "steve/cor-3257-codex-lifecycle",
-  "checkedAt": "d53b51309fa000389b6ef0c6f5acf1d67424b8f7",
+  "checkedAt": "f2c3fbb9c6b33afa3e9dac14d1962cc1519b9f67",
   "briefVersion": "1377886df3c7",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "codex-direct upgraded home cases, members-shaped home included; chatgpt-plan.test.ts admits Codex on the plan's own record"
+      "evidence": "codex-direct upgraded home cases, members-shaped home included; chatgpt-plan.test.ts admits Codex on the plan's own record; pre-upgrade-home names the two new records"
     },
     {
       "id": "AC5",
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "codex-direct and codex-delegated rejected sign-in and key cases"
+      "evidence": "codex-direct and codex-delegated rejected sign-in and key cases; codex-credential-failures.integration.test.ts: key and sign-in apart, late rejection ignored"
     },
     {
       "id": "AC8",
