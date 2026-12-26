@@ -6,28 +6,34 @@
  * already says (the status word, the blockers, the agents, the workflow's name) come from
  * `scheduleRowOf`, so the list and the page never disagree about one schedule.
  */
-import {
-  describeScheduleFields,
-  formatTimeZoneLabel,
-  humanizeIdentifier,
-  type ScheduleFieldSummary,
-} from '@lostgradient/cinder';
+import { formatTimeZoneLabel, humanizeIdentifier } from '@lostgradient/cinder';
 
 import type { ScheduleSummary, WorkflowSummary } from '@lostgradient/weft';
 
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { AGENT_RUN_TYPE, type ScheduleKind } from '~/src/lib/schedule-kinds.ts';
 import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
-import { cadenceToScheduleValue, describeCadence } from './cadence.ts';
+import { describeCadence } from './cadence.ts';
 import { cadenceText } from './schedule-cadence-text.ts';
-import { cadenceClause } from './schedule-presentation.ts';
+import { cadenceClause, cadenceIdentifiers } from './schedule-presentation.ts';
 import type { RowBlocker, ScheduleRow } from './schedule-row-model.ts';
 
-/** The cadence as the end of the sentence under the heading: "every day at 3:00 AM (9:00 AM UTC)". */
+/**
+ * The cadence as the end of the sentence under the heading: "every day at 3:00 AM (9:00 AM UTC)".
+ * The sentence is the one place the page says it, so a cron expression shown as it is names the
+ * zone its hours are read in: "on cron 0 9,17 * * 1-5 in Central time".
+ */
 export function sentenceCadence(schedule: ScheduleSummary, now: number): string {
   const text = cadenceText(schedule, now);
   // A cadence with no single clock time is said in `describeCadence`'s words, as the sentence always has.
-  if (text.full === describeCadence(schedule)) return cadenceClause(schedule);
+  if (text.full === describeCadence(schedule)) {
+    const clause = cadenceClause(schedule);
+    // "every 15 minutes" is the same in every zone; an expression or a clock time is not.
+    const readInZone = cadenceIdentifiers(schedule).length > 0 || /\d{2}:\d{2}$/.test(clause);
+    if (!readInZone) return clause;
+    const zone = formatTimeZoneLabel(now, { style: 'long', timeZone: schedule.timeZone ?? 'UTC' });
+    return `${clause}${SCHEDULE_COPY.detail.sentence.inZone(zone)}`;
+  }
   return `${text.full.charAt(0).toLowerCase()}${text.full.slice(1)}`;
 }
 
@@ -111,13 +117,20 @@ function blockerReason(blocker: RowBlocker): string {
 
 /**
  * Why Run now is off, or `null` when it is on. A run cannot start while the workflow's file cannot
- * load or was deleted, or while no model provider is connected and an agent it runs needs a model;
- * a schedule on Assistant, which is scripted, is never held by a provider. Several reasons are said
- * in the order the row says them.
+ * load, was deleted or is paused (the Bureau starts nothing from a paused file), or while no model
+ * provider is connected and an agent it runs needs a model; a schedule on Assistant, which is
+ * scripted, is never held by a provider. The pause is said first, then the rest in the order the row
+ * says them.
  */
-export function runNowOffReason(row: Pick<ScheduleRow, 'allBlockers'>): string | null {
-  if (row.allBlockers.length === 0) return null;
-  return row.allBlockers.map(blockerReason).join(' ');
+export function runNowOffReason(
+  row: Pick<ScheduleRow, 'allBlockers' | 'workflowLabel'>,
+  filePaused: boolean,
+): string | null {
+  const reasons = [
+    ...(filePaused ? [SCHEDULE_COPY.detail.runNowOff.paused(row.workflowLabel)] : []),
+    ...row.allBlockers.map(blockerReason),
+  ];
+  return reasons.length === 0 ? null : reasons.join(' ');
 }
 
 /**
@@ -132,23 +145,6 @@ export function waitsForRun(
 ): boolean {
   if (schedule.overlap !== 'skip' || kind === 'workflow-file') return false;
   return runs.some((run) => run.id === schedule.currentWorkflowId && run.status === 'running');
-}
-
-/** The rows of the When group: Repeats, At and Time zone, as the New schedule form words them. */
-export function whenRows(schedule: ScheduleSummary): readonly ScheduleFieldSummary[] {
-  return describeScheduleFields(cadenceToScheduleValue(schedule));
-}
-
-/**
- * The sentence under When that says the same time in the viewer's zone: "That is 3:00 AM in
- * Central time." It says nothing for a schedule with no clock time, or one whose own zone reads
- * the same clock as the viewer's: the cadence's words carry the viewer's reading in front of the
- * schedule's own in parentheses only when the two differ.
- */
-export function viewerClockNote(schedule: ScheduleSummary, now: number): string | null {
-  const own = / at (\d{1,2}:\d{2}\s[AP]M) \(/.exec(cadenceText(schedule, now).full)?.[1];
-  if (own === undefined) return null;
-  return SCHEDULE_COPY.detail.card.viewerClock(own, formatTimeZoneLabel(now, { style: 'long' }));
 }
 
 /** The fixed values a workflow file's trigger sends on every fire, or `undefined` when it sends none. */

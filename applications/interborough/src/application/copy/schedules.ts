@@ -139,6 +139,8 @@ export const SCHEDULE_COPY = {
     sentence: {
       runs: 'Runs',
       with: 'with',
+      /** After a cron expression, whose times are read in the schedule's own zone. */
+      inZone: (zone: string): string => ` in ${zone}`,
       /** The end of the sentence for a schedule that is the trigger in a workflow's file. */
       setInFile: ', set in the workflow’s file',
       /** After the sentence of a schedule that is neither paused nor going to run again. */
@@ -156,6 +158,8 @@ export const SCHEDULE_COPY = {
     },
     runsHeading: 'Runs',
     runsNote: (zone: string): string => `Upcoming above, past below, times in ${zone}`,
+    /** The same for a schedule with nothing upcoming. */
+    runsNotePast: (zone: string): string => `Times in ${zone}`,
     /** The Runs list: upcoming runs, the Now marker, the missed runs, and what the schedule started. */
     runs: {
       label: 'Runs',
@@ -168,25 +172,22 @@ export const SCHEDULE_COPY = {
       soFar: (duration: string): string => `${duration} so far`,
       missedTitle: (count: number, since: string): string =>
         count === 1 ? `Missed once on ${since}` : `Missed ${String(count)} times since ${since}`,
-      /** Why a fire was missed, in the short words the band and each row say. */
-      missedReason: {
-        late: 'Interborough was off',
-        'dst-gap': 'The clock skipped this time',
-      },
-      /** Why, as the rest of the band's sentence after "Missed 4 times since Oct 30". */
+      /** Why, as the rest of the band's sentence after "Missed 4 times since Oct 30". A row repeats it only when the band has more than one reason. */
       missedBecause: {
         late: 'while Interborough was off',
         'dst-gap': 'because the clock skipped this time',
       },
-      missedRow: (count: number, reason: string): string =>
-        count > 1 ? `Missed ${String(count)} times, ${reason}` : `Missed, ${reason}`,
+      /** What a row adds when it stands for more than one missed run. */
+      missedCount: (count: number): string => `${String(count)} times`,
       showEach: 'Show each',
       hide: 'Hide',
-      runOnce: 'Run once now',
+      /** What an upcoming run says in place of how far off it is when the schedule cannot start. */
+      wontStart: 'Won’t start',
       dstEnded: (day: string): string => `Daylight saving time ended ${day}`,
       dstStarted: (day: string): string => `Daylight saving time started ${day}`,
       startedWith: (how: string): string => `Started with ${how}`,
-      failedAtStep: (step: number): string => `Failed at step ${String(step)}`,
+      /** Where a failed run stopped. Its status, on the line above, already says it failed. */
+      failedAtStep: (step: number): string => `At step ${String(step)}`,
       /** The step a run that is going is on, by its title in the workflow file. */
       currentStep: (name: string): string => `Current step: ${name}`,
       stepsLabel: (step: number): string => `Step ${String(step)}`,
@@ -210,6 +211,7 @@ export const SCHEDULE_COPY = {
     },
     /** Why Run now is off, said as the description of the disabled button. */
     runNowOff: {
+      paused: (workflow: string): string => `${workflow} is paused.`,
       cannotLoad: (workflow: string): string => `${workflow} can’t load.`,
       deleted: (workflow: string): string => `${workflow} was deleted.`,
       provider: 'No model provider is connected.',
@@ -229,20 +231,12 @@ export const SCHEDULE_COPY = {
     /** The details card beside the runs. */
     card: {
       label: 'Schedule details',
-      whatRuns: 'What runs',
-      workflow: 'Workflow',
-      builtIn: '(built in)',
-      agent: 'Agent',
-      agents: 'Agents',
       input: 'Input',
       inputView: 'Input view',
       fields: 'Fields',
       json: 'JSON',
       copyInput: 'Copy input',
       messageLabel: 'Message',
-      when: 'When',
-      whenEdit: 'Edit',
-      viewerClock: (time: string, zone: string): string => `That is ${time} in ${zone}.`,
       behaviour: 'Behavior',
       overlap: 'If a run is still going',
       /** What each policy is called, as the New schedule form words it. */
