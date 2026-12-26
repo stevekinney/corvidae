@@ -117,7 +117,9 @@ async function minifyComponentStyles(html: string): Promise<string> {
           entrypoints: [path],
           files: { [path]: css },
           external: ['*'],
-          target: 'browser',
+          // The `browser` target rewrites `light-dark()` to toggles this page never defines, which
+          // drops the declaration. `bun` minifies and leaves the CSS as written.
+          target: 'bun',
           minify: true,
         });
         if (!result.success)
