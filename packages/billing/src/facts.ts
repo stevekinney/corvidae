@@ -10,12 +10,13 @@
 import { Stripe } from 'stripe';
 import type { Catalog } from './catalog.ts';
 import type { BillingErrorCode } from './errors.ts';
-import type {
-  AccountRecord,
-  ChargeFact,
-  DisputeFact,
-  SessionFact,
-  SubscriptionFact,
+import {
+  isClosed,
+  type AccountRecord,
+  type ChargeFact,
+  type DisputeFact,
+  type SessionFact,
+  type SubscriptionFact,
 } from './records.ts';
 import {
   isKnownDisputeStatus,
@@ -38,6 +39,11 @@ export interface Problem {
 /** One read of Stripe for one account. */
 export interface Reading {
   subscriptions: SubscriptionFact[];
+  /**
+   * Every subscription of the account's customers, one whose metadata does not name the account
+   * among them, which closing cancels and nothing saves.
+   */
+  held: { id: string; status: string }[];
   sessions: SessionRead[];
   /** Customers Stripe said were deleted. */
   deleted: ReadonlySet<string>;
@@ -180,6 +186,7 @@ async function readCustomer(source: Source, customer: string, reading: Reading):
   const before = new Map(record.facts?.sessions.map((session) => [session.id, session]));
 
   for (const subscription of subscriptions) {
+    reading.held.push({ id: subscription.id, status: subscription.status });
     if (!namesAccount(subscription.metadata, application, accountId)) {
       reading.problems.push(notThisAccount(subscription.id));
       continue;
@@ -187,7 +194,17 @@ async function readCustomer(source: Source, customer: string, reading: Reading):
     const fact = subscriptionFact(subscription, customer, application);
     if (fact === undefined) continue;
     const item = itemOf(subscription, application)!;
-    const nextAmount = await nextAmountOf(stripe, subscription, item);
+    // A closed account's subscriptions are canceled, so none has a next bill.
+    const nextAmount = isClosed(record)
+      ? null
+      : await nextAmountOf(stripe, subscription, item).catch(() => {
+          // The next bill is only shown, so failing to read it costs nothing else.
+          reading.problems.push({
+            code: 'refresh-failed',
+            message: `The next bill of ${subscription.id} could not be read, so none is saved.`,
+          });
+          return null;
+        });
     reading.subscriptions.push({ ...fact, nextAmount });
   }
 
@@ -272,7 +289,7 @@ async function readUnlessDeleted(
   reading: Reading,
   deleted: Set<string>,
 ): Promise<void> {
-  const found: Reading = { subscriptions: [], sessions: [], deleted, problems: [] };
+  const found: Reading = { subscriptions: [], held: [], sessions: [], deleted, problems: [] };
   try {
     await readCustomer(source, customer, found);
   } catch (error) {
@@ -283,6 +300,7 @@ async function readUnlessDeleted(
     return;
   }
   reading.subscriptions.push(...found.subscriptions);
+  reading.held.push(...found.held);
   reading.sessions.push(...found.sessions);
   reading.problems.push(...found.problems);
 }
@@ -386,7 +404,7 @@ export async function readStripe(source: Source): Promise<Reading> {
   const deleted = new Set(
     record.customers.filter((customer) => customer.deleted).map((customer) => customer.id),
   );
-  const reading: Reading = { subscriptions: [], sessions: [], deleted, problems: [] };
+  const reading: Reading = { subscriptions: [], held: [], sessions: [], deleted, problems: [] };
 
   for (const { id } of record.customers) {
     if (deleted.has(id)) continue;

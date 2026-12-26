@@ -152,6 +152,14 @@ export function createSettlement(context: BillingContext) {
     return undefined;
   }
 
+  /** Saves what was learned, if its checkout is still the account's and it is open. */
+  function keep(accountId: string, key: string, changes: Partial<CheckoutState>) {
+    return store.update(accountId, (record) => {
+      const changed = isClosed(record) ? undefined : withCheckout(record, key, changes);
+      return changed ? { record: changed, result: true } : { result: false };
+    });
+  }
+
   /**
    * Ends a saved checkout, so that nothing can be paid for it. `refresh` means Stripe may hold a
    * payment that has not been read.
@@ -161,17 +169,14 @@ export function createSettlement(context: BillingContext) {
     if (session === null) {
       session = (await learn(accountId, checkout)) ?? null;
       if (session === null) return 'refresh';
-      // Saved so that the session of a deleted customer can still be read by its id.
-      const learned = session;
-      await store.update(accountId, (record) => {
-        const changed = withCheckout(record, checkout.idempotencyKey, { session: learned });
-        return changed ? { record: changed, result: undefined } : { result: undefined };
-      });
+      // Saved so that the session of a deleted customer can still be read by its id. A closed
+      // account saves no session.
+      await keep(accountId, checkout.idempotencyKey, { session });
     }
     return (await expire(session)) === 'complete' ? 'refresh' : 'ended';
   }
 
-  return { send, expire, expireOpen, learn, settle };
+  return { send, expire, expireOpen, keep, learn, settle };
 }
 
 /** The checkout route's part that decides and makes a checkout. */
@@ -182,7 +187,7 @@ export function createCheckout(
   const { catalog, now, report, store, stripe } = context;
   const { application } = catalog;
   const { ensureCustomer } = createCustomers(context);
-  const { send, expire, learn, settle } = createSettlement(context);
+  const { send, expire, keep, learn, settle } = createSettlement(context);
 
   /** What the account already has that stands in the way of a price: the first rule that matches. */
   function standing(record: AccountRecord, name: string): Pressed | undefined {
@@ -226,14 +231,6 @@ export function createCheckout(
       );
     }
     return found.id;
-  }
-
-  /** Saves what a press learned, if its checkout is still the account's and it is open. */
-  function keep(accountId: string, key: string, changes: Partial<CheckoutState>) {
-    return store.update(accountId, (record) => {
-      const changed = isClosed(record) ? undefined : withCheckout(record, key, changes);
-      return changed ? { record: changed, result: true } : { result: false };
-    });
   }
 
   /**
