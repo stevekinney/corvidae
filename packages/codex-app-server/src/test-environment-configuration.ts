@@ -11,8 +11,12 @@ export function fakeSwitches(): {
   home: string | undefined;
   /** The credential the client supplied, which the fake behaves differently for. */
   credential: string | undefined;
+  /** The number of the first thread, for tests whose children must not share thread identifiers. */
+  firstThread: number | undefined;
 } {
+  const firstThread = process.env['FAKE_FIRST_THREAD'];
   return {
+    firstThread: firstThread === undefined ? undefined : Number(firstThread),
     logPath: process.env['FAKE_LOG_PATH'],
     version: process.env['FAKE_CODEX_VERSION'],
     unanswered: (process.env['FAKE_UNANSWERED'] ?? '').split(',').filter((name) => name !== ''),

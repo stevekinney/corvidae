@@ -22,6 +22,8 @@ export interface FakeAppServerOptions {
    * of its own.
    */
   readonly before?: (method: string) => Promise<void> | undefined;
+  /** The number of the first thread this fake starts, `1` where absent. */
+  readonly firstThread?: number;
   /** Awaited before a turn told to be rejected or to fail ends, so a test can act first. */
   readonly beforeFailure?: () => Promise<void> | undefined;
   /** Called with the decision each approval was answered with. */
@@ -81,11 +83,12 @@ export class FakeAppServer {
   constructor(input: Readable, output: Writable, options: FakeAppServerOptions = {}) {
     this.#output = output;
     this.#options = options;
+    this.#nextThread = options.firstThread ?? 1;
     if (options.home !== undefined) {
       mkdirSync(join(options.home, 'threads'), { recursive: true });
       mkdirSync(join(options.home, 'rollouts'), { recursive: true });
       // A restarted child goes on from the threads the earlier one started.
-      this.#nextThread = readdirSync(join(options.home, 'threads')).length + 1;
+      this.#nextThread += readdirSync(join(options.home, 'threads')).length;
     }
     const splitter = new LineSplitter(8 * 1024 * 1024);
     input.on('data', (chunk: Uint8Array) => {
@@ -585,8 +588,9 @@ export class FakeAppServer {
 }
 
 if (import.meta.main) {
-  const { logPath, version, unanswered, home, credential } = fakeSwitches();
+  const { logPath, version, unanswered, home, credential, firstThread } = fakeSwitches();
   const fake = new FakeAppServer(process.stdin, process.stdout, {
+    ...(firstThread === undefined ? {} : { firstThread }),
     ...(version === undefined ? {} : { version }),
     unanswered,
     ...(home === undefined ? {} : { home }),
