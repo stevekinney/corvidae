@@ -164,6 +164,18 @@ No state is copied between worktrees: each home starts empty.
 
 The only module that reads the environment is `src/host/environment-configuration.ts`.
 
+## Pairing a Worker
+
+A person's own Worker (`corvidae-worker`, in `applications/personal-worker`) pairs with this host. A current administrator manages that over the operation catalog at `/bureau/jsonrpc`; there is no screen.
+
+- `interborough.workers.pairing.create` takes a `label` and answers a one-use `code`, its `codeId` and `expiresAt` (five minutes), the `scopeId` and the `origin` to pair with: `corvidae-worker pair --origin <origin> --scope <scopeId>`. `.pairing.cancel` removes an unused code.
+- `interborough.workers.list` answers every enrollment as `confirmed`, `active`, `expired` or `revoked`, from the stored records alone. `.revoke` revokes one by `installationId`, whoever issued its code. A record is never deleted.
+- The code is the approval: whoever pairs with it is the issuing administrator's Worker. That Worker keeps its grant only while the administrator does.
+
+The `origin` is always this host's loopback address, `http://127.0.0.1:<port>`, so only a Worker on the same machine can pair. The three paths a Worker calls, `/worker-pairing/v1/{generation,observe,command}`, admit loopback alone, and hosted mode offers no pairing. A host restarted on another port is another origin; restart it on the old port.
+
+Revocation does not close an anonymous socket. It ends the pairing: the revoked key is refused and a paired Worker host stops. A modified Worker on the same machine can still connect to the engine anonymously, as any local process can.
+
 ## Hosted behind Cloudflare Access
 
 `interborough start` is a local, one-person host: loopback, no sign-in. Hosted mode (`--hosted`, or `INTERBOROUGH_HOSTED=1`) serves one HTTPS origin to the members of a workspace, behind Cloudflare Access. The host still listens on loopback only, so a proxy or tunnel on the same machine forwards to it, and the proxy must pass the public `Host` through.
