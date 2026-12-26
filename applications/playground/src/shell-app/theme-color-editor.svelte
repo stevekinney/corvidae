@@ -69,12 +69,27 @@
   let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
   /**
-   * A family's main color sets its whole palette in both modes by default (UX audit A5); any
-   * other color starts in the scope its token defaults to.
+   * A family's main color: changing it alone leaves the other color mode and its tiers behind. An
+   * older theme that cannot update makes no palettes, so there it is a color like any other.
    */
-  const startingScope = (): EditScope =>
-    anchoredFamily(row.path) === undefined ? defaultScope(row) : 'palette';
-  let scopeChoice = $state<EditScope>(untrack(startingScope));
+  const family = $derived(controller.unfitChanges === null ? anchoredFamily(row.path) : undefined);
+  const context = $derived(workbench.context);
+  const options = $derived(scopeOptions(context, family !== undefined));
+
+  /**
+   * A family's main color sets its whole palette in both modes by default (UX audit A5); any
+   * other color starts in the scope its token defaults to. A choice stands while it is offered: the
+   * palette goes from an older theme that cannot update, and a motion scope from default motion.
+   */
+  let chosenScope = $state<EditScope | null>(null);
+  const scopeChoice = $derived<EditScope>(
+    chosenScope !== null &&
+      options.some((option) => option.value === chosenScope && !option.disabled)
+      ? chosenScope
+      : family === undefined
+        ? defaultScope(row)
+        : 'palette',
+  );
   let working = $state<DtcgColor | null>(null);
   let pickerEngaged = $state(false);
   let actionsHeight = $state(0);
@@ -88,7 +103,6 @@
   const idBase = $derived(`theme-builder-color-${row.path.replaceAll('.', '-')}`);
   const draft = $derived(controller.draft);
   const envelope = $derived(draft?.envelope ?? null);
-  const context = $derived(workbench.context);
   const scope = $derived(overrideScopeFor(scopeChoice, context));
   const mode = $derived(envelope === null ? 'literal' : editorMode(row, envelope, scope));
   const committed = $derived(
@@ -106,11 +120,8 @@
     bufferKey(row.path, scopeChoice === 'shared' ? 'source' : contextId(context)),
   );
   const buffered = $derived(draft?.inputBuffer[key]);
-  const options = $derived(scopeOptions(context, anchoredFamily(row.path) !== undefined));
   const subject = $derived(`${row.path} (${context.colorMode})`);
   const linked = $derived(mode === 'alias' || mode === 'recipe');
-  /** A family's main color: changing it alone leaves the other color mode and its tiers behind. */
-  const family = $derived(anchoredFamily(row.path));
   /** The main color sets its family in both modes; any other scope changes this token alone. */
   const wholePalette = $derived(family !== undefined && scopeChoice === 'palette');
   const familyPaths = $derived(
@@ -165,7 +176,7 @@
   let pickerRegion = $state<HTMLElement | null>(null);
   const pickerUsable = $derived(binding !== null && (binding.direct || pickerEngaged));
   const shippedCss = $derived(controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet');
-  const draftCss = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
+  const draftCss = $derived(controller.draftValues.get(row.cssProperty) ?? controller.missingValue);
   const overridden = $derived(
     wholePalette
       ? familyPaths.some((path) => controller.changedPaths.has(path))
@@ -219,11 +230,6 @@
   });
   // Leaving the token or closing the editor puts the preview back on the committed theme.
   $effect(() => () => void untrack(() => controller.previewEdit(null)));
-
-  $effect(() => {
-    if (!options.find((option) => option.value === scopeChoice)?.disabled) return;
-    scopeChoice = startingScope();
-  });
 
   /** One working value feeds every control; a change clears any text error. */
   function setWorking(next: DtcgColor): void {
@@ -461,7 +467,11 @@
         <div>
           <dt>Your value</dt>
           <dd>
-            <code data-testid="draft-value" data-css-value={draftCss}>{readableCss(draftCss)}</code>
+            <svelte:element
+              this={draftCss === controller.missingValue ? 'span' : 'code'}
+              data-testid="draft-value"
+              data-css-value={draftCss}>{readableCss(draftCss)}</svelte:element
+            >
           </dd>
         </div>
       </dl>
@@ -473,7 +483,7 @@
         label="Apply to"
         {options}
         value={scopeChoice}
-        onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
+        onchange={(event) => (chosenScope = event.currentTarget.value as EditScope)}
       />
     {/snippet}
 
@@ -688,6 +698,17 @@
   .picker > :global(.cinder-color-picker) {
     inline-size: 100%;
   }
+  /* A wide column made the square of colors taller than the pane, with the sliders below it. */
+  .editing :global(.cinder-color-picker__gradient) {
+    max-block-size: 12rem;
+  }
+  /* On a tablet the editor has only the lower half of the page: the square gives way to the hue slider
+     and to the preview above. */
+  @media (min-width: 768px) and (max-width: 1199.98px) {
+    .editing :global(.cinder-color-picker__gradient) {
+      max-block-size: 7rem;
+    }
+  }
   /* Short enough that the hue slider is in view above Apply when the half-height sheet opens. */
   .editing--compact :global(.cinder-color-picker__gradient) {
     aspect-ratio: 3 / 1;
@@ -701,7 +722,7 @@
   .values > div {
     display: grid;
     /* The same columns as the token's path at the head of the editor. */
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: 5.75rem minmax(0, 1fr);
     gap: 8px;
   }
   dt {
@@ -738,14 +759,18 @@
     z-index: 1;
     margin-block-start: 12px;
     padding-block: 8px;
-    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
+    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it, and a little
+       past each end, where a slider's handle reaches outside its track. */
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+    box-shadow:
+      -10px 0 0 var(--_theme-editor-surface, var(--cinder-surface-raised)),
+      10px 0 0 var(--_theme-editor-surface, var(--cinder-surface-raised));
   }
   /* What scrolls under the pinned row fades out above it, so no line of text is sliced in half. */
   .actions--pinned::before {
     content: '';
     position: absolute;
-    inset-inline: 0;
+    inset-inline: -10px;
     inset-block-end: 100%;
     block-size: 24px;
     background: linear-gradient(

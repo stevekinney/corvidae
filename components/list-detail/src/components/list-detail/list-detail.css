@@ -67,7 +67,7 @@
     flex-direction: column;
     gap: var(--cinder-space-3);
     padding: var(--cinder-space-4);
-    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    padding-block-end: var(--cinder-space-2);
   }
 
   /* A flush list is the page itself: its header keeps no inline padding and a tighter block step,
@@ -290,11 +290,38 @@
     overflow-y: auto;
   }
 
+  /* No rule parts the header from the rows: what scrolls under it fades out there instead, over the
+   * panes' own surface. Keyboard focus scrolls a row clear of the fade (`--cinder-space-6` tall, as
+   * the shared recipe draws it), so it never hides a ring. */
+  .cinder-list-detail__rows.cinder-_scroll-fade-start {
+    --_cinder-scroll-fade-color: var(--cinder-surface);
+
+    scroll-padding-block-start: var(--cinder-space-6);
+  }
+
+  /* A row's controls paint as positioned boxes at `z-index: 1`; 2 covers them and stays under a
+   * menu. The fade is full after scrolling its own height: the recipe's keyframe sits at a tenth of
+   * the range, which would leave a long list with almost none for hundreds of pixels. */
+  .cinder-list-detail__rows.cinder-_scroll-fade-start::before {
+    z-index: 2;
+    /* Clear of the frame's hairline, which is drawn under the rows' edges. */
+    margin-inline: var(--cinder-border-width);
+    animation-range: 0 calc(var(--cinder-space-6) * 10);
+  }
+
+  /* The shared recipe's forced-colours rule is outranked by its own attribute rule. */
+  @media (forced-colors: active) {
+    .cinder-list-detail__rows.cinder-_scroll-fade-start::before {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
   /* Rows sit inset in the pane, as side navigation and menu rows sit in theirs: a fill or a ring
-   * rounds all four corners clear of both pane edges and of a group heading's rule, wherever the
-   * row is. The row's own inline padding drops to match, so its text stays on the header's edge.
-   * The padding, not the global `li` margin, sets the pitch, so the first row under a heading
-   * and the last above the next get the same space. */
+   * keeps its corners clear of both pane edges and of a group heading's rule, wherever the row is.
+   * The row's own inline padding drops to match, so its text stays on the header's edge. The
+   * padding, not the global `li` margin, sets the pitch, so the first row under a heading and the
+   * last above the next get the same space. */
   .cinder-list-detail__row {
     margin: 0;
     padding: var(--cinder-space-0-5) var(--cinder-space-2);
@@ -390,7 +417,6 @@
 
   .cinder-list-detail__back {
     padding: var(--cinder-space-2) var(--cinder-space-3);
-    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   /* One pane at a time: the Back button's arrow starts on the detail pane's own inline inset, the

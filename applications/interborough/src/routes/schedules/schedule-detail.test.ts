@@ -117,11 +117,10 @@ describe('ScheduleDetail', () => {
       );
       // The switch says Active; the heading row does not repeat it as a status word.
       expect(document.querySelector('.cinder-page-header [data-status-word]')).toBeNull();
-      // The details card: what runs, when (in the form's words), and how it behaves; no callout.
+      // The details card: how it behaves, and nothing the sentence says; no callout.
       const card = within(getByTestId('schedule-details'));
-      expect(card.getByText('What runs')).not.toBeNull();
-      expect(card.getByText('Every day')).not.toBeNull();
-      expect(card.getByText('Pacific time')).not.toBeNull();
+      expect(card.queryByText('Inventory sync sweep')).toBeNull();
+      expect(card.queryByText('Every day')).toBeNull();
       expect(getByTestId('schedule-overlap').textContent).toContain('Queue this one');
       expect(getByTestId('schedule-overlap').getAttribute('title')).toMatch(
         /Queue can grow unbounded during outages/,
@@ -241,7 +240,7 @@ describe('ScheduleDetail', () => {
     try {
       // Each mount reads the rows the engine persisted, as a page reload does.
       for (let mount = 0; mount < 2; mount += 1) {
-        const { findAllByText, findByRole, findByText, unmount } = render(ScheduleDetailHarness, {
+        const { findByRole, findByTestId, findByText, unmount } = render(ScheduleDetailHarness, {
           props: { client, id: 'missed-probe' },
         });
 
@@ -253,15 +252,12 @@ describe('ScheduleDetail', () => {
               ?.getAttribute('data-status-word'),
           ).toBe('Missed runs'),
         );
-        expect(
-          document.querySelector('.cinder-page-header .cinder-status-dot__qualifier')?.textContent,
-        ).toBe('3');
-        // They are one band below Now, and open to each miss.
-        const band = await findByText(/^Missed \d+ times since /);
+        // They are one band below Now, which says how many, and open to each miss.
+        const band = await findByText(/^Missed 3 times since /);
         expect(band).not.toBeNull();
         await fireEvent.click(await findByRole('button', { name: /Show each/ }));
-        const rows = await findAllByText(/^Missed, /);
-        expect(rows.length).toBeGreaterThan(0);
+        const misses = await findByTestId('schedule-misses');
+        expect(misses.querySelectorAll('time').length).toBeGreaterThan(0);
         unmount();
       }
     } finally {
@@ -326,13 +322,17 @@ describe('ScheduleDetail', () => {
         expect(found).not.toBeNull();
         return found;
       });
-      expect(queue?.querySelector('a')?.getAttribute('href')).toMatch(/^\/runs\//);
+      const link = queue?.querySelector('a');
+      expect(link?.getAttribute('href')).toMatch(/^\/runs\//);
+      // A queued run is named by when it was queued, never by its identifier.
+      expect(link?.textContent).toMatch(/\d{1,2}:\d{2}\s[AP]M$/);
+      expect(queue?.querySelector('code')).toBeNull();
     } finally {
       await server.stop();
     }
   });
 
-  test('a current run is a link to its run under “Running now” in the details', async () => {
+  test('a current run is a link to its run in the Runs list, and the details do not repeat it', async () => {
     const server = await startLiveSourceTestServer({
       schedulerPollIntervalMs: FAST_SCHEDULER_POLL_MS,
     });
@@ -354,17 +354,13 @@ describe('ScheduleDetail', () => {
         props: { client, id: 'current-run-probe' },
       });
 
-      // The summary line leads with the same words once the run history holds the going run, so
-      // the term is looked up inside the details, where the link to the run sits.
-      const term = await waitFor(() =>
-        within(getByTestId('schedule-details')).getByText('Running now'),
-      );
-      const link = await waitFor(() => {
-        const found = term.parentElement?.querySelector('dd a');
-        expect(found).not.toBeNull();
-        return found;
+      await waitFor(() => {
+        const running = within(getByTestId('schedule-runs')).getAllByText('Running')[0];
+        expect(running?.closest('li')?.querySelector('a[href^="/runs/"]')).toBeTruthy();
       });
-      expect(link?.getAttribute('href')).toMatch(/^\/runs\//);
+      const details = getByTestId('schedule-details');
+      expect(details.textContent).not.toContain('Running now');
+      expect(details.querySelector('a[href^="/runs/"]')).toBeNull();
     } finally {
       await server.stop();
     }
@@ -425,15 +421,11 @@ describe('ScheduleDetail', () => {
       });
 
       const sentence = await waitFor(() => getByTestId('schedule-status-line'));
-      expect(sentence.textContent).toContain('on cron */7 9 * * 1-5');
+      expect(sentence.textContent).toContain('on cron */7 9 * * 1-5 in UTC');
       const identifiers = 'code[data-cinder-variant="code"], code.ib-identifier';
       expect(
         Array.from(sentence.querySelectorAll(identifiers), (code) => code.textContent),
       ).toContain('*/7 9 * * 1-5');
-      const card = getByTestId('schedule-details');
-      expect(Array.from(card.querySelectorAll(identifiers), (code) => code.textContent)).toContain(
-        '*/7 9 * * 1-5',
-      );
     } finally {
       await server.stop();
     }

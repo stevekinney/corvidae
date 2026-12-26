@@ -10,8 +10,10 @@
 
 | Key | Behaviour |
 | --- | --- |
-| Tab | Moves focus to the trigger element. Tooltip appears on `:focus-visible` (via `focusin` event). |
+| Tab | Moves focus to the trigger element. Tooltip appears on focus (via `focusin`), whether or not a focus ring shows. |
 | Shift + Tab | Moves focus away from the trigger. Tooltip hides on `blur`. |
+| Enter, Space | Presses the trigger, if it is a control, and hides the tooltip until focus or the pointer leaves and returns. |
+| Escape | Hides the tooltip and leaves focus on the trigger. |
 
 The tooltip does not receive focus itself — it is purely a description element. The trigger element (slotted via `children`) must be natively focusable (a `<button>`, `<a>`, or element with `tabindex="0"`) to satisfy keyboard accessibility.
 
@@ -19,6 +21,14 @@ The tooltip does not receive focus itself — it is purely a description element
 
 - Tooltip shows after a 100 ms delay on `mouseenter` to prevent flash on accidental hover.
 - Tooltip hides immediately on `mouseleave`.
+
+## Press Behaviour
+
+Pressing a control trigger hides the tooltip by mouse, touch and keyboard. `closeOnPress={false}` keeps it, for a tooltip that announces the result (`CopyButton`) or a button that only shows it (`PolicyLock`). A trigger that is not a control, or is `aria-disabled`, keeps it, so a tap on a touch screen can still open and read it.
+
+## Landmarks
+
+The open panel is outside every landmark, which axe's best-practice `region` rule reports. The README says why that is left as it is and how to tell axe.
 
 ## Notes on CSS Anchor Positioning
 
@@ -46,7 +56,7 @@ Both forms keep the same keyboard and hover contract above; only the DOM positio
 ## Review Record
 
 - **Design review:** not required. No visual change — this is a structural and DOM-position change; the rendered tooltip is pixel-identical in both modes.
-- **Accessibility review:** not required as a separate human pass, and closed. The authoring checklist requires one for a NOVEL interaction model; this is not one. The show/hide triggers, the keyboard matrix, the Escape dismissal and the `aria-describedby` relationship are all unchanged — only the panel's DOM position moved. The two properties that position could plausibly have broken are pinned by tests rather than left to a manual pass:
+- **Accessibility review:** not required as a separate human pass, and closed. The authoring checklist requires one for a NOVEL interaction model; this is not one. For that change the show/hide triggers, the keyboard matrix, the Escape dismissal and the `aria-describedby` relationship were all unchanged — only the panel's DOM position moved. The two properties that position could plausibly have broken are pinned by tests rather than left to a manual pass:
   - `the described element is EXPOSED when shown, in both anchoring modes` (`tooltip.integration.test.ts`) — the element a trigger points at is `aria-hidden` at rest and exposed on show, for the wrapping form and the `triggerRef` form alike. That is the announcement contract, not merely the reference.
   - `the list exposes exactly its avatars, each keeping its accessible name` (`avatar-group.test.ts`) — the consumer-side half; see that file.
 

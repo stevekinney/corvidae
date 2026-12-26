@@ -170,7 +170,8 @@ describe('missedBand', () => {
       Date.parse('2026-10-31T09:00:00.000Z'),
       Date.parse('2026-10-30T09:00:00.000Z'),
     ]);
-    expect(band?.rows.every((row) => row.text === 'Missed, Interborough was off')).toBe(true);
+    // The band says why, so no row repeats it.
+    expect(band?.rows.every((row) => row.text === '')).toBe(true);
     expect(band?.newest).toBe(Date.parse('2026-11-02T09:00:00.000Z'));
     expect(band?.oldest).toBe(Date.parse('2026-10-30T09:00:00.000Z'));
   });
@@ -185,8 +186,18 @@ describe('missedBand', () => {
     );
 
     expect(band?.title).toMatch(/^Missed 3 times since/);
-    expect(band?.detail).toBe('because the clock skipped this time, while Interborough was off');
-    expect(band?.rows[0]?.text).toBe('Missed 2 times, The clock skipped this time');
+    expect(band?.detail).toBe('because the clock skipped this time and while Interborough was off');
+    // With more than one reason, each row says its own.
+    expect(band?.rows.map((row) => row.text)).toEqual([
+      '2 times because the clock skipped this time',
+      'while Interborough was off',
+    ]);
+  });
+
+  test('says how many a row stands for beside the one reason the band gives', () => {
+    const band = missedBand([fire('2026-03-08T08:00:00.000Z', { count: 2 })], NOW);
+
+    expect(band?.rows[0]?.text).toBe('2 times');
   });
 
   test('says a single miss by its day', () => {

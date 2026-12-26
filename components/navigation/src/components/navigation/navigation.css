@@ -16,7 +16,12 @@
     min-block-size: 3.5rem;
     container-type: inline-size;
     container-name: cinder-navigation;
-    padding-inline: var(--cinder-space-4);
+    /* The bar spans its parent; with a content width set, the padding grows so the contents sit in
+       a centered column of that width and padding (COR-3630). Unset, it is the padding alone. */
+    padding-inline: calc(
+      max(0px, (100% - var(--cinder-navigation-content-max-inline-size, 100%)) / 2) +
+        var(--cinder-navigation-padding-inline, var(--cinder-space-4))
+    );
     background: var(--cinder-surface);
     border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
@@ -27,7 +32,7 @@
     height: auto;
     /* A container cannot query its own size, so the bar's inline padding lives on the tab row
        (below), where a narrow bar gives the room back to the labels. */
-    padding-inline: 0;
+    padding-inline: max(0px, (100% - var(--cinder-navigation-content-max-inline-size, 100%)) / 2);
     border-bottom: none;
     border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
@@ -369,6 +374,16 @@
     transition:
       transform var(--cinder-duration-normal) ease,
       opacity var(--cinder-duration-normal) ease;
+  }
+
+  /* A bar bounded to a page's column: the open menu still spans the bar, and its links line up with
+     the column. `cqi` is the bar's own content width, so this holds for a bar narrower than the
+     window, where a percentage would read the window. */
+  .cinder-navigation__items:popover-open > *,
+  .cinder-navigation__items[data-cinder-mobile-panel] > * {
+    inline-size: 100%;
+    max-inline-size: calc(100cqi + var(--cinder-space-2) * 2);
+    margin-inline: auto;
   }
 
   /* Closed steady-state: instant, no transition to play. */

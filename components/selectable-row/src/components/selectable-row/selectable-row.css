@@ -1,9 +1,9 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
-  /* One shape for every state: hover, focus and selected all paint this whole box with the same
-   * four corners, the small radius Cinder's other selectable rows (side navigation, menu items)
-   * use. A list that holds rows insets them from its edges (ListDetail does), so a rounded corner
-   * never meets a pane edge or a heading's rule. */
+  /* One box for every state: hover, focus and selected all paint this whole box with the small
+   * radius Cinder's other selectable rows (side navigation, menu items) use. Selected squares the
+   * two corners its bar touches (below). A list that holds rows insets them from its edges
+   * (ListDetail does), so a corner never meets a pane edge or a heading's rule. */
   .cinder-selectable-row {
     display: grid;
     min-inline-size: 0;
@@ -88,6 +88,13 @@
     grid-template-areas: 'leading body';
     gap: var(--cinder-selectable-row-leading-gap, var(--cinder-space-3));
     align-items: center;
+  }
+
+  /* In a row taller than its words, as a one-line row is at touch height, the mark and the words are
+     centred together, so the mark stays on the title's first line. */
+  .cinder-selectable-row--has-leading:not(.cinder-selectable-row--status-layout)
+    > .cinder-selectable-row__primary {
+    align-content: center;
   }
 
   /* The leading mark, the words and the trailing actions share the row's columns, so actions that
@@ -199,6 +206,42 @@
     .cinder-selectable-row__status
     .cinder-status-dot {
     white-space: nowrap;
+  }
+
+  /* An arrow says the row opens something, and only where pressing it replaces the list: beside an
+     open detail the tinted row says it already. The arrow is part of the primary action, in a column
+     of its own, centred on the row's height. */
+  .cinder-selectable-row__arrow {
+    display: none;
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked'] .cinder-selectable-row__arrow {
+    display: inline-flex;
+    grid-area: arrow;
+    align-self: center;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked']
+    .cinder-selectable-row--opens-detail
+    > .cinder-selectable-row__primary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'body arrow';
+    column-gap: var(--cinder-selectable-row-leading-gap, var(--cinder-space-3));
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked']
+    .cinder-selectable-row--opens-detail.cinder-selectable-row--has-leading
+    > .cinder-selectable-row__primary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'leading body arrow';
+  }
+
+  .cinder-selectable-row:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-selectable-row__arrow {
+    transform: scaleX(-1);
   }
 
   /* A person can narrow a split pane below the page's phone breakpoint. Use the same compact

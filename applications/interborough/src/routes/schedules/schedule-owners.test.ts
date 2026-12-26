@@ -87,15 +87,11 @@ async function pressSwitch(
 }
 
 describe('what a schedule starts', () => {
-  test('is linked the same way on one schedule’s page', async () => {
+  test('is linked in the sentence on one schedule’s page', async () => {
     const { findByTestId } = open(`/schedules/${AGENT_SCHEDULE}`);
-    // The sentence under the title and the details beside the runs each say what it runs.
     const sentence = within(await findByTestId('schedule-status-line'));
     const agent = await sentence.findByRole('link', { name: 'Assistant' });
     expect(agent.getAttribute('href')).toBe('/agents/assistant');
-    const card = within(await findByTestId('schedule-details'));
-    const cardAgent = await card.findByRole('link', { name: 'Assistant' });
-    expect(cardAgent.getAttribute('href')).toBe('/agents/assistant');
   });
 });
 

@@ -173,7 +173,7 @@ describe('the workbench shell', () => {
     const workbench = await render();
     expect(radio('theme-builder-motion', 'Default').getAttribute('aria-checked')).toBe('true');
     radio('theme-builder-color-mode', 'Dark').click();
-    radio('theme-builder-motion', 'Forced reduced').click();
+    radio('theme-builder-motion', 'Always reduced').click();
     flushSync();
     expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'forced-reduced-motion' });
     radio('theme-builder-motion', 'Reduced').click();

@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  export const title = 'Conditions-only mode';
+  export const title = 'Conditions only';
   export const description =
-    'Build alert-filter conditions with typed value inputs and a fixed comparison-operator set — no action targets, for cases like saved searches or alert filters that have nothing to invoke.';
+    'Rules that match rather than run something, such as an alert filter. Each field brings its own kind of value: a number, a yes or no, or a list.';
 </script>
 
 <script lang="ts">

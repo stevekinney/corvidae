@@ -26,7 +26,7 @@
       >
         Quick settings
       </h2>
-      <Tooltip text="Theme and sidebar" placement="right">
+      <Tooltip text="Theme and sidebar" placement="right" closeOnPress={false}>
         <Button variant="secondary" label="Sliders" />
       </Tooltip>
     </div>

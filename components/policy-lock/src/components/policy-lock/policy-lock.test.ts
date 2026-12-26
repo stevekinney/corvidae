@@ -1,7 +1,7 @@
 import { setupHappyDom } from '@lostgradient/testing';
 import { expect, test } from 'bun:test';
 setupHappyDom();
-const { render } = await import('@testing-library/svelte');
+const { fireEvent, render, waitFor } = await import('@testing-library/svelte');
 const { default: PolicyLock } = await import('./policy-lock.svelte');
 test('renders reason, source, scope badge, and tooltip association', () => {
   const { container } = render(PolicyLock, {
@@ -96,4 +96,19 @@ test('reasonVisible draws no tooltip that would repeat the sentence beside the l
   });
   const loudTrigger = shown.container.querySelector('.cinder-policy-lock__explanation');
   expect(loudTrigger?.closest('.cinder-tooltip-wrapper')).toBeNull();
+});
+
+// COR-3635: a Tooltip closes when its trigger is pressed. This button's only job is to show it, and
+// a tap is how a touch screen asks.
+test('pressing the lock button keeps its explanation open', async () => {
+  const { container, unmount } = render(PolicyLock, {
+    props: { id: 'lock-press', reason: 'Managed by policy' },
+  });
+  const button = container.querySelector<HTMLButtonElement>('.cinder-policy-lock__explanation')!;
+  const shown = () => document.querySelector('[role="tooltip"][data-cinder-visible]');
+  await fireEvent.focusIn(button);
+  await waitFor(() => expect(shown()).not.toBeNull());
+  await fireEvent.click(button);
+  await waitFor(() => expect(shown()?.hasAttribute('data-cinder-closing')).toBe(false));
+  unmount();
 });

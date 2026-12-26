@@ -80,6 +80,8 @@ export type SelectableRowProps = SharedHtmlAttributes &
     selected?: boolean;
     /** How a selected row is drawn: `bar` is the tint with an accent bar at the inline start, `tint` is the tint alone, with a system-color border under forced colors. @default "bar" */
     selectedIndicator?: 'bar' | 'tint';
+    /** Whether pressing the row shows its item in place of the list. While a `ListDetail` shows one pane at a time, the row then ends in an arrow. Beside an open detail, and outside a `ListDetail`, nothing is drawn. Not for `layout="status"` or a row with `trailingActions`. @default false */
+    opensDetail?: boolean;
     /** Leading visual such as an icon, avatar, marker, or status dot. */
     leading?: Snippet;
     /** Primary row label. Required so the native action has visible text and an accessible name. */
@@ -112,6 +114,8 @@ export interface SelectableRowSchemaProps {
   selected?: boolean;
   /** How a selected row is drawn: `bar` is the tint with an accent bar at the inline start, `tint` is the tint alone, with a system-color border under forced colors. @default "bar" */
   selectedIndicator?: 'bar' | 'tint';
+  /** Whether pressing the row shows its item in place of the list. While a `ListDetail` shows one pane at a time, the row then ends in an arrow. Beside an open detail, and outside a `ListDetail`, nothing is drawn. Not for `layout="status"` or a row with `trailingActions`. @default false */
+  opensDetail?: boolean;
   /** Accessible state mapping for selected button rows. Links always use `aria-current`. @default "pressed" */
   selectedState?: SelectableRowSelectedState;
   /** Destination that renders the primary action as a native anchor. */

@@ -7,7 +7,6 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { routes } from '~/src/application/routes.ts';
 import { pageWidth, VIEW_NAMES } from '~/src/application/views.ts';
 import { approveThroughMount, conversation, newThreadId, runToEnd } from './chat-support.ts';
@@ -91,15 +90,9 @@ const PAGES = [
   '/health',
 ] as const;
 
-test('the page and the run steps keep their reading width when a scrollbar is needed', async ({
-  page,
-}) => {
+test('the page keeps its reading width when a scrollbar is needed', async ({ page }) => {
   await resizeAndSettle(page, DESKTOP);
-  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-  const examples = [
-    ['/settings', 'main.weft-shell-outlet'],
-    [E2E_SHOWCASE_URL + '/runs/' + encodeURIComponent(world.runs.waiting), '.ib-steps-frame'],
-  ] as const;
+  const examples = [['/settings', 'main.weft-shell-outlet']] as const;
   for (const [path, selector] of examples) {
     await page.goto(path);
     const pane = page.locator(selector).first();

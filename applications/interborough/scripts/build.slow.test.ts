@@ -80,7 +80,7 @@ it('publishes both native graphs and ships only manifest-listed assets', async (
     expect(generation.manifest.assets.some(({ url }) => url.endsWith('.css'))).toBe(true);
     expect(generation.directory.startsWith(built.directory + '/')).toBe(true);
   }
-  const application = await openPublishedNativeDocuments(built.directory);
+  const application = await openPublishedNativeDocuments(built.directory, 'http://localhost');
   try {
     const response = await application.fetch(new Request('http://localhost/settings/mcp'));
     const html = await response.text();

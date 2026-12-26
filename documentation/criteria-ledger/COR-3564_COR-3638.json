@@ -1,0 +1,144 @@
+{
+  "issue": "COR-3564_COR-3638",
+  "branch": "steve/cor-3564-billing-checkout",
+  "checkedAt": "f81cf60946601634f20daf71ca2b422a3703a542",
+  "briefVersion": "d114ec40dbec",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3564 AC1",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'the options of the routes', 'a request alone'; routes.integration.test.ts 'serves its routes at /billing' and '/app/billing'"
+    },
+    {
+      "id": "COR-3564 AC2",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'a checkout'"
+    },
+    {
+      "id": "COR-3564 AC3",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'has a field for a promotion code unless the application turns it off'"
+    },
+    {
+      "id": "COR-3564 AC4",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'who may press'"
+    },
+    {
+      "id": "COR-3564 AC5",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'what an account already has'"
+    },
+    {
+      "id": "COR-3564 AC6",
+      "status": "met-on-branch",
+      "evidence": "checkout.contract.test-support.ts overlap tests on memory, sqlite, postgres and D1"
+    },
+    {
+      "id": "COR-3564 AC7",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'the way back'"
+    },
+    {
+      "id": "COR-3564 AC8",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'returnTo'"
+    },
+    {
+      "id": "COR-3564 AC9",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'the portal'"
+    },
+    {
+      "id": "COR-3564 AC10",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'when Stripe fails', including the 10 second abort for each route"
+    },
+    {
+      "id": "COR-3564 AC11",
+      "status": "met-on-branch",
+      "evidence": "discounts.test.ts 'a free purchase'"
+    },
+    {
+      "id": "COR-3564 AC12",
+      "status": "met-on-branch",
+      "evidence": "discounts.test.ts 'the next bill of a discounted plan'"
+    },
+    {
+      "id": "COR-3564 AC13",
+      "status": "met-on-branch",
+      "evidence": "routes.test.ts 'when Stripe fails' expectNothingTold and the no-store assertions"
+    },
+    {
+      "id": "COR-3564 AC14",
+      "status": "met-on-branch",
+      "evidence": "Cases in scripts/sandbox-billing.ts; the coordinator ran test:sandbox against Stripe and reported every case passing at aecacf5b24. The worker never ran it."
+    },
+    {
+      "id": "COR-3564 AC15",
+      "status": "met-on-branch",
+      "evidence": "packages/billing/README.md 'Selling', 'Mounting', 'Discount codes'; release:check exit 0"
+    },
+    {
+      "id": "COR-3638 AC1",
+      "status": "met-on-branch",
+      "evidence": "webhook.test.ts 'the webhook secret', 'the signature'; workerd.integration.test.ts"
+    },
+    {
+      "id": "COR-3638 AC2",
+      "status": "met-on-branch",
+      "evidence": "webhook.test.ts 'copies nothing from itself', 'that is not a thin one gets 400 and is reported'"
+    },
+    {
+      "id": "COR-3638 AC3",
+      "status": "met-on-branch",
+      "evidence": "webhook.test.ts 'gets 200 and changes nothing' cases, 'repeated, or out of order'"
+    },
+    {
+      "id": "COR-3638 AC4",
+      "status": "met-on-branch",
+      "evidence": "webhook.test.ts 'gets 500 when reading its object fails' and 'refreshing the account fails'"
+    },
+    {
+      "id": "COR-3638 AC5",
+      "status": "met-on-branch",
+      "evidence": "webhook.test.ts 'for one account shares one more refresh with those that arrive during it'"
+    },
+    {
+      "id": "COR-3638 AC6",
+      "status": "met-on-branch",
+      "evidence": "webhook.test.ts 'the event types'"
+    },
+    {
+      "id": "COR-3638 AC7",
+      "status": "met-on-branch",
+      "evidence": "Cases in scripts/sandbox-billing.ts; the coordinator ran test:sandbox against Stripe and reported every case passing at aecacf5b24. The worker never ran it."
+    },
+    {
+      "id": "COR-3638 AC8",
+      "status": "met-on-branch",
+      "evidence": "close-account.test.ts 'closeAccount'"
+    },
+    {
+      "id": "COR-3638 AC9",
+      "status": "met-on-branch",
+      "evidence": "close-account.test.ts 'a closed account'"
+    },
+    {
+      "id": "COR-3638 AC10",
+      "status": "met-on-branch",
+      "evidence": "close-account.contract.test-support.ts, one test per row, on memory, sqlite, postgres and D1"
+    },
+    {
+      "id": "COR-3638 AC11",
+      "status": "met-on-branch",
+      "evidence": "webhook.test.ts 'what onError is told' and the no-store and empty body assertions"
+    },
+    {
+      "id": "COR-3638 AC12",
+      "status": "met-on-branch",
+      "evidence": "packages/billing/README.md 'Webhooks', 'Closing an account'; release:check exit 0; restricted key permissions not probed"
+    }
+  ]
+}

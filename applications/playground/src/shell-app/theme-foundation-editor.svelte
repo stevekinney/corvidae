@@ -89,7 +89,7 @@
   );
 
   const shipped = $derived(controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet');
-  const current = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
+  const current = $derived(controller.draftValues.get(row.cssProperty) ?? controller.missingValue);
 
   // The fields follow the committed value when the token, scope, context or revision changes,
   // unless the buffer holds text the user has not committed (a restored draft).
@@ -288,7 +288,12 @@
       </div>
       <div>
         <dt>Your value</dt>
-        <dd><code data-testid="draft-value">{current}</code></dd>
+        <dd>
+          <svelte:element
+            this={current === controller.missingValue ? 'span' : 'code'}
+            data-testid="draft-value">{current}</svelte:element
+          >
+        </dd>
       </div>
     </dl>
 

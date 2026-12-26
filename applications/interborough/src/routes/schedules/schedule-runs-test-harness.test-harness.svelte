@@ -19,11 +19,6 @@
     onSkip?: (occurrence: number) => void;
     onUnskip?: (occurrence: number) => void;
     busy?: boolean;
-    runOnce?: {
-      readonly reason: string | null;
-      readonly disabled: boolean;
-      onRun: () => void;
-    } | null;
   }
 
   let {
@@ -36,12 +31,11 @@
     onSkip = () => undefined,
     onUnskip = () => undefined,
     busy = false,
-    runOnce = null,
   }: Props = $props();
 </script>
 
 <SchedulesTestHarness {client} {connection}>
   {#snippet children()}
-    <ScheduleRuns {schedule} {row} {now} {canSkip} {busy} {onSkip} {onUnskip} {runOnce} />
+    <ScheduleRuns {schedule} {row} {now} {canSkip} {busy} {onSkip} {onUnskip} />
   {/snippet}
 </SchedulesTestHarness>

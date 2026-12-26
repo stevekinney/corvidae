@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3594",
+  "branch": "steve/cor-3594-dropped-picture",
+  "checkedAt": "08ac563b03ff993ed6b095ac8bba8205f0bb5ec7",
+  "briefVersion": "df8f7c8cc15a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "On main at 96bf0d41b2 a click and Enter queued while the page was frozen lost the dropped picture 9/9 (gaps 20, 150, 500 ms) on a Sprite; the new browser test fails there with CI's value and passes at 08ac563b03. A person can lose it when the page freezes across the click and Enter."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The editor reads the caret before it handles a key; browser test 'keeps a dropped picture when Enter arrives before the click is reported' failed before and passes after; the same frozen-page probe keeps the picture 9/9 at 08ac563b03."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "At pushed 08ac563b03 on a Sprite, Chromium, workers 1, retries 0, repeat-each 50: the named test and the new test, 100 passed, exit 0; editor browser suite 315 passed."
+    }
+  ]
+}

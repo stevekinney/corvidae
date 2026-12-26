@@ -613,7 +613,7 @@
             {#if shownStatus.chats !== undefined}
               <!-- A button so it takes focus and a tap: what it counts is in its tooltip. -->
               <span
-                ><Tooltip text={copy.header.chatsStartedNote}
+                ><Tooltip text={copy.header.chatsStartedNote} closeOnPress={false}
                   ><Button
                     variant="link"
                     class="ib-agent__chat-count"

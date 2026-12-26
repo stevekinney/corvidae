@@ -28,7 +28,7 @@ test("prerenders a real production generation and preserves the static manifest"
     const result = await prerender({
       generation,
       outputDirectory: join(root, "static"),
-      origin: "http://example.test",
+      origin: "https://example.test",
     });
     expect(
       await Bun.file(join(result.directory, "index.html")).text(),
@@ -82,7 +82,7 @@ test("dynamic prerender entries are explicit", async () => {
         prerender({
           generation,
           outputDirectory: join(root, "static"),
-          origin: "http://example.test",
+          origin: "https://example.test",
         }),
       ),
     ).toThrow("missing prerender entry");
@@ -98,7 +98,7 @@ test("dynamic prerender entries are explicit", async () => {
     const result = await prerender({
       generation: withEntry,
       outputDirectory: join(root, "static"),
-      origin: "http://example.test",
+      origin: "https://example.test",
     });
     expect(
       result.manifest.responses
@@ -106,7 +106,7 @@ test("dynamic prerender entries are explicit", async () => {
           response.headers["content-type"]?.startsWith("text/html"),
         )
         .map((response) => response.url),
-    ).toEqual(["http://example.test/blog/one"]);
+    ).toEqual(["https://example.test/blog/one"]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -201,16 +201,16 @@ test("published static responses are portable through the native handler", async
           status: 200,
           headers: { "content-type": "text/html" },
           file: "index.html",
-          url: "http://example.test/",
+          url: "https://example.test/",
           sha256: "unused-test-identity",
         },
       ],
     });
     expect(
-      await (await handler(new Request("http://example.test/"))).text(),
+      await (await handler(new Request("https://example.test/"))).text(),
     ).toBe("offline page");
     expect(
-      (await handler(new Request("http://example.test/missing"))).status,
+      (await handler(new Request("https://example.test/missing"))).status,
     ).toBe(404);
   } finally {
     await rm(root, { recursive: true, force: true });

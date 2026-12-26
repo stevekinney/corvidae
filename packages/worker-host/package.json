@@ -4,13 +4,15 @@
   "description": "The host side of one personal Worker installation: enroll with one control plane, keep the binding across restarts and fence replaced sessions. Storage, secrets, the controller and the clock are injected.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./weft": "./src/weft-worker.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src",
     "typecheck": "tsc -b tsconfig.json",
-    "test": "bun ../../scripts/bun-test-junit.ts"
+    "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.slow.test.ts'",
+    "test:slow": "bun ../../scripts/bun-test-selected.ts .slow.test.ts"
   },
   "dependencies": {
     "@lostgradient/backchannel": "workspace:*",
@@ -20,9 +22,18 @@
     "@lostgradient/storage": "workspace:*",
     "zod": "catalog:"
   },
+  "peerDependencies": {
+    "@lostgradient/weft": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@lostgradient/weft": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
+    "@lostgradient/weft": "workspace:*",
     "@types/bun": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:"

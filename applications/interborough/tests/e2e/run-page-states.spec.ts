@@ -55,9 +55,10 @@ const RUN_AGAIN_DESKTOP_WIDTHS = widthsFor([1280, 1920], [NIGHTLY_WIDTH]);
 const RUN_AGAIN_PHONE_WIDTHS = widthsFor([320, 375], [NIGHTLY_PHONE_WIDTH]);
 const PHONE_FAILURE_DISCLOSURE_WIDTHS = widthsFor([320, 375], [NIGHTLY_PHONE_WIDTH]);
 const STEP_INSPECTOR_WIDTHS = widthsFor(
-  [1280, 1920, 375, 320],
+  [1280, 1920, 768, 375, 320],
   [NIGHTLY_WIDTH, NIGHTLY_PHONE_WIDTH],
 );
+const RETRIED_STEPS_WIDTHS = widthsFor([1280, 768, 375], [NIGHTLY_WIDTH]);
 const SINCE_HELP =
   'Only include changes merged after this date. Leave empty to start from the last release.';
 /** The engine's message and stack sit under the failure card, never inside it. */
@@ -73,6 +74,14 @@ async function openRun(page: Page, path: string, width: number): Promise<void> {
   await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(page.locator('[data-run-header] [data-status-word]')).toBeVisible();
+}
+
+/** Start the frame at the named section, for content as tall as the screen. */
+async function revealAtTop(target: Locator): Promise<void> {
+  await target.evaluate((element) => {
+    element.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+  await expect(target).toBeInViewport();
 }
 
 /** Keep the named content in the frame after each capture viewport change. */
@@ -314,9 +323,10 @@ for (const width of WIDTHS) {
     });
     await how.locator('[data-step-row]').first().click();
     await expect(how.locator('article[data-step]')).toBeVisible();
-    const stepInput = how.locator('article[data-step] [aria-label="Input"]');
-    await expect(stepInput).toBeVisible();
-    await expect(stepInput).not.toContainText(world.runs.failed);
+    const openedStep = how.locator('article[data-step]');
+    await expect(openedStep.getByRole('region', { name: 'Result', exact: true })).toBeVisible();
+    await expect(openedStep.getByRole('region', { name: 'Prompt', exact: true })).toBeVisible();
+    await expect(openedStep).not.toContainText(world.runs.failed);
     await captureForDesignReview(page, {
       route: '/runs/:run',
       state: 'COR-2762 selected step',
@@ -545,8 +555,136 @@ const FAILED_STEP_VIEWS = [
   ['Error', 'JSON'],
 ] as const;
 
+/** `entries` with the failed step tried `tries` times, a minute's pause after each but the last. */
+function triedAgain(
+  entries: readonly WorkflowTimelineEntry[],
+  tries: number,
+): WorkflowTimelineEntry[] {
+  const at = entries.findIndex((entry) => entry.status === 'failed');
+  const failed = entries[at];
+  if (failed?.stepIndex === undefined) throw new Error('The seeded run has no failed step.');
+  const { step, stepIndex, timestamp } = failed;
+  const again = Array.from({ length: tries }, (_, number): WorkflowTimelineEntry[] => {
+    const offset = number * 2;
+    const starts = timestamp + number * 90_000;
+    const attempt = {
+      ...failed,
+      step: step + offset,
+      stepIndex: stepIndex + offset,
+      timestamp: starts,
+      duration: 30_000,
+    };
+    if (number === tries - 1) return [attempt];
+    return [
+      attempt,
+      {
+        step: step + offset + 1,
+        stepIndex: stepIndex + offset + 1,
+        operationType: 'sleep',
+        operationLabel: 'sleep',
+        inputSummary: '60000',
+        timestamp: starts + 30_000,
+        duration: 60_000,
+        status: 'completed',
+      },
+    ];
+  });
+  return [...entries.slice(0, at), ...again.flat()];
+}
+
+/** `entries` with the failed step's third try working, after waits of 10 and 40 seconds, and the step after it failing. */
+function workedAtLast(entries: readonly WorkflowTimelineEntry[]): WorkflowTimelineEntry[] {
+  const failed = entries.find((entry) => entry.status === 'failed');
+  const [done] = entries;
+  if (failed?.stepIndex === undefined || failed.documentStep === undefined || done === undefined)
+    throw new Error('The seeded run has no failed step.');
+  const { step, stepIndex, timestamp, documentStep } = failed;
+  const at = (offset: number, seconds: number, duration: number) => ({
+    step: step + offset,
+    stepIndex: stepIndex + offset,
+    timestamp: timestamp + seconds * 1000,
+    duration: duration * 1000,
+  });
+  const pause = {
+    operationType: 'sleep',
+    operationLabel: 'sleep',
+    inputSummary: '10000',
+    status: 'completed',
+  } as const;
+  return [
+    ...entries.slice(0, entries.indexOf(failed)),
+    { ...failed, ...at(0, 0, 30) },
+    { ...pause, ...at(1, 30, 10) },
+    { ...failed, ...at(2, 40, 30) },
+    { ...pause, ...at(3, 70, 40) },
+    { ...done, ...at(4, 110, 30), documentStep },
+    { ...failed, ...at(5, 140, 20), documentStep: documentStep + 1 },
+  ];
+}
+
+/** A run of twenty steps in a row, the fourteenth of which failed: too many for the list to show at once. */
+function inTwentySteps(entries: readonly WorkflowTimelineEntry[]): WorkflowTimelineEntry[] {
+  const failed = entries.find((entry) => entry.status === 'failed');
+  const [done] = entries;
+  if (failed === undefined || done === undefined) throw new Error('The seeded run has no steps.');
+  return Array.from({ length: 20 }, (_, at): WorkflowTimelineEntry => ({
+    ...(at === 13 ? failed : done),
+    step: at + 1,
+    stepIndex: at,
+    documentStep: at,
+    timestamp: done.timestamp + at * 60_000,
+    duration: 30_000,
+  }));
+}
+
+/** Answers the read of `run`'s steps with what `change` makes of the seeded ones. */
+async function answerSteps(
+  page: Page,
+  run: string,
+  change: (entries: readonly WorkflowTimelineEntry[]) => WorkflowTimelineEntry[],
+): Promise<void> {
+  await page.route('**/jsonrpc', async (route) => {
+    const call = route.request().postDataJSON() as {
+      method?: string;
+      params?: { workflowId?: string };
+    } | null;
+    if (call?.method !== 'weft.workflows.timeline.get' || call.params?.workflowId !== run) {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const reply = (await response.json()) as { result: WorkflowTimelineEntry[] };
+    await route.fulfill({ response, json: { ...reply, result: change(reply.result) } });
+  });
+}
+
+/** The open step is whole in its list, and no part of a row's words is cut off at the list's top. */
+async function expectWholeRows(page: Page, steps: Locator, open: Locator): Promise<void> {
+  const list = steps.locator('.cinder-list-detail__rows');
+  await expect(async () => {
+    const boxes = await readBoxes(page, { list, open });
+    expect(boxes.open.y).toBeGreaterThanOrEqual(boxes.list.y);
+    expect(boxes.open.y + boxes.open.height).toBeLessThanOrEqual(
+      boxes.list.y + boxes.list.height + 1,
+    );
+    const cut = await list.evaluate((element) => {
+      const { top } = element.getBoundingClientRect();
+      return [...element.querySelectorAll('.ib-step-row__name, .ib-step-row__time')].filter(
+        (words) => {
+          const box = words.getBoundingClientRect();
+          return box.top < top && box.bottom > top;
+        },
+      ).length;
+    });
+    expect(cut).toBe(0);
+  }).toPass();
+}
+
 async function tapDisclosureEdge(page: Page, disclosure: Locator): Promise<void> {
-  await disclosure.scrollIntoViewIfNeeded();
+  // In the middle of the screen, so the edge below the button's words is on screen too.
+  await disclosure.evaluate((button) => {
+    button.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
   const point = await disclosure.evaluate((button) => {
     const { left, top, width, height } = button.getBoundingClientRect();
     const x = left + width / 2;
@@ -561,7 +699,7 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
   const phone = width < 400;
   test.describe(`/runs/:run step inspector at ${width}px`, () => {
     test.use({ hasTouch: phone });
-    test(`failed-run inspector keeps selected-step payloads readable at ${width}px`, async ({
+    test(`a failed step leads with its error, and keeps its raw payloads readable at ${width}px`, async ({
       page,
       request,
     }) => {
@@ -610,7 +748,14 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       const steps = how.getByTestId('run-steps');
       await steps.locator(`[data-step-row="${failed.step}"]`).click();
       const detail = steps.locator(`article[data-step="${failed.step}"]`);
-      const fields = detail.locator('.ib-step-detail__fields');
+      const why = detail.getByRole('region', { name: 'Error', exact: true });
+      const prompt = detail.getByRole('region', { name: 'Prompt', exact: true });
+      const raw = detail.locator('summary').filter({ hasText: /^\s*Raw payloads\s*$/ });
+      // One switch for both raw payloads.
+      const rawView = (view: 'Fields' | 'JSON') =>
+        detail
+          .getByRole('radiogroup', { name: 'Show raw payloads as' })
+          .getByRole('radio', { name: view, exact: true });
       const input = detail.getByRole('group', { name: 'Input', exact: true });
       const error = detail.getByRole('group', { name: 'Error', exact: true });
       const log = detail.getByRole('list', { name: 'Log lines' });
@@ -620,24 +765,30 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       expect(calls).toContain('weft.workflows.timeline.get');
       expect(calls).toContain('weft.workflows.logs.list');
 
-      const boxes = await readBoxes(page, { fields, input, error });
+      // Why it failed comes first, in words, and what was asked comes under it on the same edge.
+      await expect(why.locator('p')).toHaveText('GitHub didn’t answer (HTTP 503)');
+      const told = await readBoxes(page, { why, prompt });
+      expect(Math.abs(told.why.x - told.prompt.x)).toBeLessThanOrEqual(1);
+      expect(told.prompt.y).toBeGreaterThanOrEqual(told.why.y + told.why.height);
+      await expect(input).toHaveCount(0);
+      await captureForDesignReview(page, {
+        route: '/runs/:run',
+        state: 'selected failed step',
+        source: SOURCE,
+        ready: () => reveal(detail),
+      });
+
+      await raw.click();
+      await expect(input).toBeVisible();
+      const boxes = await readBoxes(page, { prompt, input, error });
       for (const payload of [boxes.input, boxes.error]) {
-        expect(Math.abs(payload.x - boxes.fields.x)).toBeLessThanOrEqual(1);
-        expect(Math.abs(payload.width - boxes.fields.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(payload.x - boxes.prompt.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(payload.width - boxes.prompt.width)).toBeLessThanOrEqual(1);
       }
 
       if (phone) {
         expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
-        const nested = input.getByRole('button', { name: 'Input, 2 fields', exact: true });
-        const expanded = await nested.getAttribute('aria-expanded');
-        await tapDisclosureEdge(page, nested);
-        await expect(nested).toHaveAttribute(
-          'aria-expanded',
-          expanded === 'true' ? 'false' : 'true',
-        );
-        await tapDisclosureEdge(page, nested);
-        await expect(nested).toHaveAttribute('aria-expanded', expanded ?? '');
-
+        await rawView('Fields').click();
         const showAll = error.getByRole('button', { name: 'Show all', exact: true });
         await tapDisclosureEdge(page, showAll);
         const showLess = error.getByRole('button', { name: 'Show less', exact: true });
@@ -648,17 +799,21 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
 
       for (const [label, view] of FAILED_STEP_VIEWS) {
         const payload = detail.getByRole('group', { name: label, exact: true });
-        const option = payload.getByRole('radio', { name: view, exact: true });
+        const option = rawView(view);
         await option.click();
         await expect(option).toBeChecked();
         if (label === 'Input' && view === 'JSON') {
           await payload.getByRole('button', { name: /^input: object/ }).click();
-          await payload.getByRole('button', { name: /^trigger: object/ }).click();
+          const trigger = payload.getByRole('button', { name: /^trigger: object/ });
+          if (phone) await tapDisclosureEdge(page, trigger);
+          else await trigger.click();
         }
         await expect(payload).toContainText(
           label === 'Input' ? 'assistant' : 'GitHub didn’t answer',
         );
-        if (label === 'Input') await expect(payload).toContainText('[REDACTED]');
+        if (label === 'Input' && view === 'JSON') {
+          await expect(payload).toContainText('[REDACTED]');
+        }
         if (label === 'Error' && view === 'JSON') {
           await expect(payload.locator('.cinder-json-viewer__value')).toHaveText(
             failed.outputSummary ?? '',
@@ -683,7 +838,7 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         );
-        if (width === 1280 || width === 375) {
+        if (width === 1280 || width === 768 || width === 375) {
           await captureForDesignReview(page, {
             route: '/runs/:run',
             state: `selected failed step ${label} ${view}`,
@@ -702,9 +857,132 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
       await logs.click();
       await expect(logs.locator('..')).toHaveJSProperty('open', true);
       await expect(log).toContainText(message);
-      await error.getByRole('radio', { name: 'Fields', exact: true }).click();
-      await expect(error.getByRole('radio', { name: 'Fields', exact: true })).toBeChecked();
+      await rawView('Fields').click();
+      await expect(rawView('Fields')).toBeChecked();
       expect(calls.slice(loadedReads)).toEqual([]);
+    });
+  });
+}
+
+test('/runs/:run a long list opens on whole rows with the failure in view, and stays where a person scrolls it', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await answerSteps(page, world.runs.failed, inTwentySteps);
+  await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, 1280);
+  const how = await openHowItRan(page);
+  const steps = how.getByTestId('run-steps');
+  await expect(steps.locator('[data-step-row]')).toHaveCount(20);
+  await expect(steps.locator('article[data-step="14"]')).toBeVisible();
+  const failed = steps.locator('[data-step-row="14"]');
+  await expectWholeRows(page, steps, failed);
+  await captureForDesignReview(page, {
+    route: '/runs/:run',
+    state: 'twenty steps',
+    source: SOURCE,
+    ready: () => revealAtTop(how),
+  });
+  // A window that grows moves nothing out of place while nobody has touched the list.
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
+  await expectWholeRows(page, steps, failed);
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await expectWholeRows(page, steps, failed);
+
+  const list = steps.locator('.cinder-list-detail__rows');
+  const scrolled = () => list.evaluate((element) => element.scrollTop);
+  await list.evaluate((element) => element.scrollTo({ top: 40, behavior: 'instant' }));
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
+  expect(await scrolled()).toBe(40);
+});
+
+for (const width of RETRIED_STEPS_WIDTHS) {
+  test(`/runs/:run a step tried eleven times is told once, over its latest tries, at ${String(width)}px`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    // The seeded run failed at its second step once. Here that step was tried eleven times.
+    await answerSteps(page, world.runs.failed, (entries) => triedAgain(entries, 11));
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const how = await openHowItRan(page);
+    const steps = how.getByTestId('run-steps');
+    const rows = steps.locator('[data-step-row]');
+    // Its first step and the last three tries. The heading over the tries says the rest.
+    await expect(rows).toHaveCount(4);
+    await expect(
+      steps.getByRole('heading', { level: 3, name: '2 steps ran in 12 tries' }),
+    ).toBeVisible();
+    const tries = steps.locator('[data-step-tries]');
+    await expect(tries).toContainText('Collect merged changes');
+    await expect(tries).toContainText('11 tries, 1m apart');
+    await expect(tries).toContainText('GitHub');
+    await expect(steps.getByText('before trying again')).toHaveCount(0);
+    // The bar over the tries is on the scale of every other step's, so the tracks start and end together.
+    const { step, tried } = await readBoxes(page, {
+      step: rows.first().locator('[data-waterfall]'),
+      tried: tries.locator('[data-waterfall]'),
+    });
+    expect(Math.abs(step.x - tried.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(step.width - tried.width)).toBeLessThanOrEqual(1);
+    if (width >= 768) await expect(steps.locator('article[data-step]')).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'long list of tries',
+      source: SOURCE,
+      ready: () => revealAtTop(how),
+    });
+    await steps.getByRole('button', { name: 'Show 8 earlier tries' }).press('Enter');
+    await expect(rows).toHaveCount(12);
+    await expect(steps.getByRole('button', { name: 'Hide earlier tries' })).toBeFocused();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'earlier tries shown',
+      source: SOURCE,
+      ready: () => revealAtTop(how),
+    });
+    await steps.getByRole('button', { name: 'Hide earlier tries' }).click();
+    await expect(rows).toHaveCount(4);
+    await rows.first().click();
+    const opened = steps.locator('article[data-step]');
+    await expect(opened).toBeVisible();
+    // On a phone the way back is the only control between the section and the step's name.
+    if (width < 400) {
+      await expect(how.getByRole('combobox', { name: 'Tab', exact: true })).toHaveCount(0);
+      await expect(steps.getByRole('button', { name: 'All steps' })).toBeVisible();
+    }
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'finished step open',
+      source: SOURCE,
+      ready: () => reveal(opened.getByRole('heading', { level: 3 })),
+    });
+    if (width < 400) {
+      await steps.getByRole('button', { name: 'All steps' }).click();
+      await expect(how.getByRole('combobox', { name: 'Tab', exact: true })).toBeVisible();
+    }
+  });
+}
+
+for (const width of RETRIED_STEPS_WIDTHS) {
+  test(`/runs/:run a step that worked at its third try says which tries failed, at ${String(width)}px`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await answerSteps(page, world.runs.failed, workedAtLast);
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const how = await openHowItRan(page);
+    const steps = how.getByTestId('run-steps');
+    const tries = steps.locator('[data-step-tries]');
+    await expect(tries).toContainText('3 tries, 10s to 40s apart');
+    await expect(tries).toContainText('Failed before: GitHub');
+    // Said on the row and to a screen reader, which hears the outcome first.
+    await expect(steps.locator('.ib-step-row__try')).toHaveText(['Failed', 'Failed']);
+    await expect(steps.getByRole('button', { name: /Failed.*Try 1/ })).toBeVisible();
+    await expect(steps.getByRole('button', { name: /Failed.*Try 2/ })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'retried step that worked',
+      source: SOURCE,
+      ready: () => revealAtTop(how),
     });
   });
 }

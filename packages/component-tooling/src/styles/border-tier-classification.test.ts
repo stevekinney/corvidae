@@ -134,13 +134,7 @@ describe('COR-1552: bordered button resting edges keep the control tier', () => 
     },
     {
       file: componentFile('invocation-rule-builder', 'invocation-rule-builder.css'),
-      selector: '.cinder-invocation-rule-builder__icon-btn',
-      property: 'border',
-      expected: 'control',
-    },
-    {
-      file: componentFile('invocation-rule-builder', 'invocation-rule-builder.css'),
-      selector: '.cinder-invocation-rule-builder__add-btn',
+      selector: '.cinder-invocation-rule-builder__part',
       property: 'border',
       expected: 'control',
     },

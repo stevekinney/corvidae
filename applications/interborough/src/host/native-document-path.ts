@@ -54,11 +54,13 @@ function documentTemplate(buildLabel: string) {
 /** Open the generated document graph without taking over the listener or its authority. */
 function openNativeDocuments(
   generation: Parameters<typeof createApplication>[0]['generation'],
+  publicOrigin: string,
   development = false,
   buildLabel = '',
 ) {
   const template = documentTemplate(buildLabel);
   return createApplication({
+    publicOrigin,
     generation,
     template: development ? injectDevReloadClient(template) : template,
     hooks: {
@@ -82,27 +84,32 @@ function openNativeDocuments(
 }
 
 /** Open the published native graph from this build. Never fall back to a shell document. */
-export async function openPublishedNativeDocuments(buildDirectory: string, development = false) {
+export async function openPublishedNativeDocuments(
+  buildDirectory: string,
+  publicOrigin: string,
+  development = false,
+) {
   const generation = await readProductionGeneration(
     join(buildDirectory, NATIVE_DOCUMENT_DIRECTORY),
   );
   const source = readBuildInfo(buildDirectory);
   return openNativeDocuments(
     generation,
+    publicOrigin,
     development,
     source === undefined ? '' : displayedCommit(source),
   );
 }
 
 /** Follow completed publications in the development process without interrupting in-flight pages. */
-export async function openDevelopmentNativeDocuments(buildDirectory: string) {
+export async function openDevelopmentNativeDocuments(buildDirectory: string, publicOrigin: string) {
   const read = () => {
     const current = publishedBrowserBuildDirectory(buildDirectory);
     if (current === undefined) throw new Error('Published browser generation is missing');
     return current;
   };
   let directory = read();
-  let active = await openPublishedNativeDocuments(directory, true);
+  let active = await openPublishedNativeDocuments(directory, publicOrigin, true);
   let previousAssets: (typeof active)['routes'] = {};
   const retiring = new Map<typeof active, Promise<unknown>>();
   const failures: unknown[] = [];
@@ -127,7 +134,7 @@ export async function openDevelopmentNativeDocuments(buildDirectory: string) {
       if (failures.length) throw new AggregateError(failures, 'Document retirement failed');
       const nextDirectory = read();
       if (nextDirectory === directory) return;
-      const next = await openPublishedNativeDocuments(nextDirectory, true);
+      const next = await openPublishedNativeDocuments(nextDirectory, publicOrigin, true);
       if (closed) {
         await next.dispose();
         return;

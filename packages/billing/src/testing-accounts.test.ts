@@ -188,6 +188,17 @@ test('deletes a customer and copies what Stripe then does', async () => {
   expect(ended).toBe('refused');
 });
 
+test('refuses to complete a session whose customer was deleted', async () => {
+  const { standIn, stripe, customer, open } = await account();
+  const session = await open('payment');
+  standIn.deleteCustomer(customer.id);
+  expect(() => standIn.completeSession(session.id)).toThrow(
+    'Cannot confirm Checkout Session for a deleted customer.',
+  );
+  // Probed: the session itself still reads `open`.
+  expect(await stripe.checkout.sessions.retrieve(session.id)).toMatchObject({ status: 'open' });
+});
+
 test('replaces the metadata of a customer, session or subscription', async () => {
   const { standIn, stripe, customer, open, sessionOf, subscribed } = await account();
   const session = await open('subscription');
@@ -244,8 +255,9 @@ test('refuses every parameter and path it does not model for buyers', async () =
     ['GET', '/v1/charges', `${of}&payment_intent=pi_1`, 'payment_intent'],
     ['GET', '/v1/disputes', 'payment_intent=pi_1', 'payment_intent'],
     ['GET', '/v1/invoices/in_1', 'expand[0]=payments', 'expand'],
-    ['POST', '/v1/checkout/sessions', `${of}&cancel_url=https://example.com`, 'cancel_url'],
-    ['POST', '/v1/checkout/sessions', `${of}&managed_payments[enabled]=true`, 'managed_payments'],
+    ['POST', '/v1/checkout/sessions', `${of}&ui_mode=embedded`, 'ui_mode'],
+    ['POST', '/v1/checkout/sessions', `${of}&discounts[0][coupon]=c`, 'discounts'],
+    ['POST', '/v1/checkout/sessions', `${of}&managed_payments[mode]=x`, 'managed_payments'],
   ];
   for (const [method, path, query, named] of cases) {
     const { status, message } = await send(standIn, method, path, query);

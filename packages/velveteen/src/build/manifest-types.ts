@@ -44,7 +44,7 @@ export type ProductionManifest = {
   client: BrowserModule & { nodes: Record<string, BrowserNode> };
   server: ServerModule & { nodes: Record<string, ServerNode> };
   routes: Record<string, RouteStylesheets>;
-  /** The root error component's sheets, for an address no route matches. */
+  /** The root layout's and root error component's sheets, for an address no route matches. */
   unmatchedStylesheets?: string[] | undefined;
   assets: ProductionAsset[];
   outputs: ProductionOutput[];

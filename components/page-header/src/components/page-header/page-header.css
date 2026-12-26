@@ -886,6 +886,29 @@
     --_cinder-button-ring: var(--_cinder-hero-ring);
   }
 
+  /* A link in the facts, a KeyFacts value with an `href`, is white on the dark bands: the dark
+     theme's accent link and its hover are under 4.5:1 there, and axe cannot measure text over a
+     gradient. It keeps its underline, which thickens on hover in place of a change of colour. */
+  :is(.cinder-page-header[data-cinder-tone='accent'], .cinder-page-header[data-cinder-tone='night'])
+    .cinder-page-header__facts
+    .cinder-link:not([data-disabled]) {
+    /* cinder-allow-raw-color: structural-pattern — white link, 4.5:1 on either band */
+    color: oklch(100% 0 0);
+  }
+
+  @media (hover: hover) {
+    :is(
+        .cinder-page-header[data-cinder-tone='accent'],
+        .cinder-page-header[data-cinder-tone='night']
+      )
+      .cinder-page-header__facts
+      .cinder-link:hover:not([data-disabled]) {
+      /* cinder-allow-raw-color: structural-pattern — the white link, held on hover */
+      color: oklch(100% 0 0);
+      text-decoration-thickness: 0.15em;
+    }
+  }
+
   /* The segmented control's option ring reads its own private hook, so on a band it is the white
      ring: the public ring token is indigo, about 2.3:1 on the accent band (COR-2445 AC6). */
   :is(.cinder-page-header[data-cinder-tone='accent'], .cinder-page-header[data-cinder-tone='night'])
@@ -1090,6 +1113,28 @@
       /* cinder-allow-raw-color: structural-pattern — a disabled tab */
       --_cinder-segmented-control-disabled-label: oklch(100% 0 0 / 0.76);
       --_cinder-segmented-control-disabled-weight: var(--cinder-font-normal);
+    }
+  }
+
+  /* `narrowActions="hidden"`: the page's own actions show on a wide header only. Their box draws
+     nothing of its own, and `display: none` takes them out of the layout, the tab order and the
+     accessibility tree, in server-rendered markup as much as after hydration. */
+  .cinder-page-header__wide-actions {
+    display: contents;
+  }
+
+  @container cinder-page-header (max-width: 32rem) {
+    .cinder-page-header__wide-actions,
+    .cinder-page-header[data-cinder-narrow-actions='hidden'] [data-cinder-wide-only] {
+      display: none;
+    }
+
+    /* With the caption gone too, its grid keeps no third column for the actions, whose gap would
+       narrow the headline beside a create "+". */
+    .cinder-page-header__row:has(> .cinder-page-header__actions[data-cinder-wide-only]):has(
+        > .cinder-page-header__actions-note
+      ):has(> .cinder-page-header__create-slot) {
+      grid-template-columns: minmax(0, 1fr) auto;
     }
   }
 }

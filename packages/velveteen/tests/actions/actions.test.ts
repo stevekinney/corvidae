@@ -22,6 +22,7 @@ function eventFor(request: Request): RequestEvent {
     setHeaders() {},
     getClientAddress: () => "127.0.0.1",
     signal: new AbortController().signal,
+    waitUntil() {},
   };
 }
 

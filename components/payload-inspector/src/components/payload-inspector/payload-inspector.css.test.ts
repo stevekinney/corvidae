@@ -28,6 +28,12 @@ describe('PayloadInspector stylesheet', () => {
     expect(key.get('overflow')).toBe('hidden');
   });
 
+  test('the line that says how many fields are left out keeps clear of the last row’s rule', () => {
+    expect(declarationsFor(stylesheet, '.cinder-payload-inspector__more').get('margin')).toBe(
+      'var(--cinder-space-2) 0 0',
+    );
+  });
+
   test('the card fills its container instead of shrinking to its content', () => {
     expect(declarationsFor(stylesheet, '.cinder-payload-inspector').get('inline-size')).toBe(
       '100%',

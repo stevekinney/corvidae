@@ -1,7 +1,7 @@
 import { FIXTURE_ORIGIN, FIXTURE_PORT } from '@lostgradient/testing/browser/fixture-port';
+import { OWN_SUITE_SPEC } from '@lostgradient/testing/browser/own-suite-specs';
 import { defineConfig, devices } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { posix, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { TEST_TIMEOUT_MILLISECONDS } from '../../../../scripts/test-deadlines.ts';
 import { HANG_GUARD_MILLISECONDS } from '../../../../testing/testing/src/hang-guard.ts';
 import { environmentConfiguration } from './environment-configuration.ts';
@@ -12,18 +12,6 @@ delete process.env['NO_COLOR'];
 
 const isPreview = environmentConfiguration().fixtureHostMode === 'preview';
 const repositoryRoot = resolve(import.meta.dirname, '../../../..');
-const placement = JSON.parse(
-  readFileSync(
-    resolve(repositoryRoot, 'packages/component-tooling/browser-spec-placement.json'),
-    'utf8',
-  ),
-) as { specs: Record<string, string>; splitSpecs?: Record<string, string> };
-const movedSpecs = Object.entries(placement.specs)
-  .filter(([file]) => file !== 'components-sweep.playwright.ts')
-  .map(
-    ([file, directory]) => `**/${posix.normalize(`components/${directory}/browser/tests/${file}`)}`,
-  );
-const splitSpecs = Object.values(placement.splitSpecs ?? {}).map((path) => `**/${path}`);
 process.env['BROWSER_FIXTURE_URL'] = FIXTURE_ORIGIN;
 process.env['BROWSER_FIXTURE_MANIFEST'] ??= resolve(
   import.meta.dirname,
@@ -34,11 +22,9 @@ process.env['BROWSER_FIXTURE_MANIFEST'] ??= resolve(
 
 export default defineConfig({
   testDir: repositoryRoot,
-  testMatch: [
-    ...movedSpecs,
-    ...splitSpecs,
-    '**/{components,packages}/*/browser/tests/components-sweep.playwright.ts',
-  ],
+  // A spec is found by where it is; a package with a suite of its own runs its specs there.
+  testMatch: '**/{components,packages}/*/browser/tests/**/*.{spec,playwright}.ts',
+  testIgnore: OWN_SUITE_SPEC,
   // The one deadline every blocking test shares (`scripts/test-deadlines.ts`), as the Bun lanes use.
   timeout: TEST_TIMEOUT_MILLISECONDS,
   expect: { timeout: HANG_GUARD_MILLISECONDS },

@@ -21,6 +21,7 @@
     getItemLabel,
     formatHandleLabel = (label) => `Reorder ${label}`,
     reorderMode = 'handle',
+    handlePlacement = 'end',
     formatMoveUpLabel = (label) => `Move ${label} up`,
     formatMoveDownLabel = (label) => `Move ${label} down`,
     handle,
@@ -136,6 +137,7 @@
       itemLabel={rowItemLabel}
       {formatHandleLabel}
       {reorderMode}
+      {handlePlacement}
       {formatMoveUpLabel}
       {formatMoveDownLabel}
       {...handle !== undefined ? { handle } : {}}

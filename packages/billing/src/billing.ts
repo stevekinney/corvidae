@@ -6,18 +6,21 @@
 import type { Storage } from '@lostgradient/storage';
 import { Stripe } from 'stripe';
 import { defineCatalog, type Catalog, type Product } from './catalog.ts';
+import { cancelSubscriptions, createClosing } from './close-account.ts';
 import { BillingError, reporterFor } from './errors.ts';
 import { readStripe, unrecognized, type Reading, type SessionRead } from './facts.ts';
 import { createGrants, type GrantRequest } from './grants.ts';
 import {
   assertAccountId,
   createStore,
+  isClosed,
   recordKeys,
   WRITE_ATTEMPTS,
   type AccountRecord,
   type ChargeFact,
   type HookState,
 } from './records.ts';
+import { checkSite, createRoutes, type BillingService, type Site } from './routes.ts';
 import { refreshStale, type RefreshStaleResult } from './stale.ts';
 import {
   productNameOfPrice,
@@ -45,17 +48,36 @@ export interface BillingOptions<Feature extends string = string> {
   catalog: Catalog<Feature, Readonly<Record<string, Product<Feature>>>>;
   /** Where billing keeps what it knows. It must support `conditionalBatch`. */
   storage: Storage;
+  /** The application's address: exactly an HTTPS origin, or an HTTP loopback one. */
+  origin: string;
+  /** The path the routes are served under. `/billing` unless given. */
+  basePath?: string;
+  /** Who a request is from, or `null` when nobody is signed in. */
+  account: Site['account'];
+  /**
+   * A path on the same origin where someone signs in. It gets `returnTo` as a query parameter.
+   * Without it, a request with no account is answered 401.
+   */
+  signInPage?: string;
+  /** Whether Stripe's checkout has a field for a promotion code. `true` unless given. */
+  promotionCodes?: boolean;
   /** How to reach the application's Stripe account. */
   stripe: {
     /** A Stripe secret or restricted key, test or live. */
     secretKey: string;
+    /** The signing secret of the event destination that sends to the webhook route. */
+    webhookSecret: string;
     /** Replaces the network, for tests. */
     fetch?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
   };
   /**
    * Told of each paid Checkout Session at least once, and never of a renewal or a plan switch. A
-   * call that throws is made again by the next `refresh`, so make it safe to repeat for one
-   * `purchaseId`. Don't call `refresh` for the same account from inside it.
+   * call that throws is made again by the next `refresh`. Within one process, whatever finds a
+   * call running for a purchase waits for it instead of making another. Telling of a purchase,
+   * reading and saving included, is waited for 60 seconds: what is unfinished then is reported,
+   * and the next `refresh` tries again, while a call that had begun goes on. Two processes can
+   * both call too, so make it safe to repeat for one `purchaseId`. Don't call `refresh` for the
+   * same account from inside it.
    */
   onPurchase?: (purchase: Purchase) => void | Promise<void>;
   /** Told of what went wrong, whether or not the call rejects. It can change no result. */
@@ -64,8 +86,8 @@ export interface BillingOptions<Feature extends string = string> {
   now?: () => number;
 }
 
-/** What an application asks about what its accounts paid for. */
-export interface Billing<Feature extends string = string> {
+/** The routes billing serves, and what an application asks about what its accounts paid for. */
+export interface Billing<Feature extends string = string> extends BillingService {
   /** Reads Stripe for the account, saves what it says and returns it. */
   refresh(accountId: string): Promise<BillingSummary<Feature>>;
   /** Whether the account has the feature, from what was last saved. */
@@ -76,6 +98,17 @@ export interface Billing<Feature extends string = string> {
   grant(accountId: string, request: GrantRequest<Feature>): Promise<GrantState>;
   /** Takes a grant away, and says whether there was one. */
   removeGrant(accountId: string, grantId: string): Promise<boolean>;
+  /**
+   * Closes an account for good: it has no features or grants, can start no checkout, and its
+   * subscriptions are canceled at once, with no refund and no last invoice. One Stripe refuses
+   * to cancel does not stop the others, and the call rejects once all have been tried. Run it
+   * again if it rejects. The account's invoices stay reachable through the portal.
+   *
+   * A call to `onPurchase` that had begun when the account closed can still run or finish
+   * afterwards, for a purchase that was really paid, so the application's hook should check that
+   * its own account still exists.
+   */
+  closeAccount(accountId: string): Promise<void>;
   /**
    * Refreshes the accounts tried longest ago, at most `limit` of them. Call it from a schedule to
    * put right what a missed webhook left wrong.
@@ -94,9 +127,12 @@ const KEY = /^(?:sk|rk)_(test|live)_/;
  *
  * @internal The package does not export it.
  */
-export function billingContext<Feature extends string>(options: BillingOptions<Feature>) {
+export function billingContext<Feature extends string>(
+  options: BillingOptions<Feature>,
+  { pause = wait }: { pause?: (milliseconds: number) => Promise<void> } = {},
+) {
   const { storage, onError, onPurchase, now = Date.now } = options;
-  const { secretKey, fetch } = options.stripe;
+  const { secretKey, webhookSecret, fetch } = options.stripe;
   const catalog = defineCatalog(options.catalog);
   if (!storage.conditionalBatch || !storage.capabilities().conditionalBatch) {
     throw new BillingError('invalid-input', 'Billing needs storage with conditionalBatch.');
@@ -108,21 +144,39 @@ export function billingContext<Feature extends string>(options: BillingOptions<F
       'The Stripe key must start with sk_test_, rk_test_, sk_live_ or rk_live_.',
     );
   }
+  if (typeof webhookSecret !== 'string' || !webhookSecret.startsWith('whsec_')) {
+    throw new BillingError('invalid-input', 'The webhook secret must start with whsec_.');
+  }
   const report = reporterFor(onError);
-  return {
-    catalog,
-    report,
-    onPurchase,
-    now: () => Math.floor(now()),
-    store: createStore(storage, recordKeys(catalog.application, mode), report),
-    stripe: new Stripe(secretKey, {
+  const client = (limits: { timeout?: number; maxNetworkRetries?: number }) =>
+    new Stripe(secretKey, {
       apiVersion: Stripe.API_VERSION,
       telemetry: false,
       // `fetch` in workerd too, where the SDK's default client may not be.
       httpClient: Stripe.createFetchHttpClient(fetch as typeof globalThis.fetch | undefined),
-    }),
+      ...limits,
+    });
+  return {
+    catalog,
+    report,
+    onPurchase,
+    /** The `onPurchase` calls running now, by purchase and account. */
+    telling: new Map<string, Promise<void>>(),
+    pause,
+    webhookSecret,
+    site: checkSite(options),
+    now: () => Math.floor(now()),
+    store: createStore(storage, recordKeys(catalog.application, mode), report),
+    stripe: client({}),
+    /** For a person who is waiting: one try of each request, given up on after ten seconds. */
+    routeStripe: client({ timeout: ROUTE_TIMEOUT, maxNetworkRetries: 0 }),
   };
 }
+
+const ROUTE_TIMEOUT = 10_000;
+
+const wait = (milliseconds: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 export type BillingContext<Feature extends string = string> = ReturnType<
   typeof billingContext<Feature>
@@ -130,10 +184,11 @@ export type BillingContext<Feature extends string = string> = ReturnType<
 
 const readNumberOf = (record: AccountRecord): number => record.facts?.readNumber ?? 0;
 
-const isPaid = (session: SessionRead): boolean =>
-  session.subscription === null
-    ? session.charge?.status === 'succeeded'
-    : session.firstInvoice?.paid === true;
+const isPaid = (session: SessionRead): boolean => {
+  if (session.subscription !== null) return session.firstInvoice?.paid === true;
+  // With no charge and a total of nothing, nothing had to be paid.
+  return session.charge === null ? session.total === 0 : session.charge.status === 'succeeded';
+};
 
 /**
  * A purchase that starts waiting for `onPurchase` waits until it has been told of. With no
@@ -245,10 +300,96 @@ function told(record: AccountRecord, sessionId: string): AccountRecord | undefin
   return { ...record, facts: { ...facts, sessions } };
 }
 
+const isWaiting = (record: AccountRecord, sessionId: string): boolean =>
+  told(record, sessionId) !== undefined;
+
+/** Marks a waiting purchase as told of. */
+function markTold(context: BillingContext, accountId: string, sessionId: string): Promise<void> {
+  return context.store.update(accountId, (current) => {
+    const marked = told(current, sessionId);
+    return marked ? { record: marked, result: undefined } : { result: undefined };
+  });
+}
+
+/** How long one telling of a purchase is waited for, what it reads and saves included. */
+const HOOK_LIMIT = 60_000;
+
+/**
+ * Calls `onPurchase` for a purchase that still waits, and marks it told of if the call succeeds.
+ * A caller that finds a call for it running in this process shares that one.
+ *
+ * All of it is waited for `HOOK_LIMIT`. What is still running then is reported and no longer
+ * shared, so the next `refresh` tries again. A call that succeeds later is still marked, and one
+ * not begun by then is not made, since a newer one may be running.
+ */
+function tell(context: BillingContext, purchase: Purchase): Promise<void> {
+  const { onPurchase, report, store, telling } = context;
+  const { accountId, purchaseId } = purchase;
+  // A session's id has no space, so no two purchases share a key.
+  const key = `${purchaseId} ${accountId}`;
+  const shared = telling.get(key);
+  if (shared !== undefined) return shared;
+
+  const waited = Promise.withResolvers<void>();
+  let late = false;
+  /** Only this call's own entry: a newer one may have taken its place. */
+  const unshare = () => {
+    if (telling.get(key) === waited.promise) telling.delete(key);
+  };
+
+  async function call() {
+    // Read here, so that a call that has just ended is seen to have told of it.
+    const { record } = await store.load(accountId);
+    if (late || isClosed(record) || !isWaiting(record, purchaseId)) return;
+    try {
+      await onPurchase!(purchase);
+    } catch {
+      // A call that was given up on has been reported already.
+      if (!late) {
+        report(
+          'purchase-hook-failed',
+          `onPurchase failed for ${purchaseId}, so the next refresh calls it again.`,
+          accountId,
+        );
+      }
+      return;
+    }
+    await markTold(context, accountId, purchaseId);
+  }
+
+  telling.set(key, waited.promise);
+  const timer = setTimeout(() => {
+    late = true;
+    unshare();
+    // The store may be what hangs, so this does not say that onPurchase does.
+    report(
+      'purchase-hook-failed',
+      `Telling of purchase ${purchaseId} did not finish within ${HOOK_LIMIT / 1000} seconds, ` +
+        'so the next refresh tries again.',
+      accountId,
+    );
+    waited.resolve();
+  }, HOOK_LIMIT);
+  // Once the call is given up on, what settles `waited` again changes nothing, and a store that
+  // fails then has no caller to reach: the purchase still waits, and the next refresh tells of it.
+  const ended = () => {
+    clearTimeout(timer);
+    unshare();
+    waited.resolve();
+  };
+  const broke = (error: unknown) => {
+    clearTimeout(timer);
+    unshare();
+    if (!late) waited.reject(error);
+  };
+  void call().then(ended, broke);
+  return waited.promise;
+}
+
 /**
  * Tells `onPurchase` of each purchase still waiting. One that throws stays waiting for the next
- * `refresh`, and does not stop the others. Returns the record as it is saved afterwards, since
- * `onPurchase` may have changed it.
+ * `refresh`, and does not stop the others. A closed account's purchase is reported to `onError`
+ * instead. Returns the record as it is saved afterwards, since `onPurchase` may have changed it.
  */
 async function tellOfPurchases(
   context: BillingContext,
@@ -257,23 +398,21 @@ async function tellOfPurchases(
 ): Promise<AccountRecord> {
   const { onPurchase, report, store } = context;
   const waiting = record.facts?.sessions.filter(({ hook }) => hook === 'waiting') ?? [];
-  if (onPurchase === undefined || waiting.length === 0) return record;
+  if ((onPurchase === undefined && !isClosed(record)) || waiting.length === 0) return record;
   for (const { id, price } of waiting) {
     const product = productNameOfPrice(price);
-    try {
-      await onPurchase({ accountId, purchaseId: id, product, price });
-    } catch {
+    // Read for each one, since the account can be closed while another is told of.
+    const { record: latest } = await store.load(accountId);
+    if (isClosed(latest)) {
       report(
-        'purchase-hook-failed',
-        `onPurchase failed for ${id}, so the next refresh calls it again.`,
+        'paid-after-closing',
+        `The account is closed and ${id} was paid for, so refund it in Stripe if it is owed.`,
         accountId,
       );
-      continue;
+      await markTold(context, accountId, id);
+    } else if (onPurchase !== undefined) {
+      await tell(context, { accountId, purchaseId: id, product, price });
     }
-    await store.update(accountId, (current) => {
-      const marked = told(current, id);
-      return marked ? { record: marked, result: undefined } : { result: undefined };
-    });
   }
   try {
     const saved = await store.load(accountId);
@@ -286,11 +425,13 @@ async function tellOfPurchases(
 
 /**
  * Reads Stripe and saves what it says. A read is thrown away, and made again, if another caller
- * saved one after it began. Then `onPurchase` is told of what is waiting for it.
+ * saved one after it began. Then `onSaved` is called and `onPurchase` is told of what is waiting
+ * for it.
  */
 async function refreshAccount<Feature extends string>(
   context: BillingContext<Feature>,
   accountId: string,
+  onSaved?: () => void,
 ): Promise<BillingSummary<Feature>> {
   const { catalog, now, store, stripe } = context;
   const { application } = catalog;
@@ -309,11 +450,16 @@ async function refreshAccount<Feature extends string>(
     }
     const { reading, basedOn, startedAt } = latest;
     if (basedOn === readNumberOf(loaded.record)) {
-      const hooked = context.onPurchase !== undefined;
+      const closed = isClosed(loaded.record);
+      // Before the write, so that what is saved of a closed account has ended.
+      if (closed) await cancelSubscriptions(stripe, reading);
+      // A closed account's purchase waits, to be reported.
+      const hooked = closed || context.onPurchase !== undefined;
       const record = withReading(loaded.record, reading, startedAt, hooked);
       const operations = store.moveAttempt(accountId, loaded.record.attemptedAt, startedAt);
       if (await store.save(accountId, loaded, record, operations)) {
         reportRead(context, accountId, reading, record);
+        onSaved?.();
         const saved = await tellOfPurchases(context, accountId, record);
         return summarize(saved, catalog, now());
       }
@@ -337,8 +483,13 @@ export function billingFor<Feature extends string>(
     const { record } = await store.load(accountId);
     return summarize(record, catalog, now());
   }
+  const forRoutes = { ...context, stripe: context.routeStripe };
   return {
     summary,
+    ...createRoutes(forRoutes, (accountId, onSaved) =>
+      refreshAccount(forRoutes, accountId, onSaved),
+    ),
+    ...createClosing(context, (accountId) => refreshAccount(context, accountId)),
     ...createGrants(context),
     refreshStale: (options) =>
       refreshStale(context, (accountId) => refreshAccount(context, accountId), options),
@@ -359,8 +510,8 @@ export function billingFor<Feature extends string>(
 /**
  * Billing for one application.
  *
- * @throws BillingError for storage without `conditionalBatch`, or for a key that is not a Stripe
- * secret or restricted key.
+ * @throws BillingError for storage without `conditionalBatch`, for a key that is not a Stripe
+ * secret or restricted key, or for an `origin`, `basePath` or `signInPage` that is not one.
  */
 export function createBilling<Feature extends string>(
   options: BillingOptions<Feature>,

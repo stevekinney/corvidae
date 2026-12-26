@@ -872,3 +872,38 @@ describe('PageHeader actionsNote', () => {
     expect(narrow).toMatch(/\.cinder-page-header__actions-note \{[^}]*text-align: start;/);
   });
 });
+
+describe("PageHeader narrowActions 'hidden' (COR-3634)", () => {
+  const box = (container: HTMLElement, selector: string) =>
+    requiredInstance(container.querySelector(selector), HTMLElement);
+
+  test('marks a slot that holds only actions, so a narrow header can drop all of it', () => {
+    const { container } = render(Harness, {
+      props: { withActions: true, withCreate: false, narrowActions: 'hidden' },
+    });
+    const slot = box(container, '.cinder-page-header__actions');
+    expect(slot.hasAttribute('data-cinder-wide-only')).toBe(true);
+    expect(slot.querySelector('.cinder-page-header__wide-actions button')).not.toBeNull();
+  });
+
+  test('keeps the slot when a decision or the overflow menu shares it', () => {
+    const { container } = render(Harness, {
+      props: { withActions: true, narrowActions: 'hidden', overflow: [{ label: 'Archive' }] },
+    });
+    const slot = box(
+      container,
+      '.cinder-page-header__actions:not(.cinder-page-header__create-slot)',
+    );
+    expect(slot.hasAttribute('data-cinder-wide-only')).toBe(false);
+    // Only the page's own actions are dropped, never the menu or the create plus.
+    const dropped = box(container, '.cinder-page-header__wide-actions');
+    expect(dropped.querySelector('.cinder-page-header__overflow')).toBeNull();
+    expect(dropped.querySelector('.cinder-page-header__create')).toBeNull();
+  });
+
+  test('by default adds no wrapper and no mark', () => {
+    const { container } = render(Harness, { props: { withActions: true } });
+    expect(container.querySelector('.cinder-page-header__wide-actions')).toBeNull();
+    expect(container.querySelector('[data-cinder-wide-only]')).toBeNull();
+  });
+});

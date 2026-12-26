@@ -47,8 +47,8 @@ async function start(development: boolean): Promise<Host> {
   const host = await startHost({
     environment: { INTERBOROUGH_HOME: home },
     port: 0,
-    openDocumentCandidate: async () =>
-      openPublishedNativeDocuments(await publishedDocuments, development),
+    openDocumentCandidate: async (publicOrigin) =>
+      openPublishedNativeDocuments(await publishedDocuments, publicOrigin, development),
     ...(development ? { development } : {}),
   });
   hosts.push(host);
@@ -183,7 +183,7 @@ test('a development publication preserves live responses and the previous hashed
   }
 
   const first = await publish('one');
-  const documents = await openDevelopmentNativeDocuments(root);
+  const documents = await openDevelopmentNativeDocuments(root, 'http://127.0.0.1');
   const request = (path: string) => new Request(new URL(path, 'http://127.0.0.1'));
   try {
     const originalResponse = await documents.fetch(request('/stream'));

@@ -8,7 +8,13 @@ import { z } from 'zod';
 import type { OperationMcpResource } from './operation-tools.ts';
 import { mountCatalog } from './velveteen.ts';
 
-test('declares machine endpoints for the hosted issuer path only', () => {
+/** What Velveteen passes the catalog mounted at `/api` in an application based at `base`. */
+const mounted = (base: string, basePath = '/api') => ({
+  publicOrigin: 'https://equipment.example',
+  mountPath: `${base}${basePath}`,
+});
+
+test('claims the root paths of the hosted issuer path only', () => {
   const group = mountCatalog({
     basePath: '/api',
     publicOrigin: 'https://equipment.example',
@@ -25,7 +31,6 @@ test('declares machine endpoints for the hosted issuer path only', () => {
       },
     },
   })['/api']!;
-  expect(group.machineFormPaths()).toEqual(['/tenant/oauth/token', '/tenant/oauth/revoke']);
   expect(group.rootPaths('/app')).toContain('/tenant/oauth/token');
 });
 
@@ -64,7 +69,7 @@ test.each(['/café space', '/caf%C3%A9%20space'])(
     expect(group.rootPaths('/app space')).toEqual([
       '/.well-known/oauth-protected-resource/app%20space/caf%C3%A9%20space/mcp',
     ]);
-    const service = group.start('/app space').fetch;
+    const service = group.start(mounted('/app space', '/caf%C3%A9%20space')).fetch;
     const response = await service(
       new Request(
         'https://equipment.example/.well-known/oauth-protected-resource/app%20space/caf%C3%A9%20space/mcp',
@@ -177,7 +182,7 @@ test.each(['modern', 'legacy'] as const)(
       authenticateApi: async () => ({ method: 'api-key', principal }),
       mcp: { serverInfo: { name: 'equipment', version: '1' }, authorization },
     })['/api']!;
-    const service = group.start('/app').fetch;
+    const service = group.start(mounted('/app')).fetch;
     const clients: Client[] = [];
     async function connect(token: string, fetchService = service) {
       const client = await connectWithBearer(fetchService, token, mode);
@@ -231,7 +236,7 @@ test.each(['modern', 'legacy'] as const)(
         host: {},
         authenticateApi: async () => ({ method: 'api-key', principal }),
         mcp: { serverInfo: { name: 'equipment', version: '1' }, authorization },
-      })['/api']!.start('/app').fetch;
+      })['/api']!.start(mounted('/app')).fetch;
       const custom = await connect('upgrade', customService);
       const unchecked = await custom.callTool({
         name: 'equipment.rename',
@@ -263,7 +268,7 @@ test.each(['modern', 'legacy'] as const)(
           authorization,
           requiredScopes: ['equipment:write'],
         },
-      })['/api']!.start('/app').fetch;
+      })['/api']!.start(mounted('/app')).fetch;
       const admission = await restricted(
         new Request('https://equipment.example/mcp', {
           headers: { authorization: 'Bearer upgrade' },
@@ -340,7 +345,7 @@ test('advertises the root MCP resource and hands it to a hosted profile', async 
       },
     },
   });
-  const service = group.start('/app').fetch;
+  const service = group.start(mounted('/app')).fetch;
   const response = await service(
     new Request('https://equipment.example/.well-known/oauth-protected-resource/mcp'),
   );
@@ -355,7 +360,7 @@ test('advertises the root MCP resource and hands it to a hosted profile', async 
 test('still serves the default MCP resource when no path is given', async () => {
   const group = catalogWith();
   expect(group.rootPaths('/app')).toEqual(['/.well-known/oauth-protected-resource/app/api/mcp']);
-  const service = group.start('/app').fetch;
+  const service = group.start(mounted('/app')).fetch;
   const metadata = await service(
     new Request('https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp'),
   );
@@ -387,7 +392,7 @@ test.each([
 });
 
 test('serves MCP only for a root arrival when a path is set', async () => {
-  const service = catalogWith({ path: '/mcp' }).start('/app').fetch;
+  const service = catalogWith({ path: '/mcp' }).start(mounted('/app')).fetch;
   const post = () => new Request('https://equipment.example/mcp', { method: 'POST' });
   const served = await service(post(), { root: true });
   const stripped = await service(post(), { root: false });
@@ -411,7 +416,7 @@ const hostedConfigurations = (additionalScopes?: Record<string, string>) => {
 
 test('passes additional scopes to a hosted profile and lists them after the catalog scopes', async () => {
   const { group, received } = hostedConfigurations({ 'events:receive': 'Receive events' });
-  const service = group.start('/app').fetch;
+  const service = group.start(mounted('/app')).fetch;
   const metadata = await service(
     new Request('https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp'),
   ).then((result) => result.json());
@@ -428,7 +433,7 @@ test('passes additional scopes to a hosted profile and lists them after the cata
 
 test('omits the additional scopes key when the option is absent', () => {
   const { group, received } = hostedConfigurations();
-  group.start('/app');
+  group.start(mounted('/app'));
   expect(received).toHaveLength(1);
   expect('additionalScopes' in received[0]!).toBe(false);
 });
@@ -440,7 +445,7 @@ test('lets requiredScopes name an additional scope', async () => {
     authorization: { configure: () => rootAuthority() },
   });
   const response = await group
-    .start('/app')
+    .start(mounted('/app'))
     .fetch(new Request('https://equipment.example/mcp', { method: 'POST' }));
   expect(response.status).toBe(401);
 });
@@ -507,15 +512,15 @@ test.each<[string, Authorization, string | null]>([
   ],
 ])('claims the device endpoint for %s', (_label, authorization, expected) => {
   const group = catalogWith({ authorization });
-  for (const paths of [group.rootPaths('/app'), group.machineFormPaths()])
-    expect(paths.filter((path) => path.endsWith(devicePath))).toEqual(expected ? [expected] : []);
+  const paths = group.rootPaths('/app');
+  expect(paths.filter((path) => path.endsWith(devicePath))).toEqual(expected ? [expected] : []);
 });
 
 test('keeps the flag a profile held when the catalog was mounted', () => {
   const profile = { deviceAuthorization: true, configure: () => rootAuthority() };
   const group = catalogWith({ authorization: profile });
   profile.deviceAuthorization = false;
-  expect(group.machineFormPaths()).toContain(devicePath);
+  expect(group.rootPaths('')).toContain(devicePath);
 });
 
 const deviceFunctions = {
@@ -536,7 +541,7 @@ test.each<[string, (authority: ReturnType<typeof prebuilt>) => Authorization]>([
       return 'approved' as const;
     },
   });
-  const service = catalogWith({ authorization: authorizationOf(authority) }).start('/app');
+  const service = catalogWith({ authorization: authorizationOf(authority) }).start(mounted('/app'));
   service.close();
   const member = { subject: 'subject', tenant: 'tenant', stillSignedIn: async () => true };
   expect(await service.lookupDeviceCode?.('BCDF-GHJK', member)).toBeNull();
@@ -597,7 +602,7 @@ test.each(['modern', 'legacy'] as const)(
         toolMeta,
         defaultToolMeta,
       },
-    })['/api']!.start('/app').fetch;
+    })['/api']!.start(mounted('/app')).fetch;
     page.text = 'changed';
     page._meta.ui.csp.connectDomains.push('https://changed.example');
     Object.assign(editorPage, { uri: 'ui://changed', authorize: () => true });
@@ -697,7 +702,7 @@ const hostedAt = (publicOrigin: string) => {
 test.each(['http://localhost:8787', 'http://127.0.0.1:8787', 'http://[::1]:8787'])(
   'serves a hosted issuer and its protected resource on loopback at %s',
   async (origin) => {
-    const service = hostedAt(origin).start('').fetch;
+    const service = hostedAt(origin).start(mounted('')).fetch;
     const resource = await service(
       new Request(`${origin}/.well-known/oauth-protected-resource/api/mcp`),
     );
@@ -713,16 +718,16 @@ test.each(['http://localhost:8787', 'http://127.0.0.1:8787', 'http://[::1]:8787'
 test.each(['http://equipment.example', 'http://localhost.equipment.example'])(
   'refuses a hosted issuer over http away from loopback at %s',
   (origin) => {
-    expect(() => hostedAt(origin).start('')).toThrow(TypeError);
+    expect(() => hostedAt(origin).start(mounted(''))).toThrow(TypeError);
   },
 );
 
 test('omits the device functions an authority does not provide', () => {
-  const service = catalogWith().start('/app');
+  const service = catalogWith().start(mounted('/app'));
   expect(Object.keys(service).toSorted()).toEqual(['close', 'fetch', 'verifyAccessToken']);
   const partial = catalogWith({
     authorization: prebuilt({ lookupDeviceCode: deviceFunctions.lookupDeviceCode }),
-  }).start('/app');
+  }).start(mounted('/app'));
   expect('lookupDeviceCode' in partial).toBe(true);
   expect('approveDeviceCode' in partial).toBe(false);
   expect('denyDeviceCode' in partial).toBe(false);

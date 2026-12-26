@@ -12,28 +12,32 @@ import { useSyntheticSources } from './synthetic-component-sources.test-support.
 test('a request using a superseded graph advertises its old revision', async () => {
   const { restore } = await useSyntheticSources();
   advertiseLiveReload(true);
-  const documents = createNativeDocuments({
-    endpoints: {} as DocumentServices['endpoints'],
-    renderFixture: async () => new Response('fixture'),
-    loadComponent: async (_url, componentName) => ({
-      componentName,
-      documentation: null,
-      examples: [],
-      sidebarComponents: [],
-      sidebarCategories: [],
-      stylesheets: [],
-      liveReload: true,
-      snapshot: false,
-      preview: false,
-    }),
-  });
+  const documents = createNativeDocuments(
+    {
+      endpoints: {} as DocumentServices['endpoints'],
+      renderFixture: async () => new Response('fixture'),
+      loadComponent: async (_url, componentName) => ({
+        componentName,
+        documentation: null,
+        examples: [],
+        sidebarComponents: [],
+        sidebarCategories: [],
+        stylesheets: [],
+        liveReload: true,
+        snapshot: false,
+        preview: false,
+      }),
+    },
+    false,
+    () => ['http://localhost:5555'],
+  );
   try {
     const selected = await documents.get();
     const originalRevision = createDocumentRevision().read();
     const candidate = await documents.stage();
     await candidate.publish();
     triggerReload();
-    const response = await selected.fetch(new Request('http://localhost/page/alpha'));
+    const response = await selected.fetch(new Request('http://localhost:5555/page/alpha'));
     const html = await response.text();
     expect(html).toContain(`name="cinder-live-revision" content="${originalRevision}"`);
     const stream = handleEventsRoute(

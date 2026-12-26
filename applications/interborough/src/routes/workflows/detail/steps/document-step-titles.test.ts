@@ -1,7 +1,15 @@
 import type { WorkflowTimelineEntry, WorkflowTimelineOperationDetail } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { documentBranchTitle, documentStepTitles } from './document-step-titles.ts';
+import {
+  countSteps,
+  countTries,
+  documentBranchTitle,
+  documentStepTitles,
+  pausesAfterTries,
+  stepNumbers,
+  tryNumbers,
+} from './document-step-titles.ts';
 
 /** In the engine's order: 0 find, 1 publish, 2 approve, 3 fan out, 4 left, 5 right, 6 each, 7 note. */
 const STEPS = [
@@ -195,6 +203,144 @@ describe('documentStepTitles', () => {
   test('names nothing for a code workflow, or before the file’s steps are known', () => {
     expect(titlesOf([entry({})])).toEqual([undefined]);
     expect(documentStepTitles([entry({ documentStep: 0 })], undefined).size).toBe(0);
+  });
+});
+
+describe('stepNumbers', () => {
+  const numbersOf = (
+    entries: readonly WorkflowTimelineEntry[],
+    ofFile: boolean,
+    reachedAt: number | null = null,
+  ) => {
+    const numbered = entries.map((value, step) => ({ ...value, step }));
+    const numbers = stepNumbers(numbered, { steps: STEPS, reachedAt }, ofFile);
+    return numbered.map((value) => numbers.get(value.step));
+  };
+
+  test('gives every try the number the run says it failed at, and a pause between tries none', () => {
+    // The fourth and fifth rows are the step the run says it failed at, the second in the file.
+    const reachedAt = 2;
+    const numbers = numbersOf(
+      [
+        entry({ stepIndex: 0, documentStep: 0, status: 'failed' }),
+        entry({ stepIndex: 1, operationType: 'sleep', operationLabel: 'sleep' }),
+        entry({ stepIndex: 0, documentStep: 0 }),
+        entry({ stepIndex: 2, documentStep: 1 }),
+        entry({
+          stepIndex: 3,
+          operationType: 'child-workflow',
+          operationLabel: 'publish',
+          status: 'failed',
+        }),
+      ],
+      true,
+      reachedAt,
+    );
+    expect(numbers).toEqual([1, undefined, 1, reachedAt, reachedAt]);
+  });
+
+  test('numbers a code workflow by its durable steps, and an entry kept without one not at all', () => {
+    expect(numbersOf([entry({ stepIndex: 0 }), entry({ stepIndex: 2 }), entry({})], false)).toEqual(
+      [1, 3, undefined],
+    );
+  });
+});
+
+describe('tryNumbers', () => {
+  const triesOf = (entries: readonly WorkflowTimelineEntry[], ofFile = true) => {
+    const keyed = entries.map((value, step) => ({ ...value, step }));
+    const numbers = stepNumbers(keyed, { steps: STEPS, reachedAt: null }, ofFile);
+    const tries = tryNumbers(keyed, numbers, ofFile);
+    return keyed.map((value) => tries.get(value.step));
+  };
+  const pause = entry({ operationType: 'sleep', operationLabel: 'sleep' });
+
+  test('numbers the tries after one that failed, and neither the pause nor the next step', () => {
+    const entries = [
+      entry({ stepIndex: 0, documentStep: 0, status: 'failed' }),
+      { ...pause, stepIndex: 1 },
+      entry({ stepIndex: 2, documentStep: 0, status: 'timed-out' }),
+      { ...pause, stepIndex: 3 },
+      entry({ stepIndex: 4, documentStep: 0 }),
+      entry({ stepIndex: 5, documentStep: 1 }),
+    ];
+    expect(triesOf(entries)).toEqual([undefined, undefined, 2, undefined, 3, undefined]);
+    expect(triesOf(entries, false)).toEqual(entries.map(() => undefined));
+  });
+
+  test('takes neither a step a restart issued again nor a workflow after its check for a try', () => {
+    expect(
+      triesOf([
+        entry({ stepIndex: 0, documentStep: 0, status: 'running' }),
+        entry({ stepIndex: 0, documentStep: 0 }),
+        entry({ stepIndex: 1, documentStep: 1 }),
+        entry({ stepIndex: 2, operationType: 'child-workflow', operationLabel: 'publish' }),
+      ]),
+    ).toEqual([undefined, undefined, undefined, undefined]);
+  });
+});
+
+describe('countTries', () => {
+  test('counts a step once for each try, and once for what a restart issued again', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'failed' }),
+      entry({ step: 2, stepIndex: 1, documentStep: 0, status: 'running' }),
+      entry({ step: 3, stepIndex: 1, documentStep: 0 }),
+      entry({ step: 4, stepIndex: 2, documentStep: 1 }),
+    ];
+    const numbers = stepNumbers(entries, { steps: STEPS, reachedAt: null }, true);
+    expect(countTries(entries, numbers, tryNumbers(entries, numbers, true))).toBe(3);
+  });
+});
+
+describe('pausesAfterTries', () => {
+  const pause = { operationType: 'sleep', operationLabel: 'sleep' } as const;
+
+  test('ties both entries of a pause a restart issued again to the one try', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'timed-out' }),
+      entry({ step: 2, stepIndex: 1, ...pause, status: 'running' }),
+      entry({ step: 3, stepIndex: 1, ...pause }),
+      entry({ step: 4, stepIndex: 2, documentStep: 0 }),
+    ];
+    expect([...pausesAfterTries(entries, true)]).toEqual([
+      [2, 1],
+      [3, 1],
+    ]);
+  });
+
+  test('takes neither a sleep the file asks for nor one after a step that worked for a pause', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'failed' }),
+      entry({ step: 2, stepIndex: 1, documentStep: 1, ...pause }),
+      entry({ step: 3, stepIndex: 2, documentStep: 2 }),
+      entry({ step: 4, stepIndex: 3, ...pause }),
+    ];
+    expect(pausesAfterTries(entries, true).size).toBe(0);
+  });
+});
+
+describe('countSteps', () => {
+  test('counts a step tried twice once and leaves out the pause between, so the last number fits', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'failed' }),
+      entry({ step: 2, stepIndex: 1, operationType: 'sleep', operationLabel: 'sleep' }),
+      entry({ step: 3, stepIndex: 0, documentStep: 0 }),
+      entry({ step: 4, stepIndex: 2, documentStep: 1 }),
+    ];
+    const numbers = stepNumbers(entries, { steps: STEPS, reachedAt: null }, true);
+    const pauses = pausesAfterTries(entries, true);
+    expect([...pauses]).toEqual([[2, 1]]);
+    // A code workflow's sleep is a step like any other.
+    expect(pausesAfterTries(entries, false).size).toBe(0);
+    const rows = entries.filter((each) => !pauses.has(each.step));
+    expect(countSteps(rows, numbers)).toBe(2);
+    expect(Math.max(...numbers.values())).toBe(2);
+  });
+
+  test('counts an entry kept without a number as a step of its own', () => {
+    const entries = [entry({ step: 1 }), entry({ step: 2, operationType: 'sleep' })];
+    expect(countSteps(entries, stepNumbers(entries, undefined, false))).toBe(2);
   });
 });
 

@@ -56,6 +56,12 @@ describe('timelineEntryLabel', () => {
     ).toBe('Child: validate-shipment');
   });
 
+  test('a keyed operation says its key after its kind, so two streams tell apart', () => {
+    expect(timelineEntryLabel(entry({ operationType: 'stream', operationLabel: 'progress' }))).toBe(
+      'Stream: progress',
+    );
+  });
+
   test('race shows the structural label and branch count from inputSummary', () => {
     expect(
       timelineEntryLabel(

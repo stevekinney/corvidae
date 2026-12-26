@@ -18,6 +18,7 @@ import {
   getControl,
   LoadFailure,
   rootErrorNode,
+  unmatchedRoute,
 } from "../data/errors.ts";
 import { createCapturedFetch } from "../data/fetch.ts";
 import { metadataOrigin } from "../data/metadata.ts";
@@ -29,11 +30,25 @@ import { dataResponse, documentResponse } from "./responses.ts";
 import { renderPage, resolveDeferred } from "./render.ts";
 import { exposeSite } from "./site-files.ts";
 import { createRequestTrace } from "./tracing.ts";
-import { dispatchMount, startMounts, validateMounts } from "./mounts.ts";
+import {
+  dispatchMount,
+  findMount,
+  startMounts,
+  validateMounts,
+} from "./mounts.ts";
+import {
+  addressRequest,
+  allowsWrite,
+  assertPublicOrigin,
+  isRead,
+  writeRefusal,
+} from "./public-origin.ts";
+import { remoteFailure } from "../remote/protocol.ts";
 import type {
   AssetFetcher,
   AssetSource,
   ApplicationOptions,
+  BackgroundContext,
   RequestEvent,
   ServerRegistry,
   ServerHooks,
@@ -49,6 +64,8 @@ export type {
   FetchHandler,
   FetchService,
   FetchServiceGroup,
+  BackgroundContext,
+  MountStart,
 } from "./types.ts";
 export type { RequestTraceSpan } from "./tracing.ts";
 export { dataMediaType } from "../data/contract.ts";
@@ -72,7 +89,8 @@ type AssetRoutes = Record<
   (request: Request) => Response | Promise<Response>
 >;
 type Application = {
-  fetch(request: Request): Promise<Response>;
+  /** `context` carries the host's `waitUntil` to `event.waitUntil` and to mounts. */
+  fetch(request: Request, context?: BackgroundContext): Promise<Response>;
   routes: AssetRoutes;
   replaceGeneration(
     generation: ApplicationOptions["generation"],
@@ -119,10 +137,63 @@ const dataRequest = (request: Request) =>
     .get("accept")
     ?.split(",")
     .some((type) => type.trim().split(";")[0] === dataMediaType) ?? false;
-const htmlRequest = (request: Request) =>
-  !request.headers.has("accept") ||
-  request.headers.get("accept")!.includes("text/html") ||
-  request.headers.get("accept") === "*/*";
+
+/**
+ * How much a client wants HTML: the `q` of the most specific type in its `Accept` that covers
+ * `text/html`, and whether nothing else ranks above it. Google's inspection tool, for one, sends a
+ * wildcard among other types.
+ */
+const htmlPreference = (request: Request) => {
+  const accept = request.headers.get("accept");
+  if (accept === null) return { quality: 1, preferred: true };
+  const types = accept.split(",").map((entry) => {
+    const [type = "", ...parameters] = entry
+      .split(";")
+      .map((part) => part.trim().toLowerCase());
+    const weight = parameters.find((parameter) => parameter.startsWith("q="));
+    const quality = weight === undefined ? 1 : Number(weight.slice(2));
+    return { type, quality: Number.isNaN(quality) ? 0 : quality };
+  });
+  const quality =
+    ["text/html", "text/*", "*/*"]
+      .map((covering) => types.find(({ type }) => type === covering))
+      .find((entry) => entry !== undefined)?.quality ?? 0;
+  return {
+    quality,
+    preferred: quality > 0 && types.every((entry) => entry.quality <= quality),
+  };
+};
+const htmlRequest = (request: Request) => htmlPreference(request).quality > 0;
+
+/**
+ * Whether a request for an address no route matches is after a page, which the root layout's loads
+ * run for. A missing script or file, or a stray write, gets the bare error page and runs nothing.
+ */
+const pageRequest = (request: Request, url: URL, base: string) => {
+  if (request.method === "OPTIONS" || !isRead(request)) return false;
+  if (dataRequest(request)) return true;
+  if (url.pathname.startsWith(`${base}/_assets/`) || !htmlRequest(request))
+    return false;
+  const destination = request.headers.get("sec-fetch-dest");
+  return (
+    (destination === null && htmlPreference(request).preferred) ||
+    ["document", "iframe", "frame"].includes(destination ?? "") ||
+    !!request.headers.get("accept")?.includes("text/html")
+  );
+};
+
+/** A root layout's `cache-control` is meant for pages, and must not make a 404 cacheable. */
+const uncached = (event: RequestEvent): RequestEvent => ({
+  ...event,
+  setHeaders: (headers) =>
+    event.setHeaders(
+      Object.fromEntries(
+        Object.entries(headers).filter(
+          ([name]) => name.toLowerCase() !== "cache-control",
+        ),
+      ),
+    ),
+});
 
 /** The host owns its listener and injected ModuleGraph; the application owns requests until their bodies finish. */
 export async function createApplication(options: ApplicationOptions) {
@@ -144,7 +215,8 @@ async function createGeneration(
   options: ApplicationOptions,
   inherited?: Awaited<ReturnType<typeof startMounts>>,
 ): Promise<Application> {
-  const { generation, hooks } = options;
+  const { generation, hooks, publicOrigin } = options;
+  assertPublicOrigin(publicOrigin);
   const origin =
     options.origin === undefined ? undefined : metadataOrigin(options.origin);
   const suppliedRegistry = options.registry;
@@ -186,39 +258,51 @@ async function createGeneration(
   const dispatch = async (
     input: RequestInfo | URL,
     init?: RequestInit,
+    // Set only by `event.fetch`: the application's own request, which the write rule exempts.
     parent?: AbortController,
+    background?: BackgroundContext,
   ): Promise<Response> => {
-    const request =
+    const received =
       input instanceof Request && !init ? input : new Request(input, init);
     if (disposed) return new Response("Application disposed", { status: 503 });
-    const contentType = request.headers
-      .get("content-type")
-      ?.split(";")[0]
-      ?.trim()
-      .toLowerCase();
-    const machineForm =
-      request.method === "POST" &&
-      contentType === "application/x-www-form-urlencoded" &&
-      !request.headers.has("origin") &&
-      !request.headers.has("cookie") &&
-      owner.mounts.some((mount) =>
-        mount.machineFormPaths.includes(new URL(request.url).pathname),
+    const base = generation.manifest.basePath;
+    const misdirected = () =>
+      new Response(
+        `Misdirected Request: this application answers only at ${publicOrigin}`,
+        { status: 421 },
       );
-    if (
-      ["POST", "PUT", "PATCH", "DELETE"].includes(request.method) &&
-      [
-        "application/x-www-form-urlencoded",
-        "multipart/form-data",
-        "text/plain",
-      ].includes(contentType ?? "") &&
-      !machineForm &&
-      request.headers.get("origin") !== new URL(request.url).origin
-    ) {
-      return new Response("Cross-origin form requests are forbidden", {
-        status: 403,
-      });
+    const addressed = addressRequest(received, publicOrigin);
+    if (!addressed) return misdirected();
+    const requestUrl = addressed.url;
+    if (addressed.foreign) {
+      // A page a person is looking for, decided without running any application code.
+      const { pathname, search } = requestUrl;
+      const page =
+        received.method === "GET" &&
+        isRead(received) &&
+        received.headers.get("accept")?.includes("text/html") &&
+        !assetUrls.has(pathname) &&
+        !pathname.startsWith(`${base}/_remote/`) &&
+        !pathname.startsWith(`${base}/_assets/`) &&
+        !findMount(owner.mounts, base, pathname);
+      return page
+        ? new Response(null, {
+            status: 307,
+            headers: {
+              // Joined as text, so a path such as `//other.test` stays a path.
+              location: `${publicOrigin}${pathname}${search}`,
+              "cache-control": "no-store",
+            },
+          })
+        : misdirected();
     }
-    const requestUrl = new URL(request.url);
+    const request = addressed.request;
+    if (!parent && !allowsWrite(request, publicOrigin)) {
+      const refusal = writeRefusal(publicOrigin);
+      return requestUrl.pathname.startsWith(`${base}/_remote/`)
+        ? remoteFailure(403, refusal)
+        : new Response(refusal, { status: 403 });
+    }
     if (assetUrls.has(requestUrl.pathname)) {
       const asset = await assets.get(requestUrl, request);
       if (asset) return asset;
@@ -230,21 +314,62 @@ async function createGeneration(
     const abort = () => controller.abort(request.signal.reason);
     if (request.signal.aborted) abort();
     else request.signal.addEventListener("abort", abort, { once: true });
-    const release = () => {
+    // The request stays active until it is answered and its background work has settled, so
+    // `retire` waits for both.
+    let answered = false;
+    let pending = 0;
+    const settle = () => {
+      if (!answered || pending > 0) return;
       active.delete(controller);
       owner.active.delete(controller);
       if (active.size === 0) retirement?.resolve();
-      request.signal.removeEventListener("abort", abort);
     };
-    const url = requestUrl,
-      base = generation.manifest.basePath;
+    const release = () => {
+      answered = true;
+      request.signal.removeEventListener("abort", abort);
+      settle();
+    };
+    const reportBackground = async (cause: unknown) => {
+      try {
+        if (!hooks?.handleError)
+          console.error("Unhandled background error", cause);
+        await hooks?.handleError?.({
+          event: context.event,
+          error: cause,
+          status: 500,
+          message: "Internal Error",
+        });
+      } catch (hookFailure) {
+        console.error(
+          "handleError failed",
+          hookFailure,
+          "while handling",
+          cause,
+        );
+      }
+    };
+    const waitUntil = (work: Promise<unknown>) => {
+      pending++;
+      active.add(controller);
+      const kept = Promise.resolve(work)
+        .then(() => undefined, reportBackground)
+        .finally(() => {
+          pending--;
+          settle();
+        });
+      // A host may pass something else second, as `Bun.serve` passes itself.
+      if (typeof background?.waitUntil === "function")
+        background.waitUntil(kept);
+    };
+    const url = requestUrl;
     const context = createEvent(
       request,
       url,
       controller.signal,
       (internalInput, internalOptions) =>
-        dispatch(internalInput, internalOptions, controller),
+        dispatch(internalInput, internalOptions, controller, background),
       options,
+      { original: received, waitUntil },
     );
     exposeSite(context.event, { registry, basePath: base, origin });
     const trace = createRequestTrace(options.onTrace, context.event);
@@ -437,21 +562,61 @@ async function createGeneration(
         throw cause;
       }
     };
+    /** The root error page inside the root layout, loaded and styled as a route's page is. */
+    const unmatched = async (event: RequestEvent) => {
+      const route = {
+        id: "/",
+        pattern: "",
+        params: [],
+        node: 0,
+        ...unmatchedRoute(registry.manifest),
+      };
+      const prepared = await preparePage(registry, route, event, base, {
+        stylesheets: payload.stylesheets,
+      });
+      payload = {
+        ...prepared.payload,
+        routeId: null,
+        status: 404,
+        error: { message: "Not Found" },
+        branch: [...prepared.payload.branch, ...payload.branch],
+      };
+      if (origin !== undefined) payload.origin = origin;
+      if (isData || payload.options.ssr)
+        await runServerLoads(
+          payload,
+          prepared.modules,
+          event,
+          undefined,
+          trace?.loads("server.load", event),
+        );
+      return respond(event);
+    };
     let preparedMatch: Awaited<ReturnType<typeof findRoute>>;
+    // Why the request's own address could not be routed. `handle` still runs, and `resolve`
+    // throws it for that address. `answered` says whether it ever did.
+    let unroutable:
+      { cause: unknown; href: string; answered: boolean } | undefined;
     const resolve = async (
       event: RequestEvent = context.event,
     ): Promise<Response> => {
       try {
-        if (machineForm && event.request !== request)
-          return new Response("Cross-origin form requests are forbidden", {
-            status: 403,
-          });
+        // Ahead of the mounts, which an address that cannot be routed never reaches.
+        // A copy of the event is the same address; one given another URL is routed afresh.
+        if (
+          unroutable &&
+          (event === context.event || event.url.href === unroutable.href)
+        ) {
+          unroutable.answered = true;
+          throw unroutable.cause;
+        }
         const mounted = dispatchMount(
           owner.mounts,
           base,
           event.request,
           controller.signal,
           owner.closed,
+          event.waitUntil,
         );
         if (mounted !== undefined) {
           owner.active.add(controller);
@@ -460,12 +625,22 @@ async function createGeneration(
         if (event.url.pathname.startsWith(`${base}/_remote/`)) {
           return dispatchRemote(options.remotes ?? {}, request, event, {
             publicError,
+            admitted: true,
           });
         }
         const matched =
           event === context.event ? preparedMatch : await findRoute(event);
         if (matched === null) return new Response("Not Found", { status: 404 });
-        if (!matched) return respond(event);
+        if (!matched) {
+          if (!pageRequest(event.request, event.url, base))
+            return respond(event);
+          const restricted = uncached(event);
+          // Also what `getRequestEvent` answers in those loads.
+          event = restricted;
+          return await requestContext.run(restricted, () =>
+            unmatched(restricted),
+          );
+        }
         event.params = matched.params;
         event.route = { id: matched.route.id };
         const route = matched.route;
@@ -594,20 +769,39 @@ async function createGeneration(
       const response = await abortable(
         requestContext.run(context.event, async () => {
           try {
-            preparedMatch = context.event.url.pathname.startsWith(
-              `${base}/_remote/`,
-            )
-              ? null
-              : await findRoute(context.event);
+            try {
+              preparedMatch = context.event.url.pathname.startsWith(
+                `${base}/_remote/`,
+              )
+                ? null
+                : await findRoute(context.event);
+            } catch (cause) {
+              const { href } = context.event.url;
+              unroutable = { cause, href, answered: false };
+              // Its error page stays `private, no-store`, whatever `handle` declares.
+              context.event.setHeaders = uncached({
+                ...context.event,
+              }).setHeaders;
+            }
             if (preparedMatch) {
               context.event.params = preparedMatch.params;
               context.event.route = { id: preparedMatch.route.id };
             }
-            return await (hooks?.handle?.({
-              event: context.event,
-              resolve: (event = context.event) =>
-                requestContext.run(event, () => resolve(event)),
-            }) ?? resolve());
+            try {
+              return await (hooks?.handle?.({
+                event: context.event,
+                resolve: (event = context.event) =>
+                  requestContext.run(event, () => resolve(event)),
+              }) ?? resolve());
+            } finally {
+              // A hook that answered by itself would otherwise leave the failure unreported.
+              if (
+                unroutable &&
+                !unroutable.answered &&
+                !getControl(unroutable.cause)
+              )
+                await publicError(unroutable.cause, context.event);
+            }
           } catch (error) {
             return failed(error, context.event);
           }
@@ -639,7 +833,8 @@ async function createGeneration(
     }
   };
   return {
-    fetch: (request: Request) => dispatch(request),
+    fetch: (request: Request, context?: BackgroundContext) =>
+      dispatch(request, undefined, undefined, context),
     routes: filesystemAssets ?? {},
     async replaceGeneration(
       nextGeneration: ApplicationOptions["generation"],

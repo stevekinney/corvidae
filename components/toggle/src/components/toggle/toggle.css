@@ -106,6 +106,14 @@
     .cinder-toggle-field[data-cinder-description='below'] {
       column-gap: 0;
     }
+
+    /* The other fields keep their gap between a state word, a label and a description, so only the
+     * words straight after the switch (past the hidden input of a locked one) take it back. */
+    .cinder-toggle-field:not([data-cinder-description='below'])
+      > :is(.cinder-toggle, .cinder-toggle + input[type='hidden'])
+      + :is(.cinder-toggle-field__state, .cinder-toggle-field__label:not([data-hidden])) {
+      margin-inline-start: calc(-1 * var(--cinder-space-2));
+    }
   }
 
   .cinder-toggle-field__text {

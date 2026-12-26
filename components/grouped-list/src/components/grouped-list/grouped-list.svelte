@@ -3,11 +3,13 @@
 </script>
 
 <script lang="ts">
+  import { setContext } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import type { GroupedListProps } from './grouped-list.types.ts';
+  import { GROUPED_LIST_CONTEXT, type GroupedListContext } from './grouped-list-context.ts';
   import './grouped-list.css';
 
   let {
@@ -17,6 +19,7 @@
     children,
     divided = true,
     edged = true,
+    timeColumn = 'fixed',
     onItemAdd,
     action,
     method = 'post',
@@ -28,6 +31,13 @@
     class: className,
     ...rest
   }: GroupedListProps = $props();
+
+  // Set by every list, so a list inside a row never takes the outer list's layout.
+  setContext<GroupedListContext>(GROUPED_LIST_CONTEXT, {
+    get widestTimeColumn() {
+      return timeColumn === 'widest';
+    },
+  });
 
   const generatedId = $props.id();
   const headerId = $derived(`${generatedId}-header`);
@@ -53,6 +63,7 @@
     class="cinder-grouped-list__group"
     data-cinder-divided={divided ? undefined : 'false'}
     data-cinder-edged={edged ? undefined : 'false'}
+    data-cinder-time-column={timeColumn === 'widest' ? 'widest' : undefined}
     aria-labelledby={header ? headerId : undefined}
   >
     {#if onItemAdd !== undefined || action !== undefined}

@@ -135,7 +135,23 @@ export async function waitForScene(frame: Frame): Promise<void> {
   await frame.waitForSelector('main.stage [data-example], main.stage .specimens');
 }
 
+/** A phone keeps the color mode and motion behind one button; a wider page shows them. */
+export async function openPreviewSettings(page: Page): Promise<void> {
+  const settings = page.getByTestId('preview-settings');
+  if (!(await settings.isVisible())) return;
+  await settings.click();
+  await expect(page.getByRole('dialog', { name: 'Preview settings' })).toBeVisible();
+}
+
+export async function closePreviewSettings(page: Page): Promise<void> {
+  const panel = page.getByRole('dialog', { name: 'Preview settings' });
+  if (!(await panel.isVisible())) return;
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+}
+
 export async function selectContext(page: Page, context: PreviewContext): Promise<void> {
+  await openPreviewSettings(page);
   await page
     .getByRole('radiogroup', { name: 'Color mode', exact: true })
     .getByRole('radio', { name: context.colorMode === 'light' ? 'Light' : 'Dark', exact: true })
@@ -143,7 +159,7 @@ export async function selectContext(page: Page, context: PreviewContext): Promis
   const motionLabels = {
     default: 'Default',
     reduced: 'Reduced',
-    'forced-reduced-motion': 'Forced reduced',
+    'forced-reduced-motion': 'Always reduced',
   };
   // Motion is segments where they fit and a select where they do not.
   const motionLabel = motionLabels[context.motion];
@@ -157,6 +173,7 @@ export async function selectContext(page: Page, context: PreviewContext): Promis
   } else {
     await motionSegment.click();
   }
+  await closePreviewSettings(page);
   // The runtime evaluates off the main thread, so the frame takes the new context a moment
   // after the selection. Wait for the frame itself, never assume the change is synchronous.
   const frame = await previewFrame(page);
@@ -245,4 +262,43 @@ export async function hasNoHorizontalOverflow(page: Page): Promise<boolean> {
       document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
       document.body.scrollWidth <= document.documentElement.clientWidth,
   );
+}
+
+/**
+ * Open the builder on a theme made with an older Cinder that this one cannot update by itself: one
+ * change is to a token that is gone, one has a value its token no longer takes, and one still fits.
+ */
+export async function openWithOlderTheme(
+  page: Page,
+  size: { width: number; height: number },
+): Promise<void> {
+  await openBuilder(page, size);
+  await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved');
+  await page.evaluate(async () => {
+    const answer = <Result>(request: IDBRequest<Result>) =>
+      new Promise<Result>((resolve, reject) => {
+        request.addEventListener('success', () => resolve(request.result));
+        request.addEventListener('error', () => reject(request.error));
+      });
+    const px = (value: number) => ({ $type: 'dimension', $value: { value, unit: 'px' } });
+    const database = await answer(indexedDB.open('cinder-playground-theme-builder'));
+    const transaction = database.transaction('themes', 'readwrite');
+    const store = transaction.objectStore('themes');
+    const [key] = await answer(store.getAllKeys());
+    const [record] = await answer(store.getAll());
+    const { base, overrides } = record.envelope;
+    const { radius } = base.documents['sets/foundation.tokens.json'];
+    radius.retired = structuredClone(radius.medium);
+    base.sourceDigest = `sha256:${'0'.repeat(64)}`;
+    base.packageVersion = '0.40.0';
+    overrides.shared = {
+      radius: { medium: px(2), retired: px(6) },
+      accent: { solid: { $root: px(3) } },
+    };
+    store.put(record, key);
+    await new Promise((resolve) => transaction.addEventListener('complete', resolve));
+    database.close();
+  });
+  await page.reload();
+  await expect(page.getByTestId('base-blocked-notice')).toBeVisible({ timeout: 30_000 });
 }

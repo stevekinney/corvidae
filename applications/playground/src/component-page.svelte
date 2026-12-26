@@ -182,12 +182,6 @@
 
   let bareComponentModule = $state(untrack(() => bareComponentModuleProp));
 
-  // Height of the sticky top bar, in pixels — used for scroll-spy activation
-  // and smooth-scroll offset so anchored sections clear the bar.
-  // The sticky top bar was removed; its height stays as a named zero so the
-  // scroll-spy and smooth-scroll offsets keep reading as deliberate.
-  const TOP_BAR_HEIGHT = 0;
-
   function readExamples(): CinderExampleDescriptor[] {
     if (typeof window === 'undefined') return [];
     const raw = (window as CinderWindow)['__CINDER_EXAMPLES__'];
@@ -608,6 +602,11 @@
    */
   const UNION_PREVIEW_COUNT = 8;
 
+  /** How many members show at once. One more than the cap shows too: a control that hides one value takes the line the value would. */
+  function unionPreviewCount(memberCount: number): number {
+    return memberCount === UNION_PREVIEW_COUNT + 1 ? memberCount : UNION_PREVIEW_COUNT;
+  }
+
   /**
    * Characters of a single (non-union) type rendered before it is truncated.
    *
@@ -847,6 +846,24 @@
   });
 
   let activeSection = $state('overview');
+  // The section a pressed tab names, until the reader scrolls. A short section near the end of the
+  // page cannot reach the top of the screen, so where the page stops does not say which was asked for.
+  let chosenSection: string | null = null;
+  // Whether the page is still on its way to that section.
+  let travelling = false;
+  let tabStrip: HTMLUListElement | undefined = $state();
+
+  // On a phone the strip is wider than the screen, and the current tab would sit under its fade.
+  $effect(() => {
+    const tab = tabStrip?.querySelector<HTMLElement>(`[href="#${activeSection}"]`);
+    if (tabStrip === undefined || tab == null) return;
+    const strip = tabStrip.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    tabStrip.scrollBy({
+      left: box.left + box.width / 2 - (strip.left + strip.width / 2),
+      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    });
+  });
 
   function prefersReducedMotion(): boolean {
     return (
@@ -854,18 +871,24 @@
     );
   }
 
+  // The section's `scroll-margin-block-start` keeps it clear of the sticky index.
+  // `behavior: 'smooth'` is JS-driven, so the CSS reduced-motion rule does
+  // not gate it—honor the preference explicitly with an instant jump.
+  function scrollToSection(id: string): void {
+    document.getElementById(id)?.scrollIntoView({
+      block: 'start',
+      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    });
+  }
+
   function goToSection(id: string): (event: MouseEvent) => void {
     return (event: MouseEvent) => {
       event.preventDefault();
-      const element = document.getElementById(id);
-      if (element === null) return;
-      // The section's `scroll-margin-block-start` keeps it clear of the sticky index.
-      // `behavior: 'smooth'` is JS-driven, so the CSS reduced-motion rule does
-      // not gate it — honor the preference explicitly with an instant jump.
-      element.scrollIntoView({
-        block: 'start',
-        behavior: prefersReducedMotion() ? 'instant' : 'smooth',
-      });
+      if (document.getElementById(id) === null) return;
+      chosenSection = id;
+      activeSection = id;
+      travelling = true;
+      scrollToSection(id);
     };
   }
 
@@ -880,6 +903,10 @@
     const compute = (): void => {
       ticking = false;
       rafHandle = undefined;
+      if (chosenSection !== null && ids.includes(chosenSection)) {
+        activeSection = chosenSection;
+        return;
+      }
       const offsets: SectionOffset[] = [];
       for (const id of ids) {
         const element = document.getElementById(id);
@@ -891,7 +918,6 @@
         window.scrollY,
         window.innerHeight,
         document.body.scrollHeight,
-        TOP_BAR_HEIGHT + 96,
       );
       if (next !== null) activeSection = next;
     };
@@ -902,10 +928,37 @@
       rafHandle = requestAnimationFrame(compute);
     };
 
+    // The reader takes over from the tab they pressed by any of the ways a page is scrolled.
+    const release = (): void => {
+      chosenSection = null;
+      travelling = false;
+    };
+    const releases = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+    // Examples mount as the page scrolls past them, and each one pushes the chosen section further
+    // down than the scroll set out for. The scroll sets out again each time, until it arrives or the
+    // reader takes over; after that a page that grows leaves them where they are.
+    const growth = new ResizeObserver(() => {
+      if (travelling && chosenSection !== null) scrollToSection(chosenSection);
+    });
+    growth.observe(document.body);
+    const arrive = (): void => {
+      const section = chosenSection === null ? null : document.getElementById(chosenSection);
+      if (section === null) return;
+      const margin = Number.parseFloat(getComputedStyle(section).scrollMarginBlockStart);
+      const atEnd =
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      if (atEnd || Math.abs(section.getBoundingClientRect().top - margin) <= 1) travelling = false;
+    };
+    window.addEventListener('scrollend', arrive);
+
     compute();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    for (const type of releases) window.addEventListener(type, release, { passive: true });
     return () => {
+      growth.disconnect();
+      window.removeEventListener('scrollend', arrive);
+      for (const type of releases) window.removeEventListener(type, release);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       // Cancel any frame still queued so a stale `compute` from this (now
@@ -1041,7 +1094,11 @@
         <div class="dx-hero">
           <div class="dx__inner">
             <p class="dx-category">{component.categoryLabel}</p>
-            <h1 id="component-name">{component.name}</h1>
+            <!-- A long name breaks between its words on a phone, never inside one. -->
+            <h1 id="component-name">
+              {#each component.name.split(/(?<=[a-z\d])(?=[A-Z])/) as word, index (index)}{#if index > 0}<wbr
+                  />{/if}{word}{/each}
+            </h1>
             <p class="dx-hero__lede">{component.purpose}</p>
             <div class="dx-import">
               <span class="dx-import__code">
@@ -1057,7 +1114,7 @@
         </div>
 
         <nav class="dx-toc" aria-label="On this page">
-          <ul class="dx-toc__list dx__inner">
+          <ul class="dx-toc__list dx__inner" bind:this={tabStrip}>
             {#each sections as section (section.id)}
               <li>
                 <a
@@ -1653,8 +1710,8 @@
                             </Table.Cell>
                             <Table.Cell data-label="Type">
                               {@const typeMembers = splitUnionType(prop.type)}
-                              {#if typeMembers.length === 1 || isShortUnion(typeMembers)}
-                                {@const full = typeMembers.join(' | ')}
+                              {#if typeMembers.length === 1}
+                                {@const full = typeMembers[0] ?? prop.type}
                                 {#if full.length > SINGLE_TYPE_PREVIEW_CHARS}
                                   <code class="props-type"
                                     >{full.slice(0, SINGLE_TYPE_PREVIEW_CHARS)}…</code
@@ -1667,7 +1724,10 @@
                                   <code class="props-type">{full}</code>
                                 {/if}
                               {:else}
-                                {@const compact = typeMembers.every((m) => m.length <= 12)}
+                                {@const previewCount = unionPreviewCount(typeMembers.length)}
+                                {@const compact =
+                                  isShortUnion(typeMembers) ||
+                                  typeMembers.every((m) => m.length <= 12)}
                                 <code
                                   class={[
                                     'props-type',
@@ -1675,7 +1735,7 @@
                                     compact && 'props-type--union-compact',
                                   ]}
                                 >
-                                  {#each typeMembers.slice(0, UNION_PREVIEW_COUNT) as member, index (index)}
+                                  {#each typeMembers.slice(0, previewCount) as member, index (index)}
                                     <span class="props-type__member"
                                       >{#if index > 0}<span
                                           class="props-type__sep"
@@ -1684,17 +1744,15 @@
                                     >
                                   {/each}
                                 </code>
-                                {#if typeMembers.length > UNION_PREVIEW_COUNT}
+                                {#if typeMembers.length > previewCount}
                                   <!-- A `<details>` SIBLING, never a child of
                                          `<code>`: `code` is phrasing content and
                                          `details` is flow content, so nesting it
                                          makes the parser reflow the tree. -->
                                   <details class="props-type__more">
-                                    <summary
-                                      >{typeMembers.length - UNION_PREVIEW_COUNT} more members</summary
-                                    >
+                                    <summary>Show {typeMembers.length - previewCount} more</summary>
                                     <code class="props-type props-type--union">
-                                      {#each typeMembers.slice(UNION_PREVIEW_COUNT) as member, index (index)}
+                                      {#each typeMembers.slice(previewCount) as member, index (index)}
                                         <span class="props-type__member"
                                           ><span class="props-type__sep" aria-hidden="true">|</span
                                           ><span class="props-type__value">{member}</span></span
@@ -2289,10 +2347,25 @@
   }
 
   @media (forced-colors: active) {
+    /* Forced colors drop the tint and the dot, so the page you are on takes the system's
+       selection colors. */
+    .dx-nav__link[aria-current='page'],
+    .dx-nav__action[aria-current='page'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .dx-nav__link[aria-current='page']::after {
+      background: HighlightText;
+    }
     .dx-nav__link:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
       box-shadow: none;
+    }
+    .dx-nav__link[aria-current='page']:focus-visible,
+    .dx-nav__action[aria-current='page']:focus-visible {
+      outline-color: HighlightText;
     }
   }
 
@@ -2594,6 +2667,13 @@
   .dx-viewport__readout:empty {
     position: absolute;
   }
+  /* The widths and Expand share one line on the narrowest phone, where Expand wrapped alone. */
+  @media (max-width: 359.98px) {
+    .dx-viewport {
+      column-gap: var(--cinder-space-1);
+      padding-inline: var(--cinder-space-1-5);
+    }
+  }
   /* A phone has room for the widths and one icon, so the words and the readout stay for a screen
      reader only and the controls keep to one row. */
   @media (max-width: 30rem) {
@@ -2841,6 +2921,13 @@
     box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
   @media (forced-colors: active) {
+    /* Forced colors paint a transparent border, which underlined every tab. */
+    .dx-toc__link {
+      border-block-end-color: Canvas;
+    }
+    .dx-toc__link[data-active] {
+      border-block-end-color: Highlight;
+    }
     .dx-toc__link:focus-visible {
       outline: var(--cinder-ring-width) solid LinkText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
@@ -3073,6 +3160,8 @@
 
   /* ===== Preview stage ===== */
   .dx-stage {
+    /* What stands on the stage, and "Show code" under it, share this inset. */
+    --dx-stage-inset: clamp(1rem, 2.5vw, 1.75rem);
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface);
@@ -3107,12 +3196,14 @@
     font-weight: var(--cinder-font-semibold);
   }
   .dx-stage__canvas {
-    padding: clamp(1rem, 2.5vw, 1.75rem);
+    padding: var(--dx-stage-inset);
   }
   /* "Show code" is the stage card's footer, not a second card inside it: the
      stage already draws the border, radius and shadow, so the Accordion keeps
      only a divider above it. */
   .dx-stage :global(.cinder-accordion.dx-stage__source) {
+    --cinder-accordion-item-trigger-padding-inline: var(--dx-stage-inset);
+    --cinder-accordion-item-panel-inner-padding-inline: var(--dx-stage-inset);
     border: 0;
     border-block-start: 1px solid var(--cinder-border-muted);
     border-radius: 0;
@@ -3120,7 +3211,7 @@
   .dx-stage__note {
     margin: 0;
     /* The canvas's own inset, so the caption starts where the component above it does. */
-    padding: var(--cinder-space-2) clamp(1rem, 2.5vw, 1.75rem);
+    padding: var(--cinder-space-2) var(--dx-stage-inset);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
   }
@@ -3165,7 +3256,7 @@
   }
   .example-preview:global([data-example-preview-inline]) {
     /* Centered in what is on screen, so a stage wider than the card doesn't cut it off. */
-    max-inline-size: calc(var(--dx-stage-room, 100%) - 2 * clamp(1rem, 2.5vw, 1.75rem));
+    max-inline-size: calc(var(--dx-stage-room, 100%) - 2 * var(--dx-stage-inset));
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -3463,10 +3554,7 @@
     cursor: pointer;
     list-style: none;
     color: var(--cinder-accent-text);
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: var(--cinder-text-xs);
   }
   .props-type__more > summary::-webkit-details-marker {
     display: none;
@@ -3493,6 +3581,21 @@
   .props-description {
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+  }
+  /* A table asks for the width of its longest unwrapped cell, and a description is a whole sentence
+     or more: Callout's table came out 5,196px wide in a 938px column. In columns, the table takes the
+     page's width and its cells wrap. A description keeps a readable width at both ends, and a table
+     that still cannot fit scrolls as before. */
+  @container props-section (min-width: 34.01rem) {
+    .props-section :global(.cinder-table-scroll > .cinder-table) {
+      min-inline-size: 100%;
+      inline-size: 100%;
+    }
+    .props-description {
+      display: block;
+      min-inline-size: 14rem;
+      max-inline-size: 40rem;
+    }
   }
   .props-dash {
     color: var(--cinder-text-subtle);
@@ -3553,26 +3656,38 @@
       padding-block: var(--cinder-space-3);
       border-block-end: 1px solid var(--cinder-border-muted);
     }
+    /* A card reads like an entry: the name, then its type and default in code, then a description as
+       wide as the card. Their faces tell them apart, so only the default is named: alone, a value
+       such as `false` says nothing. */
     .props-section :global(.cinder-table td) {
-      display: grid;
-      grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
-      gap: var(--cinder-space-3);
-      padding-block: var(--cinder-space-1);
+      display: block;
+      padding: var(--cinder-space-0-5) var(--cinder-space-3);
       border: none;
       text-align: start;
-    }
-    .props-section :global(.cinder-table td > *) {
-      min-inline-size: 0;
       overflow-wrap: anywhere;
     }
-    /* Labels come from each cell's own `data-label`, which the template emits
-       from `PROP_COLUMNS`. The previous `nth-child` rules encoded column
-       POSITION, so removing a column silently shifted every label after it by
-       one — and only below a 34rem container width, where nothing would notice. */
-    .props-section :global(.cinder-table td[data-label])::before {
-      content: attr(data-label);
-      font-weight: var(--cinder-font-medium);
+    .props-section :global(.cinder-table td:has(> .props-dash)) {
+      display: none;
+    }
+    .props-section :global(.cinder-table td[data-label='Default'])::before {
+      content: attr(data-label) ' ';
       color: var(--cinder-text-subtle);
+      font-size: var(--cinder-text-sm);
+    }
+    .props-section :global(.cinder-table td[data-label='Description']) {
+      padding-block-start: var(--cinder-space-1-5);
+    }
+    .props-name {
+      font-size: var(--cinder-text-base);
+      font-weight: var(--cinder-font-semibold);
+    }
+    .props-default {
+      white-space: normal;
+    }
+    /* The values run on across the card. One to a line, they pushed the description down the page. */
+    .props-type--union {
+      flex-flow: row wrap;
+      column-gap: 0.35ch;
     }
   }
 

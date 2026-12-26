@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, rename, rm, realpath, readdir, lstat } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { createApplication } from "../server/index.ts";
+import { assertPublicOrigin } from "../server/public-origin.ts";
 import {
   assertPrerenderable,
   resolvePageOptions,
@@ -33,6 +34,10 @@ export type PrerenderOptions = {
   generation: ProductionGeneration;
   outputDirectory: string;
   entries?: Array<string | { route: string; params?: Record<string, string> }>;
+  /**
+   * The address the pages are rendered for and their records name: an HTTPS or HTTP loopback
+   * origin. Defaults to `https://velveteen.invalid`.
+   */
   origin?: string;
   hooks?: Parameters<typeof createApplication>[0]["hooks"];
   template?: string;
@@ -76,9 +81,8 @@ export async function prerender(
   const { generation } = options;
   const base = generation.manifest.basePath,
     routing = generation.manifest.routing;
-  const origin = new URL(options.origin ?? "http://velveteen.invalid").origin;
-  if (!/^https?:/.test(origin))
-    throw new TypeError("Prerender origin must use HTTP(S)");
+  const origin = new URL(options.origin ?? "https://velveteen.invalid").origin;
+  assertPublicOrigin(origin);
   const output = await destination(resolve(options.outputDirectory));
   const generationDirectory = await realpath(generation.directory);
   if (
@@ -116,6 +120,7 @@ export async function prerender(
     hooks: options.hooks,
     template: options.template,
     prerendering: true,
+    publicOrigin: origin,
   });
   const records = new Map<string, StaticResponse>(),
     files = new Set<string>();

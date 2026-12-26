@@ -9,12 +9,16 @@
 </script>
 
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { getContext, tick } from 'svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Clock from '@lucide/svelte/icons/clock';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import type { GroupedListItemAction, GroupedListItemProps } from './grouped-list-item.types.ts';
+  import {
+    GROUPED_LIST_CONTEXT,
+    type GroupedListContext,
+  } from '../grouped-list/grouped-list-context.ts';
   import './grouped-list-item.css';
 
   let {
@@ -62,6 +66,12 @@
 
   // A `lead` snippet wins; otherwise a time window makes the row time-led.
   const timed = $derived(!lead && timeWindow !== undefined);
+  const list = getContext<GroupedListContext | undefined>(GROUPED_LIST_CONTEXT);
+  const leadBesideContent = $derived(timed && list?.widestTimeColumn === true);
+  // The window up to and with its first dash, then the rest.
+  const windowParts = $derived(
+    /^(.*?[-–—])(.+)$/su.exec(timeWindow ?? '')?.slice(1) ?? [timeWindow],
+  );
 
   const generatedId = $props.id();
   const hasActions = $derived(actions !== undefined && actions.length > 0);
@@ -145,6 +155,28 @@
   </div>
 {/snippet}
 
+<!-- In a `widest` column a window may wrap after its dash and nowhere else. The two halves touch in
+     the markup, so copied and spoken text are the window as it was given. -->
+{#snippet timedLead()}
+  <div
+    class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed"
+    data-cinder-urgency={urgency}
+  >
+    <span class="cinder-grouped-list-item__lead-window">
+      {#if leadBesideContent}
+        {#each windowParts as part, index (index)}{#if index > 0}<wbr />{/if}<span
+            class="cinder-grouped-list-item__lead-window-part">{part}</span
+          >{/each}
+      {:else}
+        {timeWindow}
+      {/if}
+    </span>
+    {#if timeCaption}
+      <span class="cinder-grouped-list-item__lead-caption">{timeCaption}</span>
+    {/if}
+  </div>
+{/snippet}
+
 <!-- The stale marker and the trailing value. -->
 {#snippet meta()}
   {#if staleAge}
@@ -186,19 +218,12 @@
       {@render leading()}
     </div>
   {/if}
+  {#if leadBesideContent}{@render timedLead()}{/if}
   <div class="cinder-grouped-list-item__content">
     {#if lead}
       <div class="cinder-grouped-list-item__lead">{@render lead()}</div>
     {:else if timed}
-      <div
-        class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed"
-        data-cinder-urgency={urgency}
-      >
-        <span class="cinder-grouped-list-item__lead-window">{timeWindow}</span>
-        {#if timeCaption}
-          <span class="cinder-grouped-list-item__lead-caption">{timeCaption}</span>
-        {/if}
-      </div>
+      {#if !leadBesideContent}{@render timedLead()}{/if}
     {/if}
     <!-- A time-led row groups its name with what shares the name's line, so a phone can move the
          stale age and the trailing value under a name they would squeeze. Both wrappers are

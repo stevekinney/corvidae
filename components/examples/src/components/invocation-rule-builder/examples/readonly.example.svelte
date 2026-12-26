@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  export const title = 'Readonly rule summary';
+  export const title = 'Read only';
   export const description =
-    'Display configured automation rules in a non-editable summary view, suitable for review or confirmation screens.';
+    'Display configured automation rules as sentences with nothing to press, for a review or confirmation screen.';
 </script>
 
 <script lang="ts">
@@ -63,5 +63,5 @@
   {operatorOptions}
   {actionOptions}
   readonly
-  label="Configured PR routing rules (readonly)"
+  label="Pull request rules"
 />

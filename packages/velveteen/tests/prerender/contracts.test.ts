@@ -281,3 +281,43 @@ test("H01: explicit string and parameter entries use the canonical route grammar
     await fixture.dispose();
   }
 });
+
+test("renders at the configured origin, which must be one an application can answer at", async () => {
+  const fixture = await staticFixture(
+    {
+      "routes/where/+page.server.ts":
+        "export const load=({url})=>({at:url.origin});",
+      "routes/where/+page.svelte":
+        "<script>let {data}=$props();</script><p>rendered at {data.at}</p>",
+    },
+    "",
+  );
+  try {
+    const generation = await fixture.build();
+    for (const [origin, rendered] of [
+      ["https://site.example", "https://site.example"],
+      ["http://localhost:4173", "http://localhost:4173"],
+      [undefined, "https://velveteen.invalid"],
+    ] as const) {
+      const output = await prerender({
+        generation,
+        outputDirectory: fixture.outputDirectory,
+        origin,
+      });
+      expect(
+        await Bun.file(join(output.directory, "where.html")).text(),
+      ).toContain(`rendered at ${rendered}`);
+    }
+    expect(
+      await throwingRejectionOf(
+        prerender({
+          generation,
+          outputDirectory: fixture.outputDirectory,
+          origin: "http://site.example",
+        }),
+      ),
+    ).toThrow("publicOrigin must be exactly an HTTPS origin");
+  } finally {
+    await fixture.dispose();
+  }
+});
