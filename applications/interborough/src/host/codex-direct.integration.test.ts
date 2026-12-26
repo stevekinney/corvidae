@@ -74,7 +74,7 @@ describe('a connection the host replaces or revokes (AC2, AC3, AC9)', () => {
           await followUp.promise;
           if (claimed) return [];
           claimed = true;
-          await deliver('and this');
+          await deliver?.('and this');
           return [];
         },
       });
@@ -447,7 +447,7 @@ describe('an upgraded home (AC4)', () => {
 
 describe('nothing a run saves or says holds a credential (AC19)', () => {
   for (const home of [{ key: true }, keyHome]) {
-    test(`${home.plan === false ? 'key' : 'plan'} billing`, () =>
+    test(`${'plan' in home ? 'key' : 'plan'} billing`, () =>
       withHarness(home, async (harness) => {
         const outcomes = [
           await harness.send('approve-command'),

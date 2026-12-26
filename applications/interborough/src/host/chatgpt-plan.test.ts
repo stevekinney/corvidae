@@ -32,6 +32,9 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   createSealedCredentialStore,
@@ -51,6 +54,7 @@ import {
   type ChatgptPlanOptions,
 } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import { installedConnections } from './codex-connections.test-support.ts';
 import { createCodexHost } from './codex-host.ts';
 import * as codexProcess from './codex-process.ts';
 import { createHostConnections } from './connection-host.ts';
@@ -254,19 +258,27 @@ function codexOver(plan: Parameters<typeof createCodexHost>[0]['plan']) {
     }),
   ];
   codexSpies.push(...spies);
+  const home = mkdtempSync(join(tmpdir(), 'interborough-codex-plan-'));
+  codexHomes.push(home);
+  const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+  mkdirSync(installed, { recursive: true });
+  writeFileSync(join(installed, 'codex'), '', { mode: 0o755 });
   const codex = createCodexHost({
-    home: '/codex-test',
+    home,
     enabled: () => true,
     plan,
     readOpenAIKey: async () => 'sk-fixture-api-key',
+    connections: installedConnections(),
     bureau: () => undefined,
   });
   return { codex, started };
 }
 
 const codexSpies: Array<{ mockRestore(): void }> = [];
+const codexHomes: string[] = [];
 afterEach(() => {
   for (const spy of codexSpies.splice(0)) spy.mockRestore();
+  for (const home of codexHomes.splice(0)) rmSync(home, { recursive: true, force: true });
 });
 
 /** A status read that two credential changes overtake, the second still being reported. */

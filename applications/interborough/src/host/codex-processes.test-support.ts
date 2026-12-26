@@ -19,7 +19,7 @@ import {
 } from '@lostgradient/operative';
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { Conversation } from 'conversationalist';
-import { appendFileSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -57,7 +57,8 @@ function memoryStore() {
       return records.get(key);
     },
     async write(key: string, value: unknown, revision: string | undefined) {
-      if (records.get(key)?.revision !== revision) return { ok: false as const };
+      if (records.get(key)?.revision !== revision)
+        return { ok: false as const, reason: 'conflict' as const };
       writes += 1;
       records.set(key, { value: structuredClone(value), revision: String(writes) });
       return { ok: true as const, revision: String(writes) };
@@ -385,7 +386,7 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       childEvents.push(event);
       return dispatch(event);
     };
-    const setup = from.plugin.descriptor.setup?.({} as never) as {
+    const setup = from.plugin.descriptor.setup?.({} as never) as unknown as {
       tools: { rawExecute(params: unknown, execution: unknown): Promise<unknown> }[];
     };
     const result = setup.tools[0]!.rawExecute(
@@ -508,10 +509,6 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       if (version === undefined) return rm(executable, { force: true });
       await writeFile(executable, `#!/bin/sh\necho codex-cli ${version}\n`, { mode: 0o700 });
     },
-    /** Ends the daemon's side of every connection, as a daemon that exits does. */
-    dropDaemon() {
-      for (const connection of sockets) connection.close();
-    },
     /** A plan sign-in: a new revision and a new explicit selection, as the plan records them. */
     async signIn(accountId = plan.accountId) {
       plan.signedIn = true;
@@ -532,9 +529,6 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
     async saveKey(value: string | undefined) {
       key.value = value;
       await (host as { keyChanged?: () => Promise<void> }).keyChanged?.();
-    },
-    record(line: string) {
-      appendFileSync(logs.daemon, `${line}\n`);
     },
     async restart() {
       await (host as { close?: () => Promise<void> }).close?.();

@@ -114,6 +114,8 @@ export const CHATGPT_CONNECTION_ID = 'chatgpt-plan';
 
 /** The store key of the list of models: the host's own record, beside the account's. */
 const CATALOG_KEY = 'chatgpt-plan-catalog';
+/** The store key of the label a runtime the account is lent to keys its own records by. */
+const REVISION_LABEL_KEY = 'chatgpt-plan-revision';
 /** The account workflow's pointer record, where an older host also kept the list. */
 const ACCOUNT_POINTER_KEY = 'chatgpt-account';
 
@@ -315,6 +317,19 @@ export type ChatgptPlan = {
   attemptStatus(): Promise<ChatgptStatus>;
   /** Supplies a renewed bearer credential to another local host-owned runtime. */
   accessToken(): Promise<string>;
+  /**
+   * A counter of this process that advances on every sign-in, sign-out and reauthorization, and
+   * not on a token renewal.
+   */
+  revision(): number;
+  /**
+   * The signed-in account another local host-owned runtime runs as, or `undefined` when there is
+   * none or it cannot be read. `label` is a saved, non-secret value that changes on every sign-in,
+   * sign-out and reauthorization; it is `undefined` when the saved record cannot be read.
+   */
+  lentIdentity(): Promise<
+    { readonly accountId: string; readonly label: string | undefined } | undefined
+  >;
   /**
    * Starts a sign-in: a listener on 127.0.0.1 and the URL to open. A start while another waits
    * closes the first listener. The URL can carry `id_token_hint`: never write it to a log.
@@ -622,6 +637,44 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     return running;
   }
 
+  /** Set when a new label could not be saved: the saved one names an earlier credential. */
+  let labelStale = false;
+
+  /** Saves a new label. It runs before a change this host starts, so a crash leaves no old one. */
+  async function rotateLabel(): Promise<void> {
+    try {
+      const stored = await store.read(REVISION_LABEL_KEY);
+      const written = await store.write(
+        REVISION_LABEL_KEY,
+        { version: 1, label: crypto.randomUUID() },
+        stored?.revision,
+      );
+      labelStale = !written.ok;
+    } catch {
+      labelStale = true;
+    }
+  }
+
+  /** The saved label, saving the first one. A record of any other shape is `undefined`. */
+  async function revisionLabel(): Promise<string | undefined> {
+    if (labelStale) await rotateLabel();
+    if (labelStale) return undefined;
+    try {
+      let stored = await store.read(REVISION_LABEL_KEY);
+      if (stored === undefined) {
+        await rotateLabel();
+        stored = await store.read(REVISION_LABEL_KEY);
+      }
+      const value = stored?.value;
+      if (!hasExactly(value, ['version', 'label']) || Reflect.get(value, 'version') !== 1)
+        return undefined;
+      const label: unknown = Reflect.get(value, 'label');
+      return typeof label === 'string' && label !== '' ? label : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   function onTransition(transition: AccountTransition): void {
     if (
       transition.kind === 'signed-in' ||
@@ -630,6 +683,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     ) {
       // Synchronous, before any listener of the host can read the credential again.
       connectionRevision += 1;
+      const rotated = rotateLabel();
+      changes.add(rotated);
+      void rotated.finally(() => changes.delete(rotated));
     }
   }
 
@@ -1148,6 +1204,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   async function startSignIn() {
     if (closed) throw new ChatgptSignInError('listener_closed', 'The host is closing.');
+    await rotateLabel();
     let begun: Awaited<ReturnType<typeof account.begin>>;
     try {
       begun = await account.begin();
@@ -1213,6 +1270,13 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         models: [],
       };
     },
+    revision: () => connectionRevision,
+    async lentIdentity() {
+      if (!(await mayConnect())) return undefined;
+      const current = await loadSession();
+      if (current?.state !== 'signed-in' || current.accountId === undefined) return undefined;
+      return { accountId: current.accountId, label: await revisionLabel() };
+    },
     async status() {
       if (!(await mayConnect()))
         return {
@@ -1264,6 +1328,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     },
     async signOut() {
       if (!(await mayConnect())) throw new ChatgptUnavailableError();
+      await rotateLabel();
       const result = await account.signOut();
       if (result.clearedLocally) {
         issue = undefined;

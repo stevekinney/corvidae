@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import type { ChatgptPlan } from './chatgpt-plan.ts';
+import { installedConnections, lentPlan } from './codex-connections.test-support.ts';
 import { createCodexHost } from './codex-host.ts';
 
 test('Codex changes from ChatGPT billing to a saved key only after sign-out', async () => {
@@ -15,10 +16,12 @@ test('Codex changes from ChatGPT billing to a saved key only after sign-out', as
     home: '/codex-test',
     enabled: () => true,
     plan: {
+      ...lentPlan,
       status: async () => plan,
       accessToken: async () => 'fixture-plan-token',
     },
     readOpenAIKey: async () => 'fixture-api-key',
+    connections: installedConnections(),
     bureau: () => undefined,
   });
 

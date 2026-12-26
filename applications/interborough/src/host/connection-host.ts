@@ -64,11 +64,16 @@ export type HostConnectionsOptions = {
 const PLAN_NOT_FOR_THIS_RUN =
   'The ChatGPT plan can’t be used for this run, because of how it was started or changed, or who has written in this chat. Start a new chat, give those people access to the plan, or choose another model.';
 
+/** What Codex is lent of the plan. */
+type CodexPlan = Pick<ChatgptPlan, 'status' | 'accessToken' | 'revision' | 'lentIdentity'>;
+
 /** A plan that reads as signed out: what a runtime that cannot say whose work it is gets. */
-const NO_PLAN: Pick<ChatgptPlan, 'status' | 'accessToken'> = {
+const NO_PLAN: CodexPlan = {
   status: () =>
     Promise.resolve({ available: true, pending: false, signedIn: false, models: [] as const }),
   accessToken: () => Promise.reject(new Error('The ChatGPT plan is not available here.')),
+  revision: () => 0,
+  lentIdentity: () => Promise.resolve(undefined),
 };
 
 /** Binds the gate to an open home. */
@@ -212,7 +217,7 @@ export function createHostConnections(options: HostConnectionsOptions) {
      * The plan as Codex sees it. Codex asks for a token outside any run, so in a workspace with
      * members nothing says whose work it is, and it uses an API key or nothing.
      */
-    codexPlan: (): Pick<ChatgptPlan, 'status' | 'accessToken'> => (shared ? NO_PLAN : plan()),
+    codexPlan: (): CodexPlan => (shared ? NO_PLAN : plan()),
     /** The connection operations. They answer once {@link routes} has bound what they act on. */
     operations: () =>
       connectionOperations(() => {

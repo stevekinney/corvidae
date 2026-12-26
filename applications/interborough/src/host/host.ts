@@ -1436,7 +1436,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     await hosted?.requireKnownActors();
     const database = redactDatabase(bungalow.database, databaseKinds);
     const stateDescription = describeDatabaseState(bungalow.database, databaseKinds);
-    const workspaceSecrets = createWorkspaceSecrets(bungalow);
+    const workspaceSecrets = createWorkspaceSecrets(bungalow, {
+      // Saving the OpenAI key is how a person chooses it for Codex.
+      published: (key) => (key === 'openai-api-key' ? held.codex?.keyChanged() : undefined),
+    });
     await workspaceSecrets.reconcile();
     const approval = await approvalSecret(bungalow);
     const delegation = await delegationSecret(bungalow);
@@ -1458,6 +1461,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...PLAN_CONNECTION_SOURCE,
       id: credentials.registry.idOf(PLAN_CONNECTION_SOURCE),
     };
+    // One eligibility record for the home, which the plan's policy and Codex's both read.
+    const eligibilityState = createCredentialEligibilityStore(chatgptStore, {
+      renamed: { [CHATGPT_CONNECTION_ID]: planConnection.id },
+    });
+    const confirmedEnvironment = installationEnvironment(
+      bungalow.capabilities,
+      localCredentialStorage,
+    );
     // Who may list, manage and use a connection (COR-3235): the plan's dispatch and the routes ask it.
     const connectionGate = createHostConnections({
       credentials,
@@ -1494,14 +1505,12 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             // local credential is the user's installation. A shared or hosted home with a
             // writable local store is not, and names no environment, so the plan is refused as
             // `deployment`.
-            environment: installationEnvironment(bungalow.capabilities, localCredentialStorage),
+            environment: confirmedEnvironment,
             localCredentialStorage,
             principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,
             deployment: bungalow.deploymentId,
-            state: createCredentialEligibilityStore(chatgptStore, {
-              renamed: { [CHATGPT_CONNECTION_ID]: planConnection.id },
-            }),
+            state: eligibilityState,
           },
           binding,
           planConnection.id,
@@ -1533,8 +1542,22 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       enabled: () =>
         options.plugins === undefined && held.plugins?.settings()['codex']?.enabled !== false,
       readOpenAIKey: () => workspaceSecrets.read('openai-api-key'),
+      connections: {
+        planId: planConnection.id,
+        keyId: credentials.registry.idOf({
+          provider: 'openai',
+          kind: 'api-key',
+          reference: 'openai-api-key',
+        }),
+        principal: ANONYMOUS_LOCAL_OWNER,
+        workspace: bungalow.deploymentId,
+        environment: confirmedEnvironment,
+        localCredentialStorage,
+        state: eligibilityState,
+      },
       bureau: () => held.bureau,
     });
+    held.codex = codex;
     const actualStorage =
       claimedRemoteStorage ?? createHostStorage(bungalow.database, clock.now, databaseKinds);
     held.storage = actualStorage;
@@ -2762,6 +2785,7 @@ type Held = {
   reviewedWorker?: { dispose(): Promise<void> };
   providers?: ProviderManager;
   chatgptPlan?: ChatgptPlan;
+  codex?: ReturnType<typeof createCodexHost>;
   plugins?: PluginManager;
   skills?: SkillManager;
   toolSources?: ToolSourceManager;
@@ -2815,6 +2839,8 @@ async function teardown(held: Held): Promise<void> {
   await step(held.nightlyCleanUp && (() => held.nightlyCleanUp?.close()));
   await step(held.reviewedWorker && (() => held.reviewedWorker?.dispose()));
   await step(held.bureau && (() => held.bureau?.shutdown({ policy: 'detach' })));
+  // After the Bureau has detached, so a daemon turn it left running keeps running.
+  await step(held.codex && (() => held.codex?.close()));
   // After the Bureau: a run still in flight may be calling a source's tool.
   await step(held.toolSources && (() => held.toolSources?.close()));
   await step(held.replacementEngine && (() => held.replacementEngine?.[Symbol.asyncDispose]()));

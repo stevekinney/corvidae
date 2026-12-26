@@ -5,8 +5,69 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { getCodexModelChoices, getCodexSetup } from '~/src/lib/host-codex.ts';
+
+import { installedConnections, lentPlan } from './codex-connections.test-support.ts';
 import { createCodexHost } from './codex-host.ts';
 import * as codexProcess from './codex-process.ts';
+
+const signedOut = {
+  ...lentPlan,
+  status: async () => ({ available: true, signedIn: false, pending: false, models: [] }),
+  accessToken: async () => 'unused',
+};
+
+test('a remote home offers no Codex, and what it reports parses (COR-3257)', async () => {
+  const host = createCodexHost({
+    home: undefined,
+    enabled: () => true,
+    plan: signedOut,
+    readOpenAIKey: async () => 'fixture-key',
+    connections: installedConnections(),
+    bureau: () => undefined,
+  });
+  await host.restoreModels();
+
+  expect(await host.status()).toEqual({ available: false, release: PINNED_CODEX_VERSION });
+  expect(host.plugin.descriptor.enabled).toBe(false);
+  expect(await host.ready()).toBe(false);
+  expect(await host.modelChoices()).toMatchObject({ enabled: false, models: [] });
+});
+
+test('a missing executable is reported as needing setup, in the client’s shape (COR-3257)', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
+  const version = spyOn(codexProcess, 'executableVersion').mockResolvedValue(undefined);
+  const host = createCodexHost({
+    home,
+    enabled: () => true,
+    plan: signedOut,
+    readOpenAIKey: async () => 'fixture-key',
+    connections: installedConnections(),
+    bureau: () => undefined,
+  });
+  const respond = spyOn(globalThis, 'fetch');
+  try {
+    expect(await host.ready()).toBe(false);
+    respond.mockResolvedValueOnce(Response.json(await host.status()));
+    expect(await getCodexSetup()).toMatchObject({
+      available: true,
+      release: PINNED_CODEX_VERSION,
+      billing: 'api-key',
+      hasApiKey: true,
+    });
+    respond.mockResolvedValueOnce(Response.json(await host.modelChoices()));
+    expect(await getCodexModelChoices()).toEqual({
+      enabled: true,
+      billing: 'api-key',
+      models: [],
+    });
+  } finally {
+    respond.mockRestore();
+    version.mockRestore();
+    await host.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});
 
 test('reopens saved Codex models locally and validates the working folder', async () => {
   const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
@@ -20,19 +81,40 @@ test('reopens saved Codex models locally and validates the working folder', asyn
         models: [{ model: 'gpt-5', displayName: 'GPT-5' }],
       }),
     );
+    // A list saved by an earlier release is rebuilt at start, with no new step (COR-3257).
+    const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+    await mkdir(installed, { recursive: true });
+    await writeFile(join(installed, 'codex'), '', { mode: 0o755 });
+    const executable = spyOn(codexProcess, 'executableVersion').mockResolvedValue(
+      PINNED_CODEX_VERSION,
+    );
+    const start = spyOn(codexProcess, 'startCodexClient').mockResolvedValue({
+      listModels: async () => ({
+        data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+        nextCursor: null,
+      }),
+      close: async () => undefined,
+    } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>);
     const host = createCodexHost({
       home,
       enabled: () => true,
       plan: {
+        ...lentPlan,
         status: async () => ({ available: true, signedIn: false, pending: false, models: [] }),
         accessToken: async () => {
           throw new Error('No plan is connected.');
         },
       },
       readOpenAIKey: async () => 'fixture-key',
+      connections: installedConnections(),
       bureau: () => undefined,
     });
-    await host.restoreModels();
+    try {
+      await host.restoreModels();
+    } finally {
+      executable.mockRestore();
+      start.mockRestore();
+    }
 
     const definition = {
       name: 'Release notes',
@@ -68,36 +150,47 @@ test('reopens saved Codex models locally and validates the working folder', asyn
 test('an unknown ChatGPT account keeps the saved Codex models and says to try again (COR-3428)', async () => {
   const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
   try {
-    await mkdir(join(home, 'codex'));
-    await writeFile(
-      join(home, 'codex', 'models.json'),
-      JSON.stringify({
-        release: PINNED_CODEX_VERSION,
-        billing: 'plan-token',
-        models: [{ model: 'gpt-5', displayName: 'GPT-5' }],
-      }),
-    );
+    const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+    await mkdir(installed, { recursive: true });
+    await writeFile(join(installed, 'codex'), '', { mode: 0o755 });
     const executable = spyOn(codexProcess, 'executableVersion').mockResolvedValue(
       PINNED_CODEX_VERSION,
     );
-    const start = spyOn(codexProcess, 'startCodexClient');
+    const start = spyOn(codexProcess, 'startCodexClient').mockResolvedValue({
+      listModels: async () => ({
+        data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+        nextCursor: null,
+      }),
+      close: async () => undefined,
+    } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>);
     try {
-      const host = createCodexHost({
-        home,
-        enabled: () => true,
-        plan: {
-          status: async () => ({
-            available: true,
-            pending: false,
-            signedIn: false,
-            accountUnknown: true,
-            models: [],
-          }),
-          accessToken: async () => 'unused',
-        },
-        readOpenAIKey: async () => 'fixture-key',
-        bureau: () => undefined,
-      });
+      let accountUnknown = false;
+      const open = () =>
+        createCodexHost({
+          home,
+          enabled: () => true,
+          plan: {
+            ...lentPlan,
+            status: async () => ({
+              available: true,
+              pending: false,
+              signedIn: !accountUnknown,
+              ...(accountUnknown ? { accountUnknown: true } : {}),
+              models: [],
+            }),
+            accessToken: async () => 'unused',
+          },
+          readOpenAIKey: async () => 'fixture-key',
+          connections: installedConnections(),
+          bureau: () => undefined,
+        });
+      // A run that could read the account saves its list, and the host restarts.
+      const earlier = open();
+      await earlier.modelChoices();
+      await earlier.close();
+      start.mockClear();
+      accountUnknown = true;
+      const host = open();
       await host.restoreModels();
 
       expect(await host.modelChoices()).toMatchObject({
@@ -140,6 +233,7 @@ test('a plan the host policy refuses never becomes an API key (COR-3221)', async
         home,
         enabled: () => true,
         plan: {
+          ...lentPlan,
           status: async () => ({ available: true, pending: false, models: [], ...status }),
           accessToken: async () => 'unused',
         },
@@ -147,6 +241,7 @@ test('a plan the host policy refuses never becomes an API key (COR-3221)', async
           keyReads.push('read');
           return 'fixture-key';
         },
+        connections: installedConnections(),
         bureau: () => undefined,
       });
 
