@@ -637,7 +637,7 @@
    * its own. The button's accessible name still says Filter and how many are applied. In pixels, not
    * `rem`: enlarged text would widen the limit and take the word from a phone that can wrap it. */
   @container cinder-filter-bar (max-inline-size: 320px) {
-    .cinder-filter-bar__menu-label:has(+ .cinder-filter-bar__menu-count) {
+    .cinder-filter-bar__menu-button-label:has(+ .cinder-filter-bar__menu-count) {
       display: none;
     }
   }

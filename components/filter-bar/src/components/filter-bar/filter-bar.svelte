@@ -676,7 +676,7 @@
           onclick={() => setMenuOpen(!menuOpen)}
         >
           {#snippet leadingIcon()}<Funnel class="cinder-icon-xs" />{/snippet}
-          <span class="cinder-filter-bar__menu-label">{label}</span>
+          <span class="cinder-filter-bar__menu-button-label">{label}</span>
           {#if appliedCount > 0}
             <span class="cinder-filter-bar__menu-count" aria-hidden="true">{appliedCount}</span>
           {/if}

@@ -80,7 +80,7 @@ test.describe('FilterBar menu label on a phone', () => {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 
     // The funnel and the count stand for the words, which left no room for the search button.
-    await expect(button.locator('.cinder-filter-bar__menu-label')).toBeHidden();
+    await expect(button.locator('.cinder-filter-bar__menu-button-label')).toBeHidden();
     await expect(button.locator('.cinder-filter-bar__menu-count')).toBeVisible();
   });
 });
