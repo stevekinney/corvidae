@@ -11,7 +11,7 @@ import type {
   ConformanceMode,
   ProviderAdapter,
 } from './conformance-types.ts';
-import type { ModelConnection } from './descriptor.ts';
+import type { ConnectionRuntime, ModelConnection } from './descriptor.ts';
 import {
   createMemoryDiscoveryCache,
   createModelDiscovery,
@@ -71,6 +71,10 @@ export interface ConformanceHostOptions {
   readonly mode: ConformanceMode;
   readonly adapter: ProviderAdapter;
   readonly provider: FakeProvider;
+  /** The runtime of the `api` and `subscription` connections. `hosted` when omitted. */
+  readonly runtime?: ConnectionRuntime;
+  /** What every issued credential starts with. Empty when omitted. */
+  readonly secretPrefix?: string;
 }
 
 const purposeOfLane = {
@@ -83,11 +87,13 @@ function descriptorFor(
   mode: ConformanceMode,
   revision: number,
   reference: string | undefined,
+  runtime: ConnectionRuntime | undefined,
 ): ModelConnection {
   const base = {
     id: `connection-${lane}-${mode}`,
     purpose: purposeOfLane[lane],
     revision,
+    ...(runtime === undefined ? {} : { runtime }),
   } as const;
   switch (mode) {
     case 'api':
@@ -95,6 +101,7 @@ function descriptorFor(
     case 'subscription':
       return exampleConnection({ ...base, auth: 'plan', billing: 'plan', reference });
     case 'local':
+      // After `base`, so a runtime option never moves the keyless mode off the local runtime.
       return exampleConnection({
         ...base,
         runtime: 'local',
@@ -106,7 +113,7 @@ function descriptorFor(
 }
 
 export function createConformanceHost(options: ConformanceHostOptions): ConformanceHost {
-  const { lane, mode, adapter, provider } = options;
+  const { lane, mode, adapter, provider, runtime, secretPrefix = '' } = options;
   const local = mode === 'local';
   const accounts = local
     ? [localAccountId, `${localAccountId}-next`]
@@ -114,7 +121,7 @@ export function createConformanceHost(options: ConformanceHostOptions): Conforma
   const secrets = new Map<string, string>();
   const issued: string[] = [];
   const issue = (account: string): string => {
-    const secret = `secret-canary-${account}`;
+    const secret = `${secretPrefix}secret-canary-${account}`;
     secrets.set(`vault/${account}`, secret);
     issued.push(secret);
     provider.registerCredential(secret, account);
@@ -132,7 +139,7 @@ export function createConformanceHost(options: ConformanceHostOptions): Conforma
     local ? undefined : `vault/${account}`;
   if (!local) issue(boundAccount);
 
-  let connection = descriptorFor(lane, mode, revision, referenceFor(boundAccount));
+  let connection = descriptorFor(lane, mode, revision, referenceFor(boundAccount), runtime);
   const resolution: ResolutionRequest = Object.freeze({
     principal: 'user-1',
     workspace: connection.workspace,
@@ -261,7 +268,7 @@ export function createConformanceHost(options: ConformanceHostOptions): Conforma
       generation += 1;
       epoch += 1;
       failures.advance(generation);
-      connection = descriptorFor(lane, mode, revision, referenceFor(boundAccount));
+      connection = descriptorFor(lane, mode, revision, referenceFor(boundAccount), runtime);
       publish();
     },
     withdrawCredential: () => {
