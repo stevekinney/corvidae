@@ -55,6 +55,8 @@ This is a manual practice: no workflow runs the gate or the browser suite, while
 
 cinder.website is served by the `cinder` Cloudflare Worker, configured by `wrangler.jsonc`. The Worker applies the response headers and the `/c/:name` redirect from `static-host.json` (through `scripts/static-host-policy.ts`) and returns the exported files from its static asset binding. Files under `/assets/` skip the Worker (`run_worker_first`), because one page load reads hundreds of them and each Worker run is billed. Cloudflare serves them with the headers in `build/_headers`, which the export writes from the same `static-host.json`. The one-year `Cache-Control` names only the current build's `/assets/<digest>/`, because Cloudflare also applies these headers to a 404: a request for another build's asset gets a 404 that browsers check again.
 
+Every asset address changes with each deploy, and a deploy reaches Cloudflare's locations at different moments. In between, a page can ask for assets its location does not have and draw without its styles. Each page therefore starts with an inline script (`src/missing-asset-reload.ts`) that reloads it when a stylesheet or its start script is missing: up to four times, after 1, 3, 8 and 20 seconds.
+
 Workers Builds deploys it from this repository on every push to `main` that touches a watched path. The build runs at the repository root with `BUN_VERSION` set to the root `packageManager` version. Its commands are:
 
 ```sh
