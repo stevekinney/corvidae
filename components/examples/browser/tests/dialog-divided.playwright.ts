@@ -238,6 +238,14 @@ for (const [kind, block, viewport] of [
       const panel = await show(page, block, `Open ${kind} divided controls`);
       const body = panel.locator(`.cinder-${block}__body`);
       await expect(body).toHaveAttribute('data-cinder-scrollable', '');
+      // The fades paint the dialog's surface, which an overlay shares, so give them a colour that
+      // would show on one.
+      await page.addStyleTag({
+        content: `.cinder-${block}__body, .cinder-${block}__footer {
+          --_cinder-scroll-fade-color: magenta !important;
+          --_cinder-drawer-footer-fade-color: magenta !important;
+        }`,
+      });
       const trigger = body.getByRole('button', { name, exact: true });
       // Just above the fade, so what opens below the trigger lies over it.
       await trigger.evaluate((element) => {
