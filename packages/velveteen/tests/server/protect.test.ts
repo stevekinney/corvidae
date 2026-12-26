@@ -73,7 +73,7 @@ const files: Record<string, string> = {
   // headers have gone out.
   "proxy/+page.svelte": page("Proxy"),
   "proxy/+page.server.ts": `export const load = async ({ fetch, setHeaders, url }) => {
-  setHeaders({ "cache-control": "public, max-age=3600" });
+  setHeaders({ [url.searchParams.get("header") ?? "cache-control"]: "public, max-age=3600" });
   const read = async () => (await fetch(url.searchParams.has("public") ? "/base/cached" : "/base/api")).text();
   if (url.searchParams.has("late")) return { later: globalThis.protectLate.then(read) };
   return { value: await read() };
@@ -859,19 +859,28 @@ describe("a listed page that reads a private route", () => {
       "public, max-age=3600",
     );
   });
-  test("reads nothing private once its public headers have gone out", async () => {
-    const late = Promise.withResolvers<void>();
-    Object.assign(globalThis, { protectLate: late.promise });
-    const application = await listing(["/proxy"]);
-    const response = await application.fetch(
-      request(get(`${base}/proxy?late`, { headers: user })),
-    );
-    expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
-    late.resolve();
-    const body = await response.text();
-    expect(body).not.toContain("endpoint api");
-    expect(probe.protectRuns).not.toContain("endpoint:api");
-  });
+  // A CDN reads its own headers over `cache-control`, which a document declares private.
+  test.each([
+    "cache-control",
+    "cdn-cache-control",
+    "cloudflare-cdn-cache-control",
+    "surrogate-control",
+  ])(
+    "reads nothing private once a shared cache was told by %s to keep it",
+    async (header) => {
+      const late = Promise.withResolvers<void>();
+      Object.assign(globalThis, { protectLate: late.promise });
+      const application = await listing(["/proxy"]);
+      const response = await application.fetch(
+        request(get(`${base}/proxy?late&header=${header}`, { headers: user })),
+      );
+      expect(response.headers.get(header)).toBe("public, max-age=3600");
+      late.resolve();
+      const body = await response.text();
+      expect(body).not.toContain("endpoint api");
+      expect(probe.protectRuns).not.toContain("endpoint:api");
+    },
+  );
 });
 
 test("every protect handler applies to an earlier event resolved later", async () => {

@@ -204,6 +204,20 @@ const keptFromSharedCaches = (value: string) => {
     .some((directive) => /^\s*(private|no-store)\s*$/i.test(directive));
 };
 
+/** A CDN reads these over `cache-control`. */
+const cdnCacheHeaders = [
+  "cdn-cache-control",
+  "cloudflare-cdn-cache-control",
+  "surrogate-control",
+];
+
+/** Whether any header tells a shared cache something that does not keep the response out of it. */
+const offeredToSharedCaches = (headers: Headers) =>
+  ["cache-control", ...cdnCacheHeaders].some((name) => {
+    const declared = headers.get(name);
+    return declared !== null && !keptFromSharedCaches(declared);
+  });
+
 /**
  * A response `protect` did not clear for everyone must not be stored by a shared cache, and a
  * refusal by no cache, or it would outlive signing in.
@@ -213,12 +227,7 @@ const keepPrivate = (response: Response, exposure: Exposure | undefined) => {
   const declared = response.headers.get("cache-control") ?? "";
   if (exposure === "refused" || !keptFromSharedCaches(declared))
     response.headers.set("cache-control", "private, no-store");
-  for (const name of [
-    "cdn-cache-control",
-    "cloudflare-cdn-cache-control",
-    "surrogate-control",
-  ])
-    response.headers.delete(name);
+  for (const name of cdnCacheHeaders) response.headers.delete(name);
   return response;
 };
 
@@ -1006,10 +1015,8 @@ async function createGeneration(
         controller.signal,
       );
       const owned = keepPrivate(context.apply(response), exposure);
-      const declared = owned.headers.get("cache-control");
       sentToSharedCaches =
-        declared !== null &&
-        !keptFromSharedCaches(declared) &&
+        offeredToSharedCaches(owned.headers) &&
         ["GET", "HEAD"].includes(request.method);
       const status =
         isData && owned.headers.get("content-type")?.startsWith(dataMediaType)
