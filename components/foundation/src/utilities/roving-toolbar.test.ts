@@ -171,6 +171,14 @@ describe('createRovingToolbar', () => {
     expect(root.querySelector<HTMLElement>('#x')!.tabIndex).not.toBe(-1);
   });
 
+  test('skips what a closed details holds, nested ones included', () => {
+    const { controller } = mountToolbar(
+      '<details><summary>More</summary><button id="x">X</button><details open><summary>Nested</summary><button id="y">Y</button></details></details><button id="b">B</button>',
+    );
+
+    expect(controller.firstEnabledItem()?.id).toBe('b');
+  });
+
   test('ignores the cross-axis arrow keys for each orientation', () => {
     const { root } = mountToolbar('<button id="a">A</button><button id="b">B</button>');
     const a = root.querySelector<HTMLElement>('#a')!;

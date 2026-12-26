@@ -3,26 +3,52 @@ import { z } from 'zod';
 const PATH = '/host/chatgpt';
 const statusSchema = z.object({
   available: z.boolean(),
+  reason: z.literal('deployment').optional(),
+  accountUnknown: z.literal(true).optional(),
+  denied: z
+    .enum([
+      'deployment',
+      'selection',
+      'permission',
+      'workload',
+      'billing',
+      'unsupported',
+      'unavailable',
+    ])
+    .optional(),
   pending: z.boolean(),
   signedIn: z.boolean(),
   email: z.string().optional(),
   planUse: z.enum(['granted', 'not_granted']).optional(),
   expired: z.boolean().optional(),
-  issue: z.enum(['usage-limit', 'not-eligible', 'sign-in-again']).optional(),
+  issue: z.enum(['usage-limit', 'not-eligible']).optional(),
   attempt: z
     .object({
       id: z.string(),
       outcome: z.enum(['pending', 'completed', 'failed']),
     })
     .optional(),
+  models: z.array(z.object({ slug: z.string(), displayName: z.string() })),
 });
 
 /** Validated status of the host's ChatGPT connection. */
 export type ChatgptConnection = z.infer<typeof statusSchema>;
 
+/** A request the host answered with a failure, and the status it answered with. */
+export class ChatgptRequestError extends Error {
+  /** The HTTP status of the host's answer. */
+  readonly status: number;
+
+  constructor(status: number) {
+    super('The host could not update the ChatGPT connection.');
+    this.name = 'ChatgptRequestError';
+    this.status = status;
+  }
+}
+
 async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   const response = await fetch(path, init);
-  if (!response.ok) throw new Error('The host could not update the ChatGPT connection.');
+  if (!response.ok) throw new ChatgptRequestError(response.status);
   return response.json();
 }
 

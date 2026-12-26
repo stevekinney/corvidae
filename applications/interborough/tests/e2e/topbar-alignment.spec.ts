@@ -210,7 +210,7 @@ for (const theme of ['light', 'dark']) {
 
     const topBar = page.locator('.weft-shell-topbar');
     const menu = topBar.getByRole('button', { name: 'Open navigation' });
-    const drawer = page.locator('dialog.cinder-drawer[open]');
+    const drawer = page.locator('aside.weft-shell-sidebar:popover-open');
     await expect(topBar).toBeVisible();
     await expect(topBar.locator('span.cinder-breadcrumbs__current')).toHaveText('Agents');
     await expect(page.locator('.cinder-side-navigation__brand')).toHaveCount(0);

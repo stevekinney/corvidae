@@ -4,8 +4,14 @@
 
 <script lang="ts">
   import type { SideNavigationGroupProps } from './side-navigation-group.types.ts';
+  import { BROWSER } from 'esm-env';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import {
+    hydratedExpandedAttribute,
+    nativeDisclosure,
+    servedDisclosureAttributes,
+  } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
   import { getSidebarContext } from '../../_internal/sidebar-context.ts';
   import {
     setSideNavigationGroupContext,
@@ -68,6 +74,18 @@
     setExpanded(!expanded);
   }
 
+  function handleClick(event: MouseEvent): void {
+    // The state drives the element, so the browser's own toggle never runs here.
+    event.preventDefault();
+    toggle();
+  }
+
+  const disclosure = nativeDisclosure({
+    open: () => expanded,
+    disabled: () => disabled,
+    onBrowserToggle: setExpanded,
+  });
+
   // Bubble active state from descendant items up to the trigger. The group is
   // "contains-active" when any registered child reports itself active.
   let activeCount = $state(0);
@@ -115,57 +133,7 @@
   });
 </script>
 
-<li
-  {...rest}
-  {id}
-  class={classNames('cinder-side-navigation-group', className)}
-  data-cinder-expanded={collapsible && expanded ? '' : undefined}
-  data-cinder-static={collapsible ? undefined : ''}
-  data-cinder-label-hidden={labelHidden ? '' : undefined}
-  data-cinder-contains-active={containsActive ? '' : undefined}
->
-  {#if collapsible}
-    <button
-      type="button"
-      id={headerId}
-      class="cinder-side-navigation-group__trigger"
-      aria-expanded={expanded && !sidebar?.collapsed}
-      aria-controls={panelId}
-      {disabled}
-      onclick={toggle}
-    >
-      {#if icon}
-        <span class="cinder-side-navigation-group__icon" aria-hidden="true">{@render icon()}</span>
-      {:else}
-        <!-- Drawn only on an icon rail (sidebar.css), where a header with no icon would otherwise
-             be a blank square. -->
-        <span class="cinder-side-navigation-group__monogram" aria-hidden="true"
-          >{Array.from((validatedLabel ?? '').trim())[0]?.toUpperCase() ?? ''}</span
-        >
-      {/if}
-      <span class="cinder-side-navigation-group__label">{validatedLabel}</span>
-      {#if badge}
-        <span class="cinder-side-navigation-group__badge">{@render badge()}</span>
-      {/if}
-      <svg
-        class="cinder-side-navigation-group__chevron"
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          fill-rule="evenodd"
-          d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06z"
-          clip-rule="evenodd"
-        />
-      </svg>
-    </button>
-  {:else if !labelHidden}
-    <!-- A static section names its list; the label is not a control, so it is plain text. -->
-    <span id={headerId} class="cinder-side-navigation-group__heading">{validatedLabel}</span>
-  {/if}
+{#snippet groupBody()}
   {#if reasonText !== undefined}
     <!-- The group's shared reason, said once for every disabled row in it. A collapsed rail clips
          it, and it stays their description. -->
@@ -173,7 +141,6 @@
       id={reasonId}
       class="cinder-side-navigation-group__reason"
       data-cinder-collapsed={sidebar?.collapsed ? '' : undefined}
-      hidden={collapsible && !expanded}
     >
       {reasonText}
     </p>
@@ -183,8 +150,69 @@
     class="cinder-side-navigation-group__panel"
     aria-labelledby={labelHidden ? undefined : headerId}
     aria-label={labelHidden ? validatedLabel : undefined}
-    hidden={collapsible && !expanded}
   >
     {@render children()}
   </ul>
+{/snippet}
+
+<li
+  {...rest}
+  {id}
+  class={classNames('cinder-side-navigation-group', className)}
+  data-cinder-expanded={collapsible ? hydratedExpandedAttribute(expanded) : undefined}
+  data-cinder-static={collapsible ? undefined : ''}
+  data-cinder-label-hidden={labelHidden ? '' : undefined}
+  data-cinder-contains-active={containsActive ? '' : undefined}
+>
+  {#if collapsible}
+    <details {...servedDisclosureAttributes(expanded)} {@attach disclosure}>
+      <!-- A browser reports the state itself. A hydrated page says it too, because on the icon rail
+           the element can be open while its list is not drawn. -->
+      <summary
+        id={headerId}
+        class="cinder-side-navigation-group__trigger"
+        aria-expanded={BROWSER ? expanded && !sidebar?.collapsed : undefined}
+        aria-controls={panelId}
+        aria-disabled={disabled ? 'true' : undefined}
+        tabindex={disabled ? -1 : undefined}
+        onclickcapture={handleClick}
+      >
+        {#if icon}
+          <span class="cinder-side-navigation-group__icon" aria-hidden="true">{@render icon()}</span
+          >
+        {:else}
+          <!-- Drawn only on an icon rail (sidebar.css), where a header with no icon would otherwise
+               be a blank square. -->
+          <span class="cinder-side-navigation-group__monogram" aria-hidden="true"
+            >{Array.from((validatedLabel ?? '').trim())[0]?.toUpperCase() ?? ''}</span
+          >
+        {/if}
+        <span class="cinder-side-navigation-group__label">{validatedLabel}</span>
+        {#if badge}
+          <span class="cinder-side-navigation-group__badge">{@render badge()}</span>
+        {/if}
+        <svg
+          class="cinder-side-navigation-group__chevron"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06z"
+            clip-rule="evenodd"
+          />
+        </svg>
+      </summary>
+      {@render groupBody()}
+    </details>
+  {:else}
+    {#if !labelHidden}
+      <!-- A static section names its list; the label is not a control, so it is plain text. -->
+      <span id={headerId} class="cinder-side-navigation-group__heading">{validatedLabel}</span>
+    {/if}
+    {@render groupBody()}
+  {/if}
 </li>
