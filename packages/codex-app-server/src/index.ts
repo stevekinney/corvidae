@@ -53,6 +53,7 @@ export type {
 } from './host-lifecycle.ts';
 export {
   connectManagedCodex,
+  removeManagedCodexProjects,
   stopManagedCodex,
   type ManagedCodexServerOptions,
 } from './managed-server.ts';

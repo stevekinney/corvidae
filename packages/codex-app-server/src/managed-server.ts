@@ -14,6 +14,8 @@ import {
 } from './credential.ts';
 import { defaultChildEnvironment } from './environment-configuration.ts';
 import { CodexStartError } from './errors.ts';
+import type { ThreadLoadedListResponse } from './protocol/v2/ThreadLoadedListResponse.ts';
+import type { ThreadReadResponse } from './protocol/v2/ThreadReadResponse.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
 const execute = promisify(execFile);
@@ -45,6 +47,62 @@ async function writePrivateFile(file: string, content: string): Promise<void> {
   }
 }
 
+/** The last work queued on each Codex home, by its real path. */
+const queues = new Map<string, Promise<unknown>>();
+
+/** Runs `work` after everything already queued on `home`, so one change to it runs at a time. */
+function inQueue<Result>(home: string, work: () => Promise<Result>): Promise<Result> {
+  const run = (queues.get(home) ?? Promise.resolve()).then(work);
+  queues.set(
+    home,
+    run.catch(() => undefined),
+  );
+  return run;
+}
+
+/** Present from before a `projects` table is removed until the daemon has restarted without it. */
+const restartOwedPath = (home: string) => join(home, 'interborough-daemon-restart-owed');
+
+/**
+ * Removes the `projects` table from a managed `config.toml`: one with Interborough's marker, or
+ * one holding nothing else. The owed restart is recorded first, so it survives this process.
+ */
+async function removeProjects(home: string): Promise<void> {
+  const configPath = join(home, 'config.toml');
+  const content = await readPrivateFile(configPath);
+  if (content === undefined) return;
+  const marked = content.startsWith(CONFIG_MARKER);
+  let configured: Record<string, unknown>;
+  try {
+    configured = parse(content);
+  } catch (error) {
+    // Another owner's file is theirs to mend; a marked one that cannot be read stops here.
+    if (!marked) return;
+    throw new CodexStartError('The Codex daemon home config file cannot be read.', {
+      cause: error,
+    });
+  }
+  const { projects, ...rest } = configured;
+  if (projects === undefined || (!marked && Object.keys(rest).length > 0)) return;
+  await writePrivateFile(restartOwedPath(home), '');
+  await writePrivateFile(configPath, `${CONFIG_MARKER}${stringify(rest)}\n`);
+}
+
+/**
+ * Removes stored project trust from a Codex home this host manages, for a caller about to run its
+ * own process there. The next managed connection restarts the daemon before it is used.
+ */
+export async function removeManagedCodexProjects(codexHome: string): Promise<void> {
+  let home: string;
+  try {
+    home = await realpath(codexHome);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  await inQueue(home, () => removeProjects(home));
+}
+
 function socketFrom(value: unknown, home: string): string {
   if (typeof value === 'object' && value !== null && 'socketPath' in value) {
     const { socketPath } = value;
@@ -65,16 +123,55 @@ function socketFrom(value: unknown, home: string): string {
 }
 
 /**
+ * Whether the server says any loaded thread is running a turn. Only the server knows: this
+ * process may have restarted since the turn began.
+ */
+async function hasActiveThread(unixSocket: string, home: string): Promise<boolean> {
+  // A reader is sent no approvals. Should one arrive, it stays unanswered for its owner.
+  const unanswered = () => new Promise<never>(() => undefined);
+  const reader = await CodexAppServerClient.start({
+    unixSocket,
+    codexHome: home,
+    approvals: { commandExecution: unanswered, fileChange: unanswered },
+  });
+  try {
+    let cursor: string | null = null;
+    do {
+      const page: ThreadLoadedListResponse = await reader.request('thread/loaded/list', { cursor });
+      for (const threadId of page.data) {
+        const { thread }: ThreadReadResponse = await reader.request('thread/read', { threadId });
+        if (thread.status.type === 'active') return true;
+      }
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    return false;
+  } finally {
+    await reader.close();
+  }
+}
+
+/**
  * Uses Codex's pid-backed daemon. Its native thread outlives a client closing or a host restart.
- * The caller must serialize changes to the home and only rotate credentials when its turns settle.
+ * Connections to one home run one at a time; the caller only rotates credentials when its turns
+ * settle. A stored `projects` table is removed first, and the daemon then restarted before any
+ * thread starts or resumes. While a turn is running it is not restarted: a `reattach` connects and
+ * any other mode throws.
  */
 export async function connectManagedCodex(
   options: ManagedCodexServerOptions,
   mode: 'start' | 'reuse' | 'reattach' = 'start',
 ): Promise<CodexAppServerClient> {
-  const { executable, credential, client } = options;
   if (mode !== 'reattach') await mkdir(options.codexHome, { recursive: true, mode: 0o700 });
   const home = await realpath(options.codexHome);
+  return inQueue(home, () => connectInQueue(options, mode, home));
+}
+
+async function connectInQueue(
+  options: ManagedCodexServerOptions,
+  mode: 'start' | 'reuse' | 'reattach',
+  home: string,
+): Promise<CodexAppServerClient> {
+  const { executable, credential, client } = options;
   const token = await readToken(credential);
   const environment = {
     ...defaultChildEnvironment(),
@@ -113,11 +210,10 @@ export async function connectManagedCodex(
       'The Codex credential changed while it was working. Wait for the active turn to finish.',
     );
   }
+  await removeProjects(home);
   if (mode === 'start') {
     const configPath = join(home, 'config.toml');
     const currentConfig = (await readPrivateFile(configPath)) ?? '';
-    // Earlier Interborough versions let Codex write project trust into this home.
-    // Carry it forward without inheriting arbitrary server or credential configuration.
     const configured = parse(currentConfig);
     if (
       !currentConfig.startsWith(CONFIG_MARKER) &&
@@ -127,8 +223,6 @@ export async function connectManagedCodex(
         'The Codex daemon home already has a config file that Interborough does not manage.',
       );
     }
-    const projects = configured['projects'];
-    const projectConfig = projects === undefined ? '' : stringify({ projects });
     const daemonSettings = join(home, 'app-server-daemon');
     await mkdir(daemonSettings, { recursive: true, mode: 0o700 });
     await writePrivateFile(
@@ -148,13 +242,27 @@ export async function connectManagedCodex(
         'analytics.enabled = false',
         ...providerConfig,
         'shell_environment_policy.exclude = ["ACCESS_TOKEN", "OPENAI_API_KEY"]',
-        projectConfig,
         '',
       ].join('\n'),
     );
     action = previous === undefined || previous === binding ? 'start' : 'restart';
   }
-  const unixSocket = socketFrom(await daemonAction(action), home);
+  let unixSocket: string | undefined;
+  if ((await readPrivateFile(restartOwedPath(home))) !== undefined) {
+    // `start` leaves a running server alone, and gives the socket to ask what it is doing.
+    const running = socketFrom(await daemonAction('start'), home);
+    if (await hasActiveThread(running, home)) {
+      if (mode !== 'reattach') {
+        throw new CodexStartError(
+          'Codex has to restart before it can continue. Wait for the running turn to finish.',
+        );
+      }
+    } else {
+      unixSocket = socketFrom(await daemonAction('restart'), home);
+      await rm(restartOwedPath(home));
+    }
+  }
+  unixSocket ??= socketFrom(await daemonAction(action), home);
   if (mode === 'start') await writePrivateFile(bindingPath, binding);
   return CodexAppServerClient.start({
     ...client,
