@@ -254,7 +254,7 @@ An address no route matches is answered 404 with the root `+error.svelte` inside
 - In those loads `event.route.id` is `null` and `params` is empty, although the generated `$types` declare a route id. Don't assume a route matched.
 - When a load throws, or the layout or error component fails to render, the response is the bare fallback with that failure's status. A `redirect()` redirects.
 - The response stays `private, no-store`: a `cache-control` those loads set is ignored. Their other headers and cookies are sent.
-- The loads run for a GET or HEAD that asks for a page, and for client navigation. A request that accepts neither HTML nor anything (`*/*`) is answered 406 as before. A request under `_assets/`, a browser's request for a subresource such as a script, and any other method get the bare error page, and no load runs.
+- The loads run for a GET or HEAD that asks for a page, and for client navigation. A request whose `Accept` covers `text/html` with none of its types (`text/html`, `text/*` or `*/*`) is answered 406, as it is on a page. A request under `_assets/`, one for a subresource such as a script, one that ranks another type above HTML, and any other method get the bare error page, and no load runs.
 
 ## Cloudflare Workers
 
