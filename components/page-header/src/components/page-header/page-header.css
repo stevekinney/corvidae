@@ -1129,9 +1129,9 @@
       /* cinder-allow-raw-color: structural-pattern — the empty radio's translucent fill */
       --_cinder-radio-fill: oklch(100% 0 0 / 0.12);
       /* cinder-allow-raw-color: structural-pattern — the empty radio's edge */
-      --_cinder-radio-edge: oklch(100% 0 0 / 0.7);
+      --_cinder-radio-border: oklch(100% 0 0 / 0.7);
       /* cinder-allow-raw-color: structural-pattern — the edge under the pointer */
-      --_cinder-radio-edge-hover: oklch(100% 0 0);
+      --_cinder-radio-border-hover: oklch(100% 0 0);
       /* cinder-allow-raw-color: structural-pattern — the chosen radio's white fill */
       --_cinder-radio-checked-fill: oklch(100% 0 0);
       --_cinder-radio-dot: var(--_cinder-hero-on-white);

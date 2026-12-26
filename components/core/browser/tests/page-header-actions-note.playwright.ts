@@ -7,6 +7,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 /** One header of the width-and-shape matrix: its boxes, and the words its note broke inside. */
@@ -51,10 +52,15 @@ const SHAPES = ['icon', 'create', 'icon-create', 'labeled-create', 'labeled', 'l
 for (const theme of ['light', 'dark'] as const) {
   test(`a note reads as a sentence under any action and moves none, ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${fixtureRoute('page-header')}&actions-note=1`, { waitUntil: 'load' });
     await page.getByTestId('note-760-icon-with').waitFor({ state: 'visible' });
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.locator('[data-inline-size]').evaluateAll((hosts) => {
+      for (const host of hosts as HTMLElement[]) {
+        host.style.inlineSize = `${host.dataset['inlineSize']}px`;
+      }
+    });
     const near = (first: number, second: number, label: string) =>
       expect(Math.abs(first - second), label).toBeLessThanOrEqual(0.5);
 

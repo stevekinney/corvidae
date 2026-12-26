@@ -9,8 +9,8 @@
      edge a text field draws (owner decision, 2026-11-11). */
     /* A host that draws radios on a band of its own (PageHeader's accent and night heroes) sets the
        private `--_cinder-radio-*` hooks. Unset, each falls back to the value used everywhere. */
-    border: var(--cinder-border-width) solid
-      var(--_cinder-radio-edge, var(--cinder-border-contrast));
+    border: var(--cinder-border-width) solid;
+    border-color: var(--_cinder-radio-border, var(--cinder-border-contrast));
     border-radius: var(--cinder-radius-full);
     background: var(--_cinder-radio-fill, var(--cinder-control-background));
     cursor: pointer;
@@ -28,7 +28,7 @@
  * "stick" after tap on touch devices that emulate :hover. */
   @media (hover: hover) {
     .cinder-radio:hover:not(:disabled) {
-      border-color: var(--_cinder-radio-edge-hover, var(--cinder-border-contrast-hover));
+      border-color: var(--_cinder-radio-border-hover, var(--cinder-border-contrast-hover));
     }
   }
 

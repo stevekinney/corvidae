@@ -348,9 +348,10 @@
     {#each [760, 513] as inlineSize (inlineSize)}
       {#each ['icon', 'create', 'icon-create', 'labeled-create', 'labeled', 'long-word'] as shape (shape)}
         {#each [true, false] as noted (noted)}
+          <!-- The spec sets each case's width from `data-inline-size`. -->
           <div
             data-testid={`note-${inlineSize}-${shape}-${noted ? 'with' : 'without'}`}
-            style:inline-size={`${inlineSize}px`}
+            data-inline-size={inlineSize}
           >
             <PageHeader
               title="Release notes for the whole of the autumn"
