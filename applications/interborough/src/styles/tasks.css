@@ -457,11 +457,15 @@
   }
 }
 
-/* A grid, so its card fills it and two cards side by side are one height. */
 .ib-run__payload {
+  min-width: 0;
+}
+
+/* Beside a card that only says why there is no output, the two are one height. Two cards that both
+ * hold a payload are each as tall as what they hold. */
+.ib-run__payloads[data-no-output] > .ib-run__payload {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
 }
 
 /* The message and the reply are cards of one weight with the payload inspector's own. */

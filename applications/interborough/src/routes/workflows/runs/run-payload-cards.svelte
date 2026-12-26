@@ -49,7 +49,10 @@
 </script>
 
 {#if workflow !== undefined || record !== undefined}
-  <div class="ib-run__payloads">
+  <div
+    class="ib-run__payloads"
+    data-no-output={workflow !== undefined && workflow.status !== 'completed' ? '' : undefined}
+  >
     <RunPayload
       value={input.stored}
       fieldsValue={input.fields === input.stored ? undefined : input.fields}
