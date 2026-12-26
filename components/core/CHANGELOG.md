@@ -30,6 +30,7 @@
 - `SortableList` accepts `handlePlacement`. With `handlePlacement="content"` a row places its own drag handle through the `handleButton` snippet in its context.
 - On a touch screen the parts of an `InvocationRuleBuilder` sentence are drawn 32px tall, as the buttons beside them are, and still take a 44px press.
 - An `AppliedFilter` accepts `chipVisible`. With `chipVisible: false` a narrow `FilterBar` draws no chip for a filter the page already shows, and its Filter button still counts it. `count` says how many filters one entry stands for, such as the conditions of one query.
+- A resting toggle `Chip` of any `variant` is outlined with no fill, and a pressed status chip is its status's tint with an edge, not a solid fill. A mouse press darkens a chip further than hover.
 - A `FilterBar` on a 320px phone keeps its select, Filter and search buttons on one line while a filter is applied. Filter shows its icon and its count there.
 - A `Combobox` whose value is longer than its field ends it with an ellipsis.
 - The grabber on a `Dropdown` phone sheet is one even bar. Its ends were drawn darker than its middle.

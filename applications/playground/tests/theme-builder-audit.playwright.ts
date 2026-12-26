@@ -262,6 +262,24 @@ test('enlarged text leaves the focused value clear of the pinned actions in a sh
   await expect(wholeField(page, value)).toBeInViewport({ ratio: 1 });
 });
 
+test('a tablet shows the hue slider whole above the pinned Apply row', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1024, height: 1000 });
+  await page.goto('/theme-builder?filter=color');
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+  const hue = page.getByTestId('editor-slot').getByRole('slider', { name: 'Hue' });
+  await expect(hue).toBeInViewport({ ratio: 1 });
+  const hueBox = (await hue.boundingBox())!;
+  // What scrolls under the pinned row fades out just above it, so clear the fade as well.
+  const covered = await page
+    .locator('[data-testid="color-token-editor"] .actions--pinned')
+    .evaluate(
+      (row) =>
+        row.getBoundingClientRect().top -
+        Number.parseFloat(getComputedStyle(row, '::before').height),
+    );
+  expect(hueBox.y + hueBox.height).toBeLessThanOrEqual(covered);
+});
+
 for (const width of [768, 800]) {
   test(`a short ${width}px window shows the selected color, its controls and a live preview together`, async ({
     page,

@@ -103,6 +103,37 @@ test('the stacked props cards fit the page', async ({ page }) => {
     (element) => element.scrollWidth - element.closest('.props-table-scroll')!.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
+  // A description runs the card's whole width, not beside a column of labels.
+  const share = await page
+    .locator('#props .props-description')
+    .first()
+    .evaluate(
+      (description) =>
+        description.closest('td')!.getBoundingClientRect().width /
+        description.closest('tr')!.getBoundingClientRect().width,
+    );
+  expect(share).toBeGreaterThan(0.95);
+  const label = await page
+    .locator('#props td[data-label="Description"]')
+    .first()
+    .evaluate((cell) => getComputedStyle(cell, '::before').content);
+  expect(label).toBe('none');
+});
+
+test('a phone card runs a long list of values across the card and hides no lone value', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 390, height: 844 });
+  await page.goto('/page/button');
+  // Button's variant has nine values, one more than the list shows before it is cut.
+  const type = page.locator('#props td[data-label="Type"]').first();
+  const members = type.locator('.props-type__member');
+  await expect(members).toHaveCount(9);
+  await expect(type.locator('summary')).toHaveCount(0);
+  const lines = await members.evaluateAll(
+    (all) => new Set(all.map((member) => Math.round(member.getBoundingClientRect().top))).size,
+  );
+  expect(lines).toBeLessThan(6);
 });
 
 test('at twice the text size the search action stays on one line and the page clears the bar', async ({

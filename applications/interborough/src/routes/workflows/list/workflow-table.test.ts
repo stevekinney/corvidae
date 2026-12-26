@@ -98,24 +98,25 @@ describe('WorkflowTable', () => {
     });
 
     expect(getByText('Failed')).not.toBeNull();
-    // The name leads the row and links to the run; the identifier is shown whole, never cut.
+    // The name leads the row and links to the run; the identifier is whole in the markup, cut only by the styles.
     expect(getByRole('link', { name: /^Payment failing\s*, wf_/ })).not.toBeNull();
-    expect(getByText('wf_4a9f1234567890abcdef2c10')).not.toBeNull();
+    const id = container.querySelector('.weft-workflows-table__id');
+    expect(id?.textContent).toBe('wf_4a9f1234567890abcdef2c10');
+    expect(id?.getAttribute('title')).toBe('wf_4a9f1234567890abcdef2c10');
     expect(container.textContent).not.toContain('…');
   });
 
-  test('the run identifier breaks only after its separators', () => {
+  test('the run identifier keeps its last characters apart, so only its start gives way', () => {
     const { container } = render(WorkflowTable, {
-      props: { rows: [summary({ id: 'release-notes:run-1' })] },
+      props: { rows: [summary({ id: 'release-notes:run-1' }), summary({ id: 'run-1' })] },
     });
 
-    const id = container.querySelector('.weft-workflows-table__id') as HTMLElement;
-    expect(id.textContent).toBe('release-notes:run-1');
-    // A break opportunity follows each piece, and each piece ends at a separator (the last, at the end).
-    const pieces = Array.from(id.querySelectorAll('wbr')).map(
-      (breakOpportunity) => breakOpportunity.previousSibling?.textContent,
-    );
-    expect(pieces).toEqual(['release-', 'notes:', 'run-', '1']);
+    const starts = Array.from(container.querySelectorAll('.weft-workflows-table__id-start'));
+    expect(starts.map((start) => start.textContent)).toEqual(['release-not', '']);
+    expect(starts.map((start) => start.parentElement?.textContent)).toEqual([
+      'release-notes:run-1',
+      'run-1',
+    ]);
   });
 
   test('a row with revision defined renders a truncated monospace badge with the full id in its tooltip', async () => {

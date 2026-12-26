@@ -138,22 +138,16 @@
    * word for word, and nothing said it could be pressed (Loupe audit rounds two and three). The
    * edge is the shared control border, so an interactive chip is outlined where a label is only
    * filled; the chip's box is unchanged because the edge was always there, transparent. A focused
-   * chip hands the edge to the ring, and a selected or disabled one has its own. */
-  button.cinder-chip[data-cinder-variant='neutral']:not([aria-pressed='true'], :disabled):not(
-      :focus-visible
-    ) {
+   * chip hands the edge to the ring, and a selected or disabled one has its own. A status or accent
+   * chip rests the same way and keeps its hue in its label, so its tint is what says it is on. */
+  button.cinder-chip:not([aria-pressed='true'], :disabled):not(:focus-visible) {
     border-color: var(--cinder-border-control);
   }
 
-  /* Pressing any toggle chip darkens it a step further than hover, so a tap or click answers. */
-  button.cinder-chip:active:not(:disabled) {
-    /* cinder-allow-raw-color: structural-pattern — neutral pressed overlay tint, not a themeable surface */
-    --_cinder-chip-hover-overlay: light-dark(oklch(0% 0 0 / 0.16), oklch(100% 0 0 / 0.2));
-
-    background-image: linear-gradient(
-      var(--_cinder-chip-hover-overlay),
-      var(--_cinder-chip-hover-overlay)
-    );
+  /* Unfilled at rest, focused or not, since a filled chip among its neighbours reads as the chosen
+   * one. Only the colour is set: the hover and press overlays are the background's image. */
+  button.cinder-chip[data-cinder-variant]:not([aria-pressed='true'], :disabled) {
+    background-color: var(--cinder-surface-raised);
   }
 
   .cinder-chip[data-cinder-variant='success'] {
@@ -241,6 +235,18 @@
     }
   }
 
+  /* Pressing any toggle chip darkens it a step further than hover, so a tap or click answers. After
+   * the hover rule, which is as specific and would win. */
+  button.cinder-chip:active:not(:disabled) {
+    /* cinder-allow-raw-color: structural-pattern — neutral pressed overlay tint, not a themeable surface */
+    --_cinder-chip-hover-overlay: light-dark(oklch(0% 0 0 / 0.16), oklch(100% 0 0 / 0.2));
+
+    background-image: linear-gradient(
+      var(--_cinder-chip-hover-overlay),
+      var(--_cinder-chip-hover-overlay)
+    );
+  }
+
   /* ----------------------------------------
  * Pressed state (toggle chips)
  * ---------------------------------------- */
@@ -256,32 +262,9 @@
     border-color: var(--cinder-accent-border);
   }
 
-  /* Status pressed recipes remain solid status fills until their readable-foreground cleanup
-   * lands; they carry the check glyph too. */
-  .cinder-chip[aria-pressed='true'][data-cinder-variant='success'] {
-    background: var(--cinder-status-success-solid);
-    color: var(--cinder-status-success-contrast);
-    border-color: transparent;
-  }
-
-  .cinder-chip[aria-pressed='true'][data-cinder-variant='warning'] {
-    background: var(--cinder-status-warning-solid);
-    color: var(--cinder-status-warning-contrast);
-    border-color: transparent;
-  }
-
-  .cinder-chip[aria-pressed='true'][data-cinder-variant='danger'] {
-    background: var(--cinder-status-danger-solid);
-    color: var(--cinder-status-danger-contrast);
-    border-color: transparent;
-  }
-
-  .cinder-chip[aria-pressed='true'][data-cinder-variant='info'] {
-    background: var(--cinder-status-info-solid);
-    color: var(--cinder-status-info-contrast);
-    border-color: transparent;
-  }
-
+  /* A pressed status chip needs no rule of its own: it wears its status's tint, text and edge, with
+   * the check glyph. A solid fill outweighed the page's primary button, and a pressed Danger read as
+   * a delete button (owner, 2026-12-25). */
   .cinder-chip[aria-pressed='true'][data-cinder-variant='accent'] {
     background: var(--cinder-accent-background);
     color: var(--cinder-accent-text);
@@ -314,10 +297,8 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  /* Pressed danger, success, warning and info chips are solid fills, so the ring
-   * gets a page-coloured gap (COR-1498); a pressed accent chip is a tint and shares
-   * the gap so the focus ring never sits on its inset accent ring. Neutral pressed
-   * keeps the tight ring. */
+  /* Pressed status and accent chips are tints with an edge, so the ring gets a page-coloured gap
+   * and never sits on that edge (COR-1498). Neutral pressed keeps the tight ring. */
   button.cinder-chip[aria-pressed='true']:not([data-cinder-variant='neutral']):focus-visible {
     border-color: transparent;
     box-shadow: var(--_cinder-focus-ring-filled-shadow);
@@ -363,6 +344,13 @@
     background: var(--cinder-surface-inset);
     border-color: transparent;
     box-shadow: none;
+  }
+
+  /* A disabled toggle that is off keeps a toggle's outline, dimmed. Filled, it was the one chip in a
+   * row of outlined ones that looked chosen, and it read as a label. */
+  button.cinder-chip:disabled:not([aria-pressed='true']) {
+    background: transparent;
+    border-color: var(--cinder-border);
   }
 
   .cinder-chip__remove:disabled {
