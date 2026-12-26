@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3272",
+  "branch": "steve/cor-3272-copilot-adapter",
+  "checkedAt": "e5df33e83c78b43d925226ffa43223382bf013b7",
+  "briefVersion": "d0dac30ed08c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts asserts the exact client options; copilot-failures.test.ts: two users, one model, concurrent and after a revision change."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "copilot-failures.test.ts: TypeErrors, and zero clients for revoked, stale, epoch, missing grant, unknown deployment, missing entitlement and bad token prefix."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts identity cases; authType recorded by AC8: none, so neither user nor gh-cli is accepted."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts: custom tool names only, no run before approve and recheck, runtime permissions rejected."
+    },
+    {
+      "id": "AC4a",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts asserts the approval fields; unserializable arguments are refused."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts: events and state, cancel before and during start and approval, lost runtime, revoked grant, resume and state mismatch."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "copilot-failures.test.ts listModels cases; model-inference refused by TypeError."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "copilot-conformance.test.ts failed is empty; canary tests."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Coordinator decision: met. Sprite, SDK 2.0.16, runtime 1.0.129, live-check.ts sha256 1b49f1cd...: status and listModels identical in all cases. Cache file and strace agree over three runs each: connections to api.github.com:443 per run were 8 for the control, 4 for both client-token cases, 0 with nothing planted and 0 with a planted token and useLoggedInUser false; no other host. The cache file was written only in the control and client-token cases. No real account tested; no authType recorded, so AC3 uses its fallback."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "packages/operative-copilot/README.md."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "copilot-failures.test.ts: failure table and the next turn."
+    }
+  ]
+}

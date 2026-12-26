@@ -64,7 +64,8 @@ const otherBilling: Readonly<Record<ConnectionBilling, ConnectionBilling>> = {
 };
 
 function modeOf(connection: ModelConnection): ConformanceMode {
-  if (connection.runtime === 'local') return 'local';
+  // The keyless mode, not the runtime: a keyed connection can run on a local runtime too.
+  if (connection.auth === 'none') return 'local';
   return connection.auth === 'plan' ? 'subscription' : 'api';
 }
 
