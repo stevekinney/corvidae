@@ -34,3 +34,10 @@
 <div data-testid="text">
   <AppBar title={long} back={{ href: '/' }} />
 </div>
+<!-- COR-3626: Back as a button, and a left-to-right region that keeps its arrow. -->
+<div data-testid="back-button">
+  <AppBar title="Studio" back={{ onclick: () => {} }} />
+</div>
+<div data-testid="left-to-right-region" dir="ltr">
+  <AppBar title="Studio" back={{ href: '/' }} />
+</div>

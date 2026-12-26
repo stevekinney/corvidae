@@ -92,7 +92,7 @@
         {#if control.icon}
           {@render control.icon()}
         {:else}
-          <ChevronLeft class="cinder-icon-md" aria-hidden="true" />
+          <ChevronLeft class="cinder-icon-md cinder-app-bar__back-icon" aria-hidden="true" />
         {/if}
       </Button>
     {:else}
@@ -108,7 +108,7 @@
         {#if control.icon}
           {@render control.icon()}
         {:else}
-          <ChevronLeft class="cinder-icon-md" aria-hidden="true" />
+          <ChevronLeft class="cinder-icon-md cinder-app-bar__back-icon" aria-hidden="true" />
         {/if}
       </Button>
     {/if}
