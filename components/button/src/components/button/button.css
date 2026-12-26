@@ -441,6 +441,13 @@
     text-underline-offset: 0.15em;
   }
 
+  /* Air between the ring and the words, as `Link` has. The negative margin hands the room back, so
+   * focusing a link shifts nothing. */
+  .cinder-button.button-variant-link:focus-visible {
+    padding-inline: var(--cinder-space-0-5);
+    margin-inline: calc(-1 * var(--cinder-space-0-5));
+  }
+
   /* A link has no block padding to hand the label's overhang back to, so the label keeps its
      own line inside the box rather than reaching past it at large text sizes. */
   .cinder-button.button-variant-link .cinder-button__label {
