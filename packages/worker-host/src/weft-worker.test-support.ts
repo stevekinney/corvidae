@@ -593,6 +593,8 @@ export type HostRigOptions = Readonly<{
   adapter?: (adapter: WorkerEngineAdapter) => WorkerEngineAdapter;
   link?: (link: WorkerControlLink) => WorkerControlLink;
   binding?: WorkerHostPorts['binding'];
+  /** Who this process is enrolled as, when it is not the machine's own person and scope. */
+  enrolled?: Readonly<{ principal?: string; scope?: string }>;
 }>;
 
 /** One host process of the machine, over one of the two clients. */
@@ -650,8 +652,8 @@ export function createHostRig(options: HostRigOptions) {
     },
     enrollment: () => ({
       origin: ORIGIN,
-      principal: OWNER,
-      scope: SCOPE,
+      principal: options.enrolled?.principal ?? OWNER,
+      scope: options.enrolled?.scope ?? SCOPE,
       generation: machine.generation,
     }),
     registration: {

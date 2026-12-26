@@ -14,8 +14,10 @@ import {
   createEngineRig,
   createEnrolledMachine,
   failureOf,
+  heldHeartbeats,
   lose,
   recordOf,
+  serve,
   shutDown,
   tap,
   TRANSPORTS,
@@ -27,7 +29,7 @@ import {
   type HostRigOptions,
   type Transport,
 } from './weft-worker.test-support.ts';
-import { barrier } from './worker-host.test-support.ts';
+import { barrier, OTHER_OWNER } from './worker-host.test-support.ts';
 
 useRigCleanup();
 
@@ -36,6 +38,7 @@ const ambiguous = { status: 'ambiguous', dispatched: true };
 const modelInput = { model: 'model-one', tools: [], input: { prompt: 'hello' } };
 const LEASE = { leaseMilliseconds: 1500 };
 const OTHER = '30000000-0000-4000-8000-000000000001';
+const OTHER_SCOPE = '10000000-0000-4000-8000-000000000009';
 
 async function startModel(rig: EngineRig, machine: EnrolledMachine, retry = false) {
   rig.claims.header = machine.connectionClaim();
@@ -82,8 +85,8 @@ async function die(
   tap.state.partitioned = false;
 }
 
-/** A second installation of the same person, whose own records hold nothing. */
-async function secondInstallation(): Promise<{
+/** Another installation, of the same person and scope unless `change` says otherwise. */
+async function secondInstallation(change: NonNullable<HostRigOptions['enrolled']> = {}): Promise<{
   other: EnrolledMachine;
   options: Partial<HostRigOptions>;
 }> {
@@ -92,11 +95,14 @@ async function secondInstallation(): Promise<{
   return {
     other: { ...other, installationId: OTHER, connections: other.connections },
     options: {
+      enrolled: change,
       binding: {
         ...binding,
         async status() {
           const status = await binding.status();
-          return status.ok ? { ...status, installationId: OTHER } : status;
+          if (!status.ok) return status;
+          const person = change.principal ? { principalId: change.principal } : {};
+          return { ...status, installationId: OTHER, ...person };
         },
       },
     },
@@ -295,6 +301,56 @@ describe('AC6', () => {
       });
     }
 
+    for (const [who, change] of [
+      ['another person', { principal: OTHER_OWNER }],
+      ['another scope', { scope: OTHER_SCOPE }],
+      ['another installation', {}],
+    ] as const) {
+      test(`${transport}: a call taken by ${who} is ambiguous, and no retry repeats it`, async () => {
+        const { rig, machine } = await world(LEASE);
+        const host = await connected(transport, rig, machine);
+        machine.state.provider = () => new Promise<never>(() => {});
+        const { handle, operationId } = await startModel(rig, machine, true);
+        await waitUntil(() => machine.state.providerCalls.length === 1);
+        await die(transport, rig, machine, host, operationId);
+        const { other, options } = await secondInstallation(change);
+        await connected(transport, rig, other, options);
+
+        expect(await handle.result()).toEqual(ambiguous);
+        expect(await rig.operations()).toEqual([operationId]);
+        expect(machine.state.providerCalls).toHaveLength(1);
+        expect(other.state.providerCalls).toHaveLength(0);
+      });
+    }
+
+    test(`${transport}: a second installation that was waiting answers the next attempt as ambiguous`, async () => {
+      const { rig, machine } = await world(LEASE);
+      const { other, options } = await secondInstallation();
+      const heartbeat = barrier();
+      const reconnect = barrier();
+      const held = heldReconnect(reconnect);
+      const host = serve({
+        transport,
+        rig,
+        machine: other,
+        ...options,
+        link: (link) => heldHeartbeats(held.link!(link), heartbeat),
+      });
+      const { handle, operationId } = await startModel(rig, machine);
+      await waitUntil(() => tap.state.tasks === 1);
+      lose(transport);
+      await rig.until(operationId, 'queued');
+      reconnect.release();
+      tap.state.partitioned = false;
+      await waitUntil(() => tap.state.tasks === 2);
+      heartbeat.release();
+      await host.ready();
+
+      expect(await handle.result()).toEqual(ambiguous);
+      expect(await attemptOf(rig, operationId)).toBe(2);
+      expect(other.state.providerCalls).toHaveLength(0);
+    });
+
     for (const recorded of [true, false]) {
       const name = recorded ? 'gives the recorded outcome' : 'stands without a record';
       test(`${transport}: a refusal of this installation ${name}`, async () => {
@@ -343,6 +399,25 @@ describe('AC7', () => {
       await waitUntil(() => machine.state.events.length === 1);
       expect(machine.state.events).toMatchObject([{ observation: { outcome: 'succeeded' } }]);
       expect(machine.state.providerCalls).toHaveLength(1);
+    });
+
+    test(`${transport}: a drain while a restarted process reads the record is ambiguous`, async () => {
+      const { rig, machine } = await world(LEASE);
+      const host = await connected(transport, rig, machine);
+      machine.state.provider = () => new Promise<never>(() => {});
+      const { handle, operationId } = await startModel(rig, machine, true);
+      await waitUntil(() => machine.state.providerCalls.length === 1);
+      await die(transport, rig, machine, host, operationId);
+      // As with an asynchronous adapter, the record's first read is still out when the drain ends.
+      const read = machine.callFaults.hold('read');
+      const second = await connected(transport, rig, machine);
+      await read.entered;
+      void second.host.drain(1);
+
+      expect(await handle.result()).toEqual(ambiguous);
+      expect(await rig.operations()).toEqual([operationId]);
+      expect(machine.state.providerCalls).toHaveLength(1);
+      read.release();
     });
 
     test(`${transport}: row Unknown, Connection: a revocation is ambiguous, and no retry repeats it`, async () => {

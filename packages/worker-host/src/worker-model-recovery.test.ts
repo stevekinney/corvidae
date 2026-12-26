@@ -503,6 +503,50 @@ describe('AC8', () => {
     ]);
   });
 
+  test('a second process that starts mid-call loses no outcome and repeats nothing', async () => {
+    const machine = await createEnrolledMachine();
+    const gate = barrier();
+    machine.state.provider = async (_signal, provider) => {
+      await gate.pause();
+      provider.report({ usage: { inputTokens: 12, outputTokens: 3 } });
+      return { text: 'generated' };
+    };
+    const call = modelCall(machine);
+    const first = call.run();
+    await waitUntil(() => machine.state.providerCalls.length === 1);
+    const second = machine.another();
+    await second.publishUnpublished();
+    gate.release();
+
+    expect(await first).toMatchObject({ status: 'completed' });
+    expect(await recordOf(machine)).toMatchObject({
+      state: 'answered',
+      status: 'completed',
+      published: true,
+      usage: { inputTokens: 12 },
+    });
+    expect(await call.run()).toMatchObject({ output: { text: 'generated' } });
+    expect(await modelCall(machine, {}, () => second).run()).toEqual(ambiguous);
+    expect(machine.state.providerCalls).toHaveLength(1);
+    // The one event is the one already published, which cannot change under its `eventId`.
+    expect(machine.state.events).toMatchObject([{ observation: { outcome: 'started' } }]);
+  });
+
+  test('a call refused after a second process published its record still leaves none', async () => {
+    const machine = await createEnrolledMachine();
+    const written = machine.callFaults.hold('write');
+    const call = modelCall(machine);
+    const first = call.run();
+    await written.entered;
+    await machine.another().publishUnpublished();
+    call.authority.current = { ok: false, outcome: 'revoked', reason: 'grant_revoked' };
+    written.release();
+
+    expect(await first).toMatchObject({ dispatched: false });
+    expect(await recordOf(machine)).toBeUndefined();
+    expect(machine.state.providerCalls).toHaveLength(0);
+  });
+
   test('a sink that throws changes nothing, and a republish is the same event', async () => {
     const machine = await createEnrolledMachine();
     const offered: unknown[] = [];

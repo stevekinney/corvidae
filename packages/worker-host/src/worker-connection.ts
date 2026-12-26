@@ -430,6 +430,21 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
     );
   }
 
+  /**
+   * Replaces the `sending` record a run wrote, or removes it with `undefined`. A process that
+   * started since may have published it, which changes that one field. Says which it replaced.
+   */
+  async function replaceSending(
+    sending: NonNullable<Progress['sending']>,
+    next: (published: boolean) => Uint8Array | null,
+  ): Promise<Uint8Array | null | undefined> {
+    const key = modelCallKey(sending.record.operationId);
+    const unpublished = next(false);
+    if (await write(key, sending.bytes, unpublished)) return unpublished;
+    await write(key, encodeModelCallRecord({ ...sending.record, published: true }), next(true));
+    return undefined;
+  }
+
   /** Publishes a record's event and marks it published. A failure leaves it for a later process. */
   async function publish(key: string, bytes: Uint8Array): Promise<void> {
     const record = decodeModelCallRecord(bytes);
@@ -549,16 +564,17 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
       progress.sending = { record: sending, bytes };
       return undefined;
     }
-    // Another process wrote first, so this run is not the live one.
+    // Another process wrote first, so this run is not the live one and the record is not its own.
+    ours.delete(operationId);
     live.delete(operationId);
     progress.owns = false;
     return (await lookup(request)) ?? ambiguous;
   }
 
   /** Removes the record of a call that was not sent. One that stays reads as ambiguous. */
-  async function forget(request: WorkerConnectionRequest, progress: Progress): Promise<void> {
+  async function forget(progress: Progress): Promise<void> {
     try {
-      await write(modelCallKey(request.operationId), progress.sending!.bytes, null);
+      await replaceSending(progress.sending!, () => null);
     } catch {
       // The next delivery finds `sending` and calls nothing.
     }
@@ -582,18 +598,31 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
         ? result.status
         : 'ambiguous';
     try {
-      const { record: sending, bytes } = progress.sending!;
-      const key = modelCallKey(operationId);
-      const answered = encodeModelCallRecord({
-        ...sending,
-        state: 'answered',
-        status,
-        endedAt: new Date().toISOString(),
-        ...progress.report,
-      });
-      if (await write(key, bytes, answered)) void publish(key, answered);
+      const { record: sending } = progress.sending!;
+      const endedAt = new Date().toISOString();
+      // A record another process published stays marked so: its event cannot change.
+      const answered = await replaceSending(progress.sending!, (published) =>
+        encodeModelCallRecord({
+          ...sending,
+          published,
+          state: 'answered',
+          status,
+          endedAt,
+          ...progress.report,
+        }),
+      );
+      if (answered) void publish(modelCallKey(operationId), answered);
     } catch {
       // The record stays `sending`, and a later process publishes it as that.
+    }
+  }
+
+  /** Whether the operation has a record. One that cannot be read counts as one. */
+  async function hasRecord(operationId: string): Promise<boolean> {
+    try {
+      return (await storage.get(modelCallKey(operationId))) !== null;
+    } catch {
+      return true;
     }
   }
 
@@ -632,11 +661,11 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
           // Nothing may await from here to `send`.
           ready = lastCheck(request, context, connection, admitted);
         } catch (error) {
-          await forget(request, progress);
+          await forget(progress);
           throw error;
         }
         if ('result' in ready) {
-          await forget(request, progress);
+          await forget(progress);
           return ready.result;
         }
         const { activity, credential } = ready;
@@ -742,18 +771,14 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
       return request.success ? lookup(request.data) : undefined;
     },
 
-    /** Whether the operation has a record. One that cannot be read counts as one. */
-    async hasRecord(operationId: string): Promise<boolean> {
-      try {
-        return (await storage.get(modelCallKey(operationId))) !== null;
-      } catch {
-        return true;
-      }
-    },
+    hasRecord,
 
-    /** Whether this instance called `send` for the operation. */
-    sent(operationId: string): boolean {
-      return sends.has(operationId);
+    /**
+     * Whether `send` may have been called for the operation: this instance called it, or another
+     * process wrote a record, which this one cannot tell from a call that was sent.
+     */
+    async mayHaveSent(operationId: string): Promise<boolean> {
+      return sends.has(operationId) || (!ours.has(operationId) && (await hasRecord(operationId)));
     },
 
     /**

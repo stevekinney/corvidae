@@ -223,6 +223,8 @@ type Run = Delivery & {
   /** Set once the client gave up on it, after which it is never delivered again. */
   abandoned: boolean;
   invoked: boolean;
+  /** The highest attempt delivered to this process, which a waiting run is judged by. */
+  attempt: number;
   value?: unknown;
 };
 
@@ -401,6 +403,8 @@ export function createWeftWorker(options: WeftWorkerOptions) {
   let invoked = 0;
   let draining = false;
   let attached: WeftWorkerHost | undefined;
+  /** The installation this process runs as: the host's own, once it has registered. */
+  let installationId = registration.installationId;
 
   /** Something a waiting delivery may depend on moved: readiness, a slot, a drain or an abort. */
   function changed(): void {
@@ -415,11 +419,11 @@ export function createWeftWorker(options: WeftWorkerOptions) {
   }
 
   /** How one host answer ends the operation, or `undefined` to wait and deliver it again. */
-  async function offer(run: Run, attemptNumber: number): Promise<Ending | undefined> {
+  async function offer(run: Run): Promise<Ending | undefined> {
     const host = attached!;
     const result = await host.deliver(run.request, {
       engineActivityId: run.request.operationId,
-      attemptNumber,
+      attemptNumber: run.attempt,
     });
     switch (result.outcome) {
       case 'completed':
@@ -433,7 +437,7 @@ export function createWeftWorker(options: WeftWorkerOptions) {
         // A drain deadline or revocation stops the host; a cancellation leaves it running.
         return run.connection &&
           host.status().state === 'stopped' &&
-          connections!.activities.sent(run.request.operationId)
+          (await connections!.activities.mayHaveSent(run.request.operationId))
           ? ambiguous
           : failed(WEFT_WORKER_FAILURES.unknownOutcome);
       case 'cancelled':
@@ -442,14 +446,18 @@ export function createWeftWorker(options: WeftWorkerOptions) {
         const { state } = host.status();
         if (state === 'draining' || state === 'stopped') return held;
         const { reason } = result.refusal;
+        // Delivered before, and addressed to an installation this one is not: it may have been sent
+        // there. Compared here, because the host names the person and the scope first, and a host
+        // that is not yet heard names neither.
+        if (run.connection && run.attempt > 1 && run.connection.installationId !== installationId) {
+          return ambiguous;
+        }
         if (reason === 'heartbeat_stale' || reason === 'no_capacity') return undefined;
         if (reason === 'worker_draining') return held;
         if (run.connection) {
           // A call with a record is never reported as refused: it may have been sent.
           const recorded = await connections!.activities.recorded(run.connection);
           if (recorded) return { kind: 'value', value: recorded };
-          // Delivered before, so an installation the claim does not name may have sent it.
-          if (reason === 'installation_changed' && attemptNumber > 1) return ambiguous;
         }
         // A host that is still running answers this only when its own check threw.
         if (reason === 'worker_not_active') return failed(WEFT_WORKER_FAILURES.admissionFailed);
@@ -458,11 +466,11 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     }
   }
 
-  async function deliver(run: Run, attemptNumber: number): Promise<Ending> {
+  async function deliver(run: Run): Promise<Ending> {
     for (;;) {
       if (run.abandoned || draining) return held;
       const seen = revision;
-      const ending = await offer(run, attemptNumber);
+      const ending = await offer(run);
       if (ending) return ending;
       await changeAfter(seen);
     }
@@ -475,10 +483,11 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     changed();
   }
 
-  function begin(delivery: Delivery, attemptNumber: number): Run {
+  function begin(delivery: Delivery, attempt: number): Run {
     const { promise, resolve } = Promise.withResolvers<Ending>();
     const run: Run = {
       ...delivery,
+      attempt,
       ending: promise,
       end: resolve,
       abandoned: false,
@@ -488,7 +497,7 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     // Started a turn later, so the caller has watched the task's signal first.
     queueMicrotask(
       () =>
-        void deliver(run, attemptNumber).then(
+        void deliver(run).then(
           (ending) => finish(run, ending),
           () => finish(run, failed(WEFT_WORKER_FAILURES.admissionFailed)),
         ),
@@ -521,6 +530,10 @@ export function createWeftWorker(options: WeftWorkerOptions) {
       const delivery = supersede(operationId, attempt);
       let run = runs.get(operationId);
       let ending: Ending | undefined;
+      if (run && attempt > run.attempt) {
+        run.attempt = attempt;
+        changed();
+      }
       // Called once and given up on: never call it again, whatever this process is doing now.
       if (givenUp.has(operationId)) {
         run = undefined;
@@ -685,6 +698,7 @@ export function createWeftWorker(options: WeftWorkerOptions) {
     }
     const enrolled = enrollment();
     if (!enrolled) throw new Error('This machine is not enrolled.');
+    ({ installationId } = request);
     const answer = parseWorkerRegistrationResponse({
       version: 1,
       kind: 'worker-registration-response',
