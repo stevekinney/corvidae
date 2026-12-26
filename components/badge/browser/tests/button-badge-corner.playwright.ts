@@ -9,6 +9,8 @@ import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-
 
 test('a badge inside a button is concentric with the button corner', async ({ page }) => {
   await page.goto(fixtureRoute('badge'), { waitUntil: 'load' });
+  // The fixture mounts after window load, and `evaluate` does not wait for an element.
+  await page.locator('.cinder-badge').first().waitFor({ state: 'attached' });
   const radii = await page.evaluate(() => {
     const badge = document.querySelector('.cinder-badge');
     if (badge === null) throw new Error('Missing Badge.');

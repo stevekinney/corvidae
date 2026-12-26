@@ -89,6 +89,8 @@ async function checkStates(
   label: string = String(width),
 ): Promise<void> {
   await page.goto(fixtureRoute('account-states'), { waitUntil: 'load' });
+  // The fixture mounts after window load, and `evaluate` does not wait for an element.
+  await page.locator('[data-state]').first().waitFor({ state: 'attached' });
   await page.evaluate(
     ({ name, prefix }) => {
       const root = document.documentElement;
