@@ -495,10 +495,11 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
   };
   /** The outermost element that keeps `element` from being seen. */
   const hiderOf = (element: Element): Element | undefined => {
-    const invisible = style(element).visibility !== 'visible';
+    const unseen = (at: Element) => /^(?:hidden|collapse)$/u.test(style(at).visibility);
+    const invisible = unseen(element);
     let hider: Element | undefined;
     for (let at: Element | null = element; at !== null && at !== scope; at = at.parentElement) {
-      if (hides(at) || (invisible && style(at).visibility !== 'visible')) hider = at;
+      if (hides(at) || (invisible && unseen(at))) hider = at;
     }
     return hider;
   };
