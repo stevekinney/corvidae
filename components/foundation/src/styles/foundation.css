@@ -259,11 +259,11 @@
    inherit from it as they do anywhere. `:where()` in this layer, so any size a component sets wins. */
 :where(
   .cinder-article
-    :is([class^='cinder-'], [class*=' cinder-']):not(
+    :where([class^='cinder-'], [class*=' cinder-']):not(
       :where(
         .cinder-article
-          :is([class^='cinder-'], [class*=' cinder-'])
-          :is([class^='cinder-'], [class*=' cinder-'])
+          :where([class^='cinder-'], [class*=' cinder-'])
+          :where([class^='cinder-'], [class*=' cinder-'])
       )
     )
 ) {

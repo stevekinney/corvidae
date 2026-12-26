@@ -369,428 +369,432 @@ svg.cinder-icon-lg {
   font-weight: var(--_cinder-prose-font-weight, revert-layer);
   line-height: var(--_cinder-prose-line-height);
   letter-spacing: var(--_cinder-prose-letter-spacing, revert-layer);
+}
 
-  /* Every element below the root, except a Cinder component below an article and everything
-   * inside it: a component's own styles then win without an opt-out, although this layer is later
-   * than theirs. A component is an element with a class that starts `cinder-`; the wrappers
-   * Cinder's Markdown renderer adds are not. Markdown is styled whole, wherever it is: a custom
-   * node may carry any class. */
-  /* Every `:not()` here takes one argument. Bun lowers a list to `:-webkit-any()`, which drops a
-   * selector with a combinator, and the whole skip then matches nothing. */
-  /* The first test adds nothing to what `&` already says. It is here for speed: every rule below
-   * matches any element, and this fails an element outside prose before the long `:not()` is read. */
-  &
-    :where(.cinder-article *, .cinder-markdown-content *):where(
-      :not(
-        :where(
-          .cinder-article
-            :is([class^='cinder-'], [class*=' cinder-']):not(
-              :where(
-                .cinder-article,
-                .cinder-markdown-content,
-                .cinder-markdown-table,
-                .cinder-markdown-table-frame,
-                .cinder-markdown-table-scroller,
-                .cinder-markdown-table-cue,
-                .cinder-markdown-pending
-              )
-            ),
-          .cinder-article
-            :is([class^='cinder-'], [class*=' cinder-']):not(
-              :where(
-                .cinder-article,
-                .cinder-markdown-content,
-                .cinder-markdown-table,
-                .cinder-markdown-table-frame,
-                .cinder-markdown-table-scroller,
-                .cinder-markdown-table-cue,
-                .cinder-markdown-pending
-              )
+/* Every element below a root, except a Cinder component below an article and everything inside it:
+ * a component's own styles then win without an opt-out, although this layer is later than theirs.
+ * A component is an element with a class that starts `cinder-`; the wrappers Cinder's Markdown
+ * renderer adds are not. Markdown is styled whole, wherever it is: a custom node may carry any
+ * class. */
+/* The rules below match any element, on every page that loads Cinder, so their cost is paid
+ * everywhere:
+ *
+ * - The first test says "below a root", inside `:where()`, so that an element outside prose fails
+ *   before the long `:not()` is read. A `.root &` or `:is()` ancestor is read after it, and Bun
+ *   lowers `:is()` to prefixed copies of every rule.
+ * - The last `:not()` matches no element. It gives each rule the specificity of one class. */
+/* Every `:not()` here takes one argument. Bun lowers a list to `:-webkit-any()`, which drops a
+ * selector with a combinator, and the whole skip then matches nothing. */
+:where(.cinder-article *, .cinder-markdown-content *):where(
+    :not(
+      :where(
+        .cinder-article
+          :where([class^='cinder-'], [class*=' cinder-']):not(
+            :where(
+              .cinder-article,
+              .cinder-markdown-content,
+              .cinder-markdown-table,
+              .cinder-markdown-table-frame,
+              .cinder-markdown-table-scroller,
+              .cinder-markdown-table-cue,
+              .cinder-markdown-pending
             )
-            *
-        ):not(:where(.cinder-markdown-content *))
-      )
-    ) {
-    /* Text keeps the measure; code, tables and figures may be as wide as the container. */
-    &:where(
-      p,
-      ul,
-      ol,
-      h1,
-      h2,
-      h3,
-      h4,
-      h5,
-      h6,
-      blockquote,
-      dl,
-      details,
-      figcaption,
-      .footnotes,
-      [data-footnotes]
-    ) {
-      max-inline-size: var(--_cinder-prose-measure, revert-layer);
-    }
+          ),
+        .cinder-article
+          :where([class^='cinder-'], [class*=' cinder-']):not(
+            :where(
+              .cinder-article,
+              .cinder-markdown-content,
+              .cinder-markdown-table,
+              .cinder-markdown-table-frame,
+              .cinder-markdown-table-scroller,
+              .cinder-markdown-table-cue,
+              .cinder-markdown-pending
+            )
+          )
+          *
+      ):not(:where(.cinder-markdown-content *))
+    )
+  ):not(.cinder-_prose-none) {
+  /* Text keeps the measure; code, tables and figures may be as wide as the container. */
+  &:where(
+    p,
+    ul,
+    ol,
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    blockquote,
+    dl,
+    details,
+    figcaption,
+    .footnotes,
+    [data-footnotes]
+  ) {
+    max-inline-size: var(--_cinder-prose-measure, revert-layer);
+  }
 
-    /* A CodeBlock's own `pre` is CodeBlock's to style, in Markdown too. */
-    &:where(p, ul, ol, blockquote, pre:not(:where(.cinder-code-block pre)), table) {
-      margin-block: 0 var(--_cinder-prose-flow);
-    }
+  /* A CodeBlock's own `pre` is CodeBlock's to style, in Markdown too. */
+  &:where(p, ul, ol, blockquote, pre:not(:where(.cinder-code-block pre)), table) {
+    margin-block: 0 var(--_cinder-prose-flow);
+  }
 
-    &:where(figure, dl, details, .katex-display, math[display='block'], img, picture, video) {
-      margin-block-end: var(--_cinder-prose-block-flow, revert-layer);
-    }
+  &:where(figure, dl, details, .katex-display, math[display='block'], img, picture, video) {
+    margin-block-end: var(--_cinder-prose-block-flow, revert-layer);
+  }
 
-    /* A component takes no margin of its own, so the block after it makes the space. */
-    :where(.cinder-article :is([class^='cinder-'], [class*=' cinder-']))
-      + &:where(p, ul, ol, blockquote, pre, table, figure, dl, details) {
-      margin-block-start: var(--_cinder-prose-after-component, revert-layer);
-    }
+  /* A component takes no margin of its own, so the block after it makes the space. */
+  :where(.cinder-article :where([class^='cinder-'], [class*=' cinder-']))
+    + &:where(p, ul, ol, blockquote, pre, table, figure, dl, details) {
+    margin-block-start: var(--_cinder-prose-after-component, revert-layer);
+  }
 
-    &:where(h1, h2, h3, h4, h5, h6) {
-      margin-block: var(--cinder-space-4) var(--_cinder-prose-heading-after);
-      overflow-wrap: var(--_cinder-prose-wrap, revert-layer);
-    }
+  &:where(h1, h2, h3, h4, h5, h6) {
+    margin-block: var(--cinder-space-4) var(--_cinder-prose-heading-after);
+    overflow-wrap: var(--_cinder-prose-wrap, revert-layer);
+  }
 
-    &:where(h1) {
-      margin-block-start: var(--_cinder-prose-h1-before, var(--cinder-space-4));
-      font-size: var(--_cinder-prose-h1-size, revert-layer);
-      font-weight: var(--_cinder-prose-h1-weight, revert-layer);
-      line-height: var(--_cinder-prose-h1-line-height, var(--cinder-leading-tight));
-      letter-spacing: var(--_cinder-prose-h1-tracking, revert-layer);
-    }
+  &:where(h1) {
+    margin-block-start: var(--_cinder-prose-h1-before, var(--cinder-space-4));
+    font-size: var(--_cinder-prose-h1-size, revert-layer);
+    font-weight: var(--_cinder-prose-h1-weight, revert-layer);
+    line-height: var(--_cinder-prose-h1-line-height, var(--cinder-leading-tight));
+    letter-spacing: var(--_cinder-prose-h1-tracking, revert-layer);
+  }
 
-    &:where(h2) {
-      margin-block-start: var(--_cinder-prose-h2-before, var(--cinder-space-4));
-      font-size: var(--_cinder-prose-h2-size, revert-layer);
-      font-weight: var(--_cinder-prose-h2-weight, revert-layer);
-      line-height: var(--_cinder-prose-h2-line-height, var(--cinder-leading-tight));
-      letter-spacing: var(--_cinder-prose-h2-tracking, revert-layer);
-    }
+  &:where(h2) {
+    margin-block-start: var(--_cinder-prose-h2-before, var(--cinder-space-4));
+    font-size: var(--_cinder-prose-h2-size, revert-layer);
+    font-weight: var(--_cinder-prose-h2-weight, revert-layer);
+    line-height: var(--_cinder-prose-h2-line-height, var(--cinder-leading-tight));
+    letter-spacing: var(--_cinder-prose-h2-tracking, revert-layer);
+  }
 
-    &:where(h3) {
-      margin-block-start: var(--_cinder-prose-h3-before, var(--cinder-space-4));
-      font-size: var(--_cinder-prose-h3-size, revert-layer);
-      font-weight: var(--_cinder-prose-h3-weight, revert-layer);
-      line-height: var(--_cinder-prose-h3-line-height, var(--cinder-leading-tight));
-      letter-spacing: var(--_cinder-prose-h3-tracking, revert-layer);
-    }
+  &:where(h3) {
+    margin-block-start: var(--_cinder-prose-h3-before, var(--cinder-space-4));
+    font-size: var(--_cinder-prose-h3-size, revert-layer);
+    font-weight: var(--_cinder-prose-h3-weight, revert-layer);
+    line-height: var(--_cinder-prose-h3-line-height, var(--cinder-leading-tight));
+    letter-spacing: var(--_cinder-prose-h3-tracking, revert-layer);
+  }
 
-    &:where(h4, h5, h6) {
-      margin-block-start: var(--_cinder-prose-h4-before, var(--cinder-space-4));
-      font-size: var(--_cinder-prose-h4-size, revert-layer);
-      font-weight: var(--_cinder-prose-h4-weight, revert-layer);
-      line-height: var(--_cinder-prose-h4-line-height, var(--cinder-leading-tight));
-      letter-spacing: var(--_cinder-prose-h4-tracking, revert-layer);
-    }
+  &:where(h4, h5, h6) {
+    margin-block-start: var(--_cinder-prose-h4-before, var(--cinder-space-4));
+    font-size: var(--_cinder-prose-h4-size, revert-layer);
+    font-weight: var(--_cinder-prose-h4-weight, revert-layer);
+    line-height: var(--_cinder-prose-h4-line-height, var(--cinder-leading-tight));
+    letter-spacing: var(--_cinder-prose-h4-tracking, revert-layer);
+  }
 
-    &:where(
-      h1:first-child,
-      h2:first-child,
-      h3:first-child,
-      p:first-child,
-      ul:first-child,
-      ol:first-child
-    ) {
-      margin-block-start: 0;
-    }
+  &:where(
+    h1:first-child,
+    h2:first-child,
+    h3:first-child,
+    p:first-child,
+    ul:first-child,
+    ol:first-child
+  ) {
+    margin-block-start: 0;
+  }
 
-    &:where(p, li, dd) {
-      overflow-wrap: var(--_cinder-prose-wrap, revert-layer);
-    }
+  &:where(p, li, dd) {
+    overflow-wrap: var(--_cinder-prose-wrap, revert-layer);
+  }
 
-    &:where(strong, b) {
-      font-weight: var(--_cinder-prose-strong-weight, revert-layer);
-    }
+  &:where(strong, b) {
+    font-weight: var(--_cinder-prose-strong-weight, revert-layer);
+  }
 
-    &:where(a) {
-      color: var(--_cinder-prose-link-color, revert-layer);
-      text-decoration-line: var(--_cinder-prose-link-decoration, revert-layer);
-      overflow-wrap: var(--_cinder-prose-wrap, revert-layer);
-    }
+  &:where(a) {
+    color: var(--_cinder-prose-link-color, revert-layer);
+    text-decoration-line: var(--_cinder-prose-link-decoration, revert-layer);
+    overflow-wrap: var(--_cinder-prose-wrap, revert-layer);
+  }
 
-    &:where(a):hover {
-      color: var(--_cinder-prose-link-color-hover, revert-layer);
-    }
+  &:where(a):hover {
+    color: var(--_cinder-prose-link-color-hover, revert-layer);
+  }
 
-    /* A footnote reference sits above the line without pushing the lines apart. */
-    &:where(sup, sub) {
-      line-height: var(--_cinder-prose-reference-line-height, revert-layer);
-    }
+  /* A footnote reference sits above the line without pushing the lines apart. */
+  &:where(sup, sub) {
+    line-height: var(--_cinder-prose-reference-line-height, revert-layer);
+  }
 
-    &:where(li) {
-      margin-block-start: var(--_cinder-prose-item-gap);
-    }
+  &:where(li) {
+    margin-block-start: var(--_cinder-prose-item-gap);
+  }
 
-    /* A block inside a list item (the paragraph of a loose list, a nested list) never carries the
+  /* A block inside a list item (the paragraph of a loose list, a nested list) never carries the
      * trailing margin a top-level block does: the list's own margin is the one space after the
      * list. A loose item's paragraph margin plus the list margin plus the next heading's top margin
      * stacked to about 30px after a list against 10px after a paragraph (Loupe audit round three,
      * 2026-12-16). */
-    :where(li) > &:where(p, ul, ol, blockquote, pre, table):last-child {
-      margin-block-end: 0;
-    }
+  :where(li) > &:where(p, ul, ol, blockquote, pre, table):last-child {
+    margin-block-end: 0;
+  }
 
-    &:where(ul, ol) {
-      padding-inline-start: var(--cinder-space-6);
-    }
+  &:where(ul, ol) {
+    padding-inline-start: var(--cinder-space-6);
+  }
 
-    &:where(
-      ul[data-type='taskList'],
-      ul.contains-task-list,
-      ol.contains-task-list,
-      ul:has(> li[data-item-type='task']),
-      ol:has(> li[data-item-type='task'])
-    ) {
-      padding-inline-start: 0;
-      list-style: none;
-    }
+  &:where(
+    ul[data-type='taskList'],
+    ul.contains-task-list,
+    ol.contains-task-list,
+    ul:has(> li[data-item-type='task']),
+    ol:has(> li[data-item-type='task'])
+  ) {
+    padding-inline-start: 0;
+    list-style: none;
+  }
 
-    &:where(li[data-type='taskItem'], li[data-item-type='task']) {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: flex-start;
-      column-gap: var(--cinder-space-2);
-      list-style: none;
-    }
+  &:where(li[data-type='taskItem'], li[data-item-type='task']) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: flex-start;
+    column-gap: var(--cinder-space-2);
+    list-style: none;
+  }
 
-    /* A GitHub-style task item is a checkbox followed by loose text and inline elements. In an
+  /* A GitHub-style task item is a checkbox followed by loose text and inline elements. In an
      * article it stays a line of text, so that inline code and links do not become grid rows. */
-    &:where(li.task-list-item) {
-      display: var(--_cinder-prose-task-display);
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: flex-start;
-      column-gap: var(--cinder-space-2);
-      list-style: none;
-      padding-inline-start: var(--_cinder-prose-task-indent, revert-layer);
-    }
+  &:where(li.task-list-item) {
+    display: var(--_cinder-prose-task-display);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: flex-start;
+    column-gap: var(--cinder-space-2);
+    list-style: none;
+    padding-inline-start: var(--_cinder-prose-task-indent, revert-layer);
+  }
 
-    :where(li[data-type='taskItem'], li.task-list-item, li[data-item-type='task'])
-      > &:where(label, input[type='checkbox']) {
-      grid-column: 1;
-      grid-row: 1;
-      margin-block-start: 0.25em;
-    }
+  :where(li[data-type='taskItem'], li.task-list-item, li[data-item-type='task'])
+    > &:where(label, input[type='checkbox']) {
+    grid-column: 1;
+    grid-row: 1;
+    margin-block-start: 0.25em;
+  }
 
-    /* Floated in an article, so the space the source leaves after it starts no line. */
-    :where(li.task-list-item) > &:where(input[type='checkbox']),
-    :where(li.task-list-item) > p:first-child > &:where(input[type='checkbox']) {
-      float: var(--_cinder-prose-task-float, revert-layer);
-    }
+  /* Floated in an article, so the space the source leaves after it starts no line. */
+  :where(li.task-list-item) > &:where(input[type='checkbox']),
+  :where(li.task-list-item) > p:first-child > &:where(input[type='checkbox']) {
+    float: var(--_cinder-prose-task-float, revert-layer);
+  }
 
-    :where(li.task-list-item) > &:where(input[type='checkbox']) {
-      display: inline-block;
-      inline-size: var(--_cinder-prose-task-box, revert-layer);
-      block-size: var(--_cinder-prose-task-box, revert-layer);
-      margin-inline-start: var(--_cinder-prose-task-pull, revert-layer);
-      margin-inline-end: var(--_cinder-prose-task-gap, revert-layer);
-    }
+  :where(li.task-list-item) > &:where(input[type='checkbox']) {
+    display: inline-block;
+    inline-size: var(--_cinder-prose-task-box, revert-layer);
+    block-size: var(--_cinder-prose-task-box, revert-layer);
+    margin-inline-start: var(--_cinder-prose-task-pull, revert-layer);
+    margin-inline-end: var(--_cinder-prose-task-gap, revert-layer);
+  }
 
-    :where(li.task-list-item) > p:first-child > &:where(input[type='checkbox']) {
-      inline-size: var(--_cinder-prose-task-box, revert-layer);
-      block-size: var(--_cinder-prose-task-box, revert-layer);
-      margin-inline-start: calc((var(--_cinder-prose-task-box, 1em) + var(--cinder-space-2)) * -1);
-      margin-inline-end: var(--cinder-space-2);
-    }
+  :where(li.task-list-item) > p:first-child > &:where(input[type='checkbox']) {
+    inline-size: var(--_cinder-prose-task-box, revert-layer);
+    block-size: var(--_cinder-prose-task-box, revert-layer);
+    margin-inline-start: calc((var(--_cinder-prose-task-box, 1em) + var(--cinder-space-2)) * -1);
+    margin-inline-end: var(--cinder-space-2);
+  }
 
-    :where(li[data-type='taskItem'], li.task-list-item, li[data-item-type='task'])
-      > &:where(:not(label):not(input[type='checkbox'])) {
-      grid-column: 2;
-    }
+  :where(li[data-type='taskItem'], li.task-list-item, li[data-item-type='task'])
+    > &:where(:not(label):not(input[type='checkbox'])) {
+    grid-column: 2;
+  }
 
-    &:where(li[data-item-type='task'])::before {
-      grid-column: 1;
-      grid-row: 1;
-      width: 1em;
-      height: 1em;
-      margin-block-start: 0.25em;
-      border: var(--cinder-border-width) solid var(--cinder-border-control);
-      border-radius: var(--cinder-radius-sm);
-      background: var(--cinder-surface);
-      content: '';
-    }
+  &:where(li[data-item-type='task'])::before {
+    grid-column: 1;
+    grid-row: 1;
+    width: 1em;
+    height: 1em;
+    margin-block-start: 0.25em;
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface);
+    content: '';
+  }
 
-    &:where(li[data-item-type='task'][data-checked='true'])::before {
-      border-color: var(--cinder-accent-solid);
-      background:
-        linear-gradient(var(--cinder-surface), var(--cinder-surface)) center / 40% 40% no-repeat,
-        var(--cinder-accent-solid);
-    }
+  &:where(li[data-item-type='task'][data-checked='true'])::before {
+    border-color: var(--cinder-accent-solid);
+    background:
+      linear-gradient(var(--cinder-surface), var(--cinder-surface)) center / 40% 40% no-repeat,
+      var(--cinder-accent-solid);
+  }
 
-    &:where(blockquote) {
-      padding-inline-start: var(--cinder-space-4);
-      border-inline-start: 3px solid var(--cinder-border-strong);
-      color: var(--cinder-text-muted);
-    }
+  &:where(blockquote) {
+    padding-inline-start: var(--cinder-space-4);
+    border-inline-start: 3px solid var(--cinder-border-strong);
+    color: var(--cinder-text-muted);
+  }
 
-    /* A bare `pre`. A CodeBlock's `pre`, plain or highlighted, is inside a component and so is
+  /* A bare `pre`. A CodeBlock's `pre`, plain or highlighted, is inside a component and so is
      * left to CodeBlock: this layer is later than the components layer, so the rule would
      * otherwise give the plain fallback a different padding from the highlighted `pre`, and the
      * block would move when highlighting arrives. */
-    &:where(pre:not(:where(.cinder-code-block pre))) {
-      padding: var(--_cinder-prose-pre-padding);
-      overflow-x: auto;
-      border-radius: var(--cinder-radius-md);
-      background: var(--cinder-surface-inset);
-      font-size: var(--_cinder-prose-pre-size, revert-layer);
-      line-height: var(--_cinder-prose-pre-line-height);
-      /* Source code reads left to right on a right-to-left page too. */
-      direction: var(--_cinder-prose-pre-direction, revert-layer);
-    }
+  &:where(pre:not(:where(.cinder-code-block pre))) {
+    padding: var(--_cinder-prose-pre-padding);
+    overflow-x: auto;
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface-inset);
+    font-size: var(--_cinder-prose-pre-size, revert-layer);
+    line-height: var(--_cinder-prose-pre-line-height);
+    /* Source code reads left to right on a right-to-left page too. */
+    direction: var(--_cinder-prose-pre-direction, revert-layer);
+  }
 
-    :where(pre) > &:where(code) {
-      padding: 0;
-      border-radius: 0;
-      background: transparent;
-      font-size: 1em;
-    }
+  :where(pre) > &:where(code) {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 1em;
+  }
 
-    &:where(:not(pre) > code) {
-      -webkit-box-decoration-break: clone;
-      box-decoration-break: clone;
-      unicode-bidi: isolate;
-      padding: 0.125em 0.375em;
-      border-radius: var(--cinder-radius-sm);
-      background: var(--cinder-surface-inset);
-      font-family: var(--cinder-font-mono);
-      font-size: var(--_cinder-prose-inline-code-size);
-      overflow-wrap: var(--_cinder-prose-wrap, revert-layer);
-    }
+  &:where(:not(pre) > code) {
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    unicode-bidi: isolate;
+    padding: 0.125em 0.375em;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-inset);
+    font-family: var(--cinder-font-mono);
+    font-size: var(--_cinder-prose-inline-code-size);
+    overflow-wrap: var(--_cinder-prose-wrap, revert-layer);
+  }
 
-    :where(h1, h2, h3, h4, h5, h6) > &:where(code) {
-      font-size: var(--_cinder-prose-heading-code-size);
-    }
+  :where(h1, h2, h3, h4, h5, h6) > &:where(code) {
+    font-size: var(--_cinder-prose-heading-code-size);
+  }
 
-    &:where(table) {
-      display: var(--_cinder-prose-table-display, revert-layer);
-      width: var(--_cinder-prose-table-inline-size);
-      max-width: var(--_cinder-prose-table-max-inline-size, revert-layer);
-      overflow-x: var(--_cinder-prose-table-overflow, revert-layer);
-      border-collapse: collapse;
-      font-size: var(--_cinder-prose-table-size, revert-layer);
-    }
+  &:where(table) {
+    display: var(--_cinder-prose-table-display, revert-layer);
+    width: var(--_cinder-prose-table-inline-size);
+    max-width: var(--_cinder-prose-table-max-inline-size, revert-layer);
+    overflow-x: var(--_cinder-prose-table-overflow, revert-layer);
+    border-collapse: collapse;
+    font-size: var(--_cinder-prose-table-size, revert-layer);
+  }
 
-    &:where(th, td) {
-      padding: var(--_cinder-prose-cell-padding);
-      border: var(--cinder-border-width) solid var(--cinder-border-muted);
-      vertical-align: top;
-    }
+  &:where(th, td) {
+    padding: var(--_cinder-prose-cell-padding);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    vertical-align: top;
+  }
 
-    &:where(th:not([align]), td:not([align])) {
-      text-align: start;
-    }
+  &:where(th:not([align]), td:not([align])) {
+    text-align: start;
+  }
 
-    &:where(th[align='left'], td[align='left']) {
-      text-align: left;
-    }
+  &:where(th[align='left'], td[align='left']) {
+    text-align: left;
+  }
 
-    &:where(th[align='center'], td[align='center']) {
-      text-align: center;
-    }
+  &:where(th[align='center'], td[align='center']) {
+    text-align: center;
+  }
 
-    &:where(th[align='right'], td[align='right']) {
-      text-align: right;
-    }
+  &:where(th[align='right'], td[align='right']) {
+    text-align: right;
+  }
 
-    /* A header or a value stays on one line, so a narrow table scrolls instead of doubling its
+  /* A header or a value stays on one line, so a narrow table scrolls instead of doubling its
      * rows. */
-    &:where(th, td[align='right']) {
-      white-space: var(--_cinder-prose-cell-wrap, revert-layer);
-    }
+  &:where(th, td[align='right']) {
+    white-space: var(--_cinder-prose-cell-wrap, revert-layer);
+  }
 
-    &:where(th) {
-      background: var(--cinder-surface-inset);
-      font-weight: var(--cinder-font-semibold);
-    }
+  &:where(th) {
+    background: var(--cinder-surface-inset);
+    font-weight: var(--cinder-font-semibold);
+  }
 
-    &:where(figure) {
-      min-inline-size: var(--_cinder-prose-min-inline-size, revert-layer);
-    }
+  &:where(figure) {
+    min-inline-size: var(--_cinder-prose-min-inline-size, revert-layer);
+  }
 
-    :where(figure) > &:where(img, picture, video) {
-      margin-block-end: var(--_cinder-prose-flush, revert-layer);
-    }
+  :where(figure) > &:where(img, picture, video) {
+    margin-block-end: var(--_cinder-prose-flush, revert-layer);
+  }
 
-    /* These already have the block space, so an unset flush keeps it: `revert-layer` here would
+  /* These already have the block space, so an unset flush keeps it: `revert-layer` here would
      * take it away from a paragraph at the end of a Markdown quote. */
-    :where(figure) > &:where(table, pre) {
-      margin-block-end: var(--_cinder-prose-flush, var(--_cinder-prose-flow));
-    }
+  :where(figure) > &:where(table, pre) {
+    margin-block-end: var(--_cinder-prose-flush, var(--_cinder-prose-flow));
+  }
 
-    &:where(figcaption) {
-      margin-block-start: var(--_cinder-prose-caption-gap, revert-layer);
-      color: var(--_cinder-prose-muted, revert-layer);
-      font-size: var(--_cinder-prose-small-size, revert-layer);
-      line-height: var(--_cinder-prose-small-line-height, revert-layer);
-    }
+  &:where(figcaption) {
+    margin-block-start: var(--_cinder-prose-caption-gap, revert-layer);
+    color: var(--_cinder-prose-muted, revert-layer);
+    font-size: var(--_cinder-prose-small-size, revert-layer);
+    line-height: var(--_cinder-prose-small-line-height, revert-layer);
+  }
 
-    &:where(hr) {
-      inline-size: var(--_cinder-prose-rule-size, revert-layer);
-      border-block-start: var(--_cinder-prose-rule-border, revert-layer);
-      margin-block-start: var(--_cinder-prose-rule-gap, revert-layer);
-      margin-block-end: var(--_cinder-prose-rule-gap, revert-layer);
-      margin-inline-start: var(--_cinder-prose-rule-offset, revert-layer);
-      margin-inline-end: var(--_cinder-prose-rule-end, revert-layer);
-    }
+  &:where(hr) {
+    inline-size: var(--_cinder-prose-rule-size, revert-layer);
+    border-block-start: var(--_cinder-prose-rule-border, revert-layer);
+    margin-block-start: var(--_cinder-prose-rule-gap, revert-layer);
+    margin-block-end: var(--_cinder-prose-rule-gap, revert-layer);
+    margin-inline-start: var(--_cinder-prose-rule-offset, revert-layer);
+    margin-inline-end: var(--_cinder-prose-rule-end, revert-layer);
+  }
 
-    &:where(details) {
-      padding: var(--_cinder-prose-box-padding, revert-layer);
-      border: var(--_cinder-prose-box-border, revert-layer);
-      border-radius: var(--_cinder-prose-box-radius, revert-layer);
-    }
+  &:where(details) {
+    padding: var(--_cinder-prose-box-padding, revert-layer);
+    border: var(--_cinder-prose-box-border, revert-layer);
+    border-radius: var(--_cinder-prose-box-radius, revert-layer);
+  }
 
-    &:where(summary) {
-      font-weight: var(--_cinder-prose-strong-weight, revert-layer);
-    }
+  &:where(summary) {
+    font-weight: var(--_cinder-prose-strong-weight, revert-layer);
+  }
 
-    :where(details[open]) > &:where(summary) {
-      margin-block-end: var(--_cinder-prose-summary-gap, revert-layer);
-    }
+  :where(details[open]) > &:where(summary) {
+    margin-block-end: var(--_cinder-prose-summary-gap, revert-layer);
+  }
 
-    :where(details, figure, blockquote) > &:where(p, ul, ol, blockquote, pre, table):last-child {
-      margin-block-end: var(--_cinder-prose-flush, var(--_cinder-prose-flow));
-    }
+  :where(details, figure, blockquote) > &:where(p, ul, ol, blockquote, pre, table):last-child {
+    margin-block-end: var(--_cinder-prose-flush, var(--_cinder-prose-flow));
+  }
 
-    &:where(dt) {
-      font-weight: var(--_cinder-prose-strong-weight, revert-layer);
-    }
+  &:where(dt) {
+    font-weight: var(--_cinder-prose-strong-weight, revert-layer);
+  }
 
-    &:where(dd) {
-      margin-block: var(--_cinder-prose-term-gap, revert-layer);
-      margin-inline-start: var(--_cinder-prose-definition-indent, revert-layer);
-    }
+  &:where(dd) {
+    margin-block: var(--_cinder-prose-term-gap, revert-layer);
+    margin-inline-start: var(--_cinder-prose-definition-indent, revert-layer);
+  }
 
-    &:where(kbd) {
-      display: var(--_cinder-prose-key-display, revert-layer);
-      align-items: center;
-      justify-content: center;
-      min-width: var(--_cinder-prose-key-min-size, revert-layer);
-      min-block-size: var(--_cinder-prose-key-min-size, revert-layer);
-      padding: var(--_cinder-prose-key-padding, revert-layer);
-      border: var(--_cinder-prose-key-border, revert-layer);
-      border-radius: var(--_cinder-prose-key-radius, revert-layer);
-      background: var(--_cinder-prose-key-background, revert-layer);
-      box-shadow: var(--_cinder-prose-key-shadow, revert-layer);
-      font-family: var(--_cinder-prose-key-family, revert-layer);
-      font-size: var(--_cinder-prose-key-size, revert-layer);
-      font-weight: var(--_cinder-prose-key-weight, revert-layer);
-      line-height: var(--_cinder-prose-key-line-height, revert-layer);
-      vertical-align: var(--_cinder-prose-key-align, revert-layer);
-    }
+  &:where(kbd) {
+    display: var(--_cinder-prose-key-display, revert-layer);
+    align-items: center;
+    justify-content: center;
+    min-width: var(--_cinder-prose-key-min-size, revert-layer);
+    min-block-size: var(--_cinder-prose-key-min-size, revert-layer);
+    padding: var(--_cinder-prose-key-padding, revert-layer);
+    border: var(--_cinder-prose-key-border, revert-layer);
+    border-radius: var(--_cinder-prose-key-radius, revert-layer);
+    background: var(--_cinder-prose-key-background, revert-layer);
+    box-shadow: var(--_cinder-prose-key-shadow, revert-layer);
+    font-family: var(--_cinder-prose-key-family, revert-layer);
+    font-size: var(--_cinder-prose-key-size, revert-layer);
+    font-weight: var(--_cinder-prose-key-weight, revert-layer);
+    line-height: var(--_cinder-prose-key-line-height, revert-layer);
+    vertical-align: var(--_cinder-prose-key-align, revert-layer);
+  }
 
-    /* An equation is centered on the text, not on the wider column. */
-    &:where(math[display='block'], .katex-display) {
-      max-inline-size: var(--_cinder-prose-measure, revert-layer);
-      overflow-x: var(--_cinder-prose-overflow, revert-layer);
-      overflow-y: var(--_cinder-prose-overflow-block, revert-layer);
-    }
+  /* An equation is centered on the text, not on the wider column. */
+  &:where(math[display='block'], .katex-display) {
+    max-inline-size: var(--_cinder-prose-measure, revert-layer);
+    overflow-x: var(--_cinder-prose-overflow, revert-layer);
+    overflow-y: var(--_cinder-prose-overflow-block, revert-layer);
+  }
 
-    &:where(.footnotes, [data-footnotes]) {
-      margin-block-start: var(--_cinder-prose-rule-gap, revert-layer);
-      color: var(--_cinder-prose-muted, revert-layer);
-      font-size: var(--_cinder-prose-small-size, revert-layer);
-      line-height: var(--_cinder-prose-small-line-height, revert-layer);
-    }
+  &:where(.footnotes, [data-footnotes]) {
+    margin-block-start: var(--_cinder-prose-rule-gap, revert-layer);
+    color: var(--_cinder-prose-muted, revert-layer);
+    font-size: var(--_cinder-prose-small-size, revert-layer);
+    line-height: var(--_cinder-prose-small-line-height, revert-layer);
   }
 }
 
