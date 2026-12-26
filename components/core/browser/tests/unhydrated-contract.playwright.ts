@@ -87,15 +87,27 @@ async function judge(page: Page, example: RenderedExample): Promise<Violation[]>
   if (!findings.some(({ rule }) => rule === 'content-visible')) {
     return violationsOf(example, findings);
   }
-  // Content one width swaps for another is not hidden: what counts is what neither width shows.
+  // Content one width swaps for another is not hidden: what counts is what no width shows, on a
+  // phone or with the widths the example holds its components to taken away.
   const wide = page.viewportSize()!;
   await page.setViewportSize(NARROW);
-  const narrow = await page.evaluate(judgeDocument, input);
+  const narrow = new Set((await page.evaluate(judgeDocument, input)).map(subject));
   await page.setViewportSize(wide);
-  const lost = new Set(narrow.map(subject));
+  await page.evaluate(() => {
+    for (const element of document.querySelectorAll<HTMLElement>('#app [style]')) {
+      for (const property of ['width', 'max-width', 'inline-size', 'max-inline-size']) {
+        element.style.removeProperty(property);
+      }
+    }
+  });
+  const unheld = new Set((await page.evaluate(judgeDocument, input)).map(subject));
   return violationsOf(
     example,
-    findings.filter((finding) => finding.rule !== 'content-visible' || lost.has(subject(finding))),
+    findings.filter(
+      (finding) =>
+        finding.rule !== 'content-visible' ||
+        (narrow.has(subject(finding)) && unheld.has(subject(finding))),
+    ),
   );
 }
 
@@ -115,27 +127,31 @@ for (const javaScriptEnabled of [false, true]) {
         expect(describeViolations(unexpected)).toEqual([]);
       });
     }
+  });
+}
 
-    for (const { component, rules } of exempted) {
-      test(`${component}: every browser exemption it records is still needed`, async ({ page }) => {
-        const violations: Violation[] = [];
-        const needed = rules.filter((rule) => (BROWSER_RULES as readonly string[]).includes(rule));
-        const showing = rendered.filter(
-          (example) => example.component === component || example.tags.has(component),
-        );
-        for (const example of showing) {
-          violations.push(...(await judge(page, example)));
-          if (
-            needed.every((rule) =>
-              violations.some((found) => found.component === component && found.rule === rule),
-            )
-          ) {
-            break;
-          }
-        }
-        const only = new Map([[component, components.get(component)!]]);
-        expect(compareExemptions(violations, only, BROWSER_RULES).stale).toEqual([]);
-      });
+// Either mode keeps an exemption needed: a style may hide only with scripting off, or only on.
+for (const { component, rules } of exempted) {
+  test(`${component}: every browser exemption it records is still needed`, async ({ browser }) => {
+    const violations: Violation[] = [];
+    const needed = rules.filter((rule) => (BROWSER_RULES as readonly string[]).includes(rule));
+    const showing = rendered.filter(
+      (example) => example.component === component || example.tags.has(component),
+    );
+    const found = () =>
+      needed.every((rule) =>
+        violations.some((each) => each.component === component && each.rule === rule),
+      );
+    for (const javaScriptEnabled of [false, true]) {
+      const context = await browser.newContext({ javaScriptEnabled });
+      const page = await context.newPage();
+      for (const example of showing) {
+        if (found()) break;
+        violations.push(...(await judge(page, example)));
+      }
+      await context.close();
     }
+    const only = new Map([[component, components.get(component)!]]);
+    expect(compareExemptions(violations, only, BROWSER_RULES).stale).toEqual([]);
   });
 }

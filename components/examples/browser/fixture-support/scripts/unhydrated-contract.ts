@@ -568,11 +568,14 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     // A component that draws the same words twice, and lets CSS show one, hides nothing.
     const whole = element.closest(`.cinder-${component}`);
     if (seen.some((other) => other.key === key && whole?.contains(other.element))) continue;
-    // Nor does a copy kept from assistive technology, such as a title repeated in a sticky bar.
-    const copy = element.closest('[aria-hidden="true"]') !== null;
+    // Nor does a copy kept out of use until it is wanted, as a title repeated in a sticky bar is.
+    const copy = element.closest('[aria-hidden="true"], [inert]') !== null;
     if (copy && seen.some((other) => other.key === key)) continue;
     const by = `<${hider.localName} class=${quoted(hider.getAttribute('class') ?? '')}>`;
-    report(component, 'content-visible', `${what} is hidden by ${by}`);
+    const { display, visibility, opacity } = style(hider);
+    const size = `${hider.clientWidth}x${hider.clientHeight}`;
+    const how = `display: ${display}; visibility: ${visibility}; opacity: ${opacity}; box ${size}`;
+    report(component, 'content-visible', `${what} is hidden by ${by} (${how})`);
   }
   return findings;
 }

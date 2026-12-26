@@ -123,7 +123,7 @@ describe('what the styles hide', () => {
         new DOMParser().parseFromString(`<!doctype html><body>${content}</body>`, 'text/html'),
       ).map(({ detail }) => detail);
     expect(hidden('<p style="display: none">Seats left</p>')).toEqual([
-      'the text "Seats left" is hidden by <p class="">',
+      expect.stringContaining('the text "Seats left" is hidden by <p class="">'),
     ]);
     expect(hidden('<p style="display: none">Copied</p>')).toEqual([]);
     expect(
