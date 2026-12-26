@@ -585,7 +585,7 @@ export interface RunAccounting {
    * charged (`reported`), or both (`mixed`). Absent when no request was priced.
    */
   costBasis?: 'estimated' | 'reported' | 'mixed' | undefined;
-  /** A model call is known to be missing from the run's cost. */
+  /** Part or all of a model call's cost is known to be missing from the run's cost. */
   costIncomplete?: true | undefined;
   /** Who the run's model calls bill, sorted and unique. A call that states none adds `unknown`. */
   billing?: ReadonlyArray<NonNullable<TokenUsage['billing']>> | undefined;
@@ -935,7 +935,8 @@ export interface RunOptionsBase {
    * `costEstimation` with a priced model; `createAgent` refuses a budget without one. A run that
    * reaches `perRunUsd` ends with the finish reason `budget-exceeded` and an error naming
    * `perRunUsd`, and each `warnAt` fraction publishes one `budget.threshold` event as the run
-   * crosses it. A durable run keeps its spend across a recovery, so it neither forgets the cost
+   * crosses it. A run also ends that way after a call that could not be costed in full
+   * (`accounting.costIncomplete`). A durable run keeps its spend across a recovery, so it neither forgets the cost
    * already incurred nor, as a rule, announces a threshold twice: a host that crashes after a warning is sent and before the step is saved can announce it again.
    */
   costBudget?: RunCostBudget | undefined;

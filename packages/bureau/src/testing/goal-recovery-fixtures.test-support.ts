@@ -293,7 +293,9 @@ export async function repairPoisoned(inspection: Inspection, goal = pendingGoal(
  * put at a deterministic goal id, which admission itself now refuses to create.
  */
 export async function seedFinishedRun(storage: Storage, runId: string, content = 'done') {
-  const generate = () => Promise.resolve({ content, toolCalls: [] });
+  // It reports its usage, as a provider does: a cost bound cannot be checked without it.
+  const usage = { prompt: 1, completion: 1, total: 2 };
+  const generate = () => Promise.resolve({ content, toolCalls: [], usage });
   const toolbox = createToolbox([]);
   const composition = await createRuntimeComposition({
     generate,

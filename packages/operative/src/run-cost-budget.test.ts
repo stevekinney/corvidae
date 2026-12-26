@@ -507,6 +507,35 @@ describe('spend a step folds in before it finishes', () => {
   });
 });
 
+describe('spend that cannot be counted against the budget', () => {
+  it.each([
+    [
+      'a response with no usage',
+      { generate: async () => ({ content: '', toolCalls: [{ name: 'next', arguments: {} }] }) },
+    ],
+    ['a model with no price', { costEstimation: { model: 'absent', pricing: PRICING } }],
+  ])('stops the run at %s', async (_name, overrides) => {
+    const result = await executeLoop(options(overrides));
+
+    expect(result.finishReason).toBe('budget-exceeded');
+    expect(result.steps).toHaveLength(1);
+    expect(messageOf(result.error)).toContain('cannot be counted');
+    expect(messageOf(result.error)).toContain('perRunUsd');
+  });
+
+  it('runs on without a costBudget', async () => {
+    const result = await executeLoop(
+      options({
+        costBudget: undefined,
+        costEstimation: { model: 'absent', pricing: PRICING },
+        generate: scripted(3),
+      }),
+    );
+
+    expect(result.finishReason).toBe('stop-condition');
+  });
+});
+
 describe('a model set to null in customPricing', () => {
   it('has no price, even beside models the same table prices (COR-1921)', () => {
     const customPricing = { priced: PRICING.customPricing.cheap, unpriced: null };

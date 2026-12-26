@@ -65,7 +65,12 @@ export function priorCost(
 ): AccumulatedCost | undefined {
   if (!costEstimation) return undefined;
   const seeded = seedAccumulatedCost(usage, costEstimation.model, costEstimation.pricing);
-  if (seeded !== undefined) return seeded;
+  if (seeded !== undefined) {
+    // A total holding a placeholder zero for a count nothing stated is priced short.
+    return usage.unstated?.some((count) => count !== 'total') === true
+      ? accumulateUnpricedRequest(seeded)
+      : seeded;
+  }
   return usage.prompt > 0 || usage.completion > 0
     ? accumulateUnpricedRequest(undefined)
     : undefined;

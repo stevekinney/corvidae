@@ -316,6 +316,94 @@ describe('calls counted once, and steps that made none', () => {
     expect(events.at(-1)?.accounting).toBeUndefined();
   });
 
+  it('adds no cost and no billing for a prepareStep answer that carries usage', async () => {
+    let answered = false;
+    const hooks = new HookRegistry<OperativeHookMap>();
+    hooks.on('prepareStep', async () => {
+      if (answered) return undefined;
+      answered = true;
+      return { content: '', toolCalls: [{ name: 'next', arguments: {} }], usage: apiKey };
+    });
+
+    const { result } = await run([{ usage: counts }], { overrides: { hooks } });
+
+    expect(result.costEstimate?.totalCost).toBeCloseTo(pricedCost, 10);
+    expect(result.accounting).toStrictEqual({ costBasis: 'estimated', billing: ['unknown'] });
+    // The tokens are still counted, as before: they bound a run and a goal.
+    expect(result.usage.total).toBe(2 * counts.total);
+  });
+
+  it('costs nothing for a run that only a prepareStep answer with usage served', async () => {
+    const hooks = new HookRegistry<OperativeHookMap>();
+    hooks.on('prepareStep', async () => ({ content: 'cached', toolCalls: [], usage: apiKey }));
+
+    const { result } = await run([], { overrides: { hooks } });
+
+    expect(result.costEstimate?.totalCost).toBe(0);
+    expect(result.accounting).toBeUndefined();
+  });
+
+  // `priced` with a cache read price: 1,000 cached tokens cost 0.001 US dollars.
+  it.each([
+    {
+      missing: 'the prompt count',
+      usage: { prompt: 0, completion: 1_000, total: 1_000, unstated: ['prompt', 'total'] },
+      cost: 0.015,
+      accounting: { costBasis: 'estimated', costIncomplete: true },
+    },
+    {
+      missing: 'the completion count',
+      usage: { prompt: 1_000, completion: 0, total: 1_000, unstated: ['completion', 'total'] },
+      cost: 0.003,
+      accounting: { costBasis: 'estimated', costIncomplete: true },
+    },
+    {
+      missing: 'both counts',
+      usage: everyCountUnstated,
+      cost: undefined,
+      accounting: { costIncomplete: true },
+    },
+    {
+      missing: 'both counts, with cache reads stated',
+      usage: { ...everyCountUnstated, cacheReadTokens: 1_000 },
+      cost: 0.001,
+      accounting: { costBasis: 'estimated', costIncomplete: true },
+    },
+    {
+      missing: 'one count, with a reported cost',
+      usage: {
+        prompt: 1_000,
+        completion: 0,
+        total: 1_000,
+        unstated: ['completion', 'total'],
+        reportedCost: 0.25,
+      },
+      cost: 0.25,
+      accounting: { costBasis: 'reported' },
+    },
+  ] as const)('prices what was stated when a call leaves out $missing', async (row) => {
+    const { result } = await run([{ usage: row.usage as unknown as TokenUsage }], {
+      overrides: {
+        costEstimation: {
+          model: 'priced',
+          pricing: {
+            customPricing: {
+              priced: { ...pricing.customPricing.priced, cacheReadCostPerMillionTokens: 1 },
+            },
+          },
+        },
+      },
+    });
+
+    if (row.cost === undefined) expect(result.costEstimate).toBeUndefined();
+    else expect(result.costEstimate?.totalCost).toBeCloseTo(row.cost, 10);
+    expect(result.accounting).toStrictEqual({
+      ...row.accounting,
+      billing: ['unknown'],
+      tokensUnstated: true,
+    });
+  });
+
   it('calls the cost incomplete for a run with no cost estimation', async () => {
     const { result } = await run([{ usage: apiKey }], {
       overrides: { costEstimation: undefined },

@@ -55,6 +55,8 @@ export interface GoalAttemptTerminalSignal {
   readonly tokens: number;
   /** Absent when the finished run reported no `costEstimate`. */
   readonly costUsd?: number | undefined;
+  /** `true` when `costUsd` leaves part of the run out, so a cost bound cannot be checked. */
+  readonly costIncomplete?: true | undefined;
 }
 
 // ---------------------------------------------------------------------------

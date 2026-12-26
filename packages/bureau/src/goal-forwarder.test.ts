@@ -247,7 +247,8 @@ const finishedRun = async (context: DurableActiveRunContext, content = 'all done
           toolCalls: [],
           usage: { prompt: 100, completion: 50, total: 150 },
         }),
-      { model: 'gpt-4o' },
+      // What Bureau persists for an attempt is what the run itself was priced with.
+      gpt4oCostEstimation,
     ),
     prompt: 'go',
   });
@@ -312,6 +313,34 @@ describe('createAttemptForwarder', () => {
     expect(await forwarder.reconcile(target)).toBe('watching');
 
     expect(order).toEqual([]);
+  });
+
+  it('tells the controller when the reported cost leaves part of the run out', async () => {
+    const { durable, sent, forwarder } = await world({ maximumTotalCostUsd: 100 });
+    let calls = 0;
+    await startDurableRunResult(durable, {
+      runId: target.runId,
+      sessionId: target.runId,
+      options: options(() => {
+        calls += 1;
+        return Promise.resolve(
+          calls === 1
+            ? {
+                content: '',
+                toolCalls: [{ name: 'missing', arguments: {} }],
+                usage: { prompt: 100, completion: 50, total: 150 },
+              }
+            : { content: 'done', toolCalls: [] },
+        );
+      }, gpt4oCostEstimation),
+      prompt: 'go',
+    });
+
+    await forwarder.reconcile(target);
+
+    const payload = sent[0]?.payload as { costUsd?: number; costIncomplete?: boolean };
+    expect(payload.costUsd).toBeGreaterThan(0);
+    expect(payload.costIncomplete).toBe(true);
   });
 
   it('reports the cost of the run when the goal has a cost bound', async () => {

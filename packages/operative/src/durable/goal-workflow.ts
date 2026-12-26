@@ -528,7 +528,7 @@ export function createGoalWorkflow(ports: GoalWorkflowPorts, options: GoalWorkfl
     const resolution = decideRunFinish(decisionContextFor(fresh, reread.nowMs), {
       finishReason: finished.finishReason,
       operatorAborted: false,
-      costEstimateReported: finished.costUsd !== undefined,
+      costEstimateReported: finished.costUsd !== undefined && finished.costIncomplete !== true,
       feedback: goalInputFeedbackFor(fresh.attempts, attempt.attemptIndex),
     });
     if (resolution.kind === 'decision') {
