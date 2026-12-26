@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3272",
+  "branch": "steve/cor-3272-copilot-adapter",
+  "checkedAt": "3f9643951363a5095a4b84f690da006098db4d52",
+  "briefVersion": "d0dac30ed08c",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts asserts the exact client options; copilot-failures.test.ts: two users, one model, concurrent and after a revision change."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "copilot-failures.test.ts: TypeErrors, and zero clients for revoked, stale, epoch, missing grant, unknown deployment, missing entitlement and bad token prefix."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts identity cases; authType recorded by AC8: none, so neither user nor gh-cli is accepted."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts: custom tool names only, no run before approve and recheck, runtime permissions rejected."
+    },
+    {
+      "id": "AC4a",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts asserts the approval fields; unserializable arguments are refused."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "copilot-runner.test.ts: events and state, cancel before and during start and approval, lost runtime, revoked grant, resume and state mismatch."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "copilot-failures.test.ts listModels cases; model-inference refused by TypeError."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "copilot-conformance.test.ts failed is empty; canary tests."
+    },
+    {
+      "id": "AC8",
+      "status": "needs-decision",
+      "evidence": "Sprite run, SDK 2.0.16, runtime 1.0.129, live-check.ts sha256 1b49f1cd...: status and listModels identical in all cases; copilot-user-cache.json written by the control and client-token cases and absent for planted tokens with useLoggedInUser false. No authType recorded."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "packages/operative-copilot/README.md."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "copilot-failures.test.ts: failure table and the next turn."
+    }
+  ]
+}
