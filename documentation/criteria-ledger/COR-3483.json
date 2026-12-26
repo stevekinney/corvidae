@@ -1,14 +1,14 @@
 {
   "issue": "COR-3483",
   "branch": "steve/cor-3483-article-pages",
-  "checkedAt": "0b8e41dec8dac91f020c2393dcb555dffa404075",
+  "checkedAt": "171b8bd3086508ab3052d106c9a2ee012f86a35b",
   "briefVersion": "e7af30ce4f73",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": ".cinder-article reads the COR-3471 reading roles and --cinder-reading-measure (52ch, about 68 letters); the article-styles.playwright.ts measure test passed on a Sprite at 0b8e41dec8."
+      "evidence": ".cinder-article reads the COR-3471 reading roles and --cinder-reading-measure (52ch, about 68 letters); the article-styles.playwright.ts measure test passed on a Sprite at 171b8bd308."
     },
     {
       "id": "AC2",
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "article-styles.playwright.ts compares Button, Callout, Card, CodeBlock, Table, ArticleCard and ArticleHeader inside and outside an article; passed at 0b8e41dec8, and failed with the skip selector broken and with the foundation reset removed (18px against 14px)."
+      "evidence": "article-styles.playwright.ts compares Button, Callout, Card, CodeBlock, Table, ArticleCard and ArticleHeader inside and outside an article; passed at 171b8bd308."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "The 390px test passed at 0b8e41dec8; the light-390 and dark-390 captures show the table, pre and code block scrolling inside the article."
+      "evidence": "The 390px test passed at 171b8bd308; the light-320, light-390 and dark-390 captures show the table and code scrolling inside the article."
     },
     {
       "id": "AC5",
@@ -33,17 +33,17 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Both classes share one rule set under :is(.cinder-article, .cinder-markdown-content), differing in --_cinder-prose-* values; the component reset in foundation.css matches .cinder-article only."
+      "evidence": "Both classes share one rule set under :is(.cinder-article, .cinder-markdown-content), differing in --_cinder-prose-* values; the component skip and type reset apply under .cinder-article only; the last-block rule names each class."
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Six fixtures, server-rendered and hydrated, light and dark, on main ec6c382cde and on 0b8e41dec8: 48 screenshot and computed-style files, 0 differ. Unedited markdown-rhythm and code-block-highlight-layout specs passed."
+      "evidence": "On main 9c66155670 and on 171b8bd308: 48 Markdown screenshot and computed-style files and 4 chat transcript files, 0 differ. Unedited markdown-rhythm and code-block-highlight-layout specs passed."
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "Playground /article captured on a Sprite at 0b8e41dec8, light and dark at 390, 834 and 1280, plus right-to-left and forced colors; all eight looked at."
+      "evidence": "Playground /article captured on a Sprite at 171b8bd308 with a bold-capable font: light and dark at 390, 834, 1280, light at 320 and 1920, right-to-left at 390 and 834, forced colors; all looked at."
     }
   ]
 }
