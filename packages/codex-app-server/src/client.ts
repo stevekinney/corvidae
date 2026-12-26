@@ -47,10 +47,14 @@ import type { InitializeResponse } from './protocol/InitializeResponse.ts';
 import type { ServerNotification } from './protocol/ServerNotification.ts';
 import type { GetAccountRateLimitsResponse } from './protocol/v2/GetAccountRateLimitsResponse.ts';
 import type { GetAccountResponse } from './protocol/v2/GetAccountResponse.ts';
-import type { ThreadForkParams } from './protocol/v2/ThreadForkParams.ts';
-import type { ThreadResumeParams } from './protocol/v2/ThreadResumeParams.ts';
-import type { ThreadStartParams } from './protocol/v2/ThreadStartParams.ts';
 import { ServerProcess } from './server-process.ts';
+import {
+  assertThreadArguments,
+  checkedParameters,
+  type ThreadForkParams,
+  type ThreadResumeParams,
+  type ThreadStartParams,
+} from './thread-options.ts';
 import { CodexThread, turnIdOf, type CodexThreadSession } from './thread.ts';
 import type { CodexTurn } from './turn.ts';
 import { connectUnixServer, type ServerTransport } from './unix-server-transport.ts';
@@ -237,6 +241,7 @@ export class CodexAppServerClient {
     given: CodexAppServerOptions,
     internals: ClientInternals,
   ): Promise<CodexAppServerClient> {
+    assertThreadArguments([...(given.prefixArguments ?? []), ...(given.extraArguments ?? [])]);
     assertCredentialOptions(given.credential, given.extraArguments ?? []);
     const credential = given.credential;
     const tokenFunction = credential?.token;
@@ -483,17 +488,26 @@ export class CodexAppServerClient {
     return this.#session.process.pid;
   }
 
-  /** Sends any request by method name: the escape hatch for what the typed helpers do not cover. */
+  /**
+   * Sends any request by method name: the escape hatch for what the typed helpers do not cover.
+   * A thread request that sets the sandbox rejects with a `TypeError` before anything is sent.
+   */
   request<Result>(method: string, params?: unknown, options?: RequestOptions): Promise<Result> {
     // `start` has sent the connection's one `initialize`; the server refuses a second.
     if (method === 'initialize') {
       return Promise.reject(new CodexStartError('The connection is already initialized.'));
     }
+    let checked: unknown;
+    try {
+      checked = checkedParameters(method, params);
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
     const gate = this.#gate;
     if (gate === undefined)
-      return this.#session.connection.request<Result>(method, params, options);
+      return this.#session.connection.request<Result>(method, checked, options);
     // A restart is under way: the request goes to the new child, once its threads are resumed.
-    return this.#requestAfter<Result>(gate, method, params, options);
+    return this.#requestAfter<Result>(gate, method, checked, options);
   }
 
   /**
