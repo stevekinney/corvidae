@@ -1,5 +1,5 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
 
 // COR-3558 AC1: a day's windows stack under one day label and one today fill, each with its own
