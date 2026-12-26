@@ -259,6 +259,8 @@ Await `server.stop()` or asynchronous disposal for graceful shutdown. The server
 
 The ledger does not make external activity side effects exactly-once. If an activity charged a card before its result was durably incorporated, retrying can repeat that effect. Use an idempotency key understood by the external service or a write fence in the receiving database.
 
+A personal Worker's model calls are the case where the Worker itself holds the fence: `@lostgradient/worker-host` writes a record on its own machine before each call, and that record, not the ledger, stops it from making the same call again. The ledger still requeues the operation as it does any other. See [one call for each operation](../../../worker-host/README.md#one-call-for-each-operation) for what it covers and what it does not.
+
 ## Troubleshooting
 
 | Symptom | First check |

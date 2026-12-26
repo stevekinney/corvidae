@@ -56,12 +56,14 @@ async function killedMidSend(transport: Transport) {
     await first.exited;
     spawn('answer');
     const result = await handle.result();
+    const task = await rig.task(operationId!);
+    const operations = await rig.operations();
     return {
       killedBy: first.signalCode,
       result,
       calls: lines().map((line) => JSON.parse(line) as unknown),
-      attempt: (await rig.task(operationId!)).attempt,
-      operations: (await rig.operations()).length,
+      attempt: task.attempt,
+      operations: operations.length,
       installation: { installationId: machine.installationId, generation: machine.generation },
     };
   } finally {

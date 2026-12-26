@@ -4,9 +4,11 @@
  * Activities and a counting mock provider. A tap over `WebSocket` and `fetch` is the only way a
  * test loses a connection, drops an acknowledgement or rewrites a task.
  */
-import type { SemanticEventIdentity } from '@lostgradient/backchannel/semantic-events';
 import type { SemanticEventV2 } from '@lostgradient/backchannel/semantic-events-v2';
-import type { WorkerEngineAdapter } from '@lostgradient/backchannel/worker-contracts';
+import type {
+  WorkerAuthorityCheck,
+  WorkerEngineAdapter,
+} from '@lostgradient/backchannel/worker-contracts';
 import {
   CHATGPT_PLAN_CAPABILITY,
   createCredentialEligibilityStore,
@@ -14,6 +16,7 @@ import {
 } from '@lostgradient/host-eligibility';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import type { ModelConnection } from '@lostgradient/model-connections';
+import type { RegisteredConnection } from '@lostgradient/model-connections/sign-in-store';
 import { MemoryStorage, type Storage } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing';
 import {
@@ -32,11 +35,13 @@ import { bunServerHost } from '@lostgradient/weft/bun';
 import { afterEach, beforeEach, spyOn } from 'bun:test';
 import { z } from 'zod';
 
+import type { ModelCallRecord } from './model-call-record.ts';
 import type { WorkerControlLink, WorkerHostPorts } from './types.ts';
 import { createWeftWorker, WEFT_CLAIM_HEADER, type WeftWorkerActivity } from './weft-worker.ts';
 import {
   createWorkerConnectionActivities,
   type LocalConnectionGrant,
+  type WorkerConnectionActivities,
   type WorkerConnectionRequest,
   type WorkerProviderCall,
 } from './worker-connection.ts';
@@ -175,6 +180,10 @@ export type EngineRigOptions = Readonly<{
     : never;
   /** What a retrying workflow lists, when it asks for a retry. */
   nonRetryableErrors?: readonly string[];
+  /** The ledger and checkpoints of an engine that an earlier rig stopped, which this one recovers. */
+  storage?: Storage;
+  /** The port of the earlier server, so its Workers find this one. */
+  port?: number;
 }>;
 
 /** A real engine and server whose `ctx.run()` dispatches to remote Workers only. */
@@ -183,6 +192,7 @@ export async function createEngineRig(options: EngineRigOptions = {}) {
   const engine = await Engine.create({
     recover: false,
     startScheduler: true,
+    ...(options.storage ? { storage: options.storage } : {}),
     activityExecution: {
       mode: 'remote',
       visibilityTimeoutMilliseconds: options.leaseMilliseconds ?? 3000,
@@ -191,7 +201,7 @@ export async function createEngineRig(options: EngineRigOptions = {}) {
   const server: WeftServer = serveEngine({
     host: bunServerHost,
     engine,
-    port: 0,
+    port: options.port ?? 0,
     auth: { apiKeys: [SERVER_KEY], defaultApiKeyScopes: options.scopes ?? [...WORKER_SCOPES] },
     visibilityPollIntervalMs: 20,
     workerReconnectGracePeriodMs: options.graceMilliseconds ?? 100,
@@ -240,6 +250,7 @@ export async function createEngineRig(options: EngineRigOptions = {}) {
   }
   define('synthetic', 'echo');
   define('model', 'generate');
+  if (options.storage) await engine.recoverAll();
 
   async function read(path: string): Promise<Record<string, unknown>> {
     const response = await realFetch(`${server.url}/api/v1${path}`, {
@@ -335,17 +346,24 @@ function gates() {
   };
 }
 
-/** The model-call records of one machine, whose reads and writes a test can fail or hold. */
-function faultStorage(base: Storage, faults: Faults): Storage {
+/**
+ * The model-call records of one machine as one process sees them. A test can fail or hold its reads
+ * and writes, and once the process is dead nothing it still does reaches the records.
+ */
+function processStorage(base: Storage, faults: Faults, alive: () => boolean): Storage {
+  const living = <Value>(effect: () => Value): Value => {
+    if (!alive()) throw new Error('This process is dead.');
+    return effect();
+  };
   return {
     capabilities: () => base.capabilities(),
-    get: (key) => faults.run('read', () => base.get(key)),
-    put: (key, value) => base.put(key, value),
-    delete: (key) => base.delete(key),
-    scan: (prefix, options) => base.scan(prefix, options),
-    batch: (operations) => base.batch(operations),
+    get: (key) => living(() => faults.run('read', () => base.get(key))),
+    put: (key, value) => living(() => base.put(key, value)),
+    delete: (key) => living(() => base.delete(key)),
+    scan: (prefix, options) => living(() => base.scan(prefix, options)),
+    batch: (operations) => living(() => base.batch(operations)),
     conditionalBatch: (conditions, operations) =>
-      faults.run('write', () => base.conditionalBatch!(conditions, operations)),
+      living(() => faults.run('write', () => base.conditionalBatch!(conditions, operations))),
     [Symbol.dispose]: () => undefined,
   };
 }
@@ -425,18 +443,18 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
     provider: async (_signal: AbortSignal, _call: WorkerProviderCall): Promise<unknown> => ({
       text: 'generated',
     }),
-    identity: (operationId: string): SemanticEventIdentity => ({
+    identity: (operationId: string): ModelCallRecord['identity'] => ({
       run: { kind: 'agent-run', scope: SCOPE, id: operationId },
     }),
     /** Every event the sink accepted. */
     events: [] as SemanticEventV2[],
     sink: async (_event: SemanticEventV2): Promise<void> => {},
+    registry: [] as RegisteredConnection[],
   };
   const callFaults = createFaults();
   const records = options.storage ?? new MemoryStorage();
-  const storage = faultStorage(records, callFaults);
   /** The connection Activities of one process. A restart is new ones over the same storage. */
-  const processOf = () =>
+  const processOf = (life: { alive: boolean }) =>
     createWorkerConnectionActivities({
       activities: [
         {
@@ -452,18 +470,20 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
       ],
       enrollment: () => ({ origin: ORIGIN, principal: OWNER, scope: SCOPE, generation }),
       grants: () => state.grants,
-      connections: async () => [],
+      connections: async () => state.registry,
       eligibility: () => eligibility,
       calls: {
-        storage,
+        storage: processStorage(records, callFaults, () => life.alive),
         identity: (operationId) => state.identity(operationId),
         async publish(event) {
+          if (!life.alive) throw new Error('This process is dead.');
           await state.sink(event);
           state.events.push(event);
         },
       },
     });
-  let connections = processOf();
+  let life = { alive: true };
+  let connections = processOf(life);
 
   function claim(overrides: Record<string, unknown> = {}): string {
     return JSON.stringify({
@@ -489,10 +509,15 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
     get connections() {
       return connections;
     },
+    /** The process dies, and another starts over the same records. */
     restart() {
-      connections = processOf();
+      life.alive = false;
+      life = { alive: true };
+      connections = processOf(life);
       return connections;
     },
+    /** A second process over the same records, beside the first. */
+    another: () => processOf({ alive: true }),
     claim,
     connectionClaim: (overrides: Record<string, unknown> = {}) =>
       claim({
@@ -505,6 +530,56 @@ export async function createEnrolledMachine(options: Readonly<{ storage?: Storag
 }
 
 export type EnrolledMachine = Awaited<ReturnType<typeof createEnrolledMachine>>;
+
+/** One request for a model call made straight to the connection Activities, with no engine. */
+export function modelCall(
+  machine: EnrolledMachine,
+  overrides: Partial<WorkerConnectionRequest> = {},
+  activities: () => WorkerConnectionActivities = () => machine.connections,
+) {
+  const abort = new AbortController();
+  const authority = { current: { ok: true } as WorkerAuthorityCheck };
+  const request: WorkerConnectionRequest = {
+    version: 1,
+    activity: 'model.generate',
+    owner: { principal: OWNER, scope: SCOPE },
+    enrollmentGeneration: machine.generation,
+    connection: { scope: 'work', id: 'plan' },
+    billing: 'plan',
+    model: 'model-one',
+    tools: [],
+    operationId: 'operation-1',
+    installationId: machine.installationId,
+    ...overrides,
+  };
+  return {
+    abort,
+    authority,
+    request,
+    run: (input: unknown = { prompt: 'hello' }) =>
+      activities().run(request, input, {
+        signal: abort.signal,
+        currentAuthority: () => authority.current,
+      }),
+  };
+}
+
+/** The stored record of one operation as text, past any fault. */
+export async function recordText(
+  machine: EnrolledMachine,
+  operationId = 'operation-1',
+): Promise<string | undefined> {
+  const bytes = await machine.records.get(`worker-host:model-call:${operationId}`);
+  return bytes ? new TextDecoder().decode(bytes) : undefined;
+}
+
+export async function recordOf(
+  machine: EnrolledMachine,
+  operationId?: string,
+): Promise<Record<string, unknown> | undefined> {
+  const text = await recordText(machine, operationId);
+  return text === undefined ? undefined : (JSON.parse(text) as Record<string, unknown>);
+}
 
 export type HostRigOptions = Readonly<{
   transport: Transport;

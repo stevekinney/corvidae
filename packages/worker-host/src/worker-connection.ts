@@ -13,9 +13,12 @@
  *   authority are read synchronously and the credential is handed over in the same turn.
  * - **A sent request is never `denied`.** It is `completed`, a failure the provider stated
  *   (`reauthentication`, `quota`) or `ambiguous`. Nothing is retried and nothing falls back.
+ * - **One record per operation.** A `sending` record is on disk before `send`, so no later run of
+ *   the operation asks the provider again, in this process or another.
  *
  * @module worker-connection
  */
+import type { SemanticEventV2 } from '@lostgradient/backchannel/semantic-events-v2';
 import type {
   WorkerAdapterContext,
   WorkerConnectionReference,
@@ -30,8 +33,19 @@ import {
   type ModelConnection,
 } from '@lostgradient/model-connections';
 import type { RegisteredConnection } from '@lostgradient/model-connections/sign-in-store';
+import type { Storage } from '@lostgradient/storage';
 import { z } from 'zod';
 
+import {
+  acceptedReport,
+  decodeModelCallRecord,
+  encodeModelCallRecord,
+  MODEL_CALL_KEY_PREFIX,
+  modelCallEvent,
+  modelCallKey,
+  type ModelCallRecord,
+  type ModelCallUsage,
+} from './model-call-record.ts';
 import { samePairing, type WorkerPairingIdentity } from './pairing-identity.ts';
 
 /** One request of the controller, version 1. Every field is a claim this machine checks. */
@@ -54,6 +68,10 @@ export type WorkerConnectionRequest = Readonly<{
   model: string;
   /** The tools the call offers the model; empty for none. */
   tools: readonly string[];
+  /** The engine's operation, which is one model call however often it is delivered. */
+  operationId: string;
+  /** The installation the controller addressed. */
+  installationId: string;
 }>;
 
 /**
@@ -93,6 +111,11 @@ export type WorkerProviderCall = Readonly<{
   /** The Activity's arguments, copied when `run` was called. */
   input: unknown;
   signal: AbortSignal;
+  /**
+   * Records the token counts the provider reported and its request reference. A later report
+   * replaces an earlier one, and what the event schema refuses is left out.
+   */
+  report(report: Readonly<{ usage?: ModelCallUsage; reference?: string }>): void;
 }>;
 
 /** One Activity this installation hosts, as code. */
@@ -105,9 +128,10 @@ export type WorkerModelActivity = Readonly<{
   /** Whether its provider or harness can be reached now. Answers at once. */
   available(): boolean;
   /**
-   * Makes one provider request, and starts it at once: an approval or authority withdrawn while
-   * `send` waits before the request is not seen. It throws a `ProviderFailure` for an answer it can classify.
-   * Anything else it throws is an uncertain completion.
+   * Makes one provider request, so an SDK client needs `maxRetries: 0`, and starts it at once: an
+   * approval or authority withdrawn while `send` waits before the request is not seen. It throws a
+   * `ProviderFailure` for an answer it can classify. Anything else it throws is an uncertain
+   * completion.
    */
   send(call: WorkerProviderCall): Promise<unknown>;
 }>;
@@ -126,6 +150,17 @@ export type WorkerConnectionPorts = Readonly<{
   connections(): Promise<readonly RegisteredConnection[]>;
   /** The shared eligibility of one of this machine's connections. */
   eligibility(connectionId: string): Pick<HostEligibility, 'bind' | 'decide'>;
+  /** Where each model call is recorded and accounted for. */
+  calls: Readonly<{
+    /** The binding's adapter: it survives process death and has `conditionalBatch`. */
+    storage: Storage;
+    /** Which Run or execution an operation belongs to, which a Weft task does not say. */
+    identity(
+      operationId: string,
+    ): ModelCallRecord['identity'] | Promise<ModelCallRecord['identity']>;
+    /** The sink of the one event of each call. A republish repeats the same event. */
+    publish(event: SemanticEventV2): void | Promise<void>;
+  }>;
 }>;
 
 /**
@@ -161,9 +196,54 @@ const requestSchema = z.strictObject({
   billing: z.enum(['api-key', 'plan', 'platform', 'none']),
   model: name,
   tools: z.array(name).max(128),
+  operationId: z.string().min(1).max(2048),
+  installationId: name,
 });
 
+/** How many completed outputs stay in memory, for a redelivery the server has not acknowledged. */
+const HELD_OUTPUTS = 64;
+
 type Refused = 'denied' | 'disconnected';
+
+/** One `run` that has begun to write its record and not yet settled. */
+type Live = Readonly<{
+  principal: string;
+  scope: string;
+  result: Promise<WorkerConnectionResult>;
+}>;
+
+/** What one `run` has done so far. */
+type Progress = {
+  /** Set once this run has been the live one of its operation, to answer those that joined it. */
+  end?: (result: WorkerConnectionResult) => void;
+  /** Whether it is the live one still. */
+  owns: boolean;
+  /** The record as written before the send, and its bytes. */
+  sending?: Readonly<{ record: ModelCallRecord; bytes: Uint8Array }>;
+  sent: boolean;
+  /** The provider answered, whatever this machine makes of the answer. */
+  answered: boolean;
+  report: Readonly<{ usage?: ModelCallUsage; reference?: string }>;
+};
+
+/** The shared admission's answer just before a send. */
+type Admitted = Awaited<
+  ReturnType<
+    Extract<Awaited<ReturnType<HostEligibility['bind']>>, { ok: true }>['admission']['admit']
+  >
+>;
+
+/** Either the call to make, or why there is none. */
+type Ready =
+  | Readonly<{ result: WorkerConnectionResult }>
+  | Readonly<{ activity: WorkerModelActivity; credential: string | undefined }>;
+
+function sameOwner(
+  one: Readonly<{ principal: string; scope: string }>,
+  other: Readonly<{ principal: string; scope: string }>,
+): boolean {
+  return one.principal === other.principal && one.scope === other.scope;
+}
 
 type Judged =
   | Readonly<{ refused: Refused }>
@@ -249,7 +329,19 @@ function filtered(
 }
 
 export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
-  const { enrollment, grants, connections, eligibility } = ports;
+  const { enrollment, grants, connections, eligibility, calls } = ports;
+  const { storage } = calls;
+  if (!storage.conditionalBatch) {
+    throw new Error('Model-call records need a Storage adapter with conditionalBatch.');
+  }
+  const live = new Map<string, Live>();
+  /** Operations whose record this instance writes, so that the sweep never publishes them. */
+  const ours = new Set<string>();
+  /** Operations whose `send` this instance called. */
+  const sends = new Set<string>();
+  /** The newest completed outputs, as JSON text. None is ever stored. */
+  const outputs = new Map<string, string>();
+  let swept: Promise<void> | undefined;
   const activities = new Map<string, WorkerModelActivity>(
     ports.activities.map((activity) => [
       activity.name,
@@ -311,15 +403,211 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
       : { refused: 'denied' };
   }
 
+  /** The last authority and approval check, and the credential of an admitted call. */
+  function lastCheck(
+    request: WorkerConnectionRequest,
+    context: WorkerAdapterContext,
+    connection: ModelConnection,
+    admitted: Admitted,
+  ): Ready {
+    const last = recheck(request, context, connection);
+    if ('refused' in last) return { result: refusedAs(last.refused) };
+    if (!admitted.ok) return { result: refusedBy(admitted.record.reason) };
+    // Only the connection's own mode says it needs no credential, never a missing secret.
+    const keyless = admitted.handle.mode === 'none';
+    const credential = keyless ? undefined : admitted.handle.reveal();
+    if (!keyless && (credential === undefined || credential.trim() === '')) {
+      return { result: { status: 'reauthentication', dispatched: false } };
+    }
+    return { activity: last.activity, credential };
+  }
+
+  /** Replaces `expected` with `value`, or removes it, only if nothing else changed it. */
+  function write(key: string, expected: Uint8Array | null, value: Uint8Array | null) {
+    return storage.conditionalBatch!(
+      [{ key, expectedValue: expected }],
+      [value === null ? { type: 'delete', key } : { type: 'put', key, value }],
+    );
+  }
+
+  /** Publishes a record's event and marks it published. A failure leaves it for a later process. */
+  async function publish(key: string, bytes: Uint8Array): Promise<void> {
+    const record = decodeModelCallRecord(bytes);
+    if (!record || record.published) return;
+    const event = modelCallEvent(record);
+    if (!event) return;
+    try {
+      await calls.publish(event);
+      await write(key, bytes, encodeModelCallRecord({ ...record, published: true }));
+    } catch {
+      // A thrown message can carry anything, so none is read.
+    }
+  }
+
+  /** What a run is told of a call that has a record. It never calls. */
+  async function repeat(
+    request: WorkerConnectionRequest,
+    bytes: Uint8Array,
+  ): Promise<WorkerConnectionResult> {
+    const record = decodeModelCallRecord(bytes);
+    const { operationId, owner } = request;
+    if (!record || record.operationId !== operationId || !sameOwner(record, owner)) {
+      return ambiguous;
+    }
+    const running = live.get(operationId);
+    if (running) return sameOwner(running, owner) ? running.result : ambiguous;
+    if (record.state === 'sending') return ambiguous;
+    if (record.status === 'reauthentication' || record.status === 'quota') {
+      return { status: record.status, dispatched: true };
+    }
+    const output = record.status === 'completed' ? outputs.get(operationId) : undefined;
+    if (output === undefined || record.activity !== request.activity) return ambiguous;
+    return { status: 'completed', dispatched: true, output: JSON.parse(output) as unknown };
+  }
+
+  /** The recorded outcome of the request's operation, or `undefined` when it has no record. */
+  async function lookup(
+    request: WorkerConnectionRequest,
+  ): Promise<WorkerConnectionResult | undefined> {
+    try {
+      const bytes = await storage.get(modelCallKey(request.operationId));
+      return bytes === null ? undefined : await repeat(request, bytes);
+    } catch {
+      return ambiguous;
+    }
+  }
+
+  /** The record this call would write, or the refusal of a call that cannot be accounted for. */
+  async function describe(
+    request: WorkerConnectionRequest,
+    connectionId: string,
+    purpose: ConnectionPurpose,
+  ): Promise<ModelCallRecord | Refused> {
+    let identity: ModelCallRecord['identity'];
+    try {
+      identity = await calls.identity(request.operationId);
+    } catch {
+      return 'disconnected';
+    }
+    let provider = 'unknown';
+    try {
+      const registered = await connections();
+      provider = registered.find(({ id }) => id === connectionId)?.provider ?? provider;
+    } catch {
+      // A registry that cannot be read lists nothing.
+    }
+    const record: ModelCallRecord = {
+      version: 1,
+      operationId: request.operationId,
+      activity: request.activity,
+      principal: request.owner.principal,
+      scope: request.owner.scope,
+      installationId: request.installationId,
+      connection: request.connection,
+      provider,
+      model: request.model,
+      billing: request.billing,
+      purpose,
+      identity,
+      sentAt: new Date().toISOString(),
+      published: false,
+      state: 'sending',
+    };
+    try {
+      encodeModelCallRecord(record);
+    } catch {
+      return 'denied';
+    }
+    return modelCallEvent(record) ? record : 'denied';
+  }
+
+  /**
+   * Makes this run the live one of its operation and writes its record. Answers instead with what
+   * an earlier or concurrent run has, or `disconnected` when the write failed.
+   */
+  async function claimOperation(
+    request: WorkerConnectionRequest,
+    sending: ModelCallRecord,
+    progress: Progress,
+  ): Promise<WorkerConnectionResult | undefined> {
+    const { operationId, owner } = request;
+    const running = live.get(operationId);
+    if (running) return sameOwner(running, owner) ? running.result : ambiguous;
+    const { promise, resolve } = Promise.withResolvers<WorkerConnectionResult>();
+    live.set(operationId, { ...owner, result: promise });
+    progress.end = resolve;
+    progress.owns = true;
+    ours.add(operationId);
+    const bytes = encodeModelCallRecord(sending);
+    let written: boolean;
+    try {
+      written = await write(modelCallKey(operationId), null, bytes);
+    } catch {
+      return disconnected;
+    }
+    if (written) {
+      progress.sending = { record: sending, bytes };
+      return undefined;
+    }
+    // Another process wrote first, so this run is not the live one.
+    live.delete(operationId);
+    progress.owns = false;
+    return (await lookup(request)) ?? ambiguous;
+  }
+
+  /** Removes the record of a call that was not sent. One that stays reads as ambiguous. */
+  async function forget(request: WorkerConnectionRequest, progress: Progress): Promise<void> {
+    try {
+      await write(modelCallKey(request.operationId), progress.sending!.bytes, null);
+    } catch {
+      // The next delivery finds `sending` and calls nothing.
+    }
+  }
+
+  /** Records how a sent call ended and publishes its event. */
+  async function settle(
+    request: WorkerConnectionRequest,
+    result: WorkerConnectionResult,
+    progress: Progress,
+  ): Promise<void> {
+    const { operationId } = request;
+    if (result.status === 'completed') {
+      outputs.set(operationId, JSON.stringify(result.output));
+      if (outputs.size > HELD_OUTPUTS) outputs.delete(outputs.keys().next().value!);
+    }
+    // `denied` and `disconnected` are never the end of a sent call.
+    const status = progress.answered
+      ? 'completed'
+      : result.status === 'reauthentication' || result.status === 'quota'
+        ? result.status
+        : 'ambiguous';
+    try {
+      const { record: sending, bytes } = progress.sending!;
+      const key = modelCallKey(operationId);
+      const answered = encodeModelCallRecord({
+        ...sending,
+        state: 'answered',
+        status,
+        endedAt: new Date().toISOString(),
+        ...progress.report,
+      });
+      if (await write(key, bytes, answered)) void publish(key, answered);
+    } catch {
+      // The record stays `sending`, and a later process publishes it as that.
+    }
+  }
+
   async function authorizeAndSend(
     request: WorkerConnectionRequest,
     input: unknown,
     context: WorkerAdapterContext,
-    sent: { value: boolean },
+    progress: Progress,
   ): Promise<WorkerConnectionResult> {
     const first = judge(request, context);
     if ('refused' in first) return refusedAs(first.refused);
     const { connectionId } = first.grant;
+    const described = await describe(request, connectionId, first.activity.purpose);
+    if (typeof described === 'string') return refusedAs(described);
     // The shared admission asks this before it reads the credential, so a withdrawn approval
     // reads nothing.
     const bound = await eligibility(connectionId).bind(connectionId, WORKLOAD, async () => {
@@ -335,28 +623,44 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
       connection,
       bound.request,
       async (): Promise<WorkerConnectionResult> => {
-        // Admitted again for this send: a revision or selection changed since is refused here.
-        const admitted = await admission.admit(connection, bound.request);
-        // Nothing may await from here to `send`.
-        const last = recheck(request, context, connection);
-        if ('refused' in last) return refusedAs(last.refused);
-        if (!admitted.ok) return refusedBy(admitted.record.reason);
-        // Only the connection's own mode says it needs no credential, never a missing secret.
-        const keyless = admitted.handle.mode === 'none';
-        const credential = keyless ? undefined : admitted.handle.reveal();
-        if (!keyless && (credential === undefined || credential.trim() === '')) {
-          return { status: 'reauthentication', dispatched: false };
+        const instead = await claimOperation(request, described, progress);
+        if (instead) return instead;
+        let ready: Ready;
+        try {
+          // Admitted again for this send: a revision or selection changed since is refused here.
+          const admitted = await admission.admit(connection, bound.request);
+          // Nothing may await from here to `send`.
+          ready = lastCheck(request, context, connection, admitted);
+        } catch (error) {
+          await forget(request, progress);
+          throw error;
         }
-        sent.value = true;
+        if ('result' in ready) {
+          await forget(request, progress);
+          return ready.result;
+        }
+        const { activity, credential } = ready;
+        progress.sent = true;
+        sends.add(request.operationId);
         let answer: unknown;
         try {
-          answer = await last.activity.send({
+          answer = await activity.send({
             ...(credential === undefined ? {} : { credential }),
             connection,
             model: request.model,
             tools: request.tools,
             input,
             signal: context.signal,
+            report: ({ usage, reference }) => {
+              const clean =
+                credential !== undefined &&
+                typeof reference === 'string' &&
+                carries(reference, credential);
+              progress.report = {
+                ...progress.report,
+                ...acceptedReport(described, usage && { ...usage }, clean ? undefined : reference),
+              };
+            },
           });
         } catch (error) {
           // The attempt's own abort is not the provider's failure, so no selection is spent.
@@ -364,11 +668,12 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
           // Only the code goes on: a message or a cause can carry the credential.
           throw new ProviderFailure(classifyProviderFailure(error));
         }
-        return filtered(last.activity, answer, credential);
+        progress.answered = true;
+        return filtered(activity, answer, credential);
       },
     );
     if (dispatched.ok) return dispatched.value;
-    if (!sent.value) {
+    if (!progress.sent) {
       // The member check refuses without saying why; this machine's own reading does.
       const now = judge(request, context);
       return 'refused' in now ? refusedAs(now.refused) : refusedBy(dispatched.record.reason);
@@ -403,12 +708,73 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
       } catch {
         return denied;
       }
-      const sent = { value: false };
+      const found = await lookup(request);
+      if (found) return found;
+      const progress: Progress = { owns: false, sent: false, answered: false, report: {} };
+      let result: WorkerConnectionResult;
       try {
-        return await authorizeAndSend(request, input, context, sent);
+        result = await authorizeAndSend(request, input, context, progress);
       } catch {
-        return sent.value ? ambiguous : disconnected;
+        result = progress.sent ? ambiguous : disconnected;
       }
+      const { operationId, owner } = request;
+      if (progress.sent) await settle(request, result, progress);
+      if (progress.owns) live.delete(operationId);
+      if (progress.end) {
+        // A run that lost its write is no longer the live one, but may have been joined.
+        progress.end(result);
+        return result;
+      }
+      // Refused while another run of the operation is under way: that run speaks for it.
+      const running = live.get(operationId);
+      if (!running) return result;
+      return sameOwner(running, owner) ? running.result : ambiguous;
+    },
+
+    /**
+     * What a delivery this machine would refuse is told instead, for a call that has a record.
+     * `undefined` when there is none. It never calls.
+     */
+    async recorded(
+      requested: WorkerConnectionRequest,
+    ): Promise<WorkerConnectionResult | undefined> {
+      const request = requestSchema.safeParse(requested);
+      return request.success ? lookup(request.data) : undefined;
+    },
+
+    /** Whether the operation has a record. One that cannot be read counts as one. */
+    async hasRecord(operationId: string): Promise<boolean> {
+      try {
+        return (await storage.get(modelCallKey(operationId))) !== null;
+      } catch {
+        return true;
+      }
+    },
+
+    /** Whether this instance called `send` for the operation. */
+    sent(operationId: string): boolean {
+      return sends.has(operationId);
+    },
+
+    /**
+     * Publishes, once in this process, the event of every record an earlier process left
+     * unpublished, as the record reads now.
+     */
+    publishUnpublished(): Promise<void> {
+      swept ??= (async () => {
+        try {
+          const left: (readonly [string, Uint8Array])[] = [];
+          for await (const entry of storage.scan(MODEL_CALL_KEY_PREFIX)) left.push(entry);
+          for (const [key, bytes] of left) {
+            const record = decodeModelCallRecord(bytes);
+            if (!record || modelCallKey(record.operationId) !== key) continue;
+            if (!ours.has(record.operationId)) await publish(key, bytes);
+          }
+        } catch {
+          // Storage that cannot be listed leaves every record for a later process.
+        }
+      })();
+      return swept;
     },
 
     /** The approved connections this machine would call now. It reads no credential. */
