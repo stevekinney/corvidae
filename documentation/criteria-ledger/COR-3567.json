@@ -1,7 +1,7 @@
 {
   "issue": "COR-3567",
   "branch": "steve/cor-3567-billing-release",
-  "checkedAt": "3609286431bdda987fae0376ff6c9cd5fbe14c8c",
+  "checkedAt": "be27f5eb86fe8cfe6718ce627f2ef299536cd23a",
   "briefVersion": "0ccadb3d3b47",
   "status": "BLOCKED",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "verify-billing-consumer.ts: the monthly plan passed, the one-time purchase passed."
+      "evidence": "packages/billing/scripts/verify-consumer.ts: the monthly plan passed, the one-time purchase passed."
     },
     {
       "id": "AC5",
