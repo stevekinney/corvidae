@@ -108,12 +108,12 @@ test('in a 320px viewport the switch and Copy stay on the title’s row, Copy ne
   expect(padding.paddingInlineEnd).toBe(padding.paddingBlockStart);
 });
 
-test('the count wraps below the label inside a 160px card', async ({ page }) => {
+test('the count wraps below the label inside a 100px card', async ({ page }) => {
   await page.goto(`${fixtureRoute('payload-inspector')}&envelope=1`, {
     waitUntil: 'load',
   });
   const wrapper = page.getByTestId('payload-envelope');
-  await setFixtureWidth(wrapper, '160px');
+  await setFixtureWidth(wrapper, '100px');
   const title = wrapper.locator('.cinder-payload-inspector__title');
   await expect(title).toBeVisible();
   const { label, count, right } = await title.evaluate((node) => ({
