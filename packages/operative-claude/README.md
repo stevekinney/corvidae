@@ -36,6 +36,22 @@ Checked against `@anthropic-ai/claude-agent-sdk` 0.3.358, which starts Claude Co
 
 The binary loads its own bundled plugins (`cc-plugin-agents-md`, `cc-plugin-telemetry`, `cc-plugin-privacy`, `cc-plugin-plugin-authoring`, `cc-plugin-flag-gate`, `cc-plugin-flag`, `cc-plugin-verbs`), commands and agent definitions whatever the options say. No tool that starts an agent or a skill is granted.
 
+## Message text
+
+The runtime reads a prompt for more than words: `@path` attaches that file and sends it to the provider, and `/name` runs a command, which may run shell commands, with no tool call, hook or approval. The runner therefore sends every message with `client_composed: true`, which delivers the text as written. Claude Code below 2.1.248 ignores the field, so a binary reporting an older or unreadable version gets no prompt.
+
+Run on 2026-12-26 with SDK 0.3.358 and Claude Code 2.1.358 against a fake provider on the same machine, each case as the runner sends it and again with the field removed, with a marker file outside the directory:
+
+| Text | Without the field | As the runner sends it |
+| --- | --- | --- |
+| `@` with an absolute, relative, home or quoted path | the outside file is sent | not sent |
+| the same on a resumed turn, before a tool call or a later turn | the outside file is sent | not sent |
+| `/security-review` | dispatched; Bash is not granted | sent as text |
+| `/security-review` with Bash permitted by the check alone | `git` runs and its output is sent | sent as text |
+| `@` and `/` text in a file the model reads | not expanded | not expanded |
+
+The runner has no host tools and no MCP server, so no tool result but a file's and no `@server:resource` mention exists here; the SDK documents that the field stops resource mentions too, which was not run.
+
 ## Terms
 
 Read on 2026-12-26 in Claude Code's "Legal and compliance" and "Agent SDK overview" pages:
@@ -58,7 +74,7 @@ Present it as "Claude Agent", never "Claude Code".
 
 ## What the session may do
 
-Only the tools the host grants from `Read`, `Glob`, `Grep`, `Edit` and `Write`. There is no shell, web, MCP or subagent tool, so no command the model writes can read the key. Reads inside the directory need no approval; every change does, and no approval is remembered. A change that names a path outside the directory, a link pointing nowhere, a file with a second hard link, or a diff that cannot be built from the tool's input is refused without asking.
+Only the tools the host grants from `Read`, `Glob`, `Grep`, `Edit` and `Write`. There is no shell, web, MCP or subagent tool, so no command the model writes can read the key. Reads inside the directory need no approval; every change does, and no approval is remembered. A change that names a path outside the directory, a link pointing nowhere, a file with a second hard link, or a diff that cannot be built from the tool's input is refused without asking. So is a call with an input field its tool does not have in 0.3.358, and a pattern whose braces are not plain alternatives. In the path, diff and directory a person is shown, control, format and other unprintable characters are written as their code points, such as `⟨U+202E⟩`; what runs is the tool's own input.
 
 ## Failures
 
@@ -71,6 +87,7 @@ Errors are `ClaudeConnectionRefusedError` with a `reason` and, for a failed turn
 | Key without the prefix | `credential-format` | none | no |
 | Initialization reports another source or provider | `credential-source-mismatch` | `account-changed` | yes |
 | Initialization absent or unreadable, process lost, stream throws | `runtime-unavailable` | `runtime-unavailable` | no |
+| Claude Code older than 2.1.248, or no readable version | `runtime-unavailable` | `runtime-unavailable` | no |
 | `authentication_failed` | `provider-failure` | `reauthorize` | yes |
 | `rate_limit`, `overloaded`, `server_error` | `provider-failure` | `transient` | yes |
 | `billing_error` | `provider-failure` | `quota-exhausted` | yes |
