@@ -73,10 +73,11 @@ export interface BillingOptions<Feature extends string = string> {
   /**
    * Told of each paid Checkout Session at least once, and never of a renewal or a plan switch. A
    * call that throws is made again by the next `refresh`. Within one process, whatever finds a
-   * call running for a purchase waits for it instead of making another. A call is waited for 60
-   * seconds: one still running then is reported, and the next `refresh` calls again while it
-   * goes on. Two processes can both call too, so make it safe to repeat for one `purchaseId`.
-   * Don't call `refresh` for the same account from inside it.
+   * call running for a purchase waits for it instead of making another. Telling of a purchase,
+   * reading and saving included, is waited for 60 seconds: what is unfinished then is reported,
+   * and the next `refresh` tries again, while a call that had begun goes on. Two processes can
+   * both call too, so make it safe to repeat for one `purchaseId`. Don't call `refresh` for the
+   * same account from inside it.
    */
   onPurchase?: (purchase: Purchase) => void | Promise<void>;
   /** Told of what went wrong, whether or not the call rejects. It can change no result. */
@@ -102,6 +103,10 @@ export interface Billing<Feature extends string = string> extends BillingService
    * subscriptions are canceled at once, with no refund and no last invoice. One Stripe refuses
    * to cancel does not stop the others, and the call rejects once all have been tried. Run it
    * again if it rejects. The account's invoices stay reachable through the portal.
+   *
+   * A call to `onPurchase` that had begun when the account closed can still run or finish
+   * afterwards, for a purchase that was really paid, so the application's hook should check that
+   * its own account still exists.
    */
   closeAccount(accountId: string): Promise<void>;
   /**
@@ -306,15 +311,16 @@ function markTold(context: BillingContext, accountId: string, sessionId: string)
   });
 }
 
-/** How long one `onPurchase` call is waited for. */
+/** How long one telling of a purchase is waited for, what it reads and saves included. */
 const HOOK_LIMIT = 60_000;
 
 /**
  * Calls `onPurchase` for a purchase that still waits, and marks it told of if the call succeeds.
  * A caller that finds a call for it running in this process shares that one.
  *
- * A call is waited for `HOOK_LIMIT`. One still running then is reported and no longer shared, so
- * the purchase waits and the next `refresh` calls again. It is still marked if it succeeds later.
+ * All of it is waited for `HOOK_LIMIT`. What is still running then is reported and no longer
+ * shared, so the next `refresh` tries again. A call that succeeds later is still marked, and one
+ * not begun by then is not made, since a newer one may be running.
  */
 function tell(context: BillingContext, purchase: Purchase): Promise<void> {
   const { onPurchase, report, store, telling } = context;
@@ -330,43 +336,49 @@ function tell(context: BillingContext, purchase: Purchase): Promise<void> {
   const unshare = () => {
     if (telling.get(key) === waited.promise) telling.delete(key);
   };
-  const failed = (how: string) =>
-    report(
-      'purchase-hook-failed',
-      `onPurchase ${how} for ${purchaseId}, so the next refresh calls it again.`,
-      accountId,
-    );
 
   async function call() {
     // Read here, so that a call that has just ended is seen to have told of it.
     const { record } = await store.load(accountId);
-    if (isClosed(record) || !isWaiting(record, purchaseId)) return;
-    const timer = setTimeout(() => {
-      late = true;
-      unshare();
-      failed(`did not finish within ${HOOK_LIMIT / 1000} seconds`);
-      waited.resolve();
-    }, HOOK_LIMIT);
+    if (late || isClosed(record) || !isWaiting(record, purchaseId)) return;
     try {
       await onPurchase!(purchase);
     } catch {
       // A call that was given up on has been reported already.
-      if (!late) failed('failed');
+      if (!late) {
+        report(
+          'purchase-hook-failed',
+          `onPurchase failed for ${purchaseId}, so the next refresh calls it again.`,
+          accountId,
+        );
+      }
       return;
-    } finally {
-      clearTimeout(timer);
     }
     await markTold(context, accountId, purchaseId);
   }
 
   telling.set(key, waited.promise);
+  const timer = setTimeout(() => {
+    late = true;
+    unshare();
+    // The store may be what hangs, so this does not say that onPurchase does.
+    report(
+      'purchase-hook-failed',
+      `Telling of purchase ${purchaseId} did not finish within ${HOOK_LIMIT / 1000} seconds, ` +
+        'so the next refresh tries again.',
+      accountId,
+    );
+    waited.resolve();
+  }, HOOK_LIMIT);
   // Once the call is given up on, what settles `waited` again changes nothing, and a store that
   // fails then has no caller to reach: the purchase still waits, and the next refresh tells of it.
   const ended = () => {
+    clearTimeout(timer);
     unshare();
     waited.resolve();
   };
   const broke = (error: unknown) => {
+    clearTimeout(timer);
     unshare();
     if (!late) waited.reject(error);
   };

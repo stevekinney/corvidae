@@ -2,7 +2,7 @@
 
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
-import { createShop, DAY, type Shop } from './billing.test-support.ts';
+import { createShop, DAY, overriding, type Shop } from './billing.test-support.ts';
 
 const LIMIT = 60_000;
 
@@ -107,6 +107,81 @@ describe('an onPurchase call that does not finish', () => {
     await Promise.all([running, sharing]);
     expect(shop.errors.map(({ code }) => code)).toEqual(['purchase-hook-failed']);
     expect(await hooksOf(shop)).toEqual(['done']);
+  });
+
+  /** A shop, and a caller of it for which one operation on the store is held until released. */
+  async function holding(operation: 'load' | 'mark') {
+    const calls: string[] = [];
+    const shop = await createShop();
+    await shop.buy('ada', 'themes.lifetime');
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    async function hold() {
+      entered.resolve();
+      await release.promise;
+    }
+    // The read is saved first. Then the closed check loads, and then the shared call does.
+    let loads: number | undefined;
+    let marking = false;
+    const storage = overriding(shop.storage, {
+      get: async (key) => {
+        if (operation === 'load' && loads !== undefined && ++loads === 2) await hold();
+        return shop.storage.get(key);
+      },
+      conditionalBatch: async (conditions, operations) => {
+        if (marking) {
+          marking = false;
+          await hold();
+        }
+        const written = await shop.storage.conditionalBatch!(conditions, operations);
+        loads ??= 0;
+        return written;
+      },
+    });
+    const { billing } = shop.connect({
+      storage,
+      onPurchase: ({ accountId }) => {
+        calls.push(accountId);
+        marking = operation === 'mark' && calls.length === 1;
+      },
+    });
+    /** Starts the refresh that hangs and lets the limit pass. */
+    async function giveUp() {
+      jest.useFakeTimers();
+      const refreshed = billing.refresh('ada');
+      await entered.promise;
+      jest.advanceTimersByTime(LIMIT);
+      await refreshed;
+      jest.useRealTimers();
+    }
+    return { shop, billing, calls, giveUp, release: release.resolve };
+  }
+
+  test.each([
+    ['load', 0],
+    ['mark', 1],
+  ] as const)(
+    'because the store’s %s hangs is given up on, and the next refresh tells it',
+    async (operation, called) => {
+      const { shop, billing, calls, giveUp } = await holding(operation);
+      await giveUp();
+      expect(calls).toHaveLength(called);
+      expect(await hooksOf(shop)).toEqual(['waiting']);
+      expect(shop.errors.map(({ code }) => code)).toEqual(['purchase-hook-failed']);
+      expect(shop.errors[0]!.message).not.toContain('onPurchase failed');
+      await billing.refresh('ada');
+      expect(calls).toHaveLength(called + 1);
+      expect(await hooksOf(shop)).toEqual(['done']);
+    },
+  );
+
+  test('during its load calls no onPurchase when the load ends', async () => {
+    const { shop, calls, giveUp, release } = await holding('load');
+    await giveUp();
+    release();
+    await quietFor(20);
+    expect(calls).toEqual([]);
+    expect(await hooksOf(shop)).toEqual(['waiting']);
   });
 
   test('leaves no timer behind when it ends in time', async () => {

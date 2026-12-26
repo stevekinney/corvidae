@@ -184,7 +184,7 @@ createBilling({
 });
 ```
 
-`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, or at once if it was free, which leaves no charge, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. Within one process, whatever finds a call running for a purchase waits for that call instead of making another. A call is waited for 60 seconds. One still running then is reported as `purchase-hook-failed` and left to run: the purchase goes on waiting, the next `refresh` calls again, and the first call marks it done if it succeeds after all. So a slow `onPurchase` can run again while it is still going, as it can when two processes refresh the account at once or one stops at the wrong moment. Make it safe to repeat for one `purchaseId`. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later.
+`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, or at once if it was free, which leaves no charge, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. Within one process, whatever finds a call running for a purchase waits for that call instead of making another. Telling it of a purchase, reading and saving the record included, is waited for 60 seconds. One still unfinished then is reported as `purchase-hook-failed`: the purchase goes on waiting and the next `refresh` tries again. A call that had begun is left to run, and marks the purchase done if it succeeds after all. So a slow `onPurchase` can run again while it is still going, as it can when two processes refresh the account at once or one stops at the wrong moment. Make it safe to repeat for one `purchaseId`. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later.
 
 ### Errors
 
@@ -200,7 +200,7 @@ createBilling({
 | `multiple-subscriptions` | The account has two subscriptions that have not ended. |
 | `write-conflict` | The record kept changing, so the call rejected after five tries. |
 | `refresh-failed` | `refreshStale` could not refresh an account, or the webhook could not act on an event. `refresh` for that account rejects with the reason. `refreshStale` rejects with it, naming no account, when the store failed to move a key. Also reported when the next bill of a discounted plan could not be read. The read goes on, and keeps the saved `nextAmount` if the subscription's product, price and period are as they were, or none. |
-| `purchase-hook-failed` | `onPurchase` threw, or did not finish within 60 seconds. The next `refresh` calls it again. |
+| `purchase-hook-failed` | `onPurchase` threw, or telling it of a purchase did not finish within 60 seconds. The next `refresh` calls it again. |
 | `catalog-not-pushed` | Stripe's price is missing or differs from the catalog. Run `billing push`. |
 | `checkout-failed` | A checkout, or the way back from one, met a failure of Stripe or the store. |
 | `portal-failed` | The portal could not be opened. |
@@ -299,6 +299,8 @@ The service and `billing push` each get their own restricted key: the service's 
 ## Closing an account
 
 `closeAccount(accountId)` is for an account being deleted. It removes the grants and any saved email address, expires the open checkout, cancels at once every subscription of the account's own Stripe customers, whatever its metadata says, and leaves the account with no features for good. It can be run again, and has to be if it rejects. A subscription Stripe refuses to cancel does not stop the others from being canceled; the call rejects once all have been tried. It does not refund anything, send a last invoice or delete the Stripe customer, so the person can still reach their invoices through the portal. Refund in Stripe if money is owed. A closed account cannot be reopened: someone who comes back gets a new account id.
+
+A call to `onPurchase` that had begun when the account closed can still run or finish afterwards, for a purchase that was really paid, so your hook should check that its own account still exists.
 
 ## Testing
 
