@@ -1,7 +1,7 @@
 /** The checkout, the portal and the way back, asked as a browser asks them. */
 
 import { MemoryStorage } from '@lostgradient/storage';
-import { describe, expect, jest, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 import {
   createShop,
   DAY,
@@ -33,6 +33,9 @@ import {
 import { clientFor, push } from './push.test-support.ts';
 
 const codes = (shop: Shop) => shop.errors.map(({ code }) => code);
+
+// A test that times out never reaches its own restore, and fake timers left on fail those after it.
+afterEach(() => void jest.useRealTimers());
 
 /** The id of the only session the watch saw made last. */
 const lastOf = (made: string[]) => made.at(-1)!;

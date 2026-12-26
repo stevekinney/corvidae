@@ -1,7 +1,7 @@
 /** The webhook route: what it takes to be Stripe's, and what an event makes billing do. */
 
 import { quietFor, waitUntil, yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
-import { describe, expect, jest, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { Stripe } from 'stripe';
 import {
   createShop,
@@ -64,6 +64,9 @@ const send = (shop: Shop, type: string, id: string, billing?: Shop['billing']) =
   deliver(shop, thin(`v1.${type}`, id), billing);
 
 const codes = (shop: Shop) => shop.errors.map(({ code }) => code);
+
+// A test that times out never reaches its own restore, and fake timers left on fail those after it.
+afterEach(() => void jest.useRealTimers());
 
 describe('the webhook secret', () => {
   test.each(['', 'sk_test_1', 'whsec', undefined])('has to be one, not %p', async (secret) => {
@@ -535,11 +538,13 @@ describe('the event types', () => {
       const later = send(shop, 'charge.refunded', charge);
       // The later event is read and saved, and finds the call running.
       await waitUntil(async () => !(await shop.billing.has('ada', 'themes')), {
-        fakeTimersActive: () => false,
-        yieldTurn: yieldEventLoopTurn,
+        fakeTimersActive: () => true,
       });
-      await quietFor(20);
-      jest.advanceTimersByTime(60_000);
+      // load-proof: what is left of its way there reads the in-memory store, so only microtasks are pending and one turn finishes them
+      await yieldEventLoopTurn();
+      jest.advanceTimersByTime(59_999);
+      expect(codes(shop)).toEqual([]);
+      jest.advanceTimersByTime(1);
       expect(await Promise.all([first, later])).toEqual([200, 200]);
     } finally {
       jest.useRealTimers();

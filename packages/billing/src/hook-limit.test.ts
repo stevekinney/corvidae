@@ -44,16 +44,15 @@ describe('an onPurchase call that does not finish', () => {
     const { shop, calls, entered } = await hanging();
     await shop.buy('ada', 'themes.lifetime');
     jest.useFakeTimers();
-    let done = false;
-    const refreshed = shop.billing.refresh('ada').then(() => (done = true));
+    const refreshed = shop.billing.refresh('ada');
     await entered;
+    // The limit reports from inside its timer, so nothing has to be waited for to see it.
     jest.advanceTimersByTime(LIMIT - 1);
-    await quietFor(20);
-    expect(done).toBe(false);
+    expect(shop.errors).toEqual([]);
     jest.advanceTimersByTime(1);
+    expect(shop.errors.map(({ code }) => code)).toEqual(['purchase-hook-failed']);
     await refreshed;
     jest.useRealTimers();
-    expect(shop.errors.map(({ code }) => code)).toEqual(['purchase-hook-failed']);
     expect(shop.errors[0]!.message).toContain('did not finish within 60 seconds');
     expect(await hooksOf(shop)).toEqual(['waiting']);
     await shop.billing.refresh('ada');
