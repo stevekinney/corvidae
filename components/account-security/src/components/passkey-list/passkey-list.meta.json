@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Lists a person's passkeys, adds one through a callback and removes one through a form that names the ways in that would remain.",
+  "tags": ["passkey", "security", "account", "authentication"],
+  "useWhen": ["A security settings page where a person manages their passkeys."],
+  "avoidWhen": [
+    { "reason": "Listing keys a program signs in with.", "alternative": "table" },
+    {
+      "reason": "Listing rows with no removal or sign-in consequences.",
+      "alternative": "data-list"
+    }
+  ],
+  "related": ["session-list", "sign-in-form", "data-list"],
+  "rationale": "Nearest alternative: DataList. PasskeyList adds the refusal to remove the only way in and the confirmation that works without a script.",
+  "exampleOrder": ["basic", "empty"]
+}

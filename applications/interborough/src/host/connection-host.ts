@@ -103,10 +103,16 @@ export function createHostConnections(options: HostConnectionsOptions) {
   > = {
     onSignedIn: (attemptId, saved) =>
       inTurn(async () => {
-        // A disconnect took its turn first and removed what this sign-in saved.
-        if (!(await saved())) throw new ConnectionRefusedError('ended');
         const begun = signIns.of(attemptId);
-        await access.claim(planId, begun?.owner ?? ANONYMOUS_LOCAL_OWNER, begun?.atStart);
+        const owner = begun?.owner ?? ANONYMOUS_LOCAL_OWNER;
+        // Before the read-back is judged: a sign-in someone else overtook is refused either way.
+        await access.requireClaimable(planId, owner, begun?.atStart);
+        const held = await saved();
+        if (held === undefined) return 'unconfirmed';
+        // A disconnect took its turn first and removed what this sign-in saved.
+        if (!held) throw new ConnectionRefusedError('ended');
+        await access.claim(planId, owner, begun?.atStart);
+        return undefined;
       }),
     ...(shared
       ? {
