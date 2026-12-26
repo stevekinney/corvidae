@@ -1243,6 +1243,17 @@
       align-self: flex-start;
       margin: 0;
     }
+
+    /* With the button under the text, the subtitle no longer runs on under its column. */
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__action)
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__text
+      > .cinder-grouped-list-item__subtitle {
+      flex-basis: 100%;
+      margin-inline-end: 0;
+    }
   }
 
   /* Enlarged text, or a box too small for two columns: every time goes above its name. */

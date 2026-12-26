@@ -53,6 +53,21 @@
     </Navigation>
   </div>
 
+  <!-- A bar narrower than the window, as beside a sidebar. -->
+  <div
+    data-testid="constrained"
+    style="inline-size: 1000px; --cinder-navigation-content-max-inline-size: 40rem"
+  >
+    <Navigation label="Constrained">
+      {#snippet brand()}<strong>Acme</strong>{/snippet}
+      {#snippet menuToggle(attributes)}
+        <Button {...attributes} variant="ghost" label="Menu" />
+      {/snippet}
+      {#snippet items({ variant })}<NavigationItem {variant} href="#a">Product</NavigationItem
+        >{/snippet}
+    </Navigation>
+  </div>
+
   <div data-testid="default">
     <Navigation label="Default">
       {#snippet brand()}<strong>Acme</strong>{/snippet}

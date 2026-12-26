@@ -377,13 +377,13 @@
   }
 
   /* A bar bounded to a page's column: the open menu still spans the bar, and its links line up with
-     the column, however the menu is placed. */
-  .cinder-navigation__items:popover-open,
-  .cinder-navigation__items[data-cinder-mobile-panel] {
-    padding-inline: calc(
-      max(0px, (100% - var(--cinder-navigation-content-max-inline-size, 100%)) / 2) +
-        var(--cinder-space-2)
-    );
+     the column. `cqi` is the bar's own content width, so this holds for a bar narrower than the
+     window, where a percentage would read the window. */
+  .cinder-navigation__items:popover-open > *,
+  .cinder-navigation__items[data-cinder-mobile-panel] > * {
+    inline-size: 100%;
+    max-inline-size: calc(100cqi + var(--cinder-space-2) * 2);
+    margin-inline: auto;
   }
 
   /* Closed steady-state: instant, no transition to play. */

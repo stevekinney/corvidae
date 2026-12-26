@@ -48,6 +48,7 @@
         </GroupedListItem>
         <GroupedListItem timeWindow="4–7 pm" suggested>
           {#snippet title()}Cannery Row{/snippet}
+          {#snippet subtitle()}Cans and a pairing all night long, every night{/snippet}
           {#snippet action()}<Button size="xs" variant="ghost" label="Save" />{/snippet}
         </GroupedListItem>
       </GroupedList>

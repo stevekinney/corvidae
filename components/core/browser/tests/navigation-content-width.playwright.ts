@@ -109,6 +109,37 @@ for (const direction of DIRECTIONS) {
     expect(link).toBeGreaterThanOrEqual(brand - 16);
   });
 
+  // As the script places it too: `match-anchor` makes the panel the bar's width, not the window's.
+  test(`a bar narrower than the window keeps its menu's links in the column (${direction})`, async ({
+    page,
+  }) => {
+    await open(page, direction, 1600);
+    const bar = page.getByRole('navigation', { name: 'Constrained' });
+    await bar.getByRole('button', { name: 'Menu' }).click();
+    const read = async () => {
+      const brand = (await bar.locator('.cinder-navigation__brand').boundingBox())!;
+      const link = (await bar.getByRole('link', { name: 'Product' }).boundingBox())!;
+      const inset =
+        direction === 'rtl' ? brand.x + brand.width - (link.x + link.width) : link.x - brand.x;
+      return { inset, width: link.width };
+    };
+    for (const placement of ['the stylesheet', 'the script']) {
+      if (placement === 'the script') {
+        await bar.locator('.cinder-navigation__items').evaluate((panel) => {
+          const box = panel.closest('nav')!.getBoundingClientRect();
+          panel.setAttribute('data-cinder-position-ready', 'true');
+          (panel as HTMLElement).style.cssText +=
+            `;left:${box.left}px;top:${box.bottom}px;width:${box.width}px`;
+        });
+      }
+      const { inset, width } = await read();
+      expect(inset, placement).toBeLessThanOrEqual(0);
+      expect(inset, placement).toBeGreaterThanOrEqual(-16);
+      // The column is 40rem, less the bar's padding.
+      expect(width, placement).toBeGreaterThan(600);
+    }
+  });
+
   test(`a bounded bar's compact menu still opens across the bar (${direction})`, async ({
     page,
   }) => {
