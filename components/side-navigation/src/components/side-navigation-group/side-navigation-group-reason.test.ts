@@ -88,7 +88,7 @@ describe('SideNavigation.Group disabledReason', () => {
   test('a collapsed group hides its reason with its list', () => {
     const { container } = render(Harness, { props: { expanded: false } });
     const reason = container.querySelector<HTMLElement>('.cinder-side-navigation-group__reason')!;
-    expect(reason.hidden).toBe(true);
+    expect(reason.closest('details')?.open).toBe(false);
   });
 
   test('a group trigger in a collapsed rail reports collapsed, since its list is hidden there', () => {

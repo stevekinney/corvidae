@@ -1447,6 +1447,24 @@
       "reason": "External trigger delivery uses its authenticated HTTP route."
     },
     {
+      "route": "POST /worker-pairing/v1/command",
+      "protocol": "HTTP",
+      "owner": "Interborough Worker enrollment host",
+      "reason": "A Worker starts, claims and rotates over its pairing contract, proved by a one-use code or its own key."
+    },
+    {
+      "route": "POST /worker-pairing/v1/generation",
+      "protocol": "HTTP",
+      "owner": "Interborough Worker enrollment host",
+      "reason": "A Worker reads its stored generation over its pairing contract before it starts."
+    },
+    {
+      "route": "POST /worker-pairing/v1/observe",
+      "protocol": "HTTP",
+      "owner": "Interborough Worker enrollment host",
+      "reason": "A Worker reads its own enrollment over its pairing contract, proved by its key."
+    },
+    {
       "route": "GET /host/api-keys/access",
       "protocol": "HTTP",
       "owner": "Interborough Settings host",

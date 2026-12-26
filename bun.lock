@@ -110,6 +110,7 @@
         "@lostgradient/lifecycle": "workspace:*",
         "@lostgradient/operative-openrouter": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/worker-host": "workspace:*",
         "@modelcontextprotocol/client": "catalog:",
         "@playwright/test": "catalog:",
         "@temporalio/activity": "catalog:",
@@ -160,6 +161,7 @@
         "@types/node": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
+        "zod": "catalog:",
       },
     },
     "applications/playground": {
@@ -3237,6 +3239,7 @@
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
         "@lucide/svelte": "catalog:",
+        "esm-env": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -4343,11 +4346,12 @@
       "name": "@lostgradient/side-navigation",
       "dependencies": {
         "@lostgradient/badge": "workspace:*",
-        "@lostgradient/drawer": "workspace:*",
+        "@lostgradient/focus-trap": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/navigation-item": "workspace:*",
         "@lostgradient/status-dot": "workspace:*",
         "@lostgradient/tooltip": "workspace:*",
+        "esm-env": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -6315,6 +6319,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/storage-bun-sqlite": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/weft": "workspace:*",

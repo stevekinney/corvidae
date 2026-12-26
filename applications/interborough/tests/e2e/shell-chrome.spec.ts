@@ -204,8 +204,12 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+/**
+ * The sidebar, in line. As a drawer the same element is a popover: hidden until it opens, when
+ * `drawer` finds it.
+ */
 const sidebar = (page: Page) => page.locator('aside.weft-shell-sidebar');
-const drawer = (page: Page) => page.locator('dialog.cinder-drawer[open]');
+const drawer = (page: Page) => page.locator('aside.weft-shell-sidebar:popover-open');
 const navigation = (page: Page) => page.getByRole('navigation', { name: 'Views' });
 
 /**
@@ -446,7 +450,7 @@ test.describe('on a tablet', () => {
         const menu = page.getByRole('button', { name: 'Open navigation' });
         await expect(menu).toBeVisible();
         await expect(menu).toHaveAttribute('aria-expanded', 'false');
-        await expect(sidebar(page)).toHaveCount(0);
+        await expect(sidebar(page)).toBeHidden();
         await expect(page.getByRole('navigation', { name: 'Main tabs' })).toHaveCount(0);
         await expect(
           page.getByRole('banner').getByRole('button', { name: /^Search everything/ }),
@@ -462,7 +466,7 @@ test.describe('on a tablet', () => {
 
         await menu.click();
         await expect(drawer(page)).toBeVisible();
-        await expectWidth(drawer(page).locator('.cinder-drawer__panel'), 280);
+        await expectWidth(drawer(page).locator('.cinder-sidebar__panel'), 280);
         expect(await boxOf(outlet)).toEqual(outletBefore);
         const views = drawer(page).getByRole('navigation', { name: 'Views' });
         await expect(views.getByRole('link', { name: 'Agents' })).toHaveAttribute(
@@ -491,7 +495,7 @@ test.describe('on a tablet', () => {
       window.localStorage.setItem('interborough-sidebar-collapsed', 'false');
     });
     await open(page, '/', 1199);
-    await expect(sidebar(page)).toHaveCount(0);
+    await expect(sidebar(page)).toBeHidden();
     const menu = page.getByRole('button', { name: 'Open navigation' });
     await menu.click();
     await expect(drawer(page)).toBeVisible();
@@ -569,7 +573,7 @@ test.describe('on a phone', () => {
     checkA11y,
   }) => {
     await open(page, '/', 375, 812, false);
-    await expect(sidebar(page)).toHaveCount(0);
+    await expect(sidebar(page)).toBeHidden();
     const bar = page.getByRole('banner');
     const menu = bar.getByRole('button', { name: 'Open navigation' });
     // Menu button, then the title, then search, notifications and quick settings as icons.
@@ -596,8 +600,8 @@ test.describe('on a phone', () => {
     await menu.click();
     const panel = drawer(page);
     await expect(panel).toBeVisible();
-    await expectWidth(panel.locator('.cinder-drawer__panel'), 280);
-    await expect(panel.locator('.cinder-drawer__title')).toHaveText('Interborough');
+    await expectWidth(panel.locator('.cinder-sidebar__panel'), 280);
+    await expect(panel.locator('.cinder-sidebar__title')).toHaveText('Interborough');
     await expect(panel.getByRole('button', { name: 'Close navigation' })).toBeVisible();
     await expect(panel.locator('.cinder-side-navigation-group__heading')).toHaveCount(0);
     for (const name of ['Work', 'Build', 'System']) {
@@ -744,10 +748,10 @@ test.describe('on a touch tablet', () => {
 
   test('opens the same readable drawer on a touch tablet (04c)', async ({ page }) => {
     await open(page, '/', 768, 1024);
-    await expect(sidebar(page)).toHaveCount(0);
+    await expect(sidebar(page)).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Main tabs' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Open navigation' }).tap();
-    await expectWidth(drawer(page).locator('.cinder-drawer__panel'), 280);
+    await expectWidth(drawer(page).locator('.cinder-sidebar__panel'), 280);
     const views = drawer(page).getByRole('navigation', { name: 'Views' });
     await expect(views.getByRole('link', { name: REVIEWS })).toBeVisible();
     await expect(views.getByRole('link', { name: HEALTH })).toBeVisible();
@@ -774,7 +778,7 @@ test.describe('at the limits', () => {
     }
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(drawer(page)).toBeVisible();
-    expect(await widthOf(drawer(page).locator('.cinder-drawer__panel'))).toBeLessThanOrEqual(280);
+    expect(await widthOf(drawer(page).locator('.cinder-sidebar__panel'))).toBeLessThanOrEqual(280);
     await captureForDesignReview(page, { route: '/', state: 'drawer open at 320', source: SOURCE });
   });
 

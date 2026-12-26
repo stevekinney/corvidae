@@ -411,7 +411,8 @@ function isFirstDetailsSummary(element: SequentialFocusTarget): boolean {
   );
 }
 
-function isInsideClosedDetails(element: SequentialFocusTarget): boolean {
+/** Whether a closed `<details>` above the element keeps it, other than as part of its summary. */
+export function isInsideClosedDetails(element: SequentialFocusTarget): boolean {
   let current: Element | null = composedParentElement(element);
   while (current) {
     const summary = Array.from(current.children).find((child) => child.tagName === 'SUMMARY');
