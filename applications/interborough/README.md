@@ -207,6 +207,7 @@ Who an actor is, and what it may do, is the workspace directory's answer on ever
 - The Access token is the one credential. A request is also refused when it carries `Authorization`, `X-API-Key`, any `Tailscale-User-*` header, `X-User`, `X-WebAuth-User`, `X-Forwarded-User` or another of the proxy identity headers in `src/host/hosted-ingress.ts`. The list is fixed; no setting changes it. `Cf-Access-Authenticated-User-Email` must match the token's address.
 - A request body is read before anything acts on it, and the token, membership and role are checked again once it has arrived.
 - A tool source's OAuth sign-in returns to the public origin.
+- The ChatGPT plan is not offered, even on a home that offers it without `--hosted`: a plan sign-in is for a local host. The status answers `available: false` with reason `deployment`, sign-in and sign-out are refused with a 403, and no `chatgpt` model is listed or called. A stored sign-in is kept and is usable again without `--hosted`; to sign it out, restart without `--hosted`. Another member of the plan's holder is answered as [in any workspace](#sharing-the-chatgpt-plan-in-a-workspace-with-members).
 - Deployment operations (the engine console, `/api/runs`, restart, storage) are the local operator's, so hosted members are refused them, and a CLI on the same machine is refused too.
 - Trigger senders and remote A2A agents cannot reach a hosted host: an Access service token carries no subject, so no actor can be mapped to it.
 
