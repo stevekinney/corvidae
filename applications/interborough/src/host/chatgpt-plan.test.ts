@@ -2382,6 +2382,39 @@ describe('a request refused before it was sent (COR-3248 AC3)', () => {
     expect(h.client.calls).toHaveLength(sent);
   });
 
+  test('a host restart keeps a spent plan’s models listed, though the limit is forgotten (COR-3255 row 05d)', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    h.client.failure = Object.assign(new Error('rate limited'), {
+      status: 429,
+      code: 'subscription_sharing_usage_limit_exceeded',
+    });
+    await h.failure(h.generate()(context()));
+    await h.plan.close();
+
+    const restarted = h.makePlan();
+    try {
+      await restarted.refresh();
+      const status = await restarted.status();
+      expect(status).toMatchObject({ signedIn: false, denied: 'selection' });
+      expect(status.issue).toBeUndefined();
+      const [provider] = restarted.hostProviders();
+      expect(provider).toMatchObject({ signedIn: false, showModelsWhenUnavailable: true });
+      expect(
+        provider?.rows.map(({ model, availability, showWhileUnavailable }) => ({
+          model,
+          availability,
+          showWhileUnavailable,
+        })),
+      ).toEqual([
+        { model: 'gpt-5', availability: 'unavailable', showWhileUnavailable: true },
+        { model: 'gpt-5-mini', availability: 'unavailable', showWhileUnavailable: true },
+      ]);
+    } finally {
+      await restarted.close();
+    }
+  });
+
   test('a call blocked by the usage limit another call just met names the limit', async () => {
     const { h } = await signedInHarness();
     const generate = h.generate();

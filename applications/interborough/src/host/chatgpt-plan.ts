@@ -1287,7 +1287,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       const signedIn = usableNow() && issue !== 'not-eligible' && eligible;
       const expired = view?.state === 'reauthorize';
       // A limit passes, so a plan at its limit keeps its models on show, as an expired one does.
-      const shown = expired || (usableNow() && issue === 'usage-limit');
+      // The limit is not stored: after a restart only the spent selection tells, and signing in
+      // again is all it needs, so that keeps them too.
+      const spent = issue === 'usage-limit' || (issue === undefined && denied === 'selection');
+      const shown = expired || (usableNow() && spent);
       return [
         {
           plugin: CHATGPT_PROVIDER,
