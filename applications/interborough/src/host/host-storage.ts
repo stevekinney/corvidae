@@ -12,6 +12,8 @@ import { storageCount, type Storage } from '@lostgradient/storage';
 
 import type { HostStorage, HostStorageSummary } from '~/src/lib/host-storage.ts';
 
+import { WORKER_ENROLLMENT_PREFIX } from './worker-enrollment.ts';
+
 /**
  * Every key prefix the application manages beyond Weft's own: the Bureau's families, then the ones
  * its chats' runs write into the same storage through the session store and governed memory.
@@ -20,6 +22,7 @@ export const MANAGED_KEY_PREFIXES: readonly string[] = [
   ...new Set([
     ...BUREAU_RESERVED_KEY_PREFIXES,
     ...SHARED_KEY_FAMILIES_OF_A_CHAT.map((family) => family.prefix),
+    WORKER_ENROLLMENT_PREFIX,
   ]),
 ];
 

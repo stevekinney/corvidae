@@ -84,6 +84,28 @@ describe('the words of each kind of record', () => {
     expect(worded({ type: 'hook.updated', detail: { hookId: 'h-9' } }, named).target).toBe('h-9');
   });
 
+  test('each Worker enrollment record is worded, and what a Worker did itself is not yours', () => {
+    const installationId = '0b8f2c1e-5d0a-4d8e-9a51-1f6f9c2a7b10';
+    const kinds: [string, string, string, string, string][] = [
+      ['worker.code-created', 'you', 'Created a Worker pairing code', 'Pairing code', 'other'],
+      ['worker.code-cancelled', 'you', 'Canceled a Worker pairing code', 'Pairing code', 'deleted'],
+      ['worker.paired', 'you', 'Paired a Worker', 'Worker 0b8f2c1e', 'other'],
+      ['worker.rotated', 'host', 'Changed a Worker’s key', 'Worker 0b8f2c1e', 'edited'],
+      ['worker.revoked', 'you', 'Revoked a Worker', 'Worker 0b8f2c1e', 'removed'],
+      ['worker.refused', 'host', 'Refused a Worker', 'Worker 0b8f2c1e', 'other'],
+    ];
+    for (const [type, actor, action, target, kind] of kinds) {
+      const detail = type.startsWith('worker.code') ? {} : { installationId };
+      const event = worded({ type, principal: 'team:admin', detail });
+      expect([event.actor.kind, event.action, event.target, event.kind]).toEqual([
+        actor,
+        action,
+        target,
+        kind,
+      ]);
+    }
+  });
+
   test('missed runs are counted, and one is singular', () => {
     expect(
       worded({ type: 'schedule.missed', detail: { scheduleId: 's-1', missedCount: 3 } }).action,

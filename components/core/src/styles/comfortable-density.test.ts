@@ -11,10 +11,10 @@
  *
  * Consumer-ladder ratios at the time of writing (WCAG, light arm):
  *
- * | Foreground            | Canvas 95.5% | Surface 100% | Inset 92.5% |
+ * | Foreground            | Canvas 100%  | Surface 100% | Inset 95.5% |
  * | --------------------- | ------------ | ------------ | ----------- |
- * | muted, 42% 0.01 265   | 7.42:1       | 8.46:1       | 6.78:1      |
- * | subtle, 50% 0.01 265  | 5.26:1       | 6.00:1       | 4.81:1      |
+ * | muted, 42% 0.01 265   | 8.46:1       | 8.46:1       | 7.42:1      |
+ * | subtle, 50% 0.01 265  | 6.00:1       | 6.00:1       | 5.26:1      |
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -101,7 +101,6 @@ function arms(block: string, property: string): { light: string; dark: string } 
 const LADDER = [
   '--cinder-surface-canvas',
   '--cinder-surface',
-  '--cinder-surface-inset',
   '--cinder-text-muted',
   '--cinder-text-subtle',
 ] as const;
@@ -175,7 +174,10 @@ describe('COR-2310 and COR-2308: comfortable switches the light ladder only', ()
     const block = comfortableBlock();
     expect(arms(block, '--cinder-surface-canvas').light).toBe('oklch(100% 0 255)');
     expect(arms(block, '--cinder-surface').light).toBe('oklch(100% 0 255)');
-    expect(arms(block, '--cinder-surface-inset').light).toBe('oklch(92.5% 0.005 265)');
+    // COR-3601 (owner, 2026-12-26): the inset is the shared token in every density, so a well or
+    // a filled field on the white page is 95.5% here too.
+    expect(block).not.toContain('--cinder-surface-inset:');
+    expect(arms(themedBlock(), '--cinder-surface-inset').light).toBe('oklch(95.5% 0.002 265)');
     expect(arms(block, '--cinder-text-muted').light).toBe('oklch(42% 0.01 265)');
     expect(arms(block, '--cinder-text-subtle').light).toBe('oklch(50% 0.01 265)');
     // Raised is already pure white in the default ladder, so comfortable leaves it alone.
@@ -193,7 +195,7 @@ describe('COR-2310 and COR-2308: comfortable switches the light ladder only', ()
     const grounds = {
       canvas: parseOklch(arms(block, '--cinder-surface-canvas').light),
       surface: parseOklch(arms(block, '--cinder-surface').light),
-      inset: parseOklch(arms(block, '--cinder-surface-inset').light),
+      inset: parseOklch(arms(themedBlock(), '--cinder-surface-inset').light),
     };
     for (const foreground of ['--cinder-text-muted', '--cinder-text-subtle'] as const) {
       const ink = parseOklch(arms(block, foreground).light);
