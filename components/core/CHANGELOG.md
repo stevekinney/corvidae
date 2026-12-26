@@ -2,6 +2,9 @@
 
 ## 0.43.0
 
+- `Section` accepts `size="large"`: a 24px title, and 20px when the section is narrower than 30rem, as on a phone. Its actions keep their size, centred on the title's line.
+- `Card` accepts `edged`: with `edged={false}` a `card` or `well` card is one fill with no line or shadow. A linked or clickable one deepens its fill on hover and press, and forced colors keeps an edge. A muted region there takes no tint or extra space.
+- `AppBar`: the focus ring of a link in the `title` snippet is no longer cut off.
 - `GroupedList` accepts `timeColumn`. With `timeColumn="widest"` a time-led list has one time column as wide as its widest window or caption (each time-led row then draws its lead beside its content element, not inside it), so a long window no longer runs past a fixed width. `--cinder-grouped-list-item-time-column-min-width` sets its least width, and `Skeleton`'s timed rows accept the same `timeColumn`.
 - `GroupedListItem`'s stale age shares a baseline with the trailing value beside it, where the smaller age sat higher.
 - `Navigation` and `Footer` can line their contents up with a page's column while their surfaces still span it: set `--cinder-navigation-content-max-inline-size` or `--cinder-footer-content-max-inline-size`, and `--cinder-navigation-padding-inline` or `--cinder-footer-padding-inline` for the column's side padding.

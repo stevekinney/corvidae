@@ -8,10 +8,11 @@ export type SectionLevel = 2 | 3 | 4 | 5 | 6;
 export type SectionAlign = 'start' | 'center';
 
 /**
- * How large a section's header is. `default` suits a page inside an application; `display` is a
- * marketing page's section intro, with a large title and a larger description.
+ * How large a section's header is. `default` suits a page inside an application; `large` heads a
+ * section of a wide page with a 24px title, 20px in a column narrower than 30rem; `display` is a marketing page's
+ * section intro, with a large title and a larger description.
  */
-export type SectionSize = 'default' | 'display';
+export type SectionSize = 'default' | 'large' | 'display';
 
 /** Props for the Section component. */
 export type SectionProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'children' | 'title'> & {
@@ -28,8 +29,8 @@ export type SectionProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'children
    */
   align?: SectionAlign;
   /**
-   * The header's size. `display` sets a large title sized by the section's width, for a marketing
-   * page's section intro.
+   * The header's size. `large` sets a 24px title, 20px in a column narrower than 30rem.
+   * `display` sets a larger title sized by the section's width, for a marketing page's section intro.
    * @default "default"
    */
   size?: SectionSize;

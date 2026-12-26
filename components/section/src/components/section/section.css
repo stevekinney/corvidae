@@ -125,6 +125,52 @@
     margin-block: 0;
   }
 
+  /* ── Large ── a section of a wide page. Its own title is 24px, and 20px in a column narrower than
+     30rem, such as a phone's, at every heading level; a section inside it keeps its size. The actions
+     keep the size they have in a default section, so bare text or a default link there is not
+     enlarged: only their margin follows the title's taller line, to stay centred on it. Like
+     `display`, it is sized by its own width, so it is an inline-size container. */
+  .cinder-section[data-cinder-size='large'] {
+    container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
+  }
+
+  .cinder-section[data-cinder-size='large'] > .cinder-section__header .cinder-section__title {
+    font-size: var(--cinder-text-3xl);
+  }
+
+  /* A centred header stacks the actions under the description, with no margin to adjust. */
+  .cinder-section[data-cinder-size='large']:not([data-cinder-align='center'])
+    > .cinder-section__header
+    > .cinder-section__actions {
+    margin-block: calc(
+      (
+          var(--cinder-text-3xl) * var(--cinder-leading-tight) -
+            var(--_cinder-compact-control-height)
+        ) /
+        2
+    );
+  }
+
+  @container (width < 30rem) {
+    .cinder-section[data-cinder-size='large'] > .cinder-section__header .cinder-section__title {
+      font-size: var(--cinder-text-2xl);
+    }
+
+    .cinder-section[data-cinder-size='large']:not([data-cinder-align='center'])
+      > .cinder-section__header
+      > .cinder-section__actions {
+      margin-block: calc(
+        (
+            var(--cinder-text-2xl) * var(--cinder-leading-tight) -
+              var(--_cinder-compact-control-height)
+          ) /
+          2
+      );
+    }
+  }
+
   /* ── Display ── a marketing section intro. The title is sized by the section's own width, so
      the section is an inline-size container. */
   .cinder-section[data-cinder-size='display'] {
