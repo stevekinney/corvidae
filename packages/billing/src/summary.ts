@@ -4,7 +4,13 @@
  */
 
 import type { Catalog, Product } from './catalog.ts';
-import type { AccountRecord, Grant, SessionFact, SubscriptionFact } from './records.ts';
+import {
+  isClosed,
+  type AccountRecord,
+  type Grant,
+  type SessionFact,
+  type SubscriptionFact,
+} from './records.ts';
 
 /** How a subscription stands. */
 export type PlanStatus = 'active' | 'ending' | 'payment-problem' | 'processing' | 'ended';
@@ -158,7 +164,7 @@ export function subscriptionsOf(record: AccountRecord, now: number) {
  * How a one-time purchase stands, or `undefined` for one that is left out. With no charge and a
  * total of nothing, nothing had to be paid.
  */
-export function purchaseStatus({
+function purchaseStatus({
   charge,
   total,
 }: Pick<SessionFact, 'charge' | 'total'>): PurchaseStatus | undefined {
@@ -233,7 +239,8 @@ export function summarize<Feature extends string>(
     plan: current === undefined ? null : planState(catalog, current),
     purchases,
     grants: grants.map(grantState),
-    features: catalog.features.filter((feature) => given.has(feature)),
+    // A closed account has no features, whatever it paid for.
+    features: isClosed(record) ? [] : catalog.features.filter((feature) => given.has(feature)),
     checkedAt: record.facts === null ? null : iso(record.facts.readStartedAt),
   };
 }

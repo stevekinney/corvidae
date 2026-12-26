@@ -90,7 +90,10 @@ const catalog = defineCatalog({
 const billing = createBilling({
   catalog,
   storage: new MemoryStorage(),
-  stripe: { secretKey: process.env['STRIPE_SECRET_KEY']! },
+  stripe: {
+    secretKey: process.env['STRIPE_SECRET_KEY']!,
+    webhookSecret: process.env['STRIPE_WEBHOOK_SECRET']!,
+  },
   origin: 'https://hemitone.example',
   // Who your own sign-in says the request is from, or `null`.
   account: (request) =>
@@ -103,7 +106,7 @@ await billing.has('account-1', 'themes'); // Reads storage only.
 await billing.summary('account-1'); // Reads storage only.
 ```
 
-Use a store that lasts, such as SQLite, D1 or Postgres: `MemoryStorage` forgets on restart. It must support `conditionalBatch`, and the key must be a secret or restricted one, test or live. Test and live mode, and each application, keep their own records in one store. The service's restricted key needs write access to Customers, Checkout Sessions and Customer portal, and read access to Subscriptions, Charges, PaymentIntents, Disputes, Invoices and Prices.
+Use a store that lasts, such as SQLite, D1 or Postgres: `MemoryStorage` forgets on restart. It must support `conditionalBatch`, and the key must be a secret or restricted one, test or live. Test and live mode, and each application, keep their own records in one store. The service's restricted key needs write access to Customers, Checkout Sessions, Customer portal and Subscriptions, which closing an account cancels, and read access to Charges, PaymentIntents, Disputes, Invoices and Prices.
 
 `refresh`, and `refreshStale` through it, are the only calls that write what Stripe says. `has` and `summary` answer from what it last saved, and work out features from the catalog each time they are asked, so a feature added to a product reaches earlier buyers at once. When Stripe cannot be reached, `refresh` rejects and the last answer stands.
 
@@ -168,7 +171,10 @@ const catalog = defineCatalog({
 createBilling({
   catalog,
   storage: new MemoryStorage(),
-  stripe: { secretKey: process.env['STRIPE_SECRET_KEY']! },
+  stripe: {
+    secretKey: process.env['STRIPE_SECRET_KEY']!,
+    webhookSecret: process.env['STRIPE_WEBHOOK_SECRET']!,
+  },
   origin: 'https://hemitone.example',
   account: () => null,
   async onPurchase({ accountId, purchaseId, product, price }: Purchase) {
@@ -198,6 +204,9 @@ createBilling({
 | `catalog-not-pushed` | Stripe's price is missing or differs from the catalog. Run `billing push`. |
 | `checkout-failed` | A checkout, or the way back from one, met a failure of Stripe or the store. |
 | `portal-failed` | The portal could not be opened. |
+| `account-closed` | A closed account was given a grant or asked for a Stripe customer. The call rejects. |
+| `paid-after-closing` | A closed account's purchase was paid for. It gives nothing; refund it in Stripe if it is owed. |
+| `webhook-misconfigured` | A signed event that is not a thin one reached the webhook. |
 
 A call also rejects with `invalid-input` for an account id that is empty, longer than 256 bytes of UTF-8 or not valid Unicode, for a feature the catalog does not have, and for a grant, a `limit` or a `before` it cannot accept.
 
@@ -216,6 +225,7 @@ A call also rejects with `invalid-input` for an account id that is empty, longer
 | `POST /checkout` | Takes `price`, such as `pro.monthly`, and `returnTo`, and redirects to Stripe's checkout. |
 | `POST /portal` | Takes `returnTo`, and redirects to Stripe's customer portal, where plans change. |
 | `GET /return` | Where Stripe's checkout leads back to. It redirects to `returnTo`. |
+| `POST /webhook` | Where Stripe sends its events. |
 
 Both posts are ordinary forms of your own pages: a request from another site gets 403, and so does an account whose `canManage` is `false`. `returnTo` is a path on the same origin, `/` unless given. The person comes back to it, from a checkout with `billing` added to its query:
 
@@ -261,6 +271,35 @@ Any other server calls `billing.fetch(request)` for the paths under `basePath`.
 ### Discount codes
 
 Make coupons and promotion codes in Stripe; `billing push` makes none. Limit each to this application's products, or a code made for one application works in another that shares the account, and to a number of uses. A purchase made free has no payment, so it can't be refunded or taken back. It counts as a purchase, and `onPurchase` hears of it. Codes are typed on Stripe's checkout only, not in the portal.
+
+### Webhooks
+
+Stripe tells the application of a payment, refund, dispute or cancellation by sending an event, so access changes within seconds. Create an [event destination](https://docs.stripe.com/event-destinations) for each deployment that takes thin events, sends exactly `webhookEventTypes` and has the address of the webhook route:
+
+```typescript
+import { webhookEventTypes } from '@lostgradient/billing';
+import { Stripe } from 'stripe';
+
+const stripe = new Stripe(process.env['STRIPE_SECRET_KEY']!);
+const destination = await stripe.v2.core.eventDestinations.create({
+  name: 'hemitone',
+  type: 'webhook_endpoint',
+  event_payload: 'thin',
+  enabled_events: [...webhookEventTypes],
+  webhook_endpoint: { url: 'https://hemitone.example/billing/webhook' },
+  include: ['webhook_endpoint.signing_secret'],
+});
+```
+
+Its signing secret, which starts with `whsec_`, is that deployment's `STRIPE_WEBHOOK_SECRET` and `stripe.webhookSecret`. Each deployment has its own.
+
+An event only says that something changed. The route checks its signature, finds the account and reads it from Stripe again, sharing one read among events that arrive together. It answers 500 when it could not, and Stripe sends the event again. Keep `refreshStale` on a schedule for an event that never arrives.
+
+The service and `billing push` each get their own restricted key: the service's is described above, and `billing push` needs write access to Products, Prices and Customer portal only. Give local work and CI a [sandbox](https://docs.stripe.com/sandboxes) of their own, apart from each other, so that one's events and catalog never reach the other. Billing does not use `STRIPE_PUBLISHABLE_KEY`, because nothing of Stripe's runs in your pages.
+
+## Closing an account
+
+`closeAccount(accountId)` is for an account being deleted. It removes the grants and any saved email address, expires the open checkout, cancels every subscription at once, and leaves the account with no features for good. It can be run again, and has to be if it rejects. It does not refund anything, send a last invoice or delete the Stripe customer, so the person can still reach their invoices through the portal. Refund in Stripe if money is owed. A closed account cannot be reopened: someone who comes back gets a new account id.
 
 ## Testing
 

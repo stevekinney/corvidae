@@ -149,7 +149,16 @@ function holdOf(at: <Result>(run: () => Promise<Result>) => Promise<Result>): Ho
   return {
     reached: Promise.resolve(),
     release: () => {},
-    fetch: (fetch) => (input, init) => at(() => fetch(input, init)),
+    // A request that is lost answers as one Stripe says not to retry, or the SDK would sleep
+    // before trying it again, which no stopped process does.
+    fetch: (fetch) => async (input, init) => {
+      try {
+        return await at(() => fetch(input, init));
+      } catch (error) {
+        const body = { error: { type: 'api_error', message: (error as Error).message } };
+        return Response.json(body, { status: 500, headers: { 'stripe-should-retry': 'false' } });
+      }
+    },
     hook: (onPurchase) => (told) => at(async () => onPurchase(told)),
     storage: (storage) => ({
       capabilities: () => storage.capabilities(),

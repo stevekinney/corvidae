@@ -16,6 +16,7 @@ export { SECRET_KEY };
 
 /** Where the shop's application answers. */
 export const ORIGIN = 'https://shop.test';
+export const WEBHOOK_SECRET = 'whsec_stand_in';
 
 /** The account a request names in a header, so a test can press a button as anyone. */
 export function headerAccount(request: Request) {
@@ -135,7 +136,7 @@ export async function createShop(options: ShopOptions = {}) {
     const settings: Options = {
       catalog,
       storage,
-      stripe: { secretKey, fetch },
+      stripe: { secretKey, webhookSecret: WEBHOOK_SECRET, fetch },
       origin: ORIGIN,
       account: headerAccount,
       now: clock.now,

@@ -6,12 +6,14 @@
 import type { Storage } from '@lostgradient/storage';
 import { Stripe } from 'stripe';
 import { defineCatalog, type Catalog, type Product } from './catalog.ts';
+import { cancelSubscriptions, createClosing } from './close-account.ts';
 import { BillingError, reporterFor } from './errors.ts';
 import { readStripe, unrecognized, type Reading, type SessionRead } from './facts.ts';
 import { createGrants, type GrantRequest } from './grants.ts';
 import {
   assertAccountId,
   createStore,
+  isClosed,
   recordKeys,
   WRITE_ATTEMPTS,
   type AccountRecord,
@@ -63,6 +65,8 @@ export interface BillingOptions<Feature extends string = string> {
   stripe: {
     /** A Stripe secret or restricted key, test or live. */
     secretKey: string;
+    /** The signing secret of the event destination that sends to the webhook route. */
+    webhookSecret: string;
     /** Replaces the network, for tests. */
     fetch?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
   };
@@ -91,6 +95,12 @@ export interface Billing<Feature extends string = string> extends BillingService
   /** Takes a grant away, and says whether there was one. */
   removeGrant(accountId: string, grantId: string): Promise<boolean>;
   /**
+   * Closes an account for good: it has no features or grants, can start no checkout, and its
+   * subscriptions are canceled at once, with no refund and no last invoice. Run it again if it
+   * rejects. The account's invoices stay reachable through the portal.
+   */
+  closeAccount(accountId: string): Promise<void>;
+  /**
    * Refreshes the accounts tried longest ago, at most `limit` of them. Call it from a schedule to
    * put right what a missed webhook left wrong.
    *
@@ -113,7 +123,7 @@ export function billingContext<Feature extends string>(
   { pause = wait }: { pause?: (milliseconds: number) => Promise<void> } = {},
 ) {
   const { storage, onError, onPurchase, now = Date.now } = options;
-  const { secretKey, fetch } = options.stripe;
+  const { secretKey, webhookSecret, fetch } = options.stripe;
   const catalog = defineCatalog(options.catalog);
   if (!storage.conditionalBatch || !storage.capabilities().conditionalBatch) {
     throw new BillingError('invalid-input', 'Billing needs storage with conditionalBatch.');
@@ -124,6 +134,9 @@ export function billingContext<Feature extends string>(
       'invalid-input',
       'The Stripe key must start with sk_test_, rk_test_, sk_live_ or rk_live_.',
     );
+  }
+  if (typeof webhookSecret !== 'string' || !webhookSecret.startsWith('whsec_')) {
+    throw new BillingError('invalid-input', 'The webhook secret must start with whsec_.');
   }
   const report = reporterFor(onError);
   const client = (limits: { timeout?: number; maxNetworkRetries?: number }) =>
@@ -139,6 +152,7 @@ export function billingContext<Feature extends string>(
     report,
     onPurchase,
     pause,
+    webhookSecret,
     site: checkSite(options),
     now: () => Math.floor(now()),
     store: createStore(storage, recordKeys(catalog.application, mode), report),
@@ -277,8 +291,8 @@ function told(record: AccountRecord, sessionId: string): AccountRecord | undefin
 
 /**
  * Tells `onPurchase` of each purchase still waiting. One that throws stays waiting for the next
- * `refresh`, and does not stop the others. Returns the record as it is saved afterwards, since
- * `onPurchase` may have changed it.
+ * `refresh`, and does not stop the others. A closed account's purchase is reported to `onError`
+ * instead. Returns the record as it is saved afterwards, since `onPurchase` may have changed it.
  */
 async function tellOfPurchases(
   context: BillingContext,
@@ -287,18 +301,30 @@ async function tellOfPurchases(
 ): Promise<AccountRecord> {
   const { onPurchase, report, store } = context;
   const waiting = record.facts?.sessions.filter(({ hook }) => hook === 'waiting') ?? [];
-  if (onPurchase === undefined || waiting.length === 0) return record;
+  if ((onPurchase === undefined && !isClosed(record)) || waiting.length === 0) return record;
   for (const { id, price } of waiting) {
     const product = productNameOfPrice(price);
-    try {
-      await onPurchase({ accountId, purchaseId: id, product, price });
-    } catch {
+    // Read for each one, since the account can be closed while another is told of.
+    const { record: latest } = await store.load(accountId);
+    if (isClosed(latest)) {
       report(
-        'purchase-hook-failed',
-        `onPurchase failed for ${id}, so the next refresh calls it again.`,
+        'paid-after-closing',
+        `The account is closed and ${id} was paid for, so refund it in Stripe if it is owed.`,
         accountId,
       );
+    } else if (onPurchase === undefined) {
       continue;
+    } else {
+      try {
+        await onPurchase({ accountId, purchaseId: id, product, price });
+      } catch {
+        report(
+          'purchase-hook-failed',
+          `onPurchase failed for ${id}, so the next refresh calls it again.`,
+          accountId,
+        );
+        continue;
+      }
     }
     await store.update(accountId, (current) => {
       const marked = told(current, id);
@@ -339,7 +365,11 @@ async function refreshAccount<Feature extends string>(
     }
     const { reading, basedOn, startedAt } = latest;
     if (basedOn === readNumberOf(loaded.record)) {
-      const hooked = context.onPurchase !== undefined;
+      const closed = isClosed(loaded.record);
+      // Before the write, so that what is saved of a closed account has ended.
+      if (closed) await cancelSubscriptions(stripe, reading);
+      // A closed account's purchase waits, to be reported.
+      const hooked = closed || context.onPurchase !== undefined;
       const record = withReading(loaded.record, reading, startedAt, hooked);
       const operations = store.moveAttempt(accountId, loaded.record.attemptedAt, startedAt);
       if (await store.save(accountId, loaded, record, operations)) {
@@ -371,6 +401,7 @@ export function billingFor<Feature extends string>(
   return {
     summary,
     ...createRoutes(forRoutes, (accountId) => refreshAccount(forRoutes, accountId)),
+    ...createClosing(context, (accountId) => refreshAccount(context, accountId)),
     ...createGrants(context),
     refreshStale: (options) =>
       refreshStale(context, (accountId) => refreshAccount(context, accountId), options),

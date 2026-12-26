@@ -12,6 +12,7 @@ import {
   shopCatalog,
   stripeFailure,
   watched,
+  WEBHOOK_SECRET,
   type Fetch,
   type Shop,
 } from './billing.test-support.ts';
@@ -45,7 +46,7 @@ describe('createBilling', () => {
           ...site,
           catalog,
           storage: unsupported,
-          stripe: { secretKey: SECRET_KEY },
+          stripe: { secretKey: SECRET_KEY, webhookSecret: WEBHOOK_SECRET },
         }),
       ).toThrow(BillingError);
     }
@@ -54,7 +55,12 @@ describe('createBilling', () => {
   test('refuses a key that is not a secret or restricted one, without repeating it', () => {
     using storage = new MemoryStorage();
     const make = (secretKey: string) => () =>
-      createBilling({ ...site, catalog, storage, stripe: { secretKey } });
+      createBilling({
+        ...site,
+        catalog,
+        storage,
+        stripe: { secretKey, webhookSecret: WEBHOOK_SECRET },
+      });
     for (const key of ['', 'pk_test_abc', 'sk_org_live_abc', 'sk_prod_abc', ' sk_test_abc']) {
       expect(make(key)).toThrow('The Stripe key must start with');
       try {

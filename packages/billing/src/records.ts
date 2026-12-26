@@ -115,6 +115,8 @@ export interface AccountRecord {
   grants: Grant[];
   /** Stays after its session ends, so that the way back can find `returnTo`. */
   checkout?: CheckoutState | null;
+  /** When the account was closed, which nothing undoes. */
+  closedAt?: number | null;
 }
 
 /** A record that points at an account: a `customer:` or an `attempt:` key. */
@@ -285,8 +287,12 @@ const ACCOUNT = shape(
       shape({ id: string, feature: string, reason: string, expiresAt: nullable(time) }),
     ),
   },
-  { checkout: nullable(CHECKOUT) },
+  { checkout: nullable(CHECKOUT), closedAt: nullable(time) },
 );
+
+/** Whether the account was closed. */
+export const isClosed = (record: { closedAt?: number | null }): boolean =>
+  typeof record.closedAt === 'number';
 
 const POINTER = shape({ version: oneOf(1), account: isAccountId });
 

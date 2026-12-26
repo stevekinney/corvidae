@@ -13,6 +13,7 @@ import {
   shopCatalog,
   stripeFailure,
   watched,
+  WEBHOOK_SECRET,
   type Fetch,
   type Shop,
 } from './billing.test-support.ts';
@@ -64,7 +65,7 @@ describe('the options of the routes', () => {
   const options = {
     catalog: shopCatalog('shop'),
     storage: new MemoryStorage(),
-    stripe: { secretKey: SECRET_KEY },
+    stripe: { secretKey: SECRET_KEY, webhookSecret: WEBHOOK_SECRET },
     account: headerAccount,
     origin: ORIGIN,
   };

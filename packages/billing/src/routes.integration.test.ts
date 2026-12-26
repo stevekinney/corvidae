@@ -1,5 +1,6 @@
 /** Billing mounted in a Velveteen application, at its root and under a base path. */
 
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createApplication } from '@lostgradient/velveteen/server';
 import { describe, expect, test } from 'bun:test';
 import { createShop, ORIGIN, type Shop } from './billing.test-support.ts';
@@ -72,6 +73,7 @@ describe('billing mounted in Velveteen', () => {
   test('refuses to mount at another path than its basePath', async () => {
     const shop = await createShop();
     const { billing } = shop.connect({});
-    await expect(application(billing, '/app')).rejects.toThrow('another path');
+    const refused = await throwingRejectionOf(application(billing, '/app'));
+    expect(refused).toThrow('another path');
   });
 });

@@ -13,6 +13,7 @@ import { billingContext, billingFor, type Billing } from '../src/billing.ts';
 import type { Catalog } from '../src/catalog.ts';
 import { createCustomers } from '../src/customers.ts';
 import type { BillingSummary } from '../src/summary.ts';
+import { webhookEventTypes } from '../src/webhook.ts';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -97,7 +98,12 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
   const context = billingContext({
     catalog,
     storage: new MemoryStorage(),
-    stripe: { secretKey, fetch: clock === undefined ? run.fetch : onClock(run.fetch, clock) },
+    stripe: {
+      secretKey,
+      // No event reaches this run, so any secret does.
+      webhookSecret: 'whsec_unused',
+      fetch: clock === undefined ? run.fetch : onClock(run.fetch, clock),
+    },
     origin: ORIGIN,
     account: () => ({ id: name, email: BUYER.email, canManage: true }),
     ...(clock === undefined ? {} : { now: () => time * 1000 }),
@@ -436,6 +442,22 @@ async function anotherPrice(run: BillingRun): Promise<string[]> {
   return [`older ${status}`, open.join() === newer ? 'only the newer open' : open.join()];
 }
 
+/** Stripe takes every event type the webhook route acts on, for a destination that is deleted. */
+async function eventDestination({ stripe, catalog }: BillingRun): Promise<string[]> {
+  const made = await stripe.v2.core.eventDestinations.create({
+    name: catalog.application,
+    type: 'webhook_endpoint',
+    event_payload: 'thin',
+    enabled_events: [...webhookEventTypes],
+    webhook_endpoint: { url: `${ORIGIN}/billing/webhook` },
+  });
+  const taken = new Set(made.enabled_events);
+  const every = webhookEventTypes.every((type) => taken.has(type));
+  await stripe.v2.core.eventDestinations.del(made.id);
+  const accepted = every && taken.size === webhookEventTypes.length;
+  return [accepted ? 'every name accepted' : 'not every name', 'deleted'];
+}
+
 const CASES: Case[] = [
   [
     'a renewal that fails and later succeeds',
@@ -512,6 +534,11 @@ const CASES: Case[] = [
     'a press for another price while a session is open',
     ['older expired', 'only the newer open'],
     anotherPrice,
+  ],
+  [
+    'an event destination for the webhook route',
+    ['every name accepted', 'deleted'],
+    eventDestination,
   ],
 ];
 

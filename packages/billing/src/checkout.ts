@@ -13,7 +13,7 @@ import type { BillingContext } from './billing.ts';
 import type { Price } from './catalog.ts';
 import { createCustomers, RESEND_FOR } from './customers.ts';
 import { namesAccount } from './facts.ts';
-import type { AccountRecord, CheckoutState } from './records.ts';
+import { isClosed, type AccountRecord, type CheckoutState } from './records.ts';
 import { productNameOfPrice, productOf, subscriptionsOf, summarize } from './summary.ts';
 
 const INTEGRATION_IDENTIFIER = 'lostgradient-billing-qmzktwrv';
@@ -24,7 +24,7 @@ const IN_USE_PAUSE = 100;
 const TURNS = 8;
 
 /** The `billing` outcomes a press can send a person back with. */
-export type PressOutcome = 'processing' | 'owned' | 'disputed' | 'failed';
+type PressOutcome = 'processing' | 'owned' | 'disputed' | 'failed';
 
 /** Where a press ends: Stripe's checkout, its portal for a customer, or back. */
 export type Pressed = { url: string } | { portal: string } | { back: PressOutcome };
@@ -228,10 +228,10 @@ export function createCheckout(
     return found.id;
   }
 
-  /** Saves what a press learned, if its checkout is still the account's. */
+  /** Saves what a press learned, if its checkout is still the account's and it is open. */
   function keep(accountId: string, key: string, changes: Partial<CheckoutState>) {
     return store.update(accountId, (record) => {
-      const changed = withCheckout(record, key, changes);
+      const changed = isClosed(record) ? undefined : withCheckout(record, key, changes);
       return changed ? { record: changed, result: true } : { result: false };
     });
   }
@@ -281,6 +281,7 @@ export function createCheckout(
     for (let turn = 0; turn < TURNS; turn += 1) {
       const loaded = await store.load(accountId);
       const { record } = loaded;
+      if (isClosed(record)) return { back: 'failed' };
       const blocked = standing(record, name);
       if (blocked !== undefined) return blocked;
       const saved = record.checkout ?? null;

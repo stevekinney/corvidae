@@ -47,7 +47,9 @@ test('runs every case, and deletes or archives what it made and nothing else', a
     'a subscription at half price for three months',
     'two presses at once for one price',
     'a press for another price while a session is open',
+    'an event destination for the webhook route',
   ]);
+  expect(calls).toContain('DELETE /v2/core/event_destinations/ed_1');
   expect(lines.join('\n')).not.toContain(SECRET_KEY);
   expect(calls).toContain('DELETE /v1/subscriptions/sub_1');
   expect(calls.filter((call) => call.startsWith('DELETE /v1/test_helpers/'))).toHaveLength(3);

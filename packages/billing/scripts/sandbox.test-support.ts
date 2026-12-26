@@ -186,6 +186,7 @@ export function sandboxAccount() {
     },
     'GET /v1/test_helpers/test_clocks/*': (id) => ({ id, status: 'ready' }),
     'DELETE /v1/test_helpers/test_clocks/*': (id) => ({ id, deleted: true }),
+    'DELETE /v2/core/event_destinations/*': (id) => ({ id }),
   };
 
   const oldSubscription = () => ({
@@ -208,6 +209,11 @@ export function sandboxAccount() {
     const request = new Request(input, init);
     const { pathname, searchParams } = new URL(request.url);
     calls.push(`${request.method} ${pathname}`);
+    // Stripe's newer API takes JSON rather than a form.
+    if (request.method === 'POST' && pathname === '/v2/core/event_destinations') {
+      const { enabled_events } = (await request.clone().json()) as { enabled_events: string[] };
+      return Response.json({ id: 'ed_1', enabled_events });
+    }
     const found = route(request.method, pathname);
     if (found) {
       const [answer, id] = found;

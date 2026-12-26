@@ -7,6 +7,7 @@ import type { BillingContext } from './billing.ts';
 import { catalogPrice, createCheckout } from './checkout.ts';
 import { BillingError } from './errors.ts';
 import { assertAccountId, type AccountRecord } from './records.ts';
+import { createWebhook } from './webhook.ts';
 
 /** Who is signed in, as billing needs to know it. */
 export interface BillingAccount {
@@ -114,6 +115,7 @@ export function createRoutes(
   const { report, site, store } = context;
   const { origin, basePath, signInPage } = site;
   const { press, portal, sessionOf } = createCheckout(context, refresh);
+  const receive = createWebhook(context, refresh);
 
   /** The address of a way back, with its query kept and `billing` set to the outcome. */
   function wayBack(returnTo: string, outcome?: string): string {
@@ -179,8 +181,10 @@ export function createRoutes(
         if (!account.canManage) return answer(403);
         return await run(account, form, returnTo);
       } catch (error) {
-        // A catalog that was not pushed has been reported as that.
-        if (!(error instanceof BillingError && error.code === 'catalog-not-pushed')) {
+        // A catalog that was not pushed has been reported as that, and an account closed while
+        // this ran is no failure.
+        const known = ['catalog-not-pushed', 'account-closed'];
+        if (!(error instanceof BillingError && known.includes(error.code))) {
           report(code, 'Stripe or the store failed, so nothing was opened.', accountId);
         }
         return redirect(wayBack(returnTo, 'failed'));
@@ -251,6 +255,7 @@ export function createRoutes(
     ['/checkout', { method: 'POST', serve: checkout }],
     ['/portal', { method: 'POST', serve: openPortal }],
     ['/return', { method: 'GET', serve: wayFromCheckout }],
+    ['/webhook', { method: 'POST', serve: async (request) => answer(await receive(request)) }],
   ]);
 
   async function serve(request: Request): Promise<Response> {
