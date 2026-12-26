@@ -125,7 +125,7 @@ export function distinctAcknowledgeable(records: readonly ReportRecord[]): numbe
 const MOTION_LABELS: Record<string, string> = {
   default: 'default motion',
   reduced: 'reduced motion',
-  'forced-reduced-motion': 'forced reduced motion',
+  'forced-reduced-motion': 'always reduced motion',
 };
 
 /**

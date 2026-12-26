@@ -1,9 +1,8 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 
 @layer cinder.components {
-  /* A part, the buttons beside it and the fields in its editor share a row, so on a coarse pointer
-     they are all drawn at the full touch height, not a Button or Select's smaller painted one. */
-  .cinder-invocation-rule-builder,
+  /* The buttons and fields in an editor share rows, so on a coarse pointer they are all drawn at the
+     full touch height, not a Button or Select's smaller painted one. */
   .cinder-invocation-rule-builder__editor {
     --_cinder-painted-height-md: var(--cinder-control-height-md);
   }
@@ -154,12 +153,20 @@
   /* The grip is drawn as the round icon buttons beside it are. */
   .cinder-invocation-rule-builder__grip > .cinder-sortable-handle {
     box-sizing: border-box;
-    inline-size: var(--cinder-control-height-md);
-    block-size: var(--cinder-control-height-md);
+    inline-size: var(--_cinder-painted-height-md);
+    block-size: var(--_cinder-painted-height-md);
     margin: 0;
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-full);
     background: color-mix(in oklch, var(--cinder-surface), var(--cinder-text-default) 4%);
+  }
+
+  /* Buttons stand beside the grip, so its press area is centred on it instead of reaching over them. */
+  .cinder-invocation-rule-builder__grip > .cinder-sortable-handle::after {
+    inset: min(0px, calc((100% - var(--_cinder-irb-grip-press, 100%)) / 2));
+    inline-size: auto;
+    block-size: auto;
+    transform: none;
   }
 
   .cinder-invocation-rule-builder__grip > .cinder-sortable-handle:focus-visible {
@@ -228,20 +235,44 @@
   }
 
   .cinder-invocation-rule-builder__part {
+    position: relative;
     box-sizing: border-box;
     min-inline-size: 0;
-    min-block-size: var(--cinder-control-height-md);
+    min-block-size: var(--_cinder-painted-height-md);
     margin: 0;
     padding: var(--cinder-space-1) var(--cinder-space-3);
     border: var(--cinder-border-width) solid var(--cinder-border-control);
     /* Half its one-line height: a pill, and still a sane corner when a long value wraps. */
-    border-radius: calc(var(--cinder-control-height-md) / 2);
+    border-radius: calc(var(--_cinder-painted-height-md) / 2);
     background: var(--cinder-surface-raised);
     color: inherit;
     font: inherit;
     text-align: start;
     overflow-wrap: anywhere;
     cursor: pointer;
+  }
+
+  /* On a touch screen a part and the rule's buttons are drawn as compact as a Button beside them, and a press
+     up to 44px tall still reaches them. The lines stand far enough apart that two never overlap. */
+  @media (any-pointer: coarse) {
+    .cinder-invocation-rule-builder__part::before {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: 0;
+    }
+
+    .cinder-invocation-rule-builder__grip {
+      --_cinder-irb-grip-press: var(--cinder-touch-target-min);
+    }
+
+    .cinder-invocation-rule-builder__parts {
+      row-gap: calc(var(--cinder-touch-target-min) - var(--_cinder-painted-height-md));
+    }
+
+    .cinder-invocation-rule-builder__rule-controls {
+      gap: calc(var(--cinder-touch-target-min) - var(--_cinder-painted-height-md));
+    }
   }
 
   /* A condition reads in the direction of its own words, on a page of either direction. */
@@ -308,7 +339,7 @@
   .cinder-invocation-rule-builder__keyword:has(+ .cinder-invocation-rule-builder__empty) {
     display: flex;
     align-items: center;
-    min-block-size: var(--cinder-control-height-md);
+    min-block-size: var(--_cinder-painted-height-md);
   }
 
   .cinder-invocation-rule-builder__note {
@@ -348,7 +379,7 @@
 
     /* A part often takes two lines here, and they need air inside a pill. */
     .cinder-invocation-rule-builder__part {
-      padding-block: var(--cinder-space-2);
+      padding-block: var(--cinder-space-1-5);
     }
   }
 

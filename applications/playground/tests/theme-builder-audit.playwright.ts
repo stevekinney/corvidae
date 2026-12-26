@@ -610,7 +610,7 @@ test('C5: one count per finding, a short context, and Show in editor beside the 
 
   // On a phone the drawer fills the screen, so Show in editor closes it and opens the sheet.
   await resizeAndSettle(page, { width: 375, height: 812 });
-  // The issue count hangs off the Checks button, so the phone bar keeps one row.
+  // The phone bar keeps one row with the issue count inside the Checks button.
   const start = (await page.locator('.app-bar__start').boundingBox())!;
   const end = (await page.locator('.app-bar__end').boundingBox())!;
   expect(end.y).toBe(start.y);
@@ -625,17 +625,25 @@ test('C5: one count per finding, a short context, and Show in editor beside the 
         b.top < a.bottom - 0.5;
       const count = box(document.querySelector('[data-testid="findings-count"]')!);
       const button = document.querySelector('[data-testid="open-checks"]')!;
-      const word = [...button.childNodes].find((node) => node.textContent?.trim() === 'Checks');
-      const range = document.createRange();
-      range.selectNodeContents(word!);
+      const holder = box(button);
+      const inside =
+        count.left >= holder.left &&
+        count.right <= holder.right &&
+        count.top >= holder.top &&
+        count.bottom <= holder.bottom;
+      const word = box(button.querySelector('.app-bar__checks-word')!);
       const others = ['[data-testid="theme-library"]', '.interchange', '.app-bar__status'];
       return [
-        ...(meets(count, range.getBoundingClientRect()) ? ['Checks'] : []),
+        ...(inside ? [] : ['outside its button']),
+        // At 320px the icon stands for the word, which is then there only to be read out.
+        ...(word.width > 1 && meets(count, word) ? ['Checks'] : []),
         ...others.filter((selector) => meets(count, box(document.querySelector(selector)!))),
       ];
     });
   expect(await covered()).toEqual([]);
   await resizeAndSettle(page, { width: 320, height: 812 });
+  expect(await covered()).toEqual([]);
+  await expect(page.getByTestId('open-checks')).toHaveAccessibleName(/^Checks/);
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   expect(await covered()).toEqual([]);
   // Even with a count and enlarged text, More stays beside Export on the actions row.

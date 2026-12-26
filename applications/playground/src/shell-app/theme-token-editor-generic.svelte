@@ -198,7 +198,12 @@
     </div>
     <div>
       <dt>Your value</dt>
-      <dd><code data-testid="draft-value">{current}</code></dd>
+      <dd>
+        <svelte:element
+          this={current === controller.missingValue ? 'span' : 'code'}
+          data-testid="draft-value">{current}</svelte:element
+        >
+      </dd>
     </div>
   </dl>
 

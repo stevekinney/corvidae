@@ -6,9 +6,11 @@
 
   interface WorkflowStatusIconProps {
     icon: WorkflowStatusBadgeIcon;
+    /** Drawn as large as the check mark a pressed Chip shows, so one can take the other's place. */
+    chip?: boolean;
   }
 
-  let { icon }: WorkflowStatusIconProps = $props();
+  let { icon, chip = false }: WorkflowStatusIconProps = $props();
 
   const ICONS = {
     play: Play,
@@ -23,4 +25,4 @@
   const Icon = $derived(ICONS[icon]);
 </script>
 
-<Icon aria-hidden="true" size={11} />
+<Icon aria-hidden="true" size={11} class={chip ? 'cinder-icon-xs' : undefined} />
