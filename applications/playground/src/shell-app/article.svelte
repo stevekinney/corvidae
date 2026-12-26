@@ -128,7 +128,12 @@
       the paragraph that needs it does more than a gallery at the end.
     </p>
     <figure>
-      <img src="/media/intro.jpg" alt="The opening frame of a short introduction video" />
+      <img
+        src="/media/intro-wide.jpg"
+        width="1920"
+        height="1080"
+        alt="The opening frame of a short introduction video"
+      />
       <figcaption>
         The opening frame of the introduction. A caption says what to look for, not what the reader
         can already see.

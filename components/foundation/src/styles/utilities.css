@@ -179,12 +179,11 @@ svg.cinder-icon-lg {
   --_cinder-prose-task-display: grid;
   --_cinder-prose-task-gap: initial;
   --_cinder-prose-task-box: initial;
+  --_cinder-prose-task-float: initial;
   --_cinder-prose-task-indent: initial;
   --_cinder-prose-task-pull: initial;
   --_cinder-prose-cell-wrap: initial;
   --_cinder-prose-caption-gap: initial;
-  --_cinder-prose-figure-inline-size: initial;
-  --_cinder-prose-figure-block-size: initial;
   --_cinder-prose-heading-after: var(--cinder-space-2);
   --_cinder-prose-h1-size: initial;
   --_cinder-prose-h1-weight: initial;
@@ -285,12 +284,11 @@ svg.cinder-icon-lg {
   --_cinder-prose-task-gap: var(--cinder-space-2);
   /* The checkbox hangs in the item's start padding, so wrapped text stays clear of it. */
   --_cinder-prose-task-box: 1rem;
+  --_cinder-prose-task-float: inline-start;
   --_cinder-prose-task-indent: calc(1rem + var(--cinder-space-2));
   --_cinder-prose-task-pull: calc(-1rem - var(--cinder-space-2));
   --_cinder-prose-cell-wrap: nowrap;
   --_cinder-prose-caption-gap: var(--cinder-space-2);
-  --_cinder-prose-figure-inline-size: 100%;
-  --_cinder-prose-figure-block-size: auto;
   --_cinder-prose-heading-after: var(--cinder-space-3);
   --_cinder-prose-h1-size: var(--cinder-reading-heading-1-font-size);
   --_cinder-prose-h1-weight: var(--cinder-reading-heading-1-font-weight);
@@ -572,6 +570,12 @@ svg.cinder-icon-lg {
       margin-block-start: 0.25em;
     }
 
+    /* Floated in an article, so the space the source leaves after it starts no line. */
+    :where(li.task-list-item) > &:where(input[type='checkbox']),
+    :where(li.task-list-item) > p:first-child > &:where(input[type='checkbox']) {
+      float: var(--_cinder-prose-task-float, revert-layer);
+    }
+
     :where(li.task-list-item) > &:where(input[type='checkbox']) {
       display: inline-block;
       inline-size: var(--_cinder-prose-task-box, revert-layer);
@@ -703,12 +707,6 @@ svg.cinder-icon-lg {
 
     :where(figure) > &:where(img, picture, video) {
       margin-block-end: var(--_cinder-prose-flush, revert-layer);
-    }
-
-    /* A picture in a figure fills the column, so it ends where code blocks do. */
-    :where(figure, figure > picture) > &:where(img, video) {
-      inline-size: var(--_cinder-prose-figure-inline-size, revert-layer);
-      block-size: var(--_cinder-prose-figure-block-size, revert-layer);
     }
 
     /* These already have the block space, so an unset flush keeps it: `revert-layer` here would

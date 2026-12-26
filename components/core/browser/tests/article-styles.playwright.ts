@@ -1,41 +1,29 @@
 /// <reference lib="dom" />
 /**
- * COR-3483: `.cinder-article` on server HTML with Cinder's published stylesheet and nothing else: no
- * component script and no hydration.
+ * COR-3483: `.cinder-article` on server HTML with Cinder's stylesheets: no component script and no
+ * hydration.
  */
-import { renderSvelteOnServer } from '@lostgradient/testing';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 
-// The server render is a child process that compiles Svelte for development unless NODE_ENV says
-// otherwise, and a mix of development and production output cannot render.
-process.env['NODE_ENV'] ??= 'test';
+import {
+  openServerRenderedPage,
+  renderServerPage,
+  type ServerRenderedPage,
+} from '../../../examples/browser/fixture-support/scripts/server-rendered-page.ts';
 
-const source = new URL('./server-rendered/article-styles.svelte', import.meta.url).pathname;
-const stylesheet = resolve(import.meta.dirname, '../../src/styles/all.css');
+const SOURCE = new URL('./server-rendered/article-styles.svelte', import.meta.url).pathname;
+let rendered: ServerRenderedPage;
 
-let directory: string;
-let document_: string;
+test.use({ javaScriptEnabled: false });
 
 test.beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'cinder-article-'));
-  const built = await Bun.build({ entrypoints: [stylesheet], outdir: directory });
-  if (!built.success) throw new AggregateError(built.logs, 'The stylesheet did not build.');
-  const css = await Bun.file(join(directory, 'all.css')).text();
-  const body = await renderSvelteOnServer(source, {});
-  document_ = `<!doctype html><html data-theme="light"><head><meta charset="utf-8"><style>${css}</style></head><body>${body}</body></html>`;
-});
-
-test.afterAll(async () => {
-  await rm(directory, { recursive: true, force: true });
+  rendered = await renderServerPage(SOURCE);
 });
 
 async function open(page: Page, width: number): Promise<void> {
   await resizeAndSettle(page, { width, height: 900 });
-  await page.setContent(document_, { waitUntil: 'load' });
+  await openServerRenderedPage(page, rendered, { path: '/server-rendered/article-styles' });
 }
 
 /** What AC3 compares, for every element of each component in a container. */
@@ -147,16 +135,34 @@ test('a block equation is centered on the text, and a caption sits under its pic
   expect(
     await layout
       .locator('figcaption')
+      .first()
       .evaluate((element) => getComputedStyle(element).marginBlockStart),
   ).toBe('8px');
 });
 
+test('a picture is never scaled up, and a large one shrinks to fit', async ({ page }) => {
+  await open(page, 1280);
+  const size = (testId: string) =>
+    page.getByTestId(testId).evaluate((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      return { width: Math.round(width), height: Math.round(height) };
+    });
+  expect(await size('small')).toEqual({ width: 200, height: 100 });
+  // The author's own width is kept.
+  expect(await size('sized')).toEqual({ width: 120, height: 60 });
+  const column = await page
+    .getByTestId('large')
+    .evaluate((element) => Math.round(element.parentElement!.getBoundingClientRect().width));
+  expect(column).toBeLessThan(2400);
+  expect(await size('large')).toEqual({ width: column, height: Math.round(column / 2) });
+});
+
 // A table is as wide as its cells: a block that scrolls cannot also be stretched.
-test('pictures in a figure and code blocks end at the same edge', async ({ page }) => {
+test('code blocks end at the same edge', async ({ page }) => {
   await open(page, 1280);
   const layout = page.getByTestId('layout');
   const edges: number[] = [];
-  for (const selector of [':scope > figure > img', ':scope > pre', ':scope > .cinder-code-block']) {
+  for (const selector of [':scope > pre', ':scope > .cinder-code-block']) {
     edges.push(
       await layout
         .locator(selector)
@@ -171,8 +177,15 @@ for (const direction of ['ltr', 'rtl']) {
     await open(page, 390);
     await page.evaluate((value) => document.documentElement.setAttribute('dir', value), direction);
     const item = page.getByTestId('layout').locator('li.task-list-item');
-    const { lines, intruding } = await item.evaluate((element) => {
+    const { lines, intruding, starts } = await item.evaluate((element) => {
       const box = element.querySelector('input')!.getBoundingClientRect();
+      // Where each line starts, from the item's own boxes less the checkbox: a line that opens
+      // with inline code starts at the code's edge, not at its text.
+      const whole = document.createRange();
+      whole.selectNodeContents(element);
+      const parts = [...whole.getClientRects()].filter(
+        (rect) => rect.width > 0 && !(rect.left === box.left && rect.top === box.top),
+      );
       // Text nodes only: a range over the whole item would also report the checkbox itself.
       const text: DOMRect[] = [];
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -183,7 +196,17 @@ for (const direction of ['ltr', 'rtl']) {
         text.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
       }
       const rtl = getComputedStyle(element).direction === 'rtl';
+      const firstOfLine: DOMRect[] = [];
+      for (const part of parts.sort((a, b) => a.top + a.bottom - (b.top + b.bottom))) {
+        const line = firstOfLine.at(-1);
+        const middle = (part.top + part.bottom) / 2;
+        if (!line || middle > line.bottom) firstOfLine.push(part);
+        else if (rtl ? part.right > line.right : part.left < line.left) {
+          firstOfLine[firstOfLine.length - 1] = part;
+        }
+      }
       return {
+        starts: firstOfLine.map((rect) => (rtl ? rect.right : rect.left)),
         lines: new Set(text.map((rect) => Math.round(rect.top))).size,
         intruding: text.filter((rect) =>
           rtl ? rect.right > box.left + 1 : rect.left < box.right - 1,
@@ -192,6 +215,8 @@ for (const direction of ['ltr', 'rtl']) {
     });
     expect(lines).toBeGreaterThan(1);
     expect(intruding).toBe(0);
+    expect(starts.length).toBeGreaterThan(1);
+    expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(1);
   });
 }
 

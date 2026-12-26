@@ -594,7 +594,7 @@ For an article that is already HTML, put the class `cinder-article` on the eleme
 </article>
 ```
 
-The class sets the reading roles and the measure for you. Text stops at the measure; code, tables and figures may be as wide as the container, so give the article the width those need. A picture in a `figure` fills that width; a table is as wide as its cells. A wide table or a long code line scrolls inside the article.
+The class sets the reading roles and the measure for you. Text stops at the measure; code, tables and figures may be as wide as the container, so give the article the width those need. A picture keeps its own size, or the `width` you give it, and shrinks when that is wider than the article; a table is as wide as its cells. A wide table or a long code line scrolls inside the article.
 
 The rules skip every element whose class starts with `cinder-`, and everything inside it, so a component in an article looks as it does anywhere else. The outermost component takes the application body size and line height again. Your own unlayered CSS wins over all of it. Block math is styled as MathML `<math display="block">` or KaTeX's `.katex-display`; KaTeX's output needs KaTeX's own stylesheet.
 

@@ -18,6 +18,8 @@
     '<pre class="shiki" tabindex="0"><code><span class="line">const total = 1;</span>\n<span class="line">export { total };</span></code></pre>';
   const longLine = `bun run build ${'--define VALUE=true '.repeat(20)}`;
   const columns = ['Component', 'Default', 'Compact', 'Comfortable', 'Touch', 'Since', 'Owner'];
+  const rectangle = (width: number, height: number): string =>
+    `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'/%3E`;
 </script>
 
 {#snippet prose()}
@@ -69,13 +71,14 @@
       </tbody>
     </table>
     <figure>
-      <img
-        alt="A rectangle"
-        width="200"
-        height="100"
-        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='100'/%3E"
-      />
+      <img data-testid="small" alt="A small rectangle" src={rectangle(200, 100)} />
       <figcaption>A caption.</figcaption>
+    </figure>
+    <figure>
+      <img data-testid="sized" alt="A sized rectangle" width="120" src={rectangle(200, 100)} />
+    </figure>
+    <figure>
+      <img data-testid="large" alt="A large rectangle" src={rectangle(2400, 1200)} />
     </figure>
     <pre><code>short</code></pre>
     <CodeBlock code="short" language="bash" />
