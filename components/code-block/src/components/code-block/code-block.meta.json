@@ -33,6 +33,7 @@
     "numbered",
     "wrapped",
     "filename",
-    "highlighted-lines"
+    "highlighted-lines",
+    "static-markup"
   ]
 }

@@ -21,5 +21,5 @@
     }
   ],
   "related": ["navigation-item", "button", "breadcrumbs"],
-  "exampleOrder": ["basic", "touch-target", "more-inline-label"]
+  "exampleOrder": ["basic", "touch-target", "more-inline-label", "static-markup"]
 }

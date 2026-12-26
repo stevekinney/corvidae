@@ -3,6 +3,7 @@
 ## 0.44.0
 
 - The `cinder-article` class styles a long article that is already HTML with the reading roles and their measure, from the stylesheet alone. Components inside it keep their own type and spacing. It shares its rules with `cinder-markdown-content`, which looks as it did.
+- The static markup reference covers `CodeBlock`, `Table`, `Link` and `Pagination` with links, and keeps the line breaks inside `<pre>`.
 
 ## 0.43.0
 
