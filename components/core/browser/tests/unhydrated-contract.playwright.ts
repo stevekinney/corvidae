@@ -8,6 +8,7 @@
  * and the judging are in `scripts/unhydrated-contract.ts` of the examples fixture support.
  */
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -90,9 +91,10 @@ async function judge(page: Page, example: RenderedExample): Promise<Violation[]>
   // Content one width swaps for another is not hidden: what counts is what no width shows, on a
   // phone or with the widths the example holds its components to taken away.
   const wide = page.viewportSize()!;
-  await page.setViewportSize(NARROW);
-  const narrow = new Set((await page.evaluate(judgeDocument, input)).map(subject));
-  await page.setViewportSize(wide);
+  await resizeAndSettle(page, NARROW);
+  const atNarrow = await page.evaluate(judgeDocument, input);
+  const narrow = new Set(atNarrow.map(subject));
+  await resizeAndSettle(page, wide);
   await page.evaluate(() => {
     for (const element of document.querySelectorAll<HTMLElement>('#app [style]')) {
       for (const property of ['width', 'max-width', 'inline-size', 'max-inline-size']) {
@@ -100,7 +102,8 @@ async function judge(page: Page, example: RenderedExample): Promise<Violation[]>
       }
     }
   });
-  const unheld = new Set((await page.evaluate(judgeDocument, input)).map(subject));
+  const atFullWidth = await page.evaluate(judgeDocument, input);
+  const unheld = new Set(atFullWidth.map(subject));
   return violationsOf(
     example,
     findings.filter(
