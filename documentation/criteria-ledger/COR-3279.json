@@ -1,7 +1,7 @@
 {
   "issue": "COR-3279",
   "branch": "steve/cor-3279-agent-sdk-adapters",
-  "checkedAt": "843610de8dc62f5dc9a95acc5e881272040013a4",
+  "checkedAt": "694e74961cafa3873d452f9e07def8f4247fee12",
   "briefVersion": "eb1308a75eaf",
   "status": "READY",
   "criteria": [
@@ -13,12 +13,12 @@
     {
       "id": "AC1a",
       "status": "met-on-branch",
-      "evidence": "claude-runner.test.ts: approval fields and diff; an unbuildable diff is refused without asking."
+      "evidence": "claude-runner.test.ts: approval fields and diff; an unbuildable diff is refused without asking. claude-review.test.ts: hidden and reordering characters are written as code points."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "claude-runner.test.ts: answers after cancel, turn end, revision or epoch change, and a moved directory or target return deny."
+      "evidence": "claude-runner.test.ts and claude-review.test.ts: answers after cancel, turn end, revision or epoch change (also while a check is pending), and a moved directory or target return deny."
     },
     {
       "id": "AC3",
@@ -28,17 +28,17 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "claude-runner.test.ts asserts the exact query options."
+      "evidence": "claude-runner.test.ts asserts the exact query options, and that the message on a first and a resumed turn carries client_composed."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "claude-runner.test.ts and claude-failures.test.ts: no prompt before the expected report; anything else closes the query."
+      "evidence": "claude-runner.test.ts and claude-failures.test.ts: no prompt before the expected report; anything else closes the query. claude-review.test.ts: a binary below 2.1.248 gets no prompt."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "claude-runner.test.ts: hook and canUseTool deny ungranted tools, outside paths, links, patterns, unreadable input and calls after the turn or authorization ends."
+      "evidence": "claude-runner.test.ts and claude-review.test.ts: hook and canUseTool deny ungranted tools, outside paths, links, patterns including nested braces, unknown input fields, unreadable input and calls after the turn or authorization ends."
     },
     {
       "id": "AC7",
@@ -53,7 +53,7 @@
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "scripts/live-check.ts (sha256 e9175b49...) on a Sprite, SDK 0.3.358 and binary 2.1.358, invalid key: initialization before any prompt, apiKeySource ANTHROPIC_API_KEY, apiProvider firstParty, no planted user settings, skills, commands, plugins or MCP servers; the control with settings on loaded them. Seven built-in plugins load regardless; the README says so."
+      "evidence": "scripts/live-check.ts at 694e74961c, bundled and run on a Sprite, SDK 0.3.358 and binary 2.1.358, invalid key: initialization before any prompt, apiKeySource ANTHROPIC_API_KEY, apiProvider firstParty, no planted user settings, skills, commands, plugins or MCP servers; the control with settings on loaded them. Seven built-in plugins load regardless. Message text against a local fake provider: without client_composed a mention sends a file from outside the directory and a slash command runs a shell when Bash is permitted; as the runner sends it, neither."
     },
     {
       "id": "AC10",
