@@ -70,8 +70,8 @@
 
   /* The README's "Time column settings" example, at the default window sizes. */
   .readme-example {
-    --cinder-grouped-list-item-time-column-width: 6.75rem;
-    --cinder-grouped-list-item-time-caption-font-size: 0.8125rem;
+    --cinder-grouped-list-item-time-column-width: calc(var(--cinder-space-4) * 6.75);
+    --cinder-grouped-list-item-time-caption-font-size: calc(var(--cinder-space-4) * 0.8125);
   }
 
   /* 108px, 13px, and the 19px window and 15px subtitle of the design that needs them: 104px, the
