@@ -1,7 +1,7 @@
 {
   "issue": "COR-3627",
   "branch": "steve/cor-3627-card-bar-schedule",
-  "checkedAt": "fdb30b39799f716cc6e4da880139f556ec3a99d6",
+  "checkedAt": "c51d18b7579998a7c1ae32d4d10d76a30c3865b2",
   "briefVersion": "f15a2ac2750d",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "same spec, forced colors light and dark: a Highlight outline on hover and press for link and button"
+      "evidence": "same spec, forced colors light and dark: the card's own box thickens to a ring-width Highlight outline on hover and press, reaching no further; red against the previous card.css"
     },
     {
       "id": "AC4",
