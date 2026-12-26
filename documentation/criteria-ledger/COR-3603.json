@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3603",
+  "branch": "steve/cor-3599-dialog-edges",
+  "checkedAt": "6597b6b290a7ce1637a84640bc96d58fadfc829c",
+  "briefVersion": "3ff95a4e8b6a",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/examples/browser/tests/dialog-divided.playwright.ts footer test: docked Modal footer had 12px bottom padding before and 0px on the branch; measured space below the last button 44px before, 32px after."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "components/examples/browser/tests/dialog-divided.playwright.ts compares both footers at 320 and 390 and checks 759 and 760px; bottom Drawer confirm did not stretch before."
+    },
+    {
+      "id": "AC3",
+      "status": "needs-decision",
+      "evidence": "The ui.decisions.json entry bottom-drawer-footer-follows-docked-modal is added and no other entry changed. Captures at 320 and 390, light and dark, exist on disk but cannot be embedded in the pull request from this session; someone must attach them or accept the folder path."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Footerless Modal, side Drawer and every 1280px measurement identical before and after on the Sprite."
+    }
+  ]
+}

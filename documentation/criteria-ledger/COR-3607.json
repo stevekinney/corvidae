@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3607",
+  "branch": "steve/cor-3599-dialog-edges",
+  "checkedAt": "6597b6b290a7ce1637a84640bc96d58fadfc829c",
+  "briefVersion": "a9c3a513c49c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/examples/browser/tests/dialog-divided.playwright.ts: on unchanged stylesheets the grouped row under the bottom fade strayed 175 (tolerance 16) in divided bottom sheet, side Drawer and centred Modal; passes on the branch."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "One z-index 10 fade rule in drawer.css and modal.css; pixel tests cover divided, undivided and bottom Drawer with footer against a grouped row, a checkbox and a z-index 2 clear button."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Menu and popover opened from the dialog body stay above the fade; the case fails in all four forms when the fade is raised to z-index 1200."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Tab clearance test: four forms failed by 21 to 22px on unchanged stylesheets and pass on the branch."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Layer-order comments rewritten beside the rule in drawer.css and modal.css."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Undivided-only layer rules removed, one rule covers both forms; commit 76f52444a1 does not touch _scroll-fade.css."
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3599",
+  "branch": "steve/cor-3599-dialog-edges",
+  "checkedAt": "6597b6b290a7ce1637a84640bc96d58fadfc829c",
+  "briefVersion": "141f0dfc1f5b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "scroll-fade-recipe.playwright.ts forced-colors test covers all four fades; on unchanged stylesheets each had opacity 1; passes on the branch."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "components/examples/browser/tests/dialog-divided.playwright.ts forced-colors paint checks on a scrolling Drawer and Modal; side Drawer and Modal body fade painted on unchanged stylesheets, none on the branch."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "components/examples/browser/tests/dialog-divided.playwright.ts: bottom Drawer footer fade painted in forced colors before, not on the branch."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The COR-3598 forced-colors override blocks are removed from drawer.css and modal.css."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Recipe and dialog assertions that existed pass (a test helper in the dialog spec was extended, its assertions unchanged); light and dark captures viewed. Differences in them are the COR-3607 and COR-3603 changes."
+    }
+  ]
+}
