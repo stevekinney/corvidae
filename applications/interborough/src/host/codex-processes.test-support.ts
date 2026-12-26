@@ -171,8 +171,6 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
         `  cat ${shellLiteral(gate.release)} > /dev/null`,
         'fi',
         `export FAKE_LOG_PATH=${shellLiteral(childMethods)}`,
-        // Two children alive at once must not name their threads alike.
-        'export FAKE_FIRST_THREAD="$$"',
         `exec ${shellLiteral(process.execPath)} ${shellLiteral(APP_SERVER)}`,
         '',
       ].join('\n'),
