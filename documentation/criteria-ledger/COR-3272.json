@@ -1,19 +1,19 @@
 {
   "issue": "COR-3272",
   "branch": "steve/cor-3272-copilot-adapter",
-  "checkedAt": "e5df33e83c78b43d925226ffa43223382bf013b7",
+  "checkedAt": "81930c45c097c89b2dcacd922fc86dcad6e61003",
   "briefVersion": "d0dac30ed08c",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "copilot-runner.test.ts asserts the exact client options; copilot-failures.test.ts: two users, one model, concurrent and after a revision change."
+      "evidence": "copilot-runner.test.ts asserts the exact client options; copilot-failures.test.ts: two users, one model, concurrent and after a revision change. copilot-review.test.ts: one login in any case."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "copilot-failures.test.ts: TypeErrors, and zero clients for revoked, stale, epoch, missing grant, unknown deployment, missing entitlement and bad token prefix."
+      "evidence": "copilot-failures.test.ts: TypeErrors, and zero clients for revoked, stale, epoch, missing grant, unknown deployment, missing entitlement and bad token prefix. copilot-review.test.ts: a sign-out during the credential read starts no client."
     },
     {
       "id": "AC3",
@@ -28,12 +28,12 @@
     {
       "id": "AC4a",
       "status": "met-on-branch",
-      "evidence": "copilot-runner.test.ts asserts the approval fields; unserializable arguments are refused."
+      "evidence": "copilot-runner.test.ts asserts the approval fields; unserializable arguments are refused. copilot-review.test.ts: hidden characters are written out."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "copilot-runner.test.ts: events and state, cancel before and during start and approval, lost runtime, revoked grant, resume and state mismatch."
+      "evidence": "copilot-runner.test.ts: events and state, cancel before and during start and approval, lost runtime, revoked grant, resume and state mismatch. copilot-review.test.ts: a start that never settles is stopped on cancel."
     },
     {
       "id": "AC6",
@@ -53,12 +53,12 @@
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "packages/operative-copilot/README.md."
+      "evidence": "packages/operative-copilot/README.md, including the message-text run: mentions, slash commands and ! are sent as written by runtime 1.0.129 (scripts/message-text-check.ts under strace, with an attached-file control)."
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "copilot-failures.test.ts: failure table and the next turn."
+      "evidence": "copilot-failures.test.ts and copilot-review.test.ts: failure table, including a session that will not open, and the next turn."
     }
   ]
 }
