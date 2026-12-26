@@ -179,21 +179,24 @@ for (const direction of ['ltr', 'rtl']) {
     const item = page.getByTestId('layout').locator('li.task-list-item');
     const { lines, intruding, starts } = await item.evaluate((element) => {
       const box = element.querySelector('input')!.getBoundingClientRect();
-      // Where each line starts, from the item's own boxes less the checkbox: a line that opens
-      // with inline code starts at the code's edge, not at its text.
-      const whole = document.createRange();
-      whole.selectNodeContents(element);
-      const parts = [...whole.getClientRects()].filter(
-        (rect) => rect.width > 0 && !(rect.left === box.left && rect.top === box.top),
-      );
       // Text nodes only: a range over the whole item would also report the checkbox itself.
       const text: DOMRect[] = [];
+      // Where each line starts, from its words, so that a space left before the first word
+      // counts. A line that opens with inline code starts at the code's edge, not at its text.
+      const parts = [...element.querySelectorAll('code')].flatMap((code) => [
+        ...code.getClientRects(),
+      ]);
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.textContent?.trim()) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
+        if (!node.textContent?.trim()) continue;
         text.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+        for (const word of node.textContent.matchAll(/\S+/g)) {
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          parts.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+        }
       }
       const rtl = getComputedStyle(element).direction === 'rtl';
       const firstOfLine: DOMRect[] = [];
