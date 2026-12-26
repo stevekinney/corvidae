@@ -43,7 +43,7 @@ async function chat(request: APIRequestContext, message: string): Promise<string
   return threadId;
 }
 
-test('/agents/:agent/access: at 375px the Access tab is one collapsed Tab: Access select, not a visible tab bar', async ({
+test('/agents/:agent/access: at 375px the Access tab is one collapsed select reading Access, not a visible tab bar', async ({
   page,
   request,
 }) => {
@@ -57,7 +57,7 @@ test('/agents/:agent/access: at 375px the Access tab is one collapsed Tab: Acces
   await expect(tabs).toHaveAttribute('data-cinder-collapsed', '');
   const tabPicker = tabs.getByRole('combobox', { name: 'Tab', exact: true });
   await expect(tabPicker).toBeVisible();
-  await expect(tabPicker).toContainText(/Tab:\s*Access/);
+  await expect(tabPicker).toHaveText(/^\s*Access\s*$/);
   await expect(tabs.getByRole('tablist')).toBeHidden();
   await captureForDesignReview(page, {
     route: '/agents/:agent/access',

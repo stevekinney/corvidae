@@ -516,13 +516,15 @@ describe('How it ran', () => {
       scopes: BUREAU_ONLY,
     });
     const trigger = await findDisclosure(done.container, RUN_DETAIL_COPY.howItRan.heading);
-    expect(done.queryByRole('heading', { level: 3, name: 'Activity' })).toBeNull();
+    expect(done.queryByRole('heading', { level: 3, name: 'Tool calls' })).toBeNull();
 
     await fireEvent.click(trigger);
 
     await waitFor(() =>
-      expect(done.queryByRole('heading', { level: 3, name: 'Activity' })).not.toBeNull(),
+      expect(done.queryByRole('heading', { level: 3, name: 'Tool calls' })).not.toBeNull(),
     );
+    // The tool calls need no words over them about what the section is, or for whom.
+    expect(done.queryByText('For operators')).toBeNull();
     cleanup();
     stub?.restore();
 
@@ -530,7 +532,7 @@ describe('How it ran', () => {
       tasks: [taskFixture({ id: 'run-1', status: 'working' })],
       scopes: BUREAU_ONLY,
     });
-    expect(await going.findByRole('heading', { level: 3, name: 'Activity' })).not.toBeNull();
+    expect(await going.findByRole('heading', { level: 3, name: 'Tool calls' })).not.toBeNull();
   });
 });
 
@@ -548,7 +550,7 @@ describe('the page', () => {
     expect(view.queryAllByRole('tab').length).toBe(0);
     // A finished run's how it ran is folded up; a person opens it for the activity.
     expect(getDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading)).not.toBeNull();
-    expect(view.queryByRole('heading', { level: 3, name: 'Activity' })).toBeNull();
+    expect(view.queryByRole('heading', { level: 3, name: 'Tool calls' })).toBeNull();
     for (const name of ['Input and output', 'Run details']) {
       expect(view.getByRole('heading', { level: 2, name })).not.toBeNull();
     }

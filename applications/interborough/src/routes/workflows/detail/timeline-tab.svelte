@@ -3,8 +3,8 @@
    * The run's steps: a list of every durable step the engine recorded (`getTimeline()`), each with
    * a waterfall bar, and the open step beside it with what went in, what came out. The list is a ListDetail, so it moves with `j` and `k`,
    * keeps the open step in the address (`?step=`), and shows one pane at a time on a narrow screen.
-   * The filter offers All, Failed and Waiting (steps that have begun and not ended); past
-   * 500 steps the list pages and offers a jump to a step number. This component is orchestration:
+   * A run of ten steps or more offers a filter: All, Failed and Running (steps that have begun and
+   * not ended); past 500 steps the list pages and offers a jump to a step number. This component is orchestration:
    * the sibling modules under `./steps/`, `./timeline/` and `./async-activity/` draw and map.
    *
    * ## Linked selection
@@ -12,6 +12,12 @@
    * Opening a step sets the shared selection (`./timeline/timeline-selection-store.svelte.ts`),
    * which the Events section reads to show only that step's events; clearing it there leaves the
    * step open here. The selection is the step's number, minted as `step-<n>`.
+   *
+   * ## The step that opens itself
+   *
+   * Beside the list, the step a failed run ended on, the one a run is in, or a finished run's only one
+   * is open from the start.
+   * Nobody chose it, so it neither filters the Events section nor goes in the address.
    *
    * ## What a step can do
    *
@@ -45,7 +51,7 @@
     WorkflowTimelineEntry,
   } from '@lostgradient/weft';
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
@@ -72,7 +78,12 @@
   import AsyncActivityDrawer from './async-activity/async-activity-drawer.svelte';
   import ActivityWorkerProvenance from './async-activity/activity-worker-provenance.svelte';
   import RemoteTaskStep from './remote-task-step.svelte';
-  import { documentStepTitles } from './steps/document-step-titles.ts';
+  import {
+    countSteps,
+    documentStepTitles,
+    stepNumbers,
+    tryNumbers,
+  } from './steps/document-step-titles.ts';
   import StepDetail from './steps/step-detail.svelte';
   import StepRow from './steps/step-row.svelte';
   import { openStepNumbers, stepWaterfall } from '@lostgradient/interborough-plugin/step-waterfall';
@@ -89,6 +100,7 @@
     timelineQuickFilterLabel,
     type TimelineQuickFilter,
   } from './timeline/timeline-filters.ts';
+  import { isTerminalStatus } from './workflow-status.ts';
   import { stepNumberFromRunStepId, timelineStepId } from './timeline/timeline-mapping.ts';
   import {
     setTimelineSelection,
@@ -161,6 +173,14 @@
   const entries = $derived(timelineQuery.data ?? []);
   const titles = $derived(documentStepTitles(entries, names?.steps, names?.reachedAt));
 
+  const numbers = $derived(stepNumbers(entries, names, documentWorkflow));
+  const tries = $derived(tryNumbers(entries, numbers, documentWorkflow));
+  const numberDigits = $derived(
+    numbers.size === 0 ? 0 : String(Math.max(...numbers.values())).length,
+  );
+
+  const stepCount = $derived(countSteps(entries, numbers, documentWorkflow));
+
   /** What an action on a step calls it: its title, else the engine's name for it. */
   function actionLabel(entry: WorkflowTimelineEntry): string {
     return titles.get(entry.step) ?? entry.operationLabel;
@@ -193,6 +213,11 @@
 
   let quickFilter = $state<TimelineQuickFilter>('all');
   const filteredEntries = $derived(filterTimelineEntries(entries, quickFilter, openSteps));
+  /** How many of the steps the filter shows; a pause between tries, alone, belongs to one of them all. */
+  const shownCount = $derived(
+    countSteps(filteredEntries, numbers, documentWorkflow) ||
+      (filteredEntries.length === 0 ? 0 : stepCount),
+  );
 
   let pageIndex = $state(0);
 
@@ -218,22 +243,93 @@
 
   /** Below this width the list and the open step take turns, so each keeps room to read. */
   const STEPS_PUSH_BELOW = 600;
-  const STEPS_LIST_WIDTH = 240;
+  const STEP_PARAMETER = 'step';
+  const STEPS_LIST_WIDTH = 280;
+  /** From this many steps the list has a filter, and scrolls in a frame of its own. */
+  const LONG_LIST_FROM = 10;
+  const longList = $derived(entries.length >= LONG_LIST_FROM);
   /** A phone: the steps and the open step start on the page's left edge and use its whole width. */
   const phone = new MediaQuery('(max-width: 37.49rem)', false);
 
   // The run page has two addresses, and the outlet mounts this fresh for each, so the address it
   // was opened at is the one its selection belongs to.
-  const selectionLocation = routerSelectionLocationFor(untrack(() => router.pathname));
+  const address = routerSelectionLocationFor(untrack(() => router.pathname));
   let selectedKey = $state<string | null>(null);
+  /** The step that opened itself, until a person chooses one. */
+  let automaticKey: string | null = null;
+  const selectionLocation = {
+    ...address,
+    write: (parameter: string, key: string | null) => {
+      if (key === null || key !== automaticKey) address.write(parameter, key);
+    },
+  };
   const openEntry = $derived(
     selectedKey === null ? undefined : entries.find((entry) => String(entry.step) === selectedKey),
   );
 
   /** Links the open step to the Events section, which shows only that step's events. */
   function changeSelection(key: string | null): void {
+    automaticKey = null;
     const step = key === null ? null : Number(key);
     setTimelineSelection(step !== null && Number.isSafeInteger(step) ? timelineStepId(step) : null);
+  }
+
+  /** Chooses a step. The one that opened itself is already selected, so the list reports no change. */
+  function chooseStep(key: string, open: () => void): void {
+    if (key === automaticKey) {
+      changeSelection(key);
+      selectionLocation.write(STEP_PARAMETER, key);
+    }
+    open();
+  }
+
+  let frame = $state<HTMLElement>();
+  let frameWidth = $state(0);
+  /** A run's only step. However many tries it took, the last of them stands for it. */
+  const onlyStep = $derived(
+    stepCount === 1
+      ? (entries.findLast((entry) => numbers.has(entry.step)) ?? entries.at(-1))
+      : undefined,
+  );
+  const failedStep = $derived(
+    workflow.status === 'completed' || workflow.status === 'cancelled'
+      ? undefined
+      : entries.findLast((entry) => entry.status === 'failed' || entry.status === 'timed-out'),
+  );
+  const leadingStep = $derived(
+    isTerminalStatus(workflow.status)
+      ? (failedStep ?? onlyStep)
+      : entries.findLast((entry) => openSteps.has(entry.step)),
+  );
+  // Once, and only where both panes show: a step that opened itself on a narrow screen would hide
+  // the list. The list reads the address as it mounts, before the frame has a width.
+  let opened = false;
+  $effect(() => {
+    if (opened || frameWidth < STEPS_PUSH_BELOW || leadingStep === undefined) return;
+    opened = true;
+    if (untrack(() => selectedKey) !== null) return;
+    automaticKey = String(leadingStep.step);
+    selectedKey = automaticKey;
+    void tick().then(revealOpenRow);
+  });
+
+  /** Scrolls a long list, and never the page, so the step that opened itself is among the rows on show. */
+  function revealOpenRow(): void {
+    const row = frame?.querySelector(`[data-step-row="${String(automaticKey)}"]`);
+    let list = row?.parentElement;
+    while (list && list !== frame && list.scrollHeight <= list.clientHeight)
+      list = list.parentElement;
+    if (!row || !list || list === frame) return;
+    const shown = list.getBoundingClientRect();
+    const wanted = row.getBoundingClientRect();
+    list.scrollTop += wanted.top + wanted.height / 2 - (shown.top + shown.height / 2);
+  }
+
+  /** How long a step the run is still in has taken. */
+  function elapsedOf(entry: WorkflowTimelineEntry): number | undefined {
+    return openSteps.has(entry.step) && bars.has(entry.step)
+      ? Math.max(0, (now ?? Date.now()) - entry.timestamp)
+      : undefined;
   }
 
   let jumpToStepText = $state('');
@@ -241,7 +337,11 @@
   function jumpToStep(): void {
     const step = Number(jumpToStepText.trim());
     if (!Number.isSafeInteger(step)) return;
-    const target = timelinePageForStep(filteredEntries, step);
+    // By the number its row shows; a step kept without one is found by its key.
+    const chosen =
+      filteredEntries.find((entry) => numbers.get(entry.step) === step) ??
+      filteredEntries.find((entry) => !numbers.has(entry.step) && entry.step === step);
+    const target = chosen === undefined ? null : timelinePageForStep(filteredEntries, chosen.step);
     if (target !== null) pageIndex = target;
   }
 
@@ -404,9 +504,12 @@
     {/if}
     <div
       class="ib-steps-frame"
+      style:--ib-step-number-digits={numberDigits}
       data-phone={phone.current ? '' : undefined}
+      data-long={longList && frameWidth >= STEPS_PUSH_BELOW ? '' : undefined}
       data-testid="run-steps"
-      data-step-chosen={selectedKey === null ? undefined : ''}
+      bind:this={frame}
+      bind:clientWidth={frameWidth}
     >
       <ListDetail
         items={pageEntries}
@@ -417,7 +520,8 @@
         emptyDescription={RUN_STEPS_COPY.chooseDescription}
         flushList={phone.current}
         flushDetail={phone.current}
-        selectionParameter="step"
+        backLabel={RUN_STEPS_COPY.allSteps}
+        selectionParameter={STEP_PARAMETER}
         {selectionLocation}
         bind:selectedKey
         onSelectedKeyChange={changeSelection}
@@ -426,24 +530,23 @@
         defaultListWidth={STEPS_LIST_WIDTH}
       >
         {#snippet header()}
-          <div class="ib-steps-summary">
-            <h3 class="ib-steps-summary__title">{RUN_STEPS_COPY.heading}</h3>
-            <span class="ib-steps-summary__count" data-testid="steps-count">
-              {RUN_STEPS_COPY.count(filteredEntries.length, entries.length)}
-            </span>
-          </div>
-          <SegmentedControl
-            id={`timeline-quick-filter-${workflow.id}`}
-            label={RUN_STEPS_COPY.filterLabel}
-            labelVisible={false}
-            density="toolbar"
-            value={quickFilter}
-            onValueChange={changeQuickFilter}
-          >
-            {#each TIMELINE_QUICK_FILTERS as filter (filter)}
-              <Segment value={filter}>{timelineQuickFilterLabel(filter)}</Segment>
-            {/each}
-          </SegmentedControl>
+          <h3 class="ib-steps-heading">
+            {RUN_STEPS_COPY.heading(shownCount, stepCount, !isTerminalStatus(workflow.status))}
+          </h3>
+          {#if longList}
+            <SegmentedControl
+              id={`timeline-quick-filter-${workflow.id}`}
+              label={RUN_STEPS_COPY.filterLabel}
+              labelVisible={false}
+              density="toolbar"
+              value={quickFilter}
+              onValueChange={changeQuickFilter}
+            >
+              {#each TIMELINE_QUICK_FILTERS as filter (filter)}
+                <Segment value={filter}>{timelineQuickFilterLabel(filter)}</Segment>
+              {/each}
+            </SegmentedControl>
+          {/if}
           {#if paginated}
             <nav class="ib-steps-pagination" aria-label={RUN_STEPS_COPY.paginationLabel}>
               <Button
@@ -482,9 +585,12 @@
           <StepRow
             {entry}
             title={titles.get(entry.step)}
+            number={numbers.get(entry.step)}
+            tryNumber={tries.get(entry.step)}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
-            {row}
+            elapsed={elapsedOf(entry)}
+            row={{ ...row, open: () => chooseStep(String(entry.step), row.open) }}
           />
         {/snippet}
         {#snippet listEmpty()}
@@ -509,11 +615,14 @@
           <StepDetail
             {entry}
             title={titles.get(entry.step)}
+            number={numbers.get(entry.step)}
+            tryNumber={tries.get(entry.step)}
             documentSteps={names?.steps}
             documentWorkflowId={documentWorkflow ? workflow.id : undefined}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
             logs={linesUnder(entry.step)}
+            elapsed={elapsedOf(entry)}
             actions={stepActions}
           />
         {/snippet}
@@ -613,21 +722,16 @@
     font-weight: 600;
   }
 
-  /* The list owns its height and scrolls each pane, so the frame gives it one; it has no border of its own, since the page around it is already a section. */
+  /* A short run's frame is as tall as what it holds, so nothing in it scrolls and no pane is mostly
+   * empty (COR-2489). A long one's has a height, and each pane scrolls in it, but only while the
+   * panes are side by side: one pane at a time does not scroll, so a height would cut rows off. */
   .ib-steps-frame {
-    block-size: max(24rem, 60dvh);
     min-inline-size: 0;
-    overflow: hidden;
   }
 
-  /* With no step chosen the frame is as tall as what it holds, the list and "Choose a step", up to
-   * the same height, and scrolls past it: never a frame of that whole height with the words centred
-   * in an empty pane (COR-2489: about 1,300px at 1280). A chosen step keeps the frame's height. */
-  .ib-steps-frame:not([data-step-chosen]) {
-    block-size: auto;
-    max-block-size: max(24rem, 60dvh);
-    overflow-y: auto;
-    scrollbar-gutter: stable;
+  .ib-steps-frame[data-long] {
+    block-size: max(24rem, 60dvh);
+    overflow: hidden;
   }
 
   /* On a phone the frame is as tall as what it holds, so the page scrolls and the step does not scroll
@@ -638,27 +742,15 @@
     --ib-step-detail-padding: var(--cinder-space-3) 0 0;
 
     block-size: auto;
-    max-block-size: none;
     overflow: visible;
   }
 
-  .ib-steps-summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--cinder-space-2);
-  }
-
-  .ib-steps-summary__title {
+  /* The size and line of the open step's name beside it, so the two read as one row. */
+  .ib-steps-heading {
     margin: 0;
-    font-size: var(--cinder-text-lg);
+    font-size: var(--cinder-text-md);
+    line-height: var(--cinder-leading-normal);
     font-weight: 600;
-  }
-
-  .ib-steps-summary__count {
-    font-size: var(--cinder-text-xs);
-    color: var(--cinder-text-subtle);
   }
 
   .ib-steps-pagination {

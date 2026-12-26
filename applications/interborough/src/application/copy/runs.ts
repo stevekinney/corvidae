@@ -2,14 +2,18 @@ import type { StatusDotWordLabel } from '@lostgradient/cinder';
 
 /** The words the run page uses for its steps, and for the lines the run logged. */
 export const RUN_STEPS_COPY = {
-  heading: 'Steps',
   listLabel: 'Steps',
   detailLabel: 'Step',
   filterLabel: 'Show steps',
-  count: (shown: number, total: number): string =>
-    shown === total
-      ? `${String(total)} ${total === 1 ? 'step' : 'steps'}`
-      : `${String(shown)} of ${String(total)} steps`,
+  /** The list's heading: how many steps the run took, or has taken while it is still going. */
+  heading: (shown: number, total: number, going: boolean): string => {
+    if (shown !== total) return `${String(shown)} of ${String(total)} steps`;
+    return `${String(total)} ${total === 1 ? 'step' : 'steps'} ${going ? 'so far' : 'ran'}`;
+  },
+  /** Which step the open one is, by the number the run's header and its retry use for it. */
+  number: (at: number): string => `Step ${String(at)}`,
+  /** Which try of its step a row is, from the second on. */
+  tryNumber: (at: number): string => `Try ${String(at)}`,
   waterfallLabel: (starts: string, took: string | undefined): string =>
     took === undefined
       ? `Started ${starts} into the run`
@@ -23,11 +27,16 @@ export const RUN_STEPS_COPY = {
   showAll: 'Show all steps',
   loading: 'Loading the steps',
   loadFailedTitle: 'The steps could not be read',
-  startedAfter: (offset: string): string => `started +${offset}`,
+  /** When a step began, counted from the run's start; the first one often begins with it. */
+  startedAfter: (offset: string): string => `started ${offset} into the run`,
+  startedWithRun: 'started with the run',
   took: (duration: string): string => `took ${duration}`,
-  stillGoing: 'still going',
+  /** How long a step that is still going has taken. */
+  soFar: (elapsed: string): string => `${elapsed} so far`,
   noStart: 'no start time kept',
-  runningDuration: 'running',
+  endingUnrecorded: 'How it ended wasn’t recorded',
+  /** The way back to the list from an open step, where the two take turns. */
+  allSteps: 'All steps',
   input: 'Input',
   output: 'Output',
   error: 'Error',
@@ -269,7 +278,6 @@ export const RUN_PAGE_COPY = {
   resultHeading: 'Result',
   inputPayload: 'Input payload',
   resultPayload: 'Result payload',
-  activityHeading: 'Activity',
   eventsHeading: 'Events',
   eventsLockedTitle: 'Events are locked',
   checkpointsHeading: 'Checkpoints',
@@ -449,7 +457,6 @@ export const RUN_DETAIL_COPY = {
   },
   howItRan: {
     heading: 'How it ran',
-    caption: 'For operators',
     rawPayloads: 'Raw payloads',
     /** The tabs inside How it ran (row 54i); Versioning and Search attributes only when filled. */
     tabs: {

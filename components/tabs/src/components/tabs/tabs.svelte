@@ -472,7 +472,7 @@
   {@attach measureWidth}
 >
   {#if collapsed}
-    <!-- The narrow form: one full-width select reading "Tab: Access". The tab bar below it is
+    <!-- The narrow form: one full-width select reading "Access". The tab bar below it is
        hidden, not removed, so every tab still registers and still names its panel. -->
     <Select
       id={`${baseId}-collapse`}
@@ -481,7 +481,6 @@
       data-cinder-compact-touch={compactTouch ? '' : undefined}
       label={collapseLabel}
       labelVisible={false}
-      valuePrefix={`${collapseLabel}:`}
       {value}
       options={collapseOptions}
       {...onValueChangeRequest === undefined ? {} : { onValueChangeRequest }}

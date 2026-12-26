@@ -6,17 +6,17 @@ import type { WorkflowTimelineEntry } from '@lostgradient/weft';
 
 /**
  * Quick-filter facets a step can be checked against: every step, the ones that failed, and the
- * ones the run is waiting on. A step is waiting when it has begun and has not ended, which is how a
+ * ones the run is still in. A step is running when it has begun and has not ended, which is how a
  * run looks while it sleeps, waits for a signal, a review or a child, or a worker is still at it.
  */
-export type TimelineQuickFilter = 'all' | 'failed' | 'waiting';
+export type TimelineQuickFilter = 'all' | 'failed' | 'running';
 
-export const TIMELINE_QUICK_FILTERS: readonly TimelineQuickFilter[] = ['all', 'failed', 'waiting'];
+export const TIMELINE_QUICK_FILTERS: readonly TimelineQuickFilter[] = ['all', 'failed', 'running'];
 
 const QUICK_FILTER_LABEL: Readonly<Record<TimelineQuickFilter, string>> = {
   all: 'All',
   failed: 'Failed',
-  waiting: 'Waiting',
+  running: 'Running',
 };
 
 export function timelineQuickFilterLabel(filter: TimelineQuickFilter): string {
@@ -33,7 +33,7 @@ function matchesQuickFilter(
       return true;
     case 'failed':
       return entry.status === 'failed' || entry.status === 'timed-out';
-    case 'waiting':
+    case 'running':
       return openSteps.has(entry.step);
     default:
       return false;
@@ -42,7 +42,7 @@ function matchesQuickFilter(
 
 /**
  * The entries a quick filter keeps. `openSteps` is the steps the run is still in (`openStepNumbers`),
- * which is what Waiting means: an entry the engine kept as `running` is not waiting once the run left it.
+ * which is what Running means: an entry the engine kept as `running` is not once the run left it.
  */
 export function filterTimelineEntries(
   entries: readonly WorkflowTimelineEntry[],

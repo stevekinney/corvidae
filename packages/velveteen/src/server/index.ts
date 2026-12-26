@@ -137,10 +137,33 @@ const dataRequest = (request: Request) =>
     .get("accept")
     ?.split(",")
     .some((type) => type.trim().split(";")[0] === dataMediaType) ?? false;
-const htmlRequest = (request: Request) =>
-  !request.headers.has("accept") ||
-  request.headers.get("accept")!.includes("text/html") ||
-  request.headers.get("accept") === "*/*";
+
+/**
+ * How much a client wants HTML: the `q` of the most specific type in its `Accept` that covers
+ * `text/html`, and whether nothing else ranks above it. Google's inspection tool, for one, sends a
+ * wildcard among other types.
+ */
+const htmlPreference = (request: Request) => {
+  const accept = request.headers.get("accept");
+  if (accept === null) return { quality: 1, preferred: true };
+  const types = accept.split(",").map((entry) => {
+    const [type = "", ...parameters] = entry
+      .split(";")
+      .map((part) => part.trim().toLowerCase());
+    const weight = parameters.find((parameter) => parameter.startsWith("q="));
+    const quality = weight === undefined ? 1 : Number(weight.slice(2));
+    return { type, quality: Number.isNaN(quality) ? 0 : quality };
+  });
+  const quality =
+    ["text/html", "text/*", "*/*"]
+      .map((covering) => types.find(({ type }) => type === covering))
+      .find((entry) => entry !== undefined)?.quality ?? 0;
+  return {
+    quality,
+    preferred: quality > 0 && types.every((entry) => entry.quality <= quality),
+  };
+};
+const htmlRequest = (request: Request) => htmlPreference(request).quality > 0;
 
 /**
  * Whether a request for an address no route matches is after a page, which the root layout's loads
@@ -153,8 +176,8 @@ const pageRequest = (request: Request, url: URL, base: string) => {
     return false;
   const destination = request.headers.get("sec-fetch-dest");
   return (
-    destination === null ||
-    ["document", "iframe", "frame"].includes(destination) ||
+    (destination === null && htmlPreference(request).preferred) ||
+    ["document", "iframe", "frame"].includes(destination ?? "") ||
     !!request.headers.get("accept")?.includes("text/html")
   );
 };
@@ -570,10 +593,23 @@ async function createGeneration(
       return respond(event);
     };
     let preparedMatch: Awaited<ReturnType<typeof findRoute>>;
+    // Why the request's own address could not be routed. `handle` still runs, and `resolve`
+    // throws it for that address. `answered` says whether it ever did.
+    let unroutable:
+      { cause: unknown; href: string; answered: boolean } | undefined;
     const resolve = async (
       event: RequestEvent = context.event,
     ): Promise<Response> => {
       try {
+        // Ahead of the mounts, which an address that cannot be routed never reaches.
+        // A copy of the event is the same address; one given another URL is routed afresh.
+        if (
+          unroutable &&
+          (event === context.event || event.url.href === unroutable.href)
+        ) {
+          unroutable.answered = true;
+          throw unroutable.cause;
+        }
         const mounted = dispatchMount(
           owner.mounts,
           base,
@@ -733,20 +769,39 @@ async function createGeneration(
       const response = await abortable(
         requestContext.run(context.event, async () => {
           try {
-            preparedMatch = context.event.url.pathname.startsWith(
-              `${base}/_remote/`,
-            )
-              ? null
-              : await findRoute(context.event);
+            try {
+              preparedMatch = context.event.url.pathname.startsWith(
+                `${base}/_remote/`,
+              )
+                ? null
+                : await findRoute(context.event);
+            } catch (cause) {
+              const { href } = context.event.url;
+              unroutable = { cause, href, answered: false };
+              // Its error page stays `private, no-store`, whatever `handle` declares.
+              context.event.setHeaders = uncached({
+                ...context.event,
+              }).setHeaders;
+            }
             if (preparedMatch) {
               context.event.params = preparedMatch.params;
               context.event.route = { id: preparedMatch.route.id };
             }
-            return await (hooks?.handle?.({
-              event: context.event,
-              resolve: (event = context.event) =>
-                requestContext.run(event, () => resolve(event)),
-            }) ?? resolve());
+            try {
+              return await (hooks?.handle?.({
+                event: context.event,
+                resolve: (event = context.event) =>
+                  requestContext.run(event, () => resolve(event)),
+              }) ?? resolve());
+            } finally {
+              // A hook that answered by itself would otherwise leave the failure unreported.
+              if (
+                unroutable &&
+                !unroutable.answered &&
+                !getControl(unroutable.cause)
+              )
+                await publicError(unroutable.cause, context.event);
+            }
           } catch (error) {
             return failed(error, context.event);
           }

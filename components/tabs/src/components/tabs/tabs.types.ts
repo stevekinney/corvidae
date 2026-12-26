@@ -89,7 +89,7 @@ export type TabsProps = {
    */
   fill?: boolean;
   /**
-   * Collapses a horizontal tab bar into a select reading "Tab: Access" when the bar does not fit
+   * Collapses a horizontal tab bar into a select reading "Access" when the bar does not fit
    * its container, measured as FilterBar measures its row: the bar's content width against the
    * width it has. Tabs that fit stay a bar at every width, so a phone with three short tabs keeps
    * them. The tabs stay in the page, hidden, and the panels keep their names. Set `false` to keep
@@ -104,8 +104,8 @@ export type TabsProps = {
    */
   collapseBelow?: string | false;
   /**
-   * The select's accessible name and the prefix before the current tab's label in its trigger.
-   * Default `"Tab"`.
+   * The select's accessible name, which is not drawn: the trigger shows only the current tab's
+   * label. Default `"Tab"`.
    */
   collapseLabel?: string;
   /** Keep the collapsed selector's painted face compact while extending its touch target. */

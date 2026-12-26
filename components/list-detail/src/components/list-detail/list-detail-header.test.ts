@@ -20,11 +20,27 @@ const sectionHeadingCss = await Bun.file(
 setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte/pure');
+const { default: ListFixture } = await import('./list-detail.fixture.svelte');
+const { default: TableFixture } = await import('./list-detail-table.fixture.svelte');
 const { default: Harness } = await import('./list-detail-header-actions.test.svelte');
 
 afterEach(() => {
   cleanup();
   document.body.innerHTML = '';
+});
+
+describe('ListDetail rows under a header', () => {
+  const rows = (container: HTMLElement) => container.querySelector('.cinder-list-detail__rows');
+  const fade = 'cinder-_scroll-fade-start';
+
+  test('fade out under it, where a table with a sticky heading of its own does not', () => {
+    const list = render(ListFixture);
+    expect(rows(list.container)?.classList.contains(fade)).toBe(true);
+    list.unmount();
+    const table = render(TableFixture);
+    expect(rows(table.container)).not.toBeNull();
+    expect(rows(table.container)?.classList.contains(fade)).toBe(false);
+  });
 });
 
 describe('ListDetail pane header with actions', () => {

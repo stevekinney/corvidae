@@ -22,6 +22,8 @@ Keyboard behavior follows the rendered native elements and any ARIA pattern docu
 
 Pass `href` to render the whole card as a link, or `onclick` to render it as a button. These arms keep native keyboard and focus behavior; do not place additional links or buttons inside an interactive Card, because nested interactive controls are invalid.
 
+With `edged={false}` a `card` or `well` card draws no line, so a linked or clickable one changes its fill on hover and press, and in forced colors, where fills are not drawn, it takes a system-color border that changes on hover and press. The focus ring is the same as an edged card's.
+
 Keep focus indicators visible. If you wrap or restyle Card, verify the focused element remains visually apparent in default and forced-colors modes.
 
 ## Names, roles, and state

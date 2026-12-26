@@ -20,4 +20,6 @@ Button rows expose `aria-pressed` from `selected` by default. Use `selectedState
 
 A selected row carries a tint and, by default, an accent bar at its inline start. `selectedIndicator="tint"` draws the tint alone, for a list whose open row is also shown beside it. Under forced colors the tint is lost, so a selected row keeps a `Highlight` outline, and a tinted one adds a `Highlight` border that stays while the focus ring is on the row. The selected state is exposed to assistive technology the same way for both.
 
+`opensDetail` ends the row in an arrow while its `ListDetail` shows one pane at a time. The arrow is hidden from assistive technology and sits inside the primary action, so pressing it presses the row. It adds nothing to the row's name.
+
 Choose `ActionRow` when the whole row is one button and its trailing content is non-interactive. Choose `StackedListItem` when the row is mostly static and only its title links. Choose `SelectableRow` when the full main body must activate while sibling trailing controls remain independent.

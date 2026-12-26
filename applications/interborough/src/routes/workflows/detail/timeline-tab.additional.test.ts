@@ -76,34 +76,6 @@ function baseClient(
 }
 
 describe('additional coverage', () => {
-  test('the Failed quick filter narrows the rendered steps', async () => {
-    const liveObservations = new WorkflowLiveObservations(
-      new InertFleet(),
-      inertQueryClient(),
-      'wf-1',
-    );
-    const entries = [
-      entry({ step: 1, operationLabel: 'reserveFlight', status: 'completed' }),
-      entry({ step: 2, operationLabel: 'chargeTripCard', status: 'failed' }),
-    ];
-
-    const { getByText, getByRole, queryByText } = render(TimelineTabHarness, {
-      props: {
-        client: baseClient(entries),
-        workflow: workflow({ id: 'wf-filter-1' }),
-        liveObservations,
-        finalizerStatus: null,
-      },
-    });
-
-    await waitFor(() => expect(getByText('reserveFlight')).not.toBeNull());
-    await fireEvent.click(getByRole('radio', { name: 'Failed' }));
-
-    flushSync();
-    expect(queryByText('reserveFlight')?.outerHTML ?? null).toBeNull();
-    expect(getByText('chargeTripCard')).not.toBeNull();
-  });
-
   test('shows the Finalizing badge when the durable finalizer field reports still-in-flight (weft#732 item 4)', async () => {
     const fleet = new InertFleet();
     const liveObservations = new WorkflowLiveObservations(fleet, inertQueryClient(), 'wf-1');
