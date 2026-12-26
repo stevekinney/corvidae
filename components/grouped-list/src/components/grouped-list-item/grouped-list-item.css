@@ -396,7 +396,12 @@
     /* It takes no room in the line: the gap after it is taken back. */
     margin-inline-end: calc(var(--cinder-space-1) * -1);
     font-size: var(--cinder-text-sm);
-    line-height: max(var(--_cinder-grouped-list-item-title-line), 1.25em);
+    /* The trailing value's own line, so both boxes have one baseline. */
+    --_cinder-grouped-list-item-trailing-line: max(
+      var(--_cinder-grouped-list-item-title-line),
+      1.25em
+    );
+    line-height: var(--_cinder-grouped-list-item-trailing-line);
   }
 
   .cinder-grouped-list-item
@@ -949,17 +954,18 @@
     container: cinder-grouped-list-item / inline-size;
   }
 
-  [data-cinder-time-column='widest'] > * {
+  .cinder-grouped-list__group[data-cinder-time-column='widest'] > * {
     grid-column: 1 / -1;
   }
 
-  [data-cinder-time-column='widest'] > .cinder-grouped-list-item.cinder-grouped-list-item--timed {
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
+    > .cinder-grouped-list-item.cinder-grouped-list-item--timed {
     display: grid;
     grid-template-columns: subgrid;
     container: none;
   }
 
-  [data-cinder-time-column='widest']
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
     > .cinder-grouped-list-item--timed
     > .cinder-grouped-list-item__leading {
     grid-area: 1 / 1;
@@ -967,7 +973,7 @@
 
   /* The lead takes the content's block padding and draws its own stretch of the line under the
      row, so the line starts where it does in any other list. */
-  [data-cinder-time-column='widest']
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
     > .cinder-grouped-list-item.cinder-grouped-list-item--timed
     > .cinder-grouped-list-item__lead {
     grid-area: 1 / 2;
@@ -982,13 +988,13 @@
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
 
-  [data-cinder-time-column='widest']
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
     > .cinder-grouped-list-item--timed:last-child
     > .cinder-grouped-list-item__lead {
     border-block-end-color: transparent;
   }
 
-  [data-cinder-time-column='widest'][data-cinder-divided='false']
+  .cinder-grouped-list__group[data-cinder-time-column='widest'][data-cinder-divided='false']
     > .cinder-grouped-list-item.cinder-grouped-list-item--timed
     > .cinder-grouped-list-item__lead {
     padding-block: var(--cinder-space-3);
@@ -996,7 +1002,7 @@
   }
 
   /* Suggested: the window starts where the name does, under the word's line. */
-  [data-cinder-time-column='widest']
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
     > .cinder-grouped-list-item.cinder-grouped-list-item--timed[data-cinder-suggested]
     > .cinder-grouped-list-item__lead {
     padding-block-start: calc(
@@ -1005,7 +1011,7 @@
     );
   }
 
-  [data-cinder-time-column='widest'][data-cinder-divided='false']
+  .cinder-grouped-list__group[data-cinder-time-column='widest'][data-cinder-divided='false']
     > .cinder-grouped-list-item.cinder-grouped-list-item--timed[data-cinder-suggested]
     > .cinder-grouped-list-item__lead {
     padding-block-start: calc(
@@ -1015,7 +1021,7 @@
   }
 
   /* The content starts at the top, level with the lead, however tall the lead is. */
-  [data-cinder-time-column='widest']
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
     > .cinder-grouped-list-item.cinder-grouped-list-item--timed
     > .cinder-grouped-list-item__content {
     grid-area: 1 / 3;
@@ -1023,7 +1029,7 @@
   }
 
   @media (forced-colors: active) {
-    [data-cinder-time-column='widest']
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
       > .cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__lead {
       border-block-end-color: GrayText;
@@ -1033,13 +1039,13 @@
   /* The narrow row's grid counts its columns from the lead. With the lead outside, each column is
      one earlier. */
   @container cinder-grouped-list-item (width < 26rem) {
-    [data-cinder-time-column='widest']
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
       > .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    [data-cinder-time-column='widest']
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
       > .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo) {
       /* A long window leaves less here than a fixed column does, so the photo gives up more of its
@@ -1047,7 +1053,7 @@
       grid-template-columns: minmax(3rem, 1fr) minmax(0, calc(3.5rem + var(--cinder-space-3)));
     }
 
-    [data-cinder-time-column='widest']
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
       > .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content
       > .cinder-grouped-list-item__actions {
@@ -1055,7 +1061,7 @@
     }
 
     @container cinder-grouped-list-item (width < 20rem) {
-      [data-cinder-time-column='widest']
+      .cinder-grouped-list__group[data-cinder-time-column='widest']
         > .cinder-grouped-list-item.cinder-grouped-list-item--timed
         > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
           .cinder-grouped-list-item__subtitle
@@ -1069,7 +1075,7 @@
         grid-column: 1;
       }
 
-      [data-cinder-time-column='widest']
+      .cinder-grouped-list__group[data-cinder-time-column='widest']
         > .cinder-grouped-list-item.cinder-grouped-list-item--timed
         > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
           .cinder-grouped-list-item__subtitle
@@ -1078,7 +1084,7 @@
         grid-column: 1 / -1;
       }
 
-      [data-cinder-time-column='widest']
+      .cinder-grouped-list__group[data-cinder-time-column='widest']
         > .cinder-grouped-list-item.cinder-grouped-list-item--timed
         > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
           .cinder-grouped-list-item__subtitle

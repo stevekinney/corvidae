@@ -81,6 +81,19 @@ for (const direction of DIRECTIONS) {
     });
   }
 
+  // The bar collapses on the room its contents have, so a narrow column keeps the menu at any width.
+  test(`a column under 48rem collapses the bar in a wide window (${direction})`, async ({
+    page,
+  }) => {
+    await open(page, direction, 1280);
+    const bar = page.getByRole('navigation', { name: 'Narrow column' });
+    await expect(bar.getByRole('button', { name: 'Menu' })).toBeVisible();
+    await expect(bar.getByRole('link', { name: 'Product' })).toBeHidden();
+    await expect(
+      page.getByRole('navigation', { name: 'Bounded' }).getByRole('link', { name: 'Product' }),
+    ).toBeVisible();
+  });
+
   test(`a bounded bar's compact menu still opens across the bar (${direction})`, async ({
     page,
   }) => {

@@ -55,7 +55,7 @@ test('the stale age and the trailing value share a baseline', async ({ page }) =
         };
       });
       expect(measured.apart, `${row}-${width} baselines`).toBeLessThanOrEqual(0.5);
-      expect(measured.clockOffCenter, `${row}-${width} clock`).toBeLessThanOrEqual(1);
+      expect(measured.clockOffCenter, `${row}-${width} clock`).toBeLessThanOrEqual(0.5);
     }
     // A row without a stale age keeps its trailing value at the top of the content, as before.
     const fresh = await page.getByTestId(`fresh-${width}`).evaluate((element) => {

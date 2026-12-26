@@ -42,6 +42,17 @@
     <p data-testid="column-text">Content</p>
   </div>
 
+  <div data-testid="narrow-column" style="--cinder-navigation-content-max-inline-size: 40rem">
+    <Navigation label="Narrow column">
+      {#snippet brand()}<strong>Acme</strong>{/snippet}
+      {#snippet menuToggle(attributes)}
+        <Button {...attributes} variant="ghost" label="Menu" />
+      {/snippet}
+      {#snippet items({ variant })}<NavigationItem {variant} href="#a">Product</NavigationItem
+        >{/snippet}
+    </Navigation>
+  </div>
+
   <div data-testid="default">
     <Navigation label="Default">
       {#snippet brand()}<strong>Acme</strong>{/snippet}
