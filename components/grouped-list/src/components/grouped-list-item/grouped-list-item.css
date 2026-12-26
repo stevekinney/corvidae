@@ -1681,7 +1681,6 @@
     );
   }
 
-  /* Only a placeholder's row: a list's own rows inherit the room their list reserves. */
   /* A `widest` list starts its rows' text at the top, beside a taller picture, so the placeholder's
      bars start there too. */
   .cinder-grouped-list-item.cinder-grouped-list-item--timed
@@ -1692,6 +1691,7 @@
     align-content: start;
   }
 
+  /* Only a placeholder's row: a list's own rows inherit the room their list reserves. */
   .cinder-grouped-list-item--timed:has(
       > .cinder-grouped-list-item__content
         > .cinder-grouped-list-item__lead[data-cinder-time-column='widest']
@@ -1798,7 +1798,7 @@
           > .cinder-grouped-list-item__lead[data-cinder-time-column='widest']
       )
       > .cinder-grouped-list-item__leading[data-cinder-leading='media']
-      > * {
+      > .cinder-skeleton-leading-block {
       inline-size: min(3.5rem, 20cqi + var(--cinder-space-4) / 5);
       block-size: min(3.5rem, 20cqi + var(--cinder-space-4) / 5);
     }
