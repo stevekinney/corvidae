@@ -9,7 +9,15 @@
   const { zoom = false }: { zoom?: boolean } = $props();
 
   const LEADING = ['none', 'glyph', 'image'] as const;
-  const TRAILING = ['none', 'link', 'photo', 'action', 'photo-action'] as const;
+  const TRAILING = [
+    'none',
+    'link',
+    'photo',
+    'action',
+    'photo-action',
+    'suggested-action',
+    'actions',
+  ] as const;
   const WINDOWS = ['short', 'long', 'minimum'] as const;
   const CASES = LEADING.flatMap((leading) =>
     TRAILING.flatMap((trailing) =>
@@ -53,6 +61,10 @@
         staleAge="11 wk"
         {...item.trailing.startsWith('photo') ? { photo: square } : {}}
         {...item.trailing.endsWith('action') ? { action: save } : {}}
+        {...item.trailing === 'suggested-action' ? { suggested: true } : {}}
+        {...item.trailing === 'actions'
+          ? { actions: [{ label: 'Confirm' }, { label: 'Dismiss' }] }
+          : {}}
       >
         {#snippet title()}Fern and Fig Neighborhood Kitchen{/snippet}
         {#snippet subtitle()}Cans and a pairing all night long{/snippet}

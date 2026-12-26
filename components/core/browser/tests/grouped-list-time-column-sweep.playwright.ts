@@ -78,8 +78,40 @@ for (const [size] of SIZES) {
               })
             )
               fail('time leaves its column');
+            const button = row.querySelector('.cinder-grouped-list-item__action');
+            const eyebrow = row.querySelector('.cinder-grouped-list-item__suggested');
+            if (button !== null && eyebrow !== null) {
+              const one = button.getBoundingClientRect();
+              const two = eyebrow.getBoundingClientRect();
+              if (
+                one.left < two.right - 0.5 &&
+                two.left < one.right - 0.5 &&
+                one.top < two.bottom - 0.5 &&
+                two.top < one.bottom - 0.5
+              )
+                fail('button over Suggested');
+            }
+            // Enlarged, the name still gets 6rem, or all of a row that has less than that.
+            if (!plain) {
+              const content = row.querySelector('.cinder-grouped-list-item__content')!;
+              const style = getComputedStyle(content);
+              const room =
+                content.clientWidth -
+                Number.parseFloat(style.paddingLeft) -
+                Number.parseFloat(style.paddingRight);
+              const text = row.querySelector('.cinder-grouped-list-item__title')!;
+              if (text.getBoundingClientRect().width < Math.min(6 * 32, room) - 0.5)
+                fail('name is a sliver');
+              continue;
+            }
+            // At the default text size a short window is on one line.
+            if (!name.endsWith(' long')) {
+              const tops = [
+                ...lead.querySelectorAll('.cinder-grouped-list-item__lead-window-part'),
+              ].map((part) => part.getBoundingClientRect().top);
+              if (new Set(tops).size > 1) fail('short window splits');
+            }
             // At the default text size there is room for every word of an ordinary name.
-            if (!plain) continue;
             const title = row.querySelector('.cinder-grouped-list-item__title')!;
             const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
             for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {

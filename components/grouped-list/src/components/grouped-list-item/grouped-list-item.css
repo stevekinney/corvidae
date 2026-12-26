@@ -966,7 +966,8 @@
       auto
       fit-content(
         max(
-          0px,
+          /* Never under a short window: a photo that wraps below gives its room back anyway. */
+            6rem,
           100% - 11.5rem - var(--_cinder-grouped-list-item-leading-room) -
             var(--_cinder-grouped-list-item-photo-room) -
             var(--_cinder-grouped-list-item-action-room)
@@ -1250,6 +1251,8 @@
     > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__action)
     > .cinder-grouped-list-item__heading {
     flex-basis: min(8rem, 100% - 5rem);
+    /* Enlarged text: the button moves under the name before the name is a letter or two wide. */
+    min-inline-size: min(6rem, 100%);
   }
 
   .cinder-grouped-list__group[data-cinder-time-column='widest']
@@ -1258,6 +1261,16 @@
     > .cinder-grouped-list-item__actions {
     order: 3;
     flex-basis: 100%;
+  }
+
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
+    > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__content
+    > .cinder-grouped-list-item__actions
+    > .cinder-button {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* Enlarged text, or a box too small for two columns: every time goes above its name. */
