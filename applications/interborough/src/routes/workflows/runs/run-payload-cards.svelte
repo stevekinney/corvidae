@@ -7,10 +7,10 @@
    * workflow, and under How it ran, as the raw payloads, for a run that answered a chat.
    *
    * A workflow file that names what it produces (`outputName`, COR-2424) has its Output card read
-   * "Output, `notes`", and a run that failed at a step says that name was never produced (rows 54p,
+   * "Output `notes`", and a run that failed at a step says that name was never produced (rows 54p,
    * 55c). A file without one reads "Output".
    */
-  import { Spinner } from '@lostgradient/cinder';
+  import { PayloadInspector, Spinner } from '@lostgradient/cinder';
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
 
   import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
@@ -61,29 +61,27 @@
       {#if workflow.status === 'completed'}
         <RunPayload value={workflow.result} label={copy.output} labelCode={outputName} />
       {:else}
-        <section
-          class="ib-run__payload-card"
-          aria-label={outputName === undefined ? copy.output : `${copy.output}, ${outputName}`}
-        >
-          <header class="ib-run__payload-title-row">
-            <h3 class="ib-run__heading-3">
-              {copy.output}{#if outputName !== undefined}, <code class="ib-identifier"
-                  >{outputName}</code
-                >{/if}
-            </h3>
-          </header>
-          {#if workflow.status === 'failed'}
-            <p class="ib-run__note">{failedWords}</p>
-          {:else if workflow.status === 'cancelled' || workflow.status === 'timed-out'}
-            <p class="ib-run__note">{copy.noOutputEnded(endedWords)}</p>
-          {:else}
-            <!-- Cinder's spinner, hidden from assistive technology: the sentence says it all. -->
-            <p class="ib-run__note">
-              <span aria-hidden="true"><Spinner size="sm" /></span>
-              {copy.appearsWhenFinished}
-            </p>
-          {/if}
-        </section>
+        <!-- The same card as Input's with no payload in it, so the two read as a pair. -->
+        <div class="ib-run__payload">
+          <PayloadInspector
+            label={copy.output}
+            {...outputName === undefined ? {} : { labelCode: outputName }}
+          >
+            {#snippet empty()}
+              <p class="ib-run__note">
+                {#if workflow.status === 'failed'}
+                  {failedWords}
+                {:else if workflow.status === 'cancelled' || workflow.status === 'timed-out'}
+                  {copy.noOutputEnded(endedWords)}
+                {:else}
+                  <!-- Cinder's spinner, hidden from assistive technology: the sentence says it all. -->
+                  <span aria-hidden="true"><Spinner size="sm" /></span>
+                  {copy.appearsWhenFinished}
+                {/if}
+              </p>
+            {/snippet}
+          </PayloadInspector>
+        </div>
       {/if}
     {:else if record !== undefined}
       {#if record.result !== undefined && record.result !== null}

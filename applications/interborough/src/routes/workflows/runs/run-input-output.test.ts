@@ -68,14 +68,48 @@ function serveThread(text: string) {
 }
 
 describe('a workflow’s input and output', () => {
-  test('a running workflow says its output appears when the run finishes, and draws no output card (54p)', () => {
-    const { getByText, queryByRole, getByRole } = render(Harness, {
+  test('a running workflow says in its Output card that the output appears when the run finishes (54p)', () => {
+    const { getByRole } = render(Harness, {
       props: { workflow: workflow({ status: 'running' }) },
     });
 
-    expect(getByText(copy.appearsWhenFinished)).not.toBeNull();
     expect(getByRole('group', { name: copy.input })).not.toBeNull();
-    expect(queryByRole('group', { name: copy.output })).toBeNull();
+    const output = getByRole('group', { name: copy.output });
+    expect(output.textContent).toContain(copy.appearsWhenFinished);
+    // There is nothing to copy or to show as JSON yet.
+    expect(output.querySelector('button, input')).toBeNull();
+  });
+
+  test('a run with no output has the same card as its input, its output’s name a step quieter than the label', () => {
+    const { getByRole } = render(Harness, {
+      props: {
+        workflow: workflow({ status: 'failed', error: 'boom' }),
+        record: {
+          id: 'wf_1',
+          workflow: 'release-notes',
+          workflowVersion: '1.2.0',
+          status: 'failed',
+          createdAt: '2026-10-31T11:26:19.437Z',
+          updatedAt: '2026-10-31T11:26:20.437Z',
+          trigger: { kind: 'signal' },
+          result: null,
+          error: 'boom',
+          failure: 'boom',
+          outputName: 'notes',
+          steps: null,
+          awaitingSignal: null,
+          schedule: null,
+        },
+        failedAt: 2,
+      },
+    });
+
+    const header = (card: HTMLElement) => card.querySelector('.cinder-payload-inspector__header');
+    expect(header(getByRole('group', { name: copy.input }))).not.toBeNull();
+    const output = getByRole('group', { name: `${copy.output}, notes` });
+    // The two words are set apart by space and weight, and no comma is drawn between them.
+    expect(header(output)?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Output notes');
+    expect(output.textContent).toContain(copy.noOutputFailedAt(2, 'notes'));
   });
 
   test('the description says what a running workflow will produce, and what a finished one produced (54p, 55c)', () => {
