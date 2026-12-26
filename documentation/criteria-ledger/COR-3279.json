@@ -1,0 +1,69 @@
+{
+  "issue": "COR-3279",
+  "branch": "steve/cor-3279-agent-sdk-adapters",
+  "checkedAt": "843610de8dc62f5dc9a95acc5e881272040013a4",
+  "briefVersion": "eb1308a75eaf",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "claude-runner.test.ts: permitted turn events and state; Edit and Write wait for approve; deny and closed refuse."
+    },
+    {
+      "id": "AC1a",
+      "status": "met-on-branch",
+      "evidence": "claude-runner.test.ts: approval fields and diff; an unbuildable diff is refused without asking."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "claude-runner.test.ts: answers after cancel, turn end, revision or epoch change, and a moved directory or target return deny."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "claude-binding.test.ts, claude-failures.test.ts and claude-runner.test.ts: TypeErrors and zero query calls for each refusal."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "claude-runner.test.ts asserts the exact query options."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "claude-runner.test.ts and claude-failures.test.ts: no prompt before the expected report; anything else closes the query."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "claude-runner.test.ts: hook and canUseTool deny ungranted tools, outside paths, links, patterns, unreadable input and calls after the turn or authorization ends."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "claude-runner.test.ts and claude-failures.test.ts: cancel, lost stream and replaced credential close once and record no cancel."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "claude-conformance.test.ts failed is empty; conformance-options.test.ts covers both new options and failed 2 of 4 against the old source; session-busy, state-mismatch and canary tests."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "scripts/live-check.ts (sha256 e9175b49...) on a Sprite, SDK 0.3.358 and binary 2.1.358, invalid key: initialization before any prompt, apiKeySource ANTHROPIC_API_KEY, apiProvider firstParty, no planted user settings, skills, commands, plugins or MCP servers; the control with settings on loaded them. Seven built-in plugins load regardless; the README says so."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "packages/operative-claude/README.md."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "claude-failures.test.ts covers the failure table and the next turn."
+    }
+  ]
+}
