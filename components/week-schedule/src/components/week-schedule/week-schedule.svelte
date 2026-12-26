@@ -24,10 +24,12 @@
 
 <!-- Each time takes its direction from its own words and is isolated from the other, so an English
      "2:00 pm" reads in that order in a right-to-left container, while the range's two ends still
-     follow the container (COR-3623). -->
+     follow the container. The word between them is isolated too, or an English one joins the end
+     time and "next day" into one left-to-right run (COR-3623). -->
 {#snippet times(window: Partial<WeekScheduleWindow>)}
   <span class="cinder-week-schedule__times"
-    ><time dir="auto">{window.start}</time>{` ${rangeLabel} `}<time dir="auto">{window.end}</time
+    ><time dir="auto">{window.start}</time>{' '}<bdi>{rangeLabel}</bdi>{' '}<time dir="auto"
+      >{window.end}</time
     >{#if window.endsNextDay}<span class="cinder-week-schedule__next-day">{' next day'}</span
       >{/if}</span
   >

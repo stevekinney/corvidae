@@ -24,6 +24,7 @@
     { day: 'Hebrew', start: '2:00 אחה״צ', end: '8:00 בערב' },
     { day: 'Arabic', start: '٢:٠٠ م', end: '٨:٠٠ م' },
     { day: 'Digits', start: '14:00', end: '20:00' },
+    { day: 'Late', start: '10:00 pm', end: '1:00 am', endsNextDay: true },
   ];
 </script>
 

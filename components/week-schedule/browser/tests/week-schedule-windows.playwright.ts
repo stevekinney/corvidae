@@ -113,10 +113,18 @@ for (const testId of ['scripts-dash', 'scripts-word'] as const) {
       'م ٨:٠٠',
       '14:00',
       '20:00',
+      '10:00 pm',
+      '1:00 am',
     ]);
     // The range follows the container: the start is on the right, where reading begins.
     for (let index = 0; index < times.length; index += 2) {
       expect(times[index]!.left).toBeGreaterThanOrEqual(times[index + 1]!.right);
     }
+    // "next day" is read last, so it sits past the end, not between the two times.
+    const nextDay = (await page
+      .getByTestId(testId)
+      .locator('.cinder-week-schedule__next-day')
+      .boundingBox())!;
+    expect(nextDay.x + nextDay.width).toBeLessThanOrEqual(times.at(-1)!.left + 0.5);
   });
 }
