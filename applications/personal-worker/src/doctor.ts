@@ -66,14 +66,14 @@ const repairs = {
   revocation_unconfirmed:
     'Revoke the installation shown under pairing on the last controller, which `pairing status` names.',
   pairing_unfinished:
-    'Run `pair` again with the same origin and scope; if it reports the attempt expired or refused, run it once more with a new code. If it still can’t finish, run `unpair`, then `pair` with a new code.',
+    'Run `pair` again with the same origin and scope; if it reports the attempt expired or refused, run it once more with a new code. If it still can’t finish, run `unpair`, revoke on the controller if it cannot confirm, then `pair` with a new code.',
   pairing_revoked: 'Run `unpair`, then `pair` with a new code.',
   unpair_unfinished: 'Run `unpair` again.',
   pairing_unreadable:
     '`pair` and `unpair` refuse this record: revoke this Worker on the controller, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then run `pair`.',
   pairing_newer: 'Use the newer corvidae-worker that wrote it.',
   pairing_credential_missing:
-    'Run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`.',
+    'If `secrets` in the home is a link or a file, first move it out of the home. Run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`.',
   rotation_unfinished:
     'No command finishes a key change: run `unpair`, revoke on the controller if it cannot confirm, then `pair`.',
   no_connection: 'Run `connect --provider chatgpt` or `connect --provider openai`.',
@@ -87,9 +87,10 @@ const repairs = {
   controller_revoked: 'Run `unpair`, then `pair` with a new code.',
   controller_replaced:
     'The controller holds a newer pairing: run `unpair`, revoke on the controller if it cannot confirm, then `pair`.',
-  controller_owner_changed: 'Run `unpair`, then `pair` again.',
+  controller_owner_changed:
+    'Run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code: the controller keeps this installation for its former owner.',
   controller_not_recognized:
-    'Check `pairing status` names the controller you expect, on the right port; if it no longer lists this installation, run `unpair`, then `pair`.',
+    'Check `pairing status` names the controller you expect, on the right port; if that controller no longer lists this installation, run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code.',
   controller_unreachable:
     'Start the controller at the recorded origin and run `doctor --check-controller` again; it may also be unable to confirm the administrator who paired this Worker.',
   controller_grant_expired:

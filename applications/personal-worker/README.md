@@ -1,6 +1,6 @@
 # Personal Worker
 
-`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, and connects a model account the provider permits on a person's own machine. It does not start a Worker or install a service. `pair` and `unpair` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; nothing else uses the network. It runs on macOS and Linux.
+`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, and connects a model account the provider permits on a person's own machine. It does not start a Worker or install a service. `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; nothing else uses the network. It runs on macOS and Linux.
 
 From the corvidae root, after `bun install --frozen-lockfile`:
 
@@ -19,6 +19,7 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 | `version`        | Shows the version. Also `--version`.                          | No            |
 | `init`           | Creates the installation, or reports the one already there.   | First time    |
 | `status`         | Reports the installation and whether its Worker is running.   | No            |
+| `doctor`         | Diagnoses the installation and says how to repair it.         | No record     |
 | `pair`           | Pairs with a controller, using a one-use code.                | Yes           |
 | `pairing status` | Reports the stored pairing without contacting the controller. | No record     |
 | `unpair`         | Removes the pairing and its local credentials.                | Yes           |
@@ -29,7 +30,58 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 | `disconnect`     | Removes a connection and its credential.                      | Yes           |
 | `capability`     | Prints the capability summary, once the owner has opted in.   | With a flag   |
 
-`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair` and `connect` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
+`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `doctor`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair` and `connect` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
+
+## Diagnosing
+
+`doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. **`doctor --json` is the redacted report to share**: every value in it is a fixed word, a version or an installation identifier, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
+
+`doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, which holds account identifiers, never printed, and no token or key.
+
+It contacts nobody unless `--check-controller` is given. Then, for a paired installation whose secret can be read, it asks the recorded controller once, read-only, whether the pairing still stands, authenticating with the machine key. In any other case `controller` is `not_checked` and a finding says why. `revoked` comes only from the controller's own answer about this generation; a controller that cannot be reached or gives no usable answer says nothing about revocation.
+
+`unknown` means a value applies and cannot be learned from here; `not_applicable` means it does not apply. Everything under `live` (whether a Worker is online, healthy or ready, its capabilities, last registration, provider session and quota) is `unknown`, because nothing stores it.
+
+`pairing.installationId` is the identifier the controller knows, and the one to revoke there. `installation.installationId` is local to this computer.
+
+| `doctor` exit code | Meaning                                                       |
+| ------------------ | ------------------------------------------------------------- |
+| 0                  | No finding.                                                   |
+| 1                  | No installation, whatever else was found.                     |
+| 3                  | At least one finding, or an unexpected failure.               |
+| 64                 | Usage error, or several default installations to choose from. |
+
+| Finding | Repair |
+| --- | --- |
+| `not_installed` | Run `init`; with `--home`, name a new or empty directory. |
+| `several_installations` | Name one with `--home <path>`. |
+| `installation_unreadable` | No command repairs this: if the home is a link or a file, point `--home` at the real directory; otherwise run `init --home <new directory>`, connect and pair there, and revoke the old pairing on the controller. |
+| `installation_newer` | Use the newer corvidae-worker that wrote it. |
+| `stale_lock` | Nothing to do: the next `pair`, `unpair`, `connect`, `refresh` or `disconnect` clears it. |
+| `lock_unreadable` | No command clears it: once no corvidae-worker process is running, delete `instance.lock`. |
+| `lock_unverified` | Run `status` to see the process number; when that process has ended, run `doctor` again. |
+| `host_ineligible` | Model accounts work only on your own macOS or Linux machine, outside a container; `disconnect` still works here. |
+| `not_paired` | Run `pair --origin <origin> --scope <scope-id>` with a new code. |
+| `revocation_unconfirmed` | Revoke the installation shown under pairing on the last controller, which `pairing status` names. |
+| `pairing_unfinished` | Run `pair` again with the same origin and scope; if it reports the attempt expired or refused, run it once more with a new code. If it still can’t finish, run `unpair`, revoke on the controller if it cannot confirm, then `pair` with a new code. |
+| `pairing_revoked` | Run `unpair`, then `pair` with a new code. |
+| `unpair_unfinished` | Run `unpair` again. |
+| `pairing_unreadable` | `pair` and `unpair` refuse this record: revoke this Worker on the controller, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then run `pair`. |
+| `pairing_newer` | Use the newer corvidae-worker that wrote it. |
+| `pairing_credential_missing` | If `secrets` in the home is a link or a file, first move it out of the home. Run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`. |
+| `rotation_unfinished` | No command finishes a key change: run `unpair`, revoke on the controller if it cannot confirm, then `pair`. |
+| `no_connection` | Run `connect --provider chatgpt` or `connect --provider openai`. |
+| `connection_credential_missing` | Run `connect` again for that provider. |
+| `connections_unreadable` | Check the files can be read; if they can, `disconnect --provider openai` removes both connections, then `connect` again and end the old sessions and keys at each account. If `disconnect` refuses, move `model-connections/` out of the home, then connect again. |
+| `connections_newer` | Use the newer corvidae-worker that wrote them; this one will not remove them. |
+| `removal_unfinished` | Run `disconnect --provider <name>` to finish and report it; it also removes that provider’s current connection, so connect it again if you need it. |
+| `controller_revoked` | Run `unpair`, then `pair` with a new code. |
+| `controller_replaced` | The controller holds a newer pairing: run `unpair`, revoke on the controller if it cannot confirm, then `pair`. |
+| `controller_owner_changed` | Run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code: the controller keeps this installation for its former owner. |
+| `controller_not_recognized` | Check `pairing status` names the controller you expect, on the right port; if that controller no longer lists this installation, run `unpair`, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then `pair` with a new code. |
+| `controller_unreachable` | Start the controller at the recorded origin and run `doctor --check-controller` again; it may also be unable to confirm the administrator who paired this Worker. |
+| `controller_grant_expired` | The controller’s grant has already passed: check both computers’ clocks, then check again. |
+| `controller_inconclusive` | Check again; if it repeats, compare the Worker’s and controller’s versions. |
 
 ## Pairing
 
@@ -235,4 +287,4 @@ The command calls three `POST` paths under the origin, `/worker-pairing/v1/gener
 
 ## Adding a command
 
-`runCommandLine` takes `extensions`, the place for foreground start and diagnostics. A command marked `mutate` holds the instance guard while it runs, and each receives the installation and the injected transport. The shipped binary registers none.
+`runCommandLine` takes `extensions`, the place for foreground start. `doctor` is built in, because an extension runs only where there is an installation and takes no flags. A command marked `mutate` holds the instance guard while it runs, and each receives the installation and the injected transport. The shipped binary registers none.
