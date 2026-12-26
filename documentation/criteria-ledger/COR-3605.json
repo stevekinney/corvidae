@@ -1,9 +1,9 @@
 {
   "issue": "COR-3605",
   "branch": "steve/cor-3604-bands-and-segments",
-  "checkedAt": "05213f738a7533cacdccde67a0f2534859120179",
+  "checkedAt": "014e45fede40bccacf741bbe5e96bdcf896eea2e",
   "briefVersion": "fae0c1243dec",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -17,8 +17,8 @@
     },
     {
       "id": "AC3",
-      "status": "needs-decision",
-      "evidence": "no dot in any control box (test at 320, 390, 1280, both directions). The pattern ends above the actions row, so dots beside and below the row are gone too; CSS has no per-control cut"
+      "status": "met-on-branch",
+      "evidence": "no dot in any control box; the design reviewer accepted that dots beside and below the row are gone"
     },
     {
       "id": "AC4",
