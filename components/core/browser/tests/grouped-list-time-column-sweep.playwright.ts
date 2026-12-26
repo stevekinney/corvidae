@@ -117,6 +117,20 @@ for (const [size] of SIZES) {
               }
               return longest;
             };
+            // Beside its value a name keeps 5rem, or all of itself when that is less, so a name of
+            // short words never shrinks to one of them.
+            const floor =
+              5 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+            {
+              const text = row.querySelector<HTMLElement>('.cinder-grouped-list-item__title')!;
+              const box = text.getBoundingClientRect();
+              const value = row.querySelector('.cinder-grouped-list-item__meta')!;
+              if (
+                value.getBoundingClientRect().top < box.bottom - 1 &&
+                box.width < Math.min(floor, oneLine(text)) - 0.5
+              )
+                fail('name crushed beside its value');
+            }
             // Enlarged, a name keeps its longest word whole where its row can hold it, and
             // beside a button it still gets 6rem.
             if (!plain) {
@@ -144,15 +158,15 @@ for (const [size] of SIZES) {
             }
             // At the default text size there is room for every word of an ordinary name.
             const title = row.querySelector('.cinder-grouped-list-item__title')!;
-            // The age and value share the name's first line wherever its longest word fits
-            // beside them, and otherwise move under it together.
+            // The age and value share the name's first line wherever its longest word, or 5rem if
+            // that is more, fits beside them, and otherwise move under it together.
             const heading = row.querySelector('.cinder-grouped-list-item__heading')!;
             const meta = row.querySelector<HTMLElement>('.cinder-grouped-list-item__meta')!;
+            const space = heading.getBoundingClientRect().width;
             const needed =
-              longestWord(title) +
+              Math.min(space, Math.max(longestWord(title), floor)) +
               Number.parseFloat(getComputedStyle(heading).columnGap) +
               oneLine(meta);
-            const space = heading.getBoundingClientRect().width;
             const nameBox = title.getBoundingClientRect();
             const metaTop = meta.getBoundingClientRect().top;
             if (needed <= space - 0.5) {
