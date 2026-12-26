@@ -126,6 +126,28 @@ export type WorkerUnpairResult =
       secrets: 'removed' | 'retained';
     }>;
 
+/**
+ * What the controller says of an active binding, from one read that writes nothing. `current` still
+ * holds; `expired` holds but its grant has passed; `revoked` is a revocation of this generation;
+ * `replaced` is a newer generation; `owner_changed` is another principal; `not_recognized` is no
+ * answer for this key and attempt; `unreachable` is no usable response; and `inconclusive` is a
+ * response that decides nothing about this binding.
+ */
+export type WorkerControllerCheck =
+  | WorkerBindingRefusal
+  | Readonly<{
+      ok: true;
+      controller:
+        | 'current'
+        | 'expired'
+        | 'revoked'
+        | 'replaced'
+        | 'owner_changed'
+        | 'not_recognized'
+        | 'unreachable'
+        | 'inconclusive';
+    }>;
+
 export type WorkerBindingStatus =
   | WorkerBindingRefusal
   | Readonly<{

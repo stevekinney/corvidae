@@ -1269,3 +1269,107 @@ describe('configuration and port answers', () => {
     expect(operator.asked).toEqual([]);
   });
 });
+
+describe('check', () => {
+  /** Runs `ask`, then shows it wrote neither the record nor a secret. */
+  async function writingNothing(installation: Installation, ask: () => Promise<void>) {
+    const bytes = await installation.text();
+    const secrets = [...installation.secrets.entries];
+    installation.faults.plan(undefined);
+    await ask();
+    expect(await installation.text()).toBe(bytes);
+    expect([...installation.secrets.entries]).toEqual(secrets);
+    for (const kind of ['write', 'put', 'delete'] as const)
+      expect(installation.faults.counts.get(kind)).toBeUndefined();
+  }
+
+  type Observe = Installation['control']['controller']['observe'];
+
+  /** The controller's answer, changed. */
+  function answering(
+    installation: Installation,
+    change: (view: Awaited<ReturnType<Observe>>) => unknown,
+  ) {
+    const { observe } = installation.control.controller;
+    Object.assign(installation.control.controller, {
+      observe: async (...input: Parameters<Observe>) => change(await observe(...input)),
+    });
+  }
+
+  test.each([
+    ['current', {}],
+    ['revoked', { state: 'revoked' }],
+    ['replaced', { state: 'revoked', generation: 2 }],
+    ['replaced', { generation: 2 }],
+    ['inconclusive', { state: 'revoked', generation: 0 }],
+    ['inconclusive', { attemptId: identifier(5) }],
+  ] as const)('answers %s for %j', async (controller, changes) => {
+    const { installation } = await enrolled();
+    answering(installation, (view) => view && { ...view, status: { ...view.status, ...changes } });
+    await writingNothing(installation, async () => {
+      expect(await installation.host().check()).toEqual({ ok: true, controller });
+    });
+  });
+
+  test.each([
+    ['owner_changed', (view) => view && { ...view, principalId: OTHER_OWNER }],
+    ['not_recognized', () => undefined],
+    [
+      'unreachable',
+      () => {
+        throw new Error(ADAPTER_MARKER);
+      },
+    ],
+  ] satisfies [string, Parameters<typeof answering>[1]][])(
+    'answers %s',
+    async (controller, change) => {
+      const { installation } = await enrolled();
+      answering(installation, change);
+      await writingNothing(installation, async () => {
+        expect(await installation.host().check()).toMatchObject({ ok: true, controller });
+      });
+    },
+  );
+
+  test('a grant that has passed is expired', async () => {
+    const { installation } = await enrolled();
+    installation.time.now = GRANT_END;
+    await writingNothing(installation, async () => {
+      expect(await installation.host().check()).toEqual({ ok: true, controller: 'expired' });
+    });
+  });
+
+  test('asks nobody and reads no secret for a binding that is not active', async () => {
+    const unpaired = createInstallation();
+    expect(await unpaired.host().check()).toEqual({ ok: false, code: 'not_bound' });
+
+    const { installation } = await enrolled();
+    await installation.host().unpair();
+    installation.faults.plan(undefined);
+    installation.control.faults.plan(undefined);
+    expect(await installation.host().check()).toEqual({ ok: false, code: 'not_bound' });
+    expect(installation.faults.counts.get('get')).toBeUndefined();
+    expect(installation.control.faults.counts.get('observe')).toBeUndefined();
+  });
+
+  test('refuses a binding that has lost its secret, or is rotating, and asks nobody', async () => {
+    const { installation } = await enrolled();
+    installation.secrets.entries.clear();
+    installation.control.faults.plan(undefined);
+    expect(await installation.host().check()).toEqual({ ok: false, code: 'secret_unavailable' });
+    const record = await installation.record();
+    if (record.binding.state !== 'active') throw new Error(record.binding.state);
+    await installation.base.put(
+      ENROLLMENT_STORAGE_KEY,
+      encodeEnrollmentRecord({
+        ...record,
+        binding: {
+          ...record.binding,
+          staged: { keyId: identifier(7), secretReference: `worker-host/${identifier(8)}` },
+        },
+      }),
+    );
+    expect(await installation.host().check()).toEqual({ ok: false, code: 'conflict' });
+    expect(installation.control.faults.counts.get('observe')).toBeUndefined();
+  });
+});
