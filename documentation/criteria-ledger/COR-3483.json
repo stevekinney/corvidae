@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3483",
+  "branch": "steve/cor-3483-article-pages",
+  "checkedAt": "0b8e41dec8dac91f020c2393dcb555dffa404075",
+  "briefVersion": "e7af30ce4f73",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": ".cinder-article reads the COR-3471 reading roles and --cinder-reading-measure (52ch, about 68 letters); the article-styles.playwright.ts measure test passed on a Sprite at 0b8e41dec8."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Shared rules in components/foundation/src/styles/utilities.css cover every listed element; /article uses each and was captured. KaTeX output still needs KaTeX's own stylesheet; the capture uses MathML."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "article-styles.playwright.ts compares Button, Callout, Card, CodeBlock, Table, ArticleCard and ArticleHeader inside and outside an article; passed at 0b8e41dec8, and failed with the skip selector broken and with the foundation reset removed (18px against 14px)."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The 390px test passed at 0b8e41dec8; the light-390 and dark-390 captures show the table, pre and code block scrolling inside the article."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The class is CSS only (utilities.css and foundation.css); no component or script added to the library."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Both classes share one rule set under :is(.cinder-article, .cinder-markdown-content), differing in --_cinder-prose-* values; the component reset in foundation.css matches .cinder-article only."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Six fixtures, server-rendered and hydrated, light and dark, on main ec6c382cde and on 0b8e41dec8: 48 screenshot and computed-style files, 0 differ. Unedited markdown-rhythm and code-block-highlight-layout specs passed."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Playground /article captured on a Sprite at 0b8e41dec8, light and dark at 390, 834 and 1280, plus right-to-left and forced colors; all eight looked at."
+    }
+  ]
+}

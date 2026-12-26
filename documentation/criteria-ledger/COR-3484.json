@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3484",
+  "branch": "steve/cor-3483-article-pages",
+  "checkedAt": "0b8e41dec8dac91f020c2393dcb555dffa404075",
+  "briefVersion": "d25a293d6bb8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/markup-reference.md has CodeBlock with highlighted code, Table with caption, header and right-aligned column, Link, and Pagination with links."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Each comes from a static-markup.example.svelte through markup-reference.ts; running the generator twice gave an identical file that passes prettier."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "stripHydrationMarkers leaves pre content alone; the integration test on a three-line highlighted block failed with the old generator and passes."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "markup-reference.playwright.ts draws each published block and the hydrated component from the published stylesheet and compares boxes, colors and font sizes in light and dark; passed on a Sprite at 0b8e41dec8. The CodeBlock copy button is excluded, as it needs a script."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The CodeBlock example's description says the Copy button needs a script (@lostgradient/cinder/enhance)."
+    }
+  ]
+}
