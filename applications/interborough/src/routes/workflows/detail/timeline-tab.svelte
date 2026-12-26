@@ -931,6 +931,12 @@
     overflow: hidden;
   }
 
+  /* The page keeps the open step in view as the list changes size (`revealOpenRow`). The browser
+   * would move the list too when its names wrap, which reads as a person's own scroll. */
+  .ib-steps-frame[data-long] :global(.cinder-list-detail__rows) {
+    overflow-anchor: none;
+  }
+
   /* On a phone the frame is as tall as what it holds, so the page scrolls and the step does not scroll
    * inside it, and the Back row, the list and the open step start on the page's left edge: the
    * list's and the pane's own inset go, and the Back button's padding is pulled back so its arrow
