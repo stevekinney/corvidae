@@ -22,6 +22,7 @@ import {
   type ProviderFailureCode,
 } from '@lostgradient/model-connections';
 import type { RegisteredConnection } from '@lostgradient/model-connections/sign-in-store';
+import { MemoryStorage } from '@lostgradient/storage';
 import { z } from 'zod';
 
 import type { WorkerPairingIdentity } from './pairing-identity.ts';
@@ -95,6 +96,17 @@ function memoryCredentialStore() {
       entries.set(key, { value: structuredClone(value), revision: next });
       return { ok: true as const, revision: next };
     },
+  };
+}
+
+/** Model-call records in memory, an identity for every operation and a sink that keeps nothing. */
+function modelCalls() {
+  return {
+    storage: new MemoryStorage(),
+    identity: (operationId: string) => ({
+      run: { kind: 'agent-run' as const, scope: 'scope', id: operationId },
+    }),
+    publish: () => {},
   };
 }
 
@@ -206,7 +218,9 @@ async function installation(person: 'alpha' | 'bravo') {
     grants: () => state.grants,
     connections: async () => registered,
     eligibility: () => policy,
+    calls: modelCalls(),
   });
+  let operations = 0;
   const abort = new AbortController();
   const context: WorkerAdapterContext = {
     signal: abort.signal,
@@ -221,6 +235,9 @@ async function installation(person: 'alpha' | 'bravo') {
     billing: 'plan',
     model: 'model-one',
     tools: ['search'],
+    // Each request is its own operation, so that none is answered from another's record.
+    operationId: `operation-${(operations += 1)}`,
+    installationId: `installation-${person}`,
     ...overrides,
   });
 
@@ -414,6 +431,7 @@ describe('a request this machine does not permit', () => {
       grants: () => alpha.state.grants,
       connections: async () => [],
       eligibility: () => alpha.policy,
+      calls: modelCalls(),
     });
     const result = await harness.run(alpha.request(), {}, alpha.context);
     expect(result).toEqual({ status: 'denied', dispatched: false });
@@ -463,6 +481,7 @@ describe('a request this machine does not permit', () => {
       grants: () => [{ ...alpha.planGrant, activities: ['model.generate', '/bin/sh'] }],
       connections: async () => [],
       eligibility: () => alpha.policy,
+      calls: modelCalls(),
     });
     list.push({ ...alpha.activity, name: '/bin/sh' });
 
@@ -969,6 +988,7 @@ describe('summaries', () => {
         { id: alpha.planId, provider: 'chatgpt', kind: 'plan', reference: 'r' },
       ],
       eligibility: () => alpha.policy,
+      calls: modelCalls(),
     });
     expect(await harness.summaries()).toEqual([]);
   });

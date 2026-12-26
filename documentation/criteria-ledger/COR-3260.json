@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3260",
+  "branch": "steve/cor-3260-model-call-safety",
+  "checkedAt": "5524644c4c2490307b417bbbaeefa7a3d8de1eee",
+  "briefVersion": "8c9b0e1a1b9f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-model-recovery.test.ts describe AC1"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "describe AC2 in .test.ts and .slow.test.ts, both transports"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "describe AC3 in .test.ts and .slow.test.ts"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "describe AC4 in .test.ts"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "describe AC5 in .test.ts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "describe AC6 in .test.ts and .slow.test.ts"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "describe AC7 in .slow.test.ts and the two updated cases in weft-worker.test.ts"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "describe AC8 in .test.ts"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "worker-model-recovery.integration.test.ts: before 0 pass 2 fail on main source, after 2 pass"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "describe AC10 in .test.ts"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "describe AC11 in .test.ts"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "packages/worker-host/README.md, read against the criteria"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "describe AC13 in .slow.test.ts, both transports"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "describe AC14 in .test.ts"
+    }
+  ]
+}

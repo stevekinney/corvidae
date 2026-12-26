@@ -120,11 +120,13 @@ describe('AC3', () => {
   test('builds the connection request from the task and its claim, and only the call from input', async () => {
     const { rig, machine } = await world();
     const host = await connected('websocket', rig, machine);
-    const { handle } = await startModel(rig, machine);
+    const { handle, operationId } = await startModel(rig, machine);
 
     expect(await handle.result()).toMatchObject({ status: 'completed' });
     expect(host.requests).toEqual([
       {
+        operationId,
+        installationId: machine.installationId,
         version: 1,
         activity: 'model.generate',
         owner: { principal: OWNER, scope: SCOPE },
@@ -239,10 +241,10 @@ describe('a model call that is stopped', () => {
       expect(await rig.task(operationId)).toMatchObject({ disposition: 'cancelled', attempt: 1 });
     });
 
-    test(`${transport}: a drain deadline after the provider has it is an unknown outcome`, async () => {
+    test(`${transport}: a drain deadline after the provider has it completes as ambiguous`, async () => {
       const { host, handle } = await sending(transport);
       void host.host.drain(1);
-      expect(await failureOf(handle)).toContain('unknown_outcome');
+      expect(await handle.result()).toEqual({ status: 'ambiguous', dispatched: true });
     });
   }
 });
@@ -364,7 +366,12 @@ describe('a server shutdown during a call', () => {
       await shutDown(rig);
       await rig.until(operationId, 'queued');
       reconnect.release();
-      expect(await failureOf(handle)).toContain('unknown_outcome');
+      // A model call has a record, so the workflow is told it is ambiguous instead.
+      if (kind === 'model') {
+        expect(await handle.result()).toEqual({ status: 'ambiguous', dispatched: true });
+      } else {
+        expect(await failureOf(handle)).toContain('unknown_outcome');
+      }
       expect(calls()).toBe(1);
       expect(await attemptOf(rig, operationId)).toBe(2);
       expect(await host.host.drain(60_000)).toEqual({ adapter: 'drained' });

@@ -8,6 +8,8 @@
  *   later one may is left unsettled: the client renews it until it closes, and the server then
  *   requeues the same operation. An invoked task is never held.
  * - **Fixed failures.** A thrown message reaches the server as text, so every one is a literal.
+ * - **A model call is never repeated.** The connection Activities keep its record, so one that may
+ *   have been sent ends completed as `ambiguous`, never as a failure a retry could run again.
  *
  * Make one adapter per host. `attach` the host before it starts.
  *
@@ -200,6 +202,9 @@ type Ending =
 
 const held: Ending = { kind: 'held' };
 
+/** A model call that may have been sent ends completed, so that no automatic retry pays again. */
+const ambiguous: Ending = { kind: 'value', value: { status: 'ambiguous', dispatched: true } };
+
 function failed(message: string): Ending {
   return { kind: 'failed', message };
 }
@@ -270,6 +275,8 @@ function readDelivery(
       billing: billing.data,
       model: parsed.data.model,
       tools: parsed.data.tools,
+      operationId,
+      installationId: claim.installationId,
     },
   };
 }
@@ -423,7 +430,12 @@ export function createWeftWorker(options: WeftWorkerOptions) {
       case 'failed':
         return failed(WEFT_WORKER_FAILURES.activityFailed);
       case 'unknown':
-        return failed(WEFT_WORKER_FAILURES.unknownOutcome);
+        // A drain deadline or revocation stops the host; a cancellation leaves it running.
+        return run.connection &&
+          host.status().state === 'stopped' &&
+          connections!.activities.sent(run.request.operationId)
+          ? ambiguous
+          : failed(WEFT_WORKER_FAILURES.unknownOutcome);
       case 'cancelled':
         return held;
       case 'refused': {
@@ -432,6 +444,13 @@ export function createWeftWorker(options: WeftWorkerOptions) {
         const { reason } = result.refusal;
         if (reason === 'heartbeat_stale' || reason === 'no_capacity') return undefined;
         if (reason === 'worker_draining') return held;
+        if (run.connection) {
+          // A call with a record is never reported as refused: it may have been sent.
+          const recorded = await connections!.activities.recorded(run.connection);
+          if (recorded) return { kind: 'value', value: recorded };
+          // Delivered before, so an installation the claim does not name may have sent it.
+          if (reason === 'installation_changed' && attemptNumber > 1) return ambiguous;
+        }
         // A host that is still running answers this only when its own check threw.
         if (reason === 'worker_not_active') return failed(WEFT_WORKER_FAILURES.admissionFailed);
         return failed(reason);
@@ -505,7 +524,11 @@ export function createWeftWorker(options: WeftWorkerOptions) {
       // Called once and given up on: never call it again, whatever this process is doing now.
       if (givenUp.has(operationId)) {
         run = undefined;
-        ending = failed(WEFT_WORKER_FAILURES.unknownOutcome);
+        ending =
+          modelActivities.has(activityName) &&
+          (await connections!.activities.hasRecord(operationId))
+            ? ambiguous
+            : failed(WEFT_WORKER_FAILURES.unknownOutcome);
       } else if (!run && (draining || !attached)) ending = held;
       if (!run && !ending) {
         const read = readDelivery(
@@ -682,6 +705,8 @@ export function createWeftWorker(options: WeftWorkerOptions) {
       options.onRegistrationFailed?.(message);
       throw new Error(message);
     }
+    // Not awaited: a slow sink must not hold up the registration. It runs once.
+    void connections?.activities.publishUnpublished();
     return answer.value;
   }
 
