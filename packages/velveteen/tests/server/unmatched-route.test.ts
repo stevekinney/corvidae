@@ -248,11 +248,8 @@ describe("an address no route matches", () => {
   test("runs no load for a request that wants no page", async () => {
     const json = await request("/no-such.json", { accept: "application/json" });
     expect(json.status).toBe(406);
-    const image = await request("/missing.png", {
-      accept: "image/*,*/*;q=0.8",
-    });
-    expect(image.status).toBe(406);
     for (const response of [
+      await request("/missing.png", { accept: "image/*,*/*;q=0.8" }),
       await request("/missing.js", {
         accept: "*/*",
         headers: { "sec-fetch-dest": "script" },
