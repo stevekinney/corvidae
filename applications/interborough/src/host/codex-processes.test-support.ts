@@ -17,10 +17,9 @@ import {
   type ExternalTurnInput,
   type JSONValue,
 } from '@lostgradient/operative';
-import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { Conversation } from 'conversationalist';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { readdirSync, readFileSync, statSync, watch } from 'node:fs';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -43,6 +42,49 @@ export const DEPLOYMENT = 'deployment-1';
 /** Stand in for bearer values. They must never appear in anything a run reports or saves. */
 export const PLAN_TOKEN = 'sentinel-plan-token-7d1f';
 export const API_KEY = 'sentinel-api-key-93ac';
+
+/** Runs `body` against a new harness and closes it, whatever happened. */
+export async function withHarness(
+  options: CodexHarnessOptions,
+  body: (harness: CodexHarness) => Promise<void>,
+): Promise<void> {
+  const harness = await createCodexHarness(options);
+  try {
+    await body(harness);
+  } finally {
+    await harness.close();
+  }
+}
+
+let earlierScenario: Promise<unknown> = Promise.resolve();
+
+/**
+ * Starts a scenario as its file is loaded, after the scenarios before it, and returns the test that
+ * reports how it ended. A scenario boots processes, so none of them runs on a test's own clock.
+ */
+export function scenario(
+  options: CodexHarnessOptions,
+  body: (harness: CodexHarness) => Promise<void>,
+): () => Promise<void> {
+  const ended = earlierScenario
+    .then(() => withHarness(options, body))
+    .then(
+      () => undefined,
+      (error: unknown) => ({ error }),
+    );
+  earlierScenario = ended;
+  return async () => {
+    const failed = await ended;
+    if (failed !== undefined) throw failed.error;
+  };
+}
+
+/** The error a run ended with, or `undefined`. */
+export function errorOf<Failure>(
+  outcome: Promise<{ readonly error?: Failure }>,
+): Promise<Failure | undefined> {
+  return outcome.then((ended) => ended.error);
+}
 
 function shellLiteral(value: string): string {
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
@@ -93,7 +135,11 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
   const socket = join(codexHome, 's.sock');
   const logs = { daemon: join(home, 'daemon.log'), children: join(home, 'children.log') };
   const childMethods = join(home, 'methods.log');
-  const pipes = { reached: join(home, 'reached.fifo'), release: join(home, 'release.fifo') };
+  const gate = {
+    armed: join(home, 'hold'),
+    reached: join(home, 'reached'),
+    release: join(home, 'release.fifo'),
+  };
   const release = harness.release === undefined ? PINNED_CODEX_VERSION : harness.release;
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
   if (release !== null) {
@@ -112,10 +158,12 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
         '  exit 0',
         'fi',
         `echo "$$ \${ACCESS_TOKEN:-$OPENAI_API_KEY}" >> ${shellLiteral(logs.children)}`,
-        // A test that made the pipes holds this child before it can answer anything.
-        `if [ -p ${shellLiteral(pipes.release)} ]; then`,
-        `  echo held > ${shellLiteral(pipes.reached)}`,
-        `  cat ${shellLiteral(pipes.release)} > /dev/null`,
+        // A test that armed the gate holds this child before it can answer anything.
+        `if [ -f ${shellLiteral(gate.armed)} ]; then`,
+        `  rm ${shellLiteral(gate.armed)}`,
+        `  mkfifo ${shellLiteral(gate.release)}`,
+        `  : > ${shellLiteral(gate.reached)}`,
+        `  cat ${shellLiteral(gate.release)} > /dev/null`,
         'fi',
         `export FAKE_LOG_PATH=${shellLiteral(childMethods)}`,
         `exec ${shellLiteral(process.execPath)} ${shellLiteral(APP_SERVER)}`,
@@ -138,7 +186,8 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
   const count = (method: string) => received.filter((entry) => entry === method).length;
   const onReceived = (method: string) => {
     received.push(method);
-    for (const waiter of [...waiters]) {
+    // A copy: a resolved waiter leaves the list while it is walked.
+    for (const waiter of waiters.slice()) {
       if (count(waiter.method) < waiter.count) continue;
       waiters.splice(waiters.indexOf(waiter), 1);
       waiter.resolve();
@@ -222,7 +271,7 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
   if (plan.signedIn && environment !== undefined) await planPolicy.select(PLAN_ID);
 
   /** Whether the plan's own policy would run a ChatGPT chat now. */
-  const chatsRun = async () => (await planPolicy.decide(PLAN_ID, 'direct')).eligible;
+  const chatsRun = () => planPolicy.decide(PLAN_ID, 'direct').then((decision) => decision.eligible);
 
   const childApprovals = {
     asked: [] as unknown[],
@@ -493,17 +542,20 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
      * `release` lets it go.
      */
     async holdChild() {
-      for (const pipe of [pipes.reached, pipes.release]) {
-        const made = await runWithHangGuard(['mkfifo', pipe]);
-        if (made.exitCode !== 0) throw new Error('The test could not make a pipe.');
-      }
-      const reached = readFile(pipes.reached, 'utf8');
+      const reached = Promise.withResolvers<void>();
+      // The watcher is in place before the gate is armed, so no child can be missed.
+      const watcher = watch(home, (_event, name) => {
+        if (name === 'reached') reached.resolve();
+      });
+      await writeFile(gate.armed, '');
       return {
-        reached,
+        reached: reached.promise,
         release: async () => {
-          await writeFile(pipes.release, 'go');
-          await rm(pipes.release, { force: true });
-          await rm(pipes.reached, { force: true });
+          watcher.close();
+          // The write waits for the child's reader, so the child is let go once it listens.
+          await writeFile(gate.release, 'go');
+          await rm(gate.release, { force: true });
+          await rm(gate.reached, { force: true });
         },
       };
     },

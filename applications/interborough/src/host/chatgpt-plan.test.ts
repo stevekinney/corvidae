@@ -1167,6 +1167,104 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     },
   );
 
+  test('the label Codex keys the plan by changes on sign-in and sign-out, and survives a restart (COR-3257)', async () => {
+    const h = await createHarness();
+    expect(await h.plan.lentIdentity()).toBeUndefined();
+    await h.signInThroughBrowser();
+    const first = await h.plan.lentIdentity();
+    const revision = h.plan.revision();
+    expect(first?.label).toBeDefined();
+    expect(await h.plan.lentIdentity()).toEqual(first);
+    const restarted = await h.makePlan().lentIdentity();
+    expect(restarted?.label).toBe(first?.label);
+
+    await h.plan.signOut();
+    expect(h.plan.revision()).toBeGreaterThan(revision);
+    await h.signInThroughBrowser();
+    const again = await h.plan.lentIdentity();
+    expect(again?.label).not.toBe(first?.label);
+  });
+
+  test('Codex is admitted on the selection the plan’s own sign-in recorded, also after a restart (COR-3257)', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    await h.plan.idle();
+    for (const plan of [h.plan, h.makePlan()]) {
+      const started: string[] = [];
+      const spies = [
+        spyOn(codexProcess, 'executableVersion').mockResolvedValue(PINNED_CODEX_VERSION),
+        spyOn(codexProcess, 'startCodexClient').mockImplementation(async (configuration) => {
+          started.push(configuration.credential?.kind ?? 'none');
+          if (configuration.codexHome !== undefined) throw new Error('no reply runs in this test');
+          return {
+            listModels: async () => ({
+              data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+              nextCursor: null,
+            }),
+            close: async () => undefined,
+            closed: Promise.resolve(),
+          } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>;
+        }),
+      ];
+      codexSpies.push(...spies);
+      const directory = mkdtempSync(join(tmpdir(), 'interborough-codex-plan-'));
+      codexHomes.push(directory);
+      const installed = join(directory, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+      mkdirSync(installed, { recursive: true });
+      writeFileSync(join(installed, 'codex'), '', { mode: 0o755 });
+      const codex = createCodexHost({
+        home: directory,
+        enabled: () => true,
+        plan,
+        readOpenAIKey: async () => undefined,
+        connections: {
+          planId: CHATGPT_CONNECTION_ID,
+          keyId: 'connection-key',
+          principal: 'host-owner',
+          workspace: 'deployment-1',
+          environment: 'user-installation',
+          localCredentialStorage: true,
+          state: createCredentialEligibilityStore(h.store),
+        },
+        bureau: () => undefined,
+      });
+      await codex.modelChoices();
+      const resolved = codex.resolveFileAgent({
+        name: 'Release notes',
+        description: null,
+        instructions: '',
+        model: 'codex/gpt-5',
+        codex: { workingDirectory: directory },
+        tools: [],
+        card: [],
+        a2a: false,
+      });
+      if (resolved === undefined || !('runner' in resolved) || resolved.runner.fork === undefined)
+        throw new Error('expected a runner that can reply');
+      const refused = await rejectionOf(
+        resolved.runner.fork({ threadId: 'thread-1', lastTurnId: 'turn-1' }),
+      );
+      // Admission passed: only the client this test refuses to start stopped the reply.
+      expect(started).toEqual(['plan-token', 'plan-token']);
+      expect(refused).toMatchObject({ reason: 'runtime-unavailable' });
+      await codex.close();
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
+
+  test('a saved label that does not parse is no label, not a new one (COR-3257)', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    await h.plan.idle();
+    const stored = await h.store.read('chatgpt-plan-revision');
+    await h.store.write('chatgpt-plan-revision', { version: 2 }, stored?.revision);
+
+    const lent = await h.plan.lentIdentity();
+    expect(lent?.label).toBeUndefined();
+    const kept = await h.store.read('chatgpt-plan-revision');
+    expect(kept?.value).toEqual({ version: 2 });
+  });
+
   test('a saved account record that does not parse is unknown, not an account never connected (COR-3428)', async () => {
     const h = await createHarness();
     await h.store.write(CHATGPT_ACCOUNT_KEY, { version: 2 }, undefined);

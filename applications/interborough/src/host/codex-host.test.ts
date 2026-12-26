@@ -1,7 +1,7 @@
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, spyOn, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -94,6 +94,7 @@ test('reopens saved Codex models locally and validates the working folder', asyn
         nextCursor: null,
       }),
       close: async () => undefined,
+      closed: Promise.resolve(),
     } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>);
     const host = createCodexHost({
       home,
@@ -162,6 +163,7 @@ test('an unknown ChatGPT account keeps the saved Codex models and says to try ag
         nextCursor: null,
       }),
       close: async () => undefined,
+      closed: Promise.resolve(),
     } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>);
     try {
       let accountUnknown = false;
@@ -220,6 +222,109 @@ test('an unknown ChatGPT account keeps the saved Codex models and says to try ag
       start.mockRestore();
     }
   } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('a saved model list is offered only to whom it was saved for (COR-3257)', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
+  const file = join(home, 'codex', 'models.json');
+  const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+  await mkdir(installed, { recursive: true });
+  await writeFile(join(installed, 'codex'), '', { mode: 0o755 });
+  const executable = spyOn(codexProcess, 'executableVersion').mockResolvedValue(
+    PINNED_CODEX_VERSION,
+  );
+  const start = spyOn(codexProcess, 'startCodexClient').mockResolvedValue({
+    listModels: async () => ({
+      data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+      nextCursor: null,
+    }),
+    close: async () => undefined,
+    closed: Promise.resolve(),
+  } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>);
+  const account = { signedIn: true, id: 'account-1', label: 'label-1' };
+  const offered = async () => {
+    const host = createCodexHost({
+      home,
+      enabled: () => true,
+      plan: {
+        ...lentPlan,
+        status: async () => ({
+          available: true,
+          pending: false,
+          signedIn: account.signedIn,
+          models: [],
+        }),
+        lentIdentity: async () => ({ accountId: account.id, label: account.label }),
+        accessToken: async () => 'unused',
+      },
+      readOpenAIKey: async () => 'fixture-key',
+      connections: installedConnections(),
+      bureau: () => undefined,
+    });
+    try {
+      // A start tries the fetch and keeps only the saved list when it fails.
+      await host.restoreModels();
+      const resolved = host.resolveFileAgent({
+        name: 'Release notes',
+        description: null,
+        instructions: '',
+        model: 'codex/gpt-5',
+        codex: { workingDirectory: home },
+        tools: [],
+        card: [],
+        a2a: false,
+      });
+      return resolved !== undefined && 'runner' in resolved ? ['codex/gpt-5'] : [];
+    } finally {
+      await host.close();
+    }
+  };
+  try {
+    // The first list comes from a fetch.
+    const first = createCodexHost({
+      home,
+      enabled: () => true,
+      plan: {
+        ...lentPlan,
+        status: async () => ({ available: true, pending: false, signedIn: true, models: [] }),
+        lentIdentity: async () => ({ accountId: 'account-1', label: 'label-1' }),
+        accessToken: async () => 'unused',
+      },
+      readOpenAIKey: async () => 'fixture-key',
+      connections: installedConnections(),
+      bureau: () => undefined,
+    });
+    await first.modelChoices();
+    await first.close();
+    expect(await offered()).toHaveLength(1);
+    const saved = await readFile(file, 'utf8');
+    // Nothing can be fetched from here on, so only the saved list could be offered.
+    start.mockRejectedValue(new Error('No client starts.'));
+    expect(await offered()).toHaveLength(1);
+
+    const changes: ReadonlyArray<readonly [string, () => Promise<void> | void]> = [
+      ['another account', () => void (account.id = 'account-2')],
+      ['another revision', () => void (account.label = 'label-2')],
+      ['another billing source', () => void (account.signedIn = false)],
+      ['another release', () => writeFile(file, saved.replace(PINNED_CODEX_VERSION, '0.0.1'))],
+      ['a truncated file', () => writeFile(file, saved.slice(0, -10))],
+      ['a malformed file', () => writeFile(file, '{"models":"gpt-5"}')],
+      [
+        'an old shape',
+        () => writeFile(file, JSON.stringify({ release: PINNED_CODEX_VERSION, models: ['gpt-5'] })),
+      ],
+    ];
+    for (const [name, change] of changes) {
+      Object.assign(account, { signedIn: true, id: 'account-1', label: 'label-1' });
+      await writeFile(file, saved);
+      await change();
+      expect([name, await offered()]).toEqual([name, []]);
+    }
+  } finally {
+    executable.mockRestore();
+    start.mockRestore();
     await rm(home, { recursive: true, force: true });
   }
 });

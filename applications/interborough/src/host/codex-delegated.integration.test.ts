@@ -4,23 +4,11 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   API_KEY,
-  createCodexHarness,
+  errorOf,
   PLAN_TOKEN,
+  scenario,
   type CodexHarness,
-  type CodexHarnessOptions,
 } from './codex-processes.test-support.ts';
-
-async function withHarness(
-  options: CodexHarnessOptions,
-  body: (harness: CodexHarness) => Promise<void>,
-): Promise<void> {
-  const harness = await createCodexHarness(options);
-  try {
-    await body(harness);
-  } finally {
-    await harness.close();
-  }
-}
 
 const spent = (harness: CodexHarness) =>
   Object.keys(
@@ -68,19 +56,22 @@ describe('billing fixed at admission (AC2, AC18)', () => {
     [{}, 'plan-token', PLAN_TOKEN],
     [keyHome, 'api-key', API_KEY],
   ] as const) {
-    test(`${billing}: the child holds that credential and its progress says so`, () =>
-      withHarness(home, async (harness) => {
+    test(
+      `${billing}: the child holds that credential and its progress says so`,
+      scenario(home, async (harness) => {
         const outcome = await harness.delegate('hello').result;
         expect(outcome.error).toBeUndefined();
         expect(lastChild(harness).token).toBe(token);
         expect(billingOf(harness)).toEqual([billing]);
-      }));
+      }),
+    );
   }
 });
 
 describe('a plan sign-out during a delegated call (AC5)', () => {
-  test('closes the child and its review, and records nothing', () =>
-    withHarness({ key: true }, async (harness) => {
+  test(
+    'closes the child and its review, and records nothing',
+    scenario({ key: true }, async (harness) => {
       const call = await waitingCall(harness);
       const child = lastChild(harness);
       await harness.signOut();
@@ -90,19 +81,22 @@ describe('a plan sign-out during a delegated call (AC5)', () => {
       expect(spent(harness)).toBe(false);
       expect(harness.children().some(({ token }) => token === API_KEY)).toBe(false);
       await waitUntil(() => gone(child.pid), { message: 'the child to exit' });
-    }));
+    }),
+  );
 });
 
 describe('a token renewal while a delegated call runs (AC6)', () => {
-  test('keeps the running child, and a new child reads the renewed token', () =>
-    withHarness({}, async (harness) => {
+  test(
+    'keeps the running child, and a new child reads the renewed token',
+    scenario({}, async (harness) => {
       const call = await waitingCall(harness);
       harness.plan.token = `${PLAN_TOKEN}-renewed`;
       call.answer.resolve('approve');
-      expect((await call.result).error).toBeUndefined();
-      expect((await harness.delegate('hello').result).error).toBeUndefined();
+      expect(await errorOf(call.result)).toBeUndefined();
+      expect(await errorOf(harness.delegate('hello').result)).toBeUndefined();
       expect(lastChild(harness).token).toBe(`${PLAN_TOKEN}-renewed`);
-    }));
+    }),
+  );
 });
 
 describe('a rejected sign-in or key (AC7)', () => {
@@ -110,23 +104,26 @@ describe('a rejected sign-in or key (AC7)', () => {
     ['plan', {}, (harness: CodexHarness) => harness.signIn()],
     ['key', keyHome, (harness: CodexHarness) => harness.saveKey(API_KEY)],
   ] as const) {
-    test(`a rejected ${name} fails once and blocks until a new choice`, () =>
-      withHarness(home, async (harness) => {
-        expect((await harness.delegate('unauthorized').result).error).toBeDefined();
+    test(
+      `a rejected ${name} fails once and blocks until a new choice`,
+      scenario(home, async (harness) => {
+        expect(await errorOf(harness.delegate('unauthorized').result)).toBeDefined();
         expect(spent(harness)).toBe(true);
         const before = received(harness, 'turn/start');
-        expect((await harness.delegate('hello').result).error).toBeDefined();
+        expect(await errorOf(harness.delegate('hello').result)).toBeDefined();
         expect(received(harness, 'turn/start')).toBe(before);
         if (name === 'plan') expect(await harness.chatsRun()).toBe(false);
         await again(harness);
-        expect((await harness.delegate('hello').result).error).toBeUndefined();
-      }));
+        expect(await errorOf(harness.delegate('hello').result)).toBeUndefined();
+      }),
+    );
   }
 });
 
 describe('a host restart (AC8)', () => {
-  test('neither resumes nor resends a delegated call', () =>
-    withHarness({}, async (harness) => {
+  test(
+    'neither resumes nor resends a delegated call',
+    scenario({}, async (harness) => {
       const call = await waitingCall(harness, 'call-1');
       const starts = received(harness, 'turn/start');
       await harness.restart();
@@ -137,12 +134,14 @@ describe('a host restart (AC8)', () => {
       }).result;
       expect(replay.error?.name).toBe('CodexDelegationInterruptedError');
       expect(received(harness, 'turn/start')).toBe(starts);
-    }));
+    }),
+  );
 });
 
 describe('a cancelled delegated child (AC11)', () => {
-  test('one interrupt, one aborted settlement, and nothing left behind', () =>
-    withHarness({}, async (harness) => {
+  test(
+    'one interrupt, one aborted settlement, and nothing left behind',
+    scenario({}, async (harness) => {
       const call = await waitingCall(harness);
       const child = lastChild(harness);
       call.cancel.abort();
@@ -152,30 +151,35 @@ describe('a cancelled delegated child (AC11)', () => {
       expect(harness.childApprovals.closed).toBe(1);
       expect(spent(harness)).toBe(false);
       await waitUntil(() => gone(child.pid), { message: 'the child to exit' });
-      expect((await harness.delegate('hello').result).error).toBeUndefined();
-    }));
+      expect(await errorOf(harness.delegate('hello').result)).toBeUndefined();
+    }),
+  );
 });
 
 describe('a child that ends badly (AC12, AC13)', () => {
-  test('a child that exits mid-turn fails once, and the next call runs', () =>
-    withHarness({}, async (harness) => {
-      expect((await harness.delegate('exit').result).error).toBeDefined();
+  test(
+    'a child that exits mid-turn fails once, and the next call runs',
+    scenario({}, async (harness) => {
+      expect(await errorOf(harness.delegate('exit').result)).toBeDefined();
       expect(spent(harness)).toBe(false);
-      expect((await harness.delegate('hello').result).error).toBeUndefined();
-    }));
+      expect(await errorOf(harness.delegate('hello').result)).toBeUndefined();
+    }),
+  );
 
   for (const task of ['fail', 'rate-limit', 'interrupted-elsewhere']) {
     for (const [name, home] of [
       ['plan', {}],
       ['key', keyHome],
     ] as const) {
-      test(`${task} on a ${name} spends nothing and nothing is resent`, () =>
-        withHarness(home, async (harness) => {
-          expect((await harness.delegate(task).result).error).toBeDefined();
+      test(
+        `${task} on a ${name} spends nothing and nothing is resent`,
+        scenario(home, async (harness) => {
+          expect(await errorOf(harness.delegate(task).result)).toBeDefined();
           expect(spent(harness)).toBe(false);
-          expect((await harness.delegate('hello').result).error).toBeUndefined();
+          expect(await errorOf(harness.delegate('hello').result)).toBeUndefined();
           expect(received(harness, 'turn/start')).toBe(2);
-        }));
+        }),
+      );
     }
   }
 });
@@ -196,21 +200,24 @@ const changes = [
 
 describe('a change while the host waits (AC14)', () => {
   for (const change of changes) {
-    test(`${change.name} during a queued connection sends nothing on the thread`, () =>
-      withHarness(change.home, async (harness) => {
+    test(
+      `${change.name} during a queued connection sends nothing on the thread`,
+      scenario(change.home, async (harness) => {
         const held = await harness.holdChild();
         const call = harness.delegate('hello');
         await held.reached;
         const changed = change.apply(harness);
         await held.release();
         await changed;
-        expect((await call.result).error).toBeDefined();
+        expect(await errorOf(call.result)).toBeDefined();
         expect(received(harness, 'thread/start')).toBe(0);
         expect(received(harness, 'turn/start')).toBe(0);
-      }));
+      }),
+    );
 
-    test(`${change.name} during a turn start sends no turn`, () =>
-      withHarness(change.home, async (harness) => {
+    test(
+      `${change.name} during a turn start sends no turn`,
+      scenario(change.home, async (harness) => {
         const written = Promise.withResolvers<void>();
         harness.journalHold.write = written.promise;
         const call = harness.delegate('hello', { durableOperationKey: 'call-1' });
@@ -218,20 +225,23 @@ describe('a change while the host waits (AC14)', () => {
         const changed = change.apply(harness);
         written.resolve();
         await changed;
-        expect((await call.result).error).toBeDefined();
+        expect(await errorOf(call.result)).toBeDefined();
         expect(received(harness, 'turn/start')).toBe(0);
-      }));
+      }),
+    );
 
-    test(`${change.name} during an approval wait declines and stops`, () =>
-      withHarness(change.home, async (harness) => {
+    test(
+      `${change.name} during an approval wait declines and stops`,
+      scenario(change.home, async (harness) => {
         const call = await waitingCall(harness);
         await change.apply(harness);
         call.answer.resolve('approve');
-        expect((await call.result).error).toBeDefined();
+        expect(await errorOf(call.result)).toBeDefined();
         expect(harness.childApprovals.closed + harness.childApprovals.asked.length).toBeGreaterThan(
           0,
         );
-      }));
+      }),
+    );
   }
 });
 
@@ -240,8 +250,9 @@ describe('nothing a delegated call saves or says holds a credential (AC19)', () 
     [{}, PLAN_TOKEN],
     [keyHome, API_KEY],
   ] as const) {
-    test(`${home === keyHome ? 'key' : 'plan'} billing`, () =>
-      withHarness(home, async (harness) => {
+    test(
+      `${home === keyHome ? 'key' : 'plan'} billing`,
+      scenario(home, async (harness) => {
         const outcomes = [
           await harness.delegate('approve-command', { durableOperationKey: 'call-1' }).result,
           await harness.delegate('unauthorized').result,
@@ -250,9 +261,13 @@ describe('nothing a delegated call saves or says holds a credential (AC19)', () 
         const said = JSON.stringify([
           outcomes.map(({ value, error }) => [value, error?.message, error?.stack]),
           harness.childApprovals.asked,
-          harness.childEvents.map((event) => ({ ...event })),
+          harness.childEvents.map((event) => Object.entries(event)),
         ]);
+        // The scan reads what it claims to: the billing each child ran under is in it.
+        expect(said).toContain(home === keyHome ? 'api-key' : 'plan-token');
+        expect(harness.savedText()).toContain('eligibility-state');
         for (const text of [said, harness.savedText()]) expect(text).not.toContain(token);
-      }));
+      }),
+    );
   }
 });

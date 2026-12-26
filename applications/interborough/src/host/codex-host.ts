@@ -1,7 +1,6 @@
 import type { Bureau, BureauOptions, BureauPluginEntry } from '@lostgradient/bureau';
 import {
   createCodexModelCatalog,
-  locateCodexExecutable,
   PINNED_CODEX_VERSION,
   type CodexBilling,
   type CodexCatalogResult,
@@ -55,7 +54,8 @@ function translated(runner: ExternalRunner, billing: CodexBilling): ExternalRunn
       refuse(error);
     }
   }
-  const { fork, resumeTurn } = runner;
+  const fork = runner.fork?.bind(runner);
+  const resumeTurn = runner.resumeTurn?.bind(runner);
   return {
     name: runner.name,
     runTurn: (input: ExternalTurnInput) => drain(runner.runTurn(input)),
@@ -85,6 +85,7 @@ export function createCodexHost(options: CodexHostOptions) {
 
   async function locate(): Promise<CodexExecutableResolution> {
     const { executableVersion } = await import('./codex-process.ts');
+    const { locateCodexExecutable } = await import('@lostgradient/codex-app-server');
     const found = Bun.which('codex', { PATH: process.env['PATH'] ?? '' }) ?? undefined;
     return locateCodexExecutable({
       candidates: [installed, found !== undefined && isAbsolute(found) ? found : undefined],
@@ -108,9 +109,9 @@ export function createCodexHost(options: CodexHostOptions) {
           file: join(directory, 'models.json'),
           identify: connections.catalogIdentity,
           async connect({ billing: billedTo }) {
-            if ((await connections.account()).accountUnknown)
-              throw new Error('Couldn’t check your ChatGPT account. Try again.');
-            return connections.startChild(billedTo, join(directory, 'workspace'), {
+            const { accountUnknown } = await connections.account();
+            if (accountUnknown) throw new Error('Couldn’t check your ChatGPT account. Try again.');
+            return connections.startListingClient(billedTo, join(directory, 'workspace'), {
               requestTimeoutMilliseconds: 5_000,
             });
           },
@@ -131,8 +132,9 @@ export function createCodexHost(options: CodexHostOptions) {
   async function refreshModels(): Promise<void> {
     if (catalog === undefined || !options.enabled()) return;
     // An account nobody can read keeps its saved list; every start asks for it again.
-    const unknown = (await connections.account()).accountUnknown;
-    await hold(await (unknown ? catalog.restore() : catalog.refresh()));
+    const { accountUnknown } = await connections.account();
+    const result = await (accountUnknown ? catalog.restore() : catalog.refresh());
+    await hold(result);
   }
 
   async function restoreModels(): Promise<void> {
@@ -179,7 +181,8 @@ export function createCodexHost(options: CodexHostOptions) {
       attach: (bound: CodexBoundStarts) => Promise<Result>,
     ): Promise<Result> => {
       try {
-        return await attach(await starts('direct'));
+        const bound = await starts('direct');
+        return await attach(bound);
       } catch (error) {
         throw translateRefusal(error, billedTo);
       }
@@ -207,7 +210,8 @@ export function createCodexHost(options: CodexHostOptions) {
           reconnectTurn: (configuration) => direct((bound) => bound.reconnect(configuration)),
           async start(configuration) {
             await mkdir(codexHome, { recursive: true, mode: 0o700 });
-            return (await starts('fork')).start(configuration);
+            const bound = await starts('fork');
+            return bound.start(configuration);
           },
         }),
         billedTo,
@@ -218,7 +222,8 @@ export function createCodexHost(options: CodexHostOptions) {
   async function install(): Promise<void> {
     if (directory === undefined || installDirectory === undefined)
       throw new Error('Codex is unavailable on this host.');
-    if ((await locate()).status === 'ready') return;
+    const found = await locate();
+    if (found.status === 'ready') return;
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const { installPinnedCodex } = await import('./codex-process.ts');
     await installPinnedCodex(directory, installDirectory);
@@ -284,8 +289,10 @@ export function createCodexHost(options: CodexHostOptions) {
     },
     async ready() {
       if (directory === undefined) return false;
-      if ((await connections.account()).billing === undefined) return false;
-      return (await locate()).status === 'ready';
+      const account = await connections.account();
+      if (account.billing === undefined) return false;
+      const found = await locate();
+      return found.status === 'ready';
     },
     async status() {
       if (directory === undefined) return { available: false, release: PINNED_CODEX_VERSION };

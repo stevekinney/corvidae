@@ -4,12 +4,11 @@
  * sentences a refusal says. Every turn is admitted once, to one connection revision, account and
  * billing source, and is never moved to another.
  */
+// What starts a process is imported where it is called, so reading a host's state loads none of it.
 import {
-  CodexAppServerClient,
   CodexHostUnavailableError,
-  connectManagedCodex,
   requirePinnedCodex,
-  stopManagedCodex,
+  type CodexAppServerClient,
   type CodexAppServerOptions,
   type CodexBilling,
   type CodexCatalogIdentity,
@@ -184,7 +183,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     };
   }
 
-  const keyEpoch = async () => `${keyGeneration}:${sha256HexSync((await readKey()) ?? '')}`;
+  const keyEpoch = () => readKey().then((key) => `${keyGeneration}:${sha256HexSync(key ?? '')}`);
 
   function describe(
     id: string,
@@ -240,7 +239,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     facts.planId,
     CHATGPT_PLAN_CAPABILITY,
     () => describe(facts.planId, 'plan', 'local', 'chatgpt-account', plan.revision() + 1),
-    async () => (await plan.lentIdentity())?.accountId,
+    () => plan.lentIdentity().then((lent) => lent?.accountId),
   );
   // A key is a secret of the home, not a sign-in kept on this machine, so a hosted home may use it.
   const keyPolicy = policy(
@@ -248,7 +247,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     facts.keyId,
     KEY_CAPABILITY,
     () => describe(facts.keyId, 'api-key', 'customer-managed', KEY_REFERENCE, keyGeneration + 1),
-    async () => ((await readKey()) === undefined ? undefined : KEY_ACCOUNT),
+    () => readKey().then((key) => (key === undefined ? undefined : KEY_ACCOUNT)),
   );
   const policyFor = (billing: CodexBilling) =>
     billing === 'plan-token'
@@ -257,7 +256,8 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
 
   async function requireExecutable(): Promise<string> {
     try {
-      return requirePinnedCodex(await locate()).executable;
+      const found = requirePinnedCodex(await locate());
+      return found.executable;
     } catch (error) {
       if (!(error instanceof CodexHostUnavailableError)) throw error;
       throw new CodexHostRefusedError(error.reason, INSTALL);
@@ -329,6 +329,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
       async connect(mode, approvals, { billing }) {
         let client: HostClient;
         if (kind === 'direct') {
+          const { connectManagedCodex } = await import('@lostgradient/codex-app-server');
           client = await connectManagedCodex(
             {
               executable: await requireExecutable(),
@@ -352,6 +353,31 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     });
     runtimes.set(kind, runtime);
     return runtime;
+  }
+
+  /** Holds a plan client so that a sign-out closes it before anything else is sent. */
+  function holdPlanClient(client: CodexAppServerClient): void {
+    planClients.add(client);
+    const forget = () => void planClients.delete(client);
+    void client.closed.then(forget, forget);
+  }
+
+  /** The child that lists models, held to a sign-out like a turn's client. */
+  async function startListingClient(
+    billing: CodexBilling,
+    cwd: string,
+    rest: Pick<CodexAppServerOptions, 'requestTimeoutMilliseconds'>,
+  ): Promise<CodexAppServerClient> {
+    const refuse = () => new CodexHostRefusedError('disconnecting', 'Codex is disconnecting.');
+    if (billing === 'plan-token' && signingOut > 0) throw refuse();
+    const client = await startChild(billing, cwd, rest);
+    if (billing !== 'plan-token') return client;
+    if (signingOut > 0) {
+      await client.close();
+      throw refuse();
+    }
+    holdPlanClient(client);
+    return client;
   }
 
   /** What one turn is admitted to: the account, and how to tell that it has changed. */
@@ -420,11 +446,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
             ...request,
             ...(request.account === undefined ? {} : { account: `${request.account}#${tag}` }),
           });
-          if (billing === 'plan-token') {
-            planClients.add(client);
-            const forget = () => void planClients.delete(client);
-            void client.closed.then(forget, forget);
-          }
+          if (billing === 'plan-token') holdPlanClient(client);
           return client;
         },
       },
@@ -465,9 +487,9 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     account,
     admit,
     credentialOf,
-    startChild,
+    startListingClient,
     /** Who the saved model list belongs to now, or last belonged to while the account is unread. */
-    async catalogIdentity(): Promise<CodexCatalogIdentity> {
+    catalogIdentity: async (): Promise<CodexCatalogIdentity> => {
       const current = await account();
       const found = await locate();
       const executableVersion = found.status === 'missing' ? undefined : found.version;
@@ -530,7 +552,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
       }
     },
     /** The key was saved or removed. */
-    async keyChanged(): Promise<void> {
+    keyChanged: async (): Promise<void> => {
       keyGeneration += 1;
       try {
         await chooseKey();
@@ -542,7 +564,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
      * Signs out of the plan: every client closes, the daemon stops, then `signOut` runs, and no
      * connection is made meanwhile. A saved key is then what was chosen.
      */
-    async disconnectPlan<Result>(signOut: () => Promise<Result>): Promise<Result> {
+    disconnectPlan: async <Result>(signOut: () => Promise<Result>): Promise<Result> => {
       // Refused from here on. With a plan client open nothing waits first, so the close below is
       // observed before anything else is sent.
       signingOut += 1;
@@ -564,8 +586,10 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
           }
           if (directory !== undefined) {
             const found = await locate();
-            if (found.status === 'ready')
+            if (found.status === 'ready') {
+              const { stopManagedCodex } = await import('@lostgradient/codex-app-server');
               await stopManagedCodex(found.executable, join(directory, 'sessions'), 'plan-token');
+            }
           }
           return signOut();
         });
@@ -578,7 +602,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     /**
      * Frees the home. Children end; a daemon turn keeps running, for the next host to rejoin.
      */
-    async close(): Promise<void> {
+    close: async (): Promise<void> => {
       closed = true;
       for (const [kind, runtime] of runtimes) {
         if (kind !== 'direct') await runtime.lifecycle.disconnect(async () => undefined);

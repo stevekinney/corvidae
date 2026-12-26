@@ -133,4 +133,4 @@ const delegate = createCodexDelegationTool({
 - `CodexConnectionRefusedError`: a call the host no longer authorizes.
 - `codexQuotaOf`: unknown-preserving quota.
 
-Without these functions the runners run exactly as before: Interborough keeps its own checks until COR-3257 adopts the binding.
+Without these functions the runners run exactly as before. Interborough runs its direct and delegated turns through them.
