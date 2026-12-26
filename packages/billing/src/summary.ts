@@ -4,7 +4,13 @@
  */
 
 import type { Catalog, Product } from './catalog.ts';
-import type { AccountRecord, Grant, SessionFact, SubscriptionFact } from './records.ts';
+import {
+  isClosed,
+  type AccountRecord,
+  type Grant,
+  type SessionFact,
+  type SubscriptionFact,
+} from './records.ts';
 
 /** How a subscription stands. */
 export type PlanStatus = 'active' | 'ending' | 'payment-problem' | 'processing' | 'ended';
@@ -15,7 +21,10 @@ export interface PlanState {
   product: string;
   /** The name a buyer sees. */
   name: string;
-  /** What the subscriber pays, which can differ from what the catalog asks now. */
+  /**
+   * The full price the subscription is on, before any discount. It can differ from what the
+   * catalog asks now.
+   */
   price: {
     /** A whole number in the currency's smallest unit. */
     amount: number;
@@ -26,6 +35,11 @@ export interface PlanState {
   status: PlanStatus;
   /** When an `active` plan is next charged, as an ISO 8601 time. */
   renewsAt?: string;
+  /**
+   * What an `active` plan is next charged, before tax, in the price's currency. Left out when the
+   * next bill is the price's full amount.
+   */
+  nextAmount?: number;
   /** When an `ending` plan ends, or an `ended` one did, as an ISO 8601 time. */
   endsAt?: string;
 }
@@ -146,9 +160,15 @@ export function subscriptionsOf(record: AccountRecord, now: number) {
     .toSorted((a, b) => b.subscription.createdAt - a.subscription.createdAt);
 }
 
-/** How a one-time purchase stands, or `undefined` for one that is left out. */
-function purchaseStatus({ charge }: SessionFact): PurchaseStatus | undefined {
-  if (charge === null) return 'processing';
+/**
+ * How a one-time purchase stands, or `undefined` for one that is left out. With no charge and a
+ * total of nothing, nothing had to be paid.
+ */
+function purchaseStatus({
+  charge,
+  total,
+}: Pick<SessionFact, 'charge' | 'total'>): PurchaseStatus | undefined {
+  if (charge === null) return total === 0 ? 'owned' : 'processing';
   if (charge.refunded || charge.disputes.some((dispute) => dispute.status === 'lost')) {
     return 'refunded';
   }
@@ -163,12 +183,14 @@ function planState(
 ): PlanState {
   const { product, amount, currency, interval, periodEndsAt, endsAt, endedAt } = subscription;
   const end = status === 'ended' ? (endedAt ?? endsAt) : status === 'ending' ? endsAt : null;
+  const next = subscription.nextAmount ?? amount;
   return {
     product,
     name: productOf(catalog, product)!.name,
     price: { amount, currency, interval },
     status,
     ...(status === 'active' ? { renewsAt: iso(periodEndsAt) } : {}),
+    ...(status === 'active' && next !== amount ? { nextAmount: next } : {}),
     ...(end === null ? {} : { endsAt: iso(end) }),
   };
 }
@@ -217,7 +239,8 @@ export function summarize<Feature extends string>(
     plan: current === undefined ? null : planState(catalog, current),
     purchases,
     grants: grants.map(grantState),
-    features: catalog.features.filter((feature) => given.has(feature)),
+    // A closed account has no features, whatever it paid for.
+    features: isClosed(record) ? [] : catalog.features.filter((feature) => given.has(feature)),
     checkedAt: record.facts === null ? null : iso(record.facts.readStartedAt),
   };
 }

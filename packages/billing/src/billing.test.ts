@@ -6,10 +6,13 @@ import { describe, expect, test } from 'bun:test';
 import {
   countedStorage,
   createShop,
+  headerAccount,
+  ORIGIN,
   SECRET_KEY,
   shopCatalog,
   stripeFailure,
   watched,
+  WEBHOOK_SECRET,
   type Fetch,
   type Shop,
 } from './billing.test-support.ts';
@@ -27,6 +30,7 @@ const statuses = (items: { status: string }[]) => items.map(({ status }) => stat
 
 describe('createBilling', () => {
   const catalog = shopCatalog('shop');
+  const site = { origin: ORIGIN, account: headerAccount };
 
   test('refuses a store that cannot write conditionally', () => {
     using storage = new MemoryStorage();
@@ -38,7 +42,12 @@ describe('createBilling', () => {
     };
     for (const unsupported of [without, claims]) {
       expect(() =>
-        createBilling({ catalog, storage: unsupported, stripe: { secretKey: SECRET_KEY } }),
+        createBilling({
+          ...site,
+          catalog,
+          storage: unsupported,
+          stripe: { secretKey: SECRET_KEY, webhookSecret: WEBHOOK_SECRET },
+        }),
       ).toThrow(BillingError);
     }
   });
@@ -46,7 +55,12 @@ describe('createBilling', () => {
   test('refuses a key that is not a secret or restricted one, without repeating it', () => {
     using storage = new MemoryStorage();
     const make = (secretKey: string) => () =>
-      createBilling({ catalog, storage, stripe: { secretKey } });
+      createBilling({
+        ...site,
+        catalog,
+        storage,
+        stripe: { secretKey, webhookSecret: WEBHOOK_SECRET },
+      });
     for (const key of ['', 'pk_test_abc', 'sk_org_live_abc', 'sk_prod_abc', ' sk_test_abc']) {
       expect(make(key)).toThrow('The Stripe key must start with');
       try {
@@ -797,6 +811,7 @@ describe('stored records', () => {
             periodEndsAt: time + 30 * 24 * 60 * 60 * 1000,
             endsAt: null,
             endedAt: null,
+            nextAmount: null,
           },
         ],
         sessions: [
@@ -809,6 +824,7 @@ describe('stored records', () => {
             firstInvoice: { id: pro.invoice, paid: true },
             charge: null,
             hook: 'done',
+            total: 1200,
           },
           {
             id: theme.session,
@@ -824,6 +840,7 @@ describe('stored records', () => {
               disputes: [{ id: dispute, status: 'won' }],
             },
             hook: 'done',
+            total: 2500,
           },
         ],
       },
@@ -854,6 +871,27 @@ describe('stored records', () => {
       grants: [],
     });
     expect(await shop.attemptKeys()).toEqual([]);
+  });
+
+  test('hold the checkout saved by a press, with exactly its fields', async () => {
+    const shop = await createShop();
+    await shop.billing.fetch(
+      new Request(`${ORIGIN}/billing/checkout`, {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'same-origin', 'x-account': 'ada' },
+        body: new URLSearchParams({ price: 'themes.lifetime', returnTo: '/a' }),
+      }),
+    );
+    const { checkout, customers } = await shop.record('ada');
+    expect(checkout).toStrictEqual({
+      price: 'themes.lifetime',
+      stripePrice: expect.stringMatching(/^price_/),
+      customer: customers[0]!.id,
+      idempotencyKey: expect.any(String),
+      startedAt: Date.UTC(2027, 0, 1),
+      returnTo: '/a',
+      session: expect.stringMatching(/^cs_/),
+    });
   });
 
   test('hold a purchase that is not paid as not due', async () => {

@@ -16,6 +16,8 @@ import {
   type Shop,
   type ShopOptions,
 } from './billing.test-support.ts';
+import { describeCheckoutContract } from './checkout.contract.test-support.ts';
+import { describeClosingContract } from './close-account.contract.test-support.ts';
 
 /** An application name of its own, so that every shop can use one store. */
 const unique = () => `shop-${crypto.randomUUID().slice(0, 8)}`;
@@ -27,6 +29,9 @@ const held = (made: Shop, hold: Hold, fetch: Fetch = made.standIn.fetch) =>
 const tester = { feature: 'export', reason: 'Beta tester' } as const;
 
 export function describeBillingContract(name: string, open: () => Promise<Storage>): void {
+  describeCheckoutContract(name, open);
+  describeClosingContract(name, open);
+
   const shop = async (options: ShopOptions = {}) =>
     createShop({ ...options, storage: await open(), application: unique() });
 
