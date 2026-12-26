@@ -13,5 +13,11 @@
     "allowImportingTsExtensions": true,
     "rootDirs": ["routes", ".velveteen/types"]
   },
-  "include": ["*.ts", "routes/**/*.ts", "routes/**/*.svelte", ".velveteen/types/**/*.d.ts"]
+  "include": [
+    "*.ts",
+    "*.svelte",
+    "routes/**/*.ts",
+    "routes/**/*.svelte",
+    ".velveteen/types/**/*.d.ts"
+  ]
 }

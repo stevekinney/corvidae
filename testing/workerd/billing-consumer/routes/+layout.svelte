@@ -1,14 +1,12 @@
 <script lang="ts">
   import '@lostgradient/cinder/styles';
   import { Alert } from '@lostgradient/cinder/alert';
-  import { Button } from '@lostgradient/cinder/button';
-  import { ButtonGroup } from '@lostgradient/cinder/button-group';
   import { Container } from '@lostgradient/cinder/container';
   import { Navigation } from '@lostgradient/cinder/navigation';
   import { NavigationItem } from '@lostgradient/cinder/navigation-item';
   import { Stack } from '@lostgradient/cinder/stack';
 
-  import { accounts } from '../accounts.ts';
+  import AccountButtons from '../account-buttons.svelte';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
@@ -42,25 +40,9 @@
       {/each}
     {/snippet}
     {#snippet actions()}
-      <form method="post" action="/account">
-        <Stack direction="row" align="center" gap="var(--cinder-space-2)">
-          <span>Signed in as</span>
-          <ButtonGroup label="Signed in as">
-            {#each accounts as account (account.id)}
-              <Button
-                type="submit"
-                name="account"
-                value={account.id}
-                size="sm"
-                variant={account.id === data.account?.id ? 'primary' : 'secondary'}
-                aria-pressed={account.id === data.account?.id}
-              >
-                {account.name}
-              </Button>
-            {/each}
-          </ButtonGroup>
-        </Stack>
-      </form>
+      {#if data.account}
+        <AccountButtons account={data.account} />
+      {/if}
     {/snippet}
   </Navigation>
 </Container>

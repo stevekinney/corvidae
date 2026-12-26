@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { PlanState, PurchaseStatus } from '@lostgradient/billing';
+  import { EmptyState } from '@lostgradient/cinder/empty-state';
   import { GroupedList } from '@lostgradient/cinder/grouped-list';
   import { GroupedListItem } from '@lostgradient/cinder/grouped-list-item';
   import { PageHeader } from '@lostgradient/cinder/page-header';
   import { PlanSummary } from '@lostgradient/cinder/plan-summary';
 
+  import AccountButtons from '../../account-buttons.svelte';
   import catalog, { featureNames } from '../../catalog.ts';
   import { inWords, money } from '../../format.ts';
   import type { PageProps } from './$types';
@@ -43,7 +45,8 @@
     };
   }
 
-  const plan = $derived(data.summary.plan);
+  const plan = $derived(data.summary?.plan);
+  const purchases = $derived(data.summary?.purchases ?? []);
 </script>
 
 <svelte:head>
@@ -52,7 +55,11 @@
 
 <PageHeader title="Your plan" />
 
-{#if plan}
+{#if !data.summary}
+  <EmptyState headingLevel={2} title="Pick an account" description="Then you can see its plan.">
+    {#snippet action()}<AccountButtons account={null} />{/snippet}
+  </EmptyState>
+{:else if plan}
   <PlanSummary
     plan={shown(plan)}
     manageAction={{ action: '/billing/portal', fields: { returnTo: '/plan' } }}
@@ -62,9 +69,9 @@
   <PlanSummary emptyCallToAction={{ label: 'See pricing', href: '/' }} />
 {/if}
 
-{#if data.summary.purchases.length > 0}
+{#if purchases.length > 0}
   <GroupedList header="One-time purchases">
-    {#each data.summary.purchases as purchase (purchase.id)}
+    {#each purchases as purchase (purchase.id)}
       <GroupedListItem>
         {#snippet title()}{purchase.name}{/snippet}
         {#snippet subtitle()}Bought {inWords(purchase.purchasedAt)}{/snippet}

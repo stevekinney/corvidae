@@ -1,6 +1,6 @@
 import { error, type ServerLoadEvent } from '@lostgradient/velveteen/server';
 
 export async function load({ locals: { account, billing } }: ServerLoadEvent) {
-  if (!account || !billing) error(500, 'The handle hook did not run.');
-  return { summary: await billing.summary(account.id) };
+  if (!billing) error(500, 'The handle hook did not run.');
+  return { summary: account ? await billing.summary(account.id) : null };
 }

@@ -20,6 +20,7 @@ const leftovers = new Set([
   '.velveteen',
   '.wrangler',
   'artifact',
+  'bun.lock',
   'node_modules',
   'output',
 ]);

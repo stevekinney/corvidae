@@ -333,7 +333,7 @@ A call to `onPurchase` that had begun when the account closed can still run or f
 
 ## A whole application
 
-This builds a small Velveteen application on Cloudflare Workers, with a D1 store, that sells one feature as a monthly plan and as a one-time purchase. It is the folder `testing/workerd/billing-consumer/` in this repository, whole, and its README says how to run and deploy it. Two accounts picked by a cookie stand in for your sign-in. Make each file in this order.
+This builds a small Velveteen application on Cloudflare Workers, with a D1 store, that sells one feature as a monthly plan and as a one-time purchase. Two accounts picked by a cookie stand in for your sign-in. Make each file in this order, then follow [Running and deploying it](#running-and-deploying-it).
 
 `package.json` names the packages, and the commands that check, run and deploy.
 
@@ -384,7 +384,13 @@ This builds a small Velveteen application on Cloudflare Workers, with a D1 store
     "allowImportingTsExtensions": true,
     "rootDirs": ["routes", ".velveteen/types"]
   },
-  "include": ["*.ts", "routes/**/*.ts", "routes/**/*.svelte", ".velveteen/types/**/*.d.ts"]
+  "include": [
+    "*.ts",
+    "*.svelte",
+    "routes/**/*.ts",
+    "routes/**/*.svelte",
+    ".velveteen/types/**/*.d.ts"
+  ]
 }
 ```
 
@@ -399,7 +405,7 @@ node_modules/
 output/
 ```
 
-`catalog.ts` is what you sell. Push it to your Stripe sandbox with `bunx --bun billing push --catalog catalog.ts`.
+`catalog.ts` is what you sell.
 
 ```ts file=catalog.ts
 import { defineCatalog, monthly, once } from '@lostgradient/billing/catalog';
@@ -447,7 +453,7 @@ export function money(amount: number, currency: string): string {
 }
 ```
 
-`accounts.ts` is where your sign-in goes. Until then, anyone can pick either account.
+`accounts.ts` is where your sign-in goes. Until then, anyone can pick either account, and a visitor who has picked neither is not signed in.
 
 ```ts file=accounts.ts
 /** Who is looking. */
@@ -462,10 +468,52 @@ export const accounts: [Account, Account] = [
   { id: 'account-2', name: 'Grace' },
 ];
 
-/** The account the cookie names, or the first one. */
-export function signedIn(cookie: string | undefined): Account {
-  return accounts.find((account) => account.id === cookie) ?? accounts[0];
+/** The account the cookie names, or `null` for a visitor who has not picked one. */
+export function signedIn(cookie: string | undefined): Account | null {
+  return accounts.find((account) => account.id === cookie) ?? null;
 }
+```
+
+`account-buttons.svelte` picks an account and signs out.
+
+```svelte
+<script lang="ts">
+  import { Button } from '@lostgradient/cinder/button';
+  import { ButtonGroup } from '@lostgradient/cinder/button-group';
+  import { Stack } from '@lostgradient/cinder/stack';
+
+  import { accounts, type Account } from './accounts.ts';
+
+  let { account }: { account: Account | null | undefined } = $props();
+  const label = $derived(account ? 'Signed in as' : 'Sign in as');
+</script>
+
+<Stack direction="row" align="center" justify="center" wrap gap="var(--cinder-space-2)">
+  <form method="post" action="/account">
+    <Stack direction="row" align="center" gap="var(--cinder-space-2)">
+      <span>{label}</span>
+      <ButtonGroup {label}>
+        {#each accounts as choice (choice.id)}
+          <Button
+            type="submit"
+            name="account"
+            value={choice.id}
+            size="sm"
+            variant={choice.id === account?.id ? 'primary' : 'secondary'}
+            aria-pressed={choice.id === account?.id}
+          >
+            {choice.name}
+          </Button>
+        {/each}
+      </ButtonGroup>
+    </Stack>
+  </form>
+  {#if account}
+    <form method="post" action="/sign-out">
+      <Button type="submit" size="sm" variant="ghost">Sign out</Button>
+    </form>
+  {/if}
+</Stack>
 ```
 
 `app.d.ts` types what the Worker puts on each request.
@@ -477,7 +525,8 @@ import type { Account } from './accounts.ts';
 declare global {
   // What the `handle` hook in `worker.ts` puts on every request.
   interface VelveteenLocals {
-    account: Account;
+    account: Account | null;
+    accounts: readonly Account[];
     billing: Billing<'export'>;
   }
 }
@@ -496,7 +545,7 @@ declare module '*/velveteen-registry.js' {
 }
 ```
 
-`worker.ts` makes billing, mounts its routes at `/billing`, and sends the content security policy with every page.
+`worker.ts` makes billing, mounts its routes at `/billing` and sends the content security policy with every page. A button pressed by a visitor who has not picked an account leads to the plan page, which asks them to. Once a day its `scheduled` handler reads Stripe again for what an event did not say.
 
 ```ts file=worker.ts
 import { createBilling } from '@lostgradient/billing';
@@ -508,7 +557,7 @@ import {
   type BackgroundContext,
 } from '@lostgradient/velveteen/server';
 
-import { signedIn } from './accounts.ts';
+import { accounts, signedIn } from './accounts.ts';
 import catalog from './catalog.ts';
 import { manifest } from './velveteen-manifest.js';
 import { registry } from './velveteen-registry.js';
@@ -521,8 +570,11 @@ interface Environment {
   STRIPE_WEBHOOK_SECRET: string;
 }
 
-// A form on these pages may only lead back here, or on to Stripe.
-const POLICY = "form-action 'self' https://checkout.stripe.com https://billing.stripe.com";
+// A form on these pages may only lead back here, or on to Stripe, and no other site may frame them.
+const POLICY = [
+  "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
+  "frame-ancestors 'none'",
+].join('; ');
 
 async function start(env: Environment) {
   await migrate(env.DB);
@@ -531,14 +583,17 @@ async function start(env: Environment) {
     storage: new D1Storage(env.DB),
     origin: env.PUBLIC_ORIGIN,
     stripe: { secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET },
+    // Where a visitor who has not picked an account is sent when they press a button.
+    signInPage: '/plan',
     account: (request) => {
       const cookie = /(?:^|; )account=([^;]*)/.exec(request.headers.get('cookie') ?? '');
-      return { id: signedIn(cookie?.[1]).id, canManage: true };
+      const account = signedIn(cookie?.[1]);
+      return account && { id: account.id, canManage: true };
     },
     // What goes wrong is read in the Worker's log.
     onError: (error) => console.error(error.code, error.accountId, error.message),
   });
-  return createApplication({
+  const application = await createApplication({
     publicOrigin: env.PUBLIC_ORIGIN,
     generation: { directory: '', manifest },
     registry,
@@ -548,20 +603,36 @@ async function start(env: Environment) {
       handle: ({ event, resolve }) => {
         event.setHeaders({ 'content-security-policy': POLICY });
         event.locals.account = signedIn(event.cookies.get('account'));
+        event.locals.accounts = accounts;
         event.locals.billing = billing;
         return resolve(event);
       },
     },
   });
+  return { application, billing };
 }
 
-let application: ReturnType<typeof start> | undefined;
+let started: ReturnType<typeof start> | undefined;
+
+/** Starts once for every request, and again if starting failed. */
+function running(env: Environment) {
+  started ??= start(env).catch((error: unknown) => {
+    started = undefined;
+    throw error;
+  });
+  return started;
+}
 
 export default {
   async fetch(request: Request, env: Environment, context: BackgroundContext): Promise<Response> {
-    application ??= start(env);
-    const running = await application;
-    return running.fetch(request, context);
+    const { application } = await running(env);
+    return application.fetch(request, context);
+  },
+  // Reads again what a missed event left wrong, for the 100 accounts read longest ago.
+  // `wrangler.jsonc` says when.
+  async scheduled(_controller: unknown, env: Environment): Promise<void> {
+    const { billing } = await running(env);
+    await billing.refreshStale({ limit: 100 });
   },
 };
 ```
@@ -581,20 +652,18 @@ export function load({ locals, url }: ServerLoadEvent) {
 }
 ```
 
-`routes/+layout.svelte` holds the navigation, the account picker and that message.
+`routes/+layout.svelte` holds the navigation, the signed-in account and that message.
 
 ```svelte
 <script lang="ts">
   import '@lostgradient/cinder/styles';
   import { Alert } from '@lostgradient/cinder/alert';
-  import { Button } from '@lostgradient/cinder/button';
-  import { ButtonGroup } from '@lostgradient/cinder/button-group';
   import { Container } from '@lostgradient/cinder/container';
   import { Navigation } from '@lostgradient/cinder/navigation';
   import { NavigationItem } from '@lostgradient/cinder/navigation-item';
   import { Stack } from '@lostgradient/cinder/stack';
 
-  import { accounts } from '../accounts.ts';
+  import AccountButtons from '../account-buttons.svelte';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
@@ -628,25 +697,9 @@ export function load({ locals, url }: ServerLoadEvent) {
       {/each}
     {/snippet}
     {#snippet actions()}
-      <form method="post" action="/account">
-        <Stack direction="row" align="center" gap="var(--cinder-space-2)">
-          <span>Signed in as</span>
-          <ButtonGroup label="Signed in as">
-            {#each accounts as account (account.id)}
-              <Button
-                type="submit"
-                name="account"
-                value={account.id}
-                size="sm"
-                variant={account.id === data.account?.id ? 'primary' : 'secondary'}
-                aria-pressed={account.id === data.account?.id}
-              >
-                {account.name}
-              </Button>
-            {/each}
-          </ButtonGroup>
-        </Stack>
-      </form>
+      {#if data.account}
+        <AccountButtons account={data.account} />
+      {/if}
     {/snippet}
   </Navigation>
 </Container>
@@ -661,21 +714,32 @@ export function load({ locals, url }: ServerLoadEvent) {
 </Container>
 ```
 
-`routes/account/+server.ts` remembers which account was picked.
+`routes/account/+server.ts` remembers which account was picked, and refuses any other.
+
+```ts
+import { error, redirect, type RequestEvent } from '@lostgradient/velveteen/server';
+
+// Stands in for signing in: it remembers which of the two accounts was picked.
+export async function POST({ request, cookies, locals, url }: RequestEvent) {
+  const picked = (await request.formData()).get('account');
+  const account = locals.accounts?.find(({ id }) => id === picked);
+  if (!account) error(400, 'There is no such account.');
+  // Some browsers drop a secure cookie from http://localhost, where you run this.
+  const secure = url.protocol === 'https:';
+  cookies.set('account', account.id, { path: '/', httpOnly: true, secure, sameSite: 'lax' });
+  redirect(303, '/plan');
+}
+```
+
+`routes/sign-out/+server.ts` forgets it.
 
 ```ts
 import { redirect, type RequestEvent } from '@lostgradient/velveteen/server';
 
-// Stands in for signing in: it remembers which of the two accounts was picked.
-export async function POST({ request, cookies, url }: RequestEvent) {
-  const form = await request.formData();
-  const account = form.get('account');
-  if (typeof account === 'string') {
-    // Some browsers drop a secure cookie from http://localhost, where you run this.
-    const secure = url.protocol === 'https:';
-    cookies.set('account', account, { path: '/', httpOnly: true, secure, sameSite: 'lax' });
-  }
-  redirect(303, '/plan');
+export function POST({ cookies, url }: RequestEvent) {
+  const secure = url.protocol === 'https:';
+  cookies.delete('account', { path: '/', httpOnly: true, secure, sameSite: 'lax' });
+  redirect(303, '/');
 }
 ```
 
@@ -733,8 +797,8 @@ export async function POST({ request, cookies, url }: RequestEvent) {
 import { error, type ServerLoadEvent } from '@lostgradient/velveteen/server';
 
 export async function load({ locals: { account, billing } }: ServerLoadEvent) {
-  if (!account || !billing) error(500, 'The handle hook did not run.');
-  return { summary: await billing.summary(account.id) };
+  if (!billing) error(500, 'The handle hook did not run.');
+  return { summary: account ? await billing.summary(account.id) : null };
 }
 ```
 
@@ -743,11 +807,13 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 ```svelte
 <script lang="ts">
   import type { PlanState, PurchaseStatus } from '@lostgradient/billing';
+  import { EmptyState } from '@lostgradient/cinder/empty-state';
   import { GroupedList } from '@lostgradient/cinder/grouped-list';
   import { GroupedListItem } from '@lostgradient/cinder/grouped-list-item';
   import { PageHeader } from '@lostgradient/cinder/page-header';
   import { PlanSummary } from '@lostgradient/cinder/plan-summary';
 
+  import AccountButtons from '../../account-buttons.svelte';
   import catalog, { featureNames } from '../../catalog.ts';
   import { inWords, money } from '../../format.ts';
   import type { PageProps } from './$types';
@@ -786,7 +852,8 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     };
   }
 
-  const plan = $derived(data.summary.plan);
+  const plan = $derived(data.summary?.plan);
+  const purchases = $derived(data.summary?.purchases ?? []);
 </script>
 
 <svelte:head>
@@ -795,7 +862,11 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 
 <PageHeader title="Your plan" />
 
-{#if plan}
+{#if !data.summary}
+  <EmptyState headingLevel={2} title="Pick an account" description="Then you can see its plan.">
+    {#snippet action()}<AccountButtons account={null} />{/snippet}
+  </EmptyState>
+{:else if plan}
   <PlanSummary
     plan={shown(plan)}
     manageAction={{ action: '/billing/portal', fields: { returnTo: '/plan' } }}
@@ -805,9 +876,9 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   <PlanSummary emptyCallToAction={{ label: 'See pricing', href: '/' }} />
 {/if}
 
-{#if data.summary.purchases.length > 0}
+{#if purchases.length > 0}
   <GroupedList header="One-time purchases">
-    {#each data.summary.purchases as purchase (purchase.id)}
+    {#each purchases as purchase (purchase.id)}
       <GroupedListItem>
         {#snippet title()}{purchase.name}{/snippet}
         {#snippet subtitle()}Bought {inWords(purchase.purchasedAt)}{/snippet}
@@ -824,9 +895,10 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 import { error, type ServerLoadEvent } from '@lostgradient/velveteen/server';
 
 export async function load({ locals: { account, billing } }: ServerLoadEvent) {
-  if (!account || !billing) error(500, 'The handle hook did not run.');
+  if (!billing) error(500, 'The handle hook did not run.');
   // Decide access on the server, and send a locked account nothing it has not paid for.
-  return { open: await billing.has(account.id, 'export') };
+  // `null` is a visitor who has not picked an account.
+  return { open: account ? await billing.has(account.id, 'export') : null };
 }
 ```
 
@@ -835,10 +907,12 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 ```svelte
 <script lang="ts">
   import { Alert } from '@lostgradient/cinder/alert';
+  import { EmptyState } from '@lostgradient/cinder/empty-state';
   import { Link } from '@lostgradient/cinder/link';
   import { PageHeader } from '@lostgradient/cinder/page-header';
   import { UpgradePrompt } from '@lostgradient/cinder/upgrade-prompt';
 
+  import AccountButtons from '../../account-buttons.svelte';
   import catalog from '../../catalog.ts';
   import { money } from '../../format.ts';
   import type { PageProps } from './$types';
@@ -854,7 +928,15 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 
 <PageHeader title="Export" />
 
-{#if data.open}
+{#if data.open === null}
+  <EmptyState
+    headingLevel={2}
+    title="Pick an account"
+    description="Then you can see whether it can export."
+  >
+    {#snippet action()}<AccountButtons account={null} />{/snippet}
+  </EmptyState>
+{:else if data.open}
   <Alert variant="success">Exporting is open. Your drawings are ready.</Alert>
 {:else}
   <UpgradePrompt
@@ -931,7 +1013,7 @@ for (const asset of generation.manifest.assets) {
 }
 ```
 
-`wrangler.jsonc` names the Worker, its files and its D1 database. `bun run start` runs it locally and `bun run deploy` deploys it.
+`wrangler.jsonc` names the Worker, its files, its D1 database, its schedule and its address.
 
 ```jsonc
 {
@@ -943,10 +1025,45 @@ for (const asset of generation.manifest.assets) {
   "assets": { "directory": "artifact/public", "binding": "ASSETS" },
   // Without a database id, the first `wrangler deploy` makes the database.
   "d1_databases": [{ "binding": "DB", "database_name": "billing-consumer" }],
+  // Once a day, the `scheduled` handler reads Stripe again for what an event did not say.
+  "triggers": { "crons": ["17 4 * * *"] },
   // The one address the application answers at. A deployment names its own.
   "vars": { "PUBLIC_ORIGIN": "http://localhost:8787" },
 }
 ```
+
+## Running and deploying it
+
+You need [Bun](https://bun.com), a [Stripe sandbox](https://docs.stripe.com/sandboxes) with its secret key and, to deploy, a Cloudflare account. In the folder that holds the files above, install the packages and push the catalog to the sandbox:
+
+```sh
+bun install
+STRIPE_SECRET_KEY=sk_test_... bunx --bun billing push --catalog catalog.ts
+```
+
+To run it on your machine, put the sandbox's key and a webhook signing secret in `.dev.vars`, which Git ignores:
+
+```sh
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+Stripe can't send events to your machine, so any value of 16 or more characters after `whsec_` will do there. A payment shows when checkout sends you back, and a later refund or cancellation does not show. `bun run start` then serves http://localhost:8787 with a D1 database of its own, whose tables the application makes when it starts. `bun run check` type-checks it, pages included.
+
+To deploy, sign in to Cloudflare, give the Worker its two secrets and deploy it under its address:
+
+```sh
+bunx wrangler login
+bunx wrangler secret put STRIPE_SECRET_KEY
+bunx wrangler secret put STRIPE_WEBHOOK_SECRET
+bun run deploy --var PUBLIC_ORIGIN:https://billing-consumer.your-subdomain.workers.dev
+```
+
+The first deploy makes the D1 database, and each one sets the daily schedule. `PUBLIC_ORIGIN` is the address your Worker really has, with no slash at the end: the application answers only there. Pass it every time you deploy, or put it in `vars` in `wrangler.jsonc` and give `.dev.vars` a `PUBLIC_ORIGIN=http://localhost:8787` line for your machine.
+
+The daily run reads up to 100 accounts, with several requests to Stripe for each. Cloudflare's paid plan has room for that. Its free plan allows 50 [subrequests](https://developers.cloudflare.com/workers/platform/limits/#subrequests) in one run, so lower the limit in `worker.ts` to 5 there.
+
+Last, create the [event destination](#webhooks) with your address followed by `/billing/webhook`, and run `bunx wrangler secret put STRIPE_WEBHOOK_SECRET` again with its signing secret. Until then any well-formed value holds its place, and Stripe's events are refused. Read [Before you sell](#before-you-sell) before you use a live key.
 
 ## Testing
 

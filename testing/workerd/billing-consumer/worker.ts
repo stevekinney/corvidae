@@ -7,7 +7,7 @@ import {
   type BackgroundContext,
 } from '@lostgradient/velveteen/server';
 
-import { signedIn } from './accounts.ts';
+import { accounts, signedIn } from './accounts.ts';
 import catalog from './catalog.ts';
 import { manifest } from './velveteen-manifest.js';
 import { registry } from './velveteen-registry.js';
@@ -20,8 +20,11 @@ interface Environment {
   STRIPE_WEBHOOK_SECRET: string;
 }
 
-// A form on these pages may only lead back here, or on to Stripe.
-const POLICY = "form-action 'self' https://checkout.stripe.com https://billing.stripe.com";
+// A form on these pages may only lead back here, or on to Stripe, and no other site may frame them.
+const POLICY = [
+  "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
+  "frame-ancestors 'none'",
+].join('; ');
 
 async function start(env: Environment) {
   await migrate(env.DB);
@@ -30,14 +33,17 @@ async function start(env: Environment) {
     storage: new D1Storage(env.DB),
     origin: env.PUBLIC_ORIGIN,
     stripe: { secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET },
+    // Where a visitor who has not picked an account is sent when they press a button.
+    signInPage: '/plan',
     account: (request) => {
       const cookie = /(?:^|; )account=([^;]*)/.exec(request.headers.get('cookie') ?? '');
-      return { id: signedIn(cookie?.[1]).id, canManage: true };
+      const account = signedIn(cookie?.[1]);
+      return account && { id: account.id, canManage: true };
     },
     // What goes wrong is read in the Worker's log.
     onError: (error) => console.error(error.code, error.accountId, error.message),
   });
-  return createApplication({
+  const application = await createApplication({
     publicOrigin: env.PUBLIC_ORIGIN,
     generation: { directory: '', manifest },
     registry,
@@ -47,19 +53,35 @@ async function start(env: Environment) {
       handle: ({ event, resolve }) => {
         event.setHeaders({ 'content-security-policy': POLICY });
         event.locals.account = signedIn(event.cookies.get('account'));
+        event.locals.accounts = accounts;
         event.locals.billing = billing;
         return resolve(event);
       },
     },
   });
+  return { application, billing };
 }
 
-let application: ReturnType<typeof start> | undefined;
+let started: ReturnType<typeof start> | undefined;
+
+/** Starts once for every request, and again if starting failed. */
+function running(env: Environment) {
+  started ??= start(env).catch((error: unknown) => {
+    started = undefined;
+    throw error;
+  });
+  return started;
+}
 
 export default {
   async fetch(request: Request, env: Environment, context: BackgroundContext): Promise<Response> {
-    application ??= start(env);
-    const running = await application;
-    return running.fetch(request, context);
+    const { application } = await running(env);
+    return application.fetch(request, context);
+  },
+  // Reads again what a missed event left wrong, for the 100 accounts read longest ago.
+  // `wrangler.jsonc` says when.
+  async scheduled(_controller: unknown, env: Environment): Promise<void> {
+    const { billing } = await running(env);
+    await billing.refreshStale({ limit: 100 });
   },
 };

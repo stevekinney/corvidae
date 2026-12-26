@@ -10,7 +10,7 @@ export const accounts: [Account, Account] = [
   { id: 'account-2', name: 'Grace' },
 ];
 
-/** The account the cookie names, or the first one. */
-export function signedIn(cookie: string | undefined): Account {
-  return accounts.find((account) => account.id === cookie) ?? accounts[0];
+/** The account the cookie names, or `null` for a visitor who has not picked one. */
+export function signedIn(cookie: string | undefined): Account | null {
+  return accounts.find((account) => account.id === cookie) ?? null;
 }

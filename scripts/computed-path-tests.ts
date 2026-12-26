@@ -251,7 +251,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
   {
     changed: ['packages/billing/README.md', 'testing/workerd/billing-consumer/'],
     workspace: 'testing/workerd',
-    tests: ['testing/workerd/src/billing-guide.test.ts'],
+    tests: ['testing/workerd/src/billing-guide.integration.test.ts'],
     reads: "the billing README's guide and every file of the application it builds",
   },
   {
