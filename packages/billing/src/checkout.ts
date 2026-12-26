@@ -272,8 +272,12 @@ export function createCheckout(
     returnTo: string,
   ): Promise<Pressed> {
     const { id: accountId } = account;
-    /** Keys whose sessions can no longer be paid, or were paid and have been read. */
+    /**
+     * Each key with the session known for it then, whose session can no longer be paid or was
+     * paid and has been read. A session learned later is settled in its turn.
+     */
     const settled = new Set<string>();
+    const settlementOf = (key: string, session: string | null) => `${key} ${session}`;
     /** The key this press saved, which another press replacing it means this one lost. */
     let mine: string | undefined;
     let price: string | undefined;
@@ -293,19 +297,19 @@ export function createCheckout(
       }
       price ??= await stripePrice(accountId, name);
 
-      if (saved !== null && !settled.has(saved.idempotencyKey)) {
-        const key = saved.idempotencyKey;
+      const settlement = saved && settlementOf(saved.idempotencyKey, saved.session);
+      if (saved !== null && !settled.has(settlement!)) {
         // A session already read is complete, so there is nothing to settle.
         if (record.facts?.sessions.some(({ id }) => id === saved.session)) {
-          settled.add(key);
+          settled.add(settlement!);
         } else if (saved.stripePrice === price && saved.customer === customer) {
           const joined = await join(accountId, saved, returnTo);
           if (typeof joined !== 'string') return joined;
-          settled.add(key);
+          settled.add(settlement!);
           await refresh(accountId);
         } else {
           const ended = await settle(accountId, saved);
-          settled.add(key);
+          settled.add(settlement!);
           if (ended === 'refresh') await refresh(accountId);
         }
         continue;
@@ -328,7 +332,7 @@ export function createCheckout(
       const arrived = await arrive(accountId, mine, session, {});
       if (arrived === 'expired') return { back: 'failed' };
       if (arrived !== 'complete') return arrived;
-      settled.add(mine);
+      settled.add(settlementOf(mine, session));
       await refresh(accountId);
     }
     report('checkout-failed', 'The account kept changing, so no checkout was started.', accountId);

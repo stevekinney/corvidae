@@ -56,6 +56,22 @@ export async function statusFor(answered: Promise<Response>): Promise<number> {
   return status;
 }
 
+/** A `fetch` that holds the first request `matches` accepts until it is released. */
+export function gated(fetch: Fetch, matches: (request: string) => boolean) {
+  const reached = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let held = false;
+  const through: Fetch = async (input, init) => {
+    if (!held && matches(requestOf(input, init))) {
+      held = true;
+      reached.resolve();
+      await gate.promise;
+    }
+    return fetch(input, init);
+  };
+  return { fetch: through, reached: reached.promise, release: () => gate.resolve() };
+}
+
 export function sessionWatch(shop: Shop) {
   const made: string[] = [];
   let most = 0;
@@ -78,15 +94,33 @@ export function sessionWatch(shop: Shop) {
     most = Math.max(most, stillOpen.length);
     return response;
   };
+  let told = false;
+  let between = false;
+  /** What the held caller has heard from Stripe so far. */
+  const hearing: Fetch = async (input, init) => {
+    const request = requestOf(input, init);
+    const response = await fetch(input, init);
+    if (request.startsWith('GET /v1/checkout/sessions?')) between = true;
+    if (request.startsWith('GET /v1/subscriptions?')) between = false;
+    if (/^GET \/v1\/checkout\/sessions\/\w+$/.test(request) && response.ok) {
+      const { status } = (await response.clone().json()) as { status: string };
+      told ||= status === 'open';
+    }
+    return response;
+  };
   return {
     fetch,
     made,
     open,
     statusOf,
     most: () => most,
+    /** Whether the held caller has read an open session, whose address it then goes to. */
+    told: () => told,
+    /** Whether the held caller has listed sessions and not yet the subscriptions. */
+    betweenLists: () => between,
     /** A caller whose store and network stop where `hold` says. */
     held: (hold: Hold) =>
-      shop.connect({ storage: hold.storage(shop.storage), fetch: hold.fetch(fetch) }),
+      shop.connect({ storage: hold.storage(shop.storage), fetch: hold.fetch(hearing) }),
     caller: () => shop.connect({ fetch }),
   };
 }
@@ -97,8 +131,8 @@ export type SessionWatch = ReturnType<typeof sessionWatch>;
  * That Stripe never held two sessions that could be paid, and that every completed one is in what
  * was saved after one more read.
  */
-export async function expectNothingLost(shop: Shop, watch: SessionWatch) {
-  expect(watch.most()).toBeLessThanOrEqual(1);
+export async function expectNothingLost(shop: Shop, watch: SessionWatch, atOnce = 1) {
+  expect(watch.most()).toBeLessThanOrEqual(atOnce);
   await shop.billing.refresh('ada');
   const { facts } = await shop.record('ada');
   const saved = facts?.sessions.map(({ id }) => id) ?? [];
