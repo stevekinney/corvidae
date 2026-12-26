@@ -1,9 +1,9 @@
 {
   "issue": "COR-3255",
   "branch": "steve/cor-3255-model-connection-states",
-  "checkedAt": "852fc32211ac9c4bc64d5a3159248c0f394822d2",
+  "checkedAt": "5f07d9fb1ff60a6ce6b8beec92b831c912c06624",
   "briefVersion": "c758d4ee2c4f",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "models-page.test.ts and e2e denied selection, unavailable, permission, limit; limit with denied selection uses the approved sign-in-again words; row 05c deferred when denied is present"
+      "evidence": "models-page.test.ts and e2e denied selection, unavailable, permission, limit; limit with denied selection uses the approved sign-in-again words; a saved API key is named rather than suggested"
     },
     {
       "id": "AC4",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "the matrix tests; connection-host.test.ts turn case now fails with the disconnect outside the turn"
+      "evidence": "the matrix tests; connection-host.test.ts turn case fails with the disconnect outside the turn"
     },
     {
       "id": "AC6",
@@ -38,17 +38,17 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "models-page.test.ts catalog invalidation on expiry, lost plan use and completed sign-in; all three fail without it"
+      "evidence": "models-page.test.ts catalog invalidation on expiry, lost plan use and completed sign-in"
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "models-page.test.ts and e2e refused sign-in, which holds the button until the session subject changes"
+      "evidence": "models-page.test.ts and e2e refused sign-in"
     },
     {
       "id": "AC9",
       "status": "met-on-main",
-      "evidence": "e2e keyboard cases pass on the Sprite; remounting the row on a pending change fails Cancel and both attempt-failed cases, and on a busy change fails the failed start"
+      "evidence": "e2e keyboard cases pass on a Sprite; two remount controls fail all four"
     },
     {
       "id": "AC10",
@@ -58,12 +58,12 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "e2e 'model connections' passes on a Sprite at 83aaaf2fd8, and the changed case at 852fc32211"
+      "evidence": "e2e settings-models.spec.ts passes on a Sprite at 5f07d9fb1f, 49 cases"
     },
     {
       "id": "AC12",
-      "status": "not-met",
-      "evidence": "round-two captures at 320, 375, 768, 1280 and 1920, light and dark; the independent review's verdicts are not recorded by the worker"
+      "status": "met-on-branch",
+      "evidence": "independent design review approved at 21ea920413, as relayed by the coordinator; row 05d now matches, row 05c still deferred"
     }
   ]
 }
