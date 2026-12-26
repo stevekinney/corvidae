@@ -974,8 +974,10 @@ for (const width of RETRIED_STEPS_WIDTHS) {
     const tries = steps.locator('[data-step-tries]');
     await expect(tries).toContainText('3 tries, 10s to 40s apart');
     await expect(tries).toContainText('Failed before: GitHub');
-    await expect(steps.getByRole('button', { name: /Try 1.*Failed/ })).toBeVisible();
-    await expect(steps.getByRole('button', { name: /Try 2.*Failed/ })).toBeVisible();
+    // Said on the row and to a screen reader, which hears the outcome first.
+    await expect(steps.locator('.ib-step-row__try')).toHaveText(['Failed', 'Failed']);
+    await expect(steps.getByRole('button', { name: /Failed.*Try 1/ })).toBeVisible();
+    await expect(steps.getByRole('button', { name: /Failed.*Try 2/ })).toBeVisible();
     await captureForDesignReview(page, {
       route: '/runs/:run',
       state: 'retried step that worked',
