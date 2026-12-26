@@ -70,7 +70,13 @@ type Options = {
    * the rule runs here, with `event.url.origin` as the public origin.
    */
   admitted?: boolean;
+  /**
+   * Whether this caller may run every one of these functions; `protect` supplies it. It is asked
+   * before anything is looked up, so an unknown name is answered as a private one is.
+   */
+  permits?: ((names: readonly string[]) => Promise<boolean>) | undefined;
 };
+const unauthorized = () => remoteFailure(401, "Unauthorized");
 type Result = RemoteBatchSuccess | RemoteBatchFailure;
 type Job = { input: unknown; indexes: number[] };
 
@@ -216,13 +222,18 @@ async function dispatchBatch(
       !Object.hasOwn(entry, "input")
     )
       return failure(400, "Bad Request");
-    const definition = known(definitions, entry.name)
-      ? definitions[entry.name]
-      : undefined;
+    entries.push({ name: entry.name, input: entry.input });
+  }
+  if (
+    options.permits &&
+    !(await options.permits(entries.map(({ name }) => name)))
+  )
+    return unauthorized();
+  for (const { name } of entries) {
+    const definition = known(definitions, name) ? definitions[name] : undefined;
     if (!definition) return failure(404, "Not Found");
     if (definition.kind !== "query")
       return failure(400, "Batch Requires Queries");
-    entries.push({ name: entry.name, input: entry.input });
   }
   return respond({
     version: 1,
@@ -254,8 +265,11 @@ export async function dispatchRemote(
   } catch {
     return failure(400, "Bad Request");
   }
-  if (name !== remoteBatchPath && !known(definitions, name))
-    return failure(404, "Not Found");
+  if (name !== remoteBatchPath) {
+    if (options.permits && !(await options.permits([name])))
+      return unauthorized();
+    if (!known(definitions, name)) return failure(404, "Not Found");
+  }
   if (
     request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
     remoteContentType
@@ -332,7 +346,7 @@ async function refreshQueries(
   event: RequestEvent,
   options: Options,
 ) {
-  const entries = requested.filter(({ name, input }) => {
+  const candidates = requested.filter(({ name, input }) => {
     if (!known(definitions, name) || definitions[name]?.kind !== "query")
       return false;
     try {
@@ -342,6 +356,16 @@ async function refreshQueries(
       return false;
     }
   });
+  // A public command must not hand a private query's value to a caller who may not run it. The
+  // command has committed by now, so a check that throws drops the query and keeps the result.
+  const entries: RemoteBatchEntry[] = [];
+  for (const entry of candidates)
+    try {
+      if (!options.permits || (await options.permits([entry.name])))
+        entries.push(entry);
+    } catch (cause) {
+      console.error("Could not authorize a refreshed query", cause);
+    }
   const results = await resolveQueries(entries, definitions, event, options);
   return results.map((result, index) => ({
     input: entries[index]?.input,
