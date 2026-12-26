@@ -475,6 +475,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       // COR-3589: the group with no line around it, tinted in light.
       edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      // COR-3628: the time column as wide as the list's widest window.
+      timeColumn: { optional: true, type_kind: 'TSUnionType', default: L('fixed') },
       onItemAdd: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       method: { optional: true, type_kind: 'TSUnionType', default: L('post') },
       hiddenFields: { optional: true, type_kind: 'TSTypeReference', default: L({}) },
@@ -937,6 +939,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       // COR-3558: a `grouped` row drawn as a time-led GroupedListItem.
       timed: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      // COR-3628: the placeholder's time column, as GroupedList's.
+      timeColumn: { optional: true, type_kind: 'TSUnionType', default: L('fixed') },
       chevronColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       dayBand: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2423: the day band's own words, its label and an optional muted detail

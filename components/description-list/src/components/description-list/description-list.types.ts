@@ -110,8 +110,13 @@ export type DescriptionListFormattedValue =
   | DescriptionListCode
   | DescriptionListEmpty;
 
-/** Term definition content: plain text, rich snippet content, or a value the list formats. */
-export type DescriptionListDefinition = string | Snippet | DescriptionListFormattedValue;
+/**
+ * Term definition content: plain text, rich snippet content, or a value the list formats. A
+ * snippet receives its own item, so rows built from data can share one; a snippet that takes no
+ * argument works too.
+ */
+export type DescriptionListDefinition =
+  string | Snippet<[DescriptionListItem]> | DescriptionListFormattedValue;
 export type DescriptionListItem = {
   /**
    * Stable identity for keyed rendering. Falls back to `term` when omitted.
@@ -121,8 +126,8 @@ export type DescriptionListItem = {
   /** The label rendered inside `<dt>`. */
   term: string;
   /**
-   * The value rendered inside `<dd>`. Plain text, a snippet, or a formatted
-   * value: `{ type: 'timestamp' }`, `{ type: 'identifier' }`, `{ type: 'tags' }`,
+   * The value rendered inside `<dd>`. Plain text, a snippet (which receives this item), or a
+   * formatted value: `{ type: 'timestamp' }`, `{ type: 'identifier' }`, `{ type: 'tags' }`,
    * `{ type: 'code' }` or `{ type: 'empty' }`.
    */
   definition: DescriptionListDefinition;

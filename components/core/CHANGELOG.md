@@ -8,6 +8,11 @@
 - `Section` accepts `size="large"`: a 24px title, and 20px when the section is narrower than 30rem, as on a phone. Its actions keep their size, centred on the title's line.
 - `Card` accepts `edged`: with `edged={false}` a `card` or `well` card is one fill with no line or shadow. A linked or clickable one deepens its fill on hover and press, and forced colors keeps an edge. A muted region there takes no tint or extra space.
 - `AppBar`: the focus ring of a link in the `title` snippet is no longer cut off.
+- `GroupedList` accepts `timeColumn`. With `timeColumn="widest"` a time-led list has one time column as wide as its widest window or caption (each time-led row then draws its lead beside its content element, not inside it), so a long window no longer runs past a fixed width. In a narrow box a window wraps after its dash so names keep their words whole, and with enlarged text every time goes above its name. `--cinder-grouped-list-item-time-column-min-width` sets its least width, and `Skeleton`'s timed rows accept the same `timeColumn`.
+- `GroupedListItem`'s stale age shares a baseline with the trailing value beside it, where the smaller age sat higher.
+- `Navigation` and `Footer` can line their contents up with a page's column while their surfaces still span it: set `--cinder-navigation-content-max-inline-size` or `--cinder-footer-content-max-inline-size`, and `--cinder-navigation-padding-inline` or `--cinder-footer-padding-inline` for the column's side padding.
+- A `DescriptionList` `definition` snippet receives its item, so rows built from data can share one.
+- A `breakable` `Chip` centers its leading icon on the label's first line; with a `leadingIcon`, its icon and label are wrapped in `cinder-chip__content`. On one line the icon sat at the top of the chip.
 - `SelectableRow` accepts `opensDetail`. While its `ListDetail` shows one pane at a time, as on a phone, the row ends in an arrow that says pressing it opens the item.
 - A link in the `facts` of a hero `PageHeader`, such as a `KeyFacts` value with an `href`, is white on the accent and night bands, where it was too faint to read.
 - `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.

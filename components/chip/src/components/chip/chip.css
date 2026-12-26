@@ -41,9 +41,19 @@
     unicode-bidi: isolate;
   }
 
+  /* The icon and the label as one pair, centered by the chip. Inside the pair the icon is one label
+     line tall at the top, so it centers on the label's first line however many lines there are. */
+  .cinder-chip[data-cinder-breakable] .cinder-chip__content {
+    display: flex;
+    align-items: flex-start;
+    gap: inherit;
+    min-inline-size: 0;
+  }
+
   .cinder-chip[data-cinder-breakable] .cinder-chip__icon {
     flex: 0 0 auto;
-    align-self: flex-start;
+    block-size: 1lh;
+    line-height: inherit;
   }
 
   .cinder-chip[data-cinder-breakable] .cinder-chip__remove {

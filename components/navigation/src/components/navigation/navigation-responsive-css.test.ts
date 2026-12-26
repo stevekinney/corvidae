@@ -28,8 +28,9 @@ describe('Navigation responsive CSS', () => {
 
   test('a bottom bar under 360px drops its edge and tab padding so five labels fit (COR-2445)', () => {
     // The bar cannot query its own size, so its inline padding sits on the tab row.
+    // Without a page's content width the padding is zero; with one, it only centers the tab row.
     expect(navigationCss).toMatch(
-      /\.cinder-navigation\[data-cinder-placement='bottom'\]\s*\{[^}]*padding-inline:\s*0;/,
+      /\.cinder-navigation\[data-cinder-placement='bottom'\]\s*\{[^}]*padding-inline:\s*max\(0px, \(100% - var\(--cinder-navigation-content-max-inline-size, 100%\)\) \/ 2\);/,
     );
     expect(navigationCss).toMatch(
       /\.cinder-navigation__items \{[^}]*padding-inline:\s*var\(--cinder-space-1\);/,
