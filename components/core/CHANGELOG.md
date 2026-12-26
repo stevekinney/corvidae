@@ -2,6 +2,7 @@
 
 ## 0.44.0
 
+- Comfortable density no longer darkens the light inset fill: wells, filled fields and borderless lists draw the shared `--cinder-surface-inset`, `oklch(95.5% 0.002 265)`, in place of 92.5%. Dark is unchanged.
 - A linked or clickable `plain` `Card` now shows hover and press: a tint behind it, 12px past its words on both sides, and an edge there in forced colors. At rest it draws nothing, as before.
 - `AppBar`'s back chevron points right on a right-to-left page, where it pointed into the title. A left-to-right region inside one keeps it pointing left.
 - `WeekSchedule` keeps each time readable in a right-to-left container, where "2:00 pm" was drawn as "pm 2:00". Each `<time>` now takes its direction from its own words (`dir="auto"`); the two ends of a range still follow the container.
