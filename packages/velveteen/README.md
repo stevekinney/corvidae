@@ -147,9 +147,9 @@ export default {
 };
 ```
 
-A string in `public` that starts with `/` is a route id, such as `/blog/[slug]`, or a path, such as `/blog/hello`, both without the base path. Any other string is the name of a remote query, command or form. A path names the address a request is served from after [`reroute`](#the-handle-hook), so a public address rerouted to a private route stays private. The `signIn` page is always public.
+A string in `public` that starts with `/` is a route id, such as `/blog/[slug]`, or a path, such as `/blog/hello`, both without the base path. Any other string is the name of a remote query, command or form, and opens all of them that share it: listing `subscribe` for a form also opens a query and a command called `subscribe`. A path names the address a request is served from after [`reroute`](#the-handle-hook), so a public address rerouted to a private route stays private. The `signIn` page is always public.
 
-Everything else calls `allow`, which passes a caller only by answering `true`; any other answer, or a throw, refuses. A refused `GET` or `HEAD` for a page or its data is redirected to `signIn` with `returnTo`. Anything else, such as an action, an endpoint, a mount or a remote function, is answered 401. No load, action or handler runs first.
+Everything else calls `allow`, which passes a caller only by answering `true`; any other answer, or a throw, refuses. A refused `GET` or `HEAD` for a page or its data is redirected to `signIn` with `returnTo`. Anything else, such as an action, an endpoint, a mount or a remote function, is answered 401. No load, action or handler runs first. An address no route matches is answered the same way as a private page, so the answer does not say which exists. An endpoint or a mount is answered 401 even to a browser asking for HTML, which an unknown address redirects, so a caller can tell that one exists there.
 
 - An address no route matches is private, and so is one that cannot be routed.
 - A remote request passes only when every function it names is listed. A batch with one private query is refused whole.
@@ -157,6 +157,9 @@ Everything else calls `allow`, which passes a caller only by answering `true`; a
 - A public command's `refresh` skips a private query for a caller `allow` refuses.
 - A mount is private, whatever `public` lists, unless it declares [`checksOwnCallers`](#mounts). That includes a `signIn` page that a mount serves.
 - A refusal is `private, no-store`, and so is a private response that does not already say `private` or `no-store`, so a shared cache never keeps one.
+- A listed page or endpoint that reads a private route with `event.fetch` is answered `private, no-store` too, whatever it declared. A read that starts after a response declaring a shared-cacheable `cache-control` has gone out, as a streamed load or background work can, is refused.
+
+`event.platform` is the `platform` option as it was given. Without one it is `undefined`, although its type is `VelveteenPlatform`, so give it wherever you declare members.
 
 Compose it with `sequence` after the hook that fills `event.locals`, when `allow` reads them: `sequence(identify, protect(options))`.
 
