@@ -830,12 +830,14 @@
         "src/private-routes/**/+page.svelte!",
         "src/private-routes/**/+page.server.ts!",
         "src/host/{cli,dev,serve,refund-operations}.ts!",
-        "src/host/supervisor-owned.test-support.ts"
+        "src/host/supervisor-owned.test-support.ts",
+        "src/lib/host-chatgpt.test-d.ts"
       ],
       "project": [
         "src/**/*.{ts,svelte}!",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
+        "!src/lib/host-chatgpt.test-d.ts!",
         "!src/**/*.test-harness.svelte!",
         "!src/**/*.test-support.ts!",
         "!src/**/*.spec.ts!",

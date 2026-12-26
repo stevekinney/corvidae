@@ -6,7 +6,7 @@ Table's `stackBelow` follows this rule (COR-2771). Its stacked forms are size co
 
 Viewport queries are reserved for viewport-owned behavior: app shells, drawers, and modality switches where the viewport itself is the constraint. The documented exceptions share one set of breakpoints: phones are narrower than 640px, tablets run from 640px to 1023px, and desktops start at 1024px.
 
-- Sidebar's mobile Drawer switch (`SIDEBAR_MOBILE_BREAKPOINT`, `639.98px`), so tablets keep the inline column and its icon rail.
+- Sidebar's mobile drawer switch (`SIDEBAR_MOBILE_BREAKPOINT`, `639.98px`), so tablets keep the inline column and its icon rail.
 - Modal's and ConfirmDialog's `sheetBelow`, which dock every dialog as a bottom sheet on a narrow screen. Both default to 760px (`DIALOG_SHEET_BREAKPOINT`, wider than the phone breakpoint: a 32rem card on a 640px to 759px screen leaves too little either side), so a form modal and a confirmation share one presentation. The rule reads the viewport, not a container, because a dialog opens in the top layer and has no sized ancestor.
 - Popover, Dropdown, Combobox, listbox Select, and MultiSelect use `sheetBelow` to switch to a bottom sheet on a phone. A Popover whose trigger is inside an open modal dialog stays anchored at every viewport width. This keeps Combobox, listbox Select, and MultiSelect options anchored to their fields inside a Modal or modal Drawer, including a bottom sheet.
 - Tabs' optional `collapseBelow` (off by default), which turns a horizontal tab bar into one select. It is a phone-form choice made in script (`useViewportBelow`), so what is not shown is not in the page.

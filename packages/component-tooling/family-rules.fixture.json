@@ -13,6 +13,11 @@
   "families": [
     { "name": "accordion", "components": ["accordion", "accordion-item"], "reason": "compound" },
     {
+      "name": "account-security",
+      "components": ["passkey-list", "session-list"],
+      "reason": "the two lists of an account's security settings (COR-3536 planner decision)"
+    },
+    {
       "name": "button",
       "components": ["button", "button-group"],
       "reason": "they share button-group-context"

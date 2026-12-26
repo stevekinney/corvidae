@@ -33,17 +33,17 @@ test('nested submenu keyboard navigation stays scoped inside a shadow root', asy
     shadow.append(menu);
   });
 
-  const products = page.getByRole('button', { name: 'Products' });
+  const products = page.locator('summary', { hasText: 'Products' });
   await products.focus();
   await products.press('ArrowDown');
   await expect(page.getByRole('link', { name: 'Components' })).toBeFocused();
 
   await page.getByRole('link', { name: 'Components' }).press('Tab');
   await page.getByRole('link', { name: 'Design tokens' }).press('Tab');
-  const frontend = page.getByRole('button', { name: 'Frontend' });
+  const frontend = page.locator('summary', { hasText: 'Frontend' });
   await expect(frontend).toBeFocused();
   await frontend.press('ArrowDown');
-  const backend = page.getByRole('button', { name: 'Backend' });
+  const backend = page.locator('summary', { hasText: 'Backend' });
   await expect(backend).toBeFocused();
   await backend.press('ArrowRight');
   const apis = page.getByRole('link', { name: 'APIs' });
@@ -52,7 +52,7 @@ test('nested submenu keyboard navigation stays scoped inside a shadow root', asy
   await expect(backend).toBeFocused();
   await backend.press('Escape');
   await expect(products).toBeFocused();
-  await expect(page.locator('.cinder-mega-menu__content')).toHaveCount(0);
+  await expect(page.locator('details[open] .cinder-mega-menu__content')).toHaveCount(0);
 });
 
 test('mobile submenu layout wraps the flyout beneath its list without overflowing', async ({
@@ -64,19 +64,21 @@ test('mobile submenu layout wraps the flyout beneath its list without overflowin
     viewport: mobile,
   });
 
-  await page.getByRole('button', { name: 'Products' }).click();
-  const frontend = page.getByRole('button', { name: 'Frontend' });
+  await page.locator('summary', { hasText: 'Products' }).click();
+  const frontend = page.locator('summary', { hasText: 'Frontend' });
   await frontend.focus();
   await frontend.press('ArrowDown');
-  const backend = page.getByRole('button', { name: 'Backend' });
+  const backend = page.locator('summary', { hasText: 'Backend' });
   await expect(backend).toBeFocused();
   await backend.press('ArrowRight');
   await expect(page.getByRole('link', { name: 'APIs' })).toBeFocused();
 
   const layout = await page.locator('.cinder-mega-menu__sub').evaluate((submenu) => {
-    const list = submenu.querySelector('.cinder-mega-menu__submenu-list')?.getBoundingClientRect();
+    // The list items add no box, so the list ends where its last trigger does.
+    const triggers = submenu.querySelectorAll('.cinder-mega-menu__submenu-trigger');
+    const list = triggers[triggers.length - 1]?.getBoundingClientRect();
     const panel = submenu
-      .querySelector('.cinder-mega-menu__submenu-panel')
+      .querySelector('details[open] > .cinder-mega-menu__submenu-panel')
       ?.getBoundingClientRect();
     if (!list || !panel) throw new Error('Missing nested submenu layout regions.');
     return {
