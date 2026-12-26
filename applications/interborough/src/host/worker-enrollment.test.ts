@@ -1691,8 +1691,7 @@ function invoke(
   principal: object,
 ): Promise<unknown> {
   const operation = operations.find((entry) => entry.name === `interborough.workers.${name}`)!;
-  return (async () =>
-    (operation.invoke as (call: object) => unknown)({ input, principal }))() as Promise<unknown>;
+  return (async () => (operation.invoke as (call: object) => unknown)({ input, principal }))();
 }
 
 describe('AC2 the operations check for a service actor themselves', () => {
@@ -1831,9 +1830,8 @@ describe('a damaged row is skipped, never granted and never replaced', () => {
     const bytes = await damage(world, key);
     const warn = spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      expect((await world.list()).map((entry) => entry.installationId)).toEqual([
-        kept.installationId,
-      ]);
+      const listed = await world.list();
+      expect(listed.map((entry) => entry.installationId)).toEqual([kept.installationId]);
       expect(warn.mock.calls.flat().join(' ')).toContain(revoked.installationId);
     } finally {
       warn.mockRestore();
