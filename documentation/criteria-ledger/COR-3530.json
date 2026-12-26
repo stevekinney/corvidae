@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3530",
+  "branch": "steve/cor-3530-private-routes",
+  "checkedAt": "58425dc8903230110ea56dd95cb695afd23d31cc",
+  "briefVersion": "0b61aacd5376",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "tests/server/protect.test.ts: the request table, 'the signIn page', 'composed with other handlers'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "protect.test.ts rows 'rerouted public-looking address to a private page' and 'rerouted private-looking address to a public page', 'dynamic route by id' and 'by path'"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "protect.test.ts rows 'batch', 'remote form posted to a public page', and 'remote functions'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "protect.test.ts 'a mount that checks its own callers' and the four undeclared mount groups; README Mounts"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "tests/types/generated/consumer-fixtures.ts platform/ fixtures: hooks, load, action and endpoint read a declared binding; four invalid ones fail with TS2339; test:types exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/README.md 'Private routes': Worker example and the warning that files are served without protect"
+    }
+  ]
+}
