@@ -5,7 +5,7 @@
    * log). The heading is the same on every tab; the tab is the breadcrumb's leaf ("Health ›
    * Storage"). Each tab is its own address, so choosing one navigates, and the tab that is open
    * is the page's own, not the address's `?tab=`. Below 640 pixels Cinder's tabs collapse to one
-   * select reading "Section: Storage"; a bar that overflows at a tablet width fades at its end.
+   * select reading "Storage"; a bar that overflows at a tablet width fades at its end.
    *
    * Diagnostics (metrics, alerts and checks) is not a tab. It sits behind the Advanced disclosure
    * at the foot of Overview (`advanced-diagnostics.svelte`).
