@@ -1142,6 +1142,9 @@ describe('ListDetail', () => {
     const header = css.match(/\.cinder-list-detail__header \{[^}]*\}/)?.[0];
     const row = css.match(/\.cinder-list-detail__row \{[^}]*\}/)?.[0];
     expect(header).toContain('padding: var(--cinder-space-4);');
+    // No rule under the header or the Back row: rows fade out under the header instead.
+    expect(header).not.toContain('border');
+    expect(css.match(/\.cinder-list-detail__back \{[^}]*\}/)?.[0]).not.toContain('border');
     expect(row).toContain('margin: 0;');
     expect(row).toContain('padding: var(--cinder-space-0-5) var(--cinder-space-2);');
     expect(css).toMatch(

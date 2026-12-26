@@ -260,10 +260,10 @@ describe('portable DTCG documents', () => {
     expect(exported.files.map((file) => file.label)).toEqual([
       'Light mode, default motion',
       'Light mode, reduced motion',
-      'Light mode, forced reduced motion',
+      'Light mode, always reduced motion',
       'Dark mode, default motion',
       'Dark mode, reduced motion',
-      'Dark mode, forced reduced motion',
+      'Dark mode, always reduced motion',
       'Report on what was left out',
     ]);
     expect(released.portable.omitted.map((o) => o.path)).toEqual(cssOnlyPaths);

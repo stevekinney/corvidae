@@ -12,6 +12,7 @@
 <script lang="ts">
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
+  import { ChevronRight } from '@lostgradient/foundation/components/icons/index.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { SelectableRowProps } from './selectable-row.types.ts';
   import './selectable-row.css';
@@ -22,6 +23,7 @@
     clampDescription = true,
     selected = false,
     selectedIndicator = 'bar',
+    opensDetail = false,
     selectedState = 'pressed',
     href,
     currentValue = 'true',
@@ -38,6 +40,7 @@
     ...rest
   }: SelectableRowProps = $props();
 
+  const showsArrow = $derived(opensDetail && layout === 'default' && !trailingActions);
   const isLink = $derived(href !== undefined);
   const selectedDataAttribute = $derived(selected ? '' : undefined);
   const ariaPressed = $derived(!isLink && selectedState === 'pressed' ? selected : undefined);
@@ -80,6 +83,7 @@
     layout === 'status' && 'cinder-selectable-row--status-layout',
     leading && 'cinder-selectable-row--has-leading',
     trailingActions && 'cinder-selectable-row--has-trailing-actions',
+    showsArrow && 'cinder-selectable-row--opens-detail',
     className,
   )}
   {style}
@@ -123,6 +127,10 @@
         {/if}
         {#if meta}<span class="cinder-selectable-row__meta">{@render meta()}</span>{/if}
       </span>
+    {/if}
+    {#if showsArrow}
+      <span class="cinder-selectable-row__arrow" aria-hidden="true"><ChevronRight size={16} /></span
+      >
     {/if}
   {/snippet}
   {#if isLink}

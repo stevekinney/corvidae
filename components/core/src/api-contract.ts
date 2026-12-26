@@ -217,6 +217,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('card') },
       edge: { optional: true, type_kind: 'TSTypeReference', default: L('border') },
+      // COR-3620: a filled card with no line or shadow.
+      edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       headerDivider: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       tone: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       suggestedLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Suggested') },
@@ -473,6 +475,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       // COR-3589: the group with no line around it, tinted in light.
       edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      // COR-3628: the time column as wide as the list's widest window.
+      timeColumn: { optional: true, type_kind: 'TSUnionType', default: L('fixed') },
       onItemAdd: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       method: { optional: true, type_kind: 'TSUnionType', default: L('post') },
       hiddenFields: { optional: true, type_kind: 'TSTypeReference', default: L({}) },
@@ -935,6 +939,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       // COR-3558: a `grouped` row drawn as a time-led GroupedListItem.
       timed: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      // COR-3628: the placeholder's time column, as GroupedList's.
+      timeColumn: { optional: true, type_kind: 'TSUnionType', default: L('fixed') },
       chevronColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       dayBand: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2423: the day band's own words, its label and an optional muted detail
@@ -1105,6 +1111,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       text: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
       placement: { optional: true, type_kind: 'TSTypeReference', default: L('top') },
       describe: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      closeOnPress: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       triggerRef: { optional: true, type_kind: 'TSUnionType', default: L(null) },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },

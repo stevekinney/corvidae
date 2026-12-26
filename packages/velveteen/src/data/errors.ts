@@ -70,6 +70,23 @@ export function rootErrorNode(routing: {
   );
   return index === -1 ? null : index;
 }
+/**
+ * What an address no route matches renders through: the routes directory itself, which the scan
+ * always lists first, so its layout and error component apply.
+ */
+export function unmatchedRoute(
+  routing: Parameters<typeof rootErrorNode>[0],
+): Pick<
+  ClientRouteManifest["routes"][number],
+  "ancestors" | "layouts" | "errors" | "leaf"
+> {
+  return {
+    ancestors: [0],
+    layouts: [0],
+    errors: [rootErrorNode(routing)],
+    leaf: undefined,
+  };
+}
 /** Select an error outside a failed layout, preserving only the successful ancestor branch. */
 export function createErrorPayload(
   payload: PagePayload,

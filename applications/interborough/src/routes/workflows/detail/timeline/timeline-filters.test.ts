@@ -52,20 +52,20 @@ describe('filterTimelineEntries', () => {
     expect(result.map((e) => e.step)).toEqual([2, 5]);
   });
 
-  test('waiting matches the steps that have begun and not ended, and no settled step', () => {
-    expect(filterTimelineEntries(entries, 'waiting', new Set([3])).map((e) => e.step)).toEqual([3]);
+  test('running matches the steps that have begun and not ended, and no settled step', () => {
+    expect(filterTimelineEntries(entries, 'running', new Set([3])).map((e) => e.step)).toEqual([3]);
     expect(
       filterTimelineEntries(
         [entry({ status: 'cancelled' }), entry({ status: 'completed' })],
-        'waiting',
+        'running',
         new Set(),
       ),
     ).toEqual([]);
   });
 
-  test('waiting leaves out a running entry the run has left', () => {
+  test('running leaves out a running entry the run has left', () => {
     // Step 3 is kept as running, but the run is not in it, so it is not among the open steps.
-    expect(filterTimelineEntries(entries, 'waiting', new Set())).toEqual([]);
+    expect(filterTimelineEntries(entries, 'running', new Set())).toEqual([]);
   });
 });
 
@@ -73,7 +73,7 @@ describe('timelineQuickFilterLabel', () => {
   test('has a label for every filter', () => {
     expect(timelineQuickFilterLabel('all')).toBe('All');
     expect(timelineQuickFilterLabel('failed')).toBe('Failed');
-    expect(timelineQuickFilterLabel('waiting')).toBe('Waiting');
+    expect(timelineQuickFilterLabel('running')).toBe('Running');
   });
 });
 

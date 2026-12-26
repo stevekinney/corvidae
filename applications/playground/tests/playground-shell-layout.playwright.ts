@@ -292,3 +292,127 @@ test('a preview’s caption is one line, and starts where the component above it
   });
   expect(lines).toBeLessThan(1.5);
 });
+
+test.describe('section tabs', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('a pressed tab stays marked where its section cannot reach the top', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openDocumentation(page, '/page/callout');
+    const tabs = page.locator('.dx-toc__link');
+    const current = page.locator('.dx-toc__link[aria-current="location"]');
+    for (const tab of await tabs.all()) {
+      await tab.click();
+      await expect(current).toHaveText((await tab.textContent())!);
+      // The mark is still right once the page has settled where the tab sent it.
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      await expect(current).toHaveText((await tab.textContent())!);
+    }
+    // Scrolling by hand takes over from the pressed tab.
+    await page.mouse.move(640, 450);
+    await page.mouse.wheel(0, -20_000);
+    await expect(current).toHaveText('Overview');
+  });
+
+  test('high contrast underlines one tab and marks one page', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await openDocumentation(page, '/page/button');
+    const colors = await page.evaluate(() => {
+      const probe = document.createElement('i');
+      const resolve = (name: string) => {
+        probe.style.color = name;
+        document.body.append(probe);
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      };
+      const highlight = resolve('Highlight');
+      return {
+        tabs: [...document.querySelectorAll('.dx-toc__link')]
+          .filter((tab) => getComputedStyle(tab).borderBlockEndColor !== resolve('Canvas'))
+          .map((tab) => tab.textContent?.trim()),
+        pages: [...document.querySelectorAll('.dx-nav__link')]
+          .filter((link) => getComputedStyle(link).backgroundColor === highlight)
+          .map((link) => link.textContent?.trim()),
+      };
+    });
+    expect(colors).toEqual({ tabs: ['Overview'], pages: ['Button'] });
+  });
+});
+
+// Examples mount as the page scrolls past them and push everything after them down.
+for (const slug of ['invocation-rule-builder', 'callout']) {
+  test(`pressing Props on ${slug} stops at the props, though examples load on the way`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await openDocumentation(page, `/page/${slug}`);
+    await page.locator('.dx-toc__link[href="#props"]').click();
+    const gap = () =>
+      page.evaluate(
+        () =>
+          document.getElementById('props')!.getBoundingClientRect().top -
+          document.querySelector('.dx-toc')!.getBoundingClientRect().bottom,
+      );
+    await expect.poll(async () => Math.abs(await gap())).toBeLessThan(80);
+    // A description wraps inside the page instead of running off its edge.
+    const scroller = page.locator('#props .cinder-table-scroll');
+    expect(
+      await scroller.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+}
+
+test('the pressed tab scrolls clear of the fade on a phone', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  await openDocumentation(page, '/page/callout');
+  const tab = page.locator('.dx-toc__link[href="#props"]');
+  await tab.click();
+  const clearance = () =>
+    tab.evaluate((element) => {
+      const strip = element.closest('ul')!.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return Math.min(box.left - strip.left, strip.right - box.right);
+    });
+  // The fade is 40px deep at either edge.
+  await expect.poll(clearance).toBeGreaterThanOrEqual(40);
+});
+
+test('a long component name breaks between its words on a phone', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  await openDocumentation(page, '/page/invocation-rule-builder');
+  const heading = page.getByRole('heading', { level: 1, name: 'InvocationRuleBuilder' });
+  await expect(heading).toBeVisible();
+  const lines = await heading.evaluate((element) => {
+    const range = document.createRange();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const words: number[] = [];
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if (node.textContent!.trim() === '') continue;
+      range.selectNodeContents(node);
+      words.push(range.getClientRects().length);
+    }
+    return words;
+  });
+  expect(lines).toEqual([1, 1, 1]);
+});
+
+for (const width of [390, 1280]) {
+  test(`Show code starts where the example above it does at ${width}px`, async ({ page }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await openDocumentation(page, '/page/button');
+    const stage = page.locator('.dx-example .dx-stage').first();
+    const starts = await stage.evaluate((element) => {
+      const text = document.createRange();
+      const title = element.querySelector('.cinder-accordion-item__title')!;
+      text.selectNodeContents(title);
+      return {
+        example: element.querySelector('.example-preview')!.getBoundingClientRect().left,
+        code: text.getBoundingClientRect().left,
+      };
+    });
+    expect(Math.abs(starts.code - starts.example)).toBeLessThan(1);
+  });
+}
