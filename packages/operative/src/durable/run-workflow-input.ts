@@ -84,6 +84,7 @@ export function initialCursor(version: string | undefined): RunCursor {
     schemaVersion: CHECKPOINT_RECORD_SCHEMA_VERSION,
     step: 0,
     totalUsage: { prompt: 0, completion: 0, total: 0 },
+    billing: [],
     lastContent: '',
     lastParts: [],
     finalRowIsReplacement: false,

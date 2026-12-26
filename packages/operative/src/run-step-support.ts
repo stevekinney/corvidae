@@ -12,7 +12,6 @@ import {
   getModelPricing,
   providerModelPricingKey,
   reportedAccumulatedCost,
-  seedAccumulatedCost,
 } from './cost-estimation';
 import { AgentRunError } from './errors';
 import {
@@ -22,6 +21,7 @@ import {
   UsageAccumulatedEvent,
 } from './events';
 import { toolResultMessageIdentifier } from './message-identifiers';
+import { addBilling, priorCost, runAccounting } from './run-accounting';
 import type { EventDispatcher, RunState, StepDeps } from './run-step';
 import type { ToolTimingRecorder } from './tool-timing';
 import type {
@@ -288,28 +288,42 @@ export function accumulateUsage(
   usage: TokenUsage | undefined,
   costEstimation: RunOptions['costEstimation'],
   steered?: SteeredModel,
+  /** A `generate` call answered this step; a `prepareStep` answer is not a call. */
+  answered = true,
 ): void {
+  // A call that answered with no usage adds no tokens and no cost, and both are unknown.
+  if (!usage && answered) {
+    runState.billing = addBilling(runState.billing, 'unknown');
+    runState.callWithoutUsage = true;
+    if (costEstimation) {
+      runState.cost = accumulateUnpricedRequest(
+        runState.cost ?? priorCost(runState.totalUsage, costEstimation),
+      );
+    }
+  }
   if (usage) {
+    runState.billing = addBilling(runState.billing, usage.billing ?? 'unknown');
     // Priced per request here, where the request's own usage is still separate from the sum.
     if (costEstimation) {
-      // A step on a switched model with no price adds no cost: it is unknown, and counting it at the
-      // run's own model would report a spend the run never made. A run with a cost budget stops
-      // before such a step ({@link checkSwitchedModelPriced}), so only a run without one gets here.
+      // A step on a model with no price adds no cost: it is unknown, and counting it at another
+      // model would report a spend the run never made. A run with a cost budget stops before such
+      // a switched step ({@link checkSwitchedModelPriced}).
       const model = switchedPricingKey(costEstimation, steered);
       // The accumulator must always cover all of `totalUsage`. Usage that arrived with no cost
       // (a checkpoint from before costs were accumulated) is seeded at the base tier first, or
       // the terminal estimate would count only the requests made after the resume.
-      runState.cost ??= seedAccumulatedCost(
-        runState.totalUsage,
-        costEstimation.model,
-        costEstimation.pricing,
-      );
+      runState.cost ??= priorCost(runState.totalUsage, costEstimation);
+      // The placeholder counts of an unstated prompt and completion are not a price of zero.
+      const uncounted =
+        usage.unstated?.includes('prompt') === true && usage.unstated.includes('completion');
       // What the provider reported replaces the estimate for this request, priced or not.
       if (usage.reportedCost !== undefined) {
         runState.cost = accumulateReportedCost(runState.cost, usage.reportedCost);
       } else {
         runState.cost =
-          model === undefined
+          uncounted ||
+          model === undefined ||
+          getModelPricing(model, costEstimation.pricing) === undefined
             ? accumulateUnpricedRequest(runState.cost)
             : accumulateRequestCost(runState.cost, usage, model, costEstimation.pricing);
       }
@@ -344,6 +358,7 @@ export function accumulateUsage(
       reportedAccumulatedCost(runState.cost) === undefined
         ? undefined
         : totalAccumulatedCost(runState.cost),
+      runAccounting(runState, costEstimation),
     ),
   );
 }

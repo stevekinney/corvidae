@@ -25,7 +25,7 @@ import type { SemanticProgress } from './liveness';
 import type { SelectionOutcomeKind } from './providers/selection';
 import type { DroppedReplayData } from './providers/shared/replay-data';
 import type { Effort } from './providers/types';
-import type { GenerateResponse, RunResult, StepResult, TokenUsage } from './types';
+import type { GenerateResponse, RunAccounting, RunResult, StepResult, TokenUsage } from './types';
 
 // ---------------------------------------------------------------------------
 // Core operative events
@@ -640,12 +640,21 @@ export class UsageAccumulatedEvent extends Event {
    * is not read as free.
    */
   readonly totalCost?: number | undefined;
-  constructor(step: number, totalUsage: TokenUsage, stepUsage?: TokenUsage, totalCost?: number) {
+  /** How the run's cost so far was worked out, as {@link RunResult.accounting}. */
+  declare readonly accounting?: RunAccounting;
+  constructor(
+    step: number,
+    totalUsage: TokenUsage,
+    stepUsage?: TokenUsage,
+    totalCost?: number,
+    accounting?: RunAccounting,
+  ) {
     super(UsageAccumulatedEvent.type);
     this.step = step;
     this.stepUsage = stepUsage;
     this.totalUsage = totalUsage;
     if (totalCost !== undefined) this.totalCost = totalCost;
+    if (accounting !== undefined) this.accounting = accounting;
     const stepCacheHitRate = stepUsage ? estimateCacheHitRate(stepUsage) : undefined;
     const totalCacheHitRate = estimateCacheHitRate(totalUsage);
     if (stepCacheHitRate !== undefined) this.stepCacheHitRate = stepCacheHitRate;

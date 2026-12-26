@@ -18,6 +18,7 @@ import {
 } from './events';
 import { createStepGeneratedMediaAdmitter, type GeneratedMediaAdmission } from './generated-media';
 import { assistantMessageIdentifier } from './message-identifiers';
+import type { BillingSource, CallRecord } from './run-accounting';
 import {
   checkChatCostBudget,
   checkCostBudget,
@@ -226,6 +227,10 @@ export interface RunState {
    * request is recorded, or for a run with no `costEstimation`.
    */
   cost?: AccumulatedCost | undefined;
+  /** Who the run's calls bill, sorted and unique; see {@link CallRecord}. */
+  billing?: BillingSource[] | undefined;
+  /** A call answered with no usage; see {@link CallRecord}. */
+  callWithoutUsage?: true | undefined;
   lastContent: string;
   /**
    * The parts of the run's final assistant row (COR-713), set wherever `lastContent` is: the last
@@ -536,6 +541,7 @@ async function runStepBody(
         response.usage,
         deps.costEstimation,
         steeringDesiredState,
+        generateDurationMilliseconds !== undefined,
       );
       // A cancellation that interrupted a media admission is the cancellation, not an error.
       if (error instanceof GeneratedMediaNotAdmittedError && signal?.aborted) {
@@ -586,6 +592,7 @@ async function runStepBody(
       response.usage,
       deps.costEstimation,
       steeringDesiredState,
+      generateDurationMilliseconds !== undefined,
     );
     return { kind: 'abort', reason: explicitAbortReason(signal) };
   }
@@ -598,6 +605,7 @@ async function runStepBody(
       response.usage,
       deps.costEstimation,
       steeringDesiredState,
+      generateDurationMilliseconds !== undefined,
     );
     emitter?.dispatch(new StepAbortedEvent(step, explicitAbortReason(stepAbortController.signal)));
     return { kind: 'continue' };
@@ -608,7 +616,15 @@ async function runStepBody(
   runState.lastContent = content;
   runState.lastParts = parts;
   runState.finalRowIsReplacement = false;
-  accumulateUsage(runState, emitter, step, usage, deps.costEstimation, steeringDesiredState);
+  accumulateUsage(
+    runState,
+    emitter,
+    step,
+    usage,
+    deps.costEstimation,
+    steeringDesiredState,
+    generateDurationMilliseconds !== undefined,
+  );
 
   // COR-713: the row carries the settled parts, not only the text. A step that is a thinking block
   // and a tool call has no text and still has a row to keep. The row takes the id a streaming client

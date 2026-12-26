@@ -578,6 +578,21 @@ export type OnErrorHook = OperativeHookMap['onError'];
  */
 export type StopCondition = (context: StepResult) => boolean | Promise<boolean>;
 
+/** How a run's cost was worked out and who its model calls bill. Nothing here is ever `false`. */
+export interface RunAccounting {
+  /**
+   * How the priced requests were priced: from the list (`estimated`), from what the provider
+   * charged (`reported`), or both (`mixed`). Absent when no request was priced.
+   */
+  costBasis?: 'estimated' | 'reported' | 'mixed' | undefined;
+  /** A model call is known to be missing from the run's cost. */
+  costIncomplete?: true | undefined;
+  /** Who the run's model calls bill, sorted and unique. A call that states none adds `unknown`. */
+  billing?: ReadonlyArray<NonNullable<TokenUsage['billing']>> | undefined;
+  /** A token count in the run's usage was not stated, so it holds a placeholder. */
+  tokensUnstated?: true | undefined;
+}
+
 /**
  * Result of a completed agent loop run.
  */
@@ -604,6 +619,12 @@ export interface RunResultBase {
    * {@link estimateCost}'s doc comment.
    */
   costEstimate?: CostEstimate | undefined;
+  /**
+   * How the run's cost was worked out and who its model calls bill. It is separate from
+   * {@link RunResultBase.costEstimate}, so it is present when there is no estimate. Absent for a
+   * run with no model call to describe.
+   */
+  accounting?: RunAccounting | undefined;
   finishReason: FinishReason;
   error?: unknown;
   schemaValidation?: { success: boolean; error?: unknown } | undefined;
