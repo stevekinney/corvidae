@@ -795,7 +795,11 @@ export function createWorkerBinding(
       });
       if (judgement.kind === 'revoked') return { ok: true, controller: 'revoked' };
       if (judgement.kind === 'superseded') return { ok: true, controller: 'replaced' };
-      if (judgement.kind === 'principal') return { ok: true, controller: 'owner_changed' };
+      // An answer that names no owner says nothing about who owns the binding.
+      if (judgement.kind === 'principal' && view.principalId !== undefined) {
+        return { ok: true, controller: 'owner_changed' };
+      }
+      if (judgement.kind === 'principal') return { ok: true, controller: 'inconclusive' };
       if (judgement.kind === 'unusable') return { ok: true, controller: 'inconclusive' };
       return { ok: true, controller: now() >= judgement.grantExpiresAt ? 'expired' : 'current' };
     });

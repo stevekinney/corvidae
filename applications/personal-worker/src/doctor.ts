@@ -29,7 +29,11 @@ import manifest from '../package.json' with { type: 'json' };
 import type { ParsedArguments } from './arguments.ts';
 import { readSavedConnections, type SavedConnections } from './connection-home.ts';
 import type { ConnectionPorts } from './connection-session.ts';
-import { createControllerClient, type WorkerTransport } from './controller-client.ts';
+import {
+  createControllerClient,
+  isSendableSecret,
+  type WorkerTransport,
+} from './controller-client.ts';
 import type { StartDeadline } from './credential-input.ts';
 import { CommandFailure, exitCodes, type ExitCode } from './failure.ts';
 import { detectHostProfile, type HostProfile } from './host-profile.ts';
@@ -73,7 +77,7 @@ const repairs = {
     '`pair` and `unpair` refuse this record: revoke this Worker on the controller, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then run `pair`.',
   pairing_newer: 'Use the newer corvidae-worker that wrote it.',
   pairing_credential_missing:
-    'If `secrets` in the home is a link or a file, first move it out of the home. Run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`.',
+    'If `secrets` in the home is a folder you cannot open, give yourself access to it (`chmod 700`) and run `doctor` again; if it is a link or a file, move it out of the home. If this finding stays, run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`.',
   rotation_unfinished:
     'No command finishes a key change: run `unpair`, revoke on the controller if it cannot confirm, then `pair`.',
   no_connection: 'Run `connect --provider chatgpt` or `connect --provider openai`.',
@@ -388,9 +392,17 @@ async function askController(
       transport: dependencies.transport,
       startDeadline: dependencies.startDeadline,
     });
+    const secrets = createSecretStore(home);
     const binding = createWorkerBinding(record.controlPlane, {
       storage,
-      secrets: createSecretStore(home),
+      // A secret no request can carry is as good as unread: nothing is sent.
+      secrets: {
+        ...secrets,
+        get: async (reference) => {
+          const secret = await secrets.get(reference);
+          return secret !== undefined && isSendableSecret(secret) ? secret : undefined;
+        },
+      },
       controller,
       createCredential: () => Promise.reject(new Error('A check makes no credential.')),
       now: dependencies.pairing?.now ?? Date.now,

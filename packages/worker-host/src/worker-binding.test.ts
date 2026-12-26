@@ -1313,6 +1313,7 @@ describe('check', () => {
 
   test.each([
     ['owner_changed', (view) => view && { ...view, principalId: OTHER_OWNER }],
+    ['inconclusive', (view) => view && { ...view, principalId: undefined }],
     ['not_recognized', () => undefined],
     [
       'unreachable',

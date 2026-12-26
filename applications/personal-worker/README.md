@@ -36,7 +36,7 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 
 `doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. `doctor --json` is the redacted report to share: every value in it is a fixed word, a version or an installation identifier, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
 
-`doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, which holds account identifiers, never printed, and no token or key.
+`doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. SQLite also gives an empty `-wal` the database's mode and deletes a stray `-journal` file. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, which holds account identifiers, never printed, and no token or key.
 
 It contacts nobody unless `--check-controller` is given. Then, for a paired installation whose secret can be read, it asks the recorded controller once, read-only, whether the pairing still stands, authenticating with the machine key. In any other case `controller` is `not_checked` and a finding says why. `revoked` comes only from the controller's own answer about this generation; a controller that cannot be reached or gives no usable answer says nothing about revocation.
 
@@ -68,7 +68,7 @@ It contacts nobody unless `--check-controller` is given. Then, for a paired inst
 | `unpair_unfinished` | Run `unpair` again. |
 | `pairing_unreadable` | `pair` and `unpair` refuse this record: revoke this Worker on the controller, move `enrollment.sqlite` and its `-wal` and `-shm` files out of the home, then run `pair`. |
 | `pairing_newer` | Use the newer corvidae-worker that wrote it. |
-| `pairing_credential_missing` | If `secrets` in the home is a link or a file, first move it out of the home. Run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`. |
+| `pairing_credential_missing` | If `secrets` in the home is a folder you cannot open, give yourself access to it (`chmod 700`) and run `doctor` again; if it is a link or a file, move it out of the home. If this finding stays, run `unpair`; if it cannot confirm revocation, revoke the installation on the controller; then run `pair`. |
 | `rotation_unfinished` | No command finishes a key change: run `unpair`, revoke on the controller if it cannot confirm, then `pair`. |
 | `no_connection` | Run `connect --provider chatgpt` or `connect --provider openai`. |
 | `connection_credential_missing` | Run `connect` again for that provider. |

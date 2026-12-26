@@ -1085,6 +1085,9 @@ const controllerCases: readonly ControllerCase[] = [
     ['an extra field', altered((view) => ({ ...view, note: controllerText }))],
     ['a JSON null', fixed(() => Response.json(null))],
   ]),
+  ...unusable('inconclusive', [
+    ['an active answer with no owner', altered((view) => ({ ...view, principalId: undefined }))],
+  ]),
   {
     name: 'a clock that throws',
     answer: altered((view) => view),
@@ -1175,6 +1178,33 @@ describe('with --check-controller and nothing to ask about, no request is made',
     expect(report.controller).toBe('not_checked');
     expect(report.findings).toEqual(['pairing_credential_missing']);
     expect([code, requests]).toEqual([3, 0]);
+  });
+
+  test.each([
+    ['a line break', 'CANARY-one\nCANARY-two'],
+    ['a non-Latin character', 'CANARY-ж'],
+  ])('a machine secret holding %s is not sent', async (_, secret) => {
+    const world = await createWorld();
+    writeFileSync(await world.secretFile(), secret);
+    const { report, code, requests } = await diagnose(world, {}, ['--check-controller']);
+    expect(report.pairing.credential).toBe('unreadable');
+    expect(report.controller).toBe('not_checked');
+    expect(report.findings).toEqual(['pairing_credential_missing']);
+    expect([code, requests]).toEqual([3, 0]);
+  });
+
+  test('a secrets folder that cannot be opened is healthy again once it can', async () => {
+    const world = await createWorld();
+    const folder = join(world.home, 'secrets');
+    seal(folder);
+    const sealed = await diagnose(world, {}, ['--check-controller']);
+    expect(sealed.report.pairing.credential).toBe('unreadable');
+    expect(sealed.report.findings).toEqual(['pairing_credential_missing']);
+    // The first step of the repair.
+    chmodSync(folder, 0o700);
+    const opened = await diagnose(world, {}, ['--check-controller']);
+    expect(opened.report.findings).toEqual([]);
+    expect(opened.report.controller).toBe('current');
   });
 });
 
