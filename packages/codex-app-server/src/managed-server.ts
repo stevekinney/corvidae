@@ -161,9 +161,11 @@ export async function connectManagedCodex(
   options: ManagedCodexServerOptions,
   mode: 'start' | 'reuse' | 'reattach' = 'start',
 ): Promise<CodexAppServerClient> {
-  if (mode !== 'reattach') await mkdir(options.codexHome, { recursive: true, mode: 0o700 });
-  const home = await realpath(options.codexHome);
-  return inQueue(home, () => connectInQueue(options, mode, home));
+  // Read the caller's options before anything waits.
+  const given = { ...options };
+  if (mode !== 'reattach') await mkdir(given.codexHome, { recursive: true, mode: 0o700 });
+  const home = await realpath(given.codexHome);
+  return inQueue(home, () => connectInQueue(given, mode, home));
 }
 
 async function connectInQueue(
