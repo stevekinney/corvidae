@@ -1,9 +1,9 @@
 {
   "issue": "COR-3272",
   "branch": "steve/cor-3272-copilot-adapter",
-  "checkedAt": "3f9643951363a5095a4b84f690da006098db4d52",
+  "checkedAt": "e5df33e83c78b43d925226ffa43223382bf013b7",
   "briefVersion": "d0dac30ed08c",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -47,8 +47,8 @@
     },
     {
       "id": "AC8",
-      "status": "needs-decision",
-      "evidence": "Sprite run, SDK 2.0.16, runtime 1.0.129, live-check.ts sha256 1b49f1cd...: status and listModels identical in all cases; copilot-user-cache.json written by the control and client-token cases and absent for planted tokens with useLoggedInUser false. No authType recorded."
+      "status": "met-on-branch",
+      "evidence": "Coordinator decision: met. Sprite, SDK 2.0.16, runtime 1.0.129, live-check.ts sha256 1b49f1cd...: status and listModels identical in all cases. Cache file and strace agree over three runs each: connections to api.github.com:443 per run were 8 for the control, 4 for both client-token cases, 0 with nothing planted and 0 with a planted token and useLoggedInUser false; no other host. The cache file was written only in the control and client-token cases. No real account tested; no authType recorded, so AC3 uses its fallback."
     },
     {
       "id": "AC9",
