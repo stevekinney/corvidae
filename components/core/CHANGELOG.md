@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## 0.44.0
+
+- A linked or clickable `plain` `Card` now shows hover and press: a tint behind it, 12px past its words on both sides, and an edge there in forced colors. At rest it draws nothing, as before.
+
 ## 0.43.0
 
 - A `Timeline` with `variant="list"` whose events are all `plain` starts every row at the list's own edge. Its past runs kept room for a marker no row drew, and its band kept a dot in that room. What a band opens then starts under the band's title, and in every list a rule closes it when another row follows.

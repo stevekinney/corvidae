@@ -29,6 +29,19 @@
       <div data-testid="{testId}-button">
         <Card {edged} onclick={() => {}} title="Book a class">Two places left.</Card>
       </div>
+      <!-- COR-3627: a plain card as a button, a disabled one, and a linked one over a fill. -->
+      <div data-testid="{testId}-plain-button">
+        <Card variant="plain" {edged} onclick={() => {}} title="Book a class">Two places left.</Card
+        >
+      </div>
+      <div data-testid="{testId}-plain-disabled">
+        <Card variant="plain" {edged} onclick={() => {}} disabled title="Class is full">
+          No places left.
+        </Card>
+      </div>
+      <div data-testid="{testId}-plain-filled" class="filled">
+        <Card variant="plain" {edged} href="#hours" title="Studio hours">Open all week.</Card>
+      </div>
       <!-- Muted regions, each beside the same card without them. -->
       {#each ['card', 'well'] as const as variant (variant)}
         <div data-testid="{testId}-toneless-{variant}">
@@ -74,5 +87,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-4);
+  }
+
+  .filled {
+    padding: var(--cinder-space-4);
+    background: var(--cinder-surface-inset);
   }
 </style>

@@ -137,3 +137,119 @@ test('forced colors keeps an edge on an unedged card', async ({ page }) => {
   await linked.focus();
   await expect(linked).not.toHaveCSS('outline-style', 'none');
 });
+
+// COR-3627: a linked or clickable plain card answers the pointer with a tint behind it.
+
+/** The tint's pseudo-element. */
+function tint(locator: Locator) {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element, '::before');
+    return {
+      drawn: style.content !== 'none',
+      fill: style.backgroundColor,
+      edge: style.borderTopStyle,
+      inset: [style.top, style.right, style.bottom, style.left],
+    };
+  });
+}
+
+/** Where every run of words sits. */
+function words(locator: Locator) {
+  return locator.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const boxes: number[][] = [];
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if (!node.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      boxes.push([box.x, box.y, box.width, box.height]);
+    }
+    return boxes;
+  });
+}
+
+/** What is drawn in the card and the 12px beside it, where the tint reaches. */
+async function pixels(page: Page, target: Locator) {
+  const box = (await target.boundingBox())!;
+  return page.screenshot({
+    clip: { x: box.x - 12, y: box.y, width: box.width + 24, height: box.height },
+  });
+}
+
+/** The card at rest, under the pointer and pressed. The pointer leaves before it is released. */
+async function pointed(page: Page, target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  const read = async () => ({
+    image: await pixels(page, target),
+    tint: await tint(target),
+    words: await words(target),
+  });
+  const rest = await read();
+  await target.hover();
+  const hover = await read();
+  await page.mouse.down();
+  const press = await read();
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  return { rest, hover, press };
+}
+
+for (const { mode, theme, forced } of [
+  { mode: 'light', theme: 'light', forced: false },
+  { mode: 'dark', theme: 'dark', forced: false },
+  { mode: 'forced colors light', theme: 'light', forced: true },
+  { mode: 'forced colors dark', theme: 'dark', forced: true },
+] as const) {
+  test(`a linked or clickable plain card shows hover and press in ${mode}`, async ({ page }) => {
+    await open(page, theme, forced);
+    for (const name of ['plain-linked', 'plain-button', 'plain-filled']) {
+      const target = card(page, `unedged-${name}`);
+      const { rest, hover, press } = await pointed(page, target);
+      expect.soft(rest.tint.drawn, `${name} draws nothing at rest`).toBe(false);
+      expect.soft(hover.image.equals(rest.image), `${name} hover is visible`).toBe(false);
+      expect.soft(press.image.equals(rest.image), `${name} press is visible`).toBe(false);
+      if (forced) {
+        expect.soft(hover.tint.edge, `${name} hover edge`).toBe('solid');
+        expect.soft(press.tint.edge, `${name} press edge`).toBe('solid');
+      } else {
+        expect.soft(press.image.equals(hover.image), `${name} press differs`).toBe(false);
+        expect.soft(press.tint.fill, `${name} press fill`).not.toBe(hover.tint.fill);
+        expect.soft(hover.tint.edge, `${name} draws no edge`).toBe('none');
+      }
+      expect
+        .soft(hover.tint.inset, `${name} reach`)
+        .toStrictEqual(['-1px', '-12px', '-1px', '-12px']);
+      expect.soft(hover.words, `${name} hover keeps its words`).toStrictEqual(rest.words);
+      expect.soft(press.words, `${name} press keeps its words`).toStrictEqual(rest.words);
+    }
+  });
+
+  test(`a disabled or plainly static plain card does not change in ${mode}`, async ({ page }) => {
+    await open(page, theme, forced);
+    for (const name of ['plain-disabled', 'plain']) {
+      const { rest, hover, press } = await pointed(page, card(page, `unedged-${name}`));
+      for (const [state, seen] of [
+        ['hover', hover],
+        ['press', press],
+      ] as const) {
+        expect.soft(seen.tint.drawn, `${name} ${state} draws nothing`).toBe(false);
+        expect.soft(seen.image.equals(rest.image), `${name} ${state}`).toBe(true);
+      }
+    }
+  });
+}
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test(`the tint never makes a 320px ${direction} page scroll sideways`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await open(page, 'light');
+    await page.evaluate((value) => (document.documentElement.dir = value), direction);
+    await card(page, 'unedged-plain-linked').hover();
+    const past = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(past).toBeLessThanOrEqual(0);
+  });
+}

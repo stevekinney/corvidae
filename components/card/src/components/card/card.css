@@ -486,6 +486,43 @@
     }
   }
 
+  /* A linked or clickable plain card rests as plain page content, so hover and press draw a tint
+   * behind it, reaching space-3 past both inline edges of the words and flush with its block edges
+   * (COR-3627). A pseudo-element with content only while pointed at draws it, so nothing moves and
+   * nothing widens the page at rest. The card is its own stacking context, so the tint stays above
+   * whatever fills the page behind it. */
+  .cinder-card[data-cinder-variant='plain'][data-cinder-interactive] {
+    isolation: isolate;
+  }
+
+  .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]::before {
+    position: absolute;
+    inset-block: calc(-1 * var(--cinder-border-width));
+    inset-inline: calc(-1 * var(--cinder-space-3));
+    z-index: -1;
+    border-radius: var(--cinder-radius-control);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:hover::before {
+      content: '';
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:active::before {
+    content: '';
+    background: var(--cinder-surface-pressed);
+  }
+
+  /* Forced colors drops the tint, so an edge says it instead, as an unedged card's does. */
+  @media (forced-colors: active) {
+    .cinder-card[data-cinder-variant='plain'][data-cinder-interactive]:is(:hover, :active)::before {
+      border: var(--cinder-border-width) solid Highlight;
+    }
+  }
+
   @media (forced-colors: active) {
     .cinder-card[data-cinder-tone='danger'] {
       background: Canvas;

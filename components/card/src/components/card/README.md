@@ -46,7 +46,7 @@ A card draws one edge, never two. `edge="none"` (the default) draws neither: in 
 
 ### No line at all
 
-`edged={false}` makes a `card` or `well` card one fill, with no line and no shadow in either theme, whatever `edge` says. The fill is the `--cinder-surface-inset` tint an unedged `GroupedList` takes, or the danger tint under `tone="danger"`. A region set to `muted` has no tint of its own there: it is part of the one fill, spaced like any other, and follows the card on hover and press. A linked or clickable card deepens its fill on hover and press, and forced colors keeps an edge. A `plain` card has no box, so `edged` changes nothing on it.
+`edged={false}` makes a `card` or `well` card one fill, with no line and no shadow in either theme, whatever `edge` says. The fill is the `--cinder-surface-inset` tint an unedged `GroupedList` takes, or the danger tint under `tone="danger"`. A region set to `muted` has no tint of its own there: it is part of the one fill, spaced like any other, and follows the card on hover and press. A linked or clickable card deepens its fill on hover and press, and forced colors keeps an edge. A `plain` card has no box, so `edged` changes nothing on it. A linked or clickable `plain` card draws nothing at rest; hover and press tint the space behind it, a `space-3` step past its words on both sides, and forced colors draws an edge there instead.
 
 ```svelte
 <Card edged={false} title="Studio hours">Open all week.</Card>
