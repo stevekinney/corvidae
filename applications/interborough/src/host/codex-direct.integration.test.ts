@@ -315,13 +315,18 @@ describe('a change while the host waits (AC14)', () => {
         harness.daemon.hold('initialize', connected.promise);
         const first = harness.send('hello');
         await harness.daemon.reached('initialize');
-        const second = harness.send('hello', { sessionId: 'second', runId: 'second' });
+        // A send not yet admitted may run on a replacement key, which saving it chose, so only the
+        // changes that leave nothing to run on queue a second one behind the first.
+        const second =
+          change.name === 'key replacement'
+            ? undefined
+            : harness.send('hello', { sessionId: 'second', runId: 'second' });
         const changed = change.apply(harness);
         harness.daemon.release('initialize');
         connected.resolve();
         await changed;
         expect((await first).error).toBeDefined();
-        expect((await second).error).toBeDefined();
+        if (second !== undefined) expect((await second).error).toBeDefined();
         expect(harness.daemon.count('turn/start')).toBe(0);
       }));
 

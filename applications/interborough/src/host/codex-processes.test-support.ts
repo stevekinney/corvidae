@@ -82,6 +82,9 @@ export interface CodexHarnessOptions {
 export type CodexHarness = Awaited<ReturnType<typeof createCodexHarness>>;
 
 export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
+  // No Codex installed on this machine may be found, let alone started.
+  const searchPath = process.env['PATH'];
+  process.env['PATH'] = '/usr/bin:/bin';
   const home = await realpath(await mkdtemp(join(tmpdir(), 'cx-')));
   const workspace = join(home, 'work');
   const codexHome = join(home, 'codex', 'sessions');
@@ -536,6 +539,7 @@ export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       return host;
     },
     async close() {
+      process.env['PATH'] = searchPath;
       for (const each of hosts) await (each as { close?: () => Promise<void> }).close?.();
       for (const { pid } of read(logs.children).map((line) => ({
         pid: Number(line.split(' ')[0]),

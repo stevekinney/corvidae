@@ -148,7 +148,7 @@ export interface CodexConnectionsOptions {
 export function createCodexConnections(options: CodexConnectionsOptions) {
   const { directory, plan, facts, locate } = options;
   const runtimes = new Map<CodexClientKind, CodexHostRuntime<HostClient>>();
-  const planClients = new Set<object>();
+  const planClients = new Set<CodexAppServerClient>();
   /** Advances each time the key is saved or removed. */
   let keyGeneration = 0;
   let signingOut = 0;
@@ -543,21 +543,25 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
      * connection is made meanwhile. A saved key is then what was chosen.
      */
     async disconnectPlan<Result>(signOut: () => Promise<Result>): Promise<Result> {
-      const status = await plan.status();
-      const lendsPlan =
-        status.signedIn ||
-        status.expired === true ||
-        status.planUse !== undefined ||
-        status.accountUnknown === true ||
-        planClients.size > 0;
-      if (!lendsPlan) return signOut();
+      // Refused from here on. With a plan client open nothing waits first, so the close below is
+      // observed before anything else is sent.
       signingOut += 1;
       try {
-        if (identityFile !== undefined) {
-          await rm(identityFile, { force: true });
-          savedIdentity = undefined;
+        if (planClients.size === 0) {
+          const status = await plan.status();
+          const lendsPlan =
+            status.signedIn ||
+            status.expired === true ||
+            status.planUse !== undefined ||
+            status.accountUnknown === true;
+          if (!lendsPlan) return await signOut();
         }
+        for (const client of planClients) void client.close();
         const result = await disconnectAll(async () => {
+          if (identityFile !== undefined) {
+            await rm(identityFile, { force: true });
+            savedIdentity = undefined;
+          }
           if (directory !== undefined) {
             const found = await locate();
             if (found.status === 'ready')

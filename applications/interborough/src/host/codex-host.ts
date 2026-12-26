@@ -85,7 +85,7 @@ export function createCodexHost(options: CodexHostOptions) {
 
   async function locate(): Promise<CodexExecutableResolution> {
     const { executableVersion } = await import('./codex-process.ts');
-    const found = Bun.which('codex') ?? undefined;
+    const found = Bun.which('codex', { PATH: process.env['PATH'] ?? '' }) ?? undefined;
     return locateCodexExecutable({
       candidates: [installed, found !== undefined && isAbsolute(found) ? found : undefined],
       probe: (executable) => executableVersion(executable),
