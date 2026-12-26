@@ -91,7 +91,8 @@ describe('a tags definition', () => {
     expect(
       getByRole('button', { name: 'Add a tag' }).classList.contains('button-variant-link'),
     ).toBe(true);
-    const quiet = /\.cinder-description-list__system-tags,\s*\.cinder-description-list__empty \{([^}]*)\}/;
+    const quiet =
+      /\.cinder-description-list__system-tags,\s*\.cinder-description-list__empty \{([^}]*)\}/;
     expect(quiet.exec(stylesheet)?.[1]).toBeDefined();
     expect(quiet.exec(stylesheet)?.[1]).not.toContain('font-size');
   });
