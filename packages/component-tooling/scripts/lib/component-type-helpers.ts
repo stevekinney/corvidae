@@ -92,6 +92,54 @@ export type TypeInfo = {
 // So: after the syntactic pass, ask the checker about the props it missed. The
 // syntactic result always wins where it exists; this only fills gaps.
 
+/**
+ * One type text for a prop whose union arms type it differently: Chip's `mode` is
+ * `'display'`, `'toggle'` or `'removable'` by arm, and reads as all three.
+ * `undefined` and `never` only say an arm can omit the prop, so they are dropped.
+ */
+export function mergeTypeTexts(texts: readonly string[]): string {
+  // Only a plain list of names and literals is split. Anything else keeps its own shape.
+  const member = /'[^']*'|"[^"]*"|\w+/g;
+  const plainList = /^\|?\s*(?:'[^']*'|"[^"]*"|\w+)(?:\s*\|\s*(?:'[^']*'|"[^"]*"|\w+))*$/;
+  // The last `undefined` of `() => string | undefined` belongs to what the function returns.
+  const omittable = /^([^=]*|\(\(.*\))\s*\|\s*undefined$/s;
+  const members = new Set(
+    texts.flatMap((text): string[] =>
+      plainList.test(text) ? (text.match(member) ?? []) : [text.replace(omittable, '$1').trim()],
+    ),
+  );
+  members.delete('undefined');
+  members.delete('never');
+  if (members.has('boolean') || (members.has('true') && members.has('false'))) {
+    members.delete('true');
+    members.delete('false');
+    members.add('boolean');
+  }
+  const [only, ...others] = members;
+  if (only === undefined) return '?';
+  if (others.length === 0) return only;
+  return [only, ...others]
+    .map((text) => (text.includes('=>') && !text.startsWith('((') ? `(${text})` : text))
+    .join(' | ');
+}
+
+/** How a control reads as a type, for a prop that has no single control. */
+function typeTextOfControl(control: ControlKind): string {
+  switch (control.kind) {
+    case 'select':
+      return control.options.map((option) => `'${option}'`).join(' | ');
+    case 'text':
+      return 'string';
+    case 'snippet':
+      return 'Snippet';
+    case 'number':
+    case 'boolean':
+      return control.kind;
+    default:
+      return control.rawType;
+  }
+}
+
 /** One arm's view of a prop, as both the syntactic and semantic paths report it. */
 type ArmMembership = { never: boolean; optional: boolean };
 
@@ -275,13 +323,17 @@ export function resolvePropTypeInfo(
 
   if (!found) return undefined;
 
-  // Arms that disagree on the control kind can't drive one control. Keep the
-  // resolved optionality though — that is the half that unblocks the preview.
+  // Arms that disagree on the control kind can't drive one control, so the type
+  // text lists what each accepts. Keep the resolved optionality though — that is
+  // the half that unblocks the preview.
   const first = controls[0] ?? { kind: 'unknown', rawType: '?' };
-  const allAgree = controls.every((control) => control.kind === first.kind);
+  const allAgree =
+    first.kind !== 'unknown' && controls.every((control) => control.kind === first.kind);
 
   return {
-    control: allAgree ? first : { kind: 'unknown', rawType: 'discriminated-union' },
+    control: allAgree
+      ? first
+      : { kind: 'unknown', rawType: mergeTypeTexts(controls.map(typeTextOfControl)) },
     // Exclusive alternatives (`{ a: string } | { b: string }`) are each optional
     // across the union as a whole, so seeding every one of them to `''` supplies
     // either all or none — and a component enforcing "exactly one" rejects both.
