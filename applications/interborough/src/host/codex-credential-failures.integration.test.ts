@@ -260,9 +260,14 @@ describe('a plan sign-out beside what a key pays for', () => {
       await harness.host.modelChoices();
       harness.childApprovals.answer = Promise.withResolvers<'approve' | 'deny'>().promise;
       const onPlan = harness.delegate('approve-command');
-      await waitUntil(() => harness.childApprovals.asked.length === 2, {
-        message: 'the plan child to ask',
-      });
+      await Promise.race([
+        waitUntil(() => harness.childApprovals.asked.length === 2, {
+          message: 'the plan child to ask',
+        }),
+        onPlan.result.then(({ value, error }) => {
+          throw new Error(`The plan call ended first: ${error?.stack ?? JSON.stringify(value)}`);
+        }),
+      ]);
       const child = harness.children().at(-1)!;
       expect(child.token).toBe(PLAN_TOKEN);
       let runningAtSignOut: boolean | undefined;
