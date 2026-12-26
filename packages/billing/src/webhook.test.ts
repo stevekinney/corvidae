@@ -1,6 +1,6 @@
 /** The webhook route: what it takes to be Stripe's, and what an event makes billing do. */
 
-import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil, yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
 import { describe, expect, jest, test } from 'bun:test';
 import { Stripe } from 'stripe';
 import {
@@ -516,7 +516,7 @@ describe('the event types', () => {
     ]);
   });
 
-  test('is read and saved while an onPurchase for an earlier one never returns', async () => {
+  test('for a purchase whose onPurchase never returns is answered after 60 seconds', async () => {
     const told = Promise.withResolvers<void>();
     let calls = 0;
     const shop = await createShop({
@@ -527,14 +527,26 @@ describe('the event types', () => {
       },
     });
     const { session, charge } = await shop.buy('ada', 'themes.lifetime');
-    void send(shop, 'checkout.session.completed', session);
-    await told.promise;
-    shop.standIn.refund(charge);
-    void send(shop, 'charge.refunded', charge);
-    await waitUntil(async () => !(await shop.billing.has('ada', 'themes')));
-    // The later event's read found the call running, and made none of its own.
-    await quietFor(20);
+    jest.useFakeTimers();
+    try {
+      const first = send(shop, 'checkout.session.completed', session);
+      await told.promise;
+      shop.standIn.refund(charge);
+      const later = send(shop, 'charge.refunded', charge);
+      // The later event is read and saved, and finds the call running.
+      await waitUntil(async () => !(await shop.billing.has('ada', 'themes')), {
+        fakeTimersActive: () => false,
+        yieldTurn: yieldEventLoopTurn,
+      });
+      await quietFor(20);
+      jest.advanceTimersByTime(60_000);
+      expect(await Promise.all([first, later])).toEqual([200, 200]);
+    } finally {
+      jest.useRealTimers();
+    }
     expect(calls).toBe(1);
+    expect(codes(shop)).toEqual(['purchase-hook-failed']);
+    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'waiting' }]);
   });
 
   /** How many reads of the account have been saved. */

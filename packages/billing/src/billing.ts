@@ -73,9 +73,10 @@ export interface BillingOptions<Feature extends string = string> {
   /**
    * Told of each paid Checkout Session at least once, and never of a renewal or a plan switch. A
    * call that throws is made again by the next `refresh`. Within one process, whatever finds a
-   * call running for a purchase waits for it instead of making another, but two processes can
-   * both call, so make it safe to repeat for one `purchaseId`. Don't call `refresh` for the same
-   * account from inside it.
+   * call running for a purchase waits for it instead of making another. A call is waited for 60
+   * seconds: one still running then is reported, and the next `refresh` calls again while it
+   * goes on. Two processes can both call too, so make it safe to repeat for one `purchaseId`.
+   * Don't call `refresh` for the same account from inside it.
    */
   onPurchase?: (purchase: Purchase) => void | Promise<void>;
   /** Told of what went wrong, whether or not the call rejects. It can change no result. */
@@ -305,37 +306,72 @@ function markTold(context: BillingContext, accountId: string, sessionId: string)
   });
 }
 
+/** How long one `onPurchase` call is waited for. */
+const HOOK_LIMIT = 60_000;
+
 /**
  * Calls `onPurchase` for a purchase that still waits, and marks it told of if the call succeeds.
  * A caller that finds a call for it running in this process shares that one.
+ *
+ * A call is waited for `HOOK_LIMIT`. One still running then is reported and no longer shared, so
+ * the purchase waits and the next `refresh` calls again. It is still marked if it succeeds later.
  */
 function tell(context: BillingContext, purchase: Purchase): Promise<void> {
   const { onPurchase, report, store, telling } = context;
   const { accountId, purchaseId } = purchase;
   // A session's id has no space, so no two purchases share a key.
   const key = `${purchaseId} ${accountId}`;
-  let running = telling.get(key);
-  if (running === undefined) {
-    const call = async () => {
-      // Read here, so that a call that has just ended is seen to have told of it.
-      const { record } = await store.load(accountId);
-      if (isClosed(record) || !isWaiting(record, purchaseId)) return;
-      try {
-        await onPurchase!(purchase);
-      } catch {
-        report(
-          'purchase-hook-failed',
-          `onPurchase failed for ${purchaseId}, so the next refresh calls it again.`,
-          accountId,
-        );
-        return;
-      }
-      await markTold(context, accountId, purchaseId);
-    };
-    running = call().finally(() => telling.delete(key));
-    telling.set(key, running);
+  const shared = telling.get(key);
+  if (shared !== undefined) return shared;
+
+  const waited = Promise.withResolvers<void>();
+  let late = false;
+  /** Only this call's own entry: a newer one may have taken its place. */
+  const unshare = () => {
+    if (telling.get(key) === waited.promise) telling.delete(key);
+  };
+  const failed = (how: string) =>
+    report(
+      'purchase-hook-failed',
+      `onPurchase ${how} for ${purchaseId}, so the next refresh calls it again.`,
+      accountId,
+    );
+
+  async function call() {
+    // Read here, so that a call that has just ended is seen to have told of it.
+    const { record } = await store.load(accountId);
+    if (isClosed(record) || !isWaiting(record, purchaseId)) return;
+    const timer = setTimeout(() => {
+      late = true;
+      unshare();
+      failed(`did not finish within ${HOOK_LIMIT / 1000} seconds`);
+      waited.resolve();
+    }, HOOK_LIMIT);
+    try {
+      await onPurchase!(purchase);
+    } catch {
+      // A call that was given up on has been reported already.
+      if (!late) failed('failed');
+      return;
+    } finally {
+      clearTimeout(timer);
+    }
+    await markTold(context, accountId, purchaseId);
   }
-  return running;
+
+  telling.set(key, waited.promise);
+  // Once the call is given up on, what settles `waited` again changes nothing, and a store that
+  // fails then has no caller to reach: the purchase still waits, and the next refresh tells of it.
+  const ended = () => {
+    unshare();
+    waited.resolve();
+  };
+  const broke = (error: unknown) => {
+    unshare();
+    if (!late) waited.reject(error);
+  };
+  void call().then(ended, broke);
+  return waited.promise;
 }
 
 /**

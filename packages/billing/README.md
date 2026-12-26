@@ -184,7 +184,7 @@ createBilling({
 });
 ```
 
-`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, or at once if it was free, which leaves no charge, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. Within one process, whatever finds a call running for a purchase waits for that call instead of making another. It can still run twice for one `purchaseId`, when two processes refresh the account at once or one stops at the wrong moment, so make it safe to repeat. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later.
+`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, or at once if it was free, which leaves no charge, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. Within one process, whatever finds a call running for a purchase waits for that call instead of making another. A call is waited for 60 seconds. One still running then is reported as `purchase-hook-failed` and left to run: the purchase goes on waiting, the next `refresh` calls again, and the first call marks it done if it succeeds after all. So a slow `onPurchase` can run again while it is still going, as it can when two processes refresh the account at once or one stops at the wrong moment. Make it safe to repeat for one `purchaseId`. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later.
 
 ### Errors
 
@@ -200,7 +200,7 @@ createBilling({
 | `multiple-subscriptions` | The account has two subscriptions that have not ended. |
 | `write-conflict` | The record kept changing, so the call rejected after five tries. |
 | `refresh-failed` | `refreshStale` could not refresh an account, or the webhook could not act on an event. `refresh` for that account rejects with the reason. `refreshStale` rejects with it, naming no account, when the store failed to move a key. Also reported when the next bill of a discounted plan could not be read. The read goes on, and keeps the saved `nextAmount` if the subscription's product, price and period are as they were, or none. |
-| `purchase-hook-failed` | `onPurchase` threw. The next `refresh` calls it again. |
+| `purchase-hook-failed` | `onPurchase` threw, or did not finish within 60 seconds. The next `refresh` calls it again. |
 | `catalog-not-pushed` | Stripe's price is missing or differs from the catalog. Run `billing push`. |
 | `checkout-failed` | A checkout, or the way back from one, met a failure of Stripe or the store. |
 | `portal-failed` | The portal could not be opened. |
@@ -292,7 +292,7 @@ const destination = await stripe.v2.core.eventDestinations.create({
 
 Its signing secret, which starts with `whsec_`, is that deployment's `STRIPE_WEBHOOK_SECRET` and `stripe.webhookSecret`. Each deployment has its own.
 
-An event only says that something changed. The route checks its signature, finds the account and reads it from Stripe again, sharing one read among events that arrive together. It answers 500 when it could not, and Stripe sends the event again. It answers 400 without reading a request that has no signature, 413 to a body over 256 KiB and 408 to one that takes more than 10 seconds to arrive. A slow `onPurchase` does not hold up the reads for later events, so what they say is saved. An event's answer still waits for the calls for every purchase waiting when it was read, a running one included, so a hook that never returns leaves those events unanswered. Keep `refreshStale` on a schedule for an event that never arrives.
+An event only says that something changed. The route checks its signature, finds the account and reads it from Stripe again, sharing one read among events that arrive together. It answers 500 when it could not, and Stripe sends the event again. It answers 400 without reading a request that has no signature, 413 to a body over 256 KiB and 408 to one that takes more than 10 seconds to arrive. A slow `onPurchase` does not hold up the reads for later events, so what they say is saved. An event's answer still waits for the calls for every purchase waiting when it was read, a running one included, each for up to 60 seconds. Keep `refreshStale` on a schedule for an event that never arrives.
 
 The service and `billing push` each get their own restricted key: the service's is described above, and `billing push` needs write access to Products, Prices and Customer portal only. Give local work and CI a [sandbox](https://docs.stripe.com/sandboxes) of their own, apart from each other, so that one's events and catalog never reach the other. Billing does not use `STRIPE_PUBLISHABLE_KEY`, because nothing of Stripe's runs in your pages.
 
