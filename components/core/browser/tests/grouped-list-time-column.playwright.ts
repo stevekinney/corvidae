@@ -121,3 +121,60 @@ for (const direction of DIRECTIONS) {
     });
   }
 }
+
+/** Each row's separator, in its two halves: the lead's and the content's. */
+function readSeparators(page: Page, testId: string) {
+  return page.getByTestId(testId).evaluate((box) =>
+    [...box.querySelectorAll('.cinder-grouped-list-item')].map((row) =>
+      ['lead', 'content'].map((part) => {
+        const style = getComputedStyle(row.querySelector(`.cinder-grouped-list-item__${part}`)!);
+        return `${style.borderBottomWidth} ${style.borderBottomColor}`;
+      }),
+    ),
+  );
+}
+
+test('a row draws one separator in forced colors', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openServerRenderedPage(page, rendered.get('ltr')!, {
+    path: '/server-rendered/time-column-ltr',
+  });
+
+  const divided = await readSeparators(page, 'widest-720');
+  for (const [lead, content] of divided) expect(lead).toBe(content);
+  // An undivided list draws none.
+  for (const [lead] of await readSeparators(page, 'undivided-720')) expect(lead).toMatch(/^0px /);
+});
+
+test('a one-line linked row sits where it does in a fixed column', async ({ page }) => {
+  await resizeAndSettle(page, { width: 900, height: 900 });
+  await openServerRenderedPage(page, rendered.get('ltr')!, {
+    path: '/server-rendered/time-column-ltr',
+  });
+
+  for (const width of [360, 720]) {
+    const [widest, fixed] = await Promise.all(
+      ['widest', 'fixed'].map((mode) =>
+        page
+          .getByTestId(`one-${mode}-${width}`)
+          .evaluate((box) =>
+            [...box.querySelectorAll('.cinder-grouped-list-item')].flatMap((row) =>
+              ['title', 'lead-window'].map(
+                (part) =>
+                  row.querySelector(`.cinder-grouped-list-item__${part}`)!.getBoundingClientRect()
+                    .top - row.getBoundingClientRect().top,
+              ),
+            ),
+          ),
+      ),
+    );
+    for (const [index, part] of [
+      'name',
+      'window',
+      'captioned name',
+      'captioned window',
+    ].entries()) {
+      expect(widest![index], `${part} at ${width}px`).toBeCloseTo(fixed![index]!, 0);
+    }
+  }
+});

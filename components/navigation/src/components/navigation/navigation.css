@@ -376,6 +376,16 @@
       opacity var(--cinder-duration-normal) ease;
   }
 
+  /* A bar bounded to a page's column: the open menu still spans the bar, and its links line up with
+     the column, however the menu is placed. */
+  .cinder-navigation__items:popover-open,
+  .cinder-navigation__items[data-cinder-mobile-panel] {
+    padding-inline: calc(
+      max(0px, (100% - var(--cinder-navigation-content-max-inline-size, 100%)) / 2) +
+        var(--cinder-space-2)
+    );
+  }
+
   /* Closed steady-state: instant, no transition to play. */
   .cinder-navigation__items[data-cinder-mobile-panel][data-open='false'] {
     transform: translateY(-0.5rem);

@@ -84,6 +84,30 @@
         </GroupedList>
       </div>
 
+      <!-- One-line linked rows, each mode, to sit at the same height. -->
+      {#each ['widest', 'fixed'] as const as mode (mode)}
+        <div data-testid="one-{mode}-{width}">
+          <GroupedList aria-label="One {mode} {width}" timeColumn={mode}>
+            <GroupedListItem href="#one" timeWindow="3–6 pm">
+              {#snippet title()}Larimer Lantern{/snippet}
+            </GroupedListItem>
+            <GroupedListItem href="#two" timeWindow="3–6 pm" timeCaption="45 min left">
+              {#snippet title()}Sunken Ship{/snippet}
+            </GroupedListItem>
+          </GroupedList>
+        </div>
+      {/each}
+
+      <div data-testid="undivided-{width}">
+        <GroupedList aria-label="Undivided {width}" timeColumn="widest" divided={false}>
+          {#each ROWS as row (row.name)}
+            <GroupedListItem timeWindow={row.window}>
+              {#snippet title()}{row.name}{/snippet}
+            </GroupedListItem>
+          {/each}
+        </GroupedList>
+      </div>
+
       <div
         data-testid="skeleton-{width}"
         style="--cinder-grouped-list-item-time-column-min-width: 11rem"

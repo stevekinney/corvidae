@@ -20,7 +20,7 @@ The headings follow Cinder’s [group label pattern](../../../../core/documentat
 
 ## The time column
 
-In a time-led list, `timeColumn="widest"` makes one time column as wide as the widest window or caption in the list, so a long window such as "10:30 pm–12:30 am" never runs into the name, and short windows leave no empty gap. Every row uses that width and the names line up. It is plain CSS (a subgrid), so it works in server HTML that is never hydrated. Set `--cinder-grouped-list-item-time-column-min-width` for a column that never goes narrower, such as to keep two lists aligned, and give a `<Skeleton variant="grouped" timed timeColumn="widest">` placeholder the same minimum.
+In a time-led list, `timeColumn="widest"` makes one time column as wide as the widest window or caption in the list, so a long window such as "10:30 pm–12:30 am" never runs into the name, and short windows leave no empty gap. Every row uses that width and the names line up. It is plain CSS (a subgrid), so it works in server HTML that is never hydrated. Set `--cinder-grouped-list-item-time-column-min-width` for a column that never goes narrower, such as to keep two lists aligned, and give a `<Skeleton variant="grouped" timed timeColumn="widest">` placeholder the same minimum, or the column jumps when the rows load. The leading slot is a column of the list too, so one row with a `leading` snippet indents every row's time.
 
 ```svelte
 <div style="--cinder-grouped-list-item-time-column-min-width: 7rem">

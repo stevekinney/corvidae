@@ -94,6 +94,21 @@ for (const direction of DIRECTIONS) {
     ).toBeVisible();
   });
 
+  test(`a narrow column's menu lines its links up with the column (${direction})`, async ({
+    page,
+  }) => {
+    await open(page, direction, 1280);
+    const bar = page.getByRole('navigation', { name: 'Narrow column' });
+    await bar.getByRole('button', { name: 'Menu' }).click();
+    const start = (box: { x: number; width: number }) =>
+      direction === 'rtl' ? 1280 - box.x - box.width : box.x;
+    const brand = start((await bar.locator('.cinder-navigation__brand').boundingBox())!);
+    const link = start((await bar.getByRole('link', { name: 'Product' }).boundingBox())!);
+    // The link's row begins within the bar's own padding of the brand, inside the column.
+    expect(link).toBeLessThanOrEqual(brand);
+    expect(link).toBeGreaterThanOrEqual(brand - 16);
+  });
+
   test(`a bounded bar's compact menu still opens across the bar (${direction})`, async ({
     page,
   }) => {

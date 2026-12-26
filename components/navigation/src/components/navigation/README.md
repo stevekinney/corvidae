@@ -59,7 +59,7 @@ The `marketing-header` example shows all three.
 
 ## Lining up with a page's column
 
-The bar spans its parent. To line its brand and its last item up with a centered column of content, set `--cinder-navigation-content-max-inline-size` to that column's width, and `--cinder-navigation-padding-inline` to its side padding where that isn't `--cinder-space-4`. The surface and the line under it still span the window, and the compact menu opens across the whole bar. A collapsible bar collapses on the room its contents have, so a column narrower than `48rem` shows the menu toggle even in a wide window. A bottom bar bounds its tabs to the width and ignores the padding.
+The bar spans its parent. To line its brand and its last item up with a centered column of content, set `--cinder-navigation-content-max-inline-size` to that column's width, and `--cinder-navigation-padding-inline` to its side padding where that isn't `--cinder-space-4`. The surface and the line under it still span the window, and the compact menu opens across the whole bar with its links lined up with the column. A collapsible bar collapses on the room its contents have, so a column narrower than `48rem` shows the menu toggle even in a wide window. A bottom bar bounds its tabs to the width and ignores the padding.
 
 ```svelte
 <div style="--cinder-navigation-content-max-inline-size: 72.5rem">
