@@ -1,7 +1,7 @@
 {
   "issue": "COR-3247",
   "branch": "steve/cor-3247-worker-enrollment",
-  "checkedAt": "3f259131f4182b3dad93f3277515699afd7575ab",
+  "checkedAt": "4ef6646b62966e643417f0d405185384b4024a1b",
   "briefVersion": "7f8f6e534ec3",
   "status": "READY",
   "criteria": [
@@ -63,7 +63,7 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "AC12 describe, host-route-policy and scope-gate tests, workspace-conformance.slow on a Sprite"
+      "evidence": "AC12 describe, host-route-policy and scope-gate tests, workspace-conformance.slow on a Sprite, catalog-consumer-inventory.slow"
     },
     {
       "id": "AC13",
