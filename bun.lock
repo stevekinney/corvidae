@@ -160,6 +160,7 @@
         "@types/node": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
+        "zod": "catalog:",
       },
     },
     "applications/playground": {

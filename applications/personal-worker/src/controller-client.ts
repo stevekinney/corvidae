@@ -64,6 +64,15 @@ export type ControllerClientOptions = {
   readonly claimMayHaveBeenSent?: boolean | undefined;
 };
 
+/** Whether the secret can travel in the proof header. One that cannot is never sent. */
+export function isSendableSecret(secret: string): boolean {
+  try {
+    return new Headers({ authorization: `Bearer ${secret}` }).has('authorization');
+  } catch {
+    return false;
+  }
+}
+
 /** A response body as JSON, refusing one too large to be an answer of this protocol. */
 async function readAnswer(response: Response): Promise<unknown> {
   const text = await response.text();

@@ -23,6 +23,7 @@ The host side of one personal Worker installation. It enrolls the installation w
 - `rotate()` replaces the machine key and generation. A retry sends the same replacement key.
 - `unpair()` removes the binding and local secrets, and reports whether the controller confirmed revocation. It revokes only a generation an admitted binding reached or the controller shows as this host's key.
 - `status()` reports the binding without key handles or secret references.
+- `check()` asks the controller once whether an active binding still stands, and writes nothing: a reported revocation is not recorded, and discarded secrets and an unfinished rotation are left. It answers `current`, `expired`, `revoked` (only at the recorded generation), `replaced`, `owner_changed`, `not_recognized`, `unreachable` or `inconclusive`. A binding that is not active, is rotating or has lost its secret is refused and nothing is sent.
 
 Every operation returns a closed code and is safe to call again. Replacing the control plane or principal needs `unpair()` and then a new, approved enrollment.
 

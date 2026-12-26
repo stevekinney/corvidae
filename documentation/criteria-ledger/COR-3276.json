@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3276",
+  "branch": "steve/cor-3276-worker-doctor",
+  "checkedAt": "d54fa071e6e222b37a87d67a0c6beee7907f2666",
+  "briefVersion": "d7ed255c19ec",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-doctor.test.ts 'local cases' parse with the strict reportSchema; 'is listed in help with its flag'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "'local cases' compare byte-exact pictures; worker-doctor.integration.test.ts 'reports, changes nothing and prints nothing planted' and \"reads a killed pair's record without changing it\""
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "'local cases' table, JSON and text; 'a port that throws leaves its own section unknown and the others reported'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "'local cases' and 'controller cases' assert every live field unknown"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "'controller cases'; executable scenario 'reports, changes nothing and prints nothing planted'"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "'with --check-controller and nothing to ask about, no request is made'"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "'controller cases' pictures; worker-binding.test.ts describe 'check'"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "'local cases' connection rows"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "'local cases' removal and pairing rows: no fetch, pictures unchanged"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "worker-doctor.integration.test.ts 'dies by SIGINT and SIGTERM during a controller check'"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "canary scan on every case in worker-doctor.test.ts and on the executable"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/README.md 'Diagnosing'; all 29 sentences compared with doctor.ts"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "'the report write'"
+    }
+  ]
+}
