@@ -1738,7 +1738,19 @@
       "kind": "family",
       "layer": 8,
       "components": ["invocation-rule-builder"],
-      "dependencies": ["checkbox", "combobox", "foundation", "select"],
+      "dependencies": [
+        "button",
+        "combobox",
+        "confirm-dialog",
+        "dropdown",
+        "foundation",
+        "input",
+        "number-input",
+        "popover",
+        "segmented-control",
+        "select",
+        "sortable-list"
+      ],
       "modules": []
     },
     "job-listing": {
