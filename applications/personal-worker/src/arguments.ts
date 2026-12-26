@@ -15,6 +15,7 @@ type ValueFlag = keyof typeof valueFlags;
 /** The flags a command accepts besides `--home`, `--help` and `--version`. */
 const commandFlags = new Map<string, readonly string[]>([
   ['status', ['--json']],
+  ['doctor', ['--json', '--check-controller']],
   [
     'pair',
     [
@@ -42,6 +43,7 @@ export type ParsedArguments = {
   readonly help: boolean;
   readonly version: boolean;
   readonly json: boolean;
+  readonly checkController: boolean;
   readonly home: string | undefined;
   readonly origin: string | undefined;
   readonly scope: string | undefined;
@@ -60,6 +62,7 @@ export type ParsedArguments = {
 /** The flags that are on or off. */
 const switchFlags = new Set([
   '--json',
+  '--check-controller',
   '--yes',
   '--code-stdin',
   '--forget-unrevoked',
@@ -139,7 +142,7 @@ export function parseArguments(
     if (flag === '--home' || allowed.includes(flag) || help) continue;
     throw usage(
       flag === '--json'
-        ? '--json applies only to status, pairing status, unpair, connections, models and disconnect.'
+        ? '--json applies only to status, doctor, pairing status, unpair, connections, models and disconnect.'
         : `${flag} does not apply to this command.`,
     );
   }
@@ -154,6 +157,7 @@ export function parseArguments(
     help,
     version,
     json: switches.has('--json'),
+    checkController: switches.has('--check-controller'),
     home: values.get('--home'),
     origin: values.get('--origin'),
     scope: values.get('--scope'),

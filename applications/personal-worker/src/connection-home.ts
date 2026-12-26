@@ -18,6 +18,7 @@ import {
   createSealedCredentialStore,
   createWriteSerializer,
   credentialKeyOf,
+  credentialSecretName,
   SEALED_CREDENTIAL_FORMAT,
   SEALED_CREDENTIAL_VERSION,
   type SealedCredentialStore,
@@ -26,6 +27,7 @@ import {
 import {
   createConnectionRegistry,
   createSignInCredentialStore,
+  signInBindingOf,
   withoutRenewalClaims,
   type ConnectionRegistry,
   type ConnectionSource,
@@ -38,6 +40,7 @@ import {
   parseApiKeyRecord,
   parseConnectionsState,
   parseSealingKeyRecord,
+  providerNames,
   type ConnectionsState,
   type ProviderName,
 } from './connection-records.ts';
@@ -268,6 +271,66 @@ export async function openConnectionHome(
     bungalow.close();
     throw error;
   }
+}
+
+/** What the saved connections are, and whether each one's sealed record exists. */
+export type SavedConnections =
+  | { readonly state: 'none' | 'unreadable' | 'newer' | 'removal_unfinished' }
+  | {
+      readonly state: 'read';
+      readonly entries: readonly {
+        readonly provider: ProviderName;
+        readonly record: 'present' | 'absent';
+      }[];
+    };
+
+/**
+ * Lists the saved connections without writing and without decrypting a credential: only the
+ * connection state is unsealed, and a provider's records are looked up by name.
+ */
+export async function readSavedConnections(installation: Installation): Promise<SavedConnections> {
+  let home: ConnectionHome | undefined;
+  try {
+    if (holdsUnfinishedRemoval(installation)) return { state: 'removal_unfinished' };
+    if (holdsNewerEnvelope(installation)) return { state: 'newer' };
+    home = await openConnectionHome({ installation, access: 'read' });
+    if (home === undefined) return { state: isUnidentified(installation) ? 'unreadable' : 'none' };
+    const { bungalow, owner } = home;
+    const isSealed = async (binding: Parameters<typeof credentialSecretName>[0]) =>
+      Boolean(await bungalow.deploymentSecrets.read(credentialSecretName(binding)));
+    const { connections, clients } = home.state();
+    const entries = [];
+    for (const provider of providerNames) {
+      if (!connections.some((entry) => entry.provider === provider)) continue;
+      const bindings =
+        provider === 'openai'
+          ? [
+              {
+                ownerId: owner,
+                workspaceId: bungalow.workspaceId,
+                provider,
+                connectionId: 'api-key',
+              },
+            ]
+          : clients.map((client) => signInBindingOf(owner, bungalow.workspaceId, client));
+      const found = await Promise.all(bindings.map(isSealed));
+      entries.push({ provider, record: found.includes(true) ? 'present' : 'absent' } as const);
+    }
+    return { state: 'read', entries };
+  } catch (error) {
+    // Only the kind of failure is kept: a message can name a path.
+    return { state: error instanceof NewerRecord ? 'newer' : 'unreadable' };
+  } finally {
+    home?.close();
+  }
+}
+
+/** A connection home that holds files and no identity, which a writer refuses to open. */
+function isUnidentified(installation: Installation): boolean {
+  const root = join(installation.home, directoryName);
+  if (!exists(root)) return false;
+  if (exists(join(root, 'deployment-id'))) return false;
+  return readdirSync(root).some((name) => name !== 'lock' && !name.endsWith('.tmp'));
 }
 
 async function composeHome(

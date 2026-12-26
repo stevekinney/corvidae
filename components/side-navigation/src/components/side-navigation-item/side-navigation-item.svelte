@@ -8,6 +8,7 @@
   import { getSidebarContext } from '../../_internal/sidebar-context.ts';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import NavigationItem from '@lostgradient/navigation-item/components/navigation-item/navigation-item.svelte';
+  import type { NavigationItemSharedHtmlAttributes } from '@lostgradient/navigation-item/components/navigation-item/navigation-item.types.ts';
   import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import {
@@ -16,47 +17,57 @@
   } from '../_internal/side-navigation-group-context.ts';
   import './side-navigation-item.css';
 
-  const props: SideNavigationItemProps = $props();
-  const active = $derived(props.active ?? false);
-  // Forward everything except the props this component owns to NavigationItem.
-  const navigationItemProps = $derived.by(() => {
-    const {
-      listItemClass: _listItemClass,
-      icon: _icon,
-      label: _label,
-      badge: _badge,
-      count: _count,
-      countLabel: _countLabel,
-      emptyLabel: _emptyLabel,
-      disabledReason: _disabledReason,
-      'aria-describedby': _describedBy,
-      dot: _dot,
-      collapsed: _collapsed,
-      children: _children,
-      class: _class,
-      ...rest
-    } = props;
-    return rest;
+  // Destructured, not read from one `props` object: the playground's props table takes each prop and
+  // its default from here.
+  let {
+    active = false,
+    disabled = false,
+    current = 'page',
+    href,
+    onclick,
+    icon,
+    label,
+    count,
+    badge,
+    countLabel,
+    emptyLabel,
+    disabledReason,
+    dot,
+    collapsed: collapsedProp,
+    listItemClass,
+    children,
+    class: customClassName,
+    'aria-label': ariaLabel,
+    'aria-describedby': ariaDescribedBy,
+    ...rest
+  }: SideNavigationItemProps = $props();
+  // NavigationItem draws a link or a button by whether `href` is set. Destructuring loses which one
+  // this is, so the type says link; an undefined `href` still draws a button. The cast on `rest`
+  // keeps the type to one arm: every arm of it is too many for TypeScript to represent (TS2590).
+  const navigationItemProps = $derived({
+    ...(rest as NavigationItemSharedHtmlAttributes),
+    active,
+    disabled,
+    current,
+    href: href as string,
+    ...(onclick && { onclick }),
   });
 
   // A row follows its enclosing Sidebar unless told otherwise. Outside a Sidebar there is no
   // context and the row is expanded.
   const sidebar = getSidebarContext();
-  const collapsed = $derived(props.collapsed ?? sidebar?.collapsed ?? false);
+  const collapsed = $derived(collapsedProp ?? sidebar?.collapsed ?? false);
 
   // A badge marks the kind of entry and is not a count, so a row that has one reports no count
   // and no dot: the trailing edge holds one mark.
-  const badgeWord = $derived(props.badge?.trim() ? props.badge.trim() : undefined);
+  const badgeWord = $derived(badge?.trim() ? badge.trim() : undefined);
   // Zero, a negative number and NaN all mean "nothing to report", so the pill never reads "0".
   const countValue = $derived(
-    badgeWord === undefined &&
-      props.count !== undefined &&
-      Number.isFinite(props.count) &&
-      props.count > 0
-      ? props.count
+    badgeWord === undefined && count !== undefined && Number.isFinite(count) && count > 0
+      ? count
       : undefined,
   );
-  const countWords = $derived(props.countLabel?.trim() ? props.countLabel.trim() : undefined);
+  const countWords = $derived(countLabel?.trim() ? countLabel.trim() : undefined);
   const countPhrase = $derived(
     countValue === undefined
       ? undefined
@@ -64,20 +75,20 @@
         ? String(countValue)
         : `${countValue} ${countWords}`,
   );
-  const emptyWords = $derived(props.emptyLabel?.trim() ? props.emptyLabel.trim() : undefined);
+  const emptyWords = $derived(emptyLabel?.trim() ? emptyLabel.trim() : undefined);
   // The count names the row ("Health, 3 need attention") so colour is never the only signal: the
   // dot and the pill are decoration over this name. With nothing to count, the row names the state
   // instead when it has words for it ("Health, nothing needs attention"), so a green dot is never
   // the only sign that all is well. A consumer's own aria-label still wins.
   const composedName = $derived(
-    props.label === undefined
+    label === undefined
       ? undefined
       : badgeWord !== undefined
-        ? `${props.label}, ${badgeWord.toLowerCase()}`
+        ? `${label}, ${badgeWord.toLowerCase()}`
         : countPhrase !== undefined
-          ? `${props.label}, ${countPhrase}`
+          ? `${label}, ${countPhrase}`
           : emptyWords !== undefined
-            ? `${props.label}, ${emptyWords}`
+            ? `${label}, ${emptyWords}`
             : undefined,
   );
   // A disabled row says why on a second line under its label (COR-2665), and is described by it.
@@ -88,22 +99,20 @@
   const group = tryGetSideNavigationGroupContext();
   const generatedId = $props.id();
   const reasonId = `${generatedId}-reason`;
-  const ownReason = $derived(
-    props.disabled ? props.disabledReason?.trim() || undefined : undefined,
-  );
-  const groupReason = $derived(props.disabled ? group?.disabledReason : undefined);
+  const ownReason = $derived(disabled ? disabledReason?.trim() || undefined : undefined);
+  const groupReason = $derived(disabled ? group?.disabledReason : undefined);
   const reasonText = $derived(ownReason !== groupReason ? ownReason : undefined);
   const describedReasonId = $derived(
     reasonText !== undefined ? reasonId : groupReason !== undefined ? group?.reasonId : undefined,
   );
   const accessibleName = $derived(
-    props['aria-label'] ?? composedName ?? (reasonText === undefined ? undefined : props.label),
+    ariaLabel ?? composedName ?? (reasonText === undefined ? undefined : label),
   );
   const describedBy = $derived.by(() => {
-    const own = props['aria-describedby'];
+    const own = ariaDescribedBy;
     // The reason is the description whenever something other than the content names the row: a
     // `label`, an `aria-label`, or the consumer's own `aria-labelledby`.
-    const named = accessibleName !== undefined || props['aria-labelledby'] !== undefined;
+    const named = accessibleName !== undefined || rest['aria-labelledby'] !== undefined;
     // The group's reason is never part of the row's content, so it describes the row either way.
     const reason = reasonText !== undefined ? (named ? reasonId : undefined) : describedReasonId;
     return (
@@ -116,26 +125,26 @@
   // screen, so it draws no tooltip repeating them (COR-2680). A collapsed rail row still needs one.
   const reasonShown = $derived(!collapsed && (reasonText ?? groupReason) !== undefined);
   const tooltipText = $derived(
-    props.label === undefined || reasonShown
+    label === undefined || reasonShown
       ? undefined
       : collapsed
         ? (reasonText ?? groupReason) !== undefined
-          ? `${props.label}, ${reasonText ?? groupReason}`
+          ? `${label}, ${reasonText ?? groupReason}`
           : badgeWord !== undefined
-            ? `${props.label}, ${badgeWord.toLowerCase()}`
+            ? `${label}, ${badgeWord.toLowerCase()}`
             : (countPhrase ?? emptyWords) === undefined
-              ? props.label
-              : `${props.label}, ${countPhrase ?? emptyWords}`
+              ? label
+              : `${label}, ${countPhrase ?? emptyWords}`
         : composedName,
   );
   // The first letter of the label, drawn on an icon rail for a row that has no icon.
   const monogram = $derived(
-    props.icon === undefined ? Array.from(props.label?.trim() ?? '')[0]?.toUpperCase() : undefined,
+    icon === undefined ? Array.from(label?.trim() ?? '')[0]?.toUpperCase() : undefined,
   );
   // A rail row has a glyph: the consumer's icon, or the monogram that stands in for one. Both take
   // the same rail rules (a 40px square, the label clipped, the count as a dot), so a label can
   // never wrap letter by letter beside its own initial.
-  const hasIcon = $derived(props.icon !== undefined || (collapsed && monogram !== undefined));
+  const hasIcon = $derived(icon !== undefined || (collapsed && monogram !== undefined));
 
   // The tooltip anchors to the rendered link or button by reference, so its panel never sits
   // inside the list item and a count arriving later does not remount the row (which would drop
@@ -176,10 +185,10 @@
     <span class="cinder-side-navigation-item__badge" aria-hidden="true">
       <Badge variant="neutral" size="xs">{badgeWord}</Badge>
     </span>
-  {:else if props.dot !== undefined}
+  {:else if dot !== undefined}
     <!-- Hidden from assistive technology: the row's name carries the meaning. -->
     <span class="cinder-side-navigation-item__dot" aria-hidden="true">
-      <StatusDot status={props.dot} size="sm" labelVisible={false} />
+      <StatusDot status={dot} size="sm" labelVisible={false} />
     </span>
   {:else if countValue !== undefined}
     <!-- Plain text, never a badge: the row's name carries the meaning, so the number is a quiet
@@ -199,22 +208,22 @@
 {/snippet}
 
 {#snippet row()}
-  {#if props.icon}
+  {#if icon}
     <span class="cinder-side-navigation-item__icon" aria-hidden="true">
-      {@render props.icon()}
+      {@render icon()}
     </span>
     {#if reasonText !== undefined}
       <!-- The label and its reason stack beside the icon, so the reason starts where the label's
            text starts. -->
       <span class="cinder-side-navigation-item__text">
         <span class="cinder-side-navigation-item__label">
-          {@render props.children()}
+          {@render children()}
         </span>
         {@render reason()}
       </span>
     {:else}
       <span class="cinder-side-navigation-item__label">
-        {@render props.children()}
+        {@render children()}
       </span>
     {/if}
     {@render indicator()}
@@ -230,10 +239,10 @@
       <!-- The label text is clipped, not removed, so it stays in the accessible name and can never
            wrap letter by letter beside its own initial in the rail's 40px column. -->
       <span class="cinder-side-navigation-item__label">
-        {@render props.children()}
+        {@render children()}
       </span>
     {:else}
-      {@render props.children()}
+      {@render children()}
     {/if}
     {@render indicator()}
     {#if reasonText !== undefined}
@@ -243,12 +252,12 @@
   {/if}
 {/snippet}
 
-<li bind:this={listItem} class={classNames('cinder-side-navigation__item', props.listItemClass)}>
+<li bind:this={listItem} class={classNames('cinder-side-navigation__item', listItemClass)}>
   <NavigationItem
     {...navigationItemProps}
     aria-label={accessibleName}
     aria-describedby={describedBy}
-    class={classNames('cinder-side-navigation-item', props.class)}
+    class={classNames('cinder-side-navigation-item', customClassName)}
     data-cinder-reason={reasonText === undefined ? undefined : ''}
     data-cinder-tooltip={tooltipText === undefined ? undefined : ''}
     data-cinder-collapsed={collapsed ? '' : undefined}
