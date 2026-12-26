@@ -1055,6 +1055,7 @@ const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
 export async function GET({ locals: { account, billing } }: RequestEvent) {
   if (!billing) error(500, 'The handle hook did not run.');
   // This is what keeps the drawing from a locked account. A page that leaves out the link does not.
+  // A real drawing must also belong to the account asking: `has` only says that it may export.
   if (!account || !(await billing.has(account.id, 'export'))) error(403, 'Exporting is not open.');
   return new Response(DRAWING, {
     headers: {
@@ -1120,7 +1121,9 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     if (standing === 'processing') {
       return 'Your export pack payment is still processing, so exporting is off.';
     }
-    if (standing) return 'Your export pack payment is disputed, so exporting is off.';
+    if (standing === 'disputed') {
+      return 'Your export pack payment is disputed, so exporting is off.';
+    }
     return undefined;
   });
 </script>
@@ -1137,7 +1140,9 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   <Alert variant="success">
     Exporting is open. Your drawings are ready.
     {#snippet actions()}
-      <Button href="/export/drawing" download="drawing.svg" size="sm">Download a drawing</Button>
+      <Button href="/export/drawing" download="drawing.svg" variant="primary" size="sm">
+        Download a drawing
+      </Button>
     {/snippet}
   </Alert>
 {:else}
@@ -1170,16 +1175,19 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
       Or <Link href="/" underline="always">buy the export pack</Link> once for
       {money(pack.prices.lifetime.amount, catalog.currency)}.
     </p>
-  {:else if livePlan}
-    <p>
-      Your export pack is {standing}.
-      <Link href="/plan" underline="always">See your purchase</Link>.
-    </p>
-  {:else}
-    <p>
-      Or <Link href="/" underline="always">get {pro.name}</Link> for
-      {money(pro.prices.monthly.amount, catalog.currency)} a month.
-    </p>
+  {:else if standing !== 'owned'}
+    <!-- A pack that is owned and opens nothing, as after an account is closed, gets no line. -->
+    {#if livePlan}
+      <p>
+        Your export pack is {standing}.
+        <Link href="/plan" underline="always">See your purchase</Link>.
+      </p>
+    {:else}
+      <p>
+        Or <Link href="/" underline="always">get {pro.name}</Link> for
+        {money(pro.prices.monthly.amount, catalog.currency)} a month.
+      </p>
+    {/if}
   {/if}
 {/if}
 ```
