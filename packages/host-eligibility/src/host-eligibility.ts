@@ -17,7 +17,8 @@
  *   refuses the same selections. A write is compare-and-swap and only raises a value.
  * - **A failure spends every selection that exists.** `recordFailure` raises the scope's blocked
  *   generation to the host's current generation. Only a new explicit {@link HostEligibility.select}
- *   re-arms a connection, and nothing here selects, retries or moves to another billing source.
+ *   re-arms a connection, and nothing here selects, retries or moves to another billing source. A
+ *   host may name the codes that spend (`spendingFailures`); any other failure then records nothing.
  * - **A denial is a safe code.** {@link SafeExplanation} names a class of cause; no credential,
  *   account detail or provider message is ever part of it.
  *
@@ -39,6 +40,7 @@ import {
   type ModelConnectionHandle,
   type ProviderAdmission,
   type ProviderCapability,
+  type ProviderFailureCode,
   type ProviderRestriction,
   type WorkloadKind,
 } from '@lostgradient/model-connections';
@@ -286,6 +288,11 @@ type HostEligibilityOptions = {
   }>;
   /** Reads the credential a connection's `reference` names. Runs only after every judgement passes. */
   readonly readCredential: CredentialReader;
+  /**
+   * The failure codes that spend a selection. Every failure does where this is absent. Name them
+   * where a later call may run after an ordinary failure, such as `['reauthorize']`.
+   */
+  readonly spendingFailures?: readonly ProviderFailureCode[];
 };
 
 /** What a caller says about itself. Admission denies a claim the host does not confirm. */
@@ -470,6 +477,8 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
     restrictions,
     readCredential,
   } = options;
+  const spending =
+    options.spendingFailures === undefined ? undefined : new Set(options.spendingFailures);
   const scope = JSON.stringify([principal, workspace]);
 
   /**
@@ -564,7 +573,8 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
         lookup: (request, connectionId) => read(() => snapshotFor(request, connectionId)),
       },
       failures: {
-        async recordFailure() {
+        async recordFailure(report) {
+          if (spending !== undefined && !spending.has(report.code)) return;
           // A refused member spends nothing: the selection is the owner's.
           if (call.notPermitted || passingCause(call) !== undefined) return;
           // The bound is the host's own generation at the moment it records, read inside the swap.

@@ -5,12 +5,14 @@
  * network, no provider.
  */
 import type { CredentialStore } from '@lostgradient/chatgpt-sign-in';
-import type {
-  AdmissionReason,
-  ExecutionEnvironment,
-  ModelConnection,
-  ProviderCapability,
-  ProviderRestriction,
+import {
+  type AdmissionReason,
+  type ExecutionEnvironment,
+  type ModelConnection,
+  type ProviderCapability,
+  ProviderFailure,
+  type ProviderFailureCode,
+  type ProviderRestriction,
 } from '@lostgradient/model-connections';
 import { exampleCapability, exampleConnection } from '@lostgradient/model-connections/testing';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -281,6 +283,7 @@ function harness(
     restriction?: ProviderRestriction;
   },
   store: CredentialStore = memoryStore(),
+  options: { spendingFailures?: readonly ProviderFailureCode[] } = {},
 ) {
   const host = {
     capability: cell.capability,
@@ -295,6 +298,7 @@ function harness(
   };
   const build = (): HostEligibility =>
     createHostEligibility({
+      ...options,
       environment: cell.environment,
       localCredentialStorage: cell.localCredentialStorage,
       principal: PRINCIPAL,
@@ -653,6 +657,24 @@ describe('the durable record', () => {
     expect(replacement.selectionId).not.toBe(spent.selectionId);
     expect(await harness(installedPlan, store).eligibility.decide('plan', 'direct')).toMatchObject({
       eligible: true,
+    });
+  });
+
+  test('a host that names its spending codes records only those (COR-3257)', async () => {
+    const store = memoryStore();
+    const { eligibility } = harness(installedPlan, store, { spendingFailures: ['reauthorize'] });
+    await eligibility.select('plan');
+    for (const code of ['uncertain-completion', 'transient', 'quota-exhausted'] as const) {
+      await callBound(eligibility, 'plan', 'direct', async () => {
+        throw new ProviderFailure(code);
+      });
+    }
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
+    await callBound(eligibility, 'plan', 'direct', async () => {
+      throw new ProviderFailure('reauthorize');
+    });
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({
+      reason: 'selection-blocked',
     });
   });
 
