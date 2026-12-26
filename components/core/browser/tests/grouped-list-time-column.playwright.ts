@@ -462,6 +462,34 @@ for (const size of ['plain', 'zoom']) {
   });
 }
 
+test('at 200% text a button that wraps keeps the row’s padding under it', async ({ page }) => {
+  await openWide(page, 'zoom');
+  for (const testId of ['image-save', 'image-long-save', 'image-suggested-save']) {
+    for (const width of [352, 390]) {
+      const gaps = await page.getByTestId(testId).evaluate((box, width) => {
+        box.style.inlineSize = `${width}px`;
+        const rect = (name: string) =>
+          box.querySelector(`.cinder-grouped-list-item__${name}`)!.getBoundingClientRect();
+        const row = box.querySelector('.cinder-grouped-list-item')!.getBoundingClientRect();
+        const button = box
+          .querySelector('.cinder-grouped-list-item__action .cinder-button')!
+          .getBoundingClientRect();
+        return {
+          wrapped: button.top >= rect('title').bottom - 0.5,
+          above: button.top - rect('heading').bottom,
+          below: row.bottom - button.bottom,
+        };
+      }, width);
+      const which = `${testId} at ${width}px`;
+      expect.soft(gaps.wrapped, `${which}: the button is under the name`).toBe(true);
+      // The row's own block padding is 0.625rem, 20px at this text size.
+      expect.soft(gaps.below, `${which}: under the button`).toBeGreaterThanOrEqual(19.5);
+      // A "Suggested" row keeps no room above its button for that word once it has wrapped.
+      expect.soft(gaps.above, `${which}: over the button`).toBeLessThanOrEqual(24);
+    }
+  }
+});
+
 test('each separator is as visible in forced colors as a fixed list’s', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await resizeAndSettle(page, { width: 900, height: 900 });

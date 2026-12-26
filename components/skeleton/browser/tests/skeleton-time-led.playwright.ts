@@ -75,7 +75,9 @@ for (const kind of ['icon', 'media'] as const) {
               const from = row.getBoundingClientRect().left;
               const left = (selector: string) =>
                 row.querySelector(selector)!.getBoundingClientRect().left - from;
+              const line = row.querySelector(selectors.name)!.getBoundingClientRect();
               return {
+                nameMiddle: line.top + line.height / 2 - row.getBoundingClientRect().top,
                 name: left(selectors.name),
                 subtitle: left(selectors.subtitle),
                 height: row.getBoundingClientRect().height,
@@ -101,6 +103,7 @@ for (const kind of ['icon', 'media'] as const) {
         expect(Math.abs(row.name - real.name), 'name').toBeLessThanOrEqual(1);
         expect(Math.abs(row.subtitle - real.subtitle), 'subtitle').toBeLessThanOrEqual(1);
         expect(Math.abs(row.height - real.height), 'row height').toBeLessThanOrEqual(1);
+        expect(Math.abs(row.nameMiddle - real.nameMiddle), 'name’s line').toBeLessThanOrEqual(1);
       }
     });
   }

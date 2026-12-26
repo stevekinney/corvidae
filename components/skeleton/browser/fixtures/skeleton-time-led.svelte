@@ -13,7 +13,7 @@
   // Short enough to hold one line at every width, as a placeholder's name is drawn.
   const NAMES = ['Rooftop', 'Two Dogs'];
   // A `widest` placeholder cannot know its list's widest text, so both take this minimum.
-  const MINIMUM = '--cinder-grouped-list-item-time-column-min-width: 9rem';
+  const MINIMUM = '9rem';
 </script>
 
 {#snippet glyph()}<span style="display: block; inline-size: 1rem; block-size: 1rem"
@@ -113,7 +113,11 @@
        beside it. -->
   {#each LEADING as kind (kind)}
     {#each WIDEST as { width, timeColumn } (`${width}-${timeColumn}`)}
-      <div data-testid="{kind}-{timeColumn}-{width}" style="inline-size: {width}px; {MINIMUM}">
+      <div
+        data-testid="{kind}-{timeColumn}-{width}"
+        style="inline-size: {width}px"
+        style:--cinder-grouped-list-item-time-column-min-width={MINIMUM}
+      >
         <div data-testid="placeholder">
           <Skeleton
             variant="grouped"

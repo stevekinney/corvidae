@@ -79,7 +79,8 @@ The window's size is `--cinder-text-xl`, and `--cinder-text-lg` in a narrow row.
 `--cinder-grouped-list-item-lead-font-variant-numeric` sets the figures of every row's lead, a `lead` snippet's as well as the time window and its caption. It is `tabular-nums` by default, so digits line up from row to row. Some typefaces widen the colon with their tabular figures, and "4–6:30 pm" then reads "4–6 : 30 pm"; set `proportional-nums` for those, usually on the page's root, since it belongs to the typeface rather than to one list. The trailing value and the stale age stay tabular.
 
 ```css
-/* 6.75rem holds "11 pm–2 am" at the default window size, and at one set to 19px. */
+/* 6.75rem holds "11 pm–2 am" at the default window size, and at one set to 19px. It depends on
+   the font: a wider face needs a wider column, so measure with the page's own. */
 .open-now {
   --cinder-grouped-list-item-time-column-width: 6.75rem;
   --cinder-grouped-list-item-time-caption-font-size: 0.8125rem;

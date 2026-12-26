@@ -1303,12 +1303,32 @@
     margin: 0;
   }
 
-  /* A button with words keeps the pull above its line that its strut takes back (above). */
+  /* A button with words keeps the pull above its line that its strut takes back (above), and only
+     that one: once it has wrapped under the name, the row's padding stays under it. A "Suggested"
+     row's offset for that word goes on the button rather than the strut here, because it must drop
+     when the button wraps: as a percentage of the content's width, it is zero below the width of
+     the name's least box, the gap and an icon-sized button, which is where the line breaks. */
   .cinder-grouped-list__group[data-cinder-time-column='widest']
     > .cinder-grouped-list-item.cinder-grouped-list-item--timed
     > .cinder-grouped-list-item__content
     > .cinder-grouped-list-item__action:has(.cinder-button:not([data-cinder-icon-only])) {
-    margin-block: calc(var(--cinder-space-2-5) * -1);
+    /* A pixel under the sum, so that exactly that width, which does not wrap, keeps the offset. */
+    --_cinder-grouped-list-item-wrap-width: calc(6rem + var(--cinder-space-3) + 2.75rem - 1px);
+    margin-block-start: calc(
+      var(--cinder-space-2-5) * -1 +
+        clamp(
+          0px,
+          (100% - var(--_cinder-grouped-list-item-wrap-width)) * 999,
+          var(--_cinder-grouped-list-item-name-offset, 0px)
+        )
+    );
+  }
+
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
+    > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__content
+    > .cinder-grouped-list-item__action:has(.cinder-button:not([data-cinder-icon-only]))::before {
+    margin-block-start: var(--cinder-space-2-5);
   }
 
   .cinder-grouped-list__group[data-cinder-time-column='widest']
@@ -1662,6 +1682,16 @@
   }
 
   /* Only a placeholder's row: a list's own rows inherit the room their list reserves. */
+  /* A `widest` list starts its rows' text at the top, beside a taller picture, so the placeholder's
+     bars start there too. */
+  .cinder-grouped-list-item.cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__content:has(
+      > .cinder-grouped-list-item__lead[data-cinder-time-column='widest']
+    ) {
+    align-items: flex-start;
+    align-content: start;
+  }
+
   .cinder-grouped-list-item--timed:has(
       > .cinder-grouped-list-item__content
         > .cinder-grouped-list-item__lead[data-cinder-time-column='widest']
