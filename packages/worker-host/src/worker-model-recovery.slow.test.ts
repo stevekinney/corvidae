@@ -27,7 +27,6 @@ import {
   type HostRigOptions,
   type Transport,
 } from './weft-worker.test-support.ts';
-import { WEFT_WORKER_FAILURE_MESSAGES } from './weft-worker.ts';
 import { barrier } from './worker-host.test-support.ts';
 
 useRigCleanup();
@@ -188,11 +187,17 @@ describe('AC3', () => {
       expect(await attemptOf(rig, operationId)).toBe(2);
     });
 
-    for (const [name, change, answer] of [
-      ['completed', undefined, ambiguous],
-      ['quota', 'quota-exhausted', { status: 'quota', dispatched: true }],
+    for (const [row, name, change, answer] of [
+      ['Answered not acknowledged', 'completed', undefined, ambiguous],
+      [
+        'Answered not acknowledged',
+        'quota',
+        'quota-exhausted',
+        { status: 'quota', dispatched: true },
+      ],
+      ['Unknown', 'lost answer', 'uncertain-completion', ambiguous],
     ] as const) {
-      test(`${transport}: row Answered not acknowledged, Process: a recorded ${name}`, async () => {
+      test(`${transport}: row ${row}, Process: a recorded ${name}`, async () => {
         const { rig, machine } = await world(LEASE);
         const host = await connected(transport, rig, machine);
         const gate = barrier();
@@ -226,10 +231,13 @@ describe('AC3', () => {
 
 describe('AC6', () => {
   for (const transport of TRANSPORTS) {
-    for (const [row, sent] of [
-      ['Sent', true],
-      ['Failed before sending', false],
+    for (const row of [
+      'Sent',
+      'Failed before sending',
+      'Answered not acknowledged',
+      'Unknown',
     ] as const) {
+      const sent = row !== 'Failed before sending';
       test(`${transport}: row ${row}, Reassigned: ambiguous, with no call there`, async () => {
         const { rig, machine } = await world(LEASE);
         const admission = barrier();
@@ -242,10 +250,25 @@ describe('AC6', () => {
             },
           }),
         });
-        machine.state.provider = () => new Promise<never>(() => {});
+        const gate = barrier();
+        machine.state.provider = async () => {
+          await gate.pause();
+          if (row === 'Unknown') throw new Error('the answer was lost');
+          return { text: 'generated' };
+        };
         const { handle, operationId } = await startModel(rig, machine);
         if (sent) await waitUntil(() => machine.state.providerCalls.length === 1);
         else await admission.entered;
+        if (row === 'Answered not acknowledged' || row === 'Unknown') {
+          // The answer arrives while nothing reaches the server.
+          tap.state.refused = true;
+          lose(transport);
+          gate.release();
+          await waitUntil(() => machine.state.events.length === 1);
+          expect(machine.state.events).toMatchObject([
+            { observation: { outcome: row === 'Unknown' ? 'started' : 'succeeded' } },
+          ]);
+        }
         await die(transport, rig, machine, host, operationId);
         const { other, options } = await secondInstallation();
         await connected(transport, rig, other, options);
@@ -349,7 +372,8 @@ describe('AC7', () => {
       const host = await connected('websocket', rig, machine, heldReconnect(reconnect));
       machine.state.provider = () => new Promise<never>(() => {});
       const read = sent ? undefined : machine.gate.hold('connection');
-      const { handle, operationId } = await startModel(rig, machine, true);
+      // Only the recorded half may ask for a retry: `unknown_outcome`, unlisted, is one a retry runs.
+      const { handle, operationId } = await startModel(rig, machine, sent);
       handle.result().catch(() => {});
       if (read) await read.entered;
       else await waitUntil(() => machine.state.providerCalls.length === 1);
@@ -364,10 +388,6 @@ describe('AC7', () => {
       void host.host.drain(1);
     });
   }
-
-  test('a retry that lists nothing never repeats a given-up model call', () => {
-    expect(WEFT_WORKER_FAILURE_MESSAGES).toContain('unknown_outcome');
-  });
 });
 
 describe('AC13', () => {
@@ -397,27 +417,43 @@ describe('AC13', () => {
       ['Failed before sending', 'before'],
       ['Sent', 'during'],
       ['Answered not acknowledged', 'after'],
+      ['Unknown', 'unknown'],
     ] as const) {
       test(`${transport}: row ${row}, Engine: one provider call, and the answer or ambiguous`, async () => {
         const engine = await restartable();
         const { first, machine } = engine;
-        const host = await connected(transport, first, machine);
         const gate = barrier();
+        const admission = barrier();
+        const host = await connected(transport, first, machine, {
+          adapter: (adapter) => ({
+            ...adapter,
+            // Held before the Activity is invoked: once it has been, a lost link refuses the call
+            // as a resolved `disconnected` result, which is the Connection row.
+            admit: async () => {
+              if (moment === 'before') await admission.pause();
+              return { admitted: true };
+            },
+          }),
+        });
         machine.state.provider = async () => {
-          if (moment === 'during') await gate.pause();
+          if (moment === 'during' || moment === 'unknown') await gate.pause();
+          if (moment === 'unknown') throw new Error('the answer was lost');
           return { text: 'generated' };
         };
-        const read = moment === 'before' ? machine.gate.hold('connection') : undefined;
         if (moment === 'after') tap.state.dropAcknowledgement = true;
         const { handle } = await startModel(first, machine);
         const id = handle.id;
-        if (read) await read.entered;
-        else if (moment === 'during') await gate.entered;
-        else await waitUntil(() => tap.state.dropped === 1);
+        if (moment === 'before') await admission.entered;
+        else if (moment === 'after') await waitUntil(() => tap.state.dropped === 1);
+        else await gate.entered;
 
+        // The server dies: the Worker hears no shutdown, so its client gives nothing up.
+        tap.state.refused = true;
+        lose(transport);
         const second = await engine.restart();
         try {
-          read?.release();
+          tap.state.refused = false;
+          admission.release();
           gate.release();
           tap.state.partitioned = false;
           const result = await second.engine.getHandle(id).result();

@@ -13,6 +13,7 @@ import {
   connected,
   createEnrolledMachine,
   failureOf,
+  logs,
   modelCall,
   PROVIDER_CREDENTIAL,
   recordOf,
@@ -487,6 +488,21 @@ describe('AC8', () => {
     );
   });
 
+  test('row Cancelled, Process: a cancelled send is published as unknown at the next start', async () => {
+    const machine = await createEnrolledMachine();
+    machine.state.provider = silent;
+    const call = modelCall(machine);
+    void call.run();
+    await waitUntil(() => machine.state.providerCalls.length === 1);
+    call.abort.abort();
+    machine.restart();
+    await machine.connections.publishUnpublished();
+
+    expect(machine.state.events).toMatchObject([
+      { observation: { outcome: 'started', usage: unknownUsage } },
+    ]);
+  });
+
   test('a sink that throws changes nothing, and a republish is the same event', async () => {
     const machine = await createEnrolledMachine();
     const offered: unknown[] = [];
@@ -619,6 +635,13 @@ describe('AC10', () => {
   }
 });
 
+/** An error shows every field it has when it is searched. */
+function readable(_key: string, value: unknown): unknown {
+  return value instanceof Error
+    ? [value.message, value.stack, value.cause, Object.entries(value)]
+    : value;
+}
+
 describe('AC11', () => {
   test('no canary reaches a record or an event', async () => {
     const canaries = {
@@ -637,18 +660,24 @@ describe('AC11', () => {
       call.report({ usage: { inputTokens: 1 }, reference: call.credential! });
       return { text: canaries.output };
     };
-    await modelCall(machine).run(input);
+    const first = await modelCall(machine).run(input);
     machine.state.provider = async () => {
       throw new Error(`${PROVIDER_CREDENTIAL} ${canaries.prompt} ${SERVER_KEY}`);
     };
-    await modelCall(machine, { operationId: 'operation-2' }).run(input);
+    const second = await modelCall(machine, { operationId: 'operation-2' }).run(input);
+    machine.state.sink = async () => {
+      throw new Error(`${PROVIDER_CREDENTIAL} ${SERVER_KEY}`);
+    };
+    const third = await modelCall(machine, { operationId: 'operation-3' }).run(input);
     const events = await published(machine, 2);
 
-    const seen: string[] = [JSON.stringify(events)];
+    const seen: string[] = [JSON.stringify([events, second, third, logs], readable)];
     for await (const [key, value] of machine.records.scan('')) {
       seen.push(key, new TextDecoder().decode(value));
     }
     for (const canary of Object.values(canaries)) expect(seen.join('\n')).not.toContain(canary);
+    // The first answer is the output itself, which is what the caller asked for.
+    expect(first).toMatchObject({ output: { text: canaries.output } });
   });
 });
 

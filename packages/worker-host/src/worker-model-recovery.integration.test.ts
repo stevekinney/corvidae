@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { waitUntil } from '@lostgradient/testing';
 
 import {
@@ -54,11 +55,16 @@ async function killedMidSend(transport: Transport) {
     await waitUntil(() => lines().length === 1, { message: 'the first provider call' });
     first.kill('SIGKILL');
     await first.exited;
+    // What the killed process left, read before another opens it.
+    const records = new BunSQLiteStorage(storagePath);
+    const left = await records.get(`worker-host:model-call:${operationId}`);
+    records[Symbol.dispose]();
     spawn('answer');
     const result = await handle.result();
     const task = await rig.task(operationId!);
     const operations = await rig.operations();
     return {
+      left: left === null ? undefined : (JSON.parse(new TextDecoder().decode(left)) as unknown),
       killedBy: first.signalCode,
       result,
       calls: lines().map((line) => JSON.parse(line) as unknown),
@@ -82,6 +88,8 @@ describe('AC9', () => {
     test(`${transport}: a Worker killed after send began is not asked again after a restart`, () => {
       const seen = observed.get(transport)!;
       expect(seen.killedBy).toBe('SIGKILL');
+      // On disk before the send, which is all the killed process ever got to write.
+      expect(seen.left).toMatchObject({ state: 'sending', published: false });
       // One provider call in two processes, made by the installation the claim names.
       expect(seen.calls).toEqual([seen.installation]);
       expect(seen.result).toEqual({ status: 'ambiguous', dispatched: true });
