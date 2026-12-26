@@ -53,6 +53,14 @@ type CommonProps<T extends string> = Omit<HTMLAttributes<HTMLElement>, Component
   detached?: boolean | undefined;
   /** Stretch the control to fill available width. */
   fullWidth?: boolean | undefined;
+  /**
+   * Draws a short line between two unchosen neighbours of an attached control. Set `false` for no
+   * line between options in any state, size or direction; the options keep their size and place,
+   * and forced colors draws one outline around the group in place of one on each option. A
+   * detached control draws no such line either way.
+   * @default true
+   */
+  divided?: boolean | undefined;
   /** ARIA interaction pattern. Use `navigation` for route-backed links. */
   variant?: 'radiogroup' | 'tablist' | 'navigation' | undefined;
   /**

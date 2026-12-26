@@ -19,6 +19,7 @@ import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { openHowItRan } from './workflow-support.ts';
 
 const WIDTHS = assertedWidths([375, 768, 1280] as const);
@@ -51,7 +52,7 @@ test('each step has a waterfall bar placed by its start, and the open step shows
   await page.goto(`/runs/${RUN_STEPS_RUN_ID}`);
   // The steps are in How it ran, closed for a run that is over (row 54a).
   await openHowItRan(page);
-  await expect(page.getByRole('heading', { level: 3, name: 'Steps' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: /^\d+ steps? ran$/ })).toBeVisible();
   const rows = page.locator('[data-step-row]');
   await expect(rows).toHaveCount(timeline.length);
 
@@ -95,32 +96,41 @@ test('each step has a waterfall bar placed by its start, and the open step shows
   await checkA11y('run steps — a step open');
 });
 
-test('a technical step name keeps its final word together in the split pane', async ({ page }) => {
+test('a failed run opens on the step that failed, beside the list and level with its heading', async ({
+  page,
+}) => {
   const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  const address = `${E2E_SHOWCASE_URL}/runs/${encodeURIComponent(world.runs.failed)}`;
   await resizeAndSettle(page, { width: 1280, height: 900 });
-  await page.goto(`${E2E_SHOWCASE_URL}/runs/${encodeURIComponent(world.runs.canceled)}`);
+  await page.goto(address);
   const section = await openHowItRan(page);
-  const operation = section
-    .locator('[data-step-row] .ib-step-row__raw')
-    .filter({ hasText: 'saveConversation' });
-  await expect(operation).toHaveText('saveConversation');
-  const word = await operation.evaluate(async (element) => {
-    await document.fonts.ready;
-    const contents = document.createRange();
-    contents.selectNodeContents(element);
-    const lines = new Map<number, number>();
-    for (const rect of contents.getClientRects()) {
-      if (rect.width > 0) lines.set(rect.top, (lines.get(rect.top) ?? 0) + rect.width);
-    }
-    const style = getComputedStyle(element);
-    const context = document.createElement('canvas').getContext('2d')!;
-    context.font = style.fontSize + ' ' + style.fontFamily;
-    return {
-      last: [...lines.values()].at(-1) ?? 0,
-      required: context.measureText('Conversation').width,
-    };
+  const opened = section.locator('article[data-step]');
+  await expect(opened.locator('.ib-step-detail__status')).toContainText('Failed');
+  // Its row has the number the page says the run failed at.
+  const opener = await page.getByRole('button', { name: /^Open step \d+$/ }).textContent();
+  const failedAt = /\d+/.exec(opener ?? '')?.[0];
+  expect(failedAt).toBeDefined();
+  const chosen = section.locator('[data-step-row][aria-current]');
+  await expect(chosen.locator('.ib-step-row__number')).toHaveText(failedAt!);
+  await expect(chosen.locator('.cinder-selectable-row__arrow')).toBeHidden();
+  // Nobody chose it, so the address does not name it.
+  expect(new URL(page.url()).search).toBe('');
+  const { list, step } = await readBoxes(page, {
+    list: section.getByRole('heading', { level: 3, name: /^\d+ steps? ran$/ }),
+    step: opened.getByRole('heading', { level: 3 }).first(),
   });
-  expect(word.last).toBeGreaterThanOrEqual(word.required - 1);
+  expect(Math.abs(list.y - step.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(list.height - step.height)).toBeLessThanOrEqual(1);
+
+  // On a phone the two take turns, so the list comes first and the way back to it has its name.
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  await page.goto(address);
+  const phone = await openHowItRan(page);
+  const last = phone.locator('[data-step-row]').last();
+  await expect(last.locator('.cinder-selectable-row__arrow')).toBeVisible();
+  await last.click();
+  await phone.getByRole('button', { name: 'All steps', exact: true }).click();
+  await expect(phone.locator('[data-step-row]').first()).toBeVisible();
 });
 
 test('the waterfall stays visible below a wrapped operation name at double text size', async ({

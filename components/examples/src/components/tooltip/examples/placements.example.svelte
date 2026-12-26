@@ -13,16 +13,16 @@
 >
   <!-- The side placements sit in the outer columns' facing edges, so their tooltips land in the gap
        between the columns and have room on a phone. A placement flips when there is no room. -->
-  <Tooltip text="Placement: right" placement="right">
+  <Tooltip text="Placement: right" placement="right" closeOnPress={false}>
     <Button variant="secondary">Right</Button>
   </Tooltip>
-  <Tooltip text="Placement: left" placement="left">
+  <Tooltip text="Placement: left" placement="left" closeOnPress={false}>
     <Button variant="secondary">Left</Button>
   </Tooltip>
-  <Tooltip text="Placement: top" placement="top">
+  <Tooltip text="Placement: top" placement="top" closeOnPress={false}>
     <Button variant="secondary">Top</Button>
   </Tooltip>
-  <Tooltip text="Placement: bottom" placement="bottom">
+  <Tooltip text="Placement: bottom" placement="bottom" closeOnPress={false}>
     <Button variant="secondary">Bottom</Button>
   </Tooltip>
 </div>

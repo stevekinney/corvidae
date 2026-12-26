@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { Badge, SelectableRow } from '@lostgradient/cinder';
+  import { Badge, ListDetail, SelectableRow, StatusDot } from '@lostgradient/cinder';
 
   const showEmptySlot = new URLSearchParams(globalThis.location.search).has('emptySlot');
   const showCondensed = new URLSearchParams(globalThis.location.search).has('condensed');
   const showNarrow = new URLSearchParams(globalThis.location.search).has('narrow');
   const showTint = new URLSearchParams(globalThis.location.search).has('tint');
+  const showOpens = new URLSearchParams(globalThis.location.search).has('opens');
+  const showOneLine = new URLSearchParams(globalThis.location.search).has('oneLine');
+  const backups = ['Nightly backup', 'Weekly backup'];
   const densities = ['condensed', 'comfortable'] as const;
   const showConditionalBadge = false;
   let showMeta = $state(false);
@@ -66,6 +69,32 @@
       </SelectableRow>
     </div>
   {/each}
+{:else if showOpens}
+  <ListDetail
+    items={backups}
+    key={(name) => name}
+    label="Backups"
+    detailLabel="Backup"
+    pushBelow={600}
+  >
+    {#snippet list(name, row)}
+      <SelectableRow selected={row.selected} selectedState="current" opensDetail onclick={row.open}>
+        {#snippet leading()}<Badge>1</Badge>{/snippet}
+        {#snippet title()}{name}{/snippet}
+        {#snippet description()}Review the latest run.{/snippet}
+      </SelectableRow>
+    {/snippet}
+    {#snippet detail(name)}<p>{name}</p>{/snippet}
+  </ListDetail>
+{:else if showOneLine}
+  <SelectableRow density="condensed">
+    {#snippet leading()}<StatusDot
+        status="success"
+        label="Succeeded"
+        labelVisible={false}
+      />{/snippet}
+    {#snippet title()}Nightly backup{/snippet}
+  </SelectableRow>
 {:else if showNarrow}
   <!-- A review list's row. The test gives it the width of the pane it has beside its detail. -->
   <div data-testid="narrow-pane">

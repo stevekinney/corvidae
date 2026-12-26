@@ -43,6 +43,7 @@
     edgeToEdgeOnMobile = false,
     padding = 'default',
     edge = 'none',
+    edged = true,
     headerDivider = false,
     media,
     mediaPosition = 'top',
@@ -152,7 +153,8 @@
     data-cinder-variant={variant}
     data-cinder-tone={tone}
     data-cinder-padding={padding}
-    data-cinder-edge={edge}
+    data-cinder-edge={edged ? edge : 'none'}
+    data-cinder-edged={edged ? undefined : 'false'}
     data-cinder-media={media ? mediaPosition : undefined}
     data-cinder-interactive=""
     data-cinder-edge-to-edge-mobile={edgeToEdgeOnMobile ? '' : undefined}
@@ -200,7 +202,8 @@
     data-cinder-variant={variant}
     data-cinder-tone={tone}
     data-cinder-padding={padding}
-    data-cinder-edge={edge}
+    data-cinder-edge={edged ? edge : 'none'}
+    data-cinder-edged={edged ? undefined : 'false'}
     data-cinder-media={media ? mediaPosition : undefined}
     data-cinder-interactive={buttonDisabled ? undefined : ''}
     data-cinder-disabled={buttonDisabled ? '' : undefined}
@@ -253,7 +256,8 @@
     data-cinder-variant={variant}
     data-cinder-tone={tone}
     data-cinder-padding={padding}
-    data-cinder-edge={edge}
+    data-cinder-edge={edged ? edge : 'none'}
+    data-cinder-edged={edged ? undefined : 'false'}
     data-cinder-media={media ? mediaPosition : undefined}
     data-cinder-edge-to-edge-mobile={edgeToEdgeOnMobile ? '' : undefined}
     {...labelAttributes}

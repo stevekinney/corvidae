@@ -143,7 +143,10 @@ export type MissedRow = {
   readonly key: string;
   readonly at: number;
   readonly absolute: string;
-  /** "Missed, Interborough was off". */
+  /**
+   * What the band does not already say of this one: the reason when the band has more than one, and
+   * how many times it stands for when that is not once. Empty when there is neither.
+   */
   readonly text: string;
 };
 
@@ -158,10 +161,6 @@ export type MissedBand = {
   readonly newest: number;
   readonly oldest: number;
 };
-
-function reasonOf(reason: MissedFire['reason']): string {
-  return SCHEDULE_COPY.detail.runs.missedReason[reason];
-}
 
 /** The band for the fires a schedule missed, newest first, or `null` when it missed none. */
 export function missedBand(missed: readonly MissedFire[], now: number): MissedBand | null {
@@ -178,12 +177,15 @@ export function missedBand(missed: readonly MissedFire[], now: number): MissedBa
       count,
       formatDate(oldest, 'en-US', { month: 'short', day: 'numeric' }),
     ),
-    detail: reasons.join(', '),
+    detail: reasons.join(' and '),
     rows: sorted.map((fire) => ({
       key: `${String(fire.occurrence)}:${fire.reason}:${String(fire.recordedAt)}`,
       at: fire.occurrence,
       absolute: formatDateTime(fire.occurrence, { dayWords: false, now }),
-      text: SCHEDULE_COPY.detail.runs.missedRow(fire.count, reasonOf(fire.reason)),
+      text: [
+        ...(fire.count > 1 ? [SCHEDULE_COPY.detail.runs.missedCount(fire.count)] : []),
+        ...(reasons.length > 1 ? [SCHEDULE_COPY.detail.runs.missedBecause[fire.reason]] : []),
+      ].join(' '),
     })),
     newest,
     oldest,

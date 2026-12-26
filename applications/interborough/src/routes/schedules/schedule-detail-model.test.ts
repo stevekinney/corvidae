@@ -1,6 +1,6 @@
 /**
- * What a schedule's page says, worked out without a DOM (COR-2018): the line under the heading,
- * why Run now is off, the card's When rows and viewer-zone sentence, and the input a schedule sends.
+ * What a schedule's page says, worked out without a DOM (COR-2018): the sentence under the heading,
+ * what Run now is called and why it is off, the card's When rows and viewer-zone sentence, and the input a schedule sends.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -8,18 +8,17 @@ import type { ScheduleSummary } from '@lostgradient/weft';
 
 import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
 import {
+  hasNoNextRun,
   isFileDefined,
   jsonProblemLine,
   lineOfParseError,
-  nextSummary,
   problemLocation,
+  runNowLabel,
   runNowOffReason,
   scheduleInput,
   sentenceCadence,
-  startedAgo,
   triggerInput,
-  viewerClockNote,
-  whenRows,
+  waitsForRun,
 } from './schedule-detail-model.ts';
 
 // Monday, Nov 2, 2026, 10:46 AM in Central time.
@@ -50,65 +49,94 @@ function file(trigger: Record<string, unknown> | null): WorkflowFileListing {
   return { id: 'digest', state: 'ready', trigger } as unknown as WorkflowFileListing;
 }
 
-describe('startedAgo (row 73e)', () => {
-  test('spells out the seconds of a run that has just started, then its minutes and hours', () => {
-    expect(startedAgo(NOW - 38_000, NOW)).toBe('38 seconds ago');
-    expect(startedAgo(NOW - 1_000, NOW)).toBe('1 second ago');
-    expect(startedAgo(NOW - 5 * 60_000, NOW)).toBe('5 minutes ago');
-    expect(startedAgo(NOW - 2 * 3_600_000, NOW)).toBe('2 hours ago');
-  });
-
-  test('never reads the future when the clocks differ by a moment', () => {
-    expect(startedAgo(NOW + 2_000, NOW)).toBe('0 seconds ago');
+describe('hasNoNextRun', () => {
+  test('is a schedule that is not paused, which its status says, and will not run again', () => {
+    expect(hasNoNextRun(schedule(), { status: 'active' })).toBe(false);
+    expect(hasNoNextRun(schedule({ nextFireAt: null }), { status: 'active' })).toBe(true);
+    expect(hasNoNextRun(schedule(), { status: 'cancelled' })).toBe(true);
+    expect(hasNoNextRun(schedule({ nextFireAt: null }), { status: 'paused' })).toBe(false);
   });
 });
 
-describe('nextSummary', () => {
-  test('says when it runs next with how far away that is', () => {
-    const parts = nextSummary(schedule(), { status: 'active', blockers: [] }, NOW);
-
-    expect(parts).toHaveLength(1);
-    expect(parts[0]?.text).toMatch(/^Next [A-Z][a-z]{2} Nov 3, .* \(in \d+ hours\)$/);
+describe('runNowLabel', () => {
+  test('is Run now while no run is going, whatever the schedule does with overlap', () => {
+    expect(runNowLabel('allow', 'code', false)).toBe('Run now');
+    expect(runNowLabel('skip', 'workflow-file', false)).toBe('Run now');
   });
 
-  test('says nothing of a next run while paused, which the status says, and says so for a schedule that has none', () => {
-    expect(nextSummary(schedule(), { status: 'paused', blockers: [] }, NOW)).toEqual([]);
-    expect(
-      nextSummary(schedule({ nextFireAt: null }), { status: 'active', blockers: [] }, NOW),
-    ).toEqual([{ text: 'No next run' }]);
+  test('says what pressing it does to the run that is going', () => {
+    expect(runNowLabel('allow', 'agent-run', true)).toBe('Start a second run');
+    expect(runNowLabel('queue', 'agent-run', true)).toBe('Queue a run');
+    expect(runNowLabel('cancel-running', 'code', true)).toBe('Replace the current run');
+    expect(runNowLabel('skip', 'code', true)).toBe('Run now');
   });
 
-  test('says a run that is due and will not start as due, in amber, and leaves “won’t start” to the reasons above it', () => {
-    const due = nextSummary(
-      schedule({ nextFireAt: NOW + 14 * 60_000 }),
-      { status: 'active', blockers: [{ kind: 'provider' }] },
-      NOW,
-    );
+  test('always starts a second run of a workflow’s file, which is started past its overlap setting', () => {
+    expect(runNowLabel('skip', 'workflow-file', true)).toBe('Start a second run');
+    expect(runNowLabel('queue', 'workflow-file', true)).toBe('Start a second run');
+  });
+});
 
-    // The clock is the viewer's, so the words are checked and not the hour.
-    expect(due).toHaveLength(1);
-    expect(due[0]?.text).toMatch(/^Due (today, )?.* \(in 14 minutes\)$/);
-    expect(due[0]?.tone).toBe('warning');
+describe('waitsForRun', () => {
+  const current = schedule({ currentWorkflowId: 'run-1' });
+  const going = [{ id: 'run-1', status: 'running' as const }];
+
+  test('is true while the run going is one a schedule waits for, so a press would be skipped', () => {
+    expect(waitsForRun(current, 'agent-run', going)).toBe(true);
+    expect(waitsForRun(current, 'code', going)).toBe(true);
+  });
+
+  test('is false for a workflow’s file and for every policy that takes the press', () => {
+    expect(waitsForRun(current, 'workflow-file', going)).toBe(false);
+    for (const overlap of ['allow', 'queue', 'cancel-running'] as const) {
+      expect(waitsForRun({ ...current, overlap }, 'code', going)).toBe(false);
+    }
+  });
+
+  test('is false once that run has ended, though the schedule still names it', () => {
+    expect(waitsForRun(current, 'code', [{ id: 'run-1', status: 'completed' }])).toBe(false);
+    expect(waitsForRun(current, 'code', [])).toBe(false);
+  });
+
+  test('is false while only a run the schedule does not wait for is going', () => {
+    expect(waitsForRun(schedule(), 'code', going)).toBe(false);
+    expect(waitsForRun(current, 'code', [{ id: 'run-2', status: 'running' as const }])).toBe(false);
   });
 });
 
 describe('runNowOffReason', () => {
   test('is null when nothing keeps the schedule from starting', () => {
-    expect(runNowOffReason({ allBlockers: [] })).toBeNull();
+    expect(runNowOffReason({ workflowLabel: 'Triage inbox', allBlockers: [] }, false)).toBeNull();
   });
 
   test('says each reason in order: the workflow first, then the provider', () => {
     expect(
-      runNowOffReason({
-        allBlockers: [
-          { kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' },
-          { kind: 'provider' },
-        ],
-      }),
+      runNowOffReason(
+        {
+          workflowLabel: 'Order refund',
+          allBlockers: [
+            { kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' },
+            { kind: 'provider' },
+          ],
+        },
+        false,
+      ),
     ).toBe('Order refund can’t load. No model provider is connected.');
     expect(
-      runNowOffReason({ allBlockers: [{ kind: 'deleted', workflowType: 'weekly-cleanup' }] }),
+      runNowOffReason(
+        {
+          workflowLabel: 'weekly-cleanup',
+          allBlockers: [{ kind: 'deleted', workflowType: 'weekly-cleanup' }],
+        },
+        false,
+      ),
     ).toBe('weekly-cleanup was deleted.');
+  });
+
+  test('says the workflow is paused, which the Bureau starts nothing from, before the rest', () => {
+    expect(
+      runNowOffReason({ workflowLabel: 'Triage inbox', allBlockers: [{ kind: 'provider' }] }, true),
+    ).toBe('Triage inbox is paused. No model provider is connected.');
   });
 });
 
@@ -117,18 +145,23 @@ describe('the cadence in the sentence and the card', () => {
     expect(sentenceCadence(schedule(), NOW)).toMatch(/^every day at \d{1,2}:\d{2}\u00a0[AP]M/);
   });
 
-  test('says a cadence with no clock time as a cron, as it always has', () => {
-    expect(sentenceCadence(schedule({ cronExpression: '*/7 9 * * 1-5' }), NOW)).toBe(
-      'on cron */7 9 * * 1-5',
+  test('says a cadence with no clock time as a cron, with the zone its hours are read in', () => {
+    const cron = schedule({ cronExpression: '0 9,17 * * 1-5' });
+    expect(sentenceCadence(cron, NOW)).toBe('on cron 0 9,17 * * 1-5 in UTC');
+    expect(sentenceCadence({ ...cron, timeZone: 'America/Los_Angeles' }, NOW)).toBe(
+      'on cron 0 9,17 * * 1-5 in Pacific time',
     );
   });
 
-  test('When rows are the New schedule form’s own', () => {
-    expect(whenRows(schedule())).toEqual([
-      { label: 'Repeats', value: 'Every day' },
-      { label: 'At', value: '9:00\u00a0AM' },
-      { label: 'Time zone', value: 'UTC' },
-    ]);
+  test('names the zone of a clock time said in the schedule’s own hours, not the viewer’s', () => {
+    const named = schedule({ cronExpression: '0 9 * * MON', timeZone: 'America/Los_Angeles' });
+    expect(sentenceCadence(named, NOW)).toBe('on Mondays at 09:00 in Pacific time');
+  });
+
+  test('names no zone for a cadence that reads the same in every zone', () => {
+    expect(sentenceCadence(schedule({ cronExpression: '*/15 * * * *' }), NOW)).toBe(
+      'every 15 minutes',
+    );
   });
 });
 
@@ -187,36 +220,6 @@ describe('a schedule a file defines', () => {
   });
 });
 
-describe('nextSummary beyond the range of relative time', () => {
-  test('says the date once, never again in parentheses', () => {
-    const far = schedule({ nextFireAt: NOW + 10 * 86_400_000 });
-    const [part] = nextSummary(far, { status: 'active', blockers: [] }, NOW);
-    expect(part?.text).toMatch(/^Next [A-Z][a-z]{2} Nov 1\d, [^()]*$/);
-  });
-});
-
-describe('nextSummary while the page shows old data', () => {
-  test('drops the relative time, which it could not keep, and the rest stays', () => {
-    const parts = nextSummary(schedule(), { status: 'active', blockers: [] }, NOW, true);
-
-    expect(parts).toHaveLength(1);
-    expect(parts[0]?.text).toMatch(/^Next [A-Z][a-z]{2} Nov 3, .*[AP]M$/);
-    expect(parts[0]?.text).not.toContain('(in ');
-  });
-
-  test('says a run that is due and will not start without how long until it', () => {
-    const due = schedule({ nextFireAt: Date.parse('2026-11-02T17:00:00.000Z') });
-    const parts = nextSummary(
-      due,
-      { status: 'active', blockers: [{ kind: 'provider' }] },
-      NOW,
-      true,
-    );
-
-    expect(parts.map((part) => part.text)).toEqual([expect.stringMatching(/^Due today, .*[AP]M$/)]);
-  });
-});
-
 describe('where a workflow file stopped parsing', () => {
   test('reads the line a parser names, or counts the lines before the position it names', () => {
     expect(lineOfParseError('Expected ‘,’ in JSON at line 12 column 3', '')).toBe(12);
@@ -233,20 +236,5 @@ describe('where a workflow file stopped parsing', () => {
   test('says the file and the line, or the type alone when no line is known', () => {
     expect(problemLocation('order-refund', 12)).toBe('order-refund.json, line 12');
     expect(problemLocation('order-refund', undefined)).toBe('order-refund');
-  });
-});
-
-describe('viewerClockNote', () => {
-  test('reads the schedule’s clock in the viewer’s zone, whose cadence puts a no-break space before AM or PM', () => {
-    const note = viewerClockNote(
-      schedule({ cronExpression: '0 9 * * *', timeZone: 'Pacific/Kiritimati' }),
-      NOW,
-    );
-
-    expect(note).toMatch(/^That is \d{1,2}:\d{2}\s[AP]M in /);
-  });
-
-  test('says nothing for a schedule with no clock time', () => {
-    expect(viewerClockNote(schedule({ cronExpression: '*/15 * * * *' }), NOW)).toBeNull();
   });
 });

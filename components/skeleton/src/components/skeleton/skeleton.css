@@ -274,6 +274,16 @@
     border: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
+  /* edged={false}: the GroupedList's own treatment, the well's tint and no line around it. Forced
+     colors drops the tint and keeps the border below. */
+  .cinder-skeleton-grouped[data-cinder-edged='false'] {
+    background: var(--cinder-surface-inset);
+  }
+
+  .cinder-skeleton-grouped[data-cinder-edged='false']::after {
+    content: none;
+  }
+
   @media (forced-colors: active) {
     .cinder-skeleton-grouped {
       border: 1px solid CanvasText;

@@ -51,6 +51,7 @@ A Popover whose trigger is inside an open modal dialog, including a bottom sheet
 | `ariaLabelledby` | `string` | no | — | Id of an element labelling the panel. Wins over `label`. |
 | `arrowVisible` | `boolean` | no | — | Render a directional arrow on the panel. Default `false`. |
 | `class` | `string` | no | — | Extra class merged onto `.cinder-popover`. |
+| `closeButtonVisible` | `boolean` | no | `true` | Whether the phone sheet draws its own X. The anchored panel never has one. Pass `false` when the content ends in its own way out, such as a Done button, so the sheet does not offer two. |
 | `closeOnEscape` | `boolean` | no | — | Whether Escape closes the Popover. Default `true`. Set `false` when a parent composite widget (e.g. Combobox) owns Escape for the whole interaction, so the Popover does not shadow the parent's handler while its panel is open. |
 | `focusManagement` | `"panel"` \| `"preserve"` | no | — | Focus behavior for each open session. Default `'panel'`. |
 | `id` | `string` | no | — | Optional panel id. Defaults to a generated `cinder-popover-*` id. |

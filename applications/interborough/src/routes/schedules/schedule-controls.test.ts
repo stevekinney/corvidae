@@ -348,12 +348,8 @@ describe('the past runs of a schedule', () => {
 
     await findByText(/^Missed 3 times since /);
     await fireEvent.click(await findByRole('button', { name: /Show each/ }));
-    await findByText(
-      SCHEDULE_COPY.detail.runs.missedRow(1, SCHEDULE_COPY.detail.runs.missedReason.late),
-    );
-    await findByText(
-      SCHEDULE_COPY.detail.runs.missedRow(2, SCHEDULE_COPY.detail.runs.missedReason['dst-gap']),
-    );
+    await findByText('while Interborough was off');
+    await findByText('2 times because the clock skipped this time');
     expect(stub?.callsTo('bureau.schedules.missed')[0]?.params).toEqual({
       scheduleId: AGENT_SCHEDULE,
     });

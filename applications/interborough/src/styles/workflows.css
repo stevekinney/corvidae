@@ -22,11 +22,19 @@
   flex-wrap: wrap;
 }
 
+/* The live switch, with the connection beside it while it is on. */
+.weft-workflow-list__live {
+  display: flex;
+  align-items: center;
+  gap: var(--cinder-space-3);
+}
+
 /* Under a page that owns its title, the section's own title is for assistive technology only. */
 .weft-workflow-list__section-intro {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--cinder-space-2) var(--cinder-space-4);
 }
 
@@ -44,6 +52,26 @@
   flex: 1 1 auto;
   font-size: var(--cinder-text-sm);
   color: var(--cinder-text-subtle);
+}
+
+/* The view switch shares the conditions' first line, and stands above them where they need the
+ * whole width. */
+.weft-query-builder {
+  display: flex;
+  flex-wrap: wrap;
+  /* A touch screen draws the switch shorter than a condition, so their words line up, not their tops. */
+  align-items: baseline;
+  gap: var(--cinder-space-2) var(--cinder-space-4);
+}
+
+.weft-query-builder__conditions {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+
+/* The raw view starts level with the switch, so choosing it never moves the switch. */
+.weft-query-builder__conditions[data-view='raw'] {
+  align-self: flex-start;
 }
 
 /* With room to spare, a name such as "Chat with an agent" keeps to one line. */
@@ -77,21 +105,12 @@
 }
 
 /*
- * On a phone the status chips share the width of their rows (each row fills the line, so there is
- * no ragged edge). The filter bar below them stacks its own controls at one width.
+ * On a phone the status chips are in the Filter menu, and the filter bar stacks its own controls at
+ * one width.
  */
 @media (width < 640px) {
   .weft-workflow-filters__layout {
     gap: var(--cinder-space-3);
-  }
-
-  .weft-workflow-filters__status-row {
-    gap: var(--cinder-space-2);
-  }
-
-  .weft-workflow-filters__status-row > * {
-    flex: 1 1 auto;
-    justify-content: center;
   }
 }
 
@@ -103,8 +122,8 @@
   padding-inline-end: var(--cinder-space-1);
 }
 
-/* The filter row: the search and facets take the width, the live toggle and the attribute search
- * sit at its inline end, and the row wraps as one on a narrow pane. */
+/* The filter row: the search and facets take the width, the attribute search sits at its inline
+ * end, and the row wraps as one on a narrow pane. */
 .weft-workflow-filters__row {
   display: flex;
   flex-wrap: wrap;
@@ -113,9 +132,11 @@
 }
 
 /* In the row the bar takes the width the actions leave. (Outside the row, on a phone, the bar is a
- * flex item of a column, where a flex basis would be a height.) */
+ * flex item of a column, where a flex basis would be a height.) It asks for a width in em, so
+ * enlarged text gives it the whole line and the actions wrap, rather than cutting what the search
+ * field says it searches. */
 .weft-workflow-filters__row > .weft-workflow-filters__bar {
-  flex: 1 1 24rem;
+  flex: 1 1 50em;
   min-inline-size: 0;
 }
 
@@ -231,6 +252,16 @@
   max-inline-size: var(--cinder-content-width);
 }
 
+/* Status and Type keep one width whatever the rows hold, so filtering the list never moves the
+ * columns after them. Status has room for its longest word, "Suspended". */
+.weft-workflows-table__status-heading {
+  min-inline-size: 8rem;
+}
+
+.weft-workflows-table__type-heading {
+  inline-size: 24%;
+}
+
 /* The table fits its container (Cinder's `fit`), so a long value never widens it, and below its
  * stack width each run stacks as flat lines, with no sideways scroll. */
 
@@ -277,7 +308,10 @@
   align-items: center;
   align-self: stretch;
   gap: var(--cinder-space-1-5, 6px);
-  min-width: 0;
+  /* The line asks for no width of its own, then fills the column, so a long identifier is cut
+   * instead of widening the table. */
+  inline-size: 0;
+  min-inline-size: 100%;
 }
 
 /* Only the identifier gives way: a shrunk wrapper let the copy button poke past the row. */
@@ -293,16 +327,28 @@
   }
 }
 
-/* The run identifier is secondary text: monospace, shown whole, and broken only after a separator
- * (the markup puts a break opportunity after each), never cut in the middle. */
+/* The run identifier is secondary text: monospace, on one line. When it does not fit, its start gives
+ * way with an ellipsis and its last 8 characters stay. */
 .weft-workflows-table__id {
-  flex: 1 1 auto;
+  /* As wide as the identifier, so the copy button stands beside what it copies. */
+  flex: 0 1 auto;
   min-inline-size: 0;
   font-family: var(--cinder-font-mono);
   font-size: var(--cinder-text-xs);
   font-weight: var(--cinder-font-normal);
   color: var(--cinder-text-subtle);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.weft-workflows-table__id-start {
+  display: inline-block;
+  /* Whole characters only, so no part of one is left as a gap before the end. Browsers store widths
+   * in fractions of a pixel, so a little slack on each side keeps the last character. */
+  max-inline-size: calc(round(down, 100% - 8ch + 0.25px, 1ch) + 0.5px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 
 .weft-workflows-table__origin {
@@ -660,8 +706,11 @@
     width: 100%;
   }
 
+  /* Each takes its own words' width first, and the tighter sides let both sit on one line at 320px.
+   * An equal half was too narrow there for "Aggregate view", which broke onto two lines. */
   .weft-workflow-list__header-actions .weft-workflow-list__header-action {
-    flex: 1;
+    flex: 1 1 auto;
+    padding-inline: var(--cinder-space-3);
   }
 
   .weft-aggregate-view__attribute-form-field {

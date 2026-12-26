@@ -44,6 +44,8 @@ describe('LogLines', () => {
     });
     const time = container.querySelector('time');
     expect(time?.getAttribute('datetime')).toBe('2026-10-31T12:00:00.007Z');
+    // The same clock as the rest of the page, to the millisecond.
+    expect(time?.textContent).toBe('12:00:00.007\u00a0PM');
     expect(container.querySelector('.ib-log-lines__attributes')).toBeNull();
   });
 

@@ -94,6 +94,13 @@ export type SkeletonProps = {
    */
   divided?: boolean;
   /**
+   * With `false` and `variant` `'grouped'`, draw no edge around the rows and take the
+   * `--cinder-surface-inset` tint, as a `GroupedList` set to `edged={false}` does. Forced colors
+   * still draws a border. Ignored by other variants.
+   * @default true
+   */
+  edged?: boolean;
+  /**
    * Draw each row as a `GroupedListItem`'s time-led row when `variant` is `'grouped'`: a window bar
    * over a caption bar in the lead column, then the name, trailing (with `trailing`) and subtitle
    * bars, in the real row's own layout. `chevronColumn` keeps a linked row's chevron column;
@@ -101,6 +108,13 @@ export type SkeletonProps = {
    * @default false
    */
   timed?: boolean;
+  /**
+   * With `timed`, size the placeholder's time column as a `GroupedList` with the same
+   * `timeColumn` does. `widest` draws it as wide as its bars and at least
+   * `--cinder-grouped-list-item-time-column-min-width`, so set that minimum to the list's.
+   * @default 'fixed'
+   */
+  timeColumn?: 'fixed' | 'widest';
   /**
    * With `trailing`, end the trailing bar before a grouped-list row's chevron column (the 16px
    * chevron and its gap), so the bar ends where the trailing value of a row that draws a chevron,

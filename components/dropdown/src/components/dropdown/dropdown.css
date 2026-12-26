@@ -786,11 +786,17 @@
     block-size: 1.25rem;
     margin-block: calc(var(--cinder-space-1) * -1) 0;
     margin-inline: calc(var(--_cinder-dropdown-sheet-inset, 0px) * -1);
+    /* Each end is half a circle that stops where the bar starts: the color is see-through, so a
+       whole circle over the end of the bar would show as a darker dot. */
     background:
-      radial-gradient(circle at center, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)
-        calc(50% - 1rem) 50% / 0.3rem 0.3rem no-repeat,
-      radial-gradient(circle at center, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)
-        calc(50% + 1rem) 50% / 0.3rem 0.3rem no-repeat,
+      radial-gradient(
+          circle at 100% 50%,
+          var(--cinder-border-contrast) 0.125rem,
+          transparent 0.14rem
+        )
+        calc(50% - 1.125rem) 50% / 0.25rem 0.25rem no-repeat,
+      radial-gradient(circle at 0 50%, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)
+        calc(50% + 1.125rem) 50% / 0.25rem 0.25rem no-repeat,
       linear-gradient(var(--cinder-border-contrast) 0 0) center / 2rem 0.25rem no-repeat,
       var(--cinder-surface-raised);
   }

@@ -2,13 +2,46 @@
 
 ## 0.43.0
 
+- A `Timeline` with `variant="list"` whose events are all `plain` starts every row at the list's own edge. Its past runs kept room for a marker no row drew, and its band kept a dot in that room. What a band opens then starts under the band's title, and in every list a rule closes it when another row follows.
+- `Timeline` accepts `dateSize`, the least width of a date in a `variant="list"` row, so what follows the dates starts on one line. The dates a band opens are regular weight.
+- The line beside a `Timeline`'s Now marker is always 2px. It was 1.5px, which drew as one pixel or two depending on where the row fell.
+- On a phone, the title of a `StackedListItem` band (and of a `Timeline` band) wraps instead of ending in an ellipsis, and the muted reason sits directly under it.
+- A `Tooltip` closes when its trigger is pressed, by mouse, touch or keyboard, until the pointer or focus leaves and returns. Only a press of a button, link or other control counts. `closeOnPress={false}` keeps it open, for a tooltip that announces what the press did or a button that only shows it; `CopyButton`, `PolicyLock` and the composer's read-only notice already pass it.
+- `PageHeader` accepts `narrowActions="hidden"`, which shows `actions` on a wide header only. A narrow one gives them no room, focus stop or announcement.
+- The `Tooltip` README says why axe's `region` rule is wrong about an open tooltip, and gives the `regionMatcher` that handles it.
+- `Section` accepts `size="large"`: a 24px title, and 20px when the section is narrower than 30rem, as on a phone. Its actions keep their size, centred on the title's line.
+- `Card` accepts `edged`: with `edged={false}` a `card` or `well` card is one fill with no line or shadow. A linked or clickable one deepens its fill on hover and press, and forced colors keeps an edge. A muted region there takes no tint or extra space.
+- `AppBar`: the focus ring of a link in the `title` snippet is no longer cut off.
+- `Tabs` accepts `collapseWidth`: with `"auto"` the select that stands in for a bar that does not fit is as wide as the current tab's label, in body text, instead of a full field. With `collapseHidden` it leaves that select out while the open panel shows something with a way back of its own.
+- `PayloadInspector` accepts `viewSwitch`: with `viewSwitch={false}` it draws no Fields and JSON switch, so one switch outside can set the `view` of several.
+- `SelectableRow` keeps its `leading` mark level with the title when the row is taller than its words, as a one-line row is at touch height.
+- `GroupedList` accepts `timeColumn`. With `timeColumn="widest"` a time-led list has one time column as wide as its widest window or caption (each time-led row then draws its lead beside its content element, not inside it), so a long window no longer runs past a fixed width. In a narrow box a window wraps after its dash so names keep their words whole, and with enlarged text every time goes above its name. `--cinder-grouped-list-item-time-column-min-width` sets its least width, and `Skeleton`'s timed rows accept the same `timeColumn`.
+- `GroupedListItem`'s stale age shares a baseline with the trailing value beside it, where the smaller age sat higher.
+- `Navigation` and `Footer` can line their contents up with a page's column while their surfaces still span it: set `--cinder-navigation-content-max-inline-size` or `--cinder-footer-content-max-inline-size`, and `--cinder-navigation-padding-inline` or `--cinder-footer-padding-inline` for the column's side padding.
+- A `DescriptionList` `definition` snippet receives its item, so rows built from data can share one.
+- A `breakable` `Chip` centers its leading icon on the label's first line; with a `leadingIcon`, its icon and label are wrapped in `cinder-chip__content`. On one line the icon sat at the top of the chip.
+- `SelectableRow` accepts `opensDetail`. While its `ListDetail` shows one pane at a time, as on a phone, the row ends in an arrow that says pressing it opens the item.
+- A link in the `facts` of a hero `PageHeader`, such as a `KeyFacts` value with an `href`, is white on the accent and night bands, where it was too faint to read.
+- `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.
+- `WeekSchedule` puts the "On now" pill directly after its window's time range, not in front of the description, so a live row's description starts and wraps where the others do. The pill drops under the range where the two do not fit. Each range and its pill now sit in a new `cinder-week-schedule__when` element.
+- `Skeleton variant="grouped"` accepts `edged`: with `edged={false}` the placeholder draws no edge and takes the `--cinder-surface-inset` tint, as a `GroupedList` with `edged={false}` does.
 - `ButtonGroup` keeps the dividers beside a button that is hovered or was just clicked, and its outline has no gap where two buttons meet.
 - The accent bar on a selected `SelectableRow`, `ActionRow` and `TransferList` row, and on the active `Autocomplete` option, runs the row's full height.
 - An open `SpeedDial` draws no box behind its actions, and the empty space beside them no longer takes a press.
 - `ShareCard` puts copy and share beside the value as icon buttons. A copy that fails still says "Copy failed". A page's own `actions` keep their labels.
 - `AudioPlayer` and `VideoPlayer`: the play button is an icon in every state, so buffering and ending no longer move the controls beside it.
 - `VideoPlayer` keeps its buttons on one row on a 390px phone, where the full-screen button dropped to a line of its own.
-- `InvocationRuleBuilder`'s selects are as tall on a touch screen as the text fields and buttons beside them.
+- `InvocationRuleBuilder` is redrawn: each rule reads as a sentence, and pressing a condition or an action opens a small editor, or a sheet on a phone. The `label` is now shown as a heading. Rules can be dragged, a rule that holds anything asks before it is removed, and a yes-or-no value is chosen with Yes and No. The fixed operators read "is", "is more than", "is less than", "is at least" and "is at most". The props, the data and the change descriptors are the same.
+- Breaking: `InvocationRuleBuilder` drops the class names of its old rows, such as `cinder-invocation-rule-builder__condition`, `__icon-btn` and `__add-btn`, and the `data-irb-add-condition`, `data-irb-condition-remove` and matching action attributes.
+- `Popover` accepts `closeButtonVisible`. With `closeButtonVisible={false}` its phone sheet draws no X, for content that ends in its own Done button.
+- `SortableList` accepts `handlePlacement`. With `handlePlacement="content"` a row places its own drag handle through the `handleButton` snippet in its context.
+- On a touch screen the parts of an `InvocationRuleBuilder` sentence are drawn 32px tall, as the buttons beside them are, and still take a 44px press.
+- An `AppliedFilter` accepts `chipVisible`. With `chipVisible: false` a narrow `FilterBar` draws no chip for a filter the page already shows, and its Filter button still counts it. `count` says how many filters one entry stands for, such as the conditions of one query.
+- A resting toggle `Chip` of any `variant` is outlined with no fill, and a pressed status chip is its status's tint with an edge, not a solid fill. A mouse press darkens a chip further than hover.
+- A `FilterBar` on a 320px phone keeps its select, Filter and search buttons on one line while a filter is applied. Filter shows its icon and its count there.
+- A `Combobox` whose value is longer than its field ends it with an ellipsis.
+- The grabber on a `Dropdown` phone sheet is one even bar. Its ends were drawn darker than its middle.
+- A `Callout` with `actionLayout="beside"` keeps a one-word button whole on a phone, and its message wraps instead, with each line starting under the first. The button's word broke into pieces.
 - `ShortcutField` clears with a mark inside the field, as `SearchField` does, and focus then goes to the field.
 - `TagInput` chips sit on the field's centre and the first one no longer makes the field taller. Two short tags no longer leave an empty second line on a phone.
 - The Markdown editor's link and comment popovers are inside a phone's screen from their first frame.
@@ -18,6 +51,8 @@
 - `SelectableRow`'s trailing actions line up with its words when they drop under them on a phone. Beside a leading mark they started under the mark.
 - `AudioPlayer`, `VideoPlayer` and `VideoThumbnail` keep a relative source in server HTML. The server had called it unavailable.
 - `MarkdownEditor` and `MarkdownField` no longer delete what was selected, such as a picture just dropped, when a key pressed right after a click runs before the browser has reported where the click put the caret, as it can on a busy page.
+- A `Tabs` bar collapsed into a select shows only the open tab's name, where it read "Tab: Access". `collapseLabel` is still the select's accessible name and is no longer drawn.
+- `ListDetail` draws no rule under its header or its way back, and rows that scroll behind the header fade out under it. A list drawn by `listBody` doesn't fade.
 
 ## 0.42.0
 

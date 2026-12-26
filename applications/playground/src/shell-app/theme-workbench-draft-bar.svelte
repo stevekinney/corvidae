@@ -9,7 +9,6 @@
    */
   import { Button, Callout, ConfirmDialog } from '@lostgradient/cinder';
   import {
-    applyIcon,
     copyIcon,
     deleteIcon,
     discardIcon,
@@ -19,6 +18,7 @@
   import { onMount } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import ThemeOlderNotice from './theme-older-notice.svelte';
   import type { StorageProblem } from './theme-draft-storage.ts';
   import { shouldDeferUndoToNative } from './theme-history.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -91,61 +91,7 @@
       </div>
     {/if}
 
-    {#if base?.kind === 'updated'}
-      <div data-testid="base-updated-notice">
-        <Callout
-          title="Updated to the current Cinder"
-          actionLayout="stacked-start"
-          onDismiss={() => controller.dismissBaseNotice()}
-        >
-          Your changes are kept. Everything you never changed now has Cinder’s current values.
-          {#snippet action()}
-            <Button
-              label="Download the old version"
-              leadingIcon={downloadIcon}
-              variant="secondary"
-              size="sm"
-              onclick={() => controller.downloadPreviousVersion()}
-            />
-          {/snippet}
-        </Callout>
-      </div>
-    {:else if base?.kind === 'blocked'}
-      <div data-testid="base-blocked-notice">
-        <Callout
-          variant="warning"
-          title="Update this theme to export it"
-          actionLayout="stacked-start"
-        >
-          {base.paths.length === 1
-            ? 'You changed a setting that works differently in today’s Cinder, or is gone:'
-            : 'You changed settings that work differently in today’s Cinder, or are gone:'}
-          <ul class="notices__paths">
-            {#each base.paths as path (path)}
-              <li><code>{path}</code></li>
-            {/each}
-          </ul>
-          {#snippet action()}
-            <Button
-              label="Download theme"
-              leadingIcon={downloadIcon}
-              variant="secondary"
-              size="sm"
-              onclick={() => controller.downloadActive()}
-            />
-            {#if base.paths.some((path) => controller.changedPaths.has(path))}
-              <Button
-                label={base.paths.length === 1 ? 'Remove it and update' : 'Remove them and update'}
-                leadingIcon={applyIcon}
-                variant="primary"
-                size="sm"
-                onclick={() => void controller.dropUnfitChanges()}
-              />
-            {/if}
-          {/snippet}
-        </Callout>
-      </div>
-    {/if}
+    <ThemeOlderNotice {controller} context={workbench.context} />
 
     {#if limit}
       <div data-testid="history-limit-notice">
@@ -257,14 +203,6 @@
     min-width: 0;
     padding: 8px var(--theme-edge, 12px);
     border-block-end: 1px solid var(--cinder-border);
-  }
-  .notices__paths {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .notices__paths li {
-    margin: 0;
   }
   .notices__actions {
     display: flex;

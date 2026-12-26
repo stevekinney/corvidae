@@ -353,6 +353,10 @@ describe('Callout neutral variant and action', () => {
     expect(css).toMatch(
       /@container \(inline-size < 30rem\) \{[\s\S]*?\.cinder-callout--beside-action > \.cinder-callout__body \{\s*flex-wrap: nowrap;/,
     );
+    // The message gives up the width, never the action: a one-word button broke inside its word.
+    expect(css).toMatch(
+      /\.cinder-callout--beside-action > \.cinder-callout__body > \.cinder-callout__action \{\s*flex: none;/,
+    );
   });
 
   test('a fit action is an inline action whose message starts at its words on a phone and grows into the row, so the action stays beside it while both fit', async () => {

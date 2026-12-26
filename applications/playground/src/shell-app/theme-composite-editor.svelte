@@ -109,7 +109,7 @@
   const current = $derived(
     sourceOnly
       ? 'Source only; no CSS value'
-      : (controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet'),
+      : (controller.draftValues.get(row.cssProperty) ?? controller.missingValue),
   );
 
   // The fields follow the committed value when the token, scope, context or revision changes,
@@ -356,7 +356,12 @@
     </div>
     <div>
       <dt>Your value</dt>
-      <dd><code data-testid="draft-value">{current}</code></dd>
+      <dd>
+        <svelte:element
+          this={current === controller.missingValue ? 'span' : 'code'}
+          data-testid="draft-value">{current}</svelte:element
+        >
+      </dd>
     </div>
   </dl>
 
@@ -490,14 +495,18 @@
     z-index: 1;
     margin-block-start: 12px;
     padding-block: 8px;
-    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
+    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it, and a little
+       past each end, where a slider's handle reaches outside its track. */
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+    box-shadow:
+      -10px 0 0 var(--_theme-editor-surface, var(--cinder-surface-raised)),
+      10px 0 0 var(--_theme-editor-surface, var(--cinder-surface-raised));
   }
   /* What scrolls under the pinned row fades out above it, so no line of text is sliced in half. */
   .actions--pinned::before {
     content: '';
     position: absolute;
-    inset-inline: 0;
+    inset-inline: -10px;
     inset-block-end: 100%;
     block-size: 24px;
     background: linear-gradient(

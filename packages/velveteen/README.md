@@ -57,8 +57,10 @@ const application = await createApplication({
 
 ## Upgrading
 
-An application now answers at one public origin and checks every write. Coming from an earlier release:
+An application now answers at one public origin, checks every write, renders unmatched addresses inside the root layout and runs `handle` for addresses it cannot route. Coming from an earlier release:
 
+- **Unmatched addresses**: [the root layout and its loads](#unmatched-addresses) now render and run for an address no route matches. A root load that reads `route.id` or a route parameter must allow for none, and one that redirects or calls `error()` applies there too.
+- **The `handle` hook**: [it now runs](#the-handle-hook) for an address that cannot be routed. A hook that decodes `event.url.pathname` must catch broken percent-encoding, or that 400 becomes a 500.
 - **Public origin**: `createApplication` requires `publicOrigin`, exactly an HTTPS origin or an HTTP loopback origin. Use one application for each address.
 - **Other hosts**: a request for another host, or with no `Host`, is redirected (a page `GET`) or answered 421. A proxy must forward the `Host` the browser sent, and health checks must use the public host name.
 - **Writes**: [the write rule](#writes) replaces the form and remote function rules and covers WebSocket upgrades. Two requests are newly refused: one from a client that sends a cookie but no `Origin`, such as a command-line client that keeps cookies, and one with `Sec-Fetch-Site: none`, which a browser sends for a request no page made, such as some from extensions. Send a matching `Origin` from the first; drop the cookie or make the request from a page for the second. Writes from another site are refused even with a bearer token.
@@ -232,7 +234,27 @@ The build also writes a `_headers` rule at the root of the public files so that 
 
 An unexpected server failure answers 500 with a message that carries no detail. Pass `handleError` in `hooks` to record it and choose the public error. Without that hook, Velveteen writes the failure to `console.error`. Errors raised with `error()` and `redirect()` are deliberate and are not logged.
 
-A document that renders `+error.svelte` links that component's stylesheets and those of the layouts around it, not the failed page's. An address no route matches links the root error component's. Client navigation does the same, whether the load or the render failed on the server or in the browser. Hot updates keep owning their styles.
+A document that renders `+error.svelte` links that component's stylesheets and those of the layouts around it, not the failed page's. An address no route matches links the root layout's and root error component's. Client navigation does the same, whether the load or the render failed on the server or in the browser. Hot updates keep owning their styles.
+
+## The `handle` hook
+
+`hooks.handle` also runs for an address that cannot be routed: broken percent-encoding, a `reroute` or parameter matcher that throws, or a `reroute` to another origin.
+
+- `event.route.id` is `null`, `params` is empty, and `url` is as received. `decodeURI(event.url.pathname)` throws on broken percent-encoding, so don't assume it decodes.
+- `resolve()` answers with that failure: 400 `Malformed URL` for broken percent-encoding, the redirect or `error()` that `reroute` threw, or otherwise a 500 with what `handleError` chooses (a redirect or `error()` thrown by a parameter matcher is one of those failures). A document gets the bare error page. No load or mount runs, also when the hook passes `resolve` a copy of the event. An event given another `url` is routed afresh.
+- That response stays `private, no-store`: a `cache-control` the hook passes to `event.setHeaders` is ignored.
+- A response the hook returns without calling `resolve`, and an error it throws, are handled as for any other request. `handleError` still receives an unexpected `reroute` or matcher failure.
+
+Some requests are answered before any hook runs: one for another host (307 or 421), a refused write (403, see [Writes](#writes)), a built asset, and any request after `dispose` or `retire` (503).
+
+## Unmatched addresses
+
+An address no route matches is answered 404 with the root `+error.svelte` inside the root `+layout.svelte`, or the default `404: Not Found` text inside it when there is no root error component. Only the routes directory's own layout applies, not one in a `(group)` or any deeper directory. Its `+layout.server.ts` and `+layout.ts` loads run first, as they do for a page, and its `ssr` and `csr` options apply.
+
+- In those loads `event.route.id` is `null` and `params` is empty, although the generated `$types` declare a route id. Don't assume a route matched.
+- When a load throws, or the layout or error component fails to render, the response is the bare fallback with that failure's status. A `redirect()` redirects.
+- The response stays `private, no-store`: a `cache-control` those loads set is ignored. Their other headers and cookies are sent.
+- The loads run for a GET or HEAD that asks for a page, and for client navigation. A request whose `Accept` covers `text/html` with none of its types (`text/html`, `text/*` or `*/*`) is answered 406, as it is on a page. A request under `_assets/`, one for a subresource such as a script, one that ranks another type above HTML, and any other method get the bare error page, and no load runs.
 
 ## Cloudflare Workers
 

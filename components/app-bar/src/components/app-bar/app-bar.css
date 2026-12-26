@@ -87,6 +87,28 @@
     white-space: nowrap;
   }
 
+  /* The one line clips, so while something in the title has keyboard focus it takes room around
+     the words for the focus ring, and the margin hands the room back. */
+  .cinder-app-bar:not([data-cinder-title-wrap]) .cinder-app-bar__title-text:has(:focus-visible) {
+    margin: calc(-1 * var(--cinder-space-3));
+    padding: var(--cinder-space-3);
+  }
+
+  /* A focused link that is the whole title ends in its own ellipsis, so its ring closes round the
+     words that show instead of running on past the clip. It holds Link's resting inline padding, so
+     the words stay put and the box never grows past its room. */
+  .cinder-app-bar:not([data-cinder-title-wrap])
+    .cinder-app-bar__title-text
+    > a:only-child:focus-visible {
+    display: inline-block;
+    max-inline-size: calc(100% + 2 * var(--cinder-space-1));
+    margin-inline: calc(-1 * var(--cinder-space-1));
+    padding-inline: var(--cinder-space-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: top;
+  }
+
   /* titleWrap: the whole title, on as many lines as it takes, with room above and below. */
   .cinder-app-bar[data-cinder-title-wrap] .cinder-app-bar__title {
     padding-block: var(--cinder-space-2);

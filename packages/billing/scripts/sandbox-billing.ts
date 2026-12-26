@@ -13,6 +13,7 @@ import { billingContext, billingFor, type Billing } from '../src/billing.ts';
 import type { Catalog } from '../src/catalog.ts';
 import { createCustomers } from '../src/customers.ts';
 import type { BillingSummary } from '../src/summary.ts';
+import { webhookEventTypes } from '../src/webhook.ts';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -26,6 +27,10 @@ export interface BillingRun {
   wait(milliseconds: number): Promise<void>;
 }
 
+/** The application's address, which no request goes to. */
+const ORIGIN = 'https://example.com';
+/** Who buys. */
+const BUYER = { name: 'Sandbox Buyer', email: 'sandbox@example.com' };
 const POLL_MILLISECONDS = 5000;
 /** Ten minutes at that pace, which is longer than a test bank payment takes to settle. */
 const POLLS = 120;
@@ -93,7 +98,14 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
   const context = billingContext({
     catalog,
     storage: new MemoryStorage(),
-    stripe: { secretKey, fetch: clock === undefined ? run.fetch : onClock(run.fetch, clock) },
+    stripe: {
+      secretKey,
+      // No event reaches this run, so any secret does.
+      webhookSecret: 'whsec_unused',
+      fetch: clock === undefined ? run.fetch : onClock(run.fetch, clock),
+    },
+    origin: ORIGIN,
+    account: () => ({ id: name, email: BUYER.email, canManage: true }),
     ...(clock === undefined ? {} : { now: () => time * 1000 }),
   });
   const billing: Billing<'export'> = billingFor(context);
@@ -135,10 +147,15 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
       success_url: 'https://example.com/paid',
       ...(bank ? { allowed_payment_method_types: ['us_bank_account'] } : {}),
     });
+    return confirm(session.id, method);
+  }
+
+  /** Pays for a session as its buyer would, without a browser. */
+  async function confirm(session: string, method: string) {
     // Stripe confirms no payment without a name and an email address, a card's included.
-    const billing_details = { name: 'Sandbox Buyer', email: 'sandbox@example.com' };
+    const billing_details = BUYER;
     const paying = await stripe.paymentMethods.create(
-      bank
+      method.startsWith('bank:')
         ? {
             type: 'us_bank_account',
             us_bank_account: {
@@ -150,15 +167,70 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
           }
         : { type: 'card', card: { token: method }, billing_details },
     );
-    await stripe.rawRequest('POST', `/v1/payment_pages/${session.id}/confirm`, {
+    const { amount_total } = await stripe.checkout.sessions.retrieve(session);
+    await stripe.rawRequest('POST', `/v1/payment_pages/${session}/confirm`, {
       payment_method: paying.id,
-      expected_amount: session.amount_total,
+      expected_amount: amount_total,
     });
-    const sessions = await stripe.checkout.sessions.list({ customer });
-    return required(
-      sessions.data.find(({ id }) => id === session.id),
-      'completed session',
+    return stripe.checkout.sessions.retrieve(session);
+  }
+
+  /** The sessions of the account's customer that can still be paid. */
+  async function openSessions() {
+    const { data } = await stripe.checkout.sessions.list({ customer });
+    return data.filter(({ status }) => status === 'open').map(({ id }) => id);
+  }
+
+  /** Presses a price on the checkout route, and returns where it redirects. */
+  async function go(price: 'pro.monthly' | 'pack.lifetime', returnTo = '/') {
+    const response = await billing.fetch(
+      new Request(`${ORIGIN}/billing/checkout`, {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'same-origin' },
+        body: new URLSearchParams({ price, returnTo }),
+      }),
     );
+    return required(response.headers.get('location'), 'address to go to');
+  }
+
+  /** Presses a price, and returns the address of its checkout. */
+  async function follow(price: 'pro.monthly' | 'pack.lifetime', returnTo?: string) {
+    const location = await go(price, returnTo);
+    if (location.startsWith(ORIGIN)) throw new Error(`The route went back to ${location}`);
+    return location;
+  }
+
+  /** Where leaving Stripe's checkout now leads, which is the saved way back. */
+  async function cancelled() {
+    const response = await billing.fetch(new Request(`${ORIGIN}/billing/return?cancelled=1`));
+    return required(response.headers.get('location'), 'way back');
+  }
+
+  /** Presses a price, and returns the open session it leaves. */
+  async function press(price: 'pro.monthly' | 'pack.lifetime') {
+    await follow(price);
+    // The newest session comes first.
+    const open = await openSessions();
+    return required(open[0], 'open session');
+  }
+
+  /** Types a code on a session's page, limited to one product and one use. */
+  async function typeCode(
+    session: string,
+    price: 'pro.monthly' | 'pack.lifetime',
+    discount: { percent_off: number; duration: 'once' | 'repeating'; duration_in_months?: number },
+  ) {
+    const lookupKey = `${catalog.application}.${price}`;
+    const prices = await stripe.prices.list({ lookup_keys: [lookupKey] });
+    const product = required(idOf(required(prices.data[0], lookupKey).product), 'product');
+    const coupon = await stripe.coupons.create({
+      ...discount,
+      applies_to: { products: [product] },
+      max_redemptions: 1,
+    });
+    const promotion = { type: 'coupon' as const, coupon: coupon.id };
+    const { code } = await stripe.promotionCodes.create({ promotion, max_redemptions: 1 });
+    await stripe.rawRequest('POST', `/v1/payment_pages/${session}`, { promotion_code: code });
   }
 
   async function subscription() {
@@ -191,14 +263,22 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
 
   return {
     advanceTo,
+    billing,
     buy,
     chargeTo,
+    confirm,
     customer,
     look,
     lookOnceProcessing,
+    cancelled,
+    follow,
+    go,
+    openSessions,
     periodEnd,
+    press,
     seen,
     subscription,
+    typeCode,
   };
 }
 
@@ -344,6 +424,98 @@ async function refundAfterDeletion(run: BillingRun): Promise<string[]> {
   return made.seen;
 }
 
+/** A purchase through the route with a code, and what was paid and is next charged. */
+const discounted =
+  (
+    name: string,
+    price: 'pro.monthly' | 'pack.lifetime',
+    discount: { percent_off: number; duration: 'once' | 'repeating'; duration_in_months?: number },
+  ) =>
+  async (run: BillingRun): Promise<string[]> => {
+    const made = await account(run, name);
+    const session = await made.press(price);
+    await made.typeCode(session, price, discount);
+    const paid = await made.confirm(session, 'tok_visa');
+    await made.look();
+    const { plan } = await made.billing.summary(name);
+    const next = plan?.nextAmount;
+    const owed = next === undefined ? [] : [`next ${next}`];
+    return [...made.seen, `paid ${paid.amount_total}`, ...owed];
+  };
+
+async function twoPresses(run: BillingRun): Promise<string[]> {
+  const made = await account(run, 'two-presses');
+  const [first, second] = await Promise.all([
+    made.follow('pack.lifetime'),
+    made.follow('pack.lifetime'),
+  ]);
+  // A press that joins the open checkout saves its own way back over the older one.
+  const third = await made.follow('pack.lifetime', '/newer');
+  const open = await made.openSessions();
+  const back = new URL(await made.cancelled()).pathname;
+  return [
+    first === second && second === third ? 'one session' : 'two sessions',
+    `${open.length} open`,
+    `back to ${back}`,
+  ];
+}
+
+/**
+ * Two presses for different prices that overlap: the first is held before Stripe gets its request
+ * for a session, so that the second one wins however Stripe orders them.
+ */
+async function twoPrices(run: BillingRun): Promise<string[]> {
+  const reached = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let held = false;
+  const fetch: Fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const creates = new URL(request.url).pathname === '/v1/checkout/sessions';
+    if (!held && creates && request.method === 'POST') {
+      held = true;
+      reached.resolve();
+      await gate.promise;
+    }
+    return run.fetch(input, init);
+  };
+  const made = await account({ ...run, fetch }, 'two-prices');
+  const first = made.go('pack.lifetime');
+  await reached.promise;
+  const second = await made.go('pro.monthly').finally(() => gate.resolve());
+  const lost = new URL(await first, ORIGIN);
+  const open = await made.openSessions();
+  return [
+    `first ${lost.searchParams.get('billing')}`,
+    second.startsWith(ORIGIN) ? 'second went back' : 'second at checkout',
+    `${open.length} open`,
+  ];
+}
+
+async function anotherPrice(run: BillingRun): Promise<string[]> {
+  const made = await account(run, 'another-price');
+  const older = await made.press('pack.lifetime');
+  const newer = await made.press('pro.monthly');
+  const { status } = await run.stripe.checkout.sessions.retrieve(older);
+  const open = await made.openSessions();
+  return [`older ${status}`, open.join() === newer ? 'only the newer open' : open.join()];
+}
+
+/** Stripe takes every event type the webhook route acts on, for a destination that is deleted. */
+async function eventDestination({ stripe, catalog }: BillingRun): Promise<string[]> {
+  const made = await stripe.v2.core.eventDestinations.create({
+    name: catalog.application,
+    type: 'webhook_endpoint',
+    event_payload: 'thin',
+    enabled_events: [...webhookEventTypes],
+    webhook_endpoint: { url: `${ORIGIN}/billing/webhook` },
+  });
+  const taken = new Set(made.enabled_events);
+  const every = webhookEventTypes.every((type) => taken.has(type));
+  await stripe.v2.core.eventDestinations.del(made.id);
+  const accepted = every && taken.size === webhookEventTypes.length;
+  return [accepted ? 'every name accepted' : 'not every name', 'deleted'];
+}
+
 const CASES: Case[] = [
   [
     'a renewal that fails and later succeeds',
@@ -390,6 +562,46 @@ const CASES: Case[] = [
     'a refund after the customer is deleted',
     [OWNED, OWNED, 'purchase refunded, features []'],
     refundAfterDeletion,
+  ],
+  [
+    'a free one-time purchase',
+    [OWNED, 'paid 0'],
+    discounted('free-pack', 'pack.lifetime', { percent_off: 100, duration: 'once' }),
+  ],
+  [
+    'a one-time purchase at half price',
+    [OWNED, 'paid 1250'],
+    discounted('half-pack', 'pack.lifetime', { percent_off: 50, duration: 'once' }),
+  ],
+  [
+    'a subscription whose first month is free',
+    [ACTIVE, 'paid 0'],
+    discounted('free-month', 'pro.monthly', { percent_off: 100, duration: 'once' }),
+  ],
+  [
+    'a subscription at half price for three months',
+    [ACTIVE, 'paid 750', 'next 750'],
+    discounted('half-months', 'pro.monthly', {
+      percent_off: 50,
+      duration: 'repeating',
+      duration_in_months: 3,
+    }),
+  ],
+  ['two presses at once for one price', ['one session', '1 open', 'back to /newer'], twoPresses],
+  [
+    'two presses at once for two prices',
+    ['first failed', 'second at checkout', '1 open'],
+    twoPrices,
+  ],
+  [
+    'a press for another price while a session is open',
+    ['older expired', 'only the newer open'],
+    anotherPrice,
+  ],
+  [
+    'an event destination for the webhook route',
+    ['every name accepted', 'deleted'],
+    eventDestination,
   ],
 ];
 

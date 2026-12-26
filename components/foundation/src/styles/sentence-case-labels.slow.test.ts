@@ -95,7 +95,7 @@ describe('section labels are sentence case', () => {
       '.cinder-keyboard-shortcuts__group-label',
       '.cinder-jse-section__title',
       '.cinder-schedule-builder__section-label',
-      '.cinder-invocation-rule-builder__section-heading',
+      '.cinder-invocation-rule-builder__heading',
       '.cinder-timeline__group-header',
       '.cinder-approval-card__details-label',
       '.cinder-pricing-card__name',

@@ -120,6 +120,30 @@
   });
 </script>
 
+<!-- The icon and the label. A breakable chip with an icon groups them, so the icon sits on the
+     label's first line while the chip centers the pair. -->
+{#snippet content()}
+  {#if breakable && leadingIcon}
+    <span class="cinder-chip__content">{@render iconAndLabel()}</span>
+  {:else}
+    {@render iconAndLabel()}
+  {/if}
+{/snippet}
+
+{#snippet iconAndLabel()}
+  {#if leadingIcon}
+    <span class="cinder-chip__icon" aria-hidden="true">{@render leadingIcon()}</span>
+  {/if}
+  <!-- A sighted person sees the suggestion by a glyph, not by colour alone (WCAG 1.4.1). The glyph
+       is inline in the label, not a flex item of its own: a flex container takes its baseline
+       from its first item, so a glyph ahead of the label moved the chip off the line it sits on. -->
+  <span class="cinder-chip__label"
+    >{#if suggested}<span class="cinder-chip__suggested-mark" aria-hidden="true"
+        ><Sparkles class="cinder-icon-xs" aria-hidden="true" /></span
+      ><span class="cinder-sr-only">{'Suggested: '}</span>{/if}{label}</span
+  >
+{/snippet}
+
 {#if mode === 'toggle'}
   <button
     {...rest}
@@ -150,17 +174,7 @@
         ><Check class="cinder-icon-xs" aria-hidden="true" /></span
       >
     {/if}
-    {#if leadingIcon}
-      <span class="cinder-chip__icon" aria-hidden="true">{@render leadingIcon()}</span>
-    {/if}
-    <!-- A sighted person sees the suggestion by a glyph, not by colour alone (WCAG 1.4.1). The glyph
-         is inline in the label, not a flex item of its own: a flex container takes its baseline
-         from its first item, so a glyph ahead of the label moved the chip off the line it sits on. -->
-    <span class="cinder-chip__label"
-      >{#if suggested}<span class="cinder-chip__suggested-mark" aria-hidden="true"
-          ><Sparkles class="cinder-icon-xs" aria-hidden="true" /></span
-        ><span class="cinder-sr-only">{'Suggested: '}</span>{/if}{label}</span
-    >
+    {@render content()}
   </button>
 {:else if mode === 'removable'}
   <span
@@ -178,17 +192,7 @@
     style:--_cinder-chip-brand-color={brandColor}
     class={classNames('cinder-chip', customClassName)}
   >
-    {#if leadingIcon}
-      <span class="cinder-chip__icon" aria-hidden="true">{@render leadingIcon()}</span>
-    {/if}
-    <!-- A sighted person sees the suggestion by a glyph, not by colour alone (WCAG 1.4.1). The glyph
-         is inline in the label, not a flex item of its own: a flex container takes its baseline
-         from its first item, so a glyph ahead of the label moved the chip off the line it sits on. -->
-    <span class="cinder-chip__label"
-      >{#if suggested}<span class="cinder-chip__suggested-mark" aria-hidden="true"
-          ><Sparkles class="cinder-icon-xs" aria-hidden="true" /></span
-        ><span class="cinder-sr-only">{'Suggested: '}</span>{/if}{label}</span
-    >
+    {@render content()}
     <button
       type="button"
       class="cinder-chip__remove"
@@ -213,16 +217,6 @@
     style:--_cinder-chip-brand-color={brandColor}
     class={classNames('cinder-chip', customClassName)}
   >
-    {#if leadingIcon}
-      <span class="cinder-chip__icon" aria-hidden="true">{@render leadingIcon()}</span>
-    {/if}
-    <!-- A sighted person sees the suggestion by a glyph, not by colour alone (WCAG 1.4.1). The glyph
-         is inline in the label, not a flex item of its own: a flex container takes its baseline
-         from its first item, so a glyph ahead of the label moved the chip off the line it sits on. -->
-    <span class="cinder-chip__label"
-      >{#if suggested}<span class="cinder-chip__suggested-mark" aria-hidden="true"
-          ><Sparkles class="cinder-icon-xs" aria-hidden="true" /></span
-        ><span class="cinder-sr-only">{'Suggested: '}</span>{/if}{label}</span
-    >
+    {@render content()}
   </span>
 {/if}

@@ -14,7 +14,13 @@ export type BillingErrorCode =
   | 'multiple-subscriptions'
   | 'write-conflict'
   | 'refresh-failed'
-  | 'purchase-hook-failed';
+  | 'purchase-hook-failed'
+  | 'catalog-not-pushed'
+  | 'checkout-failed'
+  | 'portal-failed'
+  | 'account-closed'
+  | 'paid-after-closing'
+  | 'webhook-misconfigured';
 
 /** An error billing reports to `onError`, rejects with, or both. */
 export class BillingError extends Error {

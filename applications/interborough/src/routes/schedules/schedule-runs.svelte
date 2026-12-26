@@ -1,16 +1,17 @@
 <script lang="ts">
   /**
    * The Runs list of a schedule's page (COR-2018, `ScheduleDetail`, "the runs timeline"): upcoming
-   * runs above, a Now marker, the fires it missed folded into one band, and what it started below,
-   * newest nearest the marker. It is Cinder's Timeline, so the rows, the marker, the band and the
-   * labelled break where the clock changed are Cinder's.
+   * runs above, a Now marker, and below it what it started, newest nearest the marker, with the
+   * fires it missed folded into one band at the place of the newest of them. It is Cinder's
+   * Timeline, so the rows, the marker, the band and the labelled break where the clock changed are
+   * Cinder's. Its events are plain, so every row starts at the heading's edge.
    *
    * Upcoming runs are listed farthest first, so the nearest sits against Now. Every one offers
    * "Skip"; a skipped run keeps its row with its time crossed out, says so, and offers "Undo" in
-   * place of Skip, on the row and nowhere else, until its time has passed. A run that is due and
-   * will not start says why on a second line, and keeps its Skip because skipping it prevents the
-   * start once things are fixed. The band opens to each missed fire, in the viewer's zone, with "Run once
-   * now", which starts one run and not one per miss. A run is a status-first row that links to it;
+   * place of Skip, on the row and nowhere else, until its time has passed. While the schedule cannot
+   * start, a run says "Won't start" in place of how far off it is, and keeps its Skip because
+   * skipping it prevents the start once things are fixed. The band says why, and opens to when each
+   * fire was missed, in the viewer's zone. A run is a status-first row that links to it;
    * one that is going or that failed says on a second line how it started and where it is or
    * stopped. A schedule that has not run says so below Now, and why it will not start.
    */
@@ -31,7 +32,6 @@
   import { getClient } from '~/src/lib/client.ts';
   import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import { faultTreatment } from '~/src/lib/faults.ts';
-  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { browserTimeZone } from './cadence.ts';
   import FaultBanner from './fault-banner.svelte';
@@ -42,6 +42,7 @@
     pastSection,
     upcomingRows,
     type ClockBreak,
+    type MissedBand,
     type UpcomingRow,
   } from './schedule-runs-model.ts';
   import {
@@ -49,12 +50,15 @@
     scheduleMissedQueryKey,
     scheduleRunHistoryQueryKey,
   } from './schedule-queries.ts';
+  import { runNowOffReason } from './schedule-detail-model.ts';
   import type { ScheduleRow } from './schedule-row-model.ts';
   import { missedOf } from './schedule-writes.ts';
 
   interface Props {
     schedule: ScheduleSummary;
     row: Pick<ScheduleRow, 'status' | 'allBlockers' | 'workflowLabel'>;
+    /** Whether the workflow's file is paused, which starts nothing even while the schedule is on. */
+    filePaused?: boolean;
     /** The clock the page counts from, read again whenever the schedule is. */
     now: number;
     /** Whether the person may skip, or undo a skip: the schedule is one an owner writes, and the scope is held. */
@@ -65,19 +69,13 @@
     onSkip: (occurrence: number) => void;
     /** Takes back the skip of the run the button sits beside, named as {@link onSkip} names it. */
     onUnskip: (occurrence: number) => void;
-    /**
-     * Starts one run now. `reason` is why that is off, said as the description of the button,
-     * which stays focusable so the reason can be found; `null` when it is on. `null` for a
-     * schedule that offers no Run now, which then lists the misses and offers nothing beside them.
-     */
-    runOnce: {
-      readonly reason: string | null;
-      readonly disabled: boolean;
-      onRun: () => void;
-    } | null;
   }
 
-  let { schedule, row, now, canSkip, busy, onSkip, onUnskip, runOnce }: Props = $props();
+  let { schedule, row, filePaused = false, now, canSkip, busy, onSkip, onUnskip }: Props = $props();
+
+  // The same question the header asks for Run now, so the rows never count down beside a notice
+  // that says the schedule won't start.
+  const cannotStart = $derived(runNowOffReason(row, filePaused) !== null);
 
   const copy = SCHEDULE_COPY.detail.runs;
   const client = getClient();
@@ -136,7 +134,6 @@
   });
 
   let bandOpen = $state(false);
-  const phone = $derived(phoneViewport.current);
 
   const iso = (at: number): string => new Date(at).toISOString();
   const upcomingById = $derived(
@@ -160,12 +157,14 @@
   const entries = $derived.by<TimelineEntry[]>(() => {
     const list: TimelineEntry[] = [];
     upcoming.forEach((fire, index) => {
+      const stopped = cannotStart && !fire.skipped;
       list.push({
         id: `upcoming:${String(fire.at)}`,
         datetime: iso(fire.at),
         timestamp: fire.absolute,
-        title: fire.relative,
-        tone: 'pending',
+        title: stopped ? copy.wontStart : fire.relative,
+        tone: stopped ? 'warning' : 'pending',
+        plain: true,
         struck: fire.skipped,
       });
       const older = upcoming[index + 1];
@@ -180,29 +179,32 @@
         title: copy.now,
       });
     }
-    // The newest instant the section has had so far: Now, then the band, then each run.
+    // The last instant the section has reached going back: Now, then each run, with the band before
+    // the first run that is no newer than its newest miss.
     let newer = now;
-    const band = past.band;
-    if (band !== null) {
-      list.push(...separatorOf(newer, band.newest));
+    const pushBand = (missedRuns: MissedBand): void => {
+      list.push(...separatorOf(newer, missedRuns.newest));
       list.push({
         id: 'missed',
         kind: 'band',
         tone: 'warning',
-        datetime: iso(band.newest),
-        timestamp: band.title,
-        title: band.title,
-        // The band is one line, so on a phone the reason would be cut to a stub beside "Show each":
-        // the reason waits in each missed fire the band opens to.
-        ...(phone ? {} : { detail: band.detail }),
+        datetime: iso(missedRuns.newest),
+        timestamp: missedRuns.title,
+        title: missedRuns.title,
+        detail: missedRuns.detail,
         expandLabel: copy.showEach,
         collapseLabel: copy.hide,
         expanded: bandOpen,
       });
       // Closed, the band stands for its newest miss; open, it ends with its oldest.
-      newer = bandOpen ? band.oldest : band.newest;
-    }
+      newer = bandOpen ? missedRuns.oldest : missedRuns.newest;
+    };
+    let band = past.band;
     for (const run of past.runs) {
+      if (band !== null && run.at <= band.newest) {
+        pushBand(band);
+        band = null;
+      }
       list.push(...separatorOf(newer, run.at));
       const line = lineOf.get(run.id);
       list.push({
@@ -216,8 +218,10 @@
         ...(line === undefined ? {} : { detail: line }),
         ...(run.duration === undefined ? {} : { duration: run.duration }),
       });
-      newer = run.at;
+      // A run may fall among the misses of an open band, which has already gone further back.
+      newer = Math.min(newer, run.at);
     }
+    if (band !== null) pushBand(band);
     return list;
   });
 
@@ -246,7 +250,7 @@
   // state then says nothing more than that no run has happened.
   const emptyDescription = $derived.by(() => {
     if (!active) return copy.empty.paused;
-    if (row.allBlockers.length > 0) return undefined;
+    if (cannotStart) return undefined;
     const first = upcoming.at(-1);
     return first === undefined ? copy.empty.paused : copy.empty.first(first.absolute);
   });
@@ -270,10 +274,11 @@
   />
 {/if}
 {#if entries.length > 0}
+  <!-- `dateSize` fits the longest date ("Wed Nov 25, 10:00 PM"). The list a band opens inherits it. -->
   <Timeline
     {entries}
     variant="list"
-    class="ib-schedule-timeline"
+    dateSize="10rem"
     label={copy.label}
     data-testid="schedule-runs"
     onExpandedChange={(entry, open) => {
@@ -282,28 +287,12 @@
   >
     {#snippet children(entry)}
       {#if entry.kind === 'band'}
-        <div class="ib-schedule__misses" data-testid="schedule-misses">
-          {#if runOnce !== null}
-            <Button
-              data-changes
-              mutating
-              class="ib-schedule__run-once"
-              variant="secondary"
-              size="sm"
-              disabled={runOnce.reason === null && runOnce.disabled}
-              {...runOnce.reason === null ? {} : { 'aria-disabled': 'true', title: runOnce.reason }}
-              onclick={() => {
-                if (runOnce.reason === null) runOnce.onRun();
-              }}>{copy.runOnce}</Button
-            >
-          {/if}
-          <Timeline
-            entries={missRows}
-            variant="list"
-            class="ib-schedule-timeline"
-            label={entry.title}
-          />
-        </div>
+        <Timeline
+          entries={missRows}
+          variant="list"
+          label={entry.title}
+          data-testid="schedule-misses"
+        />
       {/if}
     {/snippet}
     {#snippet actions(entry)}

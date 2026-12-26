@@ -121,7 +121,7 @@ describe('the token catalogue', () => {
     expect(space?.label).toBe('Space');
     const labels = space!.rows.map((entry) => entry.label);
     // A step named in words sorts with the numbers (UX audit C4): it once came after 32.
-    expect(labels.slice(0, 5)).toEqual(['0', '0.5', 'one', '1.5', '2']);
+    expect(labels.slice(0, 5)).toEqual(['0', '0.5', 'One', '1.5', '2']);
     expect(sections.flatMap((section) => section.rows).length).toBe(
       rowsInGroup('foundations').length,
     );
@@ -130,7 +130,17 @@ describe('the token catalogue', () => {
   it('sections component tokens by component', () => {
     const button = sectionsOf(rowsInGroup('components')).find((section) => section.id === 'button');
     expect(button?.label).toBe('Button');
-    expect(button?.rows[0]?.label).toBe('background');
+    expect(button?.rows[0]?.label).toBe('Background');
+  });
+
+  it('names each row in words, so no list entry reads as a code path', () => {
+    for (const group of ['foundations', 'semantic', 'components'] as const) {
+      for (const { row, label } of sectionsOf(rowsInGroup(group)).flatMap(({ rows }) => rows)) {
+        // A dot is left only inside a number, such as 0.5, and the spoken name ends the same way.
+        expect(label).not.toMatch(/[a-z]\.|\.[a-z]|-/i);
+        expect(row.name.toLowerCase()).toEndWith(label.toLowerCase());
+      }
+    }
   });
 
   it('finds the accent for "brand" and "primary", and the radius for "corner"', () => {

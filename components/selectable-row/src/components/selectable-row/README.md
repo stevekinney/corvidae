@@ -58,6 +58,7 @@ Pass the `meta` snippet unconditionally. When it renders no text or elements, it
 | `density` | `"comfortable"` \| `"condensed"` | no | `"comfortable"` | Density token surfaced as `data-cinder-density`. |
 | `href` | `string` | no | — | Destination that renders the primary action as a native anchor. |
 | `layout` | `"default"` \| `"status"` | no | `"default"` | Visual arrangement of the primary content. `status` uses a compact two-line status-first grid. |
+| `opensDetail` | `boolean` | no | `false` | Whether pressing the row shows its item in place of the list. While a `ListDetail` shows one pane at a time, the row then ends in an arrow. Beside an open detail, and outside a `ListDetail`, nothing is drawn. Not for `layout="status"` or a row with `trailingActions`. |
 | `rel` | `string` \| `null` | no | — | `rel` forwarded to the primary anchor and de-duplicated case-insensitively; `noopener noreferrer` is merged when `target="_blank"`. |
 | `selected` | `boolean` | no | `false` | Whether the primary action represents the selected or current row. |
 | `selectedIndicator` | `"bar"` \| `"tint"` | no | `"bar"` | How a selected row is drawn: `bar` is the tint with an accent bar at the inline start, `tint` is the tint alone, with a system-color border under forced colors. |

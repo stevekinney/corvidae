@@ -1070,7 +1070,7 @@
   }
 
   /* The muted text says why (a reason, a count), so it wraps onto a second line rather than ending
-   * in an ellipsis: a reason cut to "Interbo..." says nothing. The title keeps its ellipsis. */
+   * in an ellipsis: a reason cut to "Interbo..." says nothing. The title keeps its ellipsis, except on a phone. */
   .cinder-stacked-list-item__band-meta {
     /* A real basis, never zero: beside a one-line title a zero basis shrinks the text to a letter a
      * line. When 12ch does not fit, the row wraps and the text takes its own line. */
@@ -1113,13 +1113,21 @@
 
   /* On a phone the band is a grid, not a wrapping line: the chevron, title and label share the
    * first row and the muted reason takes the whole second row, so it never sits in a sliver beside
-   * the title. The status dot lines up with that first row instead of centring on the whole band. */
+   * the title. A title that does not fit wraps, since a touch screen has no tooltip to give the rest
+   * of it. The status dot lines up with that first row instead of centring on the whole band. */
   @container cinder-stacked-list-item (max-width: 639.98px) {
     .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
       .cinder-stacked-list-item__band-toggle {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: 0;
       align-items: center;
+    }
+
+    .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__band-title {
+      text-wrap: balance;
+      white-space: normal;
     }
 
     .cinder-stacked-list-item:not([data-cinder-phone-width='viewport'])
@@ -1152,7 +1160,14 @@
     .cinder-stacked-list-item__band-toggle {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
     align-items: center;
+  }
+
+  .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__band-title {
+    text-wrap: balance;
+    white-space: normal;
   }
 
   .cinder-stacked-list-item[data-cinder-phone-width='viewport'][data-cinder-phone]

@@ -45,6 +45,12 @@ export type PopoverProps = {
    * panel lacks. Default `true`.
    */
   titleVisible?: boolean;
+  /**
+   * Whether the phone sheet draws its own X. The anchored panel never has one. Pass `false` when the
+   * content ends in its own way out, such as a Done button, so the sheet does not offer two.
+   * @default true
+   */
+  closeButtonVisible?: boolean;
   /** Explicit anchor element. Wins over the snippet-resolved focusable. */
   triggerRef?: HTMLElement | null;
   /** Panel content. Required. */

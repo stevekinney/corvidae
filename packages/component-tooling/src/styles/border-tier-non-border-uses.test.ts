@@ -450,11 +450,15 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/dropdown/src/components/dropdown/dropdown.css': [
     // The pill is drawn in an opaque band as a bar and two rounded ends, over the raised surface.
     {
-      declaration:
-        'radial-gradient(circle at center, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)',
+      declaration: 'var(--cinder-border-contrast) 0.125rem,',
       category: 'area',
       audit: 'dropdown sheet grabber',
-      occurrences: 2,
+    },
+    {
+      declaration:
+        'radial-gradient(circle at 0 50%, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)',
+      category: 'area',
+      audit: 'dropdown sheet grabber',
     },
     {
       declaration:

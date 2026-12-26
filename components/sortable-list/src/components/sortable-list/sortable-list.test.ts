@@ -1401,6 +1401,21 @@ describe('SortableList move buttons', () => {
     expect(container.querySelectorAll('.cinder-sortable-handle').length).toBe(3);
   });
 
+  test('handlePlacement="content" hands the one handle to the row content, still ready to lift the row', async () => {
+    const { container } = await renderSteps({ reorderMode: 'handle', handlePlacement: 'content' });
+    const handles = container.querySelectorAll<HTMLElement>('.cinder-sortable-handle');
+    expect(handles.length).toBe(3);
+    const handle = requiredValue(handles[0]);
+    expect(handle.closest('.fixture-step')).not.toBeNull();
+
+    await fireEvent.keyDown(handle, { key: ' ' });
+    await fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    await fireEvent.keyDown(handle, { key: ' ' });
+    await waitFor(() =>
+      expect(labels(container)).toEqual(['Wait for a person', 'Ask an agent', 'Send a message']),
+    );
+  });
+
   test('Move down reorders and reports the change like a drop does', async () => {
     const onChange = mock();
     const { container } = await renderSteps({ onChange });
