@@ -1,9 +1,9 @@
 {
   "issue": "COR-3260",
   "branch": "steve/cor-3260-model-call-safety",
-  "checkedAt": "5524644c4c2490307b417bbbaeefa7a3d8de1eee",
+  "checkedAt": "a18cb1b904160e3fdc9a25ad1a66b39f2c03453c",
   "briefVersion": "8c9b0e1a1b9f",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -42,8 +42,8 @@
     },
     {
       "id": "AC8",
-      "status": "met-on-branch",
-      "evidence": "describe AC8 in .test.ts"
+      "status": "needs-decision",
+      "evidence": "describe AC8 in .test.ts passes. One two-process window remains: a call that ends while a second process is publishing its sending record sends the sink two events under one eventId. Marking before publishing would close it and could lose an event."
     },
     {
       "id": "AC9",
