@@ -9,6 +9,9 @@
     "unhydrated-pagination.playwright.ts": "@lostgradient/cinder",
     "unhydrated-pricing-forms.playwright.ts": "@lostgradient/cinder",
     "pricing-states.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-account-forms.playwright.ts": "@lostgradient/cinder",
+    "account-states.playwright.ts": "@lostgradient/cinder",
+    "pin-input-code.playwright.ts": "@lostgradient/cinder",
     "a11y-regressions.playwright.ts": "@lostgradient/cinder",
     "alternate-theme.playwright.ts": "@lostgradient/cinder",
     "article-card-plain.playwright.ts": "@lostgradient/cinder",
@@ -45,6 +48,7 @@
     "unhydrated-list-links.playwright.ts": "@lostgradient/cinder",
     "unhydrated-navigation.playwright.ts": "@lostgradient/cinder",
     "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-side-navigation.playwright.ts": "@lostgradient/cinder",
     "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder",
     "unhydrated-tabs.playwright.ts": "@lostgradient/cinder"
   },

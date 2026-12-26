@@ -82,6 +82,7 @@ const builtInCommands = [
   { name: 'version', summary: 'Show the version.' },
   { name: 'init', summary: 'Create the installation, or report the one already there.' },
   { name: 'status', summary: 'Report the installation and whether its Worker is running.' },
+  { name: 'doctor', summary: 'Diagnose this installation and say how to repair it.' },
   { name: 'pair', summary: 'Pair with a controller, using a one-use code.' },
   { name: 'pairing status', summary: 'Report the pairing, without contacting the controller.' },
   { name: 'unpair', summary: 'Remove the pairing and its local credentials.' },
@@ -117,8 +118,10 @@ ${commands}
 Flags:
   --home <path>      Installation home. Otherwise CORVIDAE_WORKER_HOME, otherwise the one
                      installation under ~/.corvidae/worker.
-  --json             Print JSON (status, pairing status, unpair, connections, models,
-                     disconnect). capability always prints JSON.
+  --json             Print JSON (status, doctor, pairing status, unpair, connections,
+                     models, disconnect). capability always prints JSON.
+  --check-controller Also ask the paired controller, once, whether the pairing still stands
+                     (doctor).
   --provider <name>  chatgpt or openai (connect, models, refresh, disconnect).
   --key-stdin        Read the OpenAI API key from standard input (connect).
   --key-fd <n>       Read the OpenAI API key from inherited descriptor n (connect).
@@ -299,6 +302,10 @@ async function dispatch(
     return exitCodes.ok;
   }
   if (parsed.command === 'status') return reportStatus(selection, parsed.json, dependencies);
+  if (parsed.command === 'doctor') {
+    const { runDoctor } = await import('./doctor.ts');
+    return runDoctor(parsed, selection, dependencies);
+  }
   if (
     parsed.command === 'pair' ||
     parsed.command === 'pairing status' ||

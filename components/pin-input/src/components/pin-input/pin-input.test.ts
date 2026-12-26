@@ -55,6 +55,12 @@ async function paste(input: HTMLInputElement, text: string): Promise<void> {
 }
 
 describe('PinInput rendering', () => {
+  test.each([4, 6, 8])('one named input and a drawn cell for each of %i digits', (length) => {
+    const { container } = renderPin({ props: { id: 'otp', value: '', name: 'code', length } });
+    expect(container.querySelectorAll('input[name]')).toHaveLength(1);
+    expect(cells(container)).toHaveLength(length);
+  });
+
   test('draws 6 cells behind one input by default', () => {
     const { container } = renderPin({ props: { id: 'otp', value: '' } });
     expect(cells(container)).toHaveLength(6);
