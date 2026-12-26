@@ -341,6 +341,7 @@ import { createToolSourceManager, type ToolSourceManager } from './tool-source-m
 import { toolSourceRoutes } from './tool-source-routes.ts';
 import { TOOL_SOURCE_SECRET_PREFIX } from './tool-source-vault.ts';
 import { TRIGGER_ROUTE, triggerRoutes } from './trigger-routes.ts';
+import { createHostWorkerEnrollment } from './worker-enrollment-operations.ts';
 import { createWorkspaceSecrets } from './workspace-secrets.ts';
 
 /** The application name Bungalow keys the state directory, `INTERBOROUGH_HOME`, and lock on. */
@@ -1041,7 +1042,13 @@ function hostRequestGuards(
 ) {
   // Hosted mode has one origin and one rule for every route; no loopback or public exception.
   if (hosted !== undefined)
-    return { refuse: hosted.refuse, refuseBureau: hosted.refuse, refuseTrigger: hosted.refuse };
+    return {
+      refuse: hosted.refuse,
+      refuseBureau: hosted.refuse,
+      refuseTrigger: hosted.refuse,
+      // Hosted admission refuses a Worker's machine call first; this refuses its public `Host` too.
+      refuseMachine: createRequestGuard(port),
+    };
   const loopback = createRequestGuard(port);
   const refuse = browserOrigin ? createSharedWebGuard(new URL(browserOrigin), loopback) : loopback;
   const { bureau: a2a, trigger } = publicOriginGuards(port, a2aOrigin, loopback);
@@ -1050,6 +1057,7 @@ function hostRequestGuards(
     refuseBureau: (request: Request) =>
       browser?.matches(request) ? refuse(request) : a2a(request),
     refuseTrigger: trigger,
+    refuseMachine: loopback,
   };
 }
 
@@ -2116,7 +2124,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     let listening: Bun.Server<HostSocketData> | undefined;
     // `/bureau/*` and the trigger route alone also answer the public origin, each with a guard of
     // its own surface: the A2A and asset paths (COR-1904), and `/triggers/<workflow>` (COR-2169).
-    const { refuse, refuseBureau, refuseTrigger } = hostRequestGuards(
+    const { refuse, refuseBureau, refuseTrigger, refuseMachine } = hostRequestGuards(
       () => listening?.port ?? 0,
       a2aExposure.publicOrigin,
       sharedBrowser,
@@ -2161,7 +2169,15 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       workspaceId: bungalow.workspaceId,
       now: clock.now,
     });
+    const workers = createHostWorkerEnrollment({
+      storage,
+      directory: baseWorkspace,
+      now: clock.now,
+      auditTrail: () => held.bureau?.internals.auditTrail,
+      pairingOrigin: () => (hosted === undefined ? hostOrigin : undefined),
+    });
     const publicRoutes = {
+      ...workers.routes,
       ...sharedBrowserRoutes(
         sharedBrowser,
         privateServer,
@@ -2419,7 +2435,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     inventoryHostRoutes(publicRoutes);
     // Hosted mode puts identity and membership in front of every route and every unmatched path.
     const admit = hosted === undefined ? undefined : hostedAdmission(hosted, authority);
-    const guardedRoutes = authorizeHostRoutes(publicRoutes, authority, refuse, refuseTrigger);
+    const guardedRoutes = authorizeHostRoutes(
+      publicRoutes,
+      authority,
+      refuse,
+      refuseTrigger,
+      refuseMachine,
+    );
     // A2A push delivery is a restart-applied setting: the values read here are the ones this
     // process booted with (COR-1819).
     const { values: bootedSettings } = await bureau.settings.get();
@@ -2529,7 +2551,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       workspace,
       hiddenModels: connectionGate.hiddenModels,
       readsRunRefusals: connectionGate.readsRunRefusals,
-      ...contributedOperations(connectionGate.operations(), options.reviewedOperations),
+      ...contributedOperations(
+        [...connectionGate.operations(), ...workers.operations],
+        options.reviewedOperations,
+      ),
       // The local caller, unless the request carries a credential. With an A2A key configured
       // (COR-1904), a credential is checked against it, and A2A's JSON-RPC routes require one.
       ...bureauAuthenticationOptions(

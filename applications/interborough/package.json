@@ -91,6 +91,7 @@
     "@lostgradient/lifecycle": "workspace:*",
     "@lostgradient/operative-openrouter": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
+    "@lostgradient/worker-host": "workspace:*",
     "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
     "@temporalio/activity": "catalog:",

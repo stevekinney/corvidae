@@ -115,6 +115,49 @@ test('a trigger-receive route takes the public-origin guard and skips authorize 
   expect(calls).toEqual([]);
 });
 
+test('a worker-pairing route takes the machine guard and skips authorize and release (COR-3247)', async () => {
+  const calls: string[] = [];
+  const authority = {
+    authenticateCredential: () => {
+      throw new Error('not called');
+    },
+    authenticate: () => {
+      throw new Error('not called');
+    },
+    mutation: () => {
+      throw new Error('not called');
+    },
+    authorize: async () => {
+      calls.push('authorize');
+      return undefined;
+    },
+    release: async (_request: Request, _classification: string, response: Response) => response,
+  };
+  const guard = (name: string) => () => {
+    calls.push(name);
+    return undefined;
+  };
+  const guarded = authorizeHostRoutes(
+    { '/worker-pairing/v1/observe': { POST: () => new Response('answered') } },
+    authority,
+    guard('shared'),
+    guard('public'),
+    guard('machine'),
+  );
+  const handler = (
+    guarded['/worker-pairing/v1/observe'] as Record<
+      string,
+      (r: Request, s: never) => Promise<Response>
+    >
+  )['POST']!;
+  const answered = await handler(
+    new Request('http://127.0.0.1/worker-pairing/v1/observe', { method: 'POST' }),
+    undefined as never,
+  );
+  expect(await answered.text()).toBe('answered');
+  expect(calls).toEqual(['machine']);
+});
+
 test('fully composed host captures its routes and its engine discovery catalog', async () => {
   const home = await mkdtemp(join(tmpdir(), 'interborough-workspace-inventory-'));
   const host = await startHost({
@@ -156,6 +199,11 @@ test('fully composed host captures its routes and its engine discovery catalog',
         admission: 'trigger-receive',
         resourceClass: 'deployment-operator',
       },
+      ...['command', 'generation', 'observe'].map((name) => ({
+        key: `POST /worker-pairing/v1/${name}`,
+        admission: 'worker-pairing' as const,
+        resourceClass: 'deployment-operator' as const,
+      })),
     ]);
     // The only route a public origin reaches without a credential: no other `/triggers` route.
     expect(keys.filter((key) => key.includes('/triggers'))).toEqual(['POST /triggers/:workflow']);

@@ -51,6 +51,12 @@ export const AUDIT_EVENT_KINDS: ReadonlyMap<string, AuditEventKind> = new Map<
   ['skill.source.trusted', 'edited'],
   ['settings.changed', 'edited'],
   ['webhook.delivery.exhausted', 'other'],
+  ['worker.code-created', 'other'],
+  ['worker.code-cancelled', 'deleted'],
+  ['worker.paired', 'other'],
+  ['worker.rotated', 'edited'],
+  ['worker.revoked', 'removed'],
+  ['worker.refused', 'other'],
 ]);
 
 /** Every event type the log lists: what a query for events asks the Bureau for. */
