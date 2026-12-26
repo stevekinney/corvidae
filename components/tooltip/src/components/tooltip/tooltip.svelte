@@ -193,8 +193,11 @@
   // An `aria-disabled` control does nothing when pressed, and its tooltip often says why.
   function handlePress(event: Event) {
     if (!closeOnPress || !(event.target instanceof Element)) return;
+    // `closest` climbs past the trigger: cut text inside a link or a tab has nothing of its own to
+    // press, so a control the trigger doesn't contain is not its control.
     const control = event.target.closest(PRESSABLE_SELECTOR);
-    if (control === null || control.getAttribute('aria-disabled') === 'true') return;
+    if (control === null || !(event.currentTarget as Node).contains(control)) return;
+    if (control.getAttribute('aria-disabled') === 'true') return;
     pressedAnchor = anchorElement;
     hide();
   }

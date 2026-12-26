@@ -29,6 +29,11 @@
   <CopyButton value="12 Juniper Lane" label="Copy address" />
 
   <!-- Nothing to press: a tap is how a touch screen opens this one. -->
+  <!-- No handler: its tooltip is all this button does. -->
+  <Tooltip text="Counted since March" closeOnPress={false}>
+    <Button variant="ghost" label="Visits" />
+  </Tooltip>
+
   <Tooltip text="Open from nine to five">
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -- focus opens the hint. -->
     <span data-testid="hours" tabindex="0">Hours</span>

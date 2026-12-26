@@ -106,4 +106,10 @@ test.describe('on a touch screen', () => {
     await page.getByRole('button', { name: 'Why visits are locked' }).tap();
     await expect(tooltip(page, 'Members book visits.')).toBeVisible();
   });
+
+  test('a tap reads the tooltip of a button that only shows it', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Visits', exact: true }).tap();
+    await expect(page.getByRole('tooltip', { name: 'Counted since March' })).toBeVisible();
+  });
 });

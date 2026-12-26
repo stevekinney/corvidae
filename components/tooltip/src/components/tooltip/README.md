@@ -10,7 +10,7 @@ Hover-and-focus triggered hint for terse controls, anchored to a focusable child
 </script>
 
 <Tooltip text="Refresh data" describe={false}>
-  <button type="button" aria-label="Refresh data">R</button>
+  <button type="button" aria-label="Refresh data" onclick={refresh}>R</button>
 </Tooltip>
 ```
 
@@ -20,7 +20,7 @@ A tooltip whose `text` is empty renders no panel, adds no `aria-describedby` to 
 
 Pressing the trigger closes the tooltip, by mouse, touch, Enter or Space, so it does not stay over whatever the press did. It opens again once the pointer or focus leaves and returns.
 
-A press counts only on a control: a button, link, select, checkbox or an element with one of those roles. A tooltip on anything else, such as cut text or an icon that is only a picture, stays open, because a tap is how a touch screen opens it. So does one on an `aria-disabled` control, whose tooltip often says why it is disabled.
+A press counts only on a control that is the trigger or inside it: a button, link, select, checkbox or an element with one of those roles. A tooltip on anything else, such as cut text or an icon that is only a picture, stays open, even inside a link or a tab, because a tap is how a touch screen opens it. So does one on an `aria-disabled` control, whose tooltip often says why it is disabled.
 
 Pass `closeOnPress={false}` in two cases: the tooltip announces what the press did, or showing it is the only thing the button does.
 

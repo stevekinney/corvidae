@@ -136,7 +136,11 @@
           <div class="ib-schedule-card__row">
             <dt>
               {copy.revision}
-              <Tooltip text={pinned ? copy.revisionInfoPinned : copy.revisionInfo}>
+              <!-- The button only shows its tooltip, so a press keeps it open: a tap is how a phone reads it. -->
+              <Tooltip
+                text={pinned ? copy.revisionInfoPinned : copy.revisionInfo}
+                closeOnPress={false}
+              >
                 <Button variant="ghost" size="sm" iconOnly aria-label={copy.revisionInfoLabel}
                   ><Info aria-hidden="true" size={14} /></Button
                 >

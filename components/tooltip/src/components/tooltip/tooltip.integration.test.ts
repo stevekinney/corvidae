@@ -1157,6 +1157,44 @@ describe('Tooltip close on press (COR-3635)', () => {
     expect(shown()).toBe(true);
   });
 
+  test.each(['wrapped', 'detached'])(
+    'a press on a %s trigger inside a link leaves it open',
+    async (mode) => {
+      const link = document.body.appendChild(document.createElement('a'));
+      link.href = '#hours';
+      try {
+        let words: HTMLSpanElement;
+        let listening: HTMLElement;
+        if (mode === 'detached') {
+          words = link.appendChild(document.createElement('span'));
+          words.tabIndex = 0;
+          listening = words;
+          render(Tooltip, { props: { text: 'Open from nine to five', triggerRef: words } });
+        } else {
+          const hint = createRawSnippet(() => ({
+            render: () => `<span tabindex="0">Hours</span>`,
+            setup: () => {},
+          }));
+          const { container } = render(Tooltip, {
+            props: { text: 'Open from nine to five', children: hint },
+          });
+          listening = requiredInstance(
+            container.querySelector('.cinder-tooltip-wrapper'),
+            HTMLElement,
+          );
+          link.append(listening);
+          words = requiredInstance(listening.querySelector('span'), HTMLSpanElement);
+        }
+        await triggerDelayedTooltipShow(listening);
+        flushSync();
+        await press(words);
+        expect(shown()).toBe(true);
+      } finally {
+        link.remove();
+      }
+    },
+  );
+
   test('a press on a trigger with nothing to do keeps it open', async () => {
     const hint = createRawSnippet(() => ({
       render: () => `<span tabindex="0">Hours</span>`,

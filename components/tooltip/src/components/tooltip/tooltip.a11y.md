@@ -10,7 +10,7 @@
 
 | Key | Behaviour |
 | --- | --- |
-| Tab | Moves focus to the trigger element. Tooltip appears on `:focus-visible` (via `focusin` event). |
+| Tab | Moves focus to the trigger element. Tooltip appears on focus (via `focusin`), whether or not a focus ring shows. |
 | Shift + Tab | Moves focus away from the trigger. Tooltip hides on `blur`. |
 | Enter, Space | Presses the trigger, if it is a control, and hides the tooltip until focus or the pointer leaves and returns. |
 | Escape | Hides the tooltip and leaves focus on the trigger. |
