@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## 0.44.0
+
+- Forced colors draws none of the shared scroll fades, on any edge, and none over a bottom `Drawer`'s footer. A scrolling box whose fade was on painted a themed band over the reader's own colors.
+
 ## 0.43.0
 
 - A `Timeline` with `variant="list"` whose events are all `plain` starts every row at the list's own edge. Its past runs kept room for a marker no row drew, and its band kept a dot in that room. What a band opens then starts under the band's title, and in every list a rule closes it when another row follows.

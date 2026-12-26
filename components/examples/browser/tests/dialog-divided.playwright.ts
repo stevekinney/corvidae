@@ -259,6 +259,44 @@ for (const [kind, block, viewport] of [
   });
 }
 
+/** Whether an element's pseudo-element paints anything: it has content and is not transparent. */
+const paints = (target: Locator, pseudo: '::before' | '::after') =>
+  target.evaluate((element, name) => {
+    const style = getComputedStyle(element, name);
+    return style.content !== 'none' && Number(style.opacity) > 0;
+  }, pseudo);
+
+for (const [kind, block, viewport] of [
+  ['bottom', 'drawer', phone],
+  ['side', 'drawer', desk],
+  ['modal', 'modal', phone],
+  ['modal', 'modal', desk],
+] as const) {
+  test(`forced colors: a scrolling ${kind} ${block} at ${viewport.width}px paints no fade`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await resizeAndSettle(page, viewport);
+    for (const form of ['', ' undivided']) {
+      const panel = await show(page, block, `Open ${kind}${form}`);
+      const body = panel.locator(`.cinder-${block}__body`);
+      await body.evaluate((element) => {
+        element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
+      });
+      // Both attributes must be set, or nothing is being asked of the stylesheet.
+      await expect(body).toHaveAttribute('data-cinder-overflows', '');
+      if (form !== '') await expect(body).toHaveAttribute('data-cinder-overflows-start', '');
+      for (const pseudo of ['::before', '::after'] as const) {
+        await expect.poll(() => paints(body, pseudo), `body${form} ${pseudo}`).toBe(false);
+      }
+      const footer = panel.locator(`.cinder-${block}__footer`);
+      await expect.poll(() => paints(footer, '::before'), `footer${form}`).toBe(false);
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+    }
+  });
+}
+
 test('left divided, a scrolling Drawer and Modal keep both rules and draw no start fade', async ({
   page,
 }) => {
