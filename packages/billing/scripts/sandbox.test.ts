@@ -46,6 +46,7 @@ test('runs every case, and deletes or archives what it made and nothing else', a
     'a subscription whose first month is free',
     'a subscription at half price for three months',
     'two presses at once for one price',
+    'two presses at once for two prices',
     'a press for another price while a session is open',
     'an event destination for the webhook route',
   ]);

@@ -181,18 +181,29 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     return data.filter(({ status }) => status === 'open').map(({ id }) => id);
   }
 
-  /** Presses a price on the checkout route, and returns the address it leads to. */
-  async function follow(price: 'pro.monthly' | 'pack.lifetime') {
+  /** Presses a price on the checkout route, and returns where it redirects. */
+  async function go(price: 'pro.monthly' | 'pack.lifetime', returnTo = '/') {
     const response = await billing.fetch(
       new Request(`${ORIGIN}/billing/checkout`, {
         method: 'POST',
         headers: { 'sec-fetch-site': 'same-origin' },
-        body: new URLSearchParams({ price }),
+        body: new URLSearchParams({ price, returnTo }),
       }),
     );
-    const location = required(response.headers.get('location'), 'address to go to');
+    return required(response.headers.get('location'), 'address to go to');
+  }
+
+  /** Presses a price, and returns the address of its checkout. */
+  async function follow(price: 'pro.monthly' | 'pack.lifetime', returnTo?: string) {
+    const location = await go(price, returnTo);
     if (location.startsWith(ORIGIN)) throw new Error(`The route went back to ${location}`);
     return location;
+  }
+
+  /** Where leaving Stripe's checkout now leads, which is the saved way back. */
+  async function cancelled() {
+    const response = await billing.fetch(new Request(`${ORIGIN}/billing/return?cancelled=1`));
+    return required(response.headers.get('location'), 'way back');
   }
 
   /** Presses a price, and returns the open session it leaves. */
@@ -259,7 +270,9 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     customer,
     look,
     lookOnceProcessing,
+    cancelled,
     follow,
+    go,
     openSessions,
     periodEnd,
     press,
@@ -436,8 +449,46 @@ async function twoPresses(run: BillingRun): Promise<string[]> {
     made.follow('pack.lifetime'),
     made.follow('pack.lifetime'),
   ]);
+  // A press that joins the open checkout saves its own way back over the older one.
+  const third = await made.follow('pack.lifetime', '/newer');
   const open = await made.openSessions();
-  return [first === second ? 'one session' : 'two sessions', `${open.length} open`];
+  const back = new URL(await made.cancelled()).pathname;
+  return [
+    first === second && second === third ? 'one session' : 'two sessions',
+    `${open.length} open`,
+    `back to ${back}`,
+  ];
+}
+
+/**
+ * Two presses for different prices that overlap: the first is held before Stripe gets its request
+ * for a session, so that the second one wins however Stripe orders them.
+ */
+async function twoPrices(run: BillingRun): Promise<string[]> {
+  const reached = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let held = false;
+  const fetch: Fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const creates = new URL(request.url).pathname === '/v1/checkout/sessions';
+    if (!held && creates && request.method === 'POST') {
+      held = true;
+      reached.resolve();
+      await gate.promise;
+    }
+    return run.fetch(input, init);
+  };
+  const made = await account({ ...run, fetch }, 'two-prices');
+  const first = made.go('pack.lifetime');
+  await reached.promise;
+  const second = await made.go('pro.monthly').finally(() => gate.resolve());
+  const lost = new URL(await first, ORIGIN);
+  const open = await made.openSessions();
+  return [
+    `first ${lost.searchParams.get('billing')}`,
+    second.startsWith(ORIGIN) ? 'second went back' : 'second at checkout',
+    `${open.length} open`,
+  ];
 }
 
 async function anotherPrice(run: BillingRun): Promise<string[]> {
@@ -536,7 +587,12 @@ const CASES: Case[] = [
       duration_in_months: 3,
     }),
   ],
-  ['two presses at once for one price', ['one session', '1 open'], twoPresses],
+  ['two presses at once for one price', ['one session', '1 open', 'back to /newer'], twoPresses],
+  [
+    'two presses at once for two prices',
+    ['first failed', 'second at checkout', '1 open'],
+    twoPrices,
+  ],
   [
     'a press for another price while a session is open',
     ['older expired', 'only the newer open'],
