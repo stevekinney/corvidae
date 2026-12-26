@@ -170,6 +170,16 @@ export class ChatgptUnavailableError extends Error {
 const CHATGPT_RETRY_MESSAGE = CHATGPT_RUN_FAILURE['try-again'];
 
 /**
+ * The failures of a plan call that spend the selection: a rejected sign-in, a used-up limit and an
+ * account the plan does not serve. Anything else passes, and the next message runs.
+ */
+export const CHATGPT_SPENDING_FAILURES = [
+  'reauthorize',
+  'quota-exhausted',
+  'operation-denied',
+] as const;
+
+/**
  * A call the host's eligibility policy refused (COR-3221). The message says what to do and holds
  * no account, credential or provider text; `explanation` is the class of cause as a code.
  */

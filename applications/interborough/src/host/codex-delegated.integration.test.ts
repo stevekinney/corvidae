@@ -237,9 +237,15 @@ describe('a change while the host waits (AC14)', () => {
         await change.apply(harness);
         call.answer.resolve('approve');
         expect(await errorOf(call.result)).toBeDefined();
-        expect(harness.childApprovals.closed + harness.childApprovals.asked.length).toBeGreaterThan(
-          0,
-        );
+        expect(harness.childApprovals.asked).toHaveLength(1);
+        const answers = harness
+          .childMethods()
+          .filter((entry) => entry.startsWith('approval-answer:'));
+        // A sign-out closes the review with its child; a changed key declines the late approval.
+        if (change.name === 'sign-out') {
+          expect(harness.childApprovals.closed).toBe(1);
+          expect(answers).not.toContain('approval-answer:accept');
+        } else expect(answers).toEqual(['approval-answer:decline']);
       }),
     );
   }

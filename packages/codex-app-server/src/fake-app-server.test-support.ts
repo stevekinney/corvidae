@@ -22,6 +22,10 @@ export interface FakeAppServerOptions {
    * of its own.
    */
   readonly before?: (method: string) => Promise<void> | undefined;
+  /** Awaited before a turn told to be rejected or to fail ends, so a test can act first. */
+  readonly beforeFailure?: () => Promise<void> | undefined;
+  /** Called with the decision each approval was answered with. */
+  readonly onApprovalAnswer?: (decision: string) => void;
   /** What a turn told to `exit` does instead of ending this process, for an in-process fake. */
   readonly onExit?: () => void;
   /** Methods that are received and logged but never answered. */
@@ -371,6 +375,10 @@ export class FakeAppServer {
     if (text === 'batched') this.#held.push(response);
     else this.send(response);
     this.#notify('turn/started', { threadId, turn: this.#turn(turn.turnId, 'inProgress') });
+    if (text === 'unauthorized' || text === 'fail') {
+      const held = this.#options.beforeFailure?.();
+      if (held !== undefined) await held;
+    }
     if (this.#options.credential?.includes('expired') === true || text === 'unauthorized') {
       this.#notify('error', {
         error: this.#unauthorized(),
@@ -487,6 +495,8 @@ export class FakeAppServer {
         this.#answers.delete(requestId);
         this.#pendingRequests.delete(requestId);
         this.#notify('serverRequest/resolved', { threadId: turn.threadId, requestId });
+        const result = response['result'] as Message | undefined;
+        this.#options.onApprovalAnswer?.(String(result?.['decision']));
         resolve(response['result'] ?? response['error']);
       });
       const common = {
@@ -579,6 +589,9 @@ if (import.meta.main) {
     ...(credential === undefined ? {} : { credential }),
     onReceived: (method) => {
       if (logPath !== undefined) appendFileSync(logPath, `${method}\n`);
+    },
+    onApprovalAnswer: (decision) => {
+      if (logPath !== undefined) appendFileSync(logPath, `approval-answer:${decision}\n`);
     },
   });
   void fake;

@@ -11,6 +11,7 @@ import {
   chatgptEligibility,
   createCredentialEligibilityStore,
 } from '@lostgradient/host-eligibility';
+import { ProviderFailure, type ProviderFailureCode } from '@lostgradient/model-connections';
 import {
   createChildRunRegistry,
   type ExternalTurnEvent,
@@ -26,6 +27,7 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 import { FakeAppServer } from '../../../../packages/codex-app-server/src/fake-app-server.test-support.ts';
+import { CHATGPT_SPENDING_FAILURES } from './chatgpt-plan.ts';
 import { createCodexHost, type CodexHostOptions } from './codex-host.ts';
 
 const APP_SERVER = fileURLToPath(
@@ -119,6 +121,8 @@ export interface CodexHarnessOptions {
   readonly reconnectable?: boolean;
   /** The release the installed script reports; `null` installs none. */
   readonly release?: string | null;
+  /** A workspace with members: chats use the plan, and Codex is lent none of it. */
+  readonly shared?: boolean;
 }
 
 export type CodexHarness = Awaited<ReturnType<typeof createCodexHarness>>;
@@ -193,6 +197,7 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       waiter.resolve();
     }
   };
+  let failureHold: (() => Promise<void>) | undefined;
   let active: Bun.ServerWebSocket<Peer> | undefined;
   function attach(peer: Peer, send: (line: string) => void) {
     const output = new PassThrough();
@@ -202,6 +207,7 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       reconnectable: harness.reconnectable ?? false,
       onReceived,
       before: (method) => holds.get(method),
+      beforeFailure: () => failureHold?.(),
       onExit: () => {
         for (const connection of sockets) connection.close();
       },
@@ -260,6 +266,7 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       workspace: DEPLOYMENT,
       deployment: DEPLOYMENT,
       state,
+      spendingFailures: CHATGPT_SPENDING_FAILURES,
     },
     {
       account: () => (plan.signedIn ? plan.accountId : undefined),
@@ -318,7 +325,7 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       status: async () => {
         const base = { available: true, pending: false, models: [] as const };
         if (plan.unknown) return { ...base, signedIn: false, accountUnknown: true as const };
-        if (!plan.signedIn) return { ...base, signedIn: false };
+        if (!plan.signedIn || harness.shared === true) return { ...base, signedIn: false };
         const eligible = await chatsRun();
         return {
           ...base,
@@ -489,6 +496,35 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
     state,
     planPolicy,
     chatsRun,
+    /** One ChatGPT chat, admitted now and failing when `fail` says, the way the plan records it. */
+    async chatCall() {
+      const bound = await planPolicy.bind(PLAN_ID, 'direct');
+      if (!bound.ok) throw new Error(`The chat was refused: ${bound.reason}`);
+      const outcome = Promise.withResolvers<ProviderFailureCode>();
+      const started = Promise.withResolvers<void>();
+      const done = bound.admission.dispatch(bound.connection, bound.request, async () => {
+        started.resolve();
+        throw new ProviderFailure(await outcome.promise);
+      });
+      await started.promise;
+      return {
+        async fail(code: ProviderFailureCode) {
+          outcome.resolve(code);
+          await done;
+        },
+      };
+    },
+    /** Holds the daemon's next rejected or failed turn open until `release`. */
+    holdFailure() {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      failureHold = () => {
+        failureHold = undefined;
+        reached.resolve();
+        return released.promise;
+      };
+      return { reached: reached.promise, release: () => released.resolve() };
+    },
     reviews,
     review,
     checkpoints,

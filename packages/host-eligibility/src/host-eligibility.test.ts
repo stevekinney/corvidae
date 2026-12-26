@@ -678,6 +678,28 @@ describe('the durable record', () => {
     });
   });
 
+  test('where codes are named, a failure of a replaced selection spends nothing (COR-3257)', async () => {
+    const { eligibility } = harness(installedPlan, memoryStore(), {
+      spendingFailures: ['reauthorize'],
+    });
+    await eligibility.select('plan');
+    const running = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+
+    const pending = callBound(eligibility, 'plan', 'direct', async () => {
+      running.resolve();
+      await release.promise;
+      throw new ProviderFailure('reauthorize');
+    });
+    await running.promise;
+    await eligibility.select('plan');
+    release.resolve();
+    await pending;
+
+    // The rejection was of the credential that selection replaced.
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
+  });
+
   test('a failure leaks no provider message into the decision', async () => {
     const { eligibility } = harness(installedPlan);
     await eligibility.select('plan');
