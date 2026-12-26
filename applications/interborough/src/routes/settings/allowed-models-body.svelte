@@ -56,7 +56,11 @@
     type ModelPolicy,
     type PreferChoice,
   } from './model-policy-edit.ts';
-  import { formatModelAbilities, modelDisplayName } from './models/format-model.ts';
+  import {
+    distinctProviderName,
+    formatModelAbilities,
+    modelDisplayName,
+  } from './models/format-model.ts';
   import ModelName from './models/model-name.svelte';
   import { createProviderTitles } from './models/provider-titles.svelte.ts';
   import { controlFor, MODEL_POLICY_KEY, type Control } from './settings-controls.ts';
@@ -188,6 +192,15 @@
       .filter((group) => group.models.length > 0);
   });
 
+  // The plan and the API are both "OpenAI": only when both head a group does each say which it is.
+  const planBesideApi = $derived(
+    ['chatgpt', 'openai'].every((name) => groups.some((group) => group.provider === name)),
+  );
+  const groupName = (provider: string): string =>
+    planBesideApi
+      ? distinctProviderName(provider, providerNames.title)
+      : providerNames.title(provider);
+
   /** The id of a model's checkbox, which its name labels. */
   const checkboxId = (model: ProviderModel): string =>
     `weft-allowed-${model.provider}-${model.model}`.replaceAll(/[^a-zA-Z0-9-]/g, '-');
@@ -317,7 +330,7 @@
   {#if groups.length > 0}
     <FormSection grouped heading={copy.models.title} description={copy.models.description}>
       {#each groups as group (group.provider)}
-        <h3 class="weft-allowed__provider">{providerNames.title(group.provider)}</h3>
+        <h3 class="weft-allowed__provider">{groupName(group.provider)}</h3>
         {#each group.models as model (model.model)}
           {@const denied = deniedProviders.includes(model.provider)}
           <div class="weft-allowed__model" data-model={`${model.provider}/${model.model}`}>

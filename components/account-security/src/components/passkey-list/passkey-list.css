@@ -1,0 +1,134 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* ========================================
+ * PASSKEY LIST
+ * ======================================== */
+
+  .cinder-passkey-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-passkey-list__status {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  /* The remove control sits at the end of the row's first line, outside the flow, so the
+     confirmation it opens has the row's whole width below the text. */
+  .cinder-passkey-list__row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+    padding-block: var(--cinder-space-3);
+  }
+
+  /* DataList's hairline between rows, inset to where a row's text starts: these rows have no
+     inline padding of their own, so that is the list's edge. */
+  .cinder-passkey-list__row:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: var(--cinder-data-list-inline-inset, 0px);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    pointer-events: none;
+  }
+
+  .cinder-passkey-list__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+    min-inline-size: 0;
+    min-block-size: var(--cinder-touch-target-min);
+    padding-inline-end: calc(var(--cinder-touch-target-min) + var(--cinder-space-2));
+  }
+
+  .cinder-passkey-list__name {
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-passkey-list__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--cinder-space-3);
+    row-gap: var(--cinder-space-1);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  /* Drawn at Button's own size; its hit target reaches further under a coarse pointer. Three
+     classes, so Button's `position: relative` for that target never wins. */
+  .cinder-passkey-list__row .cinder-button.cinder-passkey-list__remove {
+    position: absolute;
+    inset-block-start: var(--cinder-space-3);
+    inset-inline: 0;
+    margin-inline-start: auto;
+    inline-size: fit-content;
+  }
+
+  /* One of the control's two faces shows. A hidden one is out of its accessible name. */
+  .cinder-passkey-list__when-closed,
+  .cinder-passkey-list__confirm[open] .cinder-passkey-list__when-open {
+    display: inline-flex;
+  }
+
+  .cinder-passkey-list__when-open,
+  .cinder-passkey-list__confirm[open] .cinder-passkey-list__when-closed {
+    display: none;
+  }
+
+  .cinder-passkey-list__confirm > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .cinder-passkey-list__confirm > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .cinder-passkey-list__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-passkey-list__question,
+  .cinder-passkey-list__remaining-label,
+  .cinder-passkey-list__reason {
+    margin: 0;
+  }
+
+  .cinder-passkey-list__question {
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-passkey-list__confirm-form {
+    align-self: flex-end;
+  }
+
+  .cinder-passkey-list__reason {
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-passkey-list__remaining {
+    margin: 0;
+    padding-inline-start: var(--cinder-space-5);
+    list-style: disc;
+  }
+
+  .cinder-passkey-list__actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+}

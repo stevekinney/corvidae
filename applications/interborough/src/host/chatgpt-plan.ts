@@ -181,7 +181,7 @@ class ChatgptEligibilityError extends Error {
 }
 
 /** What `GET /host/chatgpt` answers. No field holds a token. */
-type ChatgptStatus = {
+export type ChatgptStatus = {
   /** False on a remote home, with `reason`. */
   readonly available: boolean;
   /** Why the plan is not available: a remote home is `deployment`. Absent when it is available. */
@@ -198,8 +198,11 @@ type ChatgptStatus = {
   readonly denied?: SafeExplanation;
   /** Whether a sign-in the host started is waiting for its callback. */
   readonly pending: boolean;
+  /** The sign-in under way, or else the last one and how it ended. */
   readonly attempt?: { readonly id: string; readonly outcome: 'pending' | 'completed' | 'failed' };
+  /** Whether the saved sign-in stopped working, so the person signs in again. */
   readonly expired?: boolean;
+  /** What a call to the plan last failed on that the person can see to. */
   readonly issue?: 'usage-limit' | 'not-eligible';
   /** Whether the plan can be used now: signed in, with the plan granted. */
   readonly signedIn: boolean;
@@ -279,9 +282,14 @@ export type ChatgptPlanOptions = {
   /**
    * Records whose sign-in this attempt was, before the account is used. A rejection revokes and
    * clears the sign-in, as a selection that could not be recorded does. `saved` reads whether the
-   * credential this attempt saved is still held.
+   * credential this attempt saved is still held, and answers `undefined` when that cannot be told.
+   * `unconfirmed` says nothing was recorded for that reason: the credential is kept, no selection
+   * is made and the attempt fails.
    */
-  readonly onSignedIn?: (attemptId: string, saved: () => Promise<boolean>) => Promise<void>;
+  readonly onSignedIn?: (
+    attemptId: string,
+    saved: () => Promise<boolean | undefined>,
+  ) => Promise<'unconfirmed' | undefined>;
 };
 
 /** What the plan lends the policy: the plan's current account, revision and credential read. */
@@ -410,7 +418,7 @@ function planRow(
   model: OpenAIPlanModel,
   signedIn: boolean,
   freshness: string,
-  expired: boolean,
+  shownWhileUnavailable: boolean,
 ): BackendDescriptor {
   const { pricing, modalities, parameterCompatibility, ...base } = limitsRow();
   void pricing;
@@ -442,7 +450,7 @@ function planRow(
     endpointAmbiguous: false,
     batchInference: false,
     availability: signedIn ? 'available' : 'unavailable',
-    ...(expired ? { showWhileUnavailable: true as const } : {}),
+    ...(shownWhileUnavailable ? { showWhileUnavailable: true as const } : {}),
     health: 'unknown',
     source: 'provider-reported',
     freshness,
@@ -874,7 +882,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     try {
       const response = await generate();
       if (revision === connectionRevision && signal?.aborted !== true) {
-        const changed = issue === 'not-eligible';
+        const changed = issue !== undefined;
         issue = undefined;
         if (changed) void queueChange();
       }
@@ -892,7 +900,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
             : undefined;
       if (recovery === undefined) throw error;
       if (revision === connectionRevision && recovery !== 'sign-in-again') {
-        const changed = (issue === 'not-eligible') !== (recovery === 'not-eligible');
+        // A limit changes what the catalog shows too, and may be met after the refusal it caused
+        // has already republished.
+        const changed = issue !== recovery;
         issue = recovery;
         if (changed) void queueChange();
       }
@@ -1114,11 +1124,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     // Signing in is the person's explicit choice of the plan: the host numbers it, and a
     // failure that spent an earlier choice stays spent until this one.
     try {
-      await options.onSignedIn?.(attemptId, async () => {
+      const recorded = await options.onSignedIn?.(attemptId, async () => {
         const session = await loadSession();
-        const state = session?.state;
+        if (session === undefined) return undefined;
+        const { state } = session;
         return state === 'signed-in' || state === 'plan-not-granted' || state === 'reauthorize';
       });
+      // Unknown is not gone, so nothing is revoked; unconfirmed is not saved, so nothing is chosen.
+      if (recorded === 'unconfirmed') return false;
       await policy.select(connectionId);
     } catch (error) {
       // No selection was recorded, so the credential just saved could never be used: revoke
@@ -1273,16 +1286,21 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       if (!available || models === undefined) return [];
       const signedIn = usableNow() && issue !== 'not-eligible' && eligible;
       const expired = view?.state === 'reauthorize';
+      // A limit passes, so a plan at its limit keeps its models on show, as an expired one does.
+      // The limit is not stored: after a restart only the spent selection tells, and signing in
+      // again is all it needs, so that keeps them too.
+      const spent = issue === 'usage-limit' || (issue === undefined && denied === 'selection');
+      const shown = expired || (usableNow() && spent);
       return [
         {
           plugin: CHATGPT_PROVIDER,
           name: CHATGPT_PROVIDER,
           definition,
           configuration: undefined,
-          rows: models.map((model) => planRow(model, signedIn, freshness, expired)),
+          rows: models.map((model) => planRow(model, signedIn, freshness, shown)),
           secretKey: undefined,
           signedIn,
-          showModelsWhenUnavailable: expired,
+          showModelsWhenUnavailable: shown,
         },
       ];
     },

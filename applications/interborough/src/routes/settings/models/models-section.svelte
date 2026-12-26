@@ -25,7 +25,13 @@
   import { MODELS_COPY } from '~/src/application/copy/models.ts';
   import type { ProviderModel } from '~/src/lib/host-providers.ts';
   import { deniedProvidersOf, isModelAllowed, type ModelPolicy } from '../model-policy-edit.ts';
-  import { formatContext, formatModelAbilities, modelDisplayName } from './format-model.ts';
+  import {
+    distinctProviderName,
+    formatContext,
+    formatModelAbilities,
+    modelDisplayName,
+    providerDisplayName,
+  } from './format-model.ts';
 
   /** Why the list of models did not come back: the names of the providers that are connected, and the answer's status. */
   export interface CatalogFailure {
@@ -42,9 +48,11 @@
     failure?: CatalogFailure | undefined;
     /** Reads the list of models again. */
     onRetry: () => void;
+    /** The name a person knows a provider by. */
+    providerName?: (provider: string) => string;
   }
 
-  let { models, policy, failure, onRetry }: Props = $props();
+  let { models, policy, failure, onRetry, providerName = providerDisplayName }: Props = $props();
 
   const copy = MODELS_COPY.models;
 
@@ -54,6 +62,15 @@
   let sort = $state<TableSort | undefined>(undefined);
   let filter = $state('');
   let page = $state(1);
+
+  /** The identifiers more than one provider lists, whose rows also name their provider. */
+  const shared = $derived.by(() => {
+    const providers = new Map<string, Set<string>>();
+    for (const { model, provider } of models) {
+      providers.set(model, (providers.get(model) ?? new Set()).add(provider));
+    }
+    return new Set([...providers].filter(([, names]) => names.size > 1).map(([model]) => model));
+  });
 
   const denied = $derived(deniedProvidersOf(policy));
   const sorted = $derived.by(() => {
@@ -143,9 +160,16 @@
             <Table.Cell as="th" class="ib-models__name">
               {row.name}
               {#snippet detail()}
-                <code class="ib-models__identifier"
-                  ><Text as="span" truncate="end" text={row.model.model} /></code
-                >
+                <span class="ib-models__detail">
+                  <code class="ib-models__identifier"
+                    ><Text as="span" truncate="end" text={row.model.model} /></code
+                  >
+                  {#if shared.has(row.model.model)}
+                    <span class="ib-models__provider"
+                      >{distinctProviderName(row.model.provider, providerName)}</span
+                    >
+                  {/if}
+                </span>
               {/snippet}
             </Table.Cell>
             <Table.Cell>{formatModelAbilities(row.model)}</Table.Cell>
@@ -216,8 +240,23 @@
     margin-block: var(--cinder-space-3);
   }
 
+  .ib-models__detail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--cinder-space-2);
+    min-inline-size: 0;
+  }
+
+  .ib-models__provider {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+  }
+
   .ib-models__identifier {
     display: block;
+    max-inline-size: 100%;
     min-inline-size: 0;
     color: var(--cinder-text-muted);
     font-family: var(--cinder-font-mono);
