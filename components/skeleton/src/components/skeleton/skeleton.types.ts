@@ -109,6 +109,13 @@ export type SkeletonProps = {
    */
   timed?: boolean;
   /**
+   * With `timed`, size the placeholder's time column as a `GroupedList` with the same
+   * `timeColumn` does. `widest` draws it as wide as its bars and at least
+   * `--cinder-grouped-list-item-time-column-min-width`, so set that minimum to the list's.
+   * @default 'fixed'
+   */
+  timeColumn?: 'fixed' | 'widest';
+  /**
    * With `trailing`, end the trailing bar before a grouped-list row's chevron column (the 16px
    * chevron and its gap), so the bar ends where the trailing value of a row that draws a chevron,
    * or keeps its column with `GroupedListItem`'s `chevronColumn`, ends. Ignored without
