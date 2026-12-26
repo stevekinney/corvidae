@@ -468,6 +468,11 @@
   gap: var(--cinder-space-2);
 }
 
+/* The spinner is inline, so in a plain wrapper it sits on a baseline, above the center. */
+.ib-run__pending > span {
+  display: flex;
+}
+
 /* Beside a card that only says why there is no output, the two are one height. Two cards that both
  * hold a payload are each as tall as what they hold. */
 .ib-run__payloads[data-no-output] > .ib-run__payload {

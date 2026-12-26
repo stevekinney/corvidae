@@ -265,6 +265,16 @@ for (const width of WIDTHS) {
         await expect(page.locator('[data-section="input-output"]')).not.toContainText(
           'in JSON only',
         );
+        // The spinner and the sentence beside it share a center line.
+        const offset = await page.locator('.ib-run__pending').evaluate((note) => {
+          const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+          const words = document.createRange();
+          words.selectNodeContents(note);
+          words.setStartAfter(note.querySelector('span')!);
+          const spinner = note.querySelector('.cinder-spinner')!.getBoundingClientRect();
+          return Math.abs(middle(spinner) - middle(words.getBoundingClientRect()));
+        });
+        expect(offset).toBeLessThanOrEqual(1);
         const details = page.getByRole('complementary', { name: 'Run details' });
         await expect(details).toContainText(/Tags\s*None/);
         await expect(details.getByRole('button', { name: 'Add a tag' })).toBeVisible();
