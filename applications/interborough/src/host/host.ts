@@ -1489,12 +1489,15 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       eligibility: (binding) =>
         chatgptEligibility(
           {
-            // What the home says it is (never inferred from its mode) is the trusted deployment
-            // fact: only one person's own machine, held by one instance, that can also keep a
-            // local credential is the user's installation. A shared or hosted home with a
-            // writable local store is not, and names no environment, so the plan is refused as
-            // `deployment`.
-            environment: installationEnvironment(bungalow.capabilities, localCredentialStorage),
+            // The trusted deployment facts: what the home says it is (never inferred from its
+            // mode), and whether hosted ingress is on. Only one person's own machine, held by one
+            // instance, that can also keep a local credential is the user's installation. A
+            // hosted host (COR-3303) or a shared home with a writable local store is not, and
+            // names no environment, so the plan is refused as `deployment`.
+            environment:
+              hosted === undefined
+                ? installationEnvironment(bungalow.capabilities, localCredentialStorage)
+                : undefined,
             localCredentialStorage,
             principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,

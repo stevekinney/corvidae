@@ -193,6 +193,7 @@ function serve(
     operations: connectionOperations(() => ({
       access: home.access,
       planId: home.plan,
+      planOffered: async () => true,
       signIns,
       disconnectPlan: async (actor) => {
         await home.access.end(actor, home.plan);

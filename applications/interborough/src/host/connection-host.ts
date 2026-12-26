@@ -259,6 +259,10 @@ export function createHostConnections(options: HostConnectionsOptions) {
       served = {
         access,
         planId,
+        planOffered: async () => {
+          const { available } = await plan().attemptStatus();
+          return available;
+        },
         signIns,
         disconnectPlan,
         disconnectProvider: parts.disconnectProvider,
