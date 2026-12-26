@@ -371,6 +371,32 @@
     block-size: 1rem;
   }
 
+  /* A time-led row, and a row that leads with anything but a glyph, draws the grouped-list row's own
+     leading slot (grouped-list-item.css). The block in it is the size of what each `leadingKind`
+     holds. */
+  .cinder-skeleton-leading-block {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  [data-cinder-leading='avatar'] > .cinder-skeleton-leading-block {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: var(--cinder-radius-full);
+  }
+
+  [data-cinder-leading='media'] > .cinder-skeleton-leading-block {
+    inline-size: 3.5rem;
+    block-size: 3.5rem;
+    border-radius: var(--cinder-radius-md);
+  }
+
+  [data-cinder-leading='control'] > .cinder-skeleton-leading-block {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
   /* A trailing value's bar, such as a time: small text's height, at the end of the title's line. */
   .cinder-skeleton-trailing-bar {
     flex: none;

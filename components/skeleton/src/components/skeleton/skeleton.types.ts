@@ -73,13 +73,19 @@ export type SkeletonProps = {
    */
   action?: boolean;
   /**
-   * Draw a leading icon block in each row when `variant` is `'grouped'`, with a grouped-list
-   * row's icon slot metrics (the 28px slot, its 12px gap, and the glyph on the title's first line),
-   * so the bars start where the row's text starts, for a list whose rows lead with a glyph.
-   * Ignored by other variants.
+   * Draw a leading block in each row when `variant` is `'grouped'`, in a grouped-list row's own
+   * leading slot, so the bars start where the row's text starts, for a list whose rows lead with a
+   * glyph or a picture. `leadingKind` sizes it. Ignored by other variants.
    * @default false
    */
   leading?: boolean;
+  /**
+   * With `leading`, what the list's rows lead with, as `GroupedListItem`'s `leadingKind`: a 16px
+   * glyph (`'icon'`), a 40px avatar, a 56px picture (`'media'`) or a 20px checkbox or radio
+   * (`'control'`).
+   * @default 'icon'
+   */
+  leadingKind?: 'icon' | 'avatar' | 'media' | 'control';
   /**
    * Draw a short bar at the inline end of each row's title line when `variant` is `'grouped'`,
    * standing for a trailing value such as a time. It is the height of small text and stays on the
@@ -103,8 +109,9 @@ export type SkeletonProps = {
   /**
    * Draw each row as a `GroupedListItem`'s time-led row when `variant` is `'grouped'`: a window bar
    * over a caption bar in the lead column, then the name, trailing (with `trailing`) and subtitle
-   * bars, in the real row's own layout. `chevronColumn` keeps a linked row's chevron column;
-   * `leading` and `action` are ignored.
+   * bars, in the real row's own layout. `chevronColumn` keeps a linked row's chevron column and
+   * `leading` draws the leading slot; `action` draws no button, and only tells a `widest` row where
+   * to stack.
    * @default false
    */
   timed?: boolean;

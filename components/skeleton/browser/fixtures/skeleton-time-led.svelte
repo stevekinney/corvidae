@@ -2,7 +2,23 @@
   import { default as GroupedListItem } from '@lostgradient/grouped-list/components/grouped-list-item/index.ts';
   import { default as GroupedList } from '@lostgradient/grouped-list/components/grouped-list/index.ts';
   import { default as Skeleton } from '@lostgradient/skeleton/components/skeleton/index.ts';
+
+  const LEADING = ['icon', 'media'] as const;
+  const WIDEST = [
+    { width: 350, timeColumn: 'fixed' },
+    { width: 720, timeColumn: 'fixed' },
+    { width: 300, timeColumn: 'widest' },
+    { width: 720, timeColumn: 'widest' },
+  ] as const;
+  // Short enough to hold one line at every width, as a placeholder's name is drawn.
+  const NAMES = ['Rooftop', 'Two Dogs'];
+  // A `widest` placeholder cannot know its list's widest text, so both take this minimum.
+  const MINIMUM = '--cinder-grouped-list-item-time-column-min-width: 9rem';
 </script>
+
+{#snippet glyph()}<span style="display: block; inline-size: 1rem; block-size: 1rem"
+  ></span>{/snippet}
+{#snippet image()}<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />{/snippet}
 
 <!-- COR-3558: a time-led placeholder above the list it stands for, at a phone's width and a wide
      one. -->
@@ -92,6 +108,60 @@
       </GroupedList>
     </div>
   </div>
+  <!-- COR-3637: a placeholder draws the leading slot, so its bars start where the text does: in a
+       fixed row on a phone and wide, and in a `widest` list with the time above the name and
+       beside it. -->
+  {#each LEADING as kind (kind)}
+    {#each WIDEST as { width, timeColumn } (`${width}-${timeColumn}`)}
+      <div data-testid="{kind}-{timeColumn}-{width}" style="inline-size: {width}px; {MINIMUM}">
+        <div data-testid="placeholder">
+          <Skeleton
+            variant="grouped"
+            rows={2}
+            timed
+            {timeColumn}
+            leading
+            leadingKind={kind}
+            trailing
+            chevronColumn
+            label="Loading places"
+          />
+        </div>
+        <div data-testid="loaded">
+          <GroupedList aria-label="{kind} {timeColumn} {width}" {timeColumn}>
+            {#each NAMES as name (name)}
+              <GroupedListItem
+                href="/place/rooftop"
+                timeWindow="4–6 pm"
+                timeCaption="45 min left"
+                leading={kind === 'media' ? image : glyph}
+                leadingKind={kind}
+              >
+                {#snippet title()}{name}{/snippet}
+                {#snippet subtitle()}$6 frozen drinks{/snippet}
+                {#snippet trailing()}0.1 mi{/snippet}
+              </GroupedListItem>
+            {/each}
+          </GroupedList>
+        </div>
+      </div>
+    {/each}
+    <div data-testid="{kind}-untimed" class="width-350">
+      <div data-testid="placeholder">
+        <Skeleton variant="grouped" rows={2} leading leadingKind={kind} label="Loading places" />
+      </div>
+      <div data-testid="loaded">
+        <GroupedList aria-label="{kind} untimed">
+          {#each NAMES as name (name)}
+            <GroupedListItem leading={kind === 'media' ? image : glyph} leadingKind={kind}>
+              {#snippet title()}{name}{/snippet}
+              {#snippet subtitle()}$6 frozen drinks{/snippet}
+            </GroupedListItem>
+          {/each}
+        </GroupedList>
+      </div>
+    </div>
+  {/each}
   <div data-testid="still-loading" class="width-350">
     <Skeleton
       variant="grouped"

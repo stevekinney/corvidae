@@ -57,6 +57,53 @@ for (const host_ of ['width-350', 'width-720', 'undivided-350', 'open-358'] as c
   });
 }
 
+// COR-3637: a placeholder with `leading` draws the slot, so its bars start where the text does.
+for (const kind of ['icon', 'media'] as const) {
+  for (const layout of ['fixed-350', 'fixed-720', 'widest-300', 'widest-720', 'untimed']) {
+    test(`with a leading ${kind}, ${layout} bars start where the loaded text does`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width: 900, height: 900 });
+      await page.goto(fixtureRoute('skeleton-time-led'), { waitUntil: 'load' });
+      const host = page.getByTestId(`${kind}-${layout}`);
+      const starts = (rows: Locator, name: string, subtitle: string) =>
+        rows.evaluateAll(
+          (elements, selectors) =>
+            elements.map((row) => {
+              const from = row.getBoundingClientRect().left;
+              const left = (selector: string) =>
+                row.querySelector(selector)!.getBoundingClientRect().left - from;
+              return {
+                name: left(selectors.name),
+                subtitle: left(selectors.subtitle),
+                height: row.getBoundingClientRect().height,
+              };
+            }),
+          { name, subtitle },
+        );
+      const placeholder = await starts(
+        host
+          .getByTestId('placeholder')
+          .locator('.cinder-grouped-list-item, .cinder-skeleton-grouped-row'),
+        '.cinder-skeleton-title-bar',
+        '.cinder-skeleton-meta-bar',
+      );
+      const loaded = await starts(
+        host.getByTestId('loaded').locator('.cinder-grouped-list-item'),
+        '.cinder-grouped-list-item__title',
+        '.cinder-grouped-list-item__subtitle',
+      );
+      expect(placeholder).toHaveLength(2);
+      for (const [index, row] of placeholder.entries()) {
+        const real = loaded[index]!;
+        expect(Math.abs(row.name - real.name), 'name').toBeLessThanOrEqual(1);
+        expect(Math.abs(row.subtitle - real.subtitle), 'subtitle').toBeLessThanOrEqual(1);
+        expect(Math.abs(row.height - real.height), 'row height').toBeLessThanOrEqual(1);
+      }
+    });
+  }
+}
+
 // COR-3595: with no chevron column, the bar and the value both stop 16px short of the edge.
 test('a placeholder for rows that open nowhere ends 16px from the group’s edge', async ({
   page,

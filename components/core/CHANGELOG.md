@@ -1,5 +1,12 @@
 # Cinder changelog
 
+## 0.44.0
+
+- `Skeleton`'s `grouped` rows draw the leading slot with `timed` too, so the bars start where the loaded text does. It accepts `leadingKind`, as `GroupedListItem` does.
+- In a time-led `GroupedList`, an `action` button with words shares the name's first baseline.
+- A time-led list with a picture and an `action` in its rows puts every time above its name under `23rem`, so a wide font no longer breaks a word of the name or drops the button under it. With enlarged text in the narrowest list, "Suggested" wraps instead of widening its row.
+- A narrow time-led row with text `actions` has more room above them, and ends its trailing value 16px from the group's edge where no chevron or `action` stands there.
+
 ## 0.43.0
 
 - A `Timeline` with `variant="list"` whose events are all `plain` starts every row at the list's own edge. Its past runs kept room for a marker no row drew, and its band kept a dot in that room. What a band opens then starts under the band's title, and in every list a rule closes it when another row follows.
