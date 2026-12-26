@@ -31,7 +31,11 @@ export function createProviderTitles() {
     undefined,
   );
   const configurations = $derived(
-    providerConfigurationSources(contributed.data ?? [], plugins.data?.plugins ?? []),
+    providerConfigurationSources(
+      contributed.data ?? [],
+      plugins.data?.plugins ?? [],
+      plugins.data?.configurationLockReason !== undefined,
+    ),
   );
   return {
     /** The host's plugins, which the page may read more of than titles. */

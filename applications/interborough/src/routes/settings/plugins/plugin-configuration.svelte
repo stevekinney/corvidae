@@ -40,7 +40,7 @@
 
   interface Props {
     plugin: PluginStanding;
-    /** Whether the host keeps its plugin choices in its deployment, so nothing can be saved. */
+    /** Whether nothing can be saved here: the host or the caller's permission says so. */
     locked: boolean;
   }
 
@@ -66,6 +66,8 @@
   let issues = $state<{ path: string[]; message: string }[] | undefined>();
   let failure = $state('');
   let saving = $state(false);
+  /** Counts the drafts dropped, so the form is made again from what is stored. */
+  let dropped = $state(0);
 
   /** A number is being typed and is not yet one: the form is no longer as it opened, though no draft is reported. */
   let pending = $state(false);
@@ -101,6 +103,12 @@
         failure = copy.rejected(error.message);
       } else if (error instanceof HostPluginError && error.kind === 'locked') {
         failure = copy.locked;
+      } else if (error instanceof HostPluginError && error.kind === 'forbidden') {
+        failure = PLUGINS_COPY.operatorOnly;
+        changes = {};
+        pending = false;
+        dropped += 1;
+        await queryClient.invalidateQueries({ queryKey: queryKeys.hostPlugins() });
       } else {
         failure = copy.failed;
       }
@@ -118,18 +126,20 @@
       description={copy.description}
     />
     <form onsubmit={(event) => void save(event)} novalidate>
-      <ContributedConfigurationForm
-        kindId={name}
-        schema={plugin.configurationSchema}
-        value={stored}
-        variant="setting-rows"
-        disabled={locked}
-        hosted
-        reportInitialDraft={false}
-        {issues}
-        onPending={() => (pending = true)}
-        onChange={reported}
-      />
+      {#key dropped}
+        <ContributedConfigurationForm
+          kindId={name}
+          schema={plugin.configurationSchema}
+          value={stored}
+          variant="setting-rows"
+          disabled={locked}
+          hosted
+          reportInitialDraft={false}
+          {issues}
+          onPending={() => (pending = true)}
+          onChange={reported}
+        />
+      {/key}
       <FormActions error={failure} errorTitle={copy.failureLead}>
         {#snippet summary()}
           <span class="ib-plugin-configuration__note">

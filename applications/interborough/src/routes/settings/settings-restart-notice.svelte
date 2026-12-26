@@ -48,8 +48,8 @@
     extra?:
       | {
           readonly labels: readonly string[];
-          /** Puts them back; settled once they are. */
-          readonly revert: () => Promise<void>;
+          /** Puts them back; settled once they are. Left out where the caller may not. */
+          readonly revert?: (() => Promise<void>) | undefined;
           /** Whether putting them back is under way. */
           readonly busy: boolean;
         }
@@ -75,10 +75,14 @@
   /** Every change that waits, in the words a person reads them by: the settings, then the rest. */
   const labels = $derived([...keys.map(settingLabel), ...(extra?.labels ?? [])]);
   const busy = $derived(revert.busy || extra?.busy === true);
+  /** How many of the waiting changes Revert puts back. */
+  const revertible = $derived(
+    extra !== undefined && extra.revert === undefined ? keys.length : labels.length,
+  );
 
   async function revertAll(): Promise<void> {
     if (keys.length > 0) await revert.revert(keys, snapshot);
-    await extra?.revert();
+    await extra?.revert?.();
   }
 
   let confirming = $state(false);
@@ -148,15 +152,17 @@
 {/snippet}
 
 {#snippet actions()}
-  <Button
-    variant="secondary"
-    size="sm"
-    disabled={flow.running || busy || saving}
-    data-testid="settings-revert"
-    onclick={() => void revertAll()}
-  >
-    {copy.revert(labels.length)}
-  </Button>
+  {#if revertible > 0}
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={flow.running || busy || saving}
+      data-testid="settings-revert"
+      onclick={() => void revertAll()}
+    >
+      {copy.revert(revertible)}
+    </Button>
+  {/if}
   <Button
     variant={collapsedLayout ? 'primary' : restartVariant}
     size="sm"

@@ -8,9 +8,10 @@
    * the save live in `provider-configuration.svelte.ts`; Connect's draft narrows the schema to its
    * `required` fields (COR-2493), so a provider with none shows nothing there; the dialog's own button saves it.
    */
-  import { Callout, SectionHeading } from '@lostgradient/cinder';
+  import { Alert, Callout, SectionHeading } from '@lostgradient/cinder';
 
   import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
   import ContributedConfigurationForm from '~/src/lib/contributed-configuration-form.svelte';
   import type { ProviderConfigurationDraft } from './provider-configuration.svelte.ts';
 
@@ -39,15 +40,24 @@
     {#if heading}
       <SectionHeading level={4} title={copy.heading} />
     {/if}
-    <ContributedConfigurationForm
-      kindId={configuration.kindId}
-      schema={configuration.drawnSchema}
-      value={configuration.stored}
-      issues={configuration.issues}
-      variant="setting-rows"
-      onChange={(next) => configuration.change(next)}
-    />
-    {#if configuration.failure !== ''}
+    {#if configuration.operatorOnly}
+      <Alert variant="info" data-testid="provider-configuration-operator-only">
+        <p class="ib-provider-configuration__failure">{PLUGINS_COPY.operatorOnly}</p>
+      </Alert>
+    {/if}
+    {#key configuration.dropped}
+      <ContributedConfigurationForm
+        kindId={configuration.kindId}
+        schema={configuration.drawnSchema}
+        value={configuration.stored}
+        issues={configuration.issues}
+        variant="setting-rows"
+        disabled={configuration.operatorOnly}
+        onChange={(next) => configuration.change(next)}
+      />
+    {/key}
+    <!-- A read-only dialog already says why it refused, above. -->
+    {#if configuration.failure !== '' && !configuration.operatorOnly}
       <Callout variant="danger" data-testid="provider-configuration-failed">
         <p class="ib-provider-configuration__failure">{configuration.failure}</p>
       </Callout>

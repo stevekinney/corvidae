@@ -1714,3 +1714,139 @@ describe('after a startup with problems', () => {
     expect(attention(container)).toBeNull();
   });
 });
+
+describe('a caller who may not change plugin configuration', () => {
+  const operatorOnly = { configurationLockReason: 'operator' } as const;
+  const notices = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-testid="plugins-body"] .cinder-alert')].map((alert) =>
+      alert.textContent?.trim(),
+    );
+  const teamKey = (container: HTMLElement) =>
+    fieldOf(container, 'teamKey').querySelector('input') as HTMLInputElement;
+  /** Linear with a key saved, so its page has a secret action too. */
+  const keyed = () => {
+    const plugins = fixtures();
+    plugins[0]!.secrets = [{ key: 'linear-api-key', set: true }];
+    return plugins;
+  };
+  const replaceKey = (container: HTMLElement) =>
+    within(detailOf(container)).getByRole('button', {
+      name: PLUGINS_COPY.secrets.replaceLabel('linear-api-key'),
+    });
+  const refusal = () => Response.json({ error: 'forbidden', message: '' }, { status: 403 });
+
+  /** Saves the open secret dialog, and waits for the write. */
+  async function saveKey(container: HTMLElement): Promise<void> {
+    await fireEvent.click(replaceKey(container));
+    const dialog = await bodyOf(container).findByRole('dialog');
+    const field = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
+    await fireEvent.input(field, { target: { value: SECRET } });
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: PLUGINS_COPY.secrets.dialog.save }),
+    );
+    await waitFor(() =>
+      expect(writes().map(({ path }) => path)).toContain(
+        '/host/plugins/linear/secrets/linear-api-key',
+      ),
+    );
+  }
+
+  test('sees one notice, a held switch and form, and can still replace a secret', async () => {
+    const { container } = open('linear', keyed(), operatorOnly);
+    await loaded(container, 'linear');
+
+    expect(notices(container)).toEqual([PLUGINS_COPY.operatorOnly]);
+    expect(
+      within(detailOf(container))
+        .getByRole('switch', { name: PLUGINS_COPY.enabled })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(teamKey(container).disabled).toBe(true);
+    expect(saveButton(container).hasAttribute('disabled')).toBe(true);
+    expect(replaceKey(container).hasAttribute('disabled')).toBe(false);
+    await saveKey(container);
+  });
+
+  test('is not shown to a caller the host does not say it of', async () => {
+    const { container } = open('linear', keyed());
+    await loaded(container, 'linear');
+
+    expect(notices(container)).toEqual([]);
+    expect(teamKey(container).disabled).toBe(false);
+    expect(
+      within(detailOf(container))
+        .getByRole('switch', { name: PLUGINS_COPY.enabled })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
+  test('sees only the deployment’s notice on a host that keeps its choices there', async () => {
+    const { container } = open('linear', fixtures(), {
+      ...operatorOnly,
+      lockReason: 'deployment',
+    });
+    await loaded(container, 'linear');
+
+    expect(notices(container)).toEqual([PLUGINS_COPY.locked]);
+  });
+
+  test('has Revert put back the settings that wait, and write to no plugin', async () => {
+    const { container } = open('linear', fixtures(), {
+      ...operatorOnly,
+      pendingSettings: ['engine.workflowClaimRenewInterval'],
+    });
+    // Stored by the operator before the page's first read, and not yet loaded by the host.
+    host!.stored['demo'] = { enabled: true, configuration: {} };
+    await loaded(container, 'linear');
+    await waitFor(() => expect(banner(container)?.textContent).toContain(BANNER.title(2)));
+
+    await fireEvent.click(
+      within(banner(container)!).getByRole('button', { name: BANNER.revert(1) }),
+    );
+
+    await waitFor(() => expect(banner(container)?.textContent).toContain(BANNER.title(1)));
+    expect(writes()).toEqual([]);
+    expect(banner(container)?.textContent).not.toContain('Workflow claim renew interval');
+    expect(within(banner(container)!).queryByRole('button', { name: /^Revert/ })).toBeNull();
+  });
+
+  test('is told so when a save is refused, loses the draft, and can still replace a secret', async () => {
+    const { container } = open('linear', keyed());
+    await loaded(container, 'linear');
+    await fireEvent.input(teamKey(container), { target: { value: 'ENG' } });
+    host!.refuseNext = refusal();
+    host!.configurationLockReason = 'operator';
+
+    await fireEvent.click(saveButton(container));
+
+    await waitFor(() => expect(notices(container)).toContain(PLUGINS_COPY.operatorOnly));
+    await waitFor(() => expect(teamKey(container).value).toBe('COR'));
+    expect(container.textContent).not.toContain(PLUGINS_COPY.configuration.failed);
+    expect(saveButton(container).hasAttribute('disabled')).toBe(true);
+    await saveKey(container);
+  });
+
+  test('is told so when a switch is refused as the restart writes it, and the switch goes back', async () => {
+    const { container } = open('demo');
+    await loaded(container, 'demo');
+    host!.refuseNext = refusal();
+    host!.configurationLockReason = 'operator';
+
+    await fireEvent.click(
+      within(detailOf(container)).getByRole('switch', { name: PLUGINS_COPY.disabled }),
+    );
+    await fireEvent.click(
+      await bodyOf(container).findByRole('button', { name: PLUGINS_COPY.enable.confirm }),
+    );
+
+    await waitFor(() => expect(notices(container)).toEqual([PLUGINS_COPY.operatorOnly]));
+    const toggle = () =>
+      within(detailOf(container)).getByRole('switch', { name: PLUGINS_COPY.disabled });
+    await waitFor(() => expect(toggle().hasAttribute('disabled')).toBe(true));
+    expect((toggle() as HTMLInputElement).checked).toBe(false);
+    // The page's notice, once: the plugins were read again.
+    expect(container.querySelector('[data-testid="plugins-operator-only"]')).not.toBeNull();
+    expect(notices(container)).toEqual([PLUGINS_COPY.operatorOnly]);
+    expect(host!.restarts).toBe(0);
+  });
+});

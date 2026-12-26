@@ -37,6 +37,8 @@ export const PLUGINS_COPY = {
   },
   locked:
     'This host keeps its plugin choices and secrets in its deployment, so they cannot be changed here.',
+  /** For a caller who may not change plugin configuration, on this page and in the Models dialogs. */
+  operatorOnly: 'Only the host’s operator can change plugin settings.',
   listLabel: 'Plugins',
   detailLabel: 'Plugin details',
   /** The list's header: how many plugins there are (the page's title already says the word), and a link to how a plugin is written. */

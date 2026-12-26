@@ -90,6 +90,8 @@ function open(
     afterPluginWrite?: (plugin: string) => void;
     /** Answers a key test in place of the host, from the configuration the host holds at that moment. */
     probeAnswer?: (configuration: unknown) => Response | undefined;
+    /** What the host says to a caller who may not change plugin configuration. */
+    configurationLockReason?: 'operator';
   } = {},
 ) {
   order = [];
@@ -130,6 +132,9 @@ function open(
         configuration: { models: ['claude-sonnet-5'], keptOnSave: 'stays' },
       },
     ],
+    options.configurationLockReason === undefined
+      ? {}
+      : { configurationLockReason: options.configurationLockReason },
   );
   const underneath = globalThis.fetch;
   restoreSpy = installFetchImplementation(async (input, init) => {
@@ -863,5 +868,103 @@ describe('a keyless provider (COR-2414)', () => {
     await waitFor(() =>
       expect(notice.textContent).toContain(MODELS_COPY.returnNotice.connectedDescription),
     );
+  });
+});
+
+describe('a caller who may not change plugin settings', () => {
+  const operatorNotice = (dialog: HTMLElement) =>
+    dialog.querySelector('[data-testid="provider-configuration-operator-only"]');
+  const occurrences = (dialog: HTMLElement) =>
+    (dialog.textContent ?? '').split(PLUGINS_COPY.operatorOnly).length - 1;
+  const refusal = () => Response.json({ error: 'forbidden', message: '' }, { status: 403 });
+  const typeKey = (dialog: HTMLElement) =>
+    fireEvent.input(within(dialog).getByLabelText(MODELS_COPY.connectDialog.keyLabel), {
+      target: { value: KEY },
+    });
+  const connect = (dialog: HTMLElement) =>
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: MODELS_COPY.connectDialog.connect }),
+    );
+
+  test('sees the stored settings held in Manage, with the reason, and sends none', async () => {
+    const { container } = open({ configurationLockReason: 'operator' });
+    await loaded(container);
+    const dialog = await beginManage(container);
+
+    await waitFor(() => expect(operatorNotice(dialog)).not.toBeNull());
+    expect(occurrences(dialog)).toBe(1);
+    expect(baseUrlField(dialog).disabled).toBe(true);
+    expect(
+      within(dialog).getByRole('button', { name: MODELS_COPY.manageDialog.done }),
+    ).toBeDefined();
+    expect(pluginWrites()).toEqual([]);
+  });
+
+  test('sees the settings held in Connect and still saves a key', async () => {
+    const { container } = open({ configurationLockReason: 'operator' });
+    await loaded(container);
+    const dialog = await beginConnect(container);
+    await waitFor(() => expect(operatorNotice(dialog)).not.toBeNull());
+    expect(baseUrlField(dialog).disabled).toBe(true);
+
+    await typeKey(dialog);
+    await connect(dialog);
+
+    await waitFor(() => expect(keyWrites()).toHaveLength(1));
+    expect(keyWrites()[0]?.body).not.toHaveProperty('models');
+    expect(pluginWrites()).toEqual([]);
+  });
+
+  test('is shown no reason when the host gives none', async () => {
+    const { container } = open();
+    await loaded(container);
+    const dialog = await beginManage(container);
+
+    expect(operatorNotice(dialog)).toBeNull();
+    expect(baseUrlField(dialog).disabled).toBe(false);
+  });
+
+  test('is told so when Manage’s save is refused, and loses the draft', async () => {
+    const { container } = open();
+    await loaded(container);
+    const dialog = await beginManage(container);
+    await fireEvent.input(baseUrlField(dialog), { target: { value: 'https://proxy.example/v1' } });
+    pluginHost!.refuseNext = refusal();
+    pluginHost!.configurationLockReason = 'operator';
+
+    await fireEvent.click(
+      await within(dialog).findByRole('button', { name: MODELS_COPY.manageDialog.save }),
+    );
+
+    await waitFor(() => expect(operatorNotice(dialog)).not.toBeNull());
+    await waitFor(() => expect(baseUrlField(dialog).value).toBe(''));
+    expect(occurrences(dialog)).toBe(1);
+    expect(dialog.textContent).not.toContain(PLUGINS_COPY.configuration.failed);
+    await within(dialog).findByRole('button', { name: MODELS_COPY.manageDialog.done });
+  });
+
+  test('is told so when Connect’s save is refused, and can then save the key', async () => {
+    const { container } = open();
+    await loaded(container);
+    const dialog = await beginConnect(container);
+    await fireEvent.input(baseUrlField(dialog), { target: { value: 'https://proxy.example/v1' } });
+    await typeKey(dialog);
+    pluginHost!.refuseNext = refusal();
+    pluginHost!.configurationLockReason = 'operator';
+
+    await connect(dialog);
+
+    await waitFor(() => expect(operatorNotice(dialog)).not.toBeNull());
+    await waitFor(() => expect(baseUrlField(dialog).value).toBe(''));
+    expect(dialog.textContent).not.toContain(PLUGINS_COPY.configuration.failed);
+    expect(keyWrites()).toEqual([]);
+    const settingsWrites = pluginWrites().length;
+    // The dialog is busy until the page has read the plugins again.
+    await within(dialog).findByRole('button', { name: MODELS_COPY.connectDialog.connect });
+
+    await connect(dialog);
+
+    await waitFor(() => expect(keyWrites()).toHaveLength(1));
+    expect(pluginWrites()).toHaveLength(settingsWrites);
   });
 });

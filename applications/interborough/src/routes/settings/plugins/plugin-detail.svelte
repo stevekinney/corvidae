@@ -51,6 +51,8 @@
     drafts: PluginDrafts;
     /** Whether the host keeps its plugin choices and secrets in its deployment. */
     locked: boolean;
+    /** Whether the caller may not change plugin configuration; secrets are not affected. */
+    configurationLocked: boolean;
     /** Asked when a person turns the plugin off, which needs their say-so first. */
     onDisable: (plugin: PluginStanding) => void;
     /** Whether the runs of the plugin's agents are being read for that question: the switch waits. */
@@ -81,6 +83,7 @@
     codexInstallFailed,
     drafts,
     locked,
+    configurationLocked,
     onDisable,
     checking = false,
     onEnable,
@@ -214,7 +217,7 @@
           // hidden-label-allowed: the list badge and the switch's position already say whether it is on
           labelVisible={false}
           checked={enabled}
-          disabled={locked || codexSetup?.available === false}
+          disabled={locked || configurationLocked || codexSetup?.available === false}
           pending={checking}
           onCheckedChangeRequest={request}
         />
@@ -285,7 +288,7 @@
   {/if}
 
   {#key `${name}:${JSON.stringify(plugin.configuration)}`}
-    <PluginConfiguration {plugin} {locked} />
+    <PluginConfiguration {plugin} locked={locked || configurationLocked} />
   {/key}
 
   {#if secrets.length > 0}
