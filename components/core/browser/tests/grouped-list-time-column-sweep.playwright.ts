@@ -91,7 +91,15 @@ for (const [size] of SIZES) {
               )
                 fail('button over Suggested');
             }
-            // Enlarged, the name still gets 6rem, or all of a row that has less than that.
+            const oneLine = (element: HTMLElement) => {
+              element.style.cssText =
+                'flex: none; inline-size: max-content; min-inline-size: 0; max-inline-size: none; white-space: nowrap';
+              const { width: taken } = element.getBoundingClientRect();
+              element.style.cssText = '';
+              return taken;
+            };
+            // Enlarged, the name still gets 6rem, all of a row that has less than that, or all
+            // of itself on one line.
             if (!plain) {
               const content = row.querySelector('.cinder-grouped-list-item__content')!;
               const style = getComputedStyle(content);
@@ -99,13 +107,13 @@ for (const [size] of SIZES) {
                 content.clientWidth -
                 Number.parseFloat(style.paddingLeft) -
                 Number.parseFloat(style.paddingRight);
-              const text = row.querySelector('.cinder-grouped-list-item__title')!;
-              if (text.getBoundingClientRect().width < Math.min(6 * 32, room) - 0.5)
-                fail('name is a sliver');
+              const text = row.querySelector<HTMLElement>('.cinder-grouped-list-item__title')!;
+              const taken = text.getBoundingClientRect().width;
+              if (taken < Math.min(6 * 32, room, oneLine(text)) - 0.5) fail('name is a sliver');
               continue;
             }
             // At the default text size a short window is on one line.
-            if (!name.endsWith(' long')) {
+            if (!name.includes(' long')) {
               const tops = [
                 ...lead.querySelectorAll('.cinder-grouped-list-item__lead-window-part'),
               ].map((part) => part.getBoundingClientRect().top);
@@ -113,6 +121,19 @@ for (const [size] of SIZES) {
             }
             // At the default text size there is room for every word of an ordinary name.
             const title = row.querySelector('.cinder-grouped-list-item__title')!;
+            // A name that fits beside the value on one line keeps the value on its line.
+            const heading = row.querySelector('.cinder-grouped-list-item__heading')!;
+            const meta = row.querySelector<HTMLElement>('.cinder-grouped-list-item__meta')!;
+            const needed =
+              oneLine(row.querySelector<HTMLElement>('.cinder-grouped-list-item__title')!) +
+              Number.parseFloat(getComputedStyle(heading).columnGap) +
+              oneLine(meta);
+            if (needed <= heading.getBoundingClientRect().width - 0.5) {
+              const top = title.getBoundingClientRect().top;
+              const line = Number.parseFloat(getComputedStyle(title).lineHeight);
+              const value = meta.querySelector('.cinder-grouped-list-item__trailing')!;
+              if (value.getBoundingClientRect().top >= top + line) fail('value under a short name');
+            }
             const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
             for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
               for (const match of node.textContent!.matchAll(/\S+/g)) {

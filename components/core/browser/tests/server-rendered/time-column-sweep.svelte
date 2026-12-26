@@ -19,14 +19,24 @@
     'actions',
   ] as const;
   const WINDOWS = ['short', 'long', 'minimum'] as const;
+  // A long name that wraps, and short ones with and without a stale age beside the value.
+  const NAMES = [
+    { suffix: '', text: 'Fern and Fig Neighborhood Kitchen', stale: true },
+    { suffix: ' short-name', text: 'Elm Hall', stale: true },
+    { suffix: ' short-name fresh', text: 'Elm Hall', stale: false },
+  ] as const;
   const CASES = LEADING.flatMap((leading) =>
     TRAILING.flatMap((trailing) =>
-      WINDOWS.map((window) => ({
-        leading,
-        trailing,
-        window,
-        name: `${leading} ${trailing} ${window}`,
-      })),
+      WINDOWS.flatMap((window) =>
+        NAMES.map(({ suffix, text, stale }) => ({
+          leading,
+          trailing,
+          window,
+          text,
+          stale,
+          name: `${leading} ${trailing} ${window}${suffix}`,
+        })),
+      ),
     ),
   );
 </script>
@@ -58,7 +68,7 @@
         {...item.leading === 'image' ? { leading: image, leadingKind: 'media' as const } : {}}
         timeWindow={item.window === 'long' ? '10:30 pm–12:30 am' : '3–6 pm'}
         {...item.window === 'long' ? { timeCaption: 'starts in 4 h 45 min' } : {}}
-        staleAge="11 wk"
+        {...item.stale ? { staleAge: '11 wk' } : {}}
         {...item.trailing.startsWith('photo') ? { photo: square } : {}}
         {...item.trailing.endsWith('action') ? { action: save } : {}}
         {...item.trailing === 'suggested-action' ? { suggested: true } : {}}
@@ -66,7 +76,7 @@
           ? { actions: [{ label: 'Confirm' }, { label: 'Dismiss' }] }
           : {}}
       >
-        {#snippet title()}Fern and Fig Neighborhood Kitchen{/snippet}
+        {#snippet title()}{item.text}{/snippet}
         {#snippet subtitle()}Cans and a pairing all night long{/snippet}
         {#snippet trailing()}0.2 mi{/snippet}
       </GroupedListItem>
