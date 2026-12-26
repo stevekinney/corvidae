@@ -54,6 +54,10 @@ export interface CopilotHost {
   readonly connection: () => ModelConnection;
   readonly bindingOptions: (fake: FakeCopilot) => CopilotConnectionBindingOptions;
   readonly binding: (fake: FakeCopilot) => CopilotConnectionBinding;
+  readonly bindingFor: (
+    fake: FakeCopilot,
+    overrides: Partial<CopilotConnectionBindingOptions>,
+  ) => CopilotConnectionBinding;
   readonly reports: DispatchFailureReport[];
   revoke(): void;
   restore(): void;
@@ -62,6 +66,8 @@ export interface CopilotHost {
   /** The stored token changes with no new revision. */
   swapToken(token: string | null): void;
   advanceEpoch(): void;
+  /** Holds the next credential read until the test releases it. */
+  holdCredential(): { readonly reached: Promise<void>; release(): void };
 }
 
 export function createCopilotHost(
@@ -80,6 +86,7 @@ export function createCopilotHost(
   let stored: string | null = token;
   let epoch = 1;
   let blockedThrough = 0;
+  let credentialHold: (() => Promise<void>) | undefined;
   const stateDirectory = createStateDirectory();
   const reports: DispatchFailureReport[] = [];
   const authority = createFakeAuthority({});
@@ -106,7 +113,12 @@ export function createCopilotHost(
         if (report.code === 'reauthorize' || report.code === 'account-changed') blockedThrough = 1;
       },
     },
-    readCredential: async () => stored,
+    readCredential: async () => {
+      const wait = credentialHold;
+      credentialHold = undefined;
+      await wait?.();
+      return stored;
+    },
   });
   const bindingOptions = (fake: FakeCopilot): CopilotConnectionBindingOptions => ({
     admission,
@@ -121,6 +133,8 @@ export function createCopilotHost(
     connection: () => connection,
     bindingOptions,
     binding: (fake) => createCopilotConnectionBinding(bindingOptions(fake)),
+    bindingFor: (fake, changed) =>
+      createCopilotConnectionBinding({ ...bindingOptions(fake), ...changed }),
     reports,
     revoke: () => {
       member = false;
@@ -140,6 +154,15 @@ export function createCopilotHost(
     },
     advanceEpoch: () => {
       epoch += 1;
+    },
+    holdCredential: () => {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      credentialHold = () => {
+        reached.resolve();
+        return released.promise;
+      };
+      return { reached: reached.promise, release: () => released.resolve() };
     },
   };
 }

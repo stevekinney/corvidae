@@ -123,14 +123,6 @@ describe('a failure the runtime reports', () => {
         };
       },
     ],
-    [
-      'a session that cannot be opened',
-      (scenario: Scenario) => {
-        scenario.copilot.opening = async () => {
-          throw new Error(tokenCanary);
-        };
-      },
-    ],
   ] as const) {
     it(`does not record ${name}`, async () => {
       const scenario = createScenario();

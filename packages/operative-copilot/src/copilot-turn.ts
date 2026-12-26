@@ -27,6 +27,7 @@ import {
 import type { CopilotRefusalReason } from './errors';
 import { createEventQueue } from './event-queue';
 import { textOf } from './unknown-values';
+import { visible } from './visible-text';
 
 /** What every turn of one runner shares. */
 export interface CopilotTurnConfiguration {
@@ -103,8 +104,10 @@ export async function superviseCopilotTurn(
     const running = client;
     if (running === undefined || stopped !== undefined) return;
     const stop = (): Promise<void> => running.forceStop().catch(() => undefined);
-    // A client still starting is stopped when it arrives.
-    stopped = started ? stop() : (starting ?? Promise.resolve()).catch(() => undefined).then(stop);
+    // At once: a start that never settles must not leave a process holding the token.
+    stopped = stop();
+    // And again when a start settles, for a process it spawned after the first stop.
+    if (!started) void starting?.then(stop, stop);
   }
 
   function close(): void {
@@ -168,7 +171,7 @@ export async function superviseCopilotTurn(
           requestId: callId,
           protocol: 'copilot',
           action: 'command',
-          command: `${tool.name} ${serialized}`,
+          command: visible(`${tool.name} ${serialized}`),
           prompt: `Copilot asks to run ${tool.name}`,
           signal: combined,
         }),
@@ -254,12 +257,18 @@ export async function superviseCopilotTurn(
       if (identity === 'unreadable') return unavailable;
       // Revoked while the runtime answered: no session is made.
       if (!(await authorized())) return refusal;
-      const opened = await open(client);
-      if (opened === halted) return refusal;
-      session = opened;
     } catch (error) {
       if (error instanceof ProviderFailure) throw error;
       return live ? unavailable : refusal;
+    }
+
+    try {
+      const opened = await open(client);
+      if (opened === halted) return refusal;
+      session = opened;
+    } catch {
+      // The runtime answered and then would not open a session: what GitHub did is not known.
+      return live ? fail(failureOf(undefined), 'provider-failure') : refusal;
     }
 
     const found = sessionIdentifierOf(session.sessionId);
@@ -308,7 +317,7 @@ export async function superviseCopilotTurn(
   } finally {
     signal.removeEventListener('abort', close);
     close();
-    // Waiting on a client that never finishes starting could never end.
+    // Stopping a client that is still starting is not waited on: it could never end.
     if (started) await stopped;
   }
 }

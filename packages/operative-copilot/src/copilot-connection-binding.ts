@@ -58,7 +58,7 @@ export interface CopilotConnectionBinding {
   readonly connectionId: string;
   /** The revision it was authorized at. */
   readonly revision: number;
-  /** The GitHub login it is for. */
+  /** The GitHub login it is for, in lower case. */
   readonly account: string;
   /** Reads the host's authorization now, against the epoch the binding was created under. */
   check(): Promise<
@@ -220,16 +220,14 @@ async function askForModels(
     return unavailable;
   } finally {
     signal?.removeEventListener('abort', abort);
-    const stop = client;
-    if (stop !== undefined) {
-      // A client still starting is stopped when it arrives; waiting here could never end.
-      if (started) await stop.forceStop().catch(() => undefined);
-      else {
-        void starting
-          ?.catch(() => undefined)
-          .then(() => stop.forceStop())
-          .catch(() => undefined);
-      }
+    const running = client;
+    if (running !== undefined) {
+      const stop = (): Promise<void> => running.forceStop().catch(() => undefined);
+      // At once, so a start that never settles leaves no process holding the token.
+      const stopped = stop();
+      // A client still starting is not waited on, and is stopped again when it arrives.
+      if (started) await stopped;
+      else void starting?.then(stop, stop);
     }
   }
 }
@@ -254,10 +252,11 @@ export function createCopilotConnectionBinding(
   }
   const request = snapshotRequest(options.request);
   const connection = connectionOf(options.connection, request);
-  const account = options.account;
-  if (typeof account !== 'string' || account === '') {
+  if (typeof options.account !== 'string' || options.account === '') {
     throw new TypeError('The Copilot connection binding needs an "account".');
   }
+  // GitHub logins ignore case, so one person has one set of directories and one saved state.
+  const account = options.account.toLowerCase();
   const directories = directoriesOf(
     stateDirectoryOf(options.stateDirectory),
     connection.id,
@@ -305,6 +304,11 @@ export function createCopilotConnectionBinding(
       let value: { readonly value: Value } | undefined;
       const dispatched = await admission.dispatch(connection, request, async (handle) => {
         const token = handle.reveal();
+        // A sign-out while the credential was being read starts no client.
+        if ((await readEpoch()) !== (await authorizedEpoch)) {
+          refusal = 'epoch-changed';
+          return;
+        }
         if (token === undefined || !tokenPrefixes.some((prefix) => token.startsWith(prefix))) {
           refusal = 'credential-format';
           return;

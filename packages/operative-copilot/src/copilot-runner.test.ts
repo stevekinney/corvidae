@@ -217,7 +217,7 @@ describe('cancel', () => {
     expect(scenario.copilot.clients).toHaveLength(0);
   });
 
-  it('while the client starts stops it on arrival', async () => {
+  it('while the client starts stops it at once and again on arrival', async () => {
     const scenario = createScenario();
     const starting = Promise.withResolvers<void>();
     scenario.copilot.start = () => starting.promise;
@@ -226,9 +226,9 @@ describe('cancel', () => {
     turn.controller.abort();
     expect(await turn.ended).toBeUndefined();
     const client = scenario.copilot.clients[0]!;
-    expect(client.stopped).toBe(0);
+    expect(client.stopped).toBe(1);
     starting.resolve();
-    await waitUntil(() => client.stopped === 1, { message: 'the stop' });
+    await waitUntil(() => client.stopped === 2, { message: 'the second stop' });
     expect(client.sessions).toHaveLength(0);
   });
 

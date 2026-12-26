@@ -34,7 +34,8 @@ export function identityOf(status: unknown, login: string): CopilotIdentity {
   if (!authenticated) return reported === undefined ? 'unauthenticated' : 'unreadable';
   if (typeof reported !== 'string' || reported === '') return 'unreadable';
   if (authType !== undefined && machineSources.has(authType)) return 'mismatch';
-  return reported === login ? 'confirmed' : 'mismatch';
+  // GitHub logins ignore case.
+  return reported.toLowerCase() === login.toLowerCase() ? 'confirmed' : 'mismatch';
 }
 
 export interface CopilotFailure {
