@@ -19,10 +19,11 @@ import { visible } from './visible-text';
 const inputFields: Readonly<Record<ClaudeTool, ReadonlySet<string>>> = {
   Read: new Set(['file_path', 'offset', 'limit', 'pages', 'allow_large']),
   Glob: new Set(['pattern', 'path']),
-  Grep: new Set([
-    ...['pattern', 'path', 'glob', 'output_mode', 'type', 'head_limit', 'offset', 'multiline'],
-    ...['-A', '-B', '-C', '-n', '-i', '-o', 'context'],
-  ]),
+  Grep: new Set(
+    'pattern path glob output_mode type head_limit offset multiline context -A -B -C -n -i -o'.split(
+      ' ',
+    ),
+  ),
   Edit: new Set(['file_path', 'old_string', 'new_string', 'replace_all']),
   Write: new Set(['file_path', 'content']),
 };

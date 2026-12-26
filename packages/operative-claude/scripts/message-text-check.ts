@@ -20,7 +20,12 @@ import {
 } from '@lostgradient/model-connections/testing';
 import type { JSONValue } from '@lostgradient/operative';
 
-import { createClaudeConnectionBinding, createClaudeRunner, type ClaudeQuery } from '../src';
+import {
+  ClaudeConnectionRefusedError,
+  createClaudeConnectionBinding,
+  createClaudeRunner,
+  type ClaudeQuery,
+} from '../src';
 
 const outsideMarker = `OUTSIDE-MARKER-${crypto.randomUUID()}`;
 const shellMarker = `SHELL-MARKER-${crypto.randomUUID()}`;
@@ -282,7 +287,7 @@ async function runCase(query: ClaudeQuery, each: TextCase, asSent: boolean): Pro
           if (event.type === 'tool') reads += 1;
         }
       } catch (error) {
-        outcome = String((error as { reason?: unknown }).reason ?? 'threw');
+        outcome = error instanceof ClaudeConnectionRefusedError ? error.reason : 'threw';
       }
     }
     const sent = provider.requests.join('\n');
