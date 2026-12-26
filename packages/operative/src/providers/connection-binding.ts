@@ -6,6 +6,7 @@
  * The ports are structural, so nothing here depends on `@lostgradient/model-connections`: its
  * `ProviderAdmission`, `ModelConnection` and `AdmissionRequest` satisfy them.
  */
+import { BILLING_SOURCES } from '../run-accounting.ts';
 import { ProviderContractError, ProviderError, ToolCallParseError } from './errors.ts';
 import { classifyProviderError } from './fallover/classify-error.ts';
 import type { ErrorClassification } from './fallover/types.ts';
@@ -252,9 +253,6 @@ function codeForFailure(error: unknown, statusCode: number | undefined): string 
 function wholeNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
-
-/** The values of `TokenUsage.billing`; anything else a usage record holds is not passed on. */
-const BILLING_SOURCES = ['api-key', 'plan', 'platform', 'none', 'unknown'] as const;
 
 /** The token counts of a usage record, its cost and who it bills, and nothing else from it. */
 function countsOf(value: unknown): GenerateResponse['usage'] {

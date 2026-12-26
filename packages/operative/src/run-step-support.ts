@@ -302,7 +302,7 @@ export function accumulateUsage(
     }
   }
   if (usage) {
-    runState.billing = addBilling(runState.billing, usage.billing ?? 'unknown');
+    runState.billing = addBilling(runState.billing, usage.billing);
     // Priced per request here, where the request's own usage is still separate from the sum.
     if (costEstimation) {
       // A step on a model with no price adds no cost: it is unknown, and counting it at another

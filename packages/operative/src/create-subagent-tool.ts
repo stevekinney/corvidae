@@ -170,7 +170,7 @@ interface CreateSubagentToolOptionsBase<
    *   multi-agent fan-out from blowing up the orchestrator's context window
    *   as sub-agents accumulate.
    * - `'full'`: the successful `RunResult` is passed to `toToolOutput`
-   *   unmodified, uncapped. Use this deliberately — e.g. when the parent
+   *   uncapped, without its `accounting` or any `billing`. Use this deliberately — e.g. when the parent
    *   genuinely needs the sub-agent's verbatim output (structured data
    *   extraction, a single close-coupled delegation) — not as the default
    *   posture for fan-out.

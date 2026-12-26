@@ -236,6 +236,12 @@ describe('combining calls', () => {
       accounting: { costBasis: 'estimated', billing: ['api-key', 'unknown'] },
     },
     {
+      name: 'a billing value that is not one of the five',
+      calls: [{ usage: { ...counts, billing: 'an account name' as 'plan' } }],
+      cost: pricedCost,
+      accounting: { costBasis: 'estimated', billing: ['unknown'] },
+    },
+    {
       name: 'a call with unstated token counts',
       calls: [{ usage: { ...apiKey, unstated: ['total'] } }],
       cost: pricedCost,
@@ -441,6 +447,25 @@ describe('a durable run', () => {
 
     expect(read.accounting).toStrictEqual({ costBasis: 'estimated', billing: ['unknown'] });
     expect(read.costEstimate?.totalCost).toBeCloseTo(pricedCost, 10);
+  });
+
+  it('adds unknown billing for an old checkpoint whose only billed step aborted', async () => {
+    const stored = checkpoints();
+    const services = durableServices('aborted', scripted([{ usage: apiKey }]));
+    const engine = await engineFor(stored, services);
+    await startDurableRunResult(
+      { engine, checkpointStore: stored.checkpointStore },
+      { runId: 'aborted', sessionId: 'aborted', options: services.options, prompt: 'go' },
+    );
+    // An aborted step saves its usage without moving the cursor past it.
+    const cursor = (await stored.checkpointStore.loadCursor('aborted'))!;
+    delete cursor.billing;
+    await stored.checkpointStore.saveCursor('aborted', { ...cursor, step: 0 });
+
+    const read = await accountingOfRun(engine, stored.checkpointStore, 'aborted');
+    engine[Symbol.dispose]();
+
+    expect(read.accounting).toStrictEqual({ costBasis: 'estimated', billing: ['unknown'] });
   });
 
   it('adds unknown billing when it resumes a step recorded without any', async () => {

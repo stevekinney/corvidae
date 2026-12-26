@@ -24,24 +24,34 @@ export interface CallRecord {
   callWithoutUsage?: true | undefined;
 }
 
-/** `billing` with `source` added, sorted and unique. */
+/** Every value of `TokenUsage.billing`. */
+export const BILLING_SOURCES = ['api-key', 'plan', 'platform', 'none', 'unknown'] as const;
+
+/**
+ * `billing` with `source` added, sorted and unique. A source that is absent, or is not one of
+ * {@link BILLING_SOURCES} (usage comes from a caller's `generate` or a thrown error), adds
+ * `unknown`.
+ */
 export function addBilling(
   billing: readonly BillingSource[] | undefined,
-  source: BillingSource,
+  source: unknown,
 ): BillingSource[] {
-  return [...new Set([...(billing ?? []), source])].toSorted();
+  const stated = BILLING_SOURCES.find((value) => value === source) ?? 'unknown';
+  return [...new Set([...(billing ?? []), stated])].toSorted();
 }
 
 /**
  * The billing of a checkpoint. One saved before billing was recorded has none: if it had taken a
- * step, who that step billed is unknown.
+ * step, or totalled any usage (an aborted step does without advancing), who was billed is unknown.
  */
-export function restoredBilling(
-  billing: readonly BillingSource[] | undefined,
-  stepsTaken: number,
-): BillingSource[] {
-  if (billing !== undefined) return [...billing];
-  return stepsTaken > 0 ? ['unknown'] : [];
+export function restoredBilling(cursor: {
+  billing?: readonly BillingSource[] | undefined;
+  step: number;
+  totalUsage: TokenUsage;
+}): BillingSource[] {
+  if (cursor.billing !== undefined) return [...cursor.billing];
+  const { prompt, completion } = cursor.totalUsage;
+  return cursor.step > 0 || prompt > 0 || completion > 0 ? ['unknown'] : [];
 }
 
 /**
