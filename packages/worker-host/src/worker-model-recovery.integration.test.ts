@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
-import { waitUntil } from '@lostgradient/testing';
+import { spawnWithHangGuard, waitUntil } from '@lostgradient/testing';
 
 import {
   createEngineRig,
@@ -27,11 +27,11 @@ async function killedMidSend(transport: Transport) {
   const rig = await createEngineRig({ leaseMilliseconds: 1500 });
   // The same identifiers in every process: the enrollment is made from a fixed sequence.
   const machine = await createEnrolledMachine();
-  const children: Bun.Subprocess<'ignore', 'ignore', 'inherit'>[] = [];
+  const children: ReturnType<typeof spawnWithHangGuard<'ignore', 'ignore', 'inherit'>>[] = [];
   const spawn = (mode: 'hang' | 'answer') => {
-    const child = Bun.spawn(
+    const child = spawnWithHangGuard(
       [process.execPath, CHILD, rig.server.url, transport, storagePath, logPath, mode],
-      { stdin: 'ignore', stdout: 'ignore', stderr: 'inherit' },
+      { stdout: 'ignore' },
     );
     children.push(child);
     return child;

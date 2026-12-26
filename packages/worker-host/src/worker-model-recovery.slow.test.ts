@@ -345,6 +345,35 @@ describe('AC7', () => {
       gate.release();
     });
 
+    test(`${transport}: row Failed before sending, Connection: the requeued task calls once`, async () => {
+      const { rig, machine } = await world(LEASE);
+      const reconnect = barrier();
+      const admission = barrier();
+      const host = await connected(transport, rig, machine, {
+        ...heldReconnect(reconnect),
+        adapter: (adapter) => ({
+          ...adapter,
+          admit: async () => {
+            await admission.pause();
+            return { admitted: true };
+          },
+        }),
+      });
+      const { handle, operationId } = await startModel(rig, machine);
+      await admission.entered;
+      lose(transport);
+      admission.release();
+      await waitUntil(() => host.host.status().inFlight === 0);
+      await rig.until(operationId, 'queued');
+      reconnect.release();
+      tap.state.partitioned = false;
+
+      // The refusal was never acknowledged, and there is no record to repeat it from.
+      expect(await handle.result()).toEqual(completed);
+      expect(machine.state.providerCalls).toHaveLength(1);
+      expect(await attemptOf(rig, operationId)).toBe(2);
+    });
+
     test(`${transport}: row Sent, Connection: the live run is shared`, async () => {
       const { rig, machine } = await world(LEASE);
       const reconnect = barrier();
