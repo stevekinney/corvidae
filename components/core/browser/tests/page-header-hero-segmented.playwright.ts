@@ -812,6 +812,23 @@ test('a radio off the dark bands and in forced colors is drawn as before', async
   );
 });
 
+// ── COR-3624: a disabled option in forced colors ────────────────────────────
+
+test('every disabled label on a hero is GrayText in forced colors', async ({ page }) => {
+  await open(page, 1280);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const gray = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'GrayText';
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  });
+  const disabled = page.locator(`${OPTION}:is(:disabled, [aria-disabled='true'])`);
+  expect(await disabled.count()).toBeGreaterThan(8);
+  for (const option of await disabled.all()) await expect(option).toHaveCSS('color', gray);
+});
+
 test('narrowing a wide control brings the chosen option into view', async ({ page }) => {
   await openOverflow(page, 1280, 'ltr');
   await resizeAndSettle(page, { width: 390, height: 700 });

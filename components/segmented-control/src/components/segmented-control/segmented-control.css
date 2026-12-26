@@ -774,12 +774,13 @@
       outline-offset: -1px;
     }
 
+    /* A disabled choice takes no selection fill (below). `:where` keeps this rule's weight. */
     .cinder-segmented-control:not([data-cinder-variant='tablist'])
       .cinder-segmented-control-option:is(
         [data-cinder-selected],
         [data-cinder-pressed],
         [data-cinder-current]
-      ) {
+      ):not(:where(:disabled, [aria-disabled='true'])) {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
@@ -1054,9 +1055,9 @@
   }
 
   /* Forced colors drop the raised pill's fill and shadow, which would leave the chosen segment
-     looking like the rest. It takes the system selection colours instead. The tablist and
-     navigation variants mark their choice with an underline, which keeps its own forced-colors
-     treatment. A disabled chosen segment keeps a plain outline, since it cannot take the fill. */
+     looking like the rest. It takes the system selection colours instead. The tablist marks its
+     choice with a bar. A disabled chosen segment keeps a plain outline, since it cannot take the
+     fill. */
   @media (forced-colors: active) {
     .cinder-segmented-control:not([data-cinder-variant='tablist']):not(
         [data-cinder-variant='navigation']
@@ -1071,9 +1072,7 @@
       color: HighlightText;
     }
 
-    .cinder-segmented-control:not([data-cinder-variant='tablist']):not(
-        [data-cinder-variant='navigation']
-      )
+    .cinder-segmented-control:not([data-cinder-variant='tablist'])
       .cinder-segmented-control-option:is(
         [data-cinder-selected],
         [data-cinder-current],
@@ -1081,6 +1080,39 @@
       ):is(:disabled, [aria-disabled='true']):not(:focus-visible) {
       outline: var(--cinder-ring-width) solid GrayText;
       outline-offset: -2px;
+    }
+
+    /* COR-3624: a themed disabled colour is repainted as ordinary text in forced colors, so every
+       disabled label says GrayText, chosen or not. The attributes, on every root and option,
+       outrank the variants' own label rules. */
+    .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value]:is(
+        :disabled,
+        [aria-disabled='true']
+      ) {
+      color: GrayText;
+    }
+
+    .cinder-segmented-control[data-cinder-variant]:not([data-cinder-variant='tablist'])
+      .cinder-segmented-control-option[data-cinder-segment-value]:is(
+        :disabled,
+        [aria-disabled='true']
+      ):is([data-cinder-selected], [data-cinder-current], [data-cinder-pressed]) {
+      background: Canvas;
+    }
+
+    /* A chosen tab keeps its bar, which the forced background would erase. */
+    .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist']
+      .cinder-segmented-control-option[data-cinder-selected]::after {
+      background: Highlight;
+    }
+
+    .cinder-segmented-control[data-cinder-variant='tablist']
+      .cinder-segmented-control-option[data-cinder-selected]:is(
+        :disabled,
+        [aria-disabled='true']
+      )::after {
+      background: GrayText;
     }
   }
 }
