@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3602",
+  "branch": "steve/cor-3637-grouped-list-rows",
+  "checkedAt": "ae0b2f0fea411ccbb6b2dae6f581d629776c4da7",
+  "briefVersion": "73086250632d",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "footer-layout.playwright.ts space-4 test; fails on main"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "320px fit test; also passed on main"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "no-margin tests for columns and centered; both fail on main"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "description-list-divided.playwright.ts facts test, light and dark; both fail on main"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "the same test expects the other variants' colors unchanged"
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "before and after captures taken in both themes; design review not yet run"
+    }
+  ]
+}

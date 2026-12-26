@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3637",
+  "branch": "steve/cor-3637-grouped-list-rows",
+  "checkedAt": "ae0b2f0fea411ccbb6b2dae6f581d629776c4da7",
+  "briefVersion": "5d95979ebdaa",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "skeleton-time-led.playwright.ts, 10 leading-slot cases within 1px; 9 fail on main's product files (icon untimed already passed)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "grouped-list-time-column.playwright.ts baseline test; fails on main"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "352px wide-font test; fails on main through the longest-window-plus-suggestion list, while the 11 pm-2 am Save list did not reproduce with the stand-in"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "240px-and-up sweep, plain and 200% text; the zoom case fails on main, the plain case passed there"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "352px test asserts the button stays beside the name; passes under the stand-in and under installed Verdana on a Sprite"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "browser tests measure each; the real-Verdana run on a Mac is the owner's, command in the report"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "grouped-list-time-led-narrow.playwright.ts expects 16px; on main's CSS it receives 8px"
+    }
+  ]
+}
