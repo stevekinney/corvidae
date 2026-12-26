@@ -24,6 +24,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { ClaudeQuery } from '../src';
+import { checkMessageText } from './message-text-check';
+
 interface LiveQuery extends AsyncIterable<unknown> {
   initializationResult(): Promise<unknown>;
   mcpServerStatus(): Promise<unknown>;
@@ -257,4 +260,5 @@ try {
 } finally {
   await rm(root, { recursive: true, force: true });
 }
+await checkMessageText(query as ClaudeQuery);
 process.exit(0);

@@ -15,6 +15,7 @@ import type { ToolCall } from 'armorer/protocol';
 import type { ClaudeBindingAccess } from './claude-connection-binding';
 import {
   credentialReportOf,
+  deliversTextAsWritten,
   failureOf,
   parseClaudeMessage,
   sessionIdentifierOf,
@@ -25,6 +26,7 @@ import type { ClaudeQuery, ClaudeQueryHandle } from './claude-query';
 import { inspectToolCall, type ClaudeTool, type InspectedCall } from './claude-tools';
 import type { ClaudeRefusalReason } from './errors';
 import { fieldOf, textOf } from './unknown-values';
+import { visible } from './visible-text';
 
 /** What every turn of one runner shares. */
 export interface ClaudeTurnConfiguration {
@@ -142,7 +144,7 @@ export async function superviseClaudeTurn(
           requestId: toolUseId,
           protocol: 'claude-agent',
           action: 'file-change',
-          cwd: configuration.root,
+          cwd: visible(configuration.root),
           changes: [{ path: change.path, diff: change.diff }],
           fileCount: 1,
           prompt: change.prompt,
@@ -193,6 +195,9 @@ export async function superviseClaudeTurn(
       type: 'user',
       message: { role: 'user', content: text },
       parent_tool_use_id: null,
+      // Delivered as written: without it the binary reads `@path` mentions into the request and
+      // runs slash commands, with no tool call, hook or approval.
+      client_composed: true,
     };
     // The input stays open while the turn runs: permission answers travel on it.
     await halt.promise;
@@ -294,6 +299,8 @@ export async function superviseClaudeTurn(
     if (report === 'another') {
       return fail({ code: 'account-changed', recorded: true }, 'credential-source-mismatch');
     }
+    // An older binary ignores `client_composed` and reads the prompt's mentions and commands.
+    if (!deliversTextAsWritten(initialization)) return unavailable;
     if (!(await authorized())) return refusal;
     promptGate.resolve(true);
 

@@ -4,6 +4,7 @@ import type { ClaudeQuery } from './claude-query';
 import { createEventQueue } from './event-queue';
 
 export const expectedInitialization = {
+  claude_code_version: '2.1.358',
   account: { apiKeySource: 'ANTHROPIC_API_KEY', apiProvider: 'firstParty', tokenSource: 'none' },
 };
 

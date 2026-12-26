@@ -10,6 +10,22 @@ import { relative } from 'node:path';
 
 import { isConfinedPattern, resolveWithin } from './claude-paths';
 import { fieldOf, recordOf, textOf } from './unknown-values';
+import { visible } from './visible-text';
+
+/**
+ * The input fields each tool has in SDK 0.3.358. A call with any other is refused: it would reach
+ * the tool without a person or this package having read it.
+ */
+const inputFields: Readonly<Record<ClaudeTool, ReadonlySet<string>>> = {
+  Read: new Set(['file_path', 'offset', 'limit', 'pages', 'allow_large']),
+  Glob: new Set(['pattern', 'path']),
+  Grep: new Set([
+    ...['pattern', 'path', 'glob', 'output_mode', 'type', 'head_limit', 'offset', 'multiline'],
+    ...['-A', '-B', '-C', '-n', '-i', '-o', 'context'],
+  ]),
+  Edit: new Set(['file_path', 'old_string', 'new_string', 'replace_all']),
+  Write: new Set(['file_path', 'content']),
+};
 
 /** A built-in file tool a host may grant. */
 export type ClaudeTool = 'Read' | 'Glob' | 'Grep' | 'Edit' | 'Write';
@@ -64,7 +80,7 @@ function changeOf(root: string, tool: 'Edit' | 'Write', input: unknown): ClaudeC
   if (target === undefined || target === root) return undefined;
   const identity = identityOf(target);
   if (identity === undefined) return undefined;
-  const path = relative(root, target);
+  const path = visible(relative(root, target));
 
   let diff: string;
   let everywhere = false;
@@ -82,7 +98,7 @@ function changeOf(root: string, tool: 'Edit' | 'Write', input: unknown): ClaudeC
     diff = hunk([], lines(content));
   }
   const prompt = `Claude Agent asks to ${tool === 'Edit' ? 'edit' : 'write'} ${path}${everywhere ? ' (every occurrence)' : ''}`;
-  return { target, identity, path, diff, prompt };
+  return { target, identity, path, diff: visible(diff), prompt };
 }
 
 /** Whether a search names only places inside the directory. */
@@ -128,7 +144,9 @@ export function inspectToolCall(
 ): InspectedCall | undefined {
   const { directory, root, tools } = configuration;
   const tool = tools.find((granted) => granted === name);
-  if (tool === undefined || recordOf(input) === undefined) return undefined;
+  const record = recordOf(input);
+  if (tool === undefined || record === undefined) return undefined;
+  if (!Object.keys(record).every((field) => inputFields[tool].has(field))) return undefined;
   if (!isSameDirectory(directory, root)) return undefined;
   if (tool === 'Edit' || tool === 'Write') {
     const change = changeOf(root, tool, input);

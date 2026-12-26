@@ -90,14 +90,40 @@ export function resolveWithin(root: string, value: string, base = root): string 
 
 const magic = /[*?[{]/;
 
+/** A brace group holding plain alternatives: no nesting, path, class or escape. */
+const simpleGroup = /\{([^{}[\]/\\]*)\}/;
+const mostExpansions = 64;
+
+/** Every pattern the brace groups spell out, or `undefined` for braces that cannot be read. */
+function expansions(pattern: string): readonly string[] | undefined {
+  const found = simpleGroup.exec(pattern);
+  if (found === null) return /[{}]/.test(pattern) ? undefined : [pattern];
+  const results: string[] = [];
+  for (const alternative of found[1]!.split(',')) {
+    const next = expansions(
+      `${pattern.slice(0, found.index)}${alternative}${pattern.slice(found.index + found[0].length)}`,
+    );
+    if (next === undefined || results.length + next.length > mostExpansions) return undefined;
+    results.push(...next);
+  }
+  return results;
+}
+
 /**
  * Whether a glob pattern, searched from `base`, can only name files inside `root`. Anything that
- * could climb out (`..`, `~`, an escape, or a brace group that holds a path) is refused.
+ * could climb out (`..`, `~`, an escape, an extended group, a class holding a dot, or braces that
+ * are not plain alternatives) is refused, and every spelling of the braces is judged.
  */
 export function isConfinedPattern(root: string, base: string, pattern: string): boolean {
+  if (/[@!+*?]\(/.test(pattern) || /\[[^\]]*\./.test(pattern)) return false;
+  const spelled = expansions(pattern);
+  return spelled !== undefined && spelled.every((each) => isConfinedSpelling(root, base, each));
+}
+
+function isConfinedSpelling(root: string, base: string, pattern: string): boolean {
   if (!isPlain(pattern)) return false;
   if (pattern.includes('..') || pattern.includes('\\')) return false;
-  if (/(^|[/{,])~/.test(pattern) || /\{[^}]*\//.test(pattern)) return false;
+  if (/(^|\/)~/.test(pattern)) return false;
   const segments = pattern.split(sep);
   const first = segments.findIndex((segment) => magic.test(segment));
   // The directory a search starts in: with no wildcard, a tool searches the parent for the name.

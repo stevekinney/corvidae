@@ -16,7 +16,12 @@ import {
 } from './claude-host.test-support';
 import { createClaudeRunner } from './claude-runner';
 import { ClaudeConnectionRefusedError } from './errors';
-import { behaviorOf, claudeMessages, sessionId } from './fake-claude.test-support';
+import {
+  behaviorOf,
+  claudeMessages,
+  expectedInitialization,
+  sessionId,
+} from './fake-claude.test-support';
 
 async function finish(scenario: Scenario, turn: RunningTurn, index = 0): Promise<unknown> {
   scenario.claude.sessions[index]!.send(claudeMessages.success());
@@ -35,6 +40,7 @@ describe('a permitted turn', () => {
         type: 'user',
         message: { role: 'user', content: promptCanary },
         parent_tool_use_id: null,
+        client_composed: true,
       },
     ]);
     session.send(claudeMessages.delta('Hel'));
@@ -65,6 +71,7 @@ describe('a permitted turn', () => {
     const turn = runTurn(scenario.runner, { state });
     const session = await prompted(scenario.claude);
     expect(session.options['resume']).toBe(sessionId);
+    expect(session.prompts).toMatchObject([{ client_composed: true }]);
     await finish(scenario, turn);
     expect(await turn.ended).toBeUndefined();
   });
@@ -366,7 +373,7 @@ describe('the credential report', () => {
     const turn = runTurn(scenario.runner);
     await waitUntil(() => scenario.claude.sessions.length === 1, { message: 'the query' });
     expect(scenario.claude.sessions[0]!.prompts).toEqual([]);
-    report.resolve({ account: { apiKeySource: 'ANTHROPIC_API_KEY', apiProvider: 'firstParty' } });
+    report.resolve(expectedInitialization);
     await prompted(scenario.claude);
     await finish(scenario, turn);
   });
@@ -379,7 +386,7 @@ describe('the credential report', () => {
       const scenario = createScenario();
       scenario.claude.initialize = async () => {
         replace(scenario);
-        return { account: { apiKeySource: 'ANTHROPIC_API_KEY', apiProvider: 'firstParty' } };
+        return expectedInitialization;
       };
       const error = await runTurn(scenario.runner).ended;
       expect(error).toMatchObject({ reason: 'stale-revision', failure: undefined });
