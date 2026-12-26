@@ -21,6 +21,14 @@ const AFTER_PUNCTUATION = /(?<=[/:?&=])(?![/:?&=])/;
  */
 const AFTER_DOT = /(?<=[^.]\.)(?!\.)/;
 
+/** After a dot, at sign or hyphen, and after a colon or slash that no slash follows. */
+const BREAK_HINT = /(?<=[.@-])|(?<=[:/])(?!\/)/;
+
+/** The value cut at every place a `<wbr>` may stand, for a line that should never split a word. */
+export function breakHintParts(value: string): string[] {
+  return value.split(BREAK_HINT);
+}
+
 /** The value as parts, each as the pieces a line may break between when a part is too long. */
 export function splitValue(value: string): string[][] {
   return value.split(AFTER_PUNCTUATION).map((part) => part.split(AFTER_DOT));

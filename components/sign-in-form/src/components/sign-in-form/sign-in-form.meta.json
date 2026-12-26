@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "form",
+  "status": "alpha",
+  "purpose": "Signs a person in with an emailed code, a passkey, another service or a recovery code, with forms that work before the page hydrates.",
+  "tags": ["sign-in", "authentication", "passkey", "one-time-code", "oauth"],
+  "useWhen": [
+    "Signing a person in, or confirming it is them before a sensitive change, against server routes that accept form posts."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Collecting anything other than a way to prove who someone is.",
+      "alternative": "form"
+    },
+    {
+      "reason": "Asking for a short code that is not part of signing in.",
+      "alternative": "pin-input"
+    }
+  ],
+  "related": ["passkey-list", "session-list", "pin-input", "input"],
+  "rationale": "Nearest alternative: Form. SignInForm knows the steps of a sign-in, which method each form posts to and what each failure means.",
+  "exampleOrder": ["every-method", "code-step"]
+}

@@ -5,7 +5,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
-  import { splitValue } from './copyable-value-parts.ts';
+  import { breakHintParts, splitValue } from './copyable-value-parts.ts';
   import type { CopyableValueProps } from './copyable-value.types.ts';
   import './copyable-value.css';
 
@@ -25,7 +25,7 @@
   // so a host, a port and a file name stay whole. A line may end between two boxes without any
   // space between them, and the text is the text, so it reads and copies whole.
   const parts = $derived(splitValue(value));
-  const hintedParts = $derived(value.split(/(?<=[.@-])|(?<=[:/])(?!\/)/));
+  const hintedParts = $derived(breakHintParts(value));
 </script>
 
 <!-- The last character travels with the button in one stretch that never breaks, so wherever the
