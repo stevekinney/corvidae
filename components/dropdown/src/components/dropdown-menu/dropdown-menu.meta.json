@@ -21,5 +21,11 @@
     "dropdown-label",
     "dropdown-separator"
   ],
-  "composeOnly": true
+  "composeOnly": true,
+  "unhydratedExemptions": [
+    {
+      "rule": "content-in-html",
+      "reason": "Draws its items only once hydrated, so the menu a caller passes is not in the server HTML and its trigger does nothing without a script."
+    }
+  ]
 }

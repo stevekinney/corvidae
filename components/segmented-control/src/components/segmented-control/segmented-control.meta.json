@@ -34,5 +34,11 @@
     "tablist",
     "counts",
     "pending-counts"
+  ],
+  "unhydratedExemptions": [
+    {
+      "rule": "field-submits",
+      "reason": "Its options are buttons over a hidden input, so without a script a person cannot change the value it submits."
+    }
   ]
 }

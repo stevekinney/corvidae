@@ -27,5 +27,11 @@
     "detents",
     "overflowing",
     "title-snippet"
+  ],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-in-html",
+      "reason": "A closed or modal Drawer draws nothing until hydrated, so what a caller passes is not in the server HTML and nothing opens it without a script."
+    }
   ]
 }

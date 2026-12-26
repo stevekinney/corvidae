@@ -15,5 +15,11 @@
       "reason": "The information is needed only inside the card; touch has no hover, so the trigger's own destination must show it too."
     }
   ],
-  "related": ["tooltip", "popover"]
+  "related": ["tooltip", "popover"],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-in-html",
+      "reason": "Draws its card only once a script opens it, so what a caller passes is not in the server HTML."
+    }
+  ]
 }

@@ -13,5 +13,11 @@
       "reason": "Constraining selection to a fixed brand palette — use color-swatch-picker instead."
     }
   ],
-  "related": ["color-swatch-picker", "input"]
+  "related": ["color-swatch-picker", "input"],
+  "unhydratedExemptions": [
+    {
+      "rule": "field-submits",
+      "reason": "Submits its value through a hidden input that only the script changes, so without one a person cannot pick another color."
+    }
+  ]
 }
