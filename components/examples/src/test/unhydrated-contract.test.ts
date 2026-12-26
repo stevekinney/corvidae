@@ -10,6 +10,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   compareExemptions,
   instrumentExample,
+  judgeDocument,
   judgeServerRender,
   type ContractComponent,
   type RenderedExample,
@@ -102,6 +103,32 @@ describe('the server rules', () => {
     ]);
     const native = '<form method="post"></form><form action="/subscribe"></form>';
     expect(judge(`<p>${passed}</p>${CONTROL}${native}`)).toEqual([]);
+  });
+});
+
+describe('what the styles hide', () => {
+  test("is a caller's words, not a component's own or a screen reader's", () => {
+    const hidden = (content: string) =>
+      judgeDocument(
+        {
+          texts: [],
+          fields: [],
+          records: [],
+          ids: ['accordion'],
+          fallback: 'accordion',
+          callerForm: 'data-caller-form',
+          source: '<Accordion label="Seats left" empty=\'Nothing yet\' />',
+          visibility: true,
+        },
+        new DOMParser().parseFromString(`<!doctype html><body>${content}</body>`, 'text/html'),
+      ).map(({ detail }) => detail);
+    expect(hidden('<p style="display: none">Seats left</p>')).toEqual([
+      'the text "Seats left" is hidden by <p class="">',
+    ]);
+    expect(hidden('<p style="display: none">Copied</p>')).toEqual([]);
+    expect(
+      hidden('<p style="overflow: hidden; white-space: nowrap; height: 0">Nothing yet</p>'),
+    ).toEqual([]);
   });
 });
 

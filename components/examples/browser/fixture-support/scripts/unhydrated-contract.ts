@@ -395,6 +395,8 @@ export type JudgeInput = {
   /** The component to blame where no class says which. */
   fallback: string;
   callerForm: string;
+  /** The example's source, which tells a caller's words from the component's own. */
+  source: string;
   /** Whether to judge what the styles hide, which only a browser can. */
   visibility: boolean;
 };
@@ -484,10 +486,12 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
   const style = (element: Element) => root.defaultView!.getComputedStyle(element);
   const hides = (element: Element) => {
     const { display, opacity, contentVisibility, overflowX, overflowY } = style(element);
-    if (display === 'none' || Number(opacity) === 0 || contentVisibility === 'hidden') return true;
-    // A clipping box with no size, as a collapsed region is. Text for screen readers is one pixel.
+    if (display === 'none' || opacity === '0' || contentVisibility === 'hidden') return true;
+    // A clipping box with no size, as a collapsed region is. One that also never wraps is text
+    // for screen readers only.
     const clips = overflowX !== 'visible' || overflowY !== 'visible';
-    return clips && (element.clientWidth === 0 || element.clientHeight === 0);
+    if (!clips || (element.clientWidth > 0 && element.clientHeight > 0)) return false;
+    return style(element).whiteSpace !== 'nowrap';
   };
   /** The outermost element that keeps `element` from being seen. */
   const hiderOf = (element: Element): Element | undefined => {
@@ -520,6 +524,18 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
       .replaceAll(/\s+/gu, ' ')
       .trim();
 
+  // A caller's words: marked children, or text the example writes. What a component words for
+  // itself, such as a state it has not reached, is not the caller's content.
+  const callers = (element: Element, text: string) => {
+    const marked = [...element.childNodes].some(
+      (node) => node.nodeType === 3 && node.textContent?.includes('\uE000') === true,
+    );
+    if (marked) return true;
+    if (!/[\p{L}\p{N}]{2}/u.test(text)) return false;
+    const literal = text.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    return new RegExp(`(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{N}])`, 'u').test(input.source);
+  };
+
   type Content = { element: Element; key: string; what: string };
   const content: Content[] = [];
   for (const element of scope.querySelectorAll('*')) {
@@ -533,7 +549,7 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
       content.push({ element, key: `image:${source}`, what: `the image ${quoted(label)}` });
     }
     const text = textOf(element);
-    if (text !== '') {
+    if (text !== '' && callers(element, text)) {
       content.push({ element, key: `text:${text}`, what: `the text ${quoted(text)}` });
     }
   }
@@ -561,8 +577,9 @@ export function judgeInput(
   components: ReadonlyMap<string, ContractComponent>,
   visibility: boolean,
 ): JudgeInput {
-  const { texts, fields, records, component } = rendered;
+  const { texts, fields, records, component, source } = rendered;
   return {
+    source: source.replaceAll(/\s+/gu, ' '),
     texts,
     fields,
     records,

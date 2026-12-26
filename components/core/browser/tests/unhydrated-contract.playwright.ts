@@ -46,6 +46,9 @@ let components: ReadonlyMap<string, ContractComponent>;
 let rendered: RenderedExample[];
 let hostPage: string;
 
+// One test per directory, spread across workers; each renders the examples once for itself.
+test.describe.configure({ mode: 'parallel' });
+
 test.beforeAll(async () => {
   ({ components } = discoverContractComponents());
   const [examples, host, styles] = await Promise.all([
