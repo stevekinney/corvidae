@@ -75,6 +75,7 @@ test('compacts scoped component styles without changing other inline text or res
       authored +
         '<style id="svelte-first">/* generated */ .a { background: url(../bg.png); }</style>' +
         '<style id="svelte-second">.b { display: grid; }</style>' +
+        '<style id="svelte-third">.c { background: light-dark(#fff, #000); }</style>' +
         example,
     );
     await fingerprintStaticAssets(outputDirectory);
@@ -84,6 +85,10 @@ test('compacts scoped component styles without changing other inline text or res
     expect(html).not.toContain('/* generated */');
     expect(html).toContain('../bg.png');
     expect(html).toContain('<style id="svelte-second">.b{display:grid}');
+    // A theme color survives. Lowered, it reads toggles that no sheet on the page defines, and the
+    // whole declaration is dropped: the sticky section tabs once shipped with no background.
+    expect(html).toContain('light-dark(#fff,#000)');
+    expect(html).not.toContain('--buncss');
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });
   }
