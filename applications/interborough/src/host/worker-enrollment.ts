@@ -144,10 +144,13 @@ const codeRow = z.strictObject({
   codeId: z.uuid(),
   issuer: member,
   label: z.string(),
-  issuedAt: z.int(),
+  /** How many revocations had been made when the code was, so the two are ordered without a clock. */
+  revocations: z.int(),
   expiresAt: z.int(),
   spent: z.boolean(),
 });
+/** How many revocations this storage has made. Only a revocation writes it. */
+const revocationsRow = z.strictObject({ version, count: z.int() });
 
 /** The contract's record. No `pending` one is ever stored. */
 const storedRecord = z
@@ -172,7 +175,8 @@ const pairingRow = z.strictObject({
   label: z.string(),
   startedAt: z.int(),
   updatedAt: z.int(),
-  revoked: z.strictObject({ by: member, at: z.int() }).optional(),
+  /** The latest revocation, kept when the installation pairs again. `count` is its place in order. */
+  revoked: z.strictObject({ by: member, at: z.int(), count: z.int() }).optional(),
 });
 
 type CodeRow = z.infer<typeof codeRow>;
@@ -180,6 +184,7 @@ type PairingRow = z.infer<typeof pairingRow>;
 type Held<Row> = { readonly key: string; readonly bytes: Uint8Array; readonly row: Row };
 
 const scopeKey = `${WORKER_ENROLLMENT_PREFIX}scope`;
+const revocationsKey = `${WORKER_ENROLLMENT_PREFIX}revocations`;
 const principalKey = (owner: string): string =>
   `${WORKER_ENROLLMENT_PREFIX}principal:${encodeURIComponent(owner)}`;
 const codePrefix = `${WORKER_ENROLLMENT_PREFIX}code:`;
@@ -330,28 +335,38 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     }
     const code = randomBytes(32).toString('base64url');
     const codeId = randomUUID();
-    const issuedAt = now();
-    const expiresAt = issuedAt + CODE_LIFETIME;
+    const expiresAt = now() + CODE_LIFETIME;
     const key = `${codePrefix}${digest(code)}`;
-    const row: CodeRow = {
-      version: 1,
-      codeId,
-      issuer,
-      label,
-      issuedAt,
-      expiresAt,
-      spent: false,
-    };
-    await confirm();
-    if (!(await write([{ key, expectedValue: null }], [put(key, row)])))
-      throw new EnrollmentUnavailableError();
-    await note({
-      type: 'worker.code-created',
-      actor: issuer.owner,
-      subject: `worker-code:${codeId}`,
-      reason: 'requested',
-    });
-    return { code, codeId, expiresAt, scopeId };
+    // Written only if no revocation has landed since it was counted, and counted again if one has.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const counted = await read(revocationsKey, revocationsRow);
+      const row: CodeRow = {
+        version: 1,
+        codeId,
+        issuer,
+        label,
+        revocations: counted?.row.count ?? 0,
+        expiresAt,
+        spent: false,
+      };
+      await confirm();
+      const written = await write(
+        [
+          { key, expectedValue: null },
+          { key: revocationsKey, expectedValue: counted?.bytes ?? null },
+        ],
+        [put(key, row)],
+      );
+      if (!written) continue;
+      await note({
+        type: 'worker.code-created',
+        actor: issuer.owner,
+        subject: `worker-code:${codeId}`,
+        reason: 'requested',
+      });
+      return { code, codeId, expiresAt, scopeId };
+    }
+    throw new EnrollmentUnavailableError();
   }
 
   async function cancelCode(
@@ -416,15 +431,25 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         now(),
       );
       if (!planned.ok) throw new EnrollmentUnavailableError();
+      const counted = await read(revocationsKey, revocationsRow);
+      const count = (counted?.row.count ?? 0) + 1;
       await confirm();
       const at = now();
       const next: PairingRow = {
         ...held.row,
         record: planned.record,
         updatedAt: at,
-        revoked: { by: caller, at },
+        revoked: { by: caller, at, count },
       };
-      if (await write([{ key: held.key, expectedValue: held.bytes }], [put(held.key, next)])) {
+      const written = await write(
+        [
+          { key: held.key, expectedValue: held.bytes },
+          // Two revocations never take the same place.
+          { key: revocationsKey, expectedValue: counted?.bytes ?? null },
+        ],
+        [put(held.key, next), put(revocationsKey, { version: 1, count })],
+      );
+      if (written) {
         await note({
           type: 'worker.revoked',
           actor: caller.owner,
@@ -436,8 +461,13 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         return;
       }
       const again = await read(held.key, pairingRow);
+      const recounted = await read(revocationsKey, revocationsRow);
       // A write refused over unchanged bytes would be refused forever.
-      if (again !== undefined && Buffer.from(again.bytes).equals(held.bytes))
+      if (
+        again !== undefined &&
+        Buffer.from(again.bytes).equals(held.bytes) &&
+        recounted?.row.count === counted?.row.count
+      )
         throw new EnrollmentUnavailableError();
       held = again;
     }
@@ -523,7 +553,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
           responsible.owner !== issuer.owner ||
           responsible.actorId !== issuer.actorId ||
           // A code from before a revocation does not undo it.
-          (revocation !== undefined && issued.row.issuedAt <= revocation.at)
+          (revocation !== undefined && issued.row.revocations < revocation.count)
         )
           return refuse('refused', record.generation);
       }
@@ -567,6 +597,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
         label,
         startedAt: at,
         updatedAt: at,
+        ...(held?.row.revoked === undefined ? {} : { revoked: held.row.revoked }),
       };
       const committed = await write(
         [

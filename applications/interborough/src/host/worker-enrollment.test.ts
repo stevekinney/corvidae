@@ -1897,3 +1897,90 @@ describe('AC8 await gaps: the storage deadline', () => {
     expect(left!.record.state).toBe('confirmed');
   });
 });
+
+describe('AC5 a revocation is ordered by what was stored, not by a clock', () => {
+  const MINUTE = 60 * 1000;
+
+  /** A paired installation, ready to start again under a new key. */
+  async function installed(world: World) {
+    const { code, scopeId } = await world.code();
+    const client = peer(world, scopeId);
+    await client.pair(code);
+    return { client, scopeId };
+  }
+
+  function startsAgain(client: ReturnType<typeof peer>, code: string) {
+    client.attemptId = crypto.randomUUID();
+    client.key = newKey();
+    return client.start(code, 1);
+  }
+
+  test('a code made before it is refused when the clock has moved back', async () => {
+    await using world = await createWorld();
+    const { client, scopeId } = await installed(world);
+    const { code } = await world.code();
+    world.clock.advance(-MINUTE);
+    await world.revoke(client.installationId);
+    expect(await pluck(startsAgain(client, code), 'json')).toEqual(REFUSED);
+    await unspent(world, scopeId, code);
+  });
+
+  test('a code made after it works when the clock has moved back', async () => {
+    await using world = await createWorld();
+    const { client } = await installed(world);
+    await world.revoke(client.installationId);
+    world.clock.advance(-MINUTE);
+    const { code } = await world.code();
+    expect(await pluck(startsAgain(client, code), 'json')).toEqual({ ok: true });
+  });
+
+  test('a code made before it stays refused after the installation pairs again', async () => {
+    await using world = await createWorld();
+    const { client } = await installed(world);
+    const { code } = await world.code();
+    await world.revoke(client.installationId);
+    const fresh = await world.code();
+    expect(await pluck(startsAgain(client, fresh.code), 'json')).toEqual({ ok: true });
+    expect(await pluck(startsAgain(client, code), 'json')).toEqual(REFUSED);
+  });
+
+  test('a code written while the revocation is committing is refused', async () => {
+    await using world = await createWorld();
+    const { client } = await installed(world);
+    const gate = world.seams.hold('commit', 'pairing:');
+    const revoking = world.revoke(client.installationId);
+    await reached(gate, revoking);
+    const { code } = await world.code();
+    gate.release();
+    expect(await pluck(revoking, 'fault')).toBeUndefined();
+    expect(await pluck(startsAgain(client, code), 'json')).toEqual(REFUSED);
+  });
+
+  test('a code whose write the revocation overtakes is made after it, and works', async () => {
+    await using world = await createWorld();
+    const { client } = await installed(world);
+    const gate = world.seams.hold('commit', 'code:');
+    const creating = world.code();
+    await reached(gate, creating);
+    await world.revoke(client.installationId);
+    gate.release();
+    const { code } = await creating;
+    expect(await pluck(startsAgain(client, code), 'json')).toEqual({ ok: true });
+  });
+
+  test('two revocations at once take different places, so neither lets an earlier code through', async () => {
+    await using world = await createWorld();
+    const first = await installed(world);
+    const second = await installed(world);
+    const gate = world.seams.hold('commit', 'pairing:');
+    const revoking = world.revoke(first.client.installationId);
+    await reached(gate, revoking);
+    await world.revoke(second.client.installationId);
+    // Made after the second revocation and before the first one commits.
+    const { code } = await world.code();
+    gate.release();
+    expect(await pluck(revoking, 'fault')).toBeUndefined();
+    expect(await pluck(startsAgain(first.client, code), 'json')).toEqual(REFUSED);
+    expect(await pluck(startsAgain(second.client, code), 'json')).toEqual({ ok: true });
+  });
+});
