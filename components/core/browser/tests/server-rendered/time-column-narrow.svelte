@@ -10,7 +10,8 @@
   const WIDTHS = [288, 358, 390, 424, 480, 720];
 </script>
 
-{@html `<style>body { padding: 0; }${zoom ? ' html { font-size: 200%; }' : ''}</style>`}
+{@html '<style>body { padding: 0; }</style>'}
+{#if zoom}{@html '<style>html { font-size: 200%; }</style>'}{/if}
 
 {#snippet square()}<span
     style="display: block; inline-size: 100%; block-size: 100%; background: gray"
