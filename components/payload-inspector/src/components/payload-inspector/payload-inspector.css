@@ -64,7 +64,7 @@
     display: flex;
     /* A basis of its own, so in a narrow card the title keeps a readable width and the switch and
      * Copy wrap beneath it, instead of the title collapsing to a few pixels beside them. */
-    flex: 1 1 8rem;
+    flex: 1 1 5rem;
     flex-direction: row;
     align-items: baseline;
     flex-wrap: wrap;

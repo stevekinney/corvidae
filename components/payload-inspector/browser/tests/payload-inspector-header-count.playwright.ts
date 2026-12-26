@@ -95,6 +95,8 @@ test('in a 320px viewport the switch and Copy stay on the title’s row, Copy ne
     };
   });
   expect(read.switchInActions).toBe(true);
+  // The switch as well as Copy: the whole group is beside the title, not under it.
+  expect(read.actions!.top).toBeLessThan(read.label!.bottom);
   // Copy shares the title's row: it starts above the label's bottom and sits beside the title.
   expect(read.copy!.top).toBeLessThan(read.label!.bottom);
   expect(read.actions!.top).toBeLessThan(read.title!.bottom);
