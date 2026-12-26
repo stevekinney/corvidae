@@ -535,6 +535,24 @@
     opacity: 1;
   }
 
+  /* Below the width where a Modal docks, a bottom sheet marks its footer `docked` and lays out its
+   * actions as the docked Modal does: they share one row, the last, the confirmation, filling the
+   * rest, and wrapping above the others when they do not fit one line. A button that is loading
+   * mounts its status region after itself, so the button before it is still the confirmation. */
+  .cinder-drawer__footer[data-cinder-sheet='docked'] {
+    flex-wrap: wrap-reverse;
+    justify-content: stretch;
+  }
+
+  .cinder-drawer__footer[data-cinder-sheet='docked'] > * {
+    flex: 1 1 auto;
+  }
+
+  .cinder-drawer__footer[data-cinder-sheet='docked']
+    > :not(:last-child, :has(+ [data-cinder-button-status]:last-child)) {
+    flex: 0 0 auto;
+  }
+
   /* Forced colours draws no fade: this one would paint a themed band over the reader's colours. */
   @media (forced-colors: active) {
     .cinder-drawer__panel[data-cinder-placement='bottom'] .cinder-drawer__footer::before {

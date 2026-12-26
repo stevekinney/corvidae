@@ -57,6 +57,16 @@
       }
     },
     {
+      "id": "bottom-drawer-footer-follows-docked-modal",
+      "decision": "Below the width where a Modal docks, a bottom Drawer lays out its footer actions as the docked Modal does: the confirmation fills the row and wraps above the others when they do not fit one line.",
+      "kind": "design",
+      "source": "COR-3603 AC3; components/drawer/src/components/drawer/drawer.css; components/examples/browser/tests/dialog-divided.playwright.ts",
+      "decidedBy": "coordinator",
+      "decidedAt": "2026-12-26",
+      "conditions": ["placement: bottom", "viewport below 760px"],
+      "subject": "Drawer footer"
+    },
+    {
       "id": "filled-field-inset-fill-same-edge",
       "decision": "A filled Input, Select, Textarea or SearchField is an inset fill inside the same 1px control edge, so the boundary keeps its 3:1 contrast where the fill alone is about 1.1:1.",
       "kind": "owner",

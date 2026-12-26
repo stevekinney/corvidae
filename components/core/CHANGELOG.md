@@ -4,6 +4,7 @@
 
 - Forced colors draws none of the shared scroll fades, on any edge, and none over a bottom `Drawer`'s footer. A scrolling box whose fade was on painted a themed band over the reader's own colors.
 - What scrolls under a `Drawer` or `Modal` body's fade now passes beneath it. Grouped rows, checkboxes, a multi-select's clear button and other raised controls painted over the bottom fade and ended hard at the footer. Keyboard focus also scrolls a control clear of that fade.
+- On a phone, the foot of a `Modal` sheet and of a bottom `Drawer` now match. The `Modal` leaves 32px (or the safe area) under its last button, where it left 44px, and below 760px a bottom `Drawer` stretches its last footer action and wraps it above the others when they do not fit, as the `Modal` does. A lone action fills the row.
 
 ## 0.43.0
 

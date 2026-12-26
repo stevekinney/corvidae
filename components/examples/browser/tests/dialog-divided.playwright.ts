@@ -304,6 +304,64 @@ for (const [kind, block, viewport] of [
   });
 }
 
+/** Where each footer button sits inside its panel, and the space under the last of them. */
+async function foot(page: Page, block: string, label: string) {
+  const panel = await show(page, block, label);
+  const measured = await panel.evaluate((element, name) => {
+    const outer = element.getBoundingClientRect();
+    const footer = element.querySelector(`.cinder-${name}__footer`)!;
+    const buttons = [...footer.querySelectorAll('button')].map((button) => {
+      const box = button.getBoundingClientRect();
+      return {
+        x: Math.round(box.x - outer.x),
+        width: Math.round(box.width),
+        // Which line the button is on, from inside the footer's rule, which a bottom sheet
+        // does not draw.
+        line: Math.round(box.y - footer.getBoundingClientRect().y - footer.clientTop),
+        below: Math.round(outer.bottom - box.bottom),
+      };
+    });
+    return { paddingEnd: getComputedStyle(footer).paddingBottom, buttons };
+  }, block);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  return measured;
+}
+
+for (const width of [320, 390]) {
+  test(`at ${width}px a bottom sheet Drawer lays out its footer as a docked Modal does`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await resizeAndSettle(page, { width, height: 844 });
+    for (const form of ['', ' wordy']) {
+      const modal = await foot(page, 'modal', `Open modal${form}`);
+      const drawer = await foot(page, 'drawer', `Open bottom${form}`);
+      // The panel owns the space under a docked sheet's last button.
+      expect(modal.paddingEnd, `modal${form}`).toBe('0px');
+      expect(Math.min(...modal.buttons.map((button) => button.below)), `modal${form}`).toBe(32);
+      const layout = ({ buttons }: typeof modal) =>
+        buttons.map(({ x, width: size, line }) => ({ x, width: size, line }));
+      expect(layout(drawer), `drawer${form}`).toEqual(layout(modal));
+      const [reset, confirm] = drawer.buttons;
+      expect(confirm!.width, `the confirmation stretches${form}`).toBeGreaterThan(reset!.width);
+      if (form !== '') expect(confirm!.line, 'and wraps above').toBeLessThan(reset!.line);
+    }
+  });
+}
+
+test('from 760px a bottom Drawer keeps its compact footer actions at the end', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, stretched] of [
+    [759, true],
+    [760, false],
+  ] as const) {
+    await resizeAndSettle(page, { width, height: 844 });
+    const { buttons } = await foot(page, 'drawer', 'Open bottom');
+    expect(buttons[1]!.width > width / 2, `${width}px`).toBe(stretched);
+  }
+});
+
 for (const [kind, block, viewport] of [
   ['bottom', 'drawer', phone],
   ['modal', 'modal', desk],

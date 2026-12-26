@@ -576,6 +576,11 @@
     background: var(--cinder-border-contrast);
   }
 
+  /* The panel alone keeps the space under the last button: the footer's own would add to it. */
+  .cinder-modal[data-cinder-sheet='docked'] .cinder-modal__footer {
+    padding-block-end: 0;
+  }
+
   /* One footer rule for every docked dialog (COR-2448 AC5): the actions share one row, the
    * secondary actions at their own width and the last, the confirmation, filling the rest. When
    * they do not fit one line the confirmation wraps above the others. ConfirmDialog's row of
