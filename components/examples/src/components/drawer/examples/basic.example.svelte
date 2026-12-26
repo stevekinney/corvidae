@@ -68,9 +68,7 @@
   <p>Current settings: placement={placement}, size={size}.</p>
 
   {#snippet footer()}
-    <div style="display: flex; gap: 0.5rem;">
-      <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
-      <Button variant="primary" label="Save changes" onclick={() => (open = false)} />
-    </div>
+    <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
+    <Button variant="primary" label="Save changes" onclick={() => (open = false)} />
   {/snippet}
 </Drawer>
