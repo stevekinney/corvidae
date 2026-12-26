@@ -377,8 +377,10 @@ svg.cinder-icon-lg {
    * node may carry any class. */
   /* Every `:not()` here takes one argument. Bun lowers a list to `:-webkit-any()`, which drops a
    * selector with a combinator, and the whole skip then matches nothing. */
+  /* The first test adds nothing to what `&` already says. It is here for speed: every rule below
+   * matches any element, and this fails an element outside prose before the long `:not()` is read. */
   &
-    :where(
+    :where(.cinder-article *, .cinder-markdown-content *):where(
       :not(
         :where(
           .cinder-article
