@@ -14,6 +14,17 @@ import { createStripeStandIn, type StripeStandIn } from './testing.ts';
 
 export { SECRET_KEY };
 
+/** Where the shop's application answers. */
+export const ORIGIN = 'https://shop.test';
+
+/** The account a request names in a header, so a test can press a button as anyone. */
+export function headerAccount(request: Request) {
+  const id = request.headers.get('x-account');
+  if (id === null) return null;
+  const canManage = request.headers.get('x-can-manage') !== 'false';
+  return { id, email: `${id}@example.com`, canManage };
+}
+
 export const START = Date.UTC(2027, 0, 1);
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
@@ -125,6 +136,8 @@ export async function createShop(options: ShopOptions = {}) {
       catalog,
       storage,
       stripe: { secretKey, fetch },
+      origin: ORIGIN,
+      account: headerAccount,
       now: clock.now,
       ...(options.onPurchase ? { onPurchase: options.onPurchase } : {}),
       onError: (error) => {
@@ -134,7 +147,8 @@ export async function createShop(options: ShopOptions = {}) {
       },
       ...rest,
     };
-    const context = billingContext(settings);
+    // Waiting for a key in use takes no time here.
+    const context = billingContext(settings, { pause: async () => {} });
     return { billing: billingFor(context), customers: createCustomers(context) };
   }
   const { billing, customers } = connect();

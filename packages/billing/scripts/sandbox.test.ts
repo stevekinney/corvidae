@@ -41,6 +41,12 @@ test('runs every case, and deletes or archives what it made and nothing else', a
     'a slow subscription payment that fails',
     'a won dispute',
     'a refund after the customer is deleted',
+    'a free one-time purchase',
+    'a one-time purchase at half price',
+    'a subscription whose first month is free',
+    'a subscription at half price for three months',
+    'two presses at once for one price',
+    'a press for another price while a session is open',
   ]);
   expect(lines.join('\n')).not.toContain(SECRET_KEY);
   expect(calls).toContain('DELETE /v1/subscriptions/sub_1');

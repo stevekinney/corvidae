@@ -20,7 +20,7 @@ import {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 /** Stripe can forget an idempotency key after 24 hours, so one is sent again for fewer. */
-const RESEND_FOR = 23 * HOUR;
+export const RESEND_FOR = 23 * HOUR;
 
 const liveCustomer = (record: AccountRecord): string | undefined =>
   record.customers.find((customer) => !customer.deleted)?.id;

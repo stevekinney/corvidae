@@ -42,6 +42,7 @@ const COLLECTIONS = [
   '/v1/subscriptions',
   '/v1/customers',
   '/v1/billing_portal/configurations',
+  '/v1/coupons',
   '/v1/prices',
   '/v1/products',
 ] as const;
@@ -208,6 +209,8 @@ async function cleanUp(
       (id) =>
         [id, () => stripe.billingPortal.configurations.update(id, { active: false })] as const,
     ),
+    // A deleted coupon takes its promotion codes out of use with it.
+    ...[...created['/v1/coupons']].map((id) => [id, () => stripe.coupons.del(id)] as const),
     // Products first: the default price of an active product cannot be archived.
     ...[...created['/v1/products']].map(
       (id) => [id, () => stripe.products.update(id, { active: false })] as const,

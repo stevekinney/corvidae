@@ -3,16 +3,20 @@
  * subscriptions, invoices, charges and disputes. It answers the requests the package sends and
  * gives a test the things only a buyer, a bank or Stripe itself can do.
  *
- * It copies what a test account showed on 2026-12-23 and 2026-12-24: a session still says `paid`
+ * It copies what a test account showed from 2026-12-23 to 2026-12-25: a session still says `paid`
  * after a refund or a dispute, and can still say `unpaid` after a slow payment succeeded; a
  * subscription whose first payment is slow is `active` before the money arrives and `past_due` if
- * it fails; a disputed charge stays `disputed` after the dispute is won; and a deleted customer
- * comes back as `{ deleted: true }` with no metadata, fails a list of its sessions with
- * `resource_missing`, and still has charges that can be read and refunded.
+ * it fails; a disputed charge stays `disputed` after the dispute is won; a deleted customer comes
+ * back as `{ deleted: true }` with no metadata, fails a list of its sessions with
+ * `resource_missing`, and still has charges that can be read and refunded; a session made free has
+ * no payment intent and no charge; a completed session cannot be expired; and a discount never
+ * changes a price, only what the next invoice comes to.
  */
 
+import { amountOff, createDiscounts, type Coupon } from './testing-discounts.ts';
 import { merged, missing, page, required } from './testing-page.ts';
 import {
+  boolean,
   decode,
   integer,
   list,
@@ -45,6 +49,13 @@ interface Customer {
   deleted: boolean;
 }
 
+interface Discount {
+  id: string;
+  coupon: Coupon;
+  /** When a repeating discount stops, in seconds. */
+  ends: number | null;
+}
+
 interface Subscription {
   id: string;
   object: 'subscription';
@@ -59,6 +70,8 @@ interface Subscription {
   price: StandInPrice;
   periodStart: number;
   periodEnd: number;
+  /** The discounts still on it. */
+  discounts: Discount[];
 }
 
 interface Session {
@@ -68,8 +81,13 @@ interface Session {
   customer: string;
   mode: 'payment' | 'subscription';
   status: 'open' | 'complete' | 'expired';
-  payment_status: 'paid' | 'unpaid';
+  payment_status: 'paid' | 'unpaid' | 'no_payment_required';
   metadata: Record<string, string>;
+  integration_identifier: string | null;
+  managed_payments: { enabled: boolean } | null;
+  allow_promotion_codes: boolean;
+  success_url: string | null;
+  cancel_url: string | null;
   payment_intent: string | null;
   subscription: string | null;
   invoice: string | null;
@@ -100,7 +118,8 @@ interface Invoice {
   created: number;
   customer: string;
   status: 'open' | 'paid';
-  subscription: string;
+  subscription: string | null;
+  total: number;
 }
 
 interface Dispute {
@@ -114,7 +133,7 @@ interface Dispute {
 
 /** What completing a session left behind. */
 export interface CompletedSession {
-  /** The charge, which a slow payment leaves `pending`. */
+  /** The charge, which a slow payment leaves `pending`. Empty for a free purchase, with none. */
   readonly charge: string;
   /** The subscription a subscription session made. */
   readonly subscription?: string;
@@ -127,10 +146,15 @@ export interface StripeStandInActions {
   /**
    * Completes a Checkout Session as a buyer would. `processing` is a slow bank payment, which
    * `settlePayment` finishes. `declinedFirst` adds a failed charge before the one that pays.
+   * `promotionCode` is a code the buyer types, on a session that takes one.
    */
   completeSession(
     session: string,
-    options?: { payment?: 'paid' | 'processing'; declinedFirst?: boolean },
+    options?: {
+      payment?: 'paid' | 'processing';
+      declinedFirst?: boolean;
+      promotionCode?: string;
+    },
   ): CompletedSession;
   /** Finishes a slow payment. */
   settlePayment(session: string, outcome: 'succeeded' | 'failed'): void;
@@ -165,11 +189,22 @@ const SESSION = {
   metadata,
   subscription_data: object({ metadata }),
   success_url: text,
+  cancel_url: text,
+  integration_identifier: text,
+  managed_payments: object({ enabled: boolean }),
+  allow_promotion_codes: boolean,
+  discounts: list(object({ coupon: text })),
   allowed_payment_method_types: list(text),
 };
+const PORTAL_SESSION = { customer: text, configuration: text, return_url: text };
+const CANCEL = { invoice_now: boolean, prorate: boolean };
 
 const unrecognized = (method: string, path: string): StripeFailure =>
   new StripeFailure(`Unrecognized request URL (${method}: ${path}).`, 404);
+
+/** Stripe answers 400, not 404, for a parameter of a create that names nothing. */
+const noSuch = (kind: string, id: string): StripeFailure =>
+  new StripeFailure(`No such ${kind}: '${id}'`, 400, 'resource_missing');
 
 /** Stripe's month and year, near enough for a stand-in that reads no calendar. */
 const PERIOD_SECONDS = { month: 30 * 24 * 60 * 60, year: 365 * 24 * 60 * 60 };
@@ -177,6 +212,8 @@ const PERIOD_SECONDS = { month: 30 * 24 * 60 * 60, year: 365 * 24 * 60 * 60 };
 export function createAccountState(options: {
   now: () => number;
   price(id: string): StandInPrice | undefined;
+  /** Whether there is an active portal configuration of this id. */
+  portal(id: string): boolean;
 }) {
   const customers = new Map<string, Customer>();
   const subscriptions = new Map<string, Subscription>();
@@ -187,6 +224,7 @@ export function createAccountState(options: {
   let count = 0;
   const seconds = () => Math.floor(options.now() / 1000);
   const identify = (prefix: string) => `${prefix}_${++count}`;
+  const discounts = createDiscounts(identify);
 
   function found<T>(map: Map<string, T>, kind: string, id: string): T {
     const item = map.get(id);
@@ -218,7 +256,8 @@ export function createAccountState(options: {
   }
 
   function createSession(parameters: Parameters_): Session {
-    const customer = liveCustomer(required(parameters, 'customer'));
+    const owner = required(parameters, 'customer');
+    if (customers.get(owner)?.deleted !== false) throw noSuch('customer', owner);
     const mode = required(parameters, 'mode') as Session['mode'];
     const [item, extra] = (parameters['line_items'] ?? []) as Parameters_[];
     if (item === undefined || extra !== undefined) {
@@ -226,20 +265,33 @@ export function createAccountState(options: {
     }
     const id = required(item, 'price');
     const price = options.price(id);
-    if (price === undefined) throw missing('price', id);
+    if (price === undefined) throw noSuch('price', id);
     if (!price.active || (price.recurring === null) !== (mode === 'payment')) {
       throw new StripeFailure(`Price ${id} cannot be sold in ${mode} mode.`);
     }
+    if (parameters['discounts'] !== undefined && parameters['allow_promotion_codes']) {
+      throw new StripeFailure(
+        'You may only specify one of these parameters: allow_promotion_codes, discounts.',
+      );
+    }
     const data = (parameters['subscription_data'] ?? {}) as Parameters_;
+    const managed = parameters['managed_payments'] as Parameters_ | undefined;
+    const optional = (name: string) =>
+      Object.hasOwn(parameters, name) ? (parameters[name] as string) : null;
     const session: Session = {
       id: identify('cs'),
       object: 'checkout.session',
       created: seconds(),
-      customer: customer.id,
+      customer: owner,
       mode,
       status: 'open',
       payment_status: 'unpaid',
       metadata: merged({}, parameters['metadata']),
+      integration_identifier: optional('integration_identifier'),
+      managed_payments: managed ? { enabled: managed['enabled'] === 'true' } : null,
+      allow_promotion_codes: parameters['allow_promotion_codes'] === 'true',
+      success_url: optional('success_url'),
+      cancel_url: optional('cancel_url'),
       payment_intent: null,
       subscription: null,
       invoice: null,
@@ -275,14 +327,20 @@ export function createAccountState(options: {
     return made;
   }
 
-  function invoice(subscription: Subscription, status: Invoice['status']): Invoice {
+  function invoice(
+    customer: string,
+    subscription: string | null,
+    status: Invoice['status'],
+    total: number,
+  ): Invoice {
     const made: Invoice = {
       id: identify('in'),
       object: 'invoice',
       created: seconds(),
-      customer: subscription.customer,
+      customer,
       status,
-      subscription: subscription.id,
+      subscription,
+      total,
     };
     invoices.set(made.id, made);
     return made;
@@ -291,22 +349,63 @@ export function createAccountState(options: {
   const periodOf = (price: StandInPrice): number =>
     price.recurring?.interval === 'year' ? PERIOD_SECONDS.year : PERIOD_SECONDS.month;
 
+  /** What each discount takes off the next bill, and what is left of it. */
+  function nextBill({ price, discounts: applied }: Subscription) {
+    let left = price.unit_amount;
+    const taken = applied.map(({ id, coupon }) => {
+      const amount = Math.min(left, amountOff(coupon, price.product, price.unit_amount));
+      left -= amount;
+      return { discount: id, amount };
+    });
+    return { taken: taken.filter(({ amount }) => amount > 0), left };
+  }
+
+  /** The discounts a new subscription keeps: one for once is used up by the first invoice. */
+  function keptDiscounts(coupon: Coupon | undefined, start: number): Discount[] {
+    if (coupon === undefined || coupon.duration === 'once') return [];
+    const months = coupon.duration_in_months;
+    const ends = months === null ? null : start + months * PERIOD_SECONDS.month;
+    return [{ id: identify('di'), coupon, ends }];
+  }
+
   function completeSession(
     id: string,
-    { payment = 'paid', declinedFirst = false } = {},
+    {
+      payment = 'paid',
+      declinedFirst = false,
+      promotionCode,
+    }: { payment?: 'paid' | 'processing'; declinedFirst?: boolean; promotionCode?: string } = {},
   ): CompletedSession {
     const session = found(sessions, 'checkout.session', id);
     if (session.status !== 'open') throw new Error(`Session ${id} is not open`);
-    const status = payment === 'paid' ? 'succeeded' : 'pending';
-    const intent = identify('pi');
-    if (declinedFirst) charge(session.customer, intent, 'failed', session.amount_total);
-    const paying = charge(session.customer, intent, status, session.amount_total);
+    let coupon: Coupon | undefined;
+    if (promotionCode !== undefined) {
+      if (!session.allow_promotion_codes) throw new Error(`Session ${id} takes no code.`);
+      coupon = discounts.redeem(promotionCode);
+      const { price } = session;
+      session.amount_total -= amountOff(coupon, price.product, price.unit_amount);
+    }
+    // Nothing has to be paid for a total of nothing, so there is no intent and no charge.
+    const free = session.amount_total === 0;
+    const intent = free ? null : identify('pi');
+    let paying: Charge | undefined;
+    if (intent !== null) {
+      if (declinedFirst) charge(session.customer, intent, 'failed', session.amount_total);
+      const status = payment === 'paid' ? 'succeeded' : 'pending';
+      paying = charge(session.customer, intent, status, session.amount_total);
+    }
     session.status = 'complete';
-    session.payment_status = payment === 'paid' ? 'paid' : 'unpaid';
-    session.charge = paying.id;
+    session.url = null;
+    session.payment_status = free ? 'no_payment_required' : payment === 'paid' ? 'paid' : 'unpaid';
+    session.charge = paying?.id ?? null;
+    const made = { charge: paying?.id ?? '' };
     if (session.mode === 'payment') {
       session.payment_intent = intent;
-      return { charge: paying.id };
+      // With Stripe as the seller a free purchase still has an invoice.
+      if (free && session.managed_payments?.enabled) {
+        session.invoice = invoice(session.customer, null, 'paid', 0).id;
+      }
+      return made;
     }
     const start = seconds();
     const subscription: Subscription = {
@@ -324,12 +423,14 @@ export function createAccountState(options: {
       price: session.price,
       periodStart: start,
       periodEnd: start + periodOf(session.price),
+      discounts: keptDiscounts(coupon, start),
     };
     subscriptions.set(subscription.id, subscription);
-    const first = invoice(subscription, payment === 'paid' ? 'paid' : 'open');
+    const status = free || payment === 'paid' ? 'paid' : 'open';
+    const first = invoice(session.customer, subscription.id, status, session.amount_total);
     session.subscription = subscription.id;
     session.invoice = first.id;
-    return { charge: paying.id, subscription: subscription.id, invoice: first.id };
+    return { ...made, subscription: subscription.id, invoice: first.id };
   }
 
   function settlePayment(id: string, outcome: 'succeeded' | 'failed'): void {
@@ -348,8 +449,11 @@ export function createAccountState(options: {
     subscription.periodStart = subscription.periodEnd;
     subscription.periodEnd += periodOf(subscription.price);
     subscription.status = paid ? 'active' : 'past_due';
-    invoice(subscription, paid ? 'paid' : 'open');
-    const amount = subscription.price.unit_amount;
+    subscription.discounts = subscription.discounts.filter(
+      ({ ends }) => ends === null || subscription.periodStart < ends,
+    );
+    const amount = nextBill(subscription).left;
+    invoice(subscription.customer, subscription.id, paid ? 'paid' : 'open', amount);
     const status = paid ? 'succeeded' : 'failed';
     return charge(subscription.customer, identify('pi'), status, amount);
   }
@@ -420,12 +524,68 @@ export function createAccountState(options: {
     },
   };
 
+  function expireSession(id: string): Session {
+    const session = found(sessions, 'checkout.session', id);
+    if (session.status !== 'open') {
+      throw new StripeFailure(
+        'Only Checkout Sessions with a status in ["open"] can be expired. This Session has a ' +
+          `status of ${session.status}.`,
+      );
+    }
+    session.status = 'expired';
+    session.url = null;
+    return session;
+  }
+
+  function cancelSubscription(id: string): Subscription {
+    const subscription = found(subscriptions, 'subscription', id);
+    if (subscription.status === 'canceled') {
+      throw new StripeFailure(`A canceled subscription cannot be canceled again: ${id}`);
+    }
+    endNow(subscription);
+    return subscription;
+  }
+
+  /** The next bill: the subscription's one item, less its discounts, with no tax. */
+  function previewInvoice(parameters: Parameters_) {
+    const subscription = found(subscriptions, 'subscription', required(parameters, 'subscription'));
+    if (subscription.status === 'canceled') {
+      throw new StripeFailure('A canceled subscription has no upcoming invoice.');
+    }
+    const { taken, left } = nextBill(subscription);
+    const line = {
+      id: `il_${subscription.id}`,
+      object: 'line_item',
+      amount: subscription.price.unit_amount,
+      discount_amounts: taken,
+      taxes: [],
+      parent: {
+        type: 'subscription_item_details',
+        subscription_item_details: {
+          subscription: subscription.id,
+          subscription_item: `si_${subscription.id}`,
+          proration: false,
+        },
+      },
+    };
+    const lines = { object: 'list', data: [line], has_more: false };
+    return { id: 'upcoming_in', object: 'invoice', total: left, lines };
+  }
+
+  /** What the charges of one payment say of its intent. */
+  function paymentIntent(id: string) {
+    const latest = [...charges.values()].filter((tried) => tried.payment_intent === id).at(-1);
+    if (latest === undefined) throw missing('payment_intent', id);
+    const { customer, status } = latest;
+    return { id, object: 'payment_intent', customer, status, latest_charge: latest.id };
+  }
+
   const shownCustomer = ({ deleted, ...customer }: Customer) =>
     deleted ? { id: customer.id, object: customer.object, deleted: true } : customer;
 
   /** Stripe puts the period on each item, and gives each item its price whole. */
   function shownSubscription(subscription: Subscription) {
-    const { price, periodStart, periodEnd, ...rest } = subscription;
+    const { price, periodStart, periodEnd, discounts: applied, ...rest } = subscription;
     const item = {
       id: `si_${subscription.id}`,
       object: 'subscription_item',
@@ -434,7 +594,8 @@ export function createAccountState(options: {
       current_period_start: periodStart,
       current_period_end: periodEnd,
     };
-    return { ...rest, items: { object: 'list', data: [item], has_more: false } };
+    const items = { object: 'list', data: [item], has_more: false };
+    return { ...rest, discounts: applied.map(({ id }) => id), items };
   }
 
   const shownSession = ({ price: _, subscriptionMetadata, charge: __, ...session }: Session) =>
@@ -457,6 +618,15 @@ export function createAccountState(options: {
     query: URLSearchParams,
     path: string,
   ) => unknown;
+
+  /** A route that only reads one object by its id. */
+  const byId =
+    (answer: (id: string) => unknown): Route =>
+    (method, id, query, path) => {
+      if (method !== 'GET' || !id) throw unrecognized(method, path);
+      read(decode(query), {});
+      return answer(id);
+    };
 
   const customerRoute: Route = (method, id, query, path) => {
     const tree = decode(query);
@@ -488,7 +658,15 @@ export function createAccountState(options: {
 
   const subscriptionRoute: Route = (method, id, query, path) => {
     const tree = decode(query);
-    if (method !== 'GET' || id) throw unrecognized(method, path);
+    if (id && method === 'DELETE') {
+      read(tree, CANCEL);
+      return shownSubscription(cancelSubscription(id));
+    }
+    if (method !== 'GET') throw unrecognized(method, path);
+    if (id) {
+      read(tree, {});
+      return shownSubscription(found(subscriptions, 'subscription', id));
+    }
     const parameters = read(tree, { ...PAGE, customer: text, status: oneOf('all') });
     // Canceled subscriptions are left out unless all are asked for.
     const listed = listedFor(
@@ -502,8 +680,17 @@ export function createAccountState(options: {
 
   const sessionRoute: Route = (method, id, query, path) => {
     const tree = decode(query);
-    if (method === 'POST' && !id) return shownSession(createSession(read(tree, SESSION)));
-    if (method !== 'GET' || id) throw unrecognized(method, path);
+    if (method === 'POST') {
+      if (!id) return shownSession(createSession(read(tree, SESSION)));
+      if (!path.endsWith('/expire')) throw unrecognized(method, path);
+      read(tree, {});
+      return shownSession(expireSession(id));
+    }
+    if (method !== 'GET') throw unrecognized(method, path);
+    if (id) {
+      read(tree, {});
+      return shownSession(found(sessions, 'checkout.session', id));
+    }
     const listed = listedFor(sessions, 'checkout.session', read(tree, { ...PAGE, customer: text }));
     return { ...listed, data: listed.data.map(shownSession) };
   };
@@ -519,17 +706,48 @@ export function createAccountState(options: {
   };
 
   const disputeRoute: Route = (method, id, query, path) => {
-    if (method !== 'GET' || id) throw unrecognized(method, path);
+    if (method !== 'GET') throw unrecognized(method, path);
+    if (id) {
+      read(decode(query), {});
+      return found(disputes, 'dispute', id);
+    }
     const parameters = read(decode(query), { ...PAGE, charge: text });
     const disputed = found(charges, 'charge', required(parameters, 'charge')).id;
     return page(disputes, 'dispute', (dispute) => dispute.charge === disputed, parameters);
   };
 
   const invoiceRoute: Route = (method, id, query, path) => {
-    if (method !== 'GET' || !id) throw unrecognized(method, path);
-    read(decode(query), {});
-    return found(invoices, 'invoice', id);
+    if (method === 'POST' && id === 'create_preview') {
+      return previewInvoice(read(decode(query), { customer: text, subscription: text }));
+    }
+    return byId((wanted) => found(invoices, 'invoice', wanted))(method, id, query, path);
   };
+
+  const portalSessionRoute: Route = (method, id, query, path) => {
+    if (method !== 'POST' || id) throw unrecognized(method, path);
+    const parameters = read(decode(query), PORTAL_SESSION);
+    const customer = required(parameters, 'customer');
+    if (customers.get(customer)?.deleted !== false) throw noSuch('customer', customer);
+    const configuration = required(parameters, 'configuration');
+    if (!options.portal(configuration)) throw noSuch('configuration', configuration);
+    const made = identify('bps');
+    return {
+      id: made,
+      object: 'billing_portal.session',
+      customer,
+      configuration,
+      return_url: parameters['return_url'] ?? null,
+      url: `https://billing.stripe.test/${made}`,
+    };
+  };
+
+  const discountRoute =
+    (name: keyof typeof discounts.routes): Route =>
+    (method, id, query, path) => {
+      const answered = discounts.routes[name](method, id, query);
+      if (answered === undefined) throw unrecognized(method, path);
+      return answered;
+    };
 
   const routes = new Map<string, Route>([
     ['customers', customerRoute],
@@ -538,6 +756,10 @@ export function createAccountState(options: {
     ['charges', chargeRoute],
     ['disputes', disputeRoute],
     ['invoices', invoiceRoute],
+    ['payment_intents', byId(paymentIntent)],
+    ['billing_portal/sessions', portalSessionRoute],
+    ['coupons', discountRoute('coupons')],
+    ['promotion_codes', discountRoute('promotion_codes')],
   ]);
 
   return { actions, routes };

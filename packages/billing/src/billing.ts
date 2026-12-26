@@ -18,6 +18,7 @@ import {
   type ChargeFact,
   type HookState,
 } from './records.ts';
+import { checkSite, createRoutes, type BillingService, type Site } from './routes.ts';
 import { refreshStale, type RefreshStaleResult } from './stale.ts';
 import {
   productNameOfPrice,
@@ -45,6 +46,19 @@ export interface BillingOptions<Feature extends string = string> {
   catalog: Catalog<Feature, Readonly<Record<string, Product<Feature>>>>;
   /** Where billing keeps what it knows. It must support `conditionalBatch`. */
   storage: Storage;
+  /** The application's address: exactly an HTTPS origin, or an HTTP loopback one. */
+  origin: string;
+  /** The path the routes are served under. `/billing` unless given. */
+  basePath?: string;
+  /** Who a request is from, or `null` when nobody is signed in. */
+  account: Site['account'];
+  /**
+   * A path on the same origin where someone signs in. It gets `returnTo` as a query parameter.
+   * Without it, a request with no account is answered 401.
+   */
+  signInPage?: string;
+  /** Whether Stripe's checkout has a field for a promotion code. `true` unless given. */
+  promotionCodes?: boolean;
   /** How to reach the application's Stripe account. */
   stripe: {
     /** A Stripe secret or restricted key, test or live. */
@@ -64,8 +78,8 @@ export interface BillingOptions<Feature extends string = string> {
   now?: () => number;
 }
 
-/** What an application asks about what its accounts paid for. */
-export interface Billing<Feature extends string = string> {
+/** The routes billing serves, and what an application asks about what its accounts paid for. */
+export interface Billing<Feature extends string = string> extends BillingService {
   /** Reads Stripe for the account, saves what it says and returns it. */
   refresh(accountId: string): Promise<BillingSummary<Feature>>;
   /** Whether the account has the feature, from what was last saved. */
@@ -94,7 +108,10 @@ const KEY = /^(?:sk|rk)_(test|live)_/;
  *
  * @internal The package does not export it.
  */
-export function billingContext<Feature extends string>(options: BillingOptions<Feature>) {
+export function billingContext<Feature extends string>(
+  options: BillingOptions<Feature>,
+  { pause = wait }: { pause?: (milliseconds: number) => Promise<void> } = {},
+) {
   const { storage, onError, onPurchase, now = Date.now } = options;
   const { secretKey, fetch } = options.stripe;
   const catalog = defineCatalog(options.catalog);
@@ -109,20 +126,32 @@ export function billingContext<Feature extends string>(options: BillingOptions<F
     );
   }
   const report = reporterFor(onError);
-  return {
-    catalog,
-    report,
-    onPurchase,
-    now: () => Math.floor(now()),
-    store: createStore(storage, recordKeys(catalog.application, mode), report),
-    stripe: new Stripe(secretKey, {
+  const client = (limits: { timeout?: number; maxNetworkRetries?: number }) =>
+    new Stripe(secretKey, {
       apiVersion: Stripe.API_VERSION,
       telemetry: false,
       // `fetch` in workerd too, where the SDK's default client may not be.
       httpClient: Stripe.createFetchHttpClient(fetch as typeof globalThis.fetch | undefined),
-    }),
+      ...limits,
+    });
+  return {
+    catalog,
+    report,
+    onPurchase,
+    pause,
+    site: checkSite(options),
+    now: () => Math.floor(now()),
+    store: createStore(storage, recordKeys(catalog.application, mode), report),
+    stripe: client({}),
+    /** For a person who is waiting: one try of each request, given up on after ten seconds. */
+    routeStripe: client({ timeout: ROUTE_TIMEOUT, maxNetworkRetries: 0 }),
   };
 }
+
+const ROUTE_TIMEOUT = 10_000;
+
+const wait = (milliseconds: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 export type BillingContext<Feature extends string = string> = ReturnType<
   typeof billingContext<Feature>
@@ -130,10 +159,11 @@ export type BillingContext<Feature extends string = string> = ReturnType<
 
 const readNumberOf = (record: AccountRecord): number => record.facts?.readNumber ?? 0;
 
-const isPaid = (session: SessionRead): boolean =>
-  session.subscription === null
-    ? session.charge?.status === 'succeeded'
-    : session.firstInvoice?.paid === true;
+const isPaid = (session: SessionRead): boolean => {
+  if (session.subscription !== null) return session.firstInvoice?.paid === true;
+  // With no charge and a total of nothing, nothing had to be paid.
+  return session.charge === null ? session.total === 0 : session.charge.status === 'succeeded';
+};
 
 /**
  * A purchase that starts waiting for `onPurchase` waits until it has been told of. With no
@@ -337,8 +367,10 @@ export function billingFor<Feature extends string>(
     const { record } = await store.load(accountId);
     return summarize(record, catalog, now());
   }
+  const forRoutes = { ...context, stripe: context.routeStripe };
   return {
     summary,
+    ...createRoutes(forRoutes, (accountId) => refreshAccount(forRoutes, accountId)),
     ...createGrants(context),
     refreshStale: (options) =>
       refreshStale(context, (accountId) => refreshAccount(context, accountId), options),
@@ -359,8 +391,8 @@ export function billingFor<Feature extends string>(
 /**
  * Billing for one application.
  *
- * @throws BillingError for storage without `conditionalBatch`, or for a key that is not a Stripe
- * secret or restricted key.
+ * @throws BillingError for storage without `conditionalBatch`, for a key that is not a Stripe
+ * secret or restricted key, or for an `origin`, `basePath` or `signInPage` that is not one.
  */
 export function createBilling<Feature extends string>(
   options: BillingOptions<Feature>,

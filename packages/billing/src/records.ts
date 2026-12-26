@@ -38,6 +38,11 @@ export interface SubscriptionFact {
   periodEndsAt: number;
   endsAt: number | null;
   endedAt: number | null;
+  /**
+   * The plan's part of the next invoice, less its discounts and before tax, or `null` when it was
+   * not asked for.
+   */
+  nextAmount?: number | null;
 }
 
 /** A dispute on a charge. */
@@ -67,6 +72,21 @@ export interface SessionFact {
   firstInvoice: { id: string; paid: boolean } | null;
   charge: ChargeFact | null;
   hook: HookState;
+  /** Stripe's `amount_total`. A record without it is never taken as free. */
+  total?: number | null;
+}
+
+/** The account's newest checkout, saved before Stripe is asked for its session. */
+export interface CheckoutState {
+  /** The price's name in the catalog, such as `pro.monthly`. */
+  price: string;
+  stripePrice: string;
+  customer: string;
+  idempotencyKey: string;
+  startedAt: number;
+  returnTo: string;
+  /** `null` until Stripe has made it. */
+  session: string | null;
 }
 
 /** The last read of Stripe that was saved. */
@@ -93,6 +113,8 @@ export interface AccountRecord {
   attemptedAt: number | null;
   facts: Facts | null;
   grants: Grant[];
+  /** Stays after its session ends, so that the way back can find `returnTo`. */
+  checkout?: CheckoutState | null;
 }
 
 /** A record that points at an account: a `customer:` or an `attempt:` key. */
@@ -182,12 +204,17 @@ const listOf =
   (check: Check): Check =>
   (value) =>
     Array.isArray(value) && value.every(check);
-/** An object with at least these fields. It may have others. */
-const shape = (fields: Record<string, Check>): Check => {
+/**
+ * An object with at least these fields, and any of `added` that it has passing theirs: a field
+ * added since the first records is missing from them. It may have others.
+ */
+const shape = (fields: Record<string, Check>, added: Record<string, Check> = {}): Check => {
   const entries = Object.entries(fields);
+  const later = Object.entries(added);
   return (value) =>
     isObject(value) &&
-    entries.every(([name, check]) => Object.hasOwn(value, name) && check(value[name]));
+    entries.every(([name, check]) => Object.hasOwn(value, name) && check(value[name])) &&
+    later.every(([name, check]) => !Object.hasOwn(value, name) || check(value[name]));
 };
 
 const CHARGE = shape({
@@ -197,48 +224,69 @@ const CHARGE = shape({
   disputes: listOf(shape({ id: string, status: string })),
 });
 
-const SESSION = shape({
-  id: string,
-  customer: string,
+const SESSION = shape(
+  {
+    id: string,
+    customer: string,
+    price: string,
+    createdAt: time,
+    subscription: nullable(string),
+    firstInvoice: nullable(shape({ id: string, paid: boolean })),
+    charge: nullable(CHARGE),
+    hook: oneOf('not-due', 'waiting', 'done'),
+  },
+  { total: nullable(number) },
+);
+
+const SUBSCRIPTION = shape(
+  {
+    id: string,
+    customer: string,
+    product: string,
+    amount: number,
+    currency: string,
+    interval: oneOf('monthly', 'yearly'),
+    status: string,
+    createdAt: time,
+    periodEndsAt: time,
+    endsAt: nullable(time),
+    endedAt: nullable(time),
+  },
+  { nextAmount: nullable(number) },
+);
+
+const CHECKOUT = shape({
   price: string,
-  createdAt: time,
-  subscription: nullable(string),
-  firstInvoice: nullable(shape({ id: string, paid: boolean })),
-  charge: nullable(CHARGE),
-  hook: oneOf('not-due', 'waiting', 'done'),
-});
-
-const SUBSCRIPTION = shape({
-  id: string,
+  stripePrice: string,
   customer: string,
-  product: string,
-  amount: number,
-  currency: string,
-  interval: oneOf('monthly', 'yearly'),
-  status: string,
-  createdAt: time,
-  periodEndsAt: time,
-  endsAt: nullable(time),
-  endedAt: nullable(time),
+  idempotencyKey: string,
+  startedAt: time,
+  returnTo: string,
+  session: nullable(string),
 });
 
-const ACCOUNT = shape({
-  version: oneOf(1),
-  customers: listOf(shape({ id: string, deleted: boolean })),
-  customerRequest: nullable(
-    shape({ idempotencyKey: string, email: nullable(string), startedAt: time }),
-  ),
-  attemptedAt: nullable(time),
-  facts: nullable(
-    shape({
-      readNumber: number,
-      readStartedAt: time,
-      subscriptions: listOf(SUBSCRIPTION),
-      sessions: listOf(SESSION),
-    }),
-  ),
-  grants: listOf(shape({ id: string, feature: string, reason: string, expiresAt: nullable(time) })),
-});
+const ACCOUNT = shape(
+  {
+    version: oneOf(1),
+    customers: listOf(shape({ id: string, deleted: boolean })),
+    customerRequest: nullable(
+      shape({ idempotencyKey: string, email: nullable(string), startedAt: time }),
+    ),
+    attemptedAt: nullable(time),
+    facts: nullable(
+      shape({
+        readNumber: number,
+        readStartedAt: time,
+        subscriptions: listOf(SUBSCRIPTION),
+        sessions: listOf(SESSION),
+      }),
+    ),
+    grants: listOf(
+      shape({ id: string, feature: string, reason: string, expiresAt: nullable(time) }),
+    ),
+  },
+  { checkout: nullable(CHECKOUT) },
+);
 
 const POINTER = shape({ version: oneOf(1), account: isAccountId });
 

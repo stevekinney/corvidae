@@ -26,6 +26,10 @@ export interface BillingRun {
   wait(milliseconds: number): Promise<void>;
 }
 
+/** The application's address, which no request goes to. */
+const ORIGIN = 'https://example.com';
+/** Who buys. */
+const BUYER = { name: 'Sandbox Buyer', email: 'sandbox@example.com' };
 const POLL_MILLISECONDS = 5000;
 /** Ten minutes at that pace, which is longer than a test bank payment takes to settle. */
 const POLLS = 120;
@@ -94,6 +98,8 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     catalog,
     storage: new MemoryStorage(),
     stripe: { secretKey, fetch: clock === undefined ? run.fetch : onClock(run.fetch, clock) },
+    origin: ORIGIN,
+    account: () => ({ id: name, email: BUYER.email, canManage: true }),
     ...(clock === undefined ? {} : { now: () => time * 1000 }),
   });
   const billing: Billing<'export'> = billingFor(context);
@@ -135,10 +141,15 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
       success_url: 'https://example.com/paid',
       ...(bank ? { allowed_payment_method_types: ['us_bank_account'] } : {}),
     });
+    return confirm(session.id, method);
+  }
+
+  /** Pays for a session as its buyer would, without a browser. */
+  async function confirm(session: string, method: string) {
     // Stripe confirms no payment without a name and an email address, a card's included.
-    const billing_details = { name: 'Sandbox Buyer', email: 'sandbox@example.com' };
+    const billing_details = BUYER;
     const paying = await stripe.paymentMethods.create(
-      bank
+      method.startsWith('bank:')
         ? {
             type: 'us_bank_account',
             us_bank_account: {
@@ -150,15 +161,53 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
           }
         : { type: 'card', card: { token: method }, billing_details },
     );
-    await stripe.rawRequest('POST', `/v1/payment_pages/${session.id}/confirm`, {
+    const { amount_total } = await stripe.checkout.sessions.retrieve(session);
+    await stripe.rawRequest('POST', `/v1/payment_pages/${session}/confirm`, {
       payment_method: paying.id,
-      expected_amount: session.amount_total,
+      expected_amount: amount_total,
     });
-    const sessions = await stripe.checkout.sessions.list({ customer });
-    return required(
-      sessions.data.find(({ id }) => id === session.id),
-      'completed session',
+    return stripe.checkout.sessions.retrieve(session);
+  }
+
+  /** The sessions of the account's customer that can still be paid. */
+  async function openSessions() {
+    const { data } = await stripe.checkout.sessions.list({ customer });
+    return data.filter(({ status }) => status === 'open').map(({ id }) => id);
+  }
+
+  /** Presses a price on the checkout route, and returns the session it leads to. */
+  async function press(price: 'pro.monthly' | 'pack.lifetime') {
+    const response = await billing.fetch(
+      new Request(`${ORIGIN}/billing/checkout`, {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'same-origin' },
+        body: new URLSearchParams({ price }),
+      }),
     );
+    const location = required(response.headers.get('location'), 'address to go to');
+    if (location.startsWith(ORIGIN)) throw new Error(`The route went back to ${location}`);
+    // The newest session comes first.
+    const open = await openSessions();
+    return required(open[0], 'open session');
+  }
+
+  /** Types a code on a session's page, limited to one product and one use. */
+  async function typeCode(
+    session: string,
+    price: 'pro.monthly' | 'pack.lifetime',
+    discount: { percent_off: number; duration: 'once' | 'repeating'; duration_in_months?: number },
+  ) {
+    const lookupKey = `${catalog.application}.${price}`;
+    const prices = await stripe.prices.list({ lookup_keys: [lookupKey] });
+    const product = required(idOf(required(prices.data[0], lookupKey).product), 'product');
+    const coupon = await stripe.coupons.create({
+      ...discount,
+      applies_to: { products: [product] },
+      max_redemptions: 1,
+    });
+    const promotion = { type: 'coupon' as const, coupon: coupon.id };
+    const { code } = await stripe.promotionCodes.create({ promotion, max_redemptions: 1 });
+    await stripe.rawRequest('POST', `/v1/payment_pages/${session}`, { promotion_code: code });
   }
 
   async function subscription() {
@@ -191,14 +240,19 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
 
   return {
     advanceTo,
+    billing,
     buy,
     chargeTo,
+    confirm,
     customer,
     look,
     lookOnceProcessing,
+    openSessions,
     periodEnd,
+    press,
     seen,
     subscription,
+    typeCode,
   };
 }
 
@@ -344,6 +398,44 @@ async function refundAfterDeletion(run: BillingRun): Promise<string[]> {
   return made.seen;
 }
 
+/** A purchase through the route with a code, and what was paid and is next charged. */
+const discounted =
+  (
+    name: string,
+    price: 'pro.monthly' | 'pack.lifetime',
+    discount: { percent_off: number; duration: 'once' | 'repeating'; duration_in_months?: number },
+  ) =>
+  async (run: BillingRun): Promise<string[]> => {
+    const made = await account(run, name);
+    const session = await made.press(price);
+    await made.typeCode(session, price, discount);
+    const paid = await made.confirm(session, 'tok_visa');
+    await made.look();
+    const { plan } = await made.billing.summary(name);
+    const next = plan?.nextAmount;
+    const owed = next === undefined ? [] : [`next ${next}`];
+    return [...made.seen, `paid ${paid.amount_total}`, ...owed];
+  };
+
+async function twoPresses(run: BillingRun): Promise<string[]> {
+  const made = await account(run, 'two-presses');
+  const [first, second] = await Promise.all([
+    made.press('pack.lifetime'),
+    made.press('pack.lifetime'),
+  ]);
+  const open = await made.openSessions();
+  return [first === second ? 'one session' : 'two sessions', `${open.length} open`];
+}
+
+async function anotherPrice(run: BillingRun): Promise<string[]> {
+  const made = await account(run, 'another-price');
+  const older = await made.press('pack.lifetime');
+  const newer = await made.press('pro.monthly');
+  const { status } = await run.stripe.checkout.sessions.retrieve(older);
+  const open = await made.openSessions();
+  return [`older ${status}`, open.join() === newer ? 'only the newer open' : open.join()];
+}
+
 const CASES: Case[] = [
   [
     'a renewal that fails and later succeeds',
@@ -390,6 +482,36 @@ const CASES: Case[] = [
     'a refund after the customer is deleted',
     [OWNED, OWNED, 'purchase refunded, features []'],
     refundAfterDeletion,
+  ],
+  [
+    'a free one-time purchase',
+    [OWNED, 'paid 0'],
+    discounted('free-pack', 'pack.lifetime', { percent_off: 100, duration: 'once' }),
+  ],
+  [
+    'a one-time purchase at half price',
+    [OWNED, 'paid 1250'],
+    discounted('half-pack', 'pack.lifetime', { percent_off: 50, duration: 'once' }),
+  ],
+  [
+    'a subscription whose first month is free',
+    [ACTIVE, 'paid 0'],
+    discounted('free-month', 'pro.monthly', { percent_off: 100, duration: 'once' }),
+  ],
+  [
+    'a subscription at half price for three months',
+    [ACTIVE, 'paid 750', 'next 750'],
+    discounted('half-months', 'pro.monthly', {
+      percent_off: 50,
+      duration: 'repeating',
+      duration_in_months: 3,
+    }),
+  ],
+  ['two presses at once for one price', ['one session', '1 open'], twoPresses],
+  [
+    'a press for another price while a session is open',
+    ['older expired', 'only the newer open'],
+    anotherPrice,
   ],
 ];
 

@@ -2,9 +2,10 @@
  * A stand-in for Stripe that answers the SDK's own requests from memory, on Web APIs alone, so it
  * runs in Bun and in workerd.
  *
- * It covers products, prices, lookup keys, customer portal configurations, customers, Checkout
- * Sessions, subscriptions, invoices, charges, disputes, idempotency keys and Stripe's errors for
- * them. It refuses a path or a parameter it does not model, at any depth, and
+ * It covers products, prices, lookup keys, customer portal configurations and sessions, customers,
+ * Checkout Sessions, subscriptions, invoices and the preview of the next one, payment intents,
+ * charges, disputes, coupons, promotion codes, idempotency keys and Stripe's errors for them. It
+ * refuses a path or a parameter it does not model, at any depth, and
  * a value it can tell is wrong, so a test cannot pass on behaviour it only appears to have. It does
  * not know Stripe's tax codes: any string is accepted as one, as is any well-formed currency.
  *
@@ -456,18 +457,22 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   const account = createAccountState({
     now: options.now ?? Date.now,
     price: (id) => prices.get(id),
+    portal: (id) => portals.get(id)?.active === true,
   });
+  /** The keys of requests that have arrived and not been answered. */
+  const inUse = new Set<string>();
 
   function route(method: string, url: URL, body: string): unknown {
     const [, resource = '', id, extra] =
-      /^\/v1\/(billing_portal\/configurations|checkout\/sessions|[a-z]+)(?:\/([^/]+))?(\/.*)?$/.exec(
+      /^\/v1\/(billing_portal\/(?:configurations|sessions)|checkout\/sessions|[a-z_]+)(?:\/([^/]+))?(\/.*)?$/.exec(
         url.pathname,
       ) ?? [];
     const post = method === 'POST';
     const catalog = catalogRoutes.get(resource);
     const bought = account.routes.get(resource);
     const known = catalog ? post || method === 'GET' : bought !== undefined;
-    if (!known || extra !== undefined) {
+    const expiry = resource === 'checkout/sessions' && extra === '/expire';
+    if (!known || (extra !== undefined && !expiry)) {
       throw new StripeFailure(`Unrecognized request URL (${method}: ${url.pathname}).`, 404);
     }
     if (post && url.search !== '') {
@@ -502,6 +507,37 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
 
   let failure: { afterTheWork: boolean } | undefined;
 
+  /** The answer to a request, or the one saved for its idempotency key. */
+  function respond(method: string, url: URL, body: string, key: string | null): Response {
+    const fingerprint = `${url.pathname}?${body}`;
+    const earlier = key === null ? undefined : saved.get(key);
+    if (earlier !== undefined) {
+      if (earlier.request !== fingerprint) {
+        throw new StripeFailure(
+          'Keys for idempotent requests can only be used with the same parameters.',
+          400,
+          undefined,
+          'idempotency_error',
+        );
+      }
+      return answer(earlier.status, earlier.body);
+    }
+    let status = 200;
+    let result: string;
+    const failing = method === 'POST' ? failure : undefined;
+    if (failing !== undefined) {
+      failure = undefined;
+      if (failing.afterTheWork) route(method, url, body);
+      status = 500;
+      const error = { type: 'api_error', message: 'Stripe failed to answer.' };
+      result = JSON.stringify({ error });
+    } else {
+      result = JSON.stringify(route(method, url, body));
+    }
+    if (key !== null) saved.set(key, { request: fingerprint, status, body: result });
+    return answer(status, result);
+  }
+
   return {
     ...account.actions,
     requests,
@@ -512,42 +548,28 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     async fetch(input, init) {
       const request = new Request(input, init);
       const url = new URL(request.url);
-      const body = await request.text();
-      requests.push({ method: request.method, path: url.pathname });
+      const key = request.method === 'POST' ? request.headers.get('idempotency-key') : null;
+      // Claimed as the request arrives, so that a second one with the key meets it in flight.
+      const busy = key !== null && inUse.has(key);
+      if (key !== null) inUse.add(key);
       try {
+        const body = await request.text();
+        requests.push({ method: request.method, path: url.pathname });
         authorize(request.headers.get('authorization'));
-        const key = request.method === 'POST' ? request.headers.get('idempotency-key') : null;
-        const fingerprint = `${url.pathname}?${body}`;
-        const earlier = key === null ? undefined : saved.get(key);
-        if (earlier !== undefined) {
-          if (earlier.request !== fingerprint) {
-            throw new StripeFailure(
-              'Keys for idempotent requests can only be used with the same parameters.',
-              400,
-              undefined,
-              'idempotency_error',
-            );
-          }
-          return answer(earlier.status, earlier.body);
+        if (busy) {
+          throw new StripeFailure(
+            'There is another in-progress request using this idempotent key.',
+            409,
+            'idempotency_key_in_use',
+          );
         }
-        let status = 200;
-        let result: string;
-        const failing = request.method === 'POST' ? failure : undefined;
-        if (failing !== undefined) {
-          failure = undefined;
-          if (failing.afterTheWork) route(request.method, url, body);
-          status = 500;
-          const error = { type: 'api_error', message: 'Stripe failed to answer.' };
-          result = JSON.stringify({ error });
-        } else {
-          result = JSON.stringify(route(request.method, url, body));
-        }
-        if (key !== null) saved.set(key, { request: fingerprint, status, body: result });
-        return answer(status, result);
+        return respond(request.method, url, body, key);
       } catch (error) {
         if (!(error instanceof StripeFailure)) throw error;
         const { message, code, type } = error;
         return answer(error.status, JSON.stringify({ error: { type, message, code } }));
+      } finally {
+        if (key !== null && !busy) inUse.delete(key);
       }
     },
   };

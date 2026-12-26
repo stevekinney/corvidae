@@ -3,6 +3,7 @@
 export { createBilling, type Billing, type BillingOptions, type Purchase } from './billing.ts';
 export { BillingError, type BillingErrorCode } from './errors.ts';
 export type { GrantRequest } from './grants.ts';
+export type { BillingAccount } from './routes.ts';
 export type { RefreshStaleResult } from './stale.ts';
 export type {
   BillingSummary,

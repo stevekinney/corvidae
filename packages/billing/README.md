@@ -91,6 +91,10 @@ const billing = createBilling({
   catalog,
   storage: new MemoryStorage(),
   stripe: { secretKey: process.env['STRIPE_SECRET_KEY']! },
+  origin: 'https://hemitone.example',
+  // Who your own sign-in says the request is from, or `null`.
+  account: (request) =>
+    request.headers.has('cookie') ? { id: 'account-1', canManage: true } : null,
   onError: (error) => console.error(error.code, error.accountId, error.message),
 });
 
@@ -99,13 +103,13 @@ await billing.has('account-1', 'themes'); // Reads storage only.
 await billing.summary('account-1'); // Reads storage only.
 ```
 
-Use a store that lasts, such as SQLite, D1 or Postgres: `MemoryStorage` forgets on restart. It must support `conditionalBatch`, and the key must be a secret or restricted one, test or live. Test and live mode, and each application, keep their own records in one store. A restricted key needs read access to Customers, Subscriptions, Checkout Sessions, Charges, Disputes and Invoices, and write access to Customers.
+Use a store that lasts, such as SQLite, D1 or Postgres: `MemoryStorage` forgets on restart. It must support `conditionalBatch`, and the key must be a secret or restricted one, test or live. Test and live mode, and each application, keep their own records in one store. The service's restricted key needs write access to Customers, Checkout Sessions and Customer portal, and read access to Subscriptions, Charges, PaymentIntents, Disputes, Invoices and Prices.
 
 `refresh`, and `refreshStale` through it, are the only calls that write what Stripe says. `has` and `summary` answer from what it last saved, and work out features from the catalog each time they are asked, so a feature added to a product reaches earlier buyers at once. When Stripe cannot be reached, `refresh` rejects and the last answer stands.
 
 A summary holds:
 
-- `plan`: the newest subscription that has not ended, or else the newest, or `null`. `price` is what the subscriber pays. `status` is `active` (with `renewsAt`), `ending` (with `endsAt`), `payment-problem`, `processing` or `ended`.
+- `plan`: the newest subscription that has not ended, or else the newest, or `null`. `price` is the full price. An `active` plan also has `nextAmount`, before tax, when a discount makes the next bill differ from it. `status` is `active` (with `renewsAt`), `ending` (with `endsAt`), `payment-problem`, `processing` or `ended`.
 - `purchases`: one-time purchases, newest first. `status` is `owned`, `processing`, `disputed` while a dispute is open, or `refunded` after a full refund or a lost dispute. A purchase whose payment failed is left out.
 - `grants`: features given without a purchase, that have not expired.
 - `features`: what the account has now.
@@ -165,6 +169,8 @@ createBilling({
   catalog,
   storage: new MemoryStorage(),
   stripe: { secretKey: process.env['STRIPE_SECRET_KEY']! },
+  origin: 'https://hemitone.example',
+  account: () => null,
   async onPurchase({ accountId, purchaseId, product, price }: Purchase) {
     // Send the receipt, keyed by `purchaseId` so that a repeat sends nothing.
     console.log(accountId, purchaseId, product, price);
@@ -189,12 +195,76 @@ createBilling({
 | `write-conflict` | The record kept changing, so the call rejected after five tries. |
 | `refresh-failed` | `refreshStale` could not refresh an account. `refresh` for that account rejects with the reason. `refreshStale` rejects with it, naming no account, when the store failed to move a key. |
 | `purchase-hook-failed` | `onPurchase` threw. The next `refresh` calls it again. |
+| `catalog-not-pushed` | Stripe's price is missing or differs from the catalog. Run `billing push`. |
+| `checkout-failed` | A checkout, or the way back from one, met a failure of Stripe or the store. |
+| `portal-failed` | The portal could not be opened. |
 
 A call also rejects with `invalid-input` for an account id that is empty, longer than 256 bytes of UTF-8 or not valid Unicode, for a feature the catalog does not have, and for a grant, a `limit` or a `before` it cannot accept.
 
+## Selling
+
+`createBilling` also returns a web service. It takes these options:
+
+- `origin`: the application's address, exactly an HTTPS origin or an HTTP loopback one.
+- `basePath`: where the routes are served, `/billing` unless given.
+- `account(request)`: who the request is from, as `{ id, email?, canManage }`, or `null`, or a promise of either. `email` is given to Stripe when the account first becomes its customer.
+- `signInPage`: a path on the same origin, which gets `returnTo` as a query parameter. Without it, a request with no account is answered 401.
+- `promotionCodes`: whether Stripe's checkout has a field for a code, `true` unless given.
+
+| Route | Does |
+| --- | --- |
+| `POST /checkout` | Takes `price`, such as `pro.monthly`, and `returnTo`, and redirects to Stripe's checkout. |
+| `POST /portal` | Takes `returnTo`, and redirects to Stripe's customer portal, where plans change. |
+| `GET /return` | Where Stripe's checkout leads back to. It redirects to `returnTo`. |
+
+Both posts are ordinary forms of your own pages: a request from another site gets 403, and so does an account whose `canManage` is `false`. `returnTo` is a path on the same origin, `/` unless given. The person comes back to it, from a checkout with `billing` added to its query:
+
+| `billing`    | Means                                                 |
+| ------------ | ----------------------------------------------------- |
+| `paid`       | Paid, or nothing had to be paid.                      |
+| `processing` | Paid, or being paid, and not settled yet.             |
+| `cancelled`  | They left Stripe's checkout.                          |
+| `owned`      | They already have the one-time product.               |
+| `disputed`   | Its payment is disputed.                              |
+| `failed`     | Nothing was paid for, or Stripe could not be reached. |
+
+An account has at most one checkout that can be paid: starting another closes the first, whatever it was for. A subscriber who asks for a subscription goes to the portal instead. Stripe is asked for each price by its lookup key, and a press for one that differs from the catalog fails until you run `billing push`.
+
+A page whose `Content-Security-Policy` has a `form-action` directive must allow `https://checkout.stripe.com` and `https://billing.stripe.com`, because the browser follows the redirect of a form.
+
+### Mounting
+
+In Velveteen, mount the service. It refuses to start unless the application's origin is `origin` and the mount's full path, with the application's base path, is `basePath`.
+
+```typescript
+import type { Billing } from '@lostgradient/billing';
+
+declare const billing: Billing;
+
+// Passed to Velveteen's `createApplication`.
+export const mounts = { '/billing': billing };
+```
+
+In SvelteKit, pass each request on from `src/routes/billing/[...path]/+server.ts`:
+
+```typescript
+import type { Billing } from '@lostgradient/billing';
+
+declare const billing: Billing;
+
+export const GET = ({ request }: { request: Request }) => billing.fetch(request);
+export const POST = GET;
+```
+
+Any other server calls `billing.fetch(request)` for the paths under `basePath`.
+
+### Discount codes
+
+Make coupons and promotion codes in Stripe; `billing push` makes none. Limit each to this application's products, or a code made for one application works in another that shares the account, and to a number of uses. A purchase made free has no payment, so it can't be refunded or taken back. It counts as a purchase, and `onPurchase` hears of it. Codes are typed on Stripe's checkout only, not in the portal.
+
 ## Testing
 
-`createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations, customers, Checkout Sessions, subscriptions, invoices, charges, disputes, idempotency keys and Stripe's errors for them. It refuses any other path or parameter, and a value it can tell is wrong. It does not know Stripe's tax codes, so it accepts any string as one.
+`createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations and sessions, customers, Checkout Sessions, subscriptions, invoices, charges, disputes, coupons, promotion codes, idempotency keys and Stripe's errors for them. It refuses any other path or parameter, and a value it can tell is wrong. It does not know Stripe's tax codes, so it accepts any string as one.
 
 It also does what only a buyer, a bank or Stripe can: `completeSession`, `settlePayment`, `renewSubscription`, `failSubscription`, `endSubscription`, `setSubscriptionStatus`, `switchSubscription`, `refund`, `openDispute`, `settleDispute`, `deleteCustomer` and `setMetadata`. `failNextPost` makes it answer 500 to the next `POST`, and replay that for the request's idempotency key. Give it the same `now` as `createBilling` to control both clocks.
 
