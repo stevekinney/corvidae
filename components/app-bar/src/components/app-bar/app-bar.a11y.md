@@ -20,7 +20,7 @@ A novel interaction model includes a new disclosure or keyboard pattern, enterin
 
 ### Focus management
 
-Back, the leading content, the trailing content and the icon actions are reached with Tab in that order. An icon action with a `key` keeps focus while its key stays, even when the actions change places. When a focused action goes away, the bar takes focus, and is focusable only until focus leaves it, so no other action takes its place under the focus. Nothing else moves focus. Without a `key` an action is tied to its position, so key any list that can change.
+Back, the leading content, the trailing content and the icon actions are reached with Tab in that order. An icon action with a `key` keeps focus while its key stays, even when the actions change places. When a focused action goes away, the bar takes focus, and is focusable only until focus leaves it, so no other action takes its place under the focus. Nothing else moves focus. A link in the `title` snippet keeps its whole focus ring: on one line the title makes room for it while it has keyboard focus, and a link that is the whole title is cut with its own ellipsis so the ring closes round the words that show. Without a `key` an action is tied to its position, so key any list that can change.
 
 ### Keyboard matrix
 

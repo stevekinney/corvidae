@@ -4,6 +4,9 @@
 
 - `Tabs` accepts `collapseWidth`: with `"auto"` the select that stands in for a bar that does not fit is as wide as the current tab's label, in body text, instead of a full field. With `collapseHidden` it leaves that select out while the open panel shows something with a way back of its own.
 - `PayloadInspector` accepts `viewSwitch`: with `viewSwitch={false}` it draws no Fields and JSON switch, so one switch outside can set the `view` of several.
+- `Section` accepts `size="large"`: a 24px title, and 20px when the section is narrower than 30rem, as on a phone. Its actions keep their size, centred on the title's line.
+- `Card` accepts `edged`: with `edged={false}` a `card` or `well` card is one fill with no line or shadow. A linked or clickable one deepens its fill on hover and press, and forced colors keeps an edge. A muted region there takes no tint or extra space.
+- `AppBar`: the focus ring of a link in the `title` snippet is no longer cut off.
 - `SelectableRow` accepts `opensDetail`. While its `ListDetail` shows one pane at a time, as on a phone, the row ends in an arrow that says pressing it opens the item.
 - A link in the `facts` of a hero `PageHeader`, such as a `KeyFacts` value with an `href`, is white on the accent and night bands, where it was too faint to read.
 - `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.
