@@ -47,6 +47,8 @@ export interface Reading {
   sessions: SessionRead[];
   /** Customers Stripe said were deleted. */
   deleted: ReadonlySet<string>;
+  /** Recorded customers that exist and do not name this application and account. */
+  foreign: string[];
   problems: Problem[];
 }
 
@@ -298,7 +300,14 @@ async function readUnlessDeleted(
   reading: Reading,
   deleted: Set<string>,
 ): Promise<void> {
-  const found: Reading = { subscriptions: [], held: [], sessions: [], deleted, problems: [] };
+  const found: Reading = {
+    subscriptions: [],
+    held: [],
+    sessions: [],
+    deleted,
+    foreign: [],
+    problems: [],
+  };
   try {
     await readCustomer(source, customer, found);
   } catch (error) {
@@ -413,7 +422,14 @@ export async function readStripe(source: Source): Promise<Reading> {
   const deleted = new Set(
     record.customers.filter((customer) => customer.deleted).map((customer) => customer.id),
   );
-  const reading: Reading = { subscriptions: [], held: [], sessions: [], deleted, problems: [] };
+  const reading: Reading = {
+    subscriptions: [],
+    held: [],
+    sessions: [],
+    deleted,
+    foreign: [],
+    problems: [],
+  };
 
   for (const { id } of record.customers) {
     if (deleted.has(id)) continue;
@@ -421,6 +437,7 @@ export async function readStripe(source: Source): Promise<Reading> {
     // A deleted customer has no metadata left to check.
     if (customer.deleted) deleted.add(id);
     else if (!namesAccount(customer.metadata, application, accountId)) {
+      reading.foreign.push(id);
       reading.problems.push(notThisAccount(id));
     } else await readUnlessDeleted(source, id, reading, deleted);
   }

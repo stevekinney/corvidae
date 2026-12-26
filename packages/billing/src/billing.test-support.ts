@@ -16,7 +16,7 @@ export { SECRET_KEY };
 
 /** Where the shop's application answers. */
 export const ORIGIN = 'https://shop.test';
-export const WEBHOOK_SECRET = 'whsec_stand_in';
+export const WEBHOOK_SECRET = 'whsec_stand_in_for_tests';
 
 /** The account a request names in a header, so a test can press a button as anyone. */
 export function headerAccount(request: Request) {

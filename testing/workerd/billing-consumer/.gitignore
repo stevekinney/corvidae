@@ -1,0 +1,6 @@
+.dev.vars
+.velveteen/
+.wrangler/
+artifact/
+node_modules/
+output/
