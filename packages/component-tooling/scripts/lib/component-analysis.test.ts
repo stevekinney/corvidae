@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { Project } from 'ts-morph';
 import { analyzeComponent } from './component-analysis.ts';
+import { mergeTypeTexts } from './component-type-helpers.ts';
 import { analyzeSharedComponent } from './shared-component-analysis.ts';
 
 const repositoryRoot = resolve(import.meta.dir, '../../../..');
@@ -290,4 +291,40 @@ test('editor wrappers expose their required inputs and child defaults without ad
       ...bound,
     ]);
   }
+});
+
+test('a prop whose union arms type it differently lists what every arm accepts', async () => {
+  const file = join(directory, 'label.svelte');
+  await writeFile(file, `<script lang="ts">let { mode = 'display', value } = $props();</script>`);
+  await writeFile(
+    join(directory, 'label.types.ts'),
+    `type Shared = { id?: string };
+    export type LabelProps =
+      | (Shared & { mode?: 'display'; value?: undefined })
+      | (Shared & { mode: 'toggle'; value: number })
+      | (Shared & { mode: 'removable'; value: string });`,
+  );
+  const { props } = await analyzeComponent(file, {
+    project: new Project(),
+    repositoryRoot: directory,
+    importPath: '@example/label',
+  });
+  expect(props.map((prop) => prop.control)).toEqual([
+    { kind: 'unknown', rawType: "'display' | 'toggle' | 'removable'" },
+    { kind: 'unknown', rawType: 'number | string' },
+  ]);
+  expect(props.every((prop) => prop.optional)).toBe(true);
+});
+
+test.each([
+  [['false', 'true'], 'boolean'],
+  [['never', 'FormAction'], 'FormAction'],
+  [["'sm' | 'md' | undefined", "'sm' | 'md' | undefined"], "'sm' | 'md'"],
+  [['T | undefined', 'Set<T> | undefined'], 'T | Set<T>'],
+  [['undefined', '((event: MouseEvent) => void) | undefined'], '((event: MouseEvent) => void)'],
+  [['() => string | undefined', 'undefined'], '() => string | undefined'],
+  [['() => void', '(value: number) => void'], '(() => void) | ((value: number) => void)'],
+  [['undefined', 'undefined'], '?'],
+])('merges the type texts %j as %s', (texts, merged) => {
+  expect(mergeTypeTexts(texts)).toBe(merged);
 });

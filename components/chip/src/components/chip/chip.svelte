@@ -15,109 +15,41 @@
   import Check from '@lucide/svelte/icons/check';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import X from '@lucide/svelte/icons/x';
-  import type { ChipProps, ChipRemovableProps, ChipToggleProps } from './chip.types.ts';
+  import type { ChipProps, ChipToggleProps } from './chip.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import './chip.css';
 
-  // `ChipProps` is a discriminated union across three variants with different underlying HTML
-  // element types (<button> for toggle, <span> for display/removable). Destructuring the union
-  // directly is not possible for mode-specific props. Instead, `props` is kept as the raw typed
-  // value and bespoke props are accessed via `$derived` with narrowing casts per mode.
-  //
-  // Native HTML attributes pass through via `rest`: we strip the known bespoke prop keys at
-  // runtime and spread the remainder onto the rendered element BEFORE controlled attrs, so that
-  // component-owned attrs (data-cinder-*, aria-pressed, aria-label for toggle) always win.
-  //
-  // `onclick` for the toggle button is read via a cast so it can be wrapped — the wrapper calls
-  // the consumer's handler first, then fires `onPressedChange` unless `defaultPrevented`.
-  //
-  // `aria-label` for toggle is read via a cast so empty strings can be suppressed (an empty
-  // aria-label overrides the accessible-name computation per ARIA spec §4.3 without providing
-  // a name). Display/removable modes forward `aria-label` unchanged through `rest`.
-  let props: ChipProps = $props();
-  const mode = $derived(props.mode ?? 'display');
-  const label = $derived(props.label);
-  const variant = $derived(props.variant ?? 'neutral');
-  const brandColor = $derived(props.brandColor);
-  const breakable = $derived(props.breakable ?? false);
-  const size = $derived(props.size ?? 'md');
-  const density = $derived(props.density);
-  const suggested = $derived(props.suggested ?? false);
-  const customClassName = $derived(props.class);
-  const leadingIcon = $derived(props.leadingIcon);
-  const pressed = $derived(mode === 'toggle' ? (props as ChipToggleProps).pressed : false);
-  const onPressedChange = $derived(
-    mode === 'toggle' ? (props as ChipToggleProps).onPressedChange : undefined,
-  );
-  const disabled = $derived(
-    mode !== 'display' ? (props as ChipToggleProps | ChipRemovableProps).disabled : undefined,
-  );
-  const consumerOnClick = $derived(
-    mode === 'toggle' ? (props as ChipToggleProps).onclick : undefined,
-  );
-  const ariaLabelRaw = $derived(
-    mode === 'toggle' ? (props as ChipToggleProps)['aria-label'] : undefined,
-  );
-  const ariaLabel = $derived(
-    typeof ariaLabelRaw === 'string' && ariaLabelRaw.trim().length > 0 ? ariaLabelRaw : undefined,
-  );
-  const onRemove = $derived(
-    mode === 'removable' ? (props as ChipRemovableProps).onRemove : undefined,
-  );
-  const removeAriaLabel = $derived.by(() => {
-    if (mode !== 'removable') return undefined;
-    const raw = (props as ChipRemovableProps).removeAriaLabel;
-    return typeof raw === 'string' && raw.trim().length > 0 ? raw : undefined;
-  });
+  // Destructured, not read from one `props` object: the playground's props table takes each prop and
+  // its default from here.
+  let {
+    mode = 'display',
+    label,
+    variant = 'neutral',
+    brandColor,
+    breakable = false,
+    size = 'md',
+    density,
+    suggested = false,
+    leadingIcon,
+    pressed,
+    onPressedChange,
+    disabled = false,
+    onRemove,
+    removeAriaLabel,
+    class: customClassName,
+    ...rest
+  }: ChipProps = $props();
 
-  // Compute `rest` by stripping all known bespoke prop keys from the raw props object.
-  // Whatever remains is a set of native HTML attributes the consumer intends to forward.
-  // This achieves the same effect as `const { a, b, c, ...rest } = $props()` but works
-  // across the discriminated union where not all keys are common to every variant.
-  // `onclick` is intentionally NOT in this set: for display/removable modes it should flow
-  // through `rest` unchanged. For toggle mode, the explicit `onclick={wrapper}` on the <button>
-  // appears after the spread and overrides `rest`'s value; the wrapper reads `consumerOnClick`
-  // (captured via $derived cast above) and calls it first.
-  //
-  // `aria-label` is also NOT stripped: display/removable modes forward it through `rest`.
-  // For toggle mode, the explicit `aria-label={ariaLabel}` (empty-string-filtered) overrides.
-  const BESPOKE_KEYS = new Set([
-    'mode',
-    'label',
-    'variant',
-    'brandColor',
-    'breakable',
-    'size',
-    'density',
-    'suggested',
-    'leadingIcon',
-    'class',
-    'pressed',
-    'onPressedChange',
-    'disabled',
-    'onRemove',
-    'removeAriaLabel',
-  ]);
+  // An empty `aria-label` would override the accessible name without giving one (ARIA §4.3).
+  const ariaLabel = $derived(nonEmpty(rest['aria-label']));
+  const removeLabel = $derived(nonEmpty(removeAriaLabel) ?? `Remove ${label}`);
 
-  const rest = $derived.by(() => {
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(props as Record<string, unknown>)) {
-      if (!BESPOKE_KEYS.has(key)) {
-        result[key] = value;
-      }
-    }
-    return result;
-  });
+  function nonEmpty(value: string | null | undefined): string | undefined {
+    return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+  }
 
-  // A bare `role="group"` needs an accessible name, so removable mode names the
-  // group with its `label` by default. But `aria-label` flows through `rest` for
-  // display/removable modes (see above), so a consumer-supplied `aria-label`
-  // must win. Resolve to the consumer's value when present, falling back to
-  // `label` — and apply it explicitly so it can't be clobbered by the spread.
-  const removableAriaLabel = $derived.by(() => {
-    const forwarded = rest['aria-label'];
-    return typeof forwarded === 'string' && forwarded.trim().length > 0 ? forwarded : label;
-  });
+  // The toggle replaces the caller's `onclick` with a handler that runs it first.
+  const consumerOnClick = $derived((rest as ChipToggleProps).onclick);
 </script>
 
 <!-- The icon and the label. A breakable chip with an icon groups them, so the icon sits on the
@@ -180,7 +112,7 @@
   <span
     {...rest}
     role="group"
-    aria-label={removableAriaLabel}
+    aria-label={ariaLabel ?? label}
     data-cinder-mode="removable"
     data-cinder-variant={variant}
     data-cinder-size={size}
@@ -196,7 +128,7 @@
     <button
       type="button"
       class="cinder-chip__remove"
-      aria-label={removeAriaLabel ?? `Remove ${label}`}
+      aria-label={removeLabel}
       {disabled}
       onclick={() => {
         if (!disabled) onRemove?.();
