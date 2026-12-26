@@ -783,7 +783,11 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
           json: {
             jsonrpc: '2.0',
             id: call.id,
-            result: { lines: [logLine(0, stepIndex, message)], dropped: 0 },
+            // Logged half a second into the step, so its clock agrees with the run's.
+            result: {
+              lines: [{ ...logLine(0, stepIndex, message), timestamp: failed.timestamp + 500 }],
+              dropped: 0,
+            },
           },
         });
       });
