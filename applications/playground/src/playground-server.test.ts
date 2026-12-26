@@ -284,6 +284,19 @@ describe('/typography', () => {
   });
 });
 
+describe('/article', () => {
+  it('returns one article under one heading, linked from the guide', async () => {
+    const response = await handleRequest(req('/article'));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('<title>Article');
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain('class="cinder-article');
+    const guide = await handleRequest(req('/guide'));
+    expect(await guide.text()).toContain('href="/article"');
+  });
+});
+
 describe('/fonts/schibsted-grotesk.woff2', () => {
   it('serves the typeface the wordmark and titles use', async () => {
     const response = await handleRequest(req('/fonts/schibsted-grotesk.woff2'));

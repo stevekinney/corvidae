@@ -253,6 +253,24 @@
   }
 }
 
+/* A component inside an article (`.cinder-article`, in `utilities.css`) keeps application type. The
+   article's rules skip components, but its reading size and line height would still be inherited, so
+   the outermost component below it starts again from the body role. Only that element: its parts
+   inherit from it as they do anywhere. `:where()` in this layer, so any size a component sets wins. */
+:where(
+  .cinder-article
+    :is([class^='cinder-'], [class*=' cinder-']):not(
+      :where(
+        .cinder-article
+          :is([class^='cinder-'], [class*=' cinder-'])
+          :is([class^='cinder-'], [class*=' cinder-'])
+      )
+    )
+) {
+  font-size: var(--cinder-text-body);
+  line-height: var(--cinder-leading-normal);
+}
+
 :focus-visible {
   /* Strategy A is sanctioned ONLY here — the bare global default that paints a
      baseline ring for any element a component CSS file does not own. See

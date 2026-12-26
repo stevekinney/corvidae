@@ -250,25 +250,28 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
       stripCssComments(await Bun.file(utilitiesCssPath).text()),
     );
 
+    // Nested under the rule Markdown and articles share, so each selector starts at `&`.
     const requiredSelectors = [
-      '.cinder-markdown-content :where(p, ul, ol, blockquote, pre:not(.cinder-code-block pre), table)',
-      '.cinder-markdown-content :where(h1, h2, h3, h4, h5, h6)',
-      '.cinder-markdown-content :where(ul, ol)',
-      ".cinder-markdown-content :where( ul[data-type='taskList'], ul.contains-task-list, ol.contains-task-list, ul:has(> li[data-item-type='task']), ol:has(> li[data-item-type='task']) )",
-      ".cinder-markdown-content :where(li[data-type='taskItem'], li.task-list-item, li[data-item-type='task'])",
-      ".cinder-markdown-content :where(li.task-list-item) > p:first-child > input[type='checkbox']",
-      ".cinder-markdown-content :where(li[data-type='taskItem'], li.task-list-item, li[data-item-type='task']) > :where(:not(label):not(input[type='checkbox']))",
-      ".cinder-markdown-content :where(li[data-item-type='task'])::before",
-      ".cinder-markdown-content :where(li[data-item-type='task'][data-checked='true'])::before",
-      '.cinder-markdown-content :where(blockquote)',
-      '.cinder-markdown-content :where(pre:not(.cinder-code-block pre))',
-      '.cinder-markdown-content :where(pre > code)',
-      '.cinder-markdown-content :where(:not(pre) > code)',
-      '.cinder-markdown-content :where(table)',
-      '.cinder-markdown-content :where(th, td)',
-      '.cinder-markdown-content :where(th:not([align]), td:not([align]))',
-      ".cinder-markdown-content :where(th[align='center'], td[align='center'])",
-      ".cinder-markdown-content :where(th[align='right'], td[align='right'])",
+      ':is(.cinder-article, .cinder-markdown-content) {',
+      '&:where(p, ul, ol, blockquote, pre, table)',
+      '&:where(h1, h2, h3, h4, h5, h6)',
+      '&:where(ul, ol)',
+      "&:where( ul[data-type='taskList'], ul.contains-task-list, ol.contains-task-list, ul:has(> li[data-item-type='task']), ol:has(> li[data-item-type='task']) )",
+      "&:where(li[data-type='taskItem'], li[data-item-type='task'])",
+      '&:where(li.task-list-item)',
+      ":where(li.task-list-item) > p:first-child > &:where(input[type='checkbox'])",
+      "> &:where(:not(label):not(input[type='checkbox']))",
+      "&:where(li[data-item-type='task'])::before",
+      "&:where(li[data-item-type='task'][data-checked='true'])::before",
+      '&:where(blockquote)',
+      '&:where(pre)',
+      ':where(pre) > &:where(code)',
+      '&:where(:not(pre) > code)',
+      '&:where(table)',
+      '&:where(th, td)',
+      '&:where(th:not([align]), td:not([align]))',
+      "&:where(th[align='center'], td[align='center'])",
+      "&:where(th[align='right'], td[align='right'])",
     ];
 
     for (const selector of requiredSelectors) {
@@ -276,31 +279,29 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
     }
 
     expectDeclaration(
-      cssBlock(
-        utilitiesSource,
-        ".cinder-markdown-content :where( ul[data-type='taskList'], ul.contains-task-list, ol.contains-task-list, ul:has(> li[data-item-type='task']), ol:has(> li[data-item-type='task']) )",
-      ),
+      cssBlock(utilitiesSource, "&:where( ul[data-type='taskList']"),
       'list-style',
       'none',
     );
     expectDeclaration(
-      cssBlock(
-        utilitiesSource,
-        ".cinder-markdown-content :where(li[data-type='taskItem'], li.task-list-item, li[data-item-type='task'])",
-      ),
+      cssBlock(utilitiesSource, "&:where(li[data-type='taskItem'], li[data-item-type='task'])"),
       'display',
       'grid',
     );
+    // A GitHub-style task item takes its display from the class around it.
     expectDeclaration(
-      cssBlock(utilitiesSource, '.cinder-markdown-content :where(pre > code)'),
-      'font-size',
-      '1em',
+      cssBlock(utilitiesSource, '&:where(li.task-list-item)'),
+      'display',
+      'var(--_cinder-prose-task-display)',
     );
     expectDeclaration(
-      cssBlock(
-        utilitiesSource,
-        ".cinder-markdown-content :where(th[align='right'], td[align='right'])",
-      ),
+      cssBlock(utilitiesSource, '.cinder-markdown-content {'),
+      '--_cinder-prose-task-display',
+      'grid',
+    );
+    expectDeclaration(cssBlock(utilitiesSource, ':where(pre) > &:where(code)'), 'font-size', '1em');
+    expectDeclaration(
+      cssBlock(utilitiesSource, "&:where(th[align='right'], td[align='right'])"),
       'text-align',
       'right',
     );

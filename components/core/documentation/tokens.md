@@ -581,7 +581,22 @@ Each reading role has four tokens, named `--cinder-reading-<role>-font-size`, `-
 | Heading 3 | `heading-3` | A section inside a part. |
 | Heading 4 | `heading-4` | The deepest heading, at the body size and told apart by weight. |
 
-Use application roles for anything a person operates, and reading roles only for long prose. They do not restyle rendered Markdown, and `--cinder-content-width-prose` and `--cinder-content-width-reading` keep their own uses.
+Use application roles for anything a person operates, and reading roles only for long prose. The tokens do not restyle rendered Markdown, and `--cinder-content-width-prose` and `--cinder-content-width-reading` keep their own uses.
+
+#### Article styles
+
+For an article that is already HTML, put the class `cinder-article` on the element around it. The stylesheet does the rest, with no component and no script: headings, paragraphs, links, lists, task lists, quotes, code, tables, images, figures, thematic breaks, footnotes, `kbd`, `details`, definition lists and block math.
+
+```html
+<article class="cinder-article">
+  <h1>Title</h1>
+  <p>Text.</p>
+</article>
+```
+
+The class sets the reading roles and the measure for you. Text stops at the measure; code, tables and figures may be as wide as the container, so give the article the width those need. A wide table or a long code line scrolls inside the article.
+
+The rules skip every element whose class starts with `cinder-`, and everything inside it, so a component in an article looks as it does anywhere else. The outermost component takes the application body size and line height again. Your own unlayered CSS wins over all of it. Block math is styled as MathML `<math display="block">` or KaTeX's `.katex-display`; KaTeX's output needs KaTeX's own stylesheet.
 
 ## Density
 

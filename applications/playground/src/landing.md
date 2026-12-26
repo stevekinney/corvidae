@@ -138,6 +138,7 @@ See:
 
 - [Design tokens](./docs/tokens.md)
 - [Type roles on a page](/typography)
+- [A long article in plain HTML](/article)
 - [Theming and dark mode](./docs/theming.md)
 - [Focus ring policy](./docs/focus-ring-policy.md)
 - [Packaging contract](./docs/packaging.md)

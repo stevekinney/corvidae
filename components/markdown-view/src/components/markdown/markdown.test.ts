@@ -288,11 +288,11 @@ describe('Markdown node spacing', () => {
       new URL(import.meta.resolve('@lostgradient/foundation/utilities.css')),
     ).text();
     const paragraphRule =
-      /\.cinder-markdown-content :where\(p, ul, ol, blockquote, pre:not\(\.cinder-code-block pre\), table\) \{\s*margin-block: 0 (var\(--cinder-space-\d+\));/.exec(
+      /&:where\(p, ul, ol, blockquote, pre, table\) \{\s*margin-block: 0 (var\(--_cinder-prose-flow\));/.exec(
         css,
       );
     const nodeRule =
-      /\.cinder-markdown-content > \[data-cinder-markdown-node\]:not\(:last-child\) \{\s*margin-block-end: (var\(--cinder-space-\d+\));/.exec(
+      /> \[data-cinder-markdown-node\]:not\(:last-child\) \{\s*margin-block-end: (var\(--_cinder-prose-flow\));/.exec(
         css,
       );
     expect(paragraphRule).not.toBeNull();

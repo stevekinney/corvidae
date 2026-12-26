@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## 0.44.0
+
+- The `cinder-article` class styles a long article that is already HTML with the reading roles and their measure, from the stylesheet alone. Components inside it keep their own type and spacing. It shares its rules with `cinder-markdown-content`, which looks as it did.
+
 ## 0.43.0
 
 - A `Timeline` with `variant="list"` whose events are all `plain` starts every row at the list's own edge. Its past runs kept room for a marker no row drew, and its band kept a dot in that room. What a band opens then starts under the band's title, and in every list a rule closes it when another row follows.
