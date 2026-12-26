@@ -28,6 +28,12 @@
   const heroFacts = new URLSearchParams(globalThis.location.search).get('hero-facts') === '1';
   const linkedFacts = [{ value: 'Map', href: '#map' }];
   const days = ['Today', 'Mon', 'Tue', 'Thu', 'Fri', 'Sat', 'Sun'];
+  // COR-3604: controls with more options than a phone band can show, the chosen one at the far end.
+  const segmentedOverflow =
+    new URLSearchParams(globalThis.location.search).get('segmented-overflow') === '1';
+  const overflowDirection = new URLSearchParams(globalThis.location.search).get('direction');
+  const nights = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  let night = $state('Saturday');
 
   // The collapsed large title (COR-2445): the header sets `collapsed` from an IntersectionObserver
   // on its title, against the viewport, and a scroll container clips what the observer sees. So this
@@ -56,6 +62,43 @@
     <KeyFacts items={linkedFacts} />
     <p><Link href="#map">Map</Link></p>
   </div>
+{:else if segmentedOverflow}
+  <!-- Below a tall block, so that a script that scrolls the page to show an option is seen. -->
+  <div class="scroll-spacer"></div>
+  <div dir={overflowDirection === 'rtl' ? 'rtl' : undefined}>
+    <PageHeader headingLevel={2} variant="hero" tone="accent" title="Happy hours">
+      {#snippet actions()}
+        <SegmentedControl
+          id="overflow-days"
+          variant="navigation"
+          density="toolbar"
+          label="Day"
+          labelVisible={false}
+        >
+          {#each [...days, 'Later'] as day (day)}
+            <Segment href={`#day-${day}`} current={day === 'Sun'}>{day}</Segment>
+          {/each}
+        </SegmentedControl>
+        <SegmentedControl
+          id="overflow-nights"
+          density="toolbar"
+          label="Night"
+          labelVisible={false}
+          bind:value={night}
+        >
+          {#each nights as name (name)}
+            <Segment value={name}>{name}</Segment>
+          {/each}
+        </SegmentedControl>
+        <SegmentedControl id="overflow-fits" value="list" label="View" labelVisible={false}>
+          <Segment value="list">List</Segment>
+          <Segment value="map">Map</Segment>
+        </SegmentedControl>
+        <Button onclick={() => (night = 'Monday')}>First night</Button>
+      {/snippet}
+    </PageHeader>
+  </div>
+  <div class="scroll-spacer"></div>
 {:else if heroSegmented}
   {#each ['accent', 'night', 'tint'] as const as tone (tone)}
     <div data-testid={`segmented-${tone}`}>

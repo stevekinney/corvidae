@@ -437,3 +437,200 @@ test('the tint hero keeps the control it had', async ({ page }) => {
   const option = await paint(days.getByRole('link', { name: 'Tue' }));
   expect(option.separator).toBe('""');
 });
+
+// ── COR-3604: a control with more options than it can show ──────────────────
+
+/** Where the fade is, what is under it and where the page is, read from one scroll container. */
+function scrollState(control: Locator) {
+  return control.evaluate((element) => {
+    const container = element.parentElement!;
+    const style = getComputedStyle(container);
+    const frame = container.getBoundingClientRect();
+    // One and a half lines of the scroller, the recipe's fade.
+    const fade = 1.5 * Number.parseFloat(style.lineHeight);
+    const start = container.hasAttribute('data-cinder-overflows-inline-start');
+    const end = container.hasAttribute('data-cinder-overflows-inline-end');
+    const rtl = style.direction === 'rtl';
+    // The attributes name the inline ends; the clear area is in physical pixels.
+    const low = frame.left + ((rtl ? end : start) ? fade : 0);
+    const high = frame.right - ((rtl ? start : end) ? fade : 0);
+    // The box's padding is the room an option's focus ring takes past the option.
+    const ring = Number.parseFloat(style.paddingLeft);
+    const under = (option: Element) => {
+      const box = option.getBoundingClientRect();
+      return box.left - ring < low - 1 || box.right + ring > high + 1;
+    };
+    const chosen = element.querySelector(
+      '[data-cinder-selected], [data-cinder-current], [data-cinder-pressed]',
+    )!;
+    const focused = element.querySelector(':focus-visible');
+    return {
+      overflows: container.scrollWidth - container.clientWidth > 1,
+      start,
+      end,
+      mask: style.maskImage,
+      chosenUnder: under(chosen),
+      focusedUnder: focused === null ? null : under(focused),
+      pageScroll: window.scrollY,
+    };
+  });
+}
+
+/** One reading of {@link scrollState}. */
+async function stateOf<Key extends keyof Awaited<ReturnType<typeof scrollState>>>(
+  control: Locator,
+  key: Key,
+) {
+  const state = await scrollState(control);
+  return state[key];
+}
+
+/** Scrolls the control's container to one end or the middle of its range. */
+async function scrollControl(control: Locator, where: 'start' | 'middle' | 'end') {
+  await control.evaluate(async (element, to) => {
+    const container = element.parentElement!;
+    const range = container.scrollWidth - container.clientWidth;
+    const sign = getComputedStyle(container).direction === 'rtl' ? -1 : 1;
+    container.scrollLeft = sign * { start: 0, middle: range / 2, end: range }[to];
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, where);
+}
+
+/**
+ * How far the outermost column of pixels at one side of the control's container differs from the
+ * same column with the control hidden. A faded end lets the band through, so the two agree.
+ */
+async function edgeDifference(page: Page, control: Locator, side: 'left' | 'right') {
+  await control.scrollIntoViewIfNeeded();
+  const box = (await control.locator('xpath=..').boundingBox())!;
+  const clip = {
+    x: side === 'left' ? Math.ceil(box.x) : Math.floor(box.x + box.width) - 1,
+    y: box.y,
+    width: 1,
+    height: box.height,
+  };
+  const shown = await page.screenshot({ clip });
+  const hidden = await page.addStyleTag({
+    content: `#${await control.getAttribute('id')} { visibility: hidden !important; }`,
+  });
+  const behind = await page.screenshot({ clip });
+  await hidden.evaluate((node) => (node as Element).remove());
+  return page.evaluate(
+    async ([first, second]) => {
+      const pixels = async (base64: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${base64}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const [a, b] = [await pixels(first!), await pixels(second!)];
+      let most = 0;
+      for (let index = 0; index < a.length; index += 1) {
+        most = Math.max(most, Math.abs(a[index]! - b[index]!));
+      }
+      return most;
+    },
+    [shown.toString('base64'), behind.toString('base64')],
+  );
+}
+
+async function openOverflow(page: Page, width: number, direction: 'ltr' | 'rtl') {
+  await resizeAndSettle(page, { width, height: 700 });
+  await page.goto(`${fixtureRoute('page-header')}&segmented-overflow=1&direction=${direction}`);
+  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(page.locator('#overflow-days')).toBeVisible();
+}
+
+const OVERFLOWING = ['overflow-days', 'overflow-nights'] as const;
+
+for (const width of [320, 390]) {
+  for (const direction of ['ltr', 'rtl'] as const) {
+    for (const forcedColors of ['none', 'active'] as const) {
+      const name = `${width}px ${direction}, forced colors ${forcedColors}`;
+
+      test(`an overflowing control fades only where options are hidden, ${name}`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ forcedColors });
+        await openOverflow(page, width, direction);
+        const [startSide, endSide] =
+          direction === 'ltr' ? (['left', 'right'] as const) : (['right', 'left'] as const);
+        for (const id of OVERFLOWING) {
+          const control = page.locator(`#${id}`);
+          for (const [where, start, end] of [
+            ['start', false, true],
+            ['middle', true, true],
+            ['end', true, false],
+          ] as const) {
+            await scrollControl(control, where);
+            await expect
+              .poll(async () => {
+                const state = await scrollState(control);
+                return { start: state.start, end: state.end };
+              })
+              .toStrictEqual({ start, end });
+            expect(await stateOf(control, 'mask')).toContain('linear-gradient');
+            if (start) expect(await edgeDifference(page, control, startSide)).toBeLessThan(16);
+            if (end) expect(await edgeDifference(page, control, endSide)).toBeLessThan(16);
+          }
+        }
+        const fits = await scrollState(page.locator('#overflow-fits'));
+        expect(fits).toMatchObject({ overflows: false, start: false, end: false, mask: 'none' });
+      });
+
+      test(`the chosen and focused options stay clear of the fade, ${name}`, async ({ page }) => {
+        await page.emulateMedia({ forcedColors });
+        await openOverflow(page, width, direction);
+        // On first render, with the page where it was.
+        for (const id of OVERFLOWING) {
+          const control = page.locator(`#${id}`);
+          await expect.poll(() => stateOf(control, 'chosenUnder'), { message: id }).toBe(false);
+          expect(await stateOf(control, 'pageScroll')).toBe(0);
+        }
+        // After the choice changes from outside the control, to the other end.
+        await page
+          .getByRole('button', { name: 'First night' })
+          .evaluate((button) => (button as HTMLButtonElement).click());
+        const nights = page.locator('#overflow-nights');
+        await expect(nights.locator('[data-cinder-selected]')).toHaveText('Monday');
+        await expect.poll(() => stateOf(nights, 'chosenUnder')).toBe(false);
+        expect(await stateOf(nights, 'pageScroll')).toBe(0);
+        // Every option reached from the keyboard, forwards and back.
+        const days = page.locator('#overflow-days');
+        const links = days.getByRole('link');
+        const count = await links.count();
+        await links.first().focus();
+        await page.keyboard.press('Shift+Tab');
+        for (let index = 0; index < count; index += 1) {
+          await page.keyboard.press('Tab');
+          await expect(links.nth(index)).toBeFocused();
+          await expect.poll(() => stateOf(days, 'focusedUnder')).toBe(false);
+        }
+        for (let index = count - 2; index >= 0; index -= 1) {
+          await page.keyboard.press('Shift+Tab');
+          await expect.poll(() => stateOf(days, 'focusedUnder')).toBe(false);
+        }
+        await nights.locator('[data-cinder-selected]').focus();
+        for (let index = 0; index < 7; index += 1) {
+          await page.keyboard.press(direction === 'ltr' ? 'ArrowRight' : 'ArrowLeft');
+          await expect.poll(() => stateOf(nights, 'focusedUnder')).toBe(false);
+          await expect.poll(() => stateOf(nights, 'chosenUnder')).toBe(false);
+        }
+      });
+    }
+  }
+}
+
+test('narrowing a wide control brings the chosen option into view', async ({ page }) => {
+  await openOverflow(page, 1280, 'ltr');
+  await resizeAndSettle(page, { width: 390, height: 700 });
+  const nights = page.locator('#overflow-nights');
+  await expect.poll(() => stateOf(nights, 'overflows')).toBe(true);
+  await expect.poll(() => stateOf(nights, 'chosenUnder')).toBe(false);
+});
