@@ -1,7 +1,7 @@
 {
   "issue": "COR-3567",
   "branch": "steve/cor-3567-billing-release",
-  "checkedAt": "0d1f81c3f2ffd58934a8e0b45e22df52008bcc2e",
+  "checkedAt": "3e7245119abbcaee95f143bfc530f1ec30425bcd",
   "briefVersion": "0ccadb3d3b47",
   "status": "BLOCKED",
   "criteria": [
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "testing/workerd/src/billing-guide.integration.test.ts fails on a wrong block with no blank line above it, fenced with tildes or indented, and on a changed file; billing release:check 20 blocks 0 problems. It runs in the isolated lane (test:slow) and in focused-checks, not in test."
+      "evidence": "testing/workerd/src/billing-guide.test.ts, in the fast test lane, fails on a wrong code block, a changed file, and a command naming a script or file that is not there; focused-checks.ts --dry-run selects it for a README-only change and a worker.ts-only change. billing release:check 21 blocks, 0 problems."
     },
     {
       "id": "AC7",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "not-met",
-      "evidence": "The coordinator's. billing push now also reads /v1/account, which a restricted key with only the listed push permissions may be refused."
+      "evidence": "The coordinator's. billing push also reads /v1/account, which a restricted key with only the listed push permissions may be refused."
     },
     {
       "id": "AC9",
