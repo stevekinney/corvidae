@@ -403,6 +403,89 @@
     background: transparent;
   }
 
+  /* ----------------------------------------
+ * `edged={false}`
+ *
+ * One fill and no line. In light the raised surface is the page's own white, so the card takes the
+ * tint an unedged GroupedList takes. The element also carries `data-cinder-edge="none"`, so no
+ * `border` or `shadow` edge applies.
+ * ---------------------------------------- */
+
+  .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain']) {
+    --_cinder-card-fill: var(--cinder-surface-inset);
+    background: var(--_cinder-card-fill);
+    background-clip: border-box;
+    border-color: transparent;
+  }
+
+  .cinder-card[data-cinder-edged='false'][data-cinder-tone='danger'] {
+    --_cinder-card-fill: var(--cinder-status-danger-background);
+  }
+
+  /* A muted region too: its tint is the card's own fill, so painted it could only be seen as a grey
+     patch left behind when the card washes on hover or press. */
+  .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain'])
+    > :is(.cinder-card__header, .cinder-card__body, .cinder-card__footer) {
+    background: transparent;
+  }
+
+  /* An unedged well or muted region is part of the one fill, so header, body and footer are spaced as
+     a card spaces them: no padding for a band that cannot be seen. */
+  .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain'])
+    > .cinder-card__header:not([data-cinder-divider])
+    + .cinder-card__body:not([data-cinder-padding='none']),
+  .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain'])
+    > .cinder-card__body:not([data-cinder-padding='none'])
+    + .cinder-card__footer {
+    padding-block-start: 0;
+  }
+
+  /* With no line to strengthen, hover and press change the fill: the washes a linked row takes. */
+  .cinder-card[data-cinder-edged='false'] {
+    --_cinder-card-hover: var(--cinder-surface-hover);
+    --_cinder-card-pressed: var(--cinder-surface-pressed);
+  }
+
+  /* The danger tint has no wash of its own, so it deepens toward its own text color. */
+  .cinder-card[data-cinder-edged='false'][data-cinder-tone='danger'] {
+    --_cinder-card-hover: color-mix(
+      in oklch,
+      var(--cinder-status-danger-background),
+      var(--cinder-status-danger-text) 6%
+    );
+    --_cinder-card-pressed: color-mix(
+      in oklch,
+      var(--cinder-status-danger-background),
+      var(--cinder-status-danger-text) 12%
+    );
+  }
+
+  @media (hover: hover) {
+    .cinder-card[data-cinder-edged='false'][data-cinder-interactive]:not(
+        [data-cinder-variant='plain']
+      ):hover {
+      background: var(--_cinder-card-hover);
+    }
+  }
+
+  .cinder-card[data-cinder-edged='false'][data-cinder-interactive]:not(
+      [data-cinder-variant='plain']
+    ):active {
+    background: var(--_cinder-card-pressed);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-card[data-cinder-edged='false']:not([data-cinder-variant='plain']) {
+      border-color: CanvasText;
+    }
+
+    .cinder-card[data-cinder-edged='false'][data-cinder-interactive]:not(
+        [data-cinder-variant='plain']
+      ):is(:hover, :active) {
+      border-color: Highlight;
+    }
+  }
+
   @media (forced-colors: active) {
     .cinder-card[data-cinder-tone='danger'] {
       background: Canvas;

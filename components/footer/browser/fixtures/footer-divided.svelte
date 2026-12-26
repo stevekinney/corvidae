@@ -34,11 +34,11 @@
   {#each kinds as { testId, divided } (testId)}
     <div data-testid={testId}>
       <Footer
-        brand="Cheap Date"
+        brand="Studio hours"
         description="Happy hours going on now, closest first."
         {groups}
         {legalLinks}
-        copyright="© 2026 Cheap Date"
+        copyright="© 2026 Studio hours"
         label="{testId} footer"
         {divided}
       />
@@ -48,9 +48,9 @@
     <div data-testid="centered-{testId}">
       <Footer
         layout="centered"
-        brand="Cheap Date"
+        brand="Studio hours"
         {legalLinks}
-        copyright="© 2026 Cheap Date"
+        copyright="© 2026 Studio hours"
         label="{testId} centred footer"
         {divided}
       />

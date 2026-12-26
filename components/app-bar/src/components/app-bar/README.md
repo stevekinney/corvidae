@@ -2,6 +2,8 @@
 
 The title sits on one line and ends in an ellipsis. Set `titleWrap` for a page whose title is a name that must be read in full: the title then takes as many lines as it needs and the bar grows with it.
 
+A link can be the title: pass a `title` snippet that holds the link and nothing else. On one line a long one is cut with an ellipsis, and while it has keyboard focus its ring stays whole around the words that show.
+
 <!-- generated:a11y-record:required -->
 
 `AppBar` is a sticky top bar of translucent material for a page: Back and any leading content, the page's title, and trailing icon actions. It is 56px tall and draws no rule. Its surface is the canvas mixed at 82% with a 16px backdrop blur, so what scrolls under it shows through softly, and it is opaque where the platform cannot blur or when the person asks for less transparency. It is not a [`Toolbar`](../../../../toolbar/src/components/toolbar/README.md), which is the WAI-ARIA control group with arrow-key navigation, and not a [`Navigation`](../../../../navigation/src/components/navigation/README.md), which is a bar of navigation items.

@@ -24,6 +24,20 @@ A Section ends at its header when you omit the content or the children snippet r
 </Section>
 ```
 
+### A section of a wide page
+
+`size="large"` sets a 24px title, and 20px when the section is narrower than 30rem, as on a phone. It changes only that section's title: the description, the actions' own size, the space around the header and any section inside it stay as they are. Like `display`, it is sized by its own width and takes its parent's full width, so put sections that sit side by side each in a wrapper of its own.
+
+```svelte
+<script lang="ts">
+  import { Section } from '@lostgradient/cinder';
+</script>
+
+<Section size="large" title="This week">
+  <p>Nothing scheduled.</p>
+</Section>
+```
+
 ### A marketing section intro
 
 On a marketing page, `size="display"` gives the header a large title sized by the section's own width and a larger description, and `align="center"` centres the header and stacks any actions under the description. `eyebrow` adds a short neutral line above the title, grouped with it in an `<hgroup>`. The content below is unchanged, so a centred intro can sit over a grid of `PricingCard`s or a list of questions.
@@ -80,7 +94,7 @@ A section that directly follows another section takes a `--cinder-space-8` top m
 | `description` | `string` | no | — | Supporting line under the heading, in muted text. |
 | `eyebrow` | `string` | no | — | A short neutral line above the title, such as "Pricing" or "FAQ". It is grouped with the title in an `<hgroup>`. |
 | `level` | `2` \| `3` \| `4` \| `5` \| `6` | no | `2` | Heading level of the title. Pick the level that fits the page outline. |
-| `size` | `"default"` \| `"display"` | no | `"default"` | The header's size. `display` sets a large title sized by the section's width, for a marketing page's section intro. |
+| `size` | `"default"` \| `"large"` \| `"display"` | no | `"default"` | The header's size. `large` sets a 24px title, 20px in a column narrower than 30rem. `display` sets a larger title sized by the section's width, for a marketing page's section intro. |
 | `title` | `string` | yes | — | The section's heading text. |
 | `actions` | `(opaque)` | no | — | Controls aligned with the heading, such as an "Add" or "See all" button. They never make the header taller than its title. Not expressible in JSON Schema; see the component types for the signature. |
 | `children` | `(opaque)` | no | — | The section's content. Children never shrink inside a flex or scroll parent. Not expressible in JSON Schema; see the component types for the signature. |

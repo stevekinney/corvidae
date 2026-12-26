@@ -217,6 +217,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('card') },
       edge: { optional: true, type_kind: 'TSTypeReference', default: L('border') },
+      // COR-3620: a filled card with no line or shadow.
+      edged: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       headerDivider: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       tone: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       suggestedLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Suggested') },
