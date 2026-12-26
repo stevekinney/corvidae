@@ -1,7 +1,7 @@
 {
   "issue": "COR-3564_COR-3638",
   "branch": "steve/cor-3564-billing-checkout",
-  "checkedAt": "ad772c158c897461bf398b1c6e4efd38a4847a36",
+  "checkedAt": "f81cf60946601634f20daf71ca2b422a3703a542",
   "briefVersion": "d114ec40dbec",
   "status": "READY",
   "criteria": [
@@ -73,7 +73,7 @@
     {
       "id": "COR-3564 AC14",
       "status": "met-on-branch",
-      "evidence": "Cases written; NOT verified against Stripe, passing only against the fake in sandbox.test-support.ts. Unprobed: POST /v1/payment_pages/<session> with promotion_code, and confirming a zero-total session. The coordinator runs test:sandbox."
+      "evidence": "Cases in scripts/sandbox-billing.ts; the coordinator ran test:sandbox against Stripe and reported every case passing at aecacf5b24. The worker never ran it."
     },
     {
       "id": "COR-3564 AC15",
@@ -113,7 +113,7 @@
     {
       "id": "COR-3638 AC7",
       "status": "met-on-branch",
-      "evidence": "Case written in sandbox-billing.ts; NOT verified against Stripe, passing only against the fake. The coordinator runs test:sandbox."
+      "evidence": "Cases in scripts/sandbox-billing.ts; the coordinator ran test:sandbox against Stripe and reported every case passing at aecacf5b24. The worker never ran it."
     },
     {
       "id": "COR-3638 AC8",
