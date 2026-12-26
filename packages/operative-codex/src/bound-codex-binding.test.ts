@@ -71,8 +71,10 @@ describe('AC1: a call starts under the selected account and mode', () => {
       forkPoint: expect.anything(),
     });
     expect(host.daemon.connects).toEqual([{ mode: 'start', billing: 'plan-token' }]);
-    expect(host.daemon.threadParameters).toEqual([
-      expect.objectContaining({ cwd: '/work/app', sandbox: 'workspace-write' }),
+    expect(host.daemon.threadParameters).toEqual([expect.objectContaining({ cwd: '/work/app' })]);
+    expect(host.daemon.threadParameters[0]).not.toHaveProperty('sandbox');
+    expect(host.daemon.turnParameters).toEqual([
+      { sandboxPolicy: expect.objectContaining({ type: 'workspaceWrite', networkAccess: false }) },
     ]);
     expect(host.daemon.inputs).toEqual(['write the report']);
     expect(host.credentials.reads.every((reference) => reference === 'vault/plan')).toBe(true);
