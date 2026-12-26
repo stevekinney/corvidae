@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3480",
+  "branch": "steve/cor-3480-unhydrated-contract",
+  "checkedAt": "37366cf7a59b6b21c53e51e250d2b8d2a2d08eac",
+  "briefVersion": "5b46c62dfb02",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "PLATFORM-POLICY.md section Unhydrated pages; the components/core/README.md authoring checklist links to it"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "discoverContractComponents reads component metadata; unhydrated-contract.integration.test.ts renders every component"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-contract.integration.test.ts passed at 37366cf7a5; literal default-children text, named fields and own forms"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-contract.playwright.ts passed at 37366cf7a5; text is judged where the caller passed it, so a component's own wording is not"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "parseUnhydratedExemptions rejects a missing reason (component-meta.test.ts); both suites fail a stale exemption"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Accordion, NumberInput and Image reverted one at a time on a Sprite at 7fcbb122af, each failing with component and rule; outputs in the pull request body"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Pull request body: about 20 seconds isolated, about 8 minutes browser on 4 workers, what it catches, review date 2027-06-30"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-contract.playwright.ts opens server HTML through openServerRenderedPage with JavaScript off and on; 500 passed"
+    }
+  ]
+}
