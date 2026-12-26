@@ -14,6 +14,9 @@
     --_cinder-grouped-list-item-title-line: calc(
       var(--cinder-text-base) * var(--cinder-leading-snug, 1.35)
     );
+    /* The least height of a row. */
+    /* @runtime-state */
+    --_cinder-grouped-list-item-row-min: 2.75rem;
     /* The chevron's column: the 16px chevron and the gap before it. */
     /* @runtime-state */
     --_cinder-grouped-list-item-chevron-column: calc(1rem + var(--cinder-space-3));
@@ -21,7 +24,7 @@
     position: relative;
     display: flex;
     align-items: stretch;
-    min-block-size: 2.75rem;
+    min-block-size: var(--_cinder-grouped-list-item-row-min);
     padding-inline-start: var(--cinder-space-4);
     /* Beside a ListDetail's Hide handle, which floats over the rows at the divider, the row ends that
        far early (`--_cinder-list-detail-handle-inset`), so a trailing value, action or chevron is
@@ -1049,7 +1052,8 @@
     padding-block-start: max(
       var(--cinder-space-2-5),
       (
-          2.75rem - var(--cinder-border-width) - var(--_cinder-grouped-list-item-title-line) -
+          var(--_cinder-grouped-list-item-row-min) - var(--cinder-border-width) -
+            var(--_cinder-grouped-list-item-title-line) -
             var(--_cinder-grouped-list-item-line-gap, 0px)
         ) /
         2

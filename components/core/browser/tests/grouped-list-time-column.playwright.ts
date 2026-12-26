@@ -276,7 +276,8 @@ for (const size of ['plain', 'zoom']) {
     test(`a ${width}px widest list keeps its words whole at ${size} text`, async ({ page }) => {
       await openNarrow(page, size);
       for (const list of LISTS) {
-        for (const [index, row] of (await readNarrow(page, `${list}-${width}`)).entries()) {
+        const rows = await readNarrow(page, `${list}-${width}`);
+        for (const [index, row] of rows.entries()) {
           const which = `${list} row ${index}`;
           expect.soft(row.brokenName, `${which}: name words`).toEqual([]);
           expect.soft(row.brokenWindow, `${which}: window halves`).toEqual([]);
