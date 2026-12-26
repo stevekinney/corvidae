@@ -38,6 +38,8 @@ Each applied choice, select, or custom facet has a Remove button beside the butt
 
 Set each `AppliedFilter.key` to its facet's key so the menu shows the value on that facet's row. A filter with no matching facet has its own removable row in the narrow menu. By default the narrow menu lists facets in `facets` order, then unmatched filters, then Search. With `appliedPlacement="leading"` it lists applied filters in `appliedFilters` order, including unmatched filters, then unused facets in `facets` order, then Search.
 
+Set `chipVisible: false` on an `AppliedFilter` while the page already shows that filter, such as in an open query builder. The narrow bar then draws no chip for it, and the Filter button still counts it. Set `count` when one entry stands for several filters, such as the conditions of one query.
+
 ## Usage
 
 ```svelte

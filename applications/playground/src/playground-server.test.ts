@@ -973,7 +973,8 @@ describe('/page/:name server-rendering surfaces', () => {
     expect(html).not.toContain('<div id="app"></div>');
     expect(html).toContain('data-component-page');
     // Real documentation content, not just a shell.
-    expect(html).toMatch(/<h1[^>]*>Alpha/);
+    // Svelte's hydration comments may stand between the tag and the name.
+    expect(html).toMatch(/<h1[^>]*>(?:<!--.*?-->)*Alpha/);
   });
 
   it('omits inline sourcemaps from the server-rendered head', async () => {
