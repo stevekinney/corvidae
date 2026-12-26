@@ -225,6 +225,29 @@ describe('FilterBar layout by viewport', () => {
     expect(layoutOf(container)).toBe('wide');
   });
 
+  test('a filter the page already shows is counted on Filter and drawn as no chip', () => {
+    setViewport(375);
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+      appliedFilters: [
+        {
+          key: 'attributes',
+          label: 'Search attributes',
+          value: '2 conditions',
+          count: 2,
+          chipVisible: false,
+        },
+        { key: 'updated', label: 'Updated', value: 'Last 24 hours' },
+      ],
+    });
+    expect(container.querySelector('.cinder-filter-bar__menu-count')?.textContent).toBe('3');
+    const chips = container.querySelector('.cinder-filter-bar__applied');
+    expect(chips?.textContent).toContain('Updated');
+    expect(chips?.textContent).not.toContain('Search attributes');
+  });
+
   test('a forced layout wins over the viewport', () => {
     setViewport(375);
     const { container } = render(FilterBar, {

@@ -80,7 +80,7 @@
   }
   .facts > div {
     display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: 5.75rem minmax(0, 1fr);
     /* Start, not baseline: a copyable value wraps beside its button, and a baseline taken from
        the button lifted the value's first line above its label. */
     align-items: start;

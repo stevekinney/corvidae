@@ -246,7 +246,7 @@
     align-content: start;
     gap: 16px;
     min-width: 0;
-    padding: 16px;
+    padding: 16px var(--theme-edge, 12px);
     overflow-wrap: anywhere;
     /* The surface the editor sits on, for a pinned row inside it to cover what scrolls beneath:
        the inspector column and the phone's modal sheet are both raised. */
@@ -311,7 +311,7 @@
   }
   .editor__facts > div {
     display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: 5.75rem minmax(0, 1fr);
     /* Start, not baseline: a copyable value wraps beside its button, and a baseline taken from
        the button lifted the value's first line above its label. */
     align-items: start;

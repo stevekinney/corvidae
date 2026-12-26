@@ -137,10 +137,33 @@ const dataRequest = (request: Request) =>
     .get("accept")
     ?.split(",")
     .some((type) => type.trim().split(";")[0] === dataMediaType) ?? false;
-const htmlRequest = (request: Request) =>
-  !request.headers.has("accept") ||
-  request.headers.get("accept")!.includes("text/html") ||
-  request.headers.get("accept") === "*/*";
+
+/**
+ * How much a client wants HTML: the `q` of the most specific type in its `Accept` that covers
+ * `text/html`, and whether nothing else ranks above it. Google's inspection tool, for one, sends a
+ * wildcard among other types.
+ */
+const htmlPreference = (request: Request) => {
+  const accept = request.headers.get("accept");
+  if (accept === null) return { quality: 1, preferred: true };
+  const types = accept.split(",").map((entry) => {
+    const [type = "", ...parameters] = entry
+      .split(";")
+      .map((part) => part.trim().toLowerCase());
+    const weight = parameters.find((parameter) => parameter.startsWith("q="));
+    const quality = weight === undefined ? 1 : Number(weight.slice(2));
+    return { type, quality: Number.isNaN(quality) ? 0 : quality };
+  });
+  const quality =
+    ["text/html", "text/*", "*/*"]
+      .map((covering) => types.find(({ type }) => type === covering))
+      .find((entry) => entry !== undefined)?.quality ?? 0;
+  return {
+    quality,
+    preferred: quality > 0 && types.every((entry) => entry.quality <= quality),
+  };
+};
+const htmlRequest = (request: Request) => htmlPreference(request).quality > 0;
 
 /**
  * Whether a request for an address no route matches is after a page, which the root layout's loads
@@ -153,8 +176,8 @@ const pageRequest = (request: Request, url: URL, base: string) => {
     return false;
   const destination = request.headers.get("sec-fetch-dest");
   return (
-    destination === null ||
-    ["document", "iframe", "frame"].includes(destination) ||
+    (destination === null && htmlPreference(request).preferred) ||
+    ["document", "iframe", "frame"].includes(destination ?? "") ||
     !!request.headers.get("accept")?.includes("text/html")
   );
 };

@@ -159,7 +159,7 @@ export async function selectContext(page: Page, context: PreviewContext): Promis
   const motionLabels = {
     default: 'Default',
     reduced: 'Reduced',
-    'forced-reduced-motion': 'Forced reduced',
+    'forced-reduced-motion': 'Always reduced',
   };
   // Motion is segments where they fit and a select where they do not.
   const motionLabel = motionLabels[context.motion];

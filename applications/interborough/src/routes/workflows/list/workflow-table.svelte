@@ -144,8 +144,14 @@
   <Table caption="Workflows" selectable={selectionEnabled} fit class="weft-workflows-table">
     <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
       <Table.Row>
-        <Table.HeaderCell label="Status" sizing="content">Status</Table.HeaderCell>
-        <Table.HeaderCell label={oneType ? 'Started' : 'Type'}
+        <Table.HeaderCell
+          label="Status"
+          sizing="content"
+          class="weft-workflows-table__status-heading">Status</Table.HeaderCell
+        >
+        <Table.HeaderCell
+          label={oneType ? 'Started' : 'Type'}
+          class="weft-workflows-table__type-heading"
           >{oneType ? 'Started' : 'Type'}</Table.HeaderCell
         >
         <Table.HeaderCell label="Workflow ID">Workflow ID</Table.HeaderCell>

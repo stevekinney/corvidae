@@ -105,7 +105,7 @@ describe('WorkflowList', () => {
     expect(await findByText('No workflow runs match')).not.toBeNull();
   });
 
-  test('separates the scoped snapshot sentence from its workflow link', async () => {
+  test('holds the live switch and the workflow link in the header, with no sentence about either', async () => {
     fetchScript.routeJsonRpcMethod('weft.workflows.list', {
       items: [],
       total: 0,
@@ -121,7 +121,9 @@ describe('WorkflowList', () => {
       },
     });
     const link = await findByRole('link', { name: 'Open the workflow' });
-    expect(link.parentElement?.textContent).toMatch(/start\.\s+Open the workflow/);
+    const header = link.closest('.cinder-page-header')!;
+    expect(header.contains(await findByRole('switch', { name: 'Live updates' }))).toBe(true);
+    expect(header.textContent).not.toMatch(/new runs|refresh/);
   });
 
   test('normalizes pagination from the address like the former REST read', async () => {

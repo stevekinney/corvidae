@@ -1061,9 +1061,6 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
       await expect(page.locator('.weft-shell-outlet')).toHaveAttribute('data-width', 'content');
       const open = page.getByRole('link', { name: 'Open the workflow', exact: true });
       await expect(open).toBeVisible();
-      await expect(page.locator('p').filter({ has: open })).toContainText(
-        'start. Open the workflow',
-      );
       const search = page.getByRole('searchbox', { name: 'Filter by workflow ID prefix' });
       await expect(search).toBeVisible();
       const placeholderFits = await search.evaluate((element) => {

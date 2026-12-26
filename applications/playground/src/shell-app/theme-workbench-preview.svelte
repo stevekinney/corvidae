@@ -96,7 +96,7 @@
   const MOTION_LABELS: Record<ThemePreviewMotion, string> = {
     default: 'Default',
     reduced: 'Reduced',
-    'forced-reduced-motion': 'Forced reduced',
+    'forced-reduced-motion': 'Always reduced',
   };
 
   // The initial scene is part of the frame URL; later changes arrive as messages, so the
