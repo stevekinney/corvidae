@@ -3,7 +3,7 @@
    * The article page (`/article`): a long article written as plain HTML and styled by one class,
    * `.cinder-article`, with every element that class covers. The page adds only its column.
    */
-  import { Callout, CodeBlock } from '@lostgradient/cinder';
+  import { CodeBlock } from '@lostgradient/cinder';
 
   import { depictHighlighter } from '../depict-highlighter.ts';
 
@@ -117,10 +117,10 @@
         {/each}
       </tbody>
     </table>
-    <Callout title="Measure on the slowest phone you own">
-      A fast laptop hides the cost of every image. The figures above come from a five-year-old phone
-      on a train.
-    </Callout>
+    <p>
+      A fast laptop hides the cost of every image, so measure on the slowest phone you own. The
+      figures above come from a five-year-old phone on a train.
+    </p>
 
     <h2>Pictures and their captions</h2>
     <p>

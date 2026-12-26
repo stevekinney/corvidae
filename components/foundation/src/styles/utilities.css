@@ -205,6 +205,7 @@ svg.cinder-icon-lg {
   --_cinder-prose-pre-padding: var(--cinder-space-3);
   --_cinder-prose-pre-line-height: var(--cinder-leading-relaxed);
   --_cinder-prose-pre-size: initial;
+  --_cinder-prose-pre-direction: initial;
   --_cinder-prose-inline-code-size: 0.9em;
   --_cinder-prose-heading-code-size: 0.9em;
   --_cinder-prose-table-display: initial;
@@ -302,6 +303,7 @@ svg.cinder-icon-lg {
   --_cinder-prose-pre-padding: var(--cinder-code-block-padding);
   --_cinder-prose-pre-line-height: var(--cinder-reading-code-line-height);
   --_cinder-prose-pre-size: var(--cinder-reading-code-font-size);
+  --_cinder-prose-pre-direction: ltr;
   --_cinder-prose-inline-code-size: var(--cinder-reading-code-font-size);
   --_cinder-prose-heading-code-size: 0.9em;
   --_cinder-prose-table-display: block;
@@ -639,6 +641,8 @@ svg.cinder-icon-lg {
       background: var(--cinder-surface-inset);
       font-size: var(--_cinder-prose-pre-size, revert-layer);
       line-height: var(--_cinder-prose-pre-line-height);
+      /* Source code reads left to right on a right-to-left page too. */
+      direction: var(--_cinder-prose-pre-direction, revert-layer);
     }
 
     :where(pre) > &:where(code) {

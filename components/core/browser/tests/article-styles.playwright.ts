@@ -132,3 +132,10 @@ test('at 390px a wide table and a long code line scroll inside the article', asy
     ),
   ).toBeLessThanOrEqual(0);
 });
+
+test('a plain code block stays left to right on a right-to-left page', async ({ page }) => {
+  await open(page, 834);
+  await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+  const block = page.getByTestId('article').locator(':scope > pre');
+  expect(await block.evaluate((element) => getComputedStyle(element).direction)).toBe('ltr');
+});
