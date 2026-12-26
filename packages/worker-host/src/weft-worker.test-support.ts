@@ -57,7 +57,7 @@ const realFetch = globalThis.fetch;
 const RealWebSocket = globalThis.WebSocket;
 
 /** What a test does to the traffic between a client and the server. */
-export function createTap() {
+function createTap() {
   const sockets = new Set<WebSocket>();
   const state = {
     /** Every long-poll request fails while this holds. */
@@ -172,7 +172,7 @@ export type EngineRigOptions = Readonly<{
 }>;
 
 /** A real engine and server whose `ctx.run()` dispatches to remote Workers only. */
-export async function createEngineRig(options: EngineRigOptions = {}) {
+async function createEngineRig(options: EngineRigOptions = {}) {
   // `create` starts the timer scheduler, without which a retry's backoff may never end.
   const engine = await Engine.create({
     recover: false,
@@ -330,7 +330,7 @@ function gates() {
 }
 
 /** One enrolled installation with an approved plan connection, which outlives its hosts. */
-export async function createEnrolledMachine() {
+async function createEnrolledMachine() {
   const installation = createInstallation();
   const enrolled = await installation.host().enroll(approving());
   if (!enrolled.ok) throw new Error(enrolled.code);
