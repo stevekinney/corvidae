@@ -4,9 +4,12 @@
     Checkbox,
     Chip,
     Drawer,
+    Dropdown,
     GroupedList,
     GroupedListItem,
     Modal,
+    MultiSelect,
+    Popover,
     Segment,
     SegmentedControl,
     SettingRow,
@@ -22,8 +25,17 @@
   let divided = $state(true);
   let long = $state(true);
   let controls = $state(false);
+  let wordy = $state(false);
+  let hoursOpen = $state(false);
 
-  function show(kind: Kind, rules: boolean, scrolls: boolean, filters = false): void {
+  function show(
+    kind: Kind,
+    rules: boolean,
+    scrolls: boolean,
+    filters = false,
+    longLabels = false,
+  ): void {
+    wordy = longLabels;
     controls = filters;
     divided = rules;
     long = scrolls;
@@ -65,6 +77,29 @@
     <Chip mode="toggle" label="Dogs welcome" pressed />
   </div>
   <Checkbox id="late" label="Open late" checked />
+  <!-- Its clear button paints at `z-index: 2`. -->
+  <MultiSelect
+    id="features"
+    label="Features"
+    items={[{ id: 'patio', label: 'Patio' }]}
+    selectedIds={['patio']}
+  />
+  <!-- A popover and a menu opened from the body stand above the fade. -->
+  <Popover bind:open={hoursOpen} focusManagement="preserve" label="Hours">
+    {#snippet trigger()}<Button
+        variant="secondary"
+        label="Show hours"
+        onclick={() => (hoursOpen = !hoursOpen)}
+      />{/snippet}
+    <p>Open from noon until late.</p>
+  </Popover>
+  <Dropdown id="order">
+    <Dropdown.Trigger>Order</Dropdown.Trigger>
+    <Dropdown.Menu>
+      <Dropdown.Item>Nearest first</Dropdown.Item>
+      <Dropdown.Item>Cheapest first</Dropdown.Item>
+    </Dropdown.Menu>
+  </Dropdown>
   {@render paragraphs(48)}
 {/snippet}
 
@@ -80,8 +115,8 @@
 {/snippet}
 
 {#snippet actions()}
-  <Button variant="secondary" label="Reset" />
-  <Button label="Show places" />
+  <Button variant="secondary" label={wordy ? 'Reset every filter to its default' : 'Reset'} />
+  <Button label={wordy ? 'Show every place that matches' : 'Show places'} />
 {/snippet}
 
 <div class="example-frame">
@@ -90,6 +125,8 @@
     <Button label="Open {kind} undivided" onclick={() => show(kind, false, true)} />
     <Button label="Open {kind} undivided short" onclick={() => show(kind, false, false)} />
     <Button label="Open {kind} undivided controls" onclick={() => show(kind, false, true, true)} />
+    <Button label="Open {kind} divided controls" onclick={() => show(kind, true, true, true)} />
+    <Button label="Open {kind} wordy" onclick={() => show(kind, true, true, false, true)} />
   {/each}
 </div>
 

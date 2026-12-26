@@ -109,23 +109,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
-/** How far, in one colour channel, what shows in a strip strays from the dialog's surface. */
-async function strayFromSurface(
+/** How far, in one colour channel, what shows in a strip strays from a surface's colour. */
+async function strayFrom(
   page: Page,
   clip: { x: number; y: number; width: number; height: number },
-  panel: Locator,
+  reference: Locator,
 ): Promise<number> {
   const picture = await page.screenshot({ clip });
   // A non-modal drawer's header paints nothing of its own: the surface is the nearest one that does.
-  const surface = await panel
-    .locator('.cinder-drawer__header, .cinder-modal__header')
-    .evaluate((header) => {
-      let element: Element = header;
-      while (getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)') {
-        element = element.parentElement!;
-      }
-      return getComputedStyle(element).backgroundColor;
-    });
+  const surface = await reference.evaluate((start) => {
+    let element: Element = start;
+    while (getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)') {
+      element = element.parentElement!;
+    }
+    return getComputedStyle(element).backgroundColor;
+  });
   return page.evaluate(
     async ({ encoded, colour }) => {
       const response = await fetch(`data:image/png;base64,${encoded}`);
@@ -148,6 +146,13 @@ async function strayFromSurface(
   );
 }
 
+/** How far what shows in a strip strays from the dialog's own surface. */
+const strayFromSurface = (
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number },
+  panel: Locator,
+) => strayFrom(page, clip, panel.locator('.cinder-drawer__header, .cinder-modal__header'));
+
 /** What a filter sheet is made of, each of which paints as a positioned box. */
 const underTheEdge = [
   { name: 'a grouped row', selector: '.cinder-grouped-list-item__trailing' },
@@ -155,51 +160,148 @@ const underTheEdge = [
   { name: 'a switch', selector: '.cinder-setting-row .cinder-toggle input' },
   { name: 'a pressed chip', selector: '.cinder-chip' },
   { name: 'a checkbox', selector: 'input.cinder-checkbox' },
+  { name: 'a clear button at z-index 2', selector: '.cinder-multi-select__clear' },
 ] as const;
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const { name, kind, viewport, block } of surfaces) {
-    test(`${colorScheme}: ${name} with divided={false} fades every control under its header and footer`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-      await page.addInitScript(
-        (theme) => localStorage.setItem('browser-fixture-theme', theme),
-        colorScheme,
-      );
-      await resizeAndSettle(page, viewport);
-      const panel = await show(page, block, `Open ${kind} undivided controls`);
+    for (const { form, edges } of [
+      { form: 'undivided', edges: ['start', 'end'] },
+      // A divided body fades at its end only.
+      { form: 'divided', edges: ['end'] },
+    ] as const) {
+      test(`${colorScheme}: ${name}, ${form}, fades every control that scrolls under its fades`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        await page.addInitScript(
+          (theme) => localStorage.setItem('browser-fixture-theme', theme),
+          colorScheme,
+        );
+        await resizeAndSettle(page, viewport);
+        const panel = await show(page, block, `Open ${kind} ${form} controls`);
+        const body = panel.locator(`.cinder-${block}__body`);
+        await expect(body).toHaveAttribute('data-cinder-scrollable', '');
+        expect(
+          await body
+            .locator('.cinder-multi-select__clear')
+            .evaluate((element) => Number(getComputedStyle(element).zIndex)),
+        ).toBeGreaterThanOrEqual(2);
+        for (const edge of edges) {
+          for (const control of underTheEdge) {
+            const target = body.locator(control.selector).first();
+            // Put the control's middle on the body's edge, so half of it has scrolled under.
+            const { straddles, ...clip } = await target.evaluate((element, side) => {
+              const scroller = element.closest('.cinder-drawer__body, .cinder-modal__body')!;
+              const own = element.getBoundingClientRect();
+              const outer = scroller.getBoundingClientRect();
+              const line = side === 'start' ? outer.top : outer.bottom;
+              scroller.scrollTop += own.top + own.height / 2 - line;
+              const moved = element.getBoundingClientRect();
+              return {
+                straddles: moved.top < line - 1 && moved.bottom > line + 1,
+                x: moved.x,
+                y: side === 'start' ? line : line - 1,
+                width: moved.width,
+                height: 1,
+              };
+            }, edge);
+            expect(straddles, `${control.name} stands across the ${edge} edge`).toBe(true);
+            await expect
+              .poll(() => strayFromSurface(page, clip, panel), {
+                message: `${control.name} at the ${edge} edge`,
+              })
+              .toBeLessThanOrEqual(16);
+          }
+        }
+      });
+    }
+  }
+}
+
+for (const [kind, block, viewport] of [
+  ['side', 'drawer', desk],
+  ['modal', 'modal', desk],
+  ['bottom', 'drawer', phone],
+  ['modal', 'modal', phone],
+] as const) {
+  test(`a popover and a menu from the body of a ${kind} ${block} at ${viewport.width}px stand above the fade`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await resizeAndSettle(page, viewport);
+    for (const { name, overlay } of [
+      { name: 'Show hours', overlay: '.cinder-popover' },
+      { name: 'Order', overlay: '.cinder-dropdown-menu' },
+    ]) {
+      // A dialog of its own for each, so nothing the last one left open is in the way.
+      const panel = await show(page, block, `Open ${kind} divided controls`);
       const body = panel.locator(`.cinder-${block}__body`);
       await expect(body).toHaveAttribute('data-cinder-scrollable', '');
-      for (const edge of ['start', 'end'] as const) {
-        for (const control of underTheEdge) {
-          const target = body.locator(control.selector).first();
-          // Put the control's middle on the body's edge, so half of it has scrolled under.
-          const { straddles, ...clip } = await target.evaluate((element, side) => {
-            const scroller = element.closest('.cinder-drawer__body, .cinder-modal__body')!;
-            const own = element.getBoundingClientRect();
-            const outer = scroller.getBoundingClientRect();
-            const line = side === 'start' ? outer.top : outer.bottom;
-            scroller.scrollTop += own.top + own.height / 2 - line;
-            const moved = element.getBoundingClientRect();
-            return {
-              straddles: moved.top < line - 1 && moved.bottom > line + 1,
-              x: moved.x,
-              y: side === 'start' ? line : line - 1,
-              width: moved.width,
-              height: 1,
-            };
-          }, edge);
-          expect(straddles, `${control.name} stands across the ${edge} edge`).toBe(true);
-          await expect
-            .poll(() => strayFromSurface(page, clip, panel), {
-              message: `${control.name} at the ${edge} edge`,
-            })
-            .toBeLessThanOrEqual(16);
-        }
-      }
+      const trigger = body.getByRole('button', { name, exact: true });
+      // Just above the fade, so what opens below the trigger lies over it.
+      await trigger.evaluate((element) => {
+        const scroller = element.closest('.cinder-drawer__body, .cinder-modal__body')!;
+        const own = element.getBoundingClientRect();
+        const outer = scroller.getBoundingClientRect();
+        scroller.scrollTop += own.bottom - (outer.bottom - 24);
+      });
+      const edge = await body.evaluate((element) => element.getBoundingClientRect().bottom - 2);
+      await trigger.click();
+      const opened = page.locator(overlay).filter({ visible: true });
+      await expect(opened).toBeVisible();
+      await expect
+        .poll(async () => {
+          const box = (await opened.boundingBox())!;
+          return box.y < edge && box.y + box.height > edge;
+        }, `${name} lies across the fade`)
+        .toBe(true);
+      const box = (await opened.boundingBox())!;
+      await expect
+        .poll(
+          () => strayFrom(page, { x: box.x + 2, y: edge, width: 3, height: 1 }, opened),
+          `${name} is not faded`,
+        )
+        .toBeLessThanOrEqual(16);
+    }
+  });
+}
+
+for (const [kind, block, viewport] of [
+  ['bottom', 'drawer', phone],
+  ['side', 'drawer', desk],
+  ['modal', 'modal', phone],
+  ['modal', 'modal', desk],
+] as const) {
+  test(`Tab scrolls a control clear of the fade of a divided ${kind} ${block} at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await resizeAndSettle(page, viewport);
+    const panel = await show(page, block, `Open ${kind} divided controls`);
+    const chips = panel.locator(`.cinder-${block}__body button.cinder-chip`);
+    await chips.nth(1).evaluate((chip) => {
+      const scroller = chip.closest('.cinder-drawer__body, .cinder-modal__body')!;
+      scroller.scrollTop +=
+        chip.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + 2;
     });
-  }
+    await chips.nth(0).evaluate((chip: HTMLElement) => chip.focus({ preventScroll: true }));
+    await page.keyboard.press('Tab');
+    await expect(chips.nth(1)).toBeFocused();
+    // The end fade is the body's own, or a bottom sheet footer's where the body draws none.
+    const clearance = await chips.nth(1).evaluate((chip) => {
+      const scroller = chip.closest('.cinder-drawer__body, .cinder-modal__body')!;
+      const own = getComputedStyle(scroller, '::after');
+      const fade =
+        own.content === 'none' ? getComputedStyle(scroller.nextElementSibling!, '::before') : own;
+      return (
+        scroller.getBoundingClientRect().bottom -
+        chip.getBoundingClientRect().bottom -
+        parseFloat(fade.height)
+      );
+    });
+    expect(clearance, 'clear of the fade').toBeGreaterThanOrEqual(-1);
+  });
 }
 
 for (const [kind, block, viewport] of [

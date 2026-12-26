@@ -208,19 +208,9 @@
 
   /* What scrolls behind the header fades out under it instead. The fade reaches back over the
    * body's start padding to the header's edge. */
-  /* Keyboard focus scrolls a control clear of both fades, so neither hides its ring. A fade is
-   * `--cinder-space-6` tall, as the shared recipe draws it. */
+  /* Keyboard focus scrolls a control clear of the start fade too. */
   .cinder-modal__body.cinder-_scroll-fade-start {
-    scroll-padding-block: var(--cinder-space-6)
-      calc(var(--cinder-space-6) + var(--_cinder-scroll-fade-end-padding));
-  }
-
-  /* Grouped rows, segmented options, switches and checkboxes paint as positioned boxes at up to
-   * `z-index: 1`, which would sit over the fades and end hard at a header or footer that has no
-   * rule. 2 covers them and stays under a menu or popover. */
-  .cinder-modal__body.cinder-_scroll-fade-start::before,
-  .cinder-modal__body.cinder-_scroll-fade-start::after {
-    z-index: 2;
+    scroll-padding-block-start: var(--cinder-space-6);
   }
 
   /* The recipe's scroll timeline ramps over a tenth of the scroll range, which leaves a long body
@@ -397,6 +387,19 @@
      padding and the row it fades out shows again below it. */
   .cinder-modal__body.cinder-_scroll-fade {
     --_cinder-scroll-fade-end-padding: var(--cinder-space-4);
+
+    /* Keyboard focus scrolls a control clear of the fade, so it never hides a ring. A fade is
+     * `--cinder-space-6` tall, as the shared recipe draws it. */
+    scroll-padding-block-end: calc(var(--cinder-space-6) + var(--_cinder-scroll-fade-end-padding));
+  }
+
+  /* Layer order inside the panel: the header and controls in the body are positioned boxes at up to
+   * `z-index: 5` (grouped rows and checkboxes 1, a clear button or a range thumb 2, a data grid's
+   * cells 5). The fades stand above all of them, or those would paint over the fade and end hard at
+   * the footer, and far below a menu or popover (1100). */
+  .cinder-modal__body.cinder-_scroll-fade::before,
+  .cinder-modal__body.cinder-_scroll-fade::after {
+    z-index: 10;
   }
 
   /* A body with nothing in it takes no room. A confirmation whose only content is its failure (the
