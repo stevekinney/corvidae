@@ -635,7 +635,7 @@ describe('returnTo', () => {
     const made = await world();
     const returnTo = `/${'a'.repeat(2047)}`;
     expect(isCheckout(destination(await press(made.billing, 'pro.monthly', returnTo)))).toBe(true);
-    expect((await made.shop.record('ada')).checkout!.returnTo).toBe(returnTo);
+    expect(await made.shop.record('ada')).toMatchObject({ checkout: { returnTo } });
   });
 
   test('keeps its query, unchecked, with billing set', async () => {

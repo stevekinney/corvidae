@@ -67,7 +67,9 @@ describe('closeAccount', () => {
     await shop.billing.grant('ada', { feature: 'themes', reason: 'Beta tester' });
     shop.standIn.failNextPost({ afterTheWork: false });
     await shop.customers.ensureCustomer({ id: 'ada', email: 'ada@example.com' }).catch(() => {});
-    expect((await shop.record('ada')).customerRequest?.email).toBe('ada@example.com');
+    expect(await shop.record('ada')).toMatchObject({
+      customerRequest: { email: 'ada@example.com' },
+    });
     const written: AccountRecord[] = [];
     const { billing } = shop.connect({
       storage: {

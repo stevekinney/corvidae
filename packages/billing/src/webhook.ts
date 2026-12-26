@@ -106,9 +106,10 @@ export function createWebhook(
     );
     const entry: { reading: Promise<void>; next?: Promise<unknown> } = { reading: saved.promise };
     refreshing.set(accountId, entry);
-    void entry.reading.then(() => {
+    const forget = () => {
       if (refreshing.get(accountId) === entry && !entry.next) refreshing.delete(accountId);
-    });
+    };
+    void entry.reading.then(forget);
     return done;
   }
 

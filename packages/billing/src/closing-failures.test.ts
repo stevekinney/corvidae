@@ -47,7 +47,7 @@ describe('a next bill that cannot be previewed', () => {
       plan: { status: 'active' },
       features: ['export', 'priority'],
     });
-    expect((await billing.summary('ada')).plan).not.toHaveProperty('nextAmount');
+    expect(await billing.summary('ada')).not.toHaveProperty('plan.nextAmount');
     expect(shop.errors.map(({ code }) => code)).toEqual(['refresh-failed']);
     expect(shop.errors[0]!.message).not.toContain('card@example.com');
   });
@@ -56,7 +56,8 @@ describe('a next bill that cannot be previewed', () => {
     const { shop, subscription } = await discounted();
     const { billing, asked } = unpreviewable(shop);
     await billing.closeAccount('ada');
-    expect((await shop.stripe.subscriptions.retrieve(subscription)).status).toBe('canceled');
+    const after = await shop.stripe.subscriptions.retrieve(subscription);
+    expect(after.status).toBe('canceled');
     expect(asked).not.toContain(PREVIEW);
   });
 
@@ -69,7 +70,7 @@ describe('a next bill that cannot be previewed', () => {
     await held.reached;
     await shop.billing.closeAccount('ada');
     held.release();
-    expect((await refreshing).features).toEqual([]);
+    expect(await refreshing).toMatchObject({ features: [] });
   });
 });
 
@@ -79,8 +80,9 @@ describe('closing an account', () => {
     const { subscription } = await shop.buy('ada', 'pro.monthly');
     shop.standIn.setMetadata(subscription, {});
     await shop.billing.closeAccount('ada');
-    expect((await shop.stripe.subscriptions.retrieve(subscription)).status).toBe('canceled');
-    expect((await shop.billing.summary('ada')).plan).toBeNull();
+    const after = await shop.stripe.subscriptions.retrieve(subscription);
+    expect(after.status).toBe('canceled');
+    expect(await shop.billing.summary('ada')).toMatchObject({ plan: null });
     // Its session was paid and never read before the close, so that is said too.
     expect(shop.errors.map(({ code }) => code)).toEqual(['foreign-object', 'paid-after-closing']);
   });
@@ -92,7 +94,8 @@ describe('closing an account', () => {
     const { subscription } = await shop.buy('ada', 'pro.monthly');
     shop.standIn.setMetadata(subscription, {});
     await shop.billing.refresh('ada');
-    expect((await shop.stripe.subscriptions.retrieve(subscription)).status).toBe('canceled');
+    const after = await shop.stripe.subscriptions.retrieve(subscription);
+    expect(after.status).toBe('canceled');
   });
 
   test('expires a session it learns and does not save it', async () => {
@@ -108,9 +111,9 @@ describe('closing an account', () => {
       },
     });
     await press(billing, 'pro.monthly');
-    expect((await shop.record('ada')).checkout!.session).toBeNull();
+    expect(await shop.record('ada')).toMatchObject({ checkout: { session: null } });
     await shop.billing.closeAccount('ada');
-    expect((await shop.record('ada')).checkout!.session).toBeNull();
+    expect(await shop.record('ada')).toMatchObject({ checkout: { session: null } });
     expect(await watch.statusOf(watch.made[0]!)).toBe('expired');
   });
 });

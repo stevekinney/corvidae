@@ -516,7 +516,7 @@ describe('the event types', () => {
     await told.promise;
     shop.standIn.refund(charge);
     expect(await send(shop, 'charge.refunded', charge)).toBe(200);
-    expect((await shop.billing.summary('ada')).features).toEqual([]);
+    expect(await shop.billing.summary('ada')).toMatchObject({ features: [] });
   });
 
   test('for a closed account reopens nothing', async () => {
@@ -526,9 +526,10 @@ describe('the event types', () => {
     const { closedAt } = await shop.record('ada');
     const { subscription } = await shop.buy('ada', 'pro.monthly');
     expect(await send(shop, 'customer.subscription.created', subscription)).toBe(200);
-    expect((await shop.billing.summary('ada')).features).toEqual([]);
-    expect((await shop.record('ada')).closedAt).toBe(closedAt!);
-    expect((await shop.stripe.subscriptions.retrieve(subscription)).status).toBe('canceled');
+    expect(await shop.billing.summary('ada')).toMatchObject({ features: [] });
+    expect(await shop.record('ada')).toMatchObject({ closedAt });
+    const after = await shop.stripe.subscriptions.retrieve(subscription);
+    expect(after.status).toBe('canceled');
   });
 
   test('customer.deleted', async () => {

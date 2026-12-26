@@ -184,7 +184,7 @@ createBilling({
 });
 ```
 
-`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. It can also run twice for one `purchaseId`, when two calls refresh the account at once or the process stops at the wrong moment, so make it safe to repeat. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later.
+`onPurchase` runs at least once for each paid Checkout Session, and never for a renewal or a plan switch. A one-time purchase is paid when its charge succeeds, or at once if it was free, which leaves no charge, and a subscription when its first invoice is paid. `refresh` calls it after it saves the payment. If it throws, `refresh` still resolves, `onError` gets `purchase-hook-failed`, and each later `refresh` calls it again until it succeeds. It can also run twice for one `purchaseId`, when two calls refresh the account at once or the process stops at the wrong moment, so make it safe to repeat. Don't call `refresh` for that account from inside it. A purchase saved as paid while no `onPurchase` was set is never passed to one added later.
 
 ### Errors
 
@@ -199,16 +199,15 @@ createBilling({
 | `charge-unavailable` | Stripe no longer has a charge of a deleted customer. Its last state is kept. |
 | `multiple-subscriptions` | The account has two subscriptions that have not ended. |
 | `write-conflict` | The record kept changing, so the call rejected after five tries. |
-| `refresh-failed` | `refreshStale` could not refresh an account. `refresh` for that account rejects with the reason. `refreshStale` rejects with it, naming no account, when the store failed to move a key. |
+| `refresh-failed` | `refreshStale` could not refresh an account, or the webhook could not act on an event. `refresh` for that account rejects with the reason. `refreshStale` rejects with it, naming no account, when the store failed to move a key. Also reported when the next bill of a discounted plan could not be read, which saves no `nextAmount` and goes on. |
 | `purchase-hook-failed` | `onPurchase` threw. The next `refresh` calls it again. |
 | `catalog-not-pushed` | Stripe's price is missing or differs from the catalog. Run `billing push`. |
 | `checkout-failed` | A checkout, or the way back from one, met a failure of Stripe or the store. |
 | `portal-failed` | The portal could not be opened. |
-| `account-closed` | A closed account was given a grant or asked for a Stripe customer. The call rejects. |
 | `paid-after-closing` | A closed account's purchase was paid for. It gives nothing; refund it in Stripe if it is owed. |
 | `webhook-misconfigured` | A signed event that is not a thin one reached the webhook. |
 
-A call also rejects with `invalid-input` for an account id that is empty, longer than 256 bytes of UTF-8 or not valid Unicode, for a feature the catalog does not have, and for a grant, a `limit` or a `before` it cannot accept.
+A call also rejects with `invalid-input` for an account id that is empty, longer than 256 bytes of UTF-8 or not valid Unicode, for a feature the catalog does not have, and for a grant, a `limit` or a `before` it cannot accept. A grant for a closed account rejects with `account-closed`, which `onError` never hears.
 
 ## Selling
 
@@ -227,18 +226,18 @@ A call also rejects with `invalid-input` for an account id that is empty, longer
 | `GET /return` | Where Stripe's checkout leads back to. It redirects to `returnTo`. |
 | `POST /webhook` | Where Stripe sends its events. |
 
-Both posts are ordinary forms of your own pages: a request from another site gets 403, and so does an account whose `canManage` is `false`. `returnTo` is a path on the same origin, `/` unless given. The person comes back to it, from a checkout with `billing` added to its query:
+Both posts are ordinary forms of your own pages: a request from another site gets 403, and so does an account whose `canManage` is `false`. `returnTo` is a path on the same origin of up to 2,048 characters, `/` unless given. The person comes back to it, from a checkout with `billing` added to its query:
 
-| `billing`    | Means                                                 |
-| ------------ | ----------------------------------------------------- |
-| `paid`       | Paid, or nothing had to be paid.                      |
-| `processing` | Paid, or being paid, and not settled yet.             |
-| `cancelled`  | They left Stripe's checkout.                          |
-| `owned`      | They already have the one-time product.               |
-| `disputed`   | Its payment is disputed.                              |
-| `failed`     | Nothing was paid for, or Stripe could not be reached. |
+| `billing` | Means |
+| --- | --- |
+| `paid` | Paid, or nothing had to be paid. |
+| `processing` | Paid, or being paid, and not settled yet. Also said on the way back from a checkout when Stripe or the store cannot be reached, because they may have paid. |
+| `cancelled` | They left Stripe's checkout. |
+| `owned` | They already have the one-time product. |
+| `disputed` | Its payment is disputed. |
+| `failed` | Nothing was paid for, or no checkout or portal could be opened. |
 
-An account has at most one checkout that can be paid: starting another closes the first, whatever it was for. A subscriber who asks for a subscription goes to the portal instead. Stripe is asked for each price by its lookup key, and a press for one that differs from the catalog fails until you run `billing push`.
+An account has at most one checkout that can be paid: starting another closes the first, whatever it was for. A subscriber who asks for a subscription goes to the portal instead. Stripe is asked for each price by its lookup key, and a press for one that differs from the catalog fails until you run `billing push`. While a deployment changes the catalog or these options, presses answered by both versions can see `failed`, and work when tried again.
 
 A page whose `Content-Security-Policy` has a `form-action` directive must allow `https://checkout.stripe.com` and `https://billing.stripe.com`, because the browser follows the redirect of a form.
 
@@ -293,13 +292,13 @@ const destination = await stripe.v2.core.eventDestinations.create({
 
 Its signing secret, which starts with `whsec_`, is that deployment's `STRIPE_WEBHOOK_SECRET` and `stripe.webhookSecret`. Each deployment has its own.
 
-An event only says that something changed. The route checks its signature, finds the account and reads it from Stripe again, sharing one read among events that arrive together. It answers 500 when it could not, and Stripe sends the event again. Keep `refreshStale` on a schedule for an event that never arrives.
+An event only says that something changed. The route checks its signature, finds the account and reads it from Stripe again, sharing one read among events that arrive together. It answers 500 when it could not, and Stripe sends the event again. It answers 400 without reading a request that has no signature, 413 to a body over 256 KiB and 408 to one that takes more than 10 seconds to arrive. An event's own answer waits for the `onPurchase` calls its read made, but a slow one does not hold up the events after it, which may then call it again for the same `purchaseId`. Keep `refreshStale` on a schedule for an event that never arrives.
 
 The service and `billing push` each get their own restricted key: the service's is described above, and `billing push` needs write access to Products, Prices and Customer portal only. Give local work and CI a [sandbox](https://docs.stripe.com/sandboxes) of their own, apart from each other, so that one's events and catalog never reach the other. Billing does not use `STRIPE_PUBLISHABLE_KEY`, because nothing of Stripe's runs in your pages.
 
 ## Closing an account
 
-`closeAccount(accountId)` is for an account being deleted. It removes the grants and any saved email address, expires the open checkout, cancels every subscription at once, and leaves the account with no features for good. It can be run again, and has to be if it rejects. It does not refund anything, send a last invoice or delete the Stripe customer, so the person can still reach their invoices through the portal. Refund in Stripe if money is owed. A closed account cannot be reopened: someone who comes back gets a new account id.
+`closeAccount(accountId)` is for an account being deleted. It removes the grants and any saved email address, expires the open checkout, cancels at once every subscription of the account's own Stripe customers, whatever its metadata says, and leaves the account with no features for good. It can be run again, and has to be if it rejects. It does not refund anything, send a last invoice or delete the Stripe customer, so the person can still reach their invoices through the portal. Refund in Stripe if money is owed. A closed account cannot be reopened: someone who comes back gets a new account id.
 
 ## Testing
 
