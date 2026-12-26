@@ -64,14 +64,34 @@ export function removeStagedSecrets(home: string): void {
   if (staged.length > 0) synchronize(directory);
 }
 
+/** The file a secret reference names. */
+function secretPathOf(home: string, reference: string): string {
+  const name = referencePattern.exec(reference)?.[1];
+  if (name === undefined) throw new CommandFailure('A secret reference is not valid.');
+  return join(home, secretsDirectoryName, name);
+}
+
+/** Whether a secret's file is there, judged by its type alone: it is not opened. */
+export function inspectSecret(
+  home: string,
+  reference: string,
+): 'present' | 'absent' | 'unreadable' {
+  try {
+    const path = secretPathOf(home, reference);
+    const directory = lstatSync(join(home, secretsDirectoryName), { throwIfNoEntry: false });
+    if (directory === undefined) return 'absent';
+    if (!directory.isDirectory()) return 'unreadable';
+    const file = lstatSync(path, { throwIfNoEntry: false });
+    if (file === undefined) return 'absent';
+    return file.isFile() ? 'present' : 'unreadable';
+  } catch {
+    return 'unreadable';
+  }
+}
+
 export function createSecretStore(home: string): WorkerSecretStore {
   const directory = join(home, secretsDirectoryName);
-
-  function pathOf(reference: string): string {
-    const name = referencePattern.exec(reference)?.[1];
-    if (name === undefined) throw new CommandFailure('A secret reference is not valid.');
-    return join(directory, name);
-  }
+  const pathOf = (reference: string) => secretPathOf(home, reference);
 
   return {
     async put(reference, secret) {
