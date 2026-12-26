@@ -19,7 +19,7 @@
   import { isTerminalState, type TaskView } from '~/src/lib/bureau-tasks.ts';
   import { threadIdForTask } from './run-activity.ts';
   import { happenedOfRun, type HappenedInput } from './run-happened.ts';
-  import { durationWords } from './run-rows.ts';
+  import { elapsedWords } from './run-durations.ts';
 
   interface RunHappenedProps {
     task: TaskView;
@@ -129,7 +129,7 @@
       <li class="ib-run-happened__entry" data-state={entry.state}>
         <span class="ib-run-happened__title">{entry.title}</span>
         {#if entry.offsetMilliseconds !== undefined}
-          <span class="ib-run-happened__offset">+{durationWords(entry.offsetMilliseconds)}</span>
+          <span class="ib-run-happened__offset">+{elapsedWords(entry.offsetMilliseconds)}</span>
         {/if}
         {#if entry.detail !== undefined}
           <span class="ib-run-happened__detail">{entry.detail}</span>

@@ -12,12 +12,8 @@ import { z } from 'zod';
 
 import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 import { clockTime, clockTimeWithSeconds } from '~/src/lib/format/clock.ts';
-import {
-  formatCallDuration,
-  keyInput,
-  recordedTiming,
-  toolDisplayName,
-} from '~/src/routes/chat/tool-activity.ts';
+import { keyInput, recordedTiming, toolDisplayName } from '~/src/routes/chat/tool-activity.ts';
+import { tookWords } from './run-durations.ts';
 import { callIdsOfRun, refundNotIssued, toolCallsOfRun } from './run-tool-calls.ts';
 
 /** Where an entry stands: it happened, it is what the run is on now, or it is still to come. */
@@ -314,7 +310,7 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
         ? decidedEntry === undefined
           ? undefined
           : copy.usedTool(name)
-        : copy.ranIn(name, formatCallDuration(duration));
+        : copy.ranIn(name, tookWords(duration));
     // What an approved call answered is its caption: the person did not see it run.
     const said =
       call.state === 'done' && decidedEntry !== undefined

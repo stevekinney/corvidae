@@ -61,6 +61,11 @@
   </a>
 {/snippet}
 
+<!-- The link carries no class of its own: one that does loses the page's link color. -->
+{#snippet factLink(href: string, words: string)}
+  <span class="ib-run-origin__fact"><a href={router.href(href)}>{words}</a></span>
+{/snippet}
+
 <span class="ib-run-origin" data-origin={origin.kind}>
   {#if origin.kind === 'chat'}
     <span class="ib-run-origin__kind">{TASK_COPY.list.kinds.chat}</span>
@@ -88,9 +93,7 @@
     <!-- A run only the engine holds ran in no session, so there is nothing to link to. -->
     {#if origin.href !== null}
       {@const sessionPath = origin.href}
-      <a class="ib-run-origin__fact" href={router.href(sessionPath)}
-        >{origin.title === '' ? TASK_COPY.untitledChat : origin.title}</a
-      >
+      {@render factLink(sessionPath, origin.title === '' ? TASK_COPY.untitledChat : origin.title)}
     {/if}
     {#if origin.scheduleId === null}({TASK_COPY.schedule}){/if}
   {:else if origin.kind === 'api'}
@@ -100,7 +103,7 @@
   {:else if origin.kind === 'agent-run'}
     <span>An agent's tool call</span>
     <span class="ib-run-origin__fact">{origin.agentName}</span>
-    <a class="ib-run-origin__fact" href={router.href(origin.href)}>Calling run</a>
+    {@render factLink(origin.href, 'Calling run')}
   {:else if origin.kind === 'goal'}
     <!-- A goal's session is named only when it has a title: the chain is the goal, the attempt and
          this run (row 55f), and an untitled session adds nothing to it. -->
@@ -111,7 +114,7 @@
       >{/if}
     {#if origin.session && origin.session.title !== ''}
       {@const session = origin.session}
-      <a class="ib-run-origin__fact" href={router.href(session.href)}>{session.title}</a>
+      {@render factLink(session.href, session.title)}
     {/if}
   {:else if origin.kind === 'parent'}
     {@render link(origin.href)} ({TASK_COPY.workflow})

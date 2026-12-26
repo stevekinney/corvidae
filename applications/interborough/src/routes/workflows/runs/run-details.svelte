@@ -44,7 +44,8 @@
   import RunLineage from './run-lineage.svelte';
   import RunLogs from './run-logs.svelte';
   import RunRelated from './run-related.svelte';
-  import { durationWords, goalName } from './run-rows.ts';
+  import { elapsedWords } from './run-durations.ts';
+  import { goalName } from './run-rows.ts';
   import RunTags from './run-tags.svelte';
   import { runTagsFact } from './run-tags.ts';
   import type { RunEngine } from './run-engine.svelte.ts';
@@ -273,7 +274,7 @@
         term: RUN_PAGE_COPY.facts.deadline,
         definition:
           deadlineRemaining > 0
-            ? RUN_PAGE_COPY.deadline(durationWords(deadlineRemaining))
+            ? RUN_PAGE_COPY.deadline(elapsedWords(deadlineRemaining))
             : RUN_PAGE_COPY.deadlinePassed,
       });
     }
@@ -353,31 +354,36 @@
   />
 {/snippet}
 
+<!-- The link carries no class of its own: one that does loses the page's link color, so the rail's
+     links would not all look alike. -->
+{#snippet valueLink(path: string, words: string)}
+  <span class="ib-run-value"><a href={router.href(path)}>{words}</a></span>
+{/snippet}
+
 {#snippet scheduleLink()}
   {#if schedule !== undefined}
     {@const path = scheduleDetailPath(schedule.id)}
-    <a class="ib-run-value" href={router.href(path)}>{schedule.description ?? schedule.id}</a>
+    {@render valueLink(path, schedule.description ?? schedule.id)}
   {/if}
 {/snippet}
 
 {#snippet sessionLink()}
   {#if session !== undefined}
-    {@const path = session}
-    <a class="ib-run-value" href={router.href(path)}>{TASK_COPY.openSession}</a>
+    {@render valueLink(session, TASK_COPY.openSession)}
   {/if}
 {/snippet}
 
 {#snippet goalLink()}
   {#if goal !== undefined}
     {@const path = goalPath(goal.goalRunId)}
-    <a class="ib-run-value" href={router.href(path)}>{goalName(goal)}</a>
+    {@render valueLink(path, goalName(goal))}
   {/if}
 {/snippet}
 
 {#snippet workflowLink()}
   {#if workflowType !== undefined}
     {@const path = workflowTypePath(workflowType)}
-    <a class="ib-run-value" href={router.href(path)}>{workflowTypeName(workflowType)}</a>
+    {@render valueLink(path, workflowTypeName(workflowType))}
   {/if}
 {/snippet}
 

@@ -13,7 +13,6 @@ import { dayStamp } from '~/src/lib/format/clock.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import type { WorkflowContextualAction } from '../detail/workflow-status.ts';
 import RunHeaderHarness from './run-header.test-harness.svelte';
-import { durationWords } from './run-rows.ts';
 
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 const originalExecCommand = Object.getOwnPropertyDescriptor(document, 'execCommand');
@@ -80,7 +79,7 @@ describe('the run page header', () => {
     expect(heading.querySelector('code.ib-identifier')?.textContent).toBe('echo');
     expect(view.container.querySelectorAll('[data-status-word]').length).toBe(1);
     expect(view.container.querySelector('[data-status-word]')?.textContent).toContain('Running');
-    expect(view.container.textContent).toContain(`took ${durationWords(125_000)}`);
+    expect(view.container.textContent).toContain('took 2m\u00a05s');
   });
 
   test('says when the run started as a day and a time, and how long a canceled run ran', () => {
@@ -95,7 +94,7 @@ describe('the run page header', () => {
     const line = view.container.querySelector('time');
     expect(line?.textContent).toBe(dayStamp(startedAt));
     expect(line?.getAttribute('datetime')).toBe(new Date(startedAt).toISOString());
-    expect(view.container.textContent).toContain('ran 1\u00a0min 12\u00a0s');
+    expect(view.container.textContent).toContain('ran 1m\u00a012s');
     expect(view.container.textContent).not.toContain('took');
   });
 
@@ -103,7 +102,7 @@ describe('the run page header', () => {
     const view = renderHeader({
       status: 'Waiting',
       startedAt: Date.parse('2026-11-02T09:50:00-06:00'),
-      phrases: ['12 s so far'],
+      phrases: ['12s so far'],
       waitingForSignals: ['notes-approved'],
     });
 
@@ -116,7 +115,7 @@ describe('the run page header', () => {
     expect(pieces).toEqual([
       'Waiting',
       dayStamp(Date.parse('2026-11-02T09:50:00-06:00')).replace(/\s+/g, ' '),
-      '12 s so far',
+      '12s so far',
       expect.stringMatching(/^waiting for signal notes-approved$/i),
     ]);
     expect(line).not.toContain(' ,');

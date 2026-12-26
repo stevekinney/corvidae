@@ -255,7 +255,7 @@ describe('happenedOfRun', () => {
     expect(entries[0]?.detail).toBe('You sent a message in the chat at 10:41\u00a0AM');
     expect(entries[1]).toMatchObject({
       offsetMilliseconds: 3_000,
-      detail: 'Lookup order, ran in 0.4s',
+      detail: 'Lookup order, ran in 400ms',
       state: 'done',
     });
     expect(entries[2]).toMatchObject({

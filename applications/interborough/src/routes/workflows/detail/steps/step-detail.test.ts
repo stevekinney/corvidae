@@ -48,6 +48,15 @@ describe('StepDetail', () => {
     );
   });
 
+  test('keeps when it started and how long it took together, so neither wraps to a line alone', () => {
+    const { container } = render(StepDetail, { props: { entry: entry(), bar, open: true } });
+    const times = container.querySelector('.ib-step-detail__times');
+    expect([...(times?.children ?? [])].map((time) => time.textContent?.trim())).toEqual([
+      'started with the run',
+      'took 18ms',
+    ]);
+  });
+
   test('shows an ordinary step’s output and then its input, one under the other', () => {
     const { getByRole, queryByText } = render(StepDetail, {
       props: { entry: entry(), bar, open: true },

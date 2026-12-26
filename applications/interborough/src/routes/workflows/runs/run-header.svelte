@@ -40,7 +40,7 @@
   } from '../detail/workflow-status.ts';
   import RunCancel from './run-cancel.svelte';
   import RunCancelNote from './run-cancel-note.svelte';
-  import { durationWords } from './run-rows.ts';
+  import { tookWords } from './run-durations.ts';
   interface RunHeaderProps {
     runId: string;
     /** What the run is called, or the agent's name or the workflow's type; `undefined` names the run only. */
@@ -230,7 +230,7 @@
         datetime={new Date(startedAt).toISOString()}
         title={utcStamp(startedAt)}>{dayStamp(startedAt)}</time
       >{/if}{#if tookMilliseconds !== undefined}{' '}<span
-        >{`${tookWord} ${durationWords(tookMilliseconds)}`}</span
+        >{`${tookWord} ${tookWords(tookMilliseconds)}`}</span
       >{/if}{#each phrases as phrase (phrase)}{' '}<span>{phrase}</span
       >{/each}{#each waitingForSignals as signal (signal)}{' '}<span
         >{`${signalWords} `}<code class="ib-identifier">{signal}</code></span
