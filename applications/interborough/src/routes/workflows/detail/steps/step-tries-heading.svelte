@@ -119,7 +119,7 @@
     padding-inline: var(--ib-step-row-inset, var(--cinder-space-2));
     /* The room the rows give their arrow, while they have one, so every track ends together. */
     padding-inline-end: calc(
-      var(--ib-step-row-inset, var(--cinder-space-2)) + var(--ib-step-arrow, 0px)
+      var(--ib-step-row-inset, var(--cinder-space-2)) + var(--ib-step-arrow)
     );
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-normal);

@@ -907,6 +907,8 @@
    * empty (COR-2489). A long one's has a height, and each pane scrolls in it, but only while the
    * panes are side by side: one pane at a time does not scroll, so a height would cut rows off. */
   .ib-steps-frame {
+    --ib-step-arrow: 0px;
+
     min-inline-size: 0;
   }
 
