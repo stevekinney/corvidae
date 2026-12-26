@@ -58,6 +58,7 @@ export function openingScroll(
 }
 
 function at(top: number, height: number, end: number): OpeningScroll {
-  const from = Math.max(0, top);
+  // Rows are not whole pixels tall, and a browser can round a scroll down, onto the row before.
+  const from = Math.max(0, Math.ceil(top));
   return { top: from, room: Math.max(0, from + height - end) };
 }

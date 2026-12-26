@@ -42,6 +42,14 @@ describe('openingScroll', () => {
     expect(room).toBeLessThan(50);
   });
 
+  test('never stops short of a whole row when rows are not whole pixels tall', () => {
+    const uneven = rows.map((_, at) => ({ top: at * 50.4, bottom: at * 50.4 + 50.4 }));
+    const { top } = openingScroll(uneven, HEIGHT, 15, 4);
+    expect(Number.isInteger(top)).toBe(true);
+    // 10 pixels of the row before are the space around its words.
+    expect(top).toBeGreaterThanOrEqual(4 * 50.4 - 10);
+  });
+
   test('brings the heading an open try is under, only when the list has room for it', () => {
     expect(shown(openingScroll(rows, HEIGHT, 10, 10, 8).top)).toEqual(
       expect.arrayContaining([8, 10]),
