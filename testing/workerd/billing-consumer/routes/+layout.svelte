@@ -4,6 +4,7 @@
   import { Container } from '@lostgradient/cinder/container';
   import { Navigation } from '@lostgradient/cinder/navigation';
   import { NavigationItem } from '@lostgradient/cinder/navigation-item';
+  import { PageHeader } from '@lostgradient/cinder/page-header';
   import { Stack } from '@lostgradient/cinder/stack';
 
   import AccountButtons from '../account-buttons.svelte';
@@ -12,18 +13,19 @@
   let { data, children }: LayoutProps = $props();
 
   const pages = [
-    { href: '/', label: 'Pricing' },
+    { href: '/', label: 'Pricing', description: 'Pay each month, or buy once and keep it.' },
     { href: '/plan', label: 'Your plan' },
     { href: '/export', label: 'Export' },
   ];
+  const current = $derived(pages.find((page) => page.href === data.path));
 
-  const outcomes = new Map([
-    ['paid', 'Thank you for your payment.'],
-    ['processing', 'Your payment is still processing.'],
-    ['cancelled', 'You left checkout, and nothing was charged.'],
-    ['owned', 'You already have this.'],
-    ['disputed', 'That payment is disputed.'],
-    ['failed', 'That did not work, and nothing was charged. Try again.'],
+  const outcomes = new Map<string, ['success' | 'neutral' | 'warning' | 'danger', string]>([
+    ['paid', ['success', 'Thank you for your payment.']],
+    ['processing', ['neutral', 'Your payment is still processing.']],
+    ['cancelled', ['neutral', 'You left checkout, and nothing was charged.']],
+    ['owned', ['neutral', 'You already have this.']],
+    ['disputed', ['warning', 'That payment is disputed.']],
+    ['failed', ['danger', 'That did not work, and nothing was charged. Try again.']],
   ]);
   const outcome = $derived(outcomes.get(data.outcome ?? ''));
 </script>
@@ -49,8 +51,15 @@
 
 <Container as="main" maxWidth="narrow" centered padded style="padding-block: var(--cinder-space-6)">
   <Stack gap="var(--cinder-space-5)">
+    <!-- The title comes first, so that it is at the same height on every page. -->
+    {#if current}
+      <PageHeader
+        title={current.label}
+        {...current.description ? { description: current.description } : {}}
+      />
+    {/if}
     {#if outcome}
-      <Alert variant="neutral">{outcome}</Alert>
+      <Alert variant={outcome[0]}>{outcome[1]}</Alert>
     {/if}
     {@render children()}
   </Stack>

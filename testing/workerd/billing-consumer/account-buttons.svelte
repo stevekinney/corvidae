@@ -9,24 +9,31 @@
   const label = $derived(account ? 'Signed in as' : 'Sign in as');
 </script>
 
+{#snippet choices()}
+  {#each accounts as choice (choice.id)}
+    <Button
+      type="submit"
+      name="account"
+      value={choice.id}
+      size="sm"
+      variant={choice.id === account?.id ? 'primary' : 'secondary'}
+      {...account ? { 'aria-pressed': choice.id === account.id } : {}}
+    >
+      {choice.name}
+    </Button>
+  {/each}
+{/snippet}
+
 <Stack direction="row" align="center" justify="center" wrap gap="var(--cinder-space-2)">
   <form method="post" action="/account">
     <Stack direction="row" align="center" gap="var(--cinder-space-2)">
       <span>{label}</span>
-      <ButtonGroup {label}>
-        {#each accounts as choice (choice.id)}
-          <Button
-            type="submit"
-            name="account"
-            value={choice.id}
-            size="sm"
-            variant={choice.id === account?.id ? 'primary' : 'secondary'}
-            aria-pressed={choice.id === account?.id}
-          >
-            {choice.name}
-          </Button>
-        {/each}
-      </ButtonGroup>
+      {#if account}
+        <!-- One of them is picked, so they are shown as one control. -->
+        <ButtonGroup {label}>{@render choices()}</ButtonGroup>
+      {:else}
+        {@render choices()}
+      {/if}
     </Stack>
   </form>
   {#if account}

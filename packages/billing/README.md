@@ -311,6 +311,7 @@ The service and `billing push` each get their own restricted key: the service's 
 ## Before you sell
 
 - Use a live key in production. A test key lets Stripe's test cards buy real features.
+- Put your own sign-in in first. The application in [A whole application](#a-whole-application) has none, so anyone who finds it can pick an account, open its portal and cancel its plan. Until you replace `accounts.ts`, deploy it only with a test key.
 - Decide access with `has()`, never from `?billing=paid`, which anyone can type.
 - Set Stripe to cancel a subscription or mark it unpaid when its [retries](https://docs.stripe.com/billing/revenue-recovery/smart-retries) end. A plan left `past_due` keeps its features.
 - Cap each discount code in total, and restrict one meant for new buyers to them, since Stripe can't count its uses per customer.
@@ -488,24 +489,31 @@ export function signedIn(cookie: string | undefined): Account | null {
   const label = $derived(account ? 'Signed in as' : 'Sign in as');
 </script>
 
+{#snippet choices()}
+  {#each accounts as choice (choice.id)}
+    <Button
+      type="submit"
+      name="account"
+      value={choice.id}
+      size="sm"
+      variant={choice.id === account?.id ? 'primary' : 'secondary'}
+      {...account ? { 'aria-pressed': choice.id === account.id } : {}}
+    >
+      {choice.name}
+    </Button>
+  {/each}
+{/snippet}
+
 <Stack direction="row" align="center" justify="center" wrap gap="var(--cinder-space-2)">
   <form method="post" action="/account">
     <Stack direction="row" align="center" gap="var(--cinder-space-2)">
       <span>{label}</span>
-      <ButtonGroup {label}>
-        {#each accounts as choice (choice.id)}
-          <Button
-            type="submit"
-            name="account"
-            value={choice.id}
-            size="sm"
-            variant={choice.id === account?.id ? 'primary' : 'secondary'}
-            aria-pressed={choice.id === account?.id}
-          >
-            {choice.name}
-          </Button>
-        {/each}
-      </ButtonGroup>
+      {#if account}
+        <!-- One of them is picked, so they are shown as one control. -->
+        <ButtonGroup {label}>{@render choices()}</ButtonGroup>
+      {:else}
+        {@render choices()}
+      {/if}
     </Stack>
   </form>
   {#if account}
@@ -615,23 +623,29 @@ async function start(env: Environment) {
 let started: ReturnType<typeof start> | undefined;
 
 /** Starts once for every request, and again if starting failed. */
-function running(env: Environment) {
+function running(env: Environment, context: BackgroundContext) {
   started ??= start(env).catch((error: unknown) => {
     started = undefined;
     throw error;
   });
+  // A visitor who leaves must not take the start with them, since every later request waits on it.
+  context.waitUntil(started);
   return started;
 }
 
 export default {
   async fetch(request: Request, env: Environment, context: BackgroundContext): Promise<Response> {
-    const { application } = await running(env);
+    const { application } = await running(env, context);
     return application.fetch(request, context);
   },
   // Reads again what a missed event left wrong, for the 100 accounts read longest ago.
   // `wrangler.jsonc` says when.
-  async scheduled(_controller: unknown, env: Environment): Promise<void> {
-    const { billing } = await running(env);
+  async scheduled(
+    _controller: unknown,
+    env: Environment,
+    context: BackgroundContext,
+  ): Promise<void> {
+    const { billing } = await running(env, context);
     await billing.refreshStale({ limit: 100 });
   },
 };
@@ -652,7 +666,7 @@ export function load({ locals, url }: ServerLoadEvent) {
 }
 ```
 
-`routes/+layout.svelte` holds the navigation, the signed-in account and that message.
+`routes/+layout.svelte` holds the navigation, the signed-in account, each page’s title and, under it, that message.
 
 ```svelte
 <script lang="ts">
@@ -661,6 +675,7 @@ export function load({ locals, url }: ServerLoadEvent) {
   import { Container } from '@lostgradient/cinder/container';
   import { Navigation } from '@lostgradient/cinder/navigation';
   import { NavigationItem } from '@lostgradient/cinder/navigation-item';
+  import { PageHeader } from '@lostgradient/cinder/page-header';
   import { Stack } from '@lostgradient/cinder/stack';
 
   import AccountButtons from '../account-buttons.svelte';
@@ -669,18 +684,19 @@ export function load({ locals, url }: ServerLoadEvent) {
   let { data, children }: LayoutProps = $props();
 
   const pages = [
-    { href: '/', label: 'Pricing' },
+    { href: '/', label: 'Pricing', description: 'Pay each month, or buy once and keep it.' },
     { href: '/plan', label: 'Your plan' },
     { href: '/export', label: 'Export' },
   ];
+  const current = $derived(pages.find((page) => page.href === data.path));
 
-  const outcomes = new Map([
-    ['paid', 'Thank you for your payment.'],
-    ['processing', 'Your payment is still processing.'],
-    ['cancelled', 'You left checkout, and nothing was charged.'],
-    ['owned', 'You already have this.'],
-    ['disputed', 'That payment is disputed.'],
-    ['failed', 'That did not work, and nothing was charged. Try again.'],
+  const outcomes = new Map<string, ['success' | 'neutral' | 'warning' | 'danger', string]>([
+    ['paid', ['success', 'Thank you for your payment.']],
+    ['processing', ['neutral', 'Your payment is still processing.']],
+    ['cancelled', ['neutral', 'You left checkout, and nothing was charged.']],
+    ['owned', ['neutral', 'You already have this.']],
+    ['disputed', ['warning', 'That payment is disputed.']],
+    ['failed', ['danger', 'That did not work, and nothing was charged. Try again.']],
   ]);
   const outcome = $derived(outcomes.get(data.outcome ?? ''));
 </script>
@@ -706,8 +722,15 @@ export function load({ locals, url }: ServerLoadEvent) {
 
 <Container as="main" maxWidth="narrow" centered padded style="padding-block: var(--cinder-space-6)">
   <Stack gap="var(--cinder-space-5)">
+    <!-- The title comes first, so that it is at the same height on every page. -->
+    {#if current}
+      <PageHeader
+        title={current.label}
+        {...current.description ? { description: current.description } : {}}
+      />
+    {/if}
     {#if outcome}
-      <Alert variant="neutral">{outcome}</Alert>
+      <Alert variant={outcome[0]}>{outcome[1]}</Alert>
     {/if}
     {@render children()}
   </Stack>
@@ -721,8 +744,9 @@ import { error, redirect, type RequestEvent } from '@lostgradient/velveteen/serv
 
 // Stands in for signing in: it remembers which of the two accounts was picked.
 export async function POST({ request, cookies, locals, url }: RequestEvent) {
-  const picked = (await request.formData()).get('account');
-  const account = locals.accounts?.find(({ id }) => id === picked);
+  // A body that is not a form names no account.
+  const form = await request.formData().catch(() => undefined);
+  const account = locals.accounts?.find(({ id }) => id === form?.get('account'));
   if (!account) error(400, 'There is no such account.');
   // Some browsers drop a secure cookie from http://localhost, where you run this.
   const secure = url.protocol === 'https:';
@@ -743,25 +767,91 @@ export function POST({ cookies, url }: RequestEvent) {
 }
 ```
 
-`routes/+page.svelte` is the pricing page. Each card is an ordinary form that posts to billing.
+`routes/+page.server.ts` reads what the account has, so that the pricing page does not offer it again.
+
+```ts
+import { error, type ServerLoadEvent } from '@lostgradient/velveteen/server';
+
+export async function load({ locals: { account, billing } }: ServerLoadEvent) {
+  if (!billing) error(500, 'The handle hook did not run.');
+  // What the account has, so that no card offers it again.
+  return { summary: account ? await billing.summary(account.id) : null };
+}
+```
+
+`routes/+page.svelte` is the pricing page. A card offers to buy with an ordinary form that posts to billing, or marks what the account has and leads to its plan.
 
 ```svelte
 <script lang="ts">
+  import type { PlanStatus } from '@lostgradient/billing';
   import { Grid } from '@lostgradient/cinder/grid';
-  import { PageHeader } from '@lostgradient/cinder/page-header';
   import { PricingCard } from '@lostgradient/cinder/pricing-card';
 
   import catalog, { featureNames } from '../catalog.ts';
-  import { money } from '../format.ts';
+  import { inWords, money } from '../format.ts';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
 
   const { pro, 'export-pack': pack } = catalog.products;
+
+  /** A card that offers to buy. */
+  function offer(price: string, callToActionLabel: string, caveat?: string) {
+    const fields = { price, returnTo: '/plan' };
+    return {
+      callToActionLabel,
+      formAction: { action: '/billing/checkout', fields },
+      ...(caveat ? { caveat } : {}),
+    };
+  }
+
+  /** A card for what the account has already, which leads to it instead. */
+  function had(selectedLabel: string, callToActionLabel: string, caveat?: string) {
+    return {
+      selected: true,
+      selectedLabel,
+      callToActionLabel,
+      href: '/plan',
+      ...(caveat ? { caveat } : {}),
+    };
+  }
+
+  const planLabels: Record<Exclude<PlanStatus, 'ended'>, string> = {
+    active: 'Active',
+    ending: 'Ending',
+    'payment-problem': 'Payment problem',
+    processing: 'Processing',
+  };
+
+  // Billing starts no second subscription while one has not ended.
+  const proCard = $derived.by(() => {
+    const plan = data.summary?.plan;
+    if (!plan) return offer('pro.monthly', 'Get Pro');
+    const ends = plan.endsAt ? inWords(plan.endsAt) : undefined;
+    if (plan.status === 'ended') {
+      return offer('pro.monthly', 'Get Pro', ends && `Your plan ended on ${ends}.`);
+    }
+    const label = planLabels[plan.status];
+    if (plan.status === 'processing') return had(label, 'View your plan');
+    return had(label, 'Current plan', ends && `Your plan ends on ${ends}.`);
+  });
+
+  // Billing sells the pack again only once every purchase of it has been refunded or lost.
+  const packCard = $derived.by(() => {
+    const statuses = (data.summary?.purchases ?? [])
+      .filter((purchase) => purchase.product === 'export-pack')
+      .map((purchase) => purchase.status);
+    if (statuses.includes('owned')) return had('Yours', 'You have this');
+    if (statuses.includes('processing')) return had('Processing', 'View your plan');
+    if (statuses.includes('disputed')) return had('Disputed', 'View your plan');
+    const refunded = statuses.length > 0 ? 'Your earlier purchase was refunded.' : undefined;
+    return offer('export-pack.lifetime', 'Buy the pack', refunded);
+  });
 </script>
 
 <svelte:head>
   <title>Pricing</title>
 </svelte:head>
-
-<PageHeader title="Pricing" description="Pay each month, or buy once and keep it." />
 
 <Grid minItemWidth="16rem" gap="var(--cinder-space-4)">
   <PricingCard
@@ -770,11 +860,7 @@ export function POST({ cookies, url }: RequestEvent) {
     price={money(pro.prices.monthly.amount, catalog.currency)}
     period="a month"
     features={pro.features.map((feature) => featureNames[feature])}
-    callToActionLabel="Get Pro"
-    formAction={{
-      action: '/billing/checkout',
-      fields: { price: 'pro.monthly', returnTo: '/plan' },
-    }}
+    {...proCard}
   />
   <PricingCard
     headingLevel={2}
@@ -782,11 +868,7 @@ export function POST({ cookies, url }: RequestEvent) {
     price={money(pack.prices.lifetime.amount, catalog.currency)}
     period="once"
     features={pack.features.map((feature) => featureNames[feature])}
-    callToActionLabel="Buy the pack"
-    formAction={{
-      action: '/billing/checkout',
-      fields: { price: 'export-pack.lifetime', returnTo: '/plan' },
-    }}
+    {...packCard}
   />
 </Grid>
 ```
@@ -807,11 +889,12 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 ```svelte
 <script lang="ts">
   import type { PlanState, PurchaseStatus } from '@lostgradient/billing';
+  import { Button } from '@lostgradient/cinder/button';
   import { EmptyState } from '@lostgradient/cinder/empty-state';
   import { GroupedList } from '@lostgradient/cinder/grouped-list';
   import { GroupedListItem } from '@lostgradient/cinder/grouped-list-item';
-  import { PageHeader } from '@lostgradient/cinder/page-header';
   import { PlanSummary } from '@lostgradient/cinder/plan-summary';
+  import { Stack } from '@lostgradient/cinder/stack';
 
   import AccountButtons from '../../account-buttons.svelte';
   import catalog, { featureNames } from '../../catalog.ts';
@@ -820,8 +903,9 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 
   let { data }: PageProps = $props();
 
+  // A purchase that is yours needs no word beside it.
   const statuses: Record<PurchaseStatus, string> = {
-    owned: 'Yours',
+    owned: '',
     processing: 'Processing',
     disputed: 'Disputed',
     refunded: 'Refunded',
@@ -860,7 +944,17 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   <title>Your plan</title>
 </svelte:head>
 
-<PageHeader title="Your plan" />
+{#snippet bought()}
+  <GroupedList header="One-time purchases">
+    {#each purchases as purchase (purchase.id)}
+      <GroupedListItem>
+        {#snippet title()}{purchase.name}{/snippet}
+        {#snippet subtitle()}Bought {inWords(purchase.purchasedAt)}{/snippet}
+        {#snippet trailing()}{statuses[purchase.status]}{/snippet}
+      </GroupedListItem>
+    {/each}
+  </GroupedList>
+{/snippet}
 
 {#if !data.summary}
   <EmptyState headingLevel={2} title="Pick an account" description="Then you can see its plan.">
@@ -872,20 +966,17 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     manageAction={{ action: '/billing/portal', fields: { returnTo: '/plan' } }}
     {...nextBill(plan)}
   />
+  {#if purchases.length > 0}
+    {@render bought()}
+  {/if}
+{:else if purchases.length > 0}
+  {@render bought()}
+  <Stack direction="row" align="center" wrap gap="var(--cinder-space-3)">
+    <span>No monthly plan</span>
+    <Button href="/" size="sm" variant="secondary">See pricing</Button>
+  </Stack>
 {:else}
   <PlanSummary emptyCallToAction={{ label: 'See pricing', href: '/' }} />
-{/if}
-
-{#if purchases.length > 0}
-  <GroupedList header="One-time purchases">
-    {#each purchases as purchase (purchase.id)}
-      <GroupedListItem>
-        {#snippet title()}{purchase.name}{/snippet}
-        {#snippet subtitle()}Bought {inWords(purchase.purchasedAt)}{/snippet}
-        {#snippet trailing()}{statuses[purchase.status]}{/snippet}
-      </GroupedListItem>
-    {/each}
-  </GroupedList>
 {/if}
 ```
 
@@ -909,7 +1000,6 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   import { Alert } from '@lostgradient/cinder/alert';
   import { EmptyState } from '@lostgradient/cinder/empty-state';
   import { Link } from '@lostgradient/cinder/link';
-  import { PageHeader } from '@lostgradient/cinder/page-header';
   import { UpgradePrompt } from '@lostgradient/cinder/upgrade-prompt';
 
   import AccountButtons from '../../account-buttons.svelte';
@@ -926,14 +1016,8 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   <title>Export</title>
 </svelte:head>
 
-<PageHeader title="Export" />
-
 {#if data.open === null}
-  <EmptyState
-    headingLevel={2}
-    title="Pick an account"
-    description="Then you can see whether it can export."
-  >
+  <EmptyState headingLevel={2} title="Sign in to export your drawings">
     {#snippet action()}<AccountButtons account={null} />{/snippet}
   </EmptyState>
 {:else if data.open}
@@ -1034,7 +1118,7 @@ for (const asset of generation.manifest.assets) {
 
 ## Running and deploying it
 
-You need [Bun](https://bun.com), a [Stripe sandbox](https://docs.stripe.com/sandboxes) with its secret key and, to deploy, a Cloudflare account. In the folder that holds the files above, install the packages and push the catalog to the sandbox:
+You need [Bun](https://bun.com) 1.4.4 or later, a [Stripe sandbox](https://docs.stripe.com/sandboxes) with its secret key and, to deploy, a Cloudflare account. In the folder that holds the files above, install the packages and push the catalog to the sandbox:
 
 ```sh
 bun install
@@ -1050,7 +1134,15 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 
 Stripe can't send events to your machine, so any value of 16 or more characters after `whsec_` will do there. A payment shows when checkout sends you back, and a later refund or cancellation does not show. `bun run start` then serves http://localhost:8787 with a D1 database of its own, whose tables the application makes when it starts. `bun run check` type-checks it, pages included.
 
-To deploy, sign in to Cloudflare, give the Worker its two secrets and deploy it under its address:
+Before you deploy, know that this copy has no real sign-in: anyone who finds it can pick an account, open its portal and cancel its plan. Replace `accounts.ts` with your own sign-in first, or deploy only with a test key.
+
+The Worker takes two secrets. For `STRIPE_SECRET_KEY`, make the service's [restricted key](#what-an-account-has-paid-for), which may do less than the sandbox's secret key. `STRIPE_WEBHOOK_SECRET` comes from an event destination that needs the Worker's address, so until there is one give it a random value, which this prints:
+
+```sh
+bun -e "console.log('whsec_' + crypto.randomUUID())"
+```
+
+Then sign in to Cloudflare, set the two secrets and deploy the Worker under its address:
 
 ```sh
 bunx wrangler login
@@ -1061,9 +1153,9 @@ bun run deploy --var PUBLIC_ORIGIN:https://billing-consumer.your-subdomain.worke
 
 The first deploy makes the D1 database, and each one sets the daily schedule. `PUBLIC_ORIGIN` is the address your Worker really has, with no slash at the end: the application answers only there. Pass it every time you deploy, or put it in `vars` in `wrangler.jsonc` and give `.dev.vars` a `PUBLIC_ORIGIN=http://localhost:8787` line for your machine.
 
-The daily run reads up to 100 accounts, with several requests to Stripe for each. Cloudflare's paid plan has room for that. Its free plan allows 50 [subrequests](https://developers.cloudflare.com/workers/platform/limits/#subrequests) in one run, so lower the limit in `worker.ts` to 5 there.
+One scheduled run reads a fixed number of accounts, the 100 read longest ago, so as you gain accounts, change `triggers.crons` in `wrangler.jsonc` to run it more often. Reading one account takes at least four requests to Stripe. Cloudflare's paid plan has room for 100 accounts in a run. Its free plan allows 50 [subrequests](https://developers.cloudflare.com/workers/platform/limits/#subrequests) in one run, so lower the limit in `worker.ts` to 5 there.
 
-Last, create the [event destination](#webhooks) with your address followed by `/billing/webhook`, and run `bunx wrangler secret put STRIPE_WEBHOOK_SECRET` again with its signing secret. Until then any well-formed value holds its place, and Stripe's events are refused. Read [Before you sell](#before-you-sell) before you use a live key.
+Last, create the [event destination](#webhooks) with your address followed by `/billing/webhook`, and run `bunx wrangler secret put STRIPE_WEBHOOK_SECRET` again with its signing secret. Until then Stripe's events are refused. Read [Before you sell](#before-you-sell) before you use a live key.
 
 ## Testing
 

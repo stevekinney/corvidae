@@ -1,7 +1,7 @@
 {
   "extends": ["//"],
   "tasks": {
-    "test:slow": {
+    "test": {
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/packages/billing/README.md"]
     }
   }

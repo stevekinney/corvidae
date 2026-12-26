@@ -65,23 +65,29 @@ async function start(env: Environment) {
 let started: ReturnType<typeof start> | undefined;
 
 /** Starts once for every request, and again if starting failed. */
-function running(env: Environment) {
+function running(env: Environment, context: BackgroundContext) {
   started ??= start(env).catch((error: unknown) => {
     started = undefined;
     throw error;
   });
+  // A visitor who leaves must not take the start with them, since every later request waits on it.
+  context.waitUntil(started);
   return started;
 }
 
 export default {
   async fetch(request: Request, env: Environment, context: BackgroundContext): Promise<Response> {
-    const { application } = await running(env);
+    const { application } = await running(env, context);
     return application.fetch(request, context);
   },
   // Reads again what a missed event left wrong, for the 100 accounts read longest ago.
   // `wrangler.jsonc` says when.
-  async scheduled(_controller: unknown, env: Environment): Promise<void> {
-    const { billing } = await running(env);
+  async scheduled(
+    _controller: unknown,
+    env: Environment,
+    context: BackgroundContext,
+  ): Promise<void> {
+    const { billing } = await running(env, context);
     await billing.refreshStale({ limit: 100 });
   },
 };

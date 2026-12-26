@@ -4,7 +4,7 @@
 // which answers the Worker's requests from outside it.
 import { createStripeStandIn, type StripeStandIn } from '@lostgradient/billing/testing';
 import { withWorker } from '@lostgradient/workerd-testing';
-import { deepStrictEqual, match, ok, strictEqual } from 'node:assert';
+import { deepStrictEqual, match, ok, rejects, strictEqual } from 'node:assert';
 import { join } from 'node:path';
 import { Stripe } from 'stripe';
 
@@ -102,13 +102,32 @@ export default {
       await worker.scheduled({}, environment, context);
       return new Response(null);
     }
-    const env = request.headers.has('x-no-database')
-      ? Object.create(environment, { DB: { value: undefined } })
-      : environment;
+    let env = environment;
+    if (request.headers.has('x-no-database')) {
+      env = Object.create(environment, { DB: { value: undefined } });
+    } else if (request.headers.has('x-slow-database')) {
+      env = Object.create(environment, { DB: { value: slow(environment.DB) } });
+    }
     const asked = new Request(environment.PUBLIC_ORIGIN + pathname + search, request);
     return worker.fetch(asked, env, context);
   },
 };
+
+// A database whose first statement waits until the test lets it go.
+function slow(database) {
+  let waited = false;
+  return {
+    async exec(sql) {
+      if (!waited) {
+        waited = true;
+        await fetch('https://slow.test/');
+      }
+      return database.exec(sql);
+    },
+    prepare: (sql) => database.prepare(sql),
+    batch: (statements) => database.batch(statements),
+  };
+}
 `,
 );
 
@@ -132,6 +151,9 @@ async function fromEmpty(
   );
   strictEqual(exit, 0, written.join('\n'));
 
+  // Holds a slow start: `reached` once the Worker is in it, and `release` to let it finish.
+  const gate = { reached: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() };
+
   await withWorker(
     {
       entry,
@@ -147,6 +169,11 @@ async function fromEmpty(
       },
       outboundService: async (request) => {
         const url = new URL(request.url);
+        if (url.host === 'slow.test') {
+          gate.reached.resolve();
+          await gate.release.promise;
+          return new Response(null);
+        }
         if (url.host !== 'api.stripe.com') return new Response('Not Stripe', { status: 502 });
         const answer = await standIn.fetch(url, {
           method: request.method,
@@ -161,7 +188,7 @@ async function fromEmpty(
     },
     async (worker) => {
       try {
-        await run(await open(standIn, (input, init) => worker.dispatchFetch(input, init)));
+        await run(await open(standIn, gate, (input, init) => worker.dispatchFetch(input, init)));
       } catch (error) {
         console.error(worker.logs());
         throw error;
@@ -173,7 +200,9 @@ async function fromEmpty(
 
 type Dispatch = Parameters<Parameters<typeof withWorker>[1]>[0]['dispatchFetch'];
 
-async function open(standIn: StripeStandIn, dispatchFetch: Dispatch) {
+type Gate = Record<'reached' | 'release', PromiseWithResolvers<void>>;
+
+async function open(standIn: StripeStandIn, gate: Gate, dispatchFetch: Dispatch) {
   const stripe = new Stripe(secretKey, {
     httpClient: Stripe.createFetchHttpClient(standIn.fetch as typeof fetch),
   });
@@ -270,7 +299,39 @@ async function open(standIn: StripeStandIn, dispatchFetch: Dispatch) {
     return response.status;
   }
 
-  return { standIn, page, send, submit, formOn, pay, deliver, isOpen, runSchedule, status };
+  /** A visitor who asks for a page and leaves while the application is still starting. */
+  async function leaveDuringStart(): Promise<void> {
+    const leaving = new AbortController();
+    const left = dispatchFetch(`${origin}/`, {
+      headers: { 'x-slow-database': 'yes' },
+      signal: leaving.signal,
+    });
+    await gate.reached.promise;
+    leaving.abort();
+    await rejects(left);
+    gate.release.resolve();
+  }
+
+  /** Whether the pricing page offers to sell a price. */
+  async function offers(account: string | null, price: string): Promise<boolean> {
+    const forms = await formsIn(await page(account, '/'));
+    return forms.some((one) => one.action === '/billing/checkout' && one.fields['price'] === price);
+  }
+
+  async function postAccount(type: string, body: string): Promise<number> {
+    const response = await dispatchFetch(`${origin}/account`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { origin, 'sec-fetch-site': 'same-origin', 'content-type': type },
+      body,
+    });
+    return response.status;
+  }
+
+  return {
+    ...{ standIn, page, send, submit, formOn, pay, deliver, isOpen, runSchedule, status },
+    ...{ leaveDuringStart, offers, postAccount },
+  };
 }
 
 const ada = 'account-1';
@@ -287,11 +348,35 @@ await fromEmpty('the monthly plan', async (application) => {
   for (const visitor of [null, '', 'account-9']) {
     for (const path of ['/', '/plan', '/export']) {
       const html = await page(visitor, path);
-      ok(!html.includes('aria-pressed="true"'), `${path} marks an account`);
+      // Two plain buttons: nothing is pressed, and they are not joined into one control.
+      ok(!html.includes('aria-pressed'), `${path} marks an account`);
+      ok(!html.includes('cinder-button-group'), `${path} joins the accounts`);
       ok(!html.includes('Signed in as'), `${path} says someone is signed in`);
-      strictEqual(html.includes('Pick an account'), path !== '/', `${path} asks for an account`);
+    }
+    match(await page(visitor, '/plan'), /Pick an account/);
+    match(await page(visitor, '/export'), /Sign in to export your drawings/);
+  }
+  match(await page(ada, '/'), /cinder-button-group/);
+
+  // The notice follows the title, so that the title is at the same height with or without it.
+  for (const [outcome, variant] of [
+    ['paid', 'success'],
+    ['failed', 'danger'],
+    ['disputed', 'warning'],
+    ['cancelled', 'neutral'],
+  ]) {
+    for (const path of ['/', '/plan', '/export']) {
+      const html = await page(ada, `${path}?billing=${outcome}`);
+      const notice = new RegExp(`<div[^>]*role="alert"[^>]*>`).exec(html);
+      ok(notice, `${path} has no notice for ${outcome}`);
+      match(notice[0], new RegExp(`data-cinder-variant="${variant}"`), `${path} ${outcome}`);
+      ok(html.indexOf('<h1') >= 0 && html.indexOf('<h1') < notice.index, `${path} title order`);
     }
   }
+
+  // A body that is not a form names no account.
+  const notAForm = await application.postAccount('text/plain', 'account-1');
+  strictEqual(notAForm, 400);
   const asked = await submit(null, await formOn(null, '/', '/billing/checkout', 'pro.monthly'));
   strictEqual(asked, `${origin}/plan?returnTo=%2Fplan`);
   match(await page(null, asked.slice(origin.length)), /Pick an account/);
@@ -320,6 +405,10 @@ await fromEmpty('the monthly plan', async (application) => {
   await deliver('v1.checkout.session.completed', paid.session);
   strictEqual(await isOpen(ada), true);
   match(await page(ada, '/plan'), /Renews on/);
+  // The card for the plan leads to it rather than selling it again.
+  strictEqual(await application.offers(ada, 'pro.monthly'), false);
+  match(await page(ada, '/'), /Current plan/);
+  strictEqual(await application.offers(ada, 'export-pack.lifetime'), true);
 
   strictEqual(await isOpen(grace), false);
   match(await page(grace, '/plan'), /No plan/);
@@ -328,9 +417,21 @@ await fromEmpty('the monthly plan', async (application) => {
   match(portal, /^https:\/\/billing\.stripe\.test\//);
 
   ok(paid.subscription, 'paying for the plan made no subscription');
+  standIn.endSubscription(paid.subscription, { atPeriodEnd: true });
+  await deliver('v1.customer.subscription.updated', paid.subscription);
+  strictEqual(await application.offers(ada, 'pro.monthly'), false);
+  match(await page(ada, '/'), /Your plan ends on/);
+
+  standIn.setSubscriptionStatus(paid.subscription, 'past_due');
+  await deliver('v1.customer.subscription.updated', paid.subscription);
+  strictEqual(await application.offers(ada, 'pro.monthly'), false);
+  match(await page(ada, '/'), /Payment problem/);
+
   standIn.endSubscription(paid.subscription);
   await deliver('v1.customer.subscription.deleted', paid.subscription);
   strictEqual(await isOpen(ada), false);
+  strictEqual(await application.offers(ada, 'pro.monthly'), true);
+  match(await page(ada, '/'), /Your plan ended on/);
 
   // A cancellation whose event never arrives shows after the scheduled run.
   const theirs = await pay(grace, await formOn(grace, '/', '/billing/checkout', 'pro.monthly'));
@@ -344,7 +445,11 @@ await fromEmpty('the monthly plan', async (application) => {
 
 await fromEmpty(
   'the one-time purchase',
-  async ({ standIn, page, formOn, pay, deliver, isOpen }) => {
+  async ({ standIn, page, formOn, pay, deliver, isOpen, offers, leaveDuringStart, status }) => {
+    // Its first request is left while the start is under way, and the next one still answers.
+    await leaveDuringStart();
+    strictEqual(await status({}), 200);
+
     strictEqual(await isOpen(ada), false);
 
     const paid = await pay(
@@ -356,19 +461,32 @@ await fromEmpty(
     strictEqual(await isOpen(ada), true);
     const owned = await page(ada, '/plan');
     match(owned, /Export pack/);
-    match(owned, /Yours/);
+    // What was bought comes first, then that there is no plan, and neither calls it "Yours".
+    ok(owned.indexOf('Export pack') < owned.indexOf('No monthly plan'), 'the purchase comes first');
+    ok(!owned.includes('Yours'), 'an owned purchase needs no word');
+    strictEqual(await offers(ada, 'export-pack.lifetime'), false);
+    match(await page(ada, '/'), /You have this/);
+    strictEqual(await offers(ada, 'pro.monthly'), true);
 
     strictEqual(await isOpen(grace), false);
     const others = await page(grace, '/plan');
-    deepStrictEqual(
-      ['Export pack', 'Yours'].filter((word) => others.includes(word)),
-      [],
-    );
+    match(others, /No plan/);
+    ok(!others.includes('Export pack'), 'another account sees the purchase');
 
     ok(paid.charge, 'paying for the pack made no charge');
+    const dispute = standIn.openDispute(paid.charge);
+    await deliver('v1.charge.dispute.created', dispute);
+    match(await page(ada, '/plan'), /Disputed/);
+    match(await page(ada, '/'), /Disputed/);
+    strictEqual(await offers(ada, 'export-pack.lifetime'), false);
+    standIn.settleDispute(dispute, 'won');
+    await deliver('v1.charge.dispute.closed', dispute);
+
     standIn.refund(paid.charge);
     await deliver('v1.charge.refunded', paid.charge);
     strictEqual(await isOpen(ada), false);
     match(await page(ada, '/plan'), /Refunded/);
+    strictEqual(await offers(ada, 'export-pack.lifetime'), true);
+    match(await page(ada, '/'), /Your earlier purchase was refunded/);
   },
 );
