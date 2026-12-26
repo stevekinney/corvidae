@@ -2,6 +2,9 @@
 
 ## 0.43.0
 
+- A `Tooltip` closes when its trigger is pressed, by mouse, touch or keyboard, until the pointer or focus leaves and returns. Only a press of a button, link or other control counts. `closeOnPress={false}` keeps it open, for a tooltip that announces what the press did or a button that only shows it; `CopyButton`, `PolicyLock` and the composer's read-only notice already pass it.
+- `PageHeader` accepts `narrowActions="hidden"`, which shows `actions` on a wide header only. A narrow one gives them no room, focus stop or announcement.
+- The `Tooltip` README says why axe's `region` rule is wrong about an open tooltip, and gives the `regionMatcher` that handles it.
 - `SelectableRow` accepts `opensDetail`. While its `ListDetail` shows one pane at a time, as on a phone, the row ends in an arrow that says pressing it opens the item.
 - A link in the `facts` of a hero `PageHeader`, such as a `KeyFacts` value with an `href`, is white on the accent and night bands, where it was too faint to read.
 - `SegmentedControl` accepts `divided`: with `divided={false}` an attached control draws no line between its options, and keeps its track.

@@ -12,7 +12,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
+const { render, fireEvent, cleanup, waitFor } = await import('@testing-library/svelte');
 const { default: ChatInput } = await import('./input/chat-input.svelte');
 const { composerText } = await import('./input/rich-composer-test-support.ts');
 const { composerStatusText, isComposerNoticeStatus } = await import('./input/composer-status.ts');
@@ -129,6 +129,20 @@ describe('a read-only composer', () => {
     const tooltip = container.querySelector('[role="tooltip"]')!;
     expect(tooltip.textContent).toContain('Support Ops can grant you write access');
     expect(label.getAttribute('aria-describedby')).toBe(tooltip.id);
+  });
+
+  test('pressing the words keeps that tooltip open (COR-3635)', async () => {
+    const { container } = render(ChatInput, {
+      id: 'read-only-press',
+      status: { kind: 'read-only', tooltip: 'Support Ops can grant you write access' },
+    });
+    await tick();
+    const label = container.querySelector<HTMLButtonElement>('.chat-input-notice-label')!;
+    const shown = () => document.querySelector('[role="tooltip"][data-cinder-visible]');
+    await fireEvent.focusIn(label);
+    await waitFor(() => expect(shown()).not.toBeNull());
+    await fireEvent.click(label);
+    await waitFor(() => expect(shown()?.hasAttribute('data-cinder-closing')).toBe(false));
   });
 
   test('draws the words alone, with no tooltip trigger, when the host gives none', () => {

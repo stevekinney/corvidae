@@ -98,6 +98,19 @@ describe('CopyButton', () => {
     expect(button.getAttribute('aria-label')).toBe('Copy token');
   });
 
+  // COR-3635: a Tooltip closes when its trigger is pressed, but this one announces the press.
+  test('the tooltip stays open through the press, to say Copied', async () => {
+    mockClipboard();
+    const { container } = render(CopyButton, { value: 'hello', label: 'Copy token' });
+    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const shown = () => document.querySelector('[role="tooltip"][data-cinder-visible]');
+    await fireEvent.focusIn(button);
+    await waitFor(() => expect(shown()?.textContent?.trim()).toBe('Copy token'));
+    await fireEvent.click(button);
+    await waitFor(() => expect(shown()?.textContent?.trim()).toBe('Copied'));
+    expect(shown()?.hasAttribute('data-cinder-closing')).toBe(false);
+  });
+
   // On a phone the tooltip stayed open over the page after the tap.
   test('after a tap has said Copied, the tooltip goes instead of offering to copy again', async () => {
     mockClipboard();

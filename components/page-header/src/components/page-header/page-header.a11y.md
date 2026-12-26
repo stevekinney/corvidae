@@ -31,6 +31,10 @@ Use the public props and documented examples to provide accessible names, descri
 
 The caller owns semantics inside PageHeader's named snippets. Keep title and description snippets to phrasing content, render breadcrumb navigation with an accessible name, prefer native action controls, and add ARIA only when it matches the rendered behavior.
 
+## Actions on wide pages only
+
+`narrowActions="hidden"` takes `actions` out of a narrow header with `display: none`, so they are out of the tab order and the accessibility tree there. Offer each of them somewhere else on that page, such as in the app bar, or a phone cannot do it at all. If a focused action is hidden because the header narrows, focus goes back to the document.
+
 ## Create action, status and title
 
 - The create action is an icon-only button named by its `label`, so its tooltip repeats the accessible name and is not added as a description. Under a stale region it is `aria-disabled`, still focusable, and described by the region's reason.

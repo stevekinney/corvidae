@@ -1083,3 +1083,109 @@ describe('Tooltip', () => {
     });
   });
 });
+
+describe('Tooltip close on press (COR-3635)', () => {
+  const shown = () => queryTooltip()?.hasAttribute('data-cinder-visible') === true;
+
+  async function renderShown(props: Record<string, unknown> = {}) {
+    const { container, rerender } = render(Tooltip, {
+      props: { text: 'Save this garden', children: triggerSnippet, ...props },
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-tooltip-wrapper'),
+      HTMLElement,
+    );
+    const button = container.querySelector('button')!;
+    await triggerDelayedTooltipShow(wrapper);
+    flushSync();
+    return { wrapper, button, rerender };
+  }
+
+  async function press(element: HTMLElement): Promise<void> {
+    await fireEvent.click(element);
+    flushSync();
+    await waitFor(() => expect(queryTooltip()?.hasAttribute('data-cinder-closing')).toBe(false));
+  }
+
+  test('a press closes the tooltip, and a returning pointer opens it again', async () => {
+    const { wrapper, button } = await renderShown();
+    expect(shown()).toBe(true);
+    await press(button);
+    expect(shown()).toBe(false);
+    await triggerDelayedTooltipShow(wrapper);
+    flushSync();
+    expect(shown()).toBe(true);
+  });
+
+  test('a press cancels a show that is still pending', async () => {
+    const { container } = render(Tooltip, {
+      props: { text: 'Save this garden', children: triggerSnippet },
+    });
+    flushSync();
+    const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    const originals = [setTimeout, clearTimeout, setInterval, clearInterval] as const;
+    jest.useFakeTimers();
+    try {
+      // Dispatched straight to the element, so both land inside the show delay.
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      button.click();
+      jest.advanceTimersByTime(100);
+      await tick();
+      flushSync();
+      expect(shown()).toBe(false);
+    } finally {
+      jest.useRealTimers();
+      [
+        globalThis.setTimeout,
+        globalThis.clearTimeout,
+        globalThis.setInterval,
+        globalThis.clearInterval,
+      ] = originals;
+    }
+  });
+
+  test('closeOnPress={false} keeps it open', async () => {
+    const { button } = await renderShown({ closeOnPress: false });
+    await press(button);
+    expect(shown()).toBe(true);
+  });
+
+  test('a press on an aria-disabled control keeps the tooltip that says why', async () => {
+    const { button } = await renderShown();
+    button.setAttribute('aria-disabled', 'true');
+    await press(button);
+    expect(shown()).toBe(true);
+  });
+
+  test('a press on a trigger with nothing to do keeps it open', async () => {
+    const hint = createRawSnippet(() => ({
+      render: () => `<span tabindex="0">Hours</span>`,
+      setup: () => {},
+    }));
+    const { wrapper } = await renderShown({ children: hint });
+    await press(requiredInstance(wrapper.querySelector('span'), HTMLSpanElement));
+    expect(shown()).toBe(true);
+  });
+
+  test('a detached trigger closes on press, and rebinding it while focused stays closed', async () => {
+    const trigger = document.createElement('button');
+    document.body.append(trigger);
+    trigger.focus();
+    const { rerender } = render(Tooltip, {
+      props: { text: 'Save this garden', triggerRef: trigger },
+    });
+    await waitFor(() => expect(shown()).toBe(true));
+    await press(trigger);
+    expect(shown()).toBe(false);
+
+    const timers = trackTimers();
+    await rerender({ describe: false });
+    flushSync();
+    expectNoLeakedTimers(timers.active());
+    timers.release();
+
+    await fireEvent.focusOut(trigger);
+    await fireEvent.focusIn(trigger);
+    await waitFor(() => expect(shown()).toBe(true));
+  });
+});

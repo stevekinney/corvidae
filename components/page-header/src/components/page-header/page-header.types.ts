@@ -10,8 +10,8 @@ export type PageHeaderHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
  */
 export type PageHeaderStatusPlacement = 'inline' | 'below';
 
-/** Where a narrow header's actions go: on a row of their own, or beside the status. */
-export type PageHeaderNarrowActions = 'own-row' | 'beside-status';
+/** Where a narrow header's actions go: on a row of their own, beside the status, or nowhere. */
+export type PageHeaderNarrowActions = 'own-row' | 'beside-status' | 'hidden';
 
 /**
  * How a compact phone's header draws its title: `visible`, or `visually-hidden`, which keeps the
@@ -231,7 +231,11 @@ export type PageHeaderProps = Omit<
    * under the title and the status. `beside-status` puts them at the inline end of the status's
    * row instead, which saves that row's height, for a page whose actions are a few compact
    * controls and whose content below needs the room, such as a chat; with no status they sit
-   * beside the title. A wide header is the same either way.
+   * beside the title. `hidden` draws `actions` on a wide header only: a narrow one gives them no
+   * room, no focus stop and nothing to read out, for actions a phone already offers elsewhere,
+   * such as in its app bar. It hides `actions` alone, never `decisions`, the overflow menu or the
+   * create action, and hides `actionsNote` when nothing else is left for it to explain. A wide
+   * header is the same whichever is set.
    * @default "own-row"
    */
   narrowActions?: PageHeaderNarrowActions;
@@ -323,7 +327,8 @@ export interface PageHeaderSchemaProps {
   statusPlacement?: PageHeaderStatusPlacement;
   /**
    * Where the actions go in a narrow header (a phone): `own-row` on a row of their own under the
-   * title and the status, or `beside-status` at the inline end of the status's row.
+   * title and the status, `beside-status` at the inline end of the status's row, or `hidden` to
+   * draw `actions` on a wide header only.
    * @default "own-row"
    */
   narrowActions?: PageHeaderNarrowActions;

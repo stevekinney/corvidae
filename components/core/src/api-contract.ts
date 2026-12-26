@@ -1105,6 +1105,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       text: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
       placement: { optional: true, type_kind: 'TSTypeReference', default: L('top') },
       describe: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      closeOnPress: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       triggerRef: { optional: true, type_kind: 'TSUnionType', default: L(null) },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
