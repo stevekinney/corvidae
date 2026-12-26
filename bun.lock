@@ -6262,6 +6262,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/storage-bun-sqlite": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/weft": "workspace:*",

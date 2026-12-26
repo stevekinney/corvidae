@@ -1,0 +1,90 @@
+/**
+ * COR-3260 AC9: a Worker process killed with `SIGKILL` after `send` began, restarted over the same
+ * records on disk, makes no second provider call. A real engine and server run here; each Worker is
+ * a child process. The processes start at module scope, under each wait's own hang guard.
+ */
+import { describe, expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { waitUntil } from '@lostgradient/testing';
+
+import {
+  createEngineRig,
+  createEnrolledMachine,
+  TRANSPORTS,
+  type Transport,
+} from './weft-worker.test-support.ts';
+
+const CHILD = join(import.meta.dir, 'worker-model-recovery.child.test-support.ts');
+
+async function killedMidSend(transport: Transport) {
+  const directory = mkdtempSync(join(tmpdir(), 'corvidae-model-recovery-'));
+  const storagePath = join(directory, 'worker.sqlite');
+  const logPath = join(directory, 'provider-calls.jsonl');
+  const rig = await createEngineRig({ leaseMilliseconds: 1500 });
+  // The same identifiers in every process: the enrollment is made from a fixed sequence.
+  const machine = await createEnrolledMachine();
+  const children: Bun.Subprocess<'ignore', 'ignore', 'inherit'>[] = [];
+  const spawn = (mode: 'hang' | 'answer') => {
+    const child = Bun.spawn(
+      [process.execPath, CHILD, rig.server.url, transport, storagePath, logPath, mode],
+      { stdin: 'ignore', stdout: 'ignore', stderr: 'inherit' },
+    );
+    children.push(child);
+    return child;
+  };
+  const lines = () => {
+    try {
+      return readFileSync(logPath, 'utf8').trim().split('\n');
+    } catch {
+      return [];
+    }
+  };
+  try {
+    rig.claims.header = machine.connectionClaim();
+    const handle = await rig.start('model', {
+      model: 'model-one',
+      tools: [],
+      input: { prompt: 'hello' },
+    });
+    const [operationId] = await rig.dispatched();
+    const first = spawn('hang');
+    await waitUntil(() => lines().length === 1, { message: 'the first provider call' });
+    first.kill('SIGKILL');
+    await first.exited;
+    spawn('answer');
+    const result = await handle.result();
+    return {
+      killedBy: first.signalCode,
+      result,
+      calls: lines().map((line) => JSON.parse(line) as unknown),
+      attempt: (await rig.task(operationId!)).attempt,
+      operations: (await rig.operations()).length,
+      installation: { installationId: machine.installationId, generation: machine.generation },
+    };
+  } finally {
+    for (const child of children) child.kill('SIGKILL');
+    await Promise.all(children.map((child) => child.exited));
+    await rig.stop();
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const observed = new Map<Transport, Awaited<ReturnType<typeof killedMidSend>>>();
+for (const transport of TRANSPORTS) observed.set(transport, await killedMidSend(transport));
+
+describe('AC9', () => {
+  for (const transport of TRANSPORTS) {
+    test(`${transport}: a Worker killed after send began is not asked again after a restart`, () => {
+      const seen = observed.get(transport)!;
+      expect(seen.killedBy).toBe('SIGKILL');
+      // One provider call in two processes, made by the installation the claim names.
+      expect(seen.calls).toEqual([seen.installation]);
+      expect(seen.result).toEqual({ status: 'ambiguous', dispatched: true });
+      expect(seen.attempt).toBe(2);
+      expect(seen.operations).toBe(1);
+    });
+  }
+});

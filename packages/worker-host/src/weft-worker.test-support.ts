@@ -4,6 +4,8 @@
  * Activities and a counting mock provider. A tap over `WebSocket` and `fetch` is the only way a
  * test loses a connection, drops an acknowledgement or rewrites a task.
  */
+import type { SemanticEventIdentity } from '@lostgradient/backchannel/semantic-events';
+import type { SemanticEventV2 } from '@lostgradient/backchannel/semantic-events-v2';
 import type { WorkerEngineAdapter } from '@lostgradient/backchannel/worker-contracts';
 import {
   CHATGPT_PLAN_CAPABILITY,
@@ -12,6 +14,7 @@ import {
 } from '@lostgradient/host-eligibility';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import type { ModelConnection } from '@lostgradient/model-connections';
+import { MemoryStorage, type Storage } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing';
 import {
   activity,
@@ -35,14 +38,17 @@ import {
   createWorkerConnectionActivities,
   type LocalConnectionGrant,
   type WorkerConnectionRequest,
+  type WorkerProviderCall,
 } from './worker-connection.ts';
 import {
   approving,
   barrier,
+  createFaults,
   createInstallation,
   ORIGIN,
   OWNER,
   SCOPE,
+  type Faults,
 } from './worker-host.test-support.ts';
 import { createWorkerHost } from './worker-host.ts';
 
@@ -172,7 +178,7 @@ export type EngineRigOptions = Readonly<{
 }>;
 
 /** A real engine and server whose `ctx.run()` dispatches to remote Workers only. */
-async function createEngineRig(options: EngineRigOptions = {}) {
+export async function createEngineRig(options: EngineRigOptions = {}) {
   // `create` starts the timer scheduler, without which a retry's backoff may never end.
   const engine = await Engine.create({
     recover: false,
@@ -329,8 +335,23 @@ function gates() {
   };
 }
 
+/** The model-call records of one machine, whose reads and writes a test can fail or hold. */
+function faultStorage(base: Storage, faults: Faults): Storage {
+  return {
+    capabilities: () => base.capabilities(),
+    get: (key) => faults.run('read', () => base.get(key)),
+    put: (key, value) => base.put(key, value),
+    delete: (key) => base.delete(key),
+    scan: (prefix, options) => base.scan(prefix, options),
+    batch: (operations) => base.batch(operations),
+    conditionalBatch: (conditions, operations) =>
+      faults.run('write', () => base.conditionalBatch!(conditions, operations)),
+    [Symbol.dispose]: () => undefined,
+  };
+}
+
 /** One enrolled installation with an approved plan connection, which outlives its hosts. */
-async function createEnrolledMachine() {
+export async function createEnrolledMachine(options: Readonly<{ storage?: Storage }> = {}) {
   const installation = createInstallation();
   const enrolled = await installation.host().enroll(approving());
   if (!enrolled.ok) throw new Error(enrolled.code);
@@ -401,26 +422,48 @@ async function createEnrolledMachine() {
     grants: [grant],
     /** How many times the provider was asked, and what each ask was given. */
     providerCalls: [] as string[],
-    provider: async (_signal: AbortSignal): Promise<unknown> => ({ text: 'generated' }),
+    provider: async (_signal: AbortSignal, _call: WorkerProviderCall): Promise<unknown> => ({
+      text: 'generated',
+    }),
+    identity: (operationId: string): SemanticEventIdentity => ({
+      run: { kind: 'agent-run', scope: SCOPE, id: operationId },
+    }),
+    /** Every event the sink accepted. */
+    events: [] as SemanticEventV2[],
+    sink: async (_event: SemanticEventV2): Promise<void> => {},
   };
-  const connections = createWorkerConnectionActivities({
-    activities: [
-      {
-        name: 'model.generate',
-        purpose: 'model-inference',
-        output: z.object({ text: z.string() }),
-        available: () => true,
-        async send(call) {
-          state.providerCalls.push(call.model);
-          return state.provider(call.signal);
+  const callFaults = createFaults();
+  const records = options.storage ?? new MemoryStorage();
+  const storage = faultStorage(records, callFaults);
+  /** The connection Activities of one process. A restart is new ones over the same storage. */
+  const processOf = () =>
+    createWorkerConnectionActivities({
+      activities: [
+        {
+          name: 'model.generate',
+          purpose: 'model-inference',
+          output: z.object({ text: z.string() }),
+          available: () => true,
+          async send(call) {
+            state.providerCalls.push(call.model);
+            return state.provider(call.signal, call);
+          },
+        },
+      ],
+      enrollment: () => ({ origin: ORIGIN, principal: OWNER, scope: SCOPE, generation }),
+      grants: () => state.grants,
+      connections: async () => [],
+      eligibility: () => eligibility,
+      calls: {
+        storage,
+        identity: (operationId) => state.identity(operationId),
+        async publish(event) {
+          await state.sink(event);
+          state.events.push(event);
         },
       },
-    ],
-    enrollment: () => ({ origin: ORIGIN, principal: OWNER, scope: SCOPE, generation }),
-    grants: () => state.grants,
-    connections: async () => [],
-    eligibility: () => eligibility,
-  });
+    });
+  let connections = processOf();
 
   function claim(overrides: Record<string, unknown> = {}): string {
     return JSON.stringify({
@@ -440,7 +483,16 @@ async function createEnrolledMachine() {
     gate,
     faults,
     state,
-    connections,
+    /** The records themselves, past any fault. */
+    records,
+    callFaults,
+    get connections() {
+      return connections;
+    },
+    restart() {
+      connections = processOf();
+      return connections;
+    },
     claim,
     connectionClaim: (overrides: Record<string, unknown> = {}) =>
       claim({
@@ -456,7 +508,7 @@ export type EnrolledMachine = Awaited<ReturnType<typeof createEnrolledMachine>>;
 
 export type HostRigOptions = Readonly<{
   transport: Transport;
-  rig: EngineRig;
+  rig: Readonly<{ server: Readonly<{ url: string }> }>;
   machine: EnrolledMachine;
   slots?: number;
   permitted?: readonly string[];
