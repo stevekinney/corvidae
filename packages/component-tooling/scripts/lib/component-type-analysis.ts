@@ -12,6 +12,7 @@ import {
   collectPropertiesFromTypeNode,
   isNeverProperty,
   isNeverSymbol,
+  mergeTypeTexts,
   resolvePropTypeInfo,
   type TypeInfo,
 } from './component-type-helpers.ts';
@@ -101,7 +102,7 @@ export function extractTypeInfo(
         // that alternative so exactly one of the group is supplied.
         if (requiredInArm.get(name) === chosenArm) optional = false;
 
-        // If all arms agree on type text, use that; otherwise unknown
+        // If all arms agree on type text, use that; otherwise list what each accepts
         const uniqueTexts = [...new Set(typeTexts)];
         let control: ControlKind;
         if (uniqueTexts.length === 1 && firstProp !== undefined) {
@@ -111,7 +112,7 @@ export function extractTypeInfo(
             optional ? 0 : MAX_SHAPE_DEPTH,
           );
         } else {
-          control = { kind: 'unknown', rawType: 'discriminated-union' };
+          control = { kind: 'unknown', rawType: mergeTypeTexts(typeTexts) };
         }
 
         result.set(name, { control, optional, description });
