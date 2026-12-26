@@ -54,6 +54,7 @@
     label,
     labelCode,
     view = $bindable('fields'),
+    viewSwitch = true,
     bare = false,
     plain = false,
     linkFor,
@@ -189,7 +190,9 @@
   );
   const showCopy = $derived(!bare && mode !== 'none' && mode !== 'unserializable');
   const copyDisabled = $derived(mode === 'failed' || mode === 'streaming');
-  const showSwitch = $derived(mode === 'ready' || mode === 'streaming' || mode === 'invalid');
+  const showSwitch = $derived(
+    viewSwitch && (mode === 'ready' || mode === 'streaming' || mode === 'invalid'),
+  );
 
   // What the Fields view lays out and counts: the caller's `fieldsValue` when it gives one (secrets
   // hidden the same way), else the payload itself. The JSON view and Copy keep the stored payload.
@@ -284,7 +287,7 @@
   }
 </script>
 
-{#snippet viewSwitch()}
+{#snippet viewControl()}
   <SegmentedControl
     id={switchId}
     label={`${label ?? 'Payload'} view`}
@@ -325,11 +328,11 @@
         <div class="cinder-payload-inspector__title">
           <!-- The name after the label is set a space apart in the code face and a lighter weight,
                never after a comma (no comma between pieces inside a Cinder component). -->
-          <span class="cinder-payload-inspector__label"
-            >{label}{#if labelCode !== undefined && labelCode !== ''}{' '}<code
-                class="cinder-payload-inspector__label-code">{labelCode}</code
-              >{/if}</span
-          >
+          <span class="cinder-payload-inspector__label">
+            {label}{#if labelCode !== undefined && labelCode !== ''}
+              {' '}<code class="cinder-payload-inspector__label-code">{labelCode}</code>
+            {/if}
+          </span>
           {#if !bare && countText !== undefined}
             <span class="cinder-payload-inspector__size">{countText}</span>
           {/if}
@@ -340,12 +343,12 @@
            row, so a narrow card never drops Copy to a line of its own; an unlabelled or bare card
            leads with the switch (27c). -->
       {#if showSwitch && (bare || label === undefined)}
-        {@render viewSwitch()}
+        {@render viewControl()}
       {/if}
       {#if !bare}
         <div class="cinder-payload-inspector__header-actions">
           {#if showSwitch && label !== undefined}
-            {@render viewSwitch()}
+            {@render viewControl()}
           {/if}
           {#if label === undefined && countText !== undefined}
             <span class="cinder-payload-inspector__size">{countText}</span>

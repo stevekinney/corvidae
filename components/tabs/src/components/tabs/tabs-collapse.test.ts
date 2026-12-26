@@ -92,6 +92,40 @@ describe('Tabs narrow collapse', () => {
     expect(trigger(container).hasAttribute('data-cinder-compact-touch')).toBe(true);
   });
 
+  test('is a full field unless asked to be as wide as its label', () => {
+    setPhone(true);
+    for (const collapseWidth of [undefined, 'auto'] as const) {
+      const { container, unmount } = render(TabsHarness, {
+        props: { active: 'access', ...(collapseWidth === undefined ? {} : { collapseWidth }) },
+      });
+      flushSync();
+      const field = container.querySelector('.cinder-tabs__collapse');
+      expect(field?.getAttribute('data-cinder-width')).toBe(collapseWidth ?? 'fill');
+      expect(
+        container.querySelector('.cinder-tabs')?.getAttribute('data-cinder-collapse-width') ?? null,
+      ).toBe(collapseWidth ?? null);
+      unmount();
+    }
+  });
+
+  test('leaves the select out while the open panel has its own way back, and keeps a bar that fits', async () => {
+    setPhone(true);
+    const { container, rerender } = render(TabsHarness, {
+      props: { active: 'access', collapseHidden: true },
+    });
+    flushSync();
+    expect(container.querySelector('.cinder-select')).toBeNull();
+    expect(container.querySelector('[role="tabpanel"]:not([hidden])')?.textContent).toBe(
+      'Access panel',
+    );
+    await rerender({ active: 'access', collapseHidden: false });
+    expect(container.querySelector('.cinder-select')).not.toBeNull();
+    setPhone(false);
+    await rerender({ active: 'access', collapseHidden: true });
+    flushSync();
+    expect(container.querySelector('[role="tablist"]')?.hasAttribute('hidden')).toBe(false);
+  });
+
   test('keeps the tabs mounted but hidden, so panels still name themselves', () => {
     setPhone(true);
     const { container } = render(TabsHarness, { props: { active: 'access' } });

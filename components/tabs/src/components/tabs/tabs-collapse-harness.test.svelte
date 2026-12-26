@@ -12,6 +12,8 @@
     collapseBelow = '640px',
     collapseLabel,
     compactTouch = false,
+    collapseWidth,
+    collapseHidden = false,
     orientation,
     refuseTo,
   }: {
@@ -21,6 +23,8 @@
     collapseBelow?: string | false;
     collapseLabel?: string;
     compactTouch?: boolean;
+    collapseWidth?: 'fill' | 'auto';
+    collapseHidden?: boolean;
     orientation?: 'horizontal' | 'vertical';
     /** When set, the request hook returns this tab instead of the one proposed. */
     refuseTo?: string;
@@ -34,6 +38,8 @@
   {...onChange === undefined ? {} : { onValueChange: onChange }}
   {collapseBelow}
   {compactTouch}
+  {collapseHidden}
+  {...collapseWidth === undefined ? {} : { collapseWidth }}
   {...collapseLabel === undefined ? {} : { collapseLabel }}
   {...orientation === undefined ? {} : { orientation }}
   {...refuseTo === undefined ? {} : { onValueChangeRequest: () => refuseTo }}

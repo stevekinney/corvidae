@@ -35,6 +35,8 @@
     collapseOnOverflow = true,
     collapseBelow = false,
     collapseLabel = 'Tab',
+    collapseWidth = 'fill',
+    collapseHidden = false,
     compactTouch = false,
     fill = false,
     activateOnFocus,
@@ -469,10 +471,11 @@
   data-cinder-orientation={orientation}
   data-cinder-fill={fill ? '' : undefined}
   data-cinder-collapsed={collapsed ? '' : undefined}
+  data-cinder-collapse-width={collapsed && collapseWidth === 'auto' ? 'auto' : undefined}
   {@attach measureWidth}
 >
-  {#if collapsed}
-    <!-- The narrow form: one full-width select reading "Access". The tab bar below it is
+  {#if collapsed && !collapseHidden}
+    <!-- The narrow form: one select reading "Access". The tab bar below it is
        hidden, not removed, so every tab still registers and still names its panel. -->
     <Select
       id={`${baseId}-collapse`}
@@ -480,6 +483,7 @@
       presentation="listbox"
       data-cinder-compact-touch={compactTouch ? '' : undefined}
       label={collapseLabel}
+      width={collapseWidth}
       labelVisible={false}
       {value}
       options={collapseOptions}

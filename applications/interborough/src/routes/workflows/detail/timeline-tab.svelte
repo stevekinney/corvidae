@@ -52,13 +52,14 @@
   } from '@lostgradient/weft';
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { tick, untrack } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
+  import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import { RUN_STEPS_COPY, RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import { router } from '~/src/lib/router.svelte.ts';
+  import { howItRanPane } from '../runs/how-it-ran-pane.svelte.ts';
   import LogLines from '../runs/log-lines.svelte';
   import type { InstanceTimelineNames } from '../runs/run-instance.ts';
   import {
@@ -80,12 +81,16 @@
   import RemoteTaskStep from './remote-task-step.svelte';
   import {
     countSteps,
+    countTries,
     documentStepTitles,
+    pausesAfterTries,
     stepNumbers,
     tryNumbers,
   } from './steps/document-step-titles.ts';
   import StepDetail from './steps/step-detail.svelte';
   import StepRow from './steps/step-row.svelte';
+  import StepTriesHeading from './steps/step-tries-heading.svelte';
+  import { earlierTries, groupTries } from './steps/step-tries.ts';
   import { openStepNumbers, stepWaterfall } from '@lostgradient/interborough-plugin/step-waterfall';
   import StreamChunksView from './streams/stream-chunks-view.svelte';
   import type { StreamChunksClient } from './streams/stream-chunks-data.ts';
@@ -101,6 +106,7 @@
     type TimelineQuickFilter,
   } from './timeline/timeline-filters.ts';
   import { isTerminalStatus } from './workflow-status.ts';
+  import { openingScroll } from './steps/opening-scroll.ts';
   import { stepNumberFromRunStepId, timelineStepId } from './timeline/timeline-mapping.ts';
   import {
     setTimelineSelection,
@@ -179,7 +185,15 @@
     numbers.size === 0 ? 0 : String(Math.max(...numbers.values())).length,
   );
 
-  const stepCount = $derived(countSteps(entries, numbers, documentWorkflow));
+  /** The try each pause between tries follows. The pause is shown under that try, not as a row. */
+  const pauses = $derived(pausesAfterTries(entries, documentWorkflow));
+  const rows = $derived(entries.filter((entry) => !pauses.has(entry.step)));
+  const stepCount = $derived(countSteps(rows, numbers));
+
+  /** The pause after the try at `step`. One a restart issued again is the last of them. */
+  function pauseAfter(step: number): WorkflowTimelineEntry | undefined {
+    return entries.findLast((entry) => pauses.get(entry.step) === step);
+  }
 
   /** What an action on a step calls it: its title, else the engine's name for it. */
   function actionLabel(entry: WorkflowTimelineEntry): string {
@@ -196,9 +210,13 @@
   const linesBeforeFirstStep = $derived(placement.kind === 'by-step' ? placement.beforeFirst : []);
   let beforeFirstOpen = $state(false);
 
-  /** The lines placed under one entry, by its checkpoint key. */
+  /** The lines placed under one entry, by its checkpoint key, and under the pause after it. */
   function linesUnder(step: number) {
-    return placement.kind === 'by-step' ? placement.byStep.get(step) : undefined;
+    if (placement.kind !== 'by-step') return undefined;
+    const { byStep } = placement;
+    return entries.flatMap((entry) =>
+      entry.step === step || pauses.get(entry.step) === step ? (byStep.get(entry.step) ?? []) : [],
+    );
   }
 
   // One scale for every step of the run, whatever page or filter is showing.
@@ -212,24 +230,83 @@
   );
 
   let quickFilter = $state<TimelineQuickFilter>('all');
-  const filteredEntries = $derived(filterTimelineEntries(entries, quickFilter, openSteps));
-  /** How many of the steps the filter shows; a pause between tries, alone, belongs to one of them all. */
-  const shownCount = $derived(
-    countSteps(filteredEntries, numbers, documentWorkflow) ||
-      (filteredEntries.length === 0 ? 0 : stepCount),
-  );
+  /** The rows the run is still in: a run in a pause is still at the try it will make again. */
+  const openRows = $derived(new Set([...openSteps].map((step) => pauses.get(step) ?? step)));
+  const filteredEntries = $derived(filterTimelineEntries(rows, quickFilter, openRows));
+  const failedCount = $derived(filterTimelineEntries(rows, 'failed', openRows).length);
+  const shownCount = $derived(countSteps(filteredEntries, numbers));
+
+  const shownTries = $derived(countTries(filteredEntries, numbers, tries));
 
   let pageIndex = $state(0);
+  let selectedKey = $state<string | null>(null);
 
   function changeQuickFilter(next: TimelineQuickFilter): void {
     quickFilter = next;
     pageIndex = 0;
   }
-  const paginated = $derived(needsTimelinePagination(filteredEntries.length));
-  const pageCount = $derived(timelinePageCount(filteredEntries.length));
-  const pageEntries = $derived(
-    paginated ? timelineEntriesForPage(filteredEntries, pageIndex) : filteredEntries,
+
+  /** The tries of a step that follow each other in the list, by each one's `step`. */
+  const groups = $derived(
+    new Map(
+      groupTries(filteredEntries, numbers, tries).flatMap((group) =>
+        group.map((entry) => [entry.step, group] as const),
+      ),
+    ),
   );
+  /** The steps, by number, whose earlier tries a person asked to see. */
+  const unfolded = new SvelteSet<number | undefined>();
+
+  /** Whether `entry` is an earlier try with no row now. The open try always has one. */
+  function folded(entry: WorkflowTimelineEntry): boolean {
+    const group = groups.get(entry.step);
+    return (
+      group !== undefined &&
+      !unfolded.has(numbers.get(entry.step)) &&
+      String(entry.step) !== selectedKey &&
+      earlierTries(group).includes(entry)
+    );
+  }
+
+  /**
+   * Shows or hides the earlier tries. The heading is drawn over the first try shown, so its button is
+   * a new one after this, and takes the focus the pressed one had.
+   */
+  async function toggleEarlierTries(number: number | undefined): Promise<void> {
+    if (!unfolded.delete(number)) unfolded.add(number);
+    await tick();
+    frame?.querySelector<HTMLElement>(`[data-step-tries="${String(number)}"] button`)?.focus();
+  }
+
+  const visibleEntries = $derived(filteredEntries.filter((entry) => !folded(entry)));
+  const paginated = $derived(needsTimelinePagination(visibleEntries.length));
+  const pageCount = $derived(timelinePageCount(visibleEntries.length));
+  const pageEntries = $derived(
+    paginated ? timelineEntriesForPage(visibleEntries, pageIndex) : visibleEntries,
+  );
+  /** The entry whose row a group's heading goes over: its first one on the page. */
+  const headed = $derived(
+    new Set(
+      pageEntries.filter((entry, position) => {
+        const group = groups.get(entry.step);
+        const above = pageEntries[position - 1];
+        return group !== undefined && (above === undefined || !group.includes(above));
+      }),
+    ),
+  );
+
+  /** The pauses that ended between the tries of `group`, which its heading sums up. */
+  function waitsInside(group: readonly WorkflowTimelineEntry[]): readonly WorkflowTimelineEntry[] {
+    return group.slice(0, -1).flatMap((entry) => {
+      const pause = pauseAfter(entry.step);
+      return pause?.status === 'completed' ? [pause] : [];
+    });
+  }
+
+  /** The last try there is of the step `entry` is a try of, whatever the filter leaves out. */
+  function lastTry(entry: WorkflowTimelineEntry): WorkflowTimelineEntry {
+    return rows.findLast((row) => numbers.get(row.step) === numbers.get(entry.step)) ?? entry;
+  }
 
   // Called once at component init, not reactively: `timelineSelectionFor`
   // both reads AND (conditionally) mutates the shared module-level store,
@@ -245,20 +322,38 @@
   const STEPS_PUSH_BELOW = 600;
   const STEP_PARAMETER = 'step';
   const STEPS_LIST_WIDTH = 280;
-  /** From this many steps the list has a filter, and scrolls in a frame of its own. */
+  /**
+   * From this many rows the list has a filter, and scrolls in a frame of its own. Tries that start
+   * folded are not among them, so asking to see a few changes neither.
+   */
   const LONG_LIST_FROM = 10;
-  const longList = $derived(entries.length >= LONG_LIST_FROM);
+  const longList = $derived(
+    rows.length -
+      groupTries(rows, numbers, tries).reduce(
+        (total, group) => total + earlierTries(group).length,
+        0,
+      ) >=
+      LONG_LIST_FROM,
+  );
+  /** A list this long scrolls in its frame however it came to be, so the open step stays beside it. */
+  const TALL_LIST_FROM = 20;
+  const scrolls = $derived(longList || pageEntries.length >= TALL_LIST_FROM);
   /** A phone: the steps and the open step start on the page's left edge and use its whole width. */
   const phone = new MediaQuery('(max-width: 37.49rem)', false);
 
   // The run page has two addresses, and the outlet mounts this fresh for each, so the address it
   // was opened at is the one its selection belongs to.
   const address = routerSelectionLocationFor(untrack(() => router.pathname));
-  let selectedKey = $state<string | null>(null);
   /** The step that opened itself, until a person chooses one. */
   let automaticKey: string | null = null;
   const selectionLocation = {
     ...address,
+    // An address kept from when a pause was a row of its own opens the try it follows.
+    read: (parameter: string) => {
+      const key = address.read(parameter);
+      const owner = key === null ? undefined : pauses.get(Number(key));
+      return owner === undefined ? key : String(owner);
+    },
     write: (parameter: string, key: string | null) => {
       if (key === null || key !== automaticKey) address.write(parameter, key);
     },
@@ -266,6 +361,17 @@
   const openEntry = $derived(
     selectedKey === null ? undefined : entries.find((entry) => String(entry.step) === selectedKey),
   );
+
+  // An open step that takes the list's place has a way back of its own. The pane is given back when
+  // the step closes, and when the steps leave the page.
+  const pane = howItRanPane();
+  $effect(() => {
+    if (pane === undefined || openEntry === undefined || frameWidth >= STEPS_PUSH_BELOW) return;
+    pane.filled = true;
+    return () => {
+      pane.filled = false;
+    };
+  });
 
   /** Links the open step to the Events section, which shows only that step's events. */
   function changeSelection(key: string | null): void {
@@ -285,10 +391,11 @@
 
   let frame = $state<HTMLElement>();
   let frameWidth = $state(0);
+  let frameHeight = $state(0);
   /** A run's only step. However many tries it took, the last of them stands for it. */
   const onlyStep = $derived(
     stepCount === 1
-      ? (entries.findLast((entry) => numbers.has(entry.step)) ?? entries.at(-1))
+      ? (rows.findLast((entry) => numbers.has(entry.step)) ?? rows.at(-1))
       : undefined,
   );
   const failedStep = $derived(
@@ -299,7 +406,7 @@
   const leadingStep = $derived(
     isTerminalStatus(workflow.status)
       ? (failedStep ?? onlyStep)
-      : entries.findLast((entry) => openSteps.has(entry.step)),
+      : rows.findLast((entry) => openRows.has(entry.step)),
   );
   // Once, and only where both panes show: a step that opened itself on a narrow screen would hide
   // the list. The list reads the address as it mounts, before the frame has a width.
@@ -313,17 +420,56 @@
     void tick().then(revealOpenRow);
   });
 
-  /** Scrolls a long list, and never the page, so the step that opened itself is among the rows on show. */
-  function revealOpenRow(): void {
-    const row = frame?.querySelector(`[data-step-row="${String(automaticKey)}"]`);
-    let list = row?.parentElement;
+  /** Empty room after the last row, so a list opened near its end still starts on a whole row. */
+  let roomAfter = $state(0);
+  /** The list as it was last opened, and how far down. */
+  let revealed: { readonly list: HTMLElement; readonly top: number } | undefined;
+
+  /** Scrolls a long list, and never the page, to where `openingScroll` says it opens. */
+  async function revealOpenRow(): Promise<void> {
+    const drawn = [...(frame?.querySelectorAll<HTMLElement>('[data-step-row]') ?? [])];
+    const open = drawn.findIndex((row) => row.dataset['stepRow'] === automaticKey);
+    let list = drawn[open]?.parentElement;
     while (list && list !== frame && list.scrollHeight <= list.clientHeight)
       list = list.parentElement;
-    if (!row || !list || list === frame) return;
-    const shown = list.getBoundingClientRect();
-    const wanted = row.getBoundingClientRect();
-    list.scrollTop += wanted.top + wanted.height / 2 - (shown.top + shown.height / 2);
+    if (!list || list === frame) return;
+    const start = list.getBoundingClientRect().top - list.scrollTop;
+    const edges = drawn.map((row) => {
+      const box = (row.closest('li') ?? row).getBoundingClientRect();
+      return { top: box.top - start, bottom: box.bottom - start };
+    });
+    const failed = pageEntries.findLastIndex(
+      (entry, position) =>
+        position <= open && (entry.status === 'failed' || entry.status === 'timed-out'),
+    );
+    const openTry = pageEntries[open];
+    if (openTry === undefined) return;
+    const { top, room } = openingScroll(
+      edges,
+      list.clientHeight,
+      open,
+      failed === -1 ? undefined : failed,
+      pageEntries.findIndex(
+        (entry) => groups.get(entry.step)?.includes(openTry) ?? entry === openTry,
+      ),
+    );
+    roomAfter = room;
+    await tick();
+    list.scrollTop = top;
+    revealed = { list, top: list.scrollTop };
   }
+
+  // A list that changes size opens again, until a person scrolls it or chooses a step: its rows are
+  // another height, and so is how much of it shows. A list that grew may have been moved by the
+  // browser, to the last place it can now scroll to.
+  $effect(() => {
+    void frameWidth;
+    void frameHeight;
+    if (revealed === undefined || automaticKey === null) return;
+    const { list, top } = revealed;
+    const furthest = list.scrollHeight - list.clientHeight;
+    if (Math.abs(list.scrollTop - Math.min(top, furthest)) <= 1) void untrack(revealOpenRow);
+  });
 
   /** How long a step the run is still in has taken. */
   function elapsedOf(entry: WorkflowTimelineEntry): number | undefined {
@@ -339,9 +485,9 @@
     if (!Number.isSafeInteger(step)) return;
     // By the number its row shows; a step kept without one is found by its key.
     const chosen =
-      filteredEntries.find((entry) => numbers.get(entry.step) === step) ??
-      filteredEntries.find((entry) => !numbers.has(entry.step) && entry.step === step);
-    const target = chosen === undefined ? null : timelinePageForStep(filteredEntries, chosen.step);
+      visibleEntries.find((entry) => numbers.get(entry.step) === step) ??
+      visibleEntries.find((entry) => !numbers.has(entry.step) && entry.step === step);
+    const target = chosen === undefined ? null : timelinePageForStep(visibleEntries, chosen.step);
     if (target !== null) pageIndex = target;
   }
 
@@ -352,7 +498,7 @@
   let pageFollowedKey: string | null = null;
   $effect(() => {
     const key = selectedKey;
-    const candidates = filteredEntries;
+    const candidates = visibleEntries;
     if (key === null) {
       pageFollowedKey = null;
       return;
@@ -506,10 +652,12 @@
       class="ib-steps-frame"
       style:--ib-step-number-digits={numberDigits}
       data-phone={phone.current ? '' : undefined}
-      data-long={longList && frameWidth >= STEPS_PUSH_BELOW ? '' : undefined}
+      data-stacked={frameWidth < STEPS_PUSH_BELOW ? '' : undefined}
+      data-long={scrolls && frameWidth >= STEPS_PUSH_BELOW ? '' : undefined}
       data-testid="run-steps"
       bind:this={frame}
       bind:clientWidth={frameWidth}
+      bind:clientHeight={frameHeight}
     >
       <ListDetail
         items={pageEntries}
@@ -531,7 +679,12 @@
       >
         {#snippet header()}
           <h3 class="ib-steps-heading">
-            {RUN_STEPS_COPY.heading(shownCount, stepCount, !isTerminalStatus(workflow.status))}
+            {RUN_STEPS_COPY.heading(
+              shownCount,
+              stepCount,
+              !isTerminalStatus(workflow.status),
+              shownTries,
+            )}
           </h3>
           {#if longList}
             <SegmentedControl
@@ -543,7 +696,12 @@
               onValueChange={changeQuickFilter}
             >
               {#each TIMELINE_QUICK_FILTERS as filter (filter)}
-                <Segment value={filter}>{timelineQuickFilterLabel(filter)}</Segment>
+                <Segment
+                  value={filter}
+                  {...filter === 'failed' && failedCount > 0 ? { count: failedCount } : {}}
+                >
+                  {timelineQuickFilterLabel(filter)}
+                </Segment>
               {/each}
             </SegmentedControl>
           {/if}
@@ -556,9 +714,9 @@
                 disabled={pageIndex === 0}
                 onclick={() => (pageIndex = Math.max(0, pageIndex - 1))}
               />
-              <span class="ib-steps-pagination__label"
-                >{RUN_STEPS_COPY.page(pageIndex + 1, pageCount)}</span
-              >
+              <span class="ib-steps-pagination__label">
+                {RUN_STEPS_COPY.page(pageIndex + 1, pageCount)}
+              </span>
               <Button
                 variant="ghost"
                 size="sm"
@@ -582,16 +740,48 @@
           {/if}
         {/snippet}
         {#snippet list(entry, row)}
+          {@const group = groups.get(entry.step)}
+          {@const after = pauseAfter(entry.step)}
+          {@const pause =
+            group !== undefined && after !== undefined && waitsInside(group).includes(after)
+              ? undefined
+              : after}
+          {#if group !== undefined && headed.has(entry)}
+            {@const number = numbers.get(entry.step)}
+            {@const earlier = earlierTries(group)}
+            {@const last = lastTry(entry)}
+            <StepTriesHeading
+              {group}
+              title={titles.get(last.step)}
+              {number}
+              count={countTries(group, numbers, tries)}
+              {last}
+              open={openRows.has(last.step)}
+              elapsed={group.includes(last) ? elapsedOf(last) : undefined}
+              waits={waitsInside(group)}
+              {bars}
+              hidden={earlier.filter(folded).length}
+              expanded={unfolded.has(number)}
+              onToggle={earlier.length === 0 ? undefined : () => void toggleEarlierTries(number)}
+            />
+          {/if}
           <StepRow
             {entry}
             title={titles.get(entry.step)}
             number={numbers.get(entry.step)}
             tryNumber={tries.get(entry.step)}
+            grouped={group === undefined ? undefined : lastTry(entry).status}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
             elapsed={elapsedOf(entry)}
+            pause={pause === undefined
+              ? undefined
+              : { entry: pause, open: openSteps.has(pause.step), elapsed: elapsedOf(pause) }}
             row={{ ...row, open: () => chooseStep(String(entry.step), row.open) }}
           />
+        {/snippet}
+        {#snippet listFooter()}
+          <div style:block-size={`${String(roomAfter)}px`}></div>
         {/snippet}
         {#snippet listEmpty()}
           <EmptyState
@@ -726,7 +916,14 @@
    * empty (COR-2489). A long one's has a height, and each pane scrolls in it, but only while the
    * panes are side by side: one pane at a time does not scroll, so a height would cut rows off. */
   .ib-steps-frame {
+    --ib-step-arrow: 0px;
+
     min-inline-size: 0;
+  }
+
+  /* One pane at a time: each row ends in an arrow, an icon wide and a gap from its words. */
+  .ib-steps-frame[data-stacked] {
+    --ib-step-arrow: calc(var(--cinder-space-4) + var(--cinder-space-3));
   }
 
   .ib-steps-frame[data-long] {
@@ -740,6 +937,7 @@
    * sits where the page's text does. */
   .ib-steps-frame[data-phone] {
     --ib-step-detail-padding: var(--cinder-space-3) 0 0;
+    --ib-step-row-inset: 0px;
 
     block-size: auto;
     overflow: visible;

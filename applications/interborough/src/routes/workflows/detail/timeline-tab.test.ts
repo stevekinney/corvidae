@@ -284,6 +284,25 @@ describe('TimelineTab', () => {
       },
     );
 
+    test('takes the picker’s place on a phone when a person opens one', async () => {
+      const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+        configurable: true,
+        get: () => 900,
+      });
+      try {
+        const view = show(343, { id: 'wf-phone', status: 'completed' }, failed, { inTabs: true });
+        await waitFor(() => expect(view.getByText('3 steps ran')).not.toBeNull());
+        const picker = () => view.container.querySelector('.cinder-tabs__collapse');
+        await waitFor(() => expect(picker()).not.toBeNull());
+        await fireEvent.click(view.getByRole('button', { name: /Charge card/ }));
+        await waitFor(() => expect(picker()).toBeNull());
+      } finally {
+        if (own === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
+        else Object.defineProperty(HTMLElement.prototype, 'scrollWidth', own);
+      }
+    });
+
     test('is the only one of a run that is over, however it ended', async () => {
       const only = entry({ step: 1, stepIndex: 0, operationLabel: 'reserveFlight', duration: 5 });
       const view = show(900, { id: 'wf-auto-only', status: 'completed' }, [only]);
@@ -307,37 +326,184 @@ describe('TimelineTab', () => {
 
     test('is the try that succeeded when the only step took more than one', async () => {
       const view = show(900, { id: 'wf-auto-retried', status: 'completed' }, retried, ofFile);
-      await waitFor(() => expect(view.getByText('1 step ran')).not.toBeNull());
+      await waitFor(() => expect(view.getByText('1 step ran in 2 tries')).not.toBeNull());
       await waitFor(() =>
         expect(view.container.querySelector('article[data-step="3"]')).not.toBeNull(),
       );
-      const labels = [1, 2, 3].map(
-        (step) =>
-          view.container.querySelector(`[data-step-row="${String(step)}"] .ib-step-row__try`)
-            ?.textContent,
-      );
-      expect(labels).toEqual([undefined, undefined, 'Try 2']);
+      // The name is the heading's, once; a screen reader hears it on each try's row too.
+      const heading = view.container.querySelector('[data-step-tries="1"]');
+      expect(heading?.querySelector('.ib-step-tries__name')?.textContent).toBe('Charge the card');
+      expect(view.container.querySelector('.ib-step-row__name')).toBeNull();
+      expect(view.getByRole('button', { name: /Charge the card\s*Try 1/ })).not.toBeNull();
+      expect(view.getByRole('button', { name: /Charge the card\s*Try 2/ })).not.toBeNull();
+      // The step stands as its last try does, so the try that failed is the row that says a word.
+      expect(heading?.querySelector('.ib-step-tries__word')).toBeNull();
+      expect(
+        [...view.container.querySelectorAll('.ib-step-row__try')].map((word) => word.textContent),
+      ).toEqual(['Failed']);
       expect(view.container.querySelector('article[data-step="3"]')?.textContent).toContain(
         'Try 2',
       );
     });
 
-    test('counts no step as none when the filter leaves only the pause between tries', async () => {
-      const tries = [...Array(5).keys()].flatMap((at) => [
-        entry({ step: at * 2 + 1, stepIndex: 0, documentStep: 0, status: 'failed', duration: 5 }),
+    test('shows a pause under the try it follows, and opens that try while the run waits', async () => {
+      const waiting = [
+        ...retried.slice(0, 1),
         entry({
-          step: at * 2 + 2,
-          stepIndex: at + 1,
+          step: 2,
+          stepIndex: 1,
           operationType: 'sleep',
           operationLabel: 'sleep',
-          status: at === 4 ? 'running' : 'completed',
+          status: 'running',
+        }),
+      ];
+      const view = show(900, { id: 'wf-waiting', status: 'running' }, waiting, {
+        ...ofFile,
+        now: 41_000,
+      });
+      await waitFor(() =>
+        expect(view.container.querySelector('article[data-step="1"]')).not.toBeNull(),
+      );
+      expect(view.getByText('1 step so far')).not.toBeNull();
+      expect(view.container.querySelectorAll('[data-step-row]')).toHaveLength(1);
+      expect(view.getByText('Has waited 40s to try again')).not.toBeNull();
+    });
+
+    test('opens the try a pause follows from an address that names the pause', async () => {
+      router.navigate('/runs/wf-old-link?step=2', { replace: true });
+      try {
+        const view = show(900, { id: 'wf-old-link', status: 'completed' }, retried, ofFile);
+        await waitFor(() =>
+          expect(view.container.querySelector('article[data-step="1"]')).not.toBeNull(),
+        );
+      } finally {
+        router.navigate('/', { replace: true });
+      }
+    });
+
+    const refused = {
+      status: 'failed',
+      outputSummary: 'GitHub said no',
+      duration: 30_000,
+    } as const;
+    /** A step tried `count` times, a minute apart, that failed each time. */
+    const failing = (count: number) =>
+      [...Array(count).keys()].flatMap((at) => [
+        entry({
+          ...refused,
+          step: at * 2 + 1,
+          stepIndex: at * 2,
+          documentStep: 0,
+          timestamp: 1_000 + at * 90_000,
+        }),
+        ...(at === count - 1
+          ? []
+          : [
+              entry({
+                step: at * 2 + 2,
+                stepIndex: at * 2 + 1,
+                operationType: 'sleep',
+                operationLabel: 'sleep',
+                timestamp: 31_000 + at * 90_000,
+                duration: 60_000,
+              }),
+            ]),
+      ]);
+    const rowsOf = (view: ReturnType<typeof show>) =>
+      [...view.container.querySelectorAll('.ib-step-row__attempt')].map((row) => row.textContent);
+
+    test('says once what many tries share, and shows the latest until the rest are asked for', async () => {
+      const view = show(900, { id: 'wf-eleven', status: 'failed' }, failing(11), ofFile);
+      await waitFor(() => expect(rowsOf(view)).toEqual(['Try 9', 'Try 10', 'Try 11']));
+      expect(view.getByText('1 step ran in 11 tries')).not.toBeNull();
+      expect(view.getByText('11 tries, 1m apart')).not.toBeNull();
+      const heading = view.container.querySelector('[data-step-tries="1"]');
+      expect(heading?.textContent).toContain('GitHub said no');
+      expect(heading?.querySelectorAll('.ib-step-row__bar')).toHaveLength(11);
+      expect(heading?.querySelector('.ib-step-row__duration')?.textContent).toBe('15m 30s');
+      expect(view.queryByText(/before trying again/)).toBeNull();
+      // A line with nothing in it would push a try's words off its dot and arrow.
+      expect(view.container.querySelectorAll('.cinder-selectable-row__description')).toHaveLength(
+        0,
+      );
+      // Three rows are no long list, folded or not.
+      expect(view.queryByRole('radio', { name: 'Running' })).toBeNull();
+
+      await fireEvent.click(view.getByRole('button', { name: 'Show 8 earlier tries' }));
+      expect(rowsOf(view)).toHaveLength(11);
+      // The heading moves to the first try's row, and the keyboard stays on its button.
+      await waitFor(() =>
+        expect(document.activeElement?.textContent?.trim()).toBe('Hide earlier tries'),
+      );
+      expect(view.queryByRole('radio', { name: 'Running' })).toBeNull();
+      await fireEvent.click(view.getByRole('button', { name: 'Hide earlier tries' }));
+      expect(rowsOf(view)).toEqual(['Try 9', 'Try 10', 'Try 11']);
+      await waitFor(() =>
+        expect(document.activeElement?.textContent?.trim()).toBe('Show 8 earlier tries'),
+      );
+      expect(view.container.querySelectorAll('.ib-step-row__try')).toHaveLength(0);
+    });
+
+    test('says why the tries before one that worked failed, as past', async () => {
+      const worked = [
+        ...failing(3).slice(0, -1),
+        entry({ step: 5, stepIndex: 4, documentStep: 0, timestamp: 181_000, duration: 5 }),
+      ];
+      const view = show(900, { id: 'wf-worked', status: 'completed' }, worked, ofFile);
+      await waitFor(() => expect(view.getByText('Failed before: GitHub said no')).not.toBeNull());
+    });
+
+    test('scrolls in its frame once very many tries are shown, with no filter', async () => {
+      const view = show(900, { id: 'wf-forty', status: 'failed' }, failing(40), ofFile);
+      await waitFor(() => expect(rowsOf(view)).toHaveLength(3));
+      const frame = view.getByTestId('run-steps');
+      expect(frame.hasAttribute('data-long')).toBe(false);
+      await fireEvent.click(view.getByRole('button', { name: 'Show 37 earlier tries' }));
+      expect(frame.hasAttribute('data-long')).toBe(true);
+      expect(view.queryByRole('radio', { name: 'Running' })).toBeNull();
+    });
+
+    test('gives an earlier try that is open its row', async () => {
+      router.navigate('/runs/wf-earlier?step=3', { replace: true });
+      try {
+        const view = show(900, { id: 'wf-earlier', status: 'failed' }, failing(11), ofFile);
+        await waitFor(() => expect(rowsOf(view)).toEqual(['Try 2', 'Try 9', 'Try 10', 'Try 11']));
+        expect(view.getByRole('button', { name: 'Show 7 earlier tries' })).not.toBeNull();
+        expect(view.container.querySelector('article[data-step="3"]')).not.toBeNull();
+      } finally {
+        router.navigate('/', { replace: true });
+      }
+    });
+
+    test('finds a run in a pause under Running, at the try it will make again', async () => {
+      const others = [...Array(9).keys()].map((at) =>
+        entry({ step: at + 1, stepIndex: at, documentStep: at + 1, duration: 5 }),
+      );
+      const tries = [...Array(10).keys()].flatMap((at) => [
+        entry({ ...refused, step: at * 2 + 10, stepIndex: at * 2 + 9, documentStep: 0 }),
+        entry({
+          step: at * 2 + 11,
+          stepIndex: at * 2 + 10,
+          operationType: 'sleep',
+          operationLabel: 'sleep',
+          status: at === 9 ? 'running' : 'completed',
         }),
       ]);
-      const view = show(900, { id: 'wf-pause-only', status: 'running' }, tries, ofFile);
-      await waitFor(() => expect(view.getByText('1 step so far')).not.toBeNull());
+      const view = show(
+        900,
+        { id: 'wf-pause-only', status: 'running' },
+        [...others, ...tries],
+        ofFile,
+      );
+      await waitFor(() => expect(view.getByText('10 steps so far in 19 tries')).not.toBeNull());
+      expect(view.getByRole('radio', { name: /^Failed\s*, 10$/ })).not.toBeNull();
       await fireEvent.click(view.getByRole('radio', { name: 'Running' }));
       expect(view.container.querySelectorAll('[data-step-row]')).toHaveLength(1);
-      expect(view.getByText('1 step so far')).not.toBeNull();
+      // Alone in the list, so it says its step's name again.
+      expect(
+        view.container.querySelector('[data-step-row="28"] .ib-step-row__name')?.textContent,
+      ).toBe('Charge the card');
+      expect(view.getByText('1 of 10 steps')).not.toBeNull();
     });
 
     test.each([
@@ -385,7 +551,7 @@ describe('TimelineTab', () => {
     });
 
     await waitFor(() => expect(getByText('Step 1')).not.toBeNull());
-    await fireEvent.click(getByRole('radio', { name: 'Failed' }));
+    await fireEvent.click(getByRole('radio', { name: /^Failed\s*, 1$/ }));
     await waitFor(() => expect(queryByText('Step 1')?.outerHTML ?? null).toBeNull());
     expect(getByText('Broken step')).not.toBeNull();
     expect(getByRole('heading', { level: 3, name: '1 of 11 steps' })).not.toBeNull();

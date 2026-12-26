@@ -3,8 +3,10 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   countSteps,
+  countTries,
   documentBranchTitle,
   documentStepTitles,
+  pausesAfterTries,
   stepNumbers,
   tryNumbers,
 } from './document-step-titles.ts';
@@ -278,6 +280,46 @@ describe('tryNumbers', () => {
   });
 });
 
+describe('countTries', () => {
+  test('counts a step once for each try, and once for what a restart issued again', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'failed' }),
+      entry({ step: 2, stepIndex: 1, documentStep: 0, status: 'running' }),
+      entry({ step: 3, stepIndex: 1, documentStep: 0 }),
+      entry({ step: 4, stepIndex: 2, documentStep: 1 }),
+    ];
+    const numbers = stepNumbers(entries, { steps: STEPS, reachedAt: null }, true);
+    expect(countTries(entries, numbers, tryNumbers(entries, numbers, true))).toBe(3);
+  });
+});
+
+describe('pausesAfterTries', () => {
+  const pause = { operationType: 'sleep', operationLabel: 'sleep' } as const;
+
+  test('ties both entries of a pause a restart issued again to the one try', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'timed-out' }),
+      entry({ step: 2, stepIndex: 1, ...pause, status: 'running' }),
+      entry({ step: 3, stepIndex: 1, ...pause }),
+      entry({ step: 4, stepIndex: 2, documentStep: 0 }),
+    ];
+    expect([...pausesAfterTries(entries, true)]).toEqual([
+      [2, 1],
+      [3, 1],
+    ]);
+  });
+
+  test('takes neither a sleep the file asks for nor one after a step that worked for a pause', () => {
+    const entries = [
+      entry({ step: 1, stepIndex: 0, documentStep: 0, status: 'failed' }),
+      entry({ step: 2, stepIndex: 1, documentStep: 1, ...pause }),
+      entry({ step: 3, stepIndex: 2, documentStep: 2 }),
+      entry({ step: 4, stepIndex: 3, ...pause }),
+    ];
+    expect(pausesAfterTries(entries, true).size).toBe(0);
+  });
+});
+
 describe('countSteps', () => {
   test('counts a step tried twice once and leaves out the pause between, so the last number fits', () => {
     const entries = [
@@ -287,13 +329,18 @@ describe('countSteps', () => {
       entry({ step: 4, stepIndex: 2, documentStep: 1 }),
     ];
     const numbers = stepNumbers(entries, { steps: STEPS, reachedAt: null }, true);
-    expect(countSteps(entries, numbers, true)).toBe(2);
+    const pauses = pausesAfterTries(entries, true);
+    expect([...pauses]).toEqual([[2, 1]]);
+    // A code workflow's sleep is a step like any other.
+    expect(pausesAfterTries(entries, false).size).toBe(0);
+    const rows = entries.filter((each) => !pauses.has(each.step));
+    expect(countSteps(rows, numbers)).toBe(2);
     expect(Math.max(...numbers.values())).toBe(2);
   });
 
   test('counts an entry kept without a number as a step of its own', () => {
     const entries = [entry({ step: 1 }), entry({ step: 2, operationType: 'sleep' })];
-    expect(countSteps(entries, stepNumbers(entries, undefined, false), false)).toBe(2);
+    expect(countSteps(entries, stepNumbers(entries, undefined, false))).toBe(2);
   });
 });
 

@@ -9,6 +9,7 @@
   import type { Snippet } from 'svelte';
 
   import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { provideHowItRanPane } from './how-it-ran-pane.svelte.ts';
 
   interface RunHowItRanTabsProps {
     steps: Snippet;
@@ -31,6 +32,7 @@
     active = $bindable('steps'),
   }: RunHowItRanTabsProps = $props();
 
+  const pane = provideHowItRanPane();
   const copy = RUN_DETAIL_COPY.howItRan.tabs;
   type TabEntry = { value: string; label: string; content: Snippet };
   const tabs = $derived.by((): TabEntry[] => {
@@ -57,7 +59,12 @@
   <!-- Only Steps has something in it (a run only the Bureau's record holds): no tab bar of one. -->
   {@render steps()}
 {:else}
-  <Tabs bind:value={() => chosen, (value) => (active = value)}>
+  <Tabs
+    collapseWidth="auto"
+    collapseHidden={pane.filled}
+    compactTouch
+    bind:value={() => chosen, (value) => (active = value)}
+  >
     <Tabs.List label={copy.label}>
       {#each tabs as tab (tab.value)}
         <Tabs.Trigger value={tab.value}>{tab.label}</Tabs.Trigger>

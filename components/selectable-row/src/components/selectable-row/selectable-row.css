@@ -90,6 +90,13 @@
     align-items: center;
   }
 
+  /* In a row taller than its words, as a one-line row is at touch height, the mark and the words are
+     centred together, so the mark stays on the title's first line. */
+  .cinder-selectable-row--has-leading:not(.cinder-selectable-row--status-layout)
+    > .cinder-selectable-row__primary {
+    align-content: center;
+  }
+
   /* The leading mark, the words and the trailing actions share the row's columns, so actions that
      drop under the words start where the words do, whatever width the mark has. The row's gap is the
      mark's; the actions take back the difference. */

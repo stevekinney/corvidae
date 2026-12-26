@@ -171,7 +171,7 @@ describe('TimelineTab pagination', () => {
     await fireEvent.keyDown(jumpInput, { key: 'Enter' });
     await waitFor(() => expect(getByText('Page 4 of 4')).not.toBeNull());
 
-    await fireEvent.click(getByRole('radio', { name: 'Failed' }));
+    await fireEvent.click(getByRole('radio', { name: /^Failed/ }));
 
     await waitFor(() => {
       expect(getByText('Page 1 of 3')).not.toBeNull();

@@ -5,10 +5,14 @@ export const RUN_STEPS_COPY = {
   listLabel: 'Steps',
   detailLabel: 'Step',
   filterLabel: 'Show steps',
-  /** The list's heading: how many steps the run took, or has taken while it is still going. */
-  heading: (shown: number, total: number, going: boolean): string => {
-    if (shown !== total) return `${String(shown)} of ${String(total)} steps`;
-    return `${String(total)} ${total === 1 ? 'step' : 'steps'} ${going ? 'so far' : 'ran'}`;
+  /**
+   * The list's heading: how many steps the run took, or has taken while it is still going. The rows
+   * under it are tries, so where a step was tried again it says how many of those there are too.
+   */
+  heading: (shown: number, total: number, going: boolean, tries = shown): string => {
+    const inTries = tries > shown ? ` in ${String(tries)} tries` : '';
+    if (shown !== total) return `${String(shown)} of ${String(total)} steps${inTries}`;
+    return `${String(total)} ${total === 1 ? 'step' : 'steps'} ${going ? 'so far' : 'ran'}${inTries}`;
   },
   /** Which step the open one is, by the number the run's header and its retry use for it. */
   number: (at: number): string => `Step ${String(at)}`,
@@ -18,6 +22,26 @@ export const RUN_STEPS_COPY = {
     took === undefined
       ? `Started ${starts} into the run`
       : `Started ${starts} into the run, took ${took}`,
+  /** Under the name of a step tried more than once: "11 tries, 1m apart". */
+  triesApart: (
+    tries: number,
+    apart: { readonly shortest: string; readonly longest: string } | undefined,
+  ): string => {
+    const counted = `${String(tries)} ${tries === 1 ? 'try' : 'tries'}`;
+    if (apart === undefined) return counted;
+    return apart.shortest === apart.longest
+      ? `${counted}, ${apart.shortest} apart`
+      : `${counted}, ${apart.shortest} to ${apart.longest} apart`;
+  },
+  /** Why the earlier tries of a step failed, once it has moved on from them. */
+  failedBefore: (reason: string): string => `Failed before: ${reason}`,
+  /** What the heading of a step tried many times offers: its earlier tries, which start folded. */
+  showEarlierTries: (hidden: number): string =>
+    `Show ${String(hidden)} earlier ${hidden === 1 ? 'try' : 'tries'}`,
+  hideEarlierTries: 'Hide earlier tries',
+  /** The bar over a step's tries, to a screen reader. */
+  triesLabel: (first: string, last: string): string =>
+    `First try started ${first} into the run, last try started ${last} into the run`,
   chooseTitle: 'Choose a step',
   chooseDescription: 'Choose a step to see what went into it, what came out, and what it logged.',
   emptyTitle: 'No steps yet',
@@ -69,6 +93,19 @@ export const RUN_STEPS_COPY = {
   checkBefore: (title: string): string => `Check before “${title}”`,
   /** The pause the engine takes between two tries of a step. */
   beforeNextTry: 'Wait before the next try',
+  /** The same pause, under the try that failed: over, still going, or cut off with the run. */
+  waited: (duration: string | undefined): string =>
+    duration === undefined
+      ? 'Waited before trying again'
+      : `Waited ${duration} before trying again`,
+  waiting: (elapsed: string | undefined): string =>
+    elapsed === undefined ? 'Waiting to try again' : `Has waited ${elapsed} to try again`,
+  stoppedWaiting: 'Stopped before trying again',
+  /** Names the one switch over an open step's output and input, and the one over its raw payloads. */
+  payloadsAs: 'Show output and input as',
+  rawPayloadsAs: 'Show raw payloads as',
+  asFields: 'Fields',
+  asJson: 'JSON',
   /** The side of a wait for a signal that ends it when no signal comes. */
   timeLimit: 'Time limit',
   logs: 'Logs',

@@ -108,6 +108,20 @@ export type TabsProps = {
    * label. Default `"Tab"`.
    */
   collapseLabel?: string;
+  /**
+   * How wide the select that stands in for the bar is. `fill` takes the bar's whole width, up to
+   * 24rem. `auto` is as wide as the current tab's label and set in the size of body text, for a bar
+   * inside a section, where a full field would outweigh the heading above it.
+   * @default "fill"
+   */
+  collapseWidth?: 'fill' | 'auto';
+  /**
+   * Leaves out the select that stands in for a bar that does not fit, while the open panel shows
+   * something with a way back of its own, such as one item of a list on a phone. A bar that fits
+   * stays. The panel must offer that way back: without it nothing on screen changes the tab.
+   * @default false
+   */
+  collapseHidden?: boolean;
   /** Keep the collapsed selector's painted face compact while extending its touch target. */
   compactTouch?: boolean;
   /**
