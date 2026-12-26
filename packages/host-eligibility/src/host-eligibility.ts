@@ -291,10 +291,21 @@ type HostEligibilityOptions = {
   /**
    * The failure codes that spend a selection. Every failure does where this is absent. Name them
    * where a later call may run after an ordinary failure, such as `['reauthorize']`. A failure of
-   * a named code spends only while the selection its call was admitted under is still the one held:
-   * a rejection of a replaced credential says nothing about its replacement.
+   * a named code spends only while the selection its call was admitted under is still the one held.
    */
   readonly spendingFailures?: readonly ProviderFailureCode[];
+  /**
+   * Whether a failure of a replaced selection spends nothing, as it does where codes are named: a
+   * failure of a replaced credential says nothing about its replacement.
+   */
+  readonly ignoreReplaced?: boolean;
+  /**
+   * A second record that only rejections reach, named by `scope` within the workspace: a
+   * `reauthorize` failure spends it as well as the workspace's own. A policy is judged by the
+   * workspace's own unless `judged` names this one, so two policies can share a credential while
+   * only a rejection stops the second.
+   */
+  readonly rejections?: { readonly scope: string; readonly judged?: boolean };
 };
 
 /** What a caller says about itself. Admission denies a claim the host does not confirm. */
@@ -481,7 +492,13 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
   } = options;
   const spending =
     options.spendingFailures === undefined ? undefined : new Set(options.spendingFailures);
+  const ignoreReplaced = spending !== undefined || options.ignoreReplaced === true;
   const scope = JSON.stringify([principal, workspace]);
+  const rejected =
+    options.rejections === undefined
+      ? undefined
+      : JSON.stringify([principal, workspace, options.rejections.scope]);
+  const judged = options.rejections?.judged === true && rejected !== undefined ? rejected : scope;
 
   /**
    * The environment this host confirms for `record`, or `undefined` when it confirms none: the
@@ -518,7 +535,7 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
       accountId: record.accountId,
       workload: WORKLOAD_KINDS[workloadOfRequest(request)],
       generation: current.generation,
-      blockedThroughGeneration: current.blocked.get(scope) ?? 0,
+      blockedThroughGeneration: current.blocked.get(judged) ?? 0,
     };
   }
 
@@ -582,15 +599,16 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
           // The bound is the host's own generation at the moment it records, read inside the swap.
           await update((current) => {
             const held = [...current.selections.values()];
-            if (
-              spending !== undefined &&
-              !held.some(({ selectionId }) => selectionId === report.selectionId)
-            )
+            if (ignoreReplaced && !held.some((one) => one.selectionId === report.selectionId))
               return null;
-            const through = current.blocked.get(scope) ?? 0;
-            if (through >= current.generation) return null;
+            const reached =
+              report.code === 'reauthorize' && rejected !== undefined ? [scope, rejected] : [scope];
+            const raised = reached.filter(
+              (name) => (current.blocked.get(name) ?? 0) < current.generation,
+            );
+            if (raised.length === 0) return null;
             const blocked = new Map(current.blocked);
-            blocked.set(scope, current.generation);
+            for (const name of raised) blocked.set(name, current.generation);
             return { ...current, blocked };
           });
         },
