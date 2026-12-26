@@ -26,7 +26,11 @@ import { authorizeWorkspaceClass, type WorkspaceMembership } from '@lostgradient
 import { z } from 'zod';
 
 import { ChatgptUnavailableError, type ChatgptPlan } from './chatgpt-plan.ts';
-import { ConnectionRefusedError, type ConnectionAccess } from './connection-access.ts';
+import {
+  ConnectionRefusedError,
+  type ConnectionAccess,
+  type ConnectionSummary,
+} from './connection-access.ts';
 import type { createPlanSignIns } from './connection-routes.ts';
 import {
   createHostMutationContext,
@@ -40,6 +44,8 @@ export type ConnectionOperationsHost = {
   readonly access: ConnectionAccess;
   /** The signed-in plan's connection identifier. */
   readonly planId: string;
+  /** Whether this host offers the plan: a hosted one (COR-3303) and a remote home do not. */
+  readonly planOffered: () => Promise<boolean>;
   /** The plan's sign-ins: see `createPlanSignIns`. */
   readonly signIns: Pick<ReturnType<typeof createPlanSignIns>, 'holder' | 'start'>;
   /** Ends the plan's grants and signs it out, judging `actor` as it does. */
@@ -170,6 +176,12 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
     if (!(await stillCurrent(actor)())) throw new ConnectionRefusedError('identity-changed');
   };
 
+  /** `connection` as it can be used here: nobody uses the plan where the host does not offer it. */
+  const usableHere = async (connection: ConnectionSummary): Promise<ConnectionSummary> =>
+    connection.id === host().planId && connection.canUse && !(await host().planOffered())
+      ? { ...connection, canUse: false }
+      : connection;
+
   return [
     defineOperation({
       ...served,
@@ -180,9 +192,10 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
       inputSchema: z.strictObject({}),
       outputSchema: z.strictObject({ connections: z.array(summary) }),
       invoke: ({ principal }) =>
-        reading(principal, async (actor) => ({
-          connections: [...(await host().access.list(actor))],
-        })),
+        reading(principal, async (actor) => {
+          const listed = await host().access.list(actor);
+          return { connections: await Promise.all(listed.map(usableHere)) };
+        }),
     }),
     defineOperation({
       ...served,
@@ -193,7 +206,9 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
       inputSchema: z.strictObject({ connectionId }),
       outputSchema: summary,
       invoke: ({ input, principal }) =>
-        reading(principal, (actor) => host().access.detail(actor, input.connectionId)),
+        reading(principal, async (actor) =>
+          usableHere(await host().access.detail(actor, input.connectionId)),
+        ),
     }),
     defineOperation({
       ...served,
@@ -287,6 +302,10 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
         answering(async () => {
           const actor = memberOf(principal);
           const { connectionId: id, ...wanted } = input;
+          // Judged first, so only one who may share the plan is told it is not offered here.
+          await host().access.require(actor, id, 'grant.create');
+          if (id === host().planId && !(await host().planOffered()))
+            throw new ChatgptUnavailableError();
           const made = await host().access.createGrant(actor, id, wanted, stillCurrent(actor));
           return { ...made, permissions: [...made.permissions] };
         }),

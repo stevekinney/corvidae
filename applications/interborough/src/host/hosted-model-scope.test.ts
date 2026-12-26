@@ -3,9 +3,12 @@
  * apart. Hosted hosts on real local homes, with Access tokens signed in the process, a fake issuer,
  * a plan endpoint that counts every request and a sign-in listener that counts every start.
  */
+import { principalFromApiKey } from '@lostgradient/backchannel';
+import { BUREAU_SCOPES } from '@lostgradient/bureau';
 import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
@@ -14,15 +17,18 @@ import { filesUnder } from './files-under.test-support.ts';
 import { startHost, type Host, type HostOptions } from './host.ts';
 import {
   actorsFile,
+  claims,
   closeHostedFixtures,
   fixtureHome,
   hostedAuthentication,
   hostedMembers,
   hostedVariables,
+  IDENTITIES,
   keyServer,
   NOW,
   PUBLIC_ORIGIN,
   signingKey,
+  signToken,
   startHostedHost,
 } from './hosted-access.test-support.ts';
 import { workspacePlugins } from './plugins.ts';
@@ -156,7 +162,11 @@ describe('a hosted host on a local-disk home', () => {
     });
     expect(await call('DELETE', '/host/chatgpt')).toMatchObject({
       status: 403,
-      body: { reason: 'deployment' },
+      body: {
+        reason: 'deployment',
+        message:
+          'ChatGPT sign-in needs Interborough running on your own computer, so it is unavailable on this host.',
+      },
     });
     expect(listener.starts).toBe(0);
     expect(issuer.requests).toEqual([]);
@@ -227,6 +237,158 @@ describe('a hosted host on a local-disk home', () => {
     expect(await status.json()).toMatchObject({ available: true, signedIn: true });
     const answered = await generate(again);
     expect(answered.content).toBe('planned');
+  });
+});
+
+/**
+ * A workspace with members on one local home, whose administrator signed the plan in before any
+ * host here was hosted. It is started with or without `--hosted`, one host at a time.
+ */
+async function sharedPlanHome() {
+  const { issuer, chatgptPlan } = await planFixture();
+  const { home, workspaceId } = await fixtureHome();
+  const { workspace, scopes } = hostedAuthentication(workspaceId, hostedMembers(workspaceId));
+  const key = await signingKey('current');
+  const assertion = await signToken(key, claims(IDENTITIES.administrator));
+
+  const start = async (hosted: boolean) => {
+    const host = await startHost({
+      environment: {
+        INTERBOROUGH_HOME: home,
+        ...(hosted ? hostedVariables(await actorsFile()) : {}),
+      },
+      port: 0,
+      plugins: [],
+      chatgptPlan,
+      workspaceId,
+      accessIdentity: { now: () => NOW, fetch: keyServer([key]).fetch },
+      workspaceAuthentication: {
+        workspace,
+        scopes,
+        // Hosted mode admits an Access token and takes no other authentication.
+        ...(hosted
+          ? {}
+          : {
+              authentication: {
+                resolveApiKeyPrincipal: async (actor: string) =>
+                  principalFromApiKey({
+                    subject: actor,
+                    scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES],
+                  }),
+              },
+            }),
+      },
+    });
+    hosts.push(host);
+    /** A request of the administrator's, who holds the plan. */
+    const send = (path: string, init: RequestInit = {}) => {
+      const identity: Record<string, string> = hosted
+        ? {
+            host: new URL(PUBLIC_ORIGIN).host,
+            origin: PUBLIC_ORIGIN,
+            'sec-fetch-site': 'same-origin',
+            'cf-access-jwt-assertion': assertion,
+          }
+        : { origin: host.url.origin, 'x-api-key': 'administrator' };
+      return fetch(new URL(path, host.url), {
+        ...init,
+        headers: { ...identity, 'content-type': 'application/json' },
+      });
+    };
+    const operation = async (name: string, params: object = {}) => {
+      const response = await send('/bureau/jsonrpc', {
+        method: 'POST',
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: `interborough.connections.${name}`,
+          params,
+        }),
+      });
+      return (await response.json()) as {
+        result?: unknown;
+        error?: { data?: { weftCode?: string; reason?: string } };
+      };
+    };
+    const plan = async () => {
+      const { result } = await operation('list');
+      const { connections } = result as {
+        connections: Array<{ id: string; kind: string; canUse: boolean }>;
+      };
+      return connections.find((entry) => entry.kind === 'plan')!;
+    };
+    const grants = async (connectionId: string) => {
+      const { result } = await operation('grants.list', { connectionId });
+      return result as { grants: Array<{ grantee: string }>; revision: number };
+    };
+    /** Grants the other member use of the plan, as of the record read now. */
+    const share = async (connectionId: string) => {
+      const { revision } = await grants(connectionId);
+      return operation('grants.create', {
+        connectionId,
+        grantee: 'owner-member',
+        permissions: ['use'],
+        expectedRevision: revision,
+      });
+    };
+    return { host, send, operation, plan, grants, share };
+  };
+  const close = async (host: Host) => {
+    hosts.splice(hosts.indexOf(host), 1);
+    await host.close();
+  };
+
+  const local = await start(false);
+  const started = await local.send('/host/chatgpt/sign-in', { method: 'POST' });
+  const { authorizationUrl } = (await started.json()) as { authorizationUrl: string };
+  const url = new URL(authorizationUrl);
+  const query = issuer.authorize(url);
+  const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
+  const callback = await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
+  expect(callback.status).toBe(200);
+  await waitUntil(() => rows(local.host).some((row) => row.availability === 'available'));
+  await waitUntil(async () => {
+    const status = await local.send('/host/chatgpt');
+    return !((await status.json()) as { pending: boolean }).pending;
+  });
+  return { home, local, start, close };
+}
+
+describe('sharing the plan of a workspace with members', () => {
+  test('a host that is not hosted lists it as usable and saves a new grant', async () => {
+    const { local } = await sharedPlanHome();
+    const plan = await local.plan();
+    expect(plan.canUse).toBe(true);
+
+    expect(await local.share(plan.id)).toMatchObject({ result: { grantee: 'owner-member' } });
+    const { grants } = await local.grants(plan.id);
+    expect(grants).toMatchObject([{ grantee: 'owner-member' }]);
+  });
+
+  test('a hosted host saves no grant and says it cannot be used, but keeps and revokes one', async () => {
+    const { home, local, start, close } = await sharedPlanHome();
+    const { id } = await local.plan();
+    expect(await local.share(id)).toMatchObject({ result: { grantee: 'owner-member' } });
+    const granted = await local.grants(id);
+    await close(local.host);
+
+    const hosted = await start(true);
+    expect(await hosted.plan()).toMatchObject({ id, canUse: false });
+    expect(await hosted.operation('get', { connectionId: id })).toMatchObject({
+      result: { id, canUse: false },
+    });
+    const stored = await storedSecrets(home);
+    expect(await hosted.share(id)).toMatchObject({
+      error: { data: { weftCode: 'Conflict', reason: 'locked:deployment' } },
+    });
+    expect(await storedSecrets(home)).toEqual(stored);
+    expect(await hosted.grants(id)).toEqual(granted);
+
+    expect(
+      await hosted.operation('grants.revoke', { connectionId: id, grantee: 'owner-member' }),
+    ).toMatchObject({ result: { revoked: true } });
+    const remaining = await hosted.grants(id);
+    expect(remaining.grants).toEqual([]);
   });
 });
 
