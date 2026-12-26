@@ -30,6 +30,15 @@
   const heroFacts = new URLSearchParams(globalThis.location.search).get('hero-facts') === '1';
   const linkedFacts = [{ value: 'Map', href: '#map' }];
   const days = ['Today', 'Mon', 'Tue', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const tallTitle = new URLSearchParams(globalThis.location.search).get('tall-title') === '1';
+  const long = 'Refunds waiting on your approval since the start of the autumn sale';
+  const tallTitles = [
+    { id: 'one-line', title: 'Approvals', titleLines: undefined },
+    { id: 'one-line-clamped', title: 'Approvals', titleLines: 1 as const },
+    { id: 'two-lines', title: 'Refunds waiting on your approval', titleLines: 2 as const },
+    { id: 'cut-in-height', title: long, titleLines: 2 as const },
+    { id: 'cut-in-width', title: long, titleLines: 1 as const },
+  ];
   // COR-3604: controls with more options than a phone band can show, the chosen one at the far end.
   const segmentedOverflow =
     new URLSearchParams(globalThis.location.search).get('segmented-overflow') === '1';
@@ -63,6 +72,15 @@
   <div data-testid="facts-off-band">
     <KeyFacts items={linkedFacts} />
     <p><Link href="#map">Map</Link></p>
+  </div>
+{:else if tallTitle}
+  <!-- COR-3646: titles shown in full and titles really cut off, for a face taller than its line. -->
+  <div class="narrow-header">
+    {#each tallTitles as { id, title, titleLines } (id)}
+      <div data-testid={id}>
+        <PageHeader headingLevel={2} {title} {...titleLines ? { titleLines } : {}} />
+      </div>
+    {/each}
   </div>
 {:else if segmentedOverflow}
   <!-- Below a tall block, so that a script that scrolls the page to show an option is seen. -->

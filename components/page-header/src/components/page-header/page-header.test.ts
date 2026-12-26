@@ -618,24 +618,32 @@ describe('PageHeader', () => {
   describe('long title', () => {
     const longTitle = 'Please refund order 4471, it arrived damaged, and also check the claims';
 
-    function withHeadingBox(scrollHeight: number, clientHeight: number, run: () => void) {
-      const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
-      const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
-      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+    // happy-dom lays nothing out, so this gives the heading a box and its lines a place in it.
+    function withHeadingLines(lines: number, shown: number, run: () => void) {
+      const box = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'getBoundingClientRect');
+      const rects = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
+      Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
         configurable: true,
-        get: () => scrollHeight,
+        value: () => ({ top: 0, bottom: shown * 20 }),
       });
-      Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      Object.defineProperty(Range.prototype, 'getClientRects', {
         configurable: true,
-        get: () => clientHeight,
+        // Each line's glyphs reach past its 20px line box, above and below.
+        value: () =>
+          Array.from({ length: lines }, (_, line) => ({
+            top: line * 20 - 4,
+            bottom: line * 20 + 24,
+          })),
       });
       try {
         run();
       } finally {
-        if (scroll) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', scroll);
-        else delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
-        if (client) Object.defineProperty(HTMLElement.prototype, 'clientHeight', client);
-        else delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
+        if (box) Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', box);
+        else
+          delete (HTMLElement.prototype as { getBoundingClientRect?: unknown })
+            .getBoundingClientRect;
+        if (rects) Object.defineProperty(Range.prototype, 'getClientRects', rects);
+        else delete (Range.prototype as { getClientRects?: unknown }).getClientRects;
       }
     }
 
@@ -653,14 +661,14 @@ describe('PageHeader', () => {
     });
 
     test('a title that is cut off is a keyboard stop with the Cinder tooltip, a short one is not', () => {
-      withHeadingBox(60, 40, () => {
+      withHeadingLines(3, 2, () => {
         const { container } = render(Harness, { props: { title: longTitle } });
         flushSync();
         const heading = container.querySelector('.cinder-page-header__title');
         expect(heading?.getAttribute('tabindex')).toBe('0');
       });
       cleanup();
-      withHeadingBox(40, 40, () => {
+      withHeadingLines(2, 2, () => {
         const { container } = render(Harness, { props: { title: 'Approvals' } });
         flushSync();
         expect(
@@ -695,7 +703,7 @@ describe('PageHeader', () => {
     });
 
     test('takes the tooltip words from titleText when the title is a snippet', () => {
-      withHeadingBox(60, 40, () => {
+      withHeadingLines(3, 2, () => {
         const { container } = render(Harness, {
           props: { title: 'Plain title', titleText: 'Plain title' },
         });

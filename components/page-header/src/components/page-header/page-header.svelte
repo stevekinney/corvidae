@@ -144,12 +144,20 @@
   const fullTitle = $derived(typeof title === 'string' ? `${title}${titleSoft ?? ''}` : titleText);
   let titleElement = $state<HTMLElement | null>(null);
   let titleCutOff = $state(false);
+  // A clamp hides whole lines, so a line is hidden when its middle is under the box. The scroll
+  // height cannot say: a face taller than its line spills past the box with every word shown. Its
+  // middle stays the line's, since the half-leading is the same above and below.
+  function hidesALine(element: HTMLElement): boolean {
+    const { bottom } = element.getBoundingClientRect();
+    const range = element.ownerDocument.createRange();
+    range.selectNodeContents(element);
+    return Array.from(range.getClientRects()).some((line) => (line.top + line.bottom) / 2 > bottom);
+  }
   function measureTitle(): void {
     // A two-line title is cut off in height; a one-line title (`titleLines={1}`) in width.
     titleCutOff =
       titleElement !== null &&
-      (titleElement.scrollHeight - titleElement.clientHeight > 1 ||
-        titleElement.scrollWidth - titleElement.clientWidth > 1);
+      (hidesALine(titleElement) || titleElement.scrollWidth - titleElement.clientWidth > 1);
   }
   const observeTitle = useResizeObserver(measureTitle);
   $effect(() => {
