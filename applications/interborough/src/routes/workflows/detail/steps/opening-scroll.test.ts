@@ -42,6 +42,15 @@ describe('openingScroll', () => {
     expect(room).toBeLessThan(50);
   });
 
+  test('brings the heading an open try is under, only when the list has room for it', () => {
+    expect(shown(openingScroll(rows, HEIGHT, 10, 10, 8).top)).toEqual(
+      expect.arrayContaining([8, 10]),
+    );
+    const { top } = openingScroll(rows, HEIGHT, 15, 15, 4);
+    expect(shown(top)).toContain(15);
+    expect(shown(top)).not.toContain(4);
+  });
+
   test('centres a failure that opened itself, and stays put when nothing did', () => {
     expect(shown(openingScroll(rows, HEIGHT, 10, 10).top)).toContain(10);
     expect(openingScroll(rows, HEIGHT, -1, undefined)).toEqual({ top: 0, room: 0 });

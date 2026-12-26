@@ -22,6 +22,24 @@ export const RUN_STEPS_COPY = {
     took === undefined
       ? `Started ${starts} into the run`
       : `Started ${starts} into the run, took ${took}`,
+  /** Under the name of a step tried more than once: "11 tries, 1m apart". */
+  triesApart: (
+    tries: number,
+    apart: { readonly shortest: string; readonly longest: string } | undefined,
+  ): string => {
+    const counted = `${String(tries)} ${tries === 1 ? 'try' : 'tries'}`;
+    if (apart === undefined) return counted;
+    return apart.shortest === apart.longest
+      ? `${counted}, ${apart.shortest} apart`
+      : `${counted}, ${apart.shortest} to ${apart.longest} apart`;
+  },
+  /** What the heading of a step tried many times offers: its earlier tries, which start folded. */
+  showEarlierTries: (hidden: number): string =>
+    `Show ${String(hidden)} earlier ${hidden === 1 ? 'try' : 'tries'}`,
+  hideEarlierTries: 'Hide earlier tries',
+  /** The bar over a step's tries, to a screen reader. */
+  triesLabel: (first: string, last: string): string =>
+    `First try started ${first} into the run, last try started ${last} into the run`,
   chooseTitle: 'Choose a step',
   chooseDescription: 'Choose a step to see what went into it, what came out, and what it logged.',
   emptyTitle: 'No steps yet',

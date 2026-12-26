@@ -18,6 +18,7 @@
   import { RUN_STEPS_COPY } from '~/src/application/copy/runs.ts';
   import { formatDuration } from '~/src/lib/format/index.ts';
   import { stepName, stepStatus } from './step-presentation.ts';
+  import StepTrack from './step-track.svelte';
   import type { WaterfallBar } from '@lostgradient/interborough-plugin/step-waterfall';
 
   interface StepRowPause {
@@ -36,8 +37,12 @@
     readonly number?: number | undefined;
     /** Which try of the step it is, from the second on. */
     readonly tryNumber?: number | undefined;
-    /** Whether the row above is an earlier try of this step, so this one is called by its try alone. */
-    readonly namedAbove?: boolean | undefined;
+    /**
+     * How the first try ended, when this one is under a heading that says what the step's tries share
+     * (`step-tries-heading.svelte`): the row is then its try, how long it took, and a word only when
+     * it stands otherwise.
+     */
+    readonly grouped?: WorkflowTimelineEntry['status'] | undefined;
     readonly bar: WaterfallBar | undefined;
     /** Whether the run is still in this step; false for a `running` entry it has left. */
     readonly open: boolean;
@@ -48,15 +53,12 @@
     readonly row: ListDetailRowContext;
   }
 
-  /** How far into the track, in percent, a bar still starts at its edge: a thinner sliver before it reads as a fault. */
-  const EDGE = 3;
-
   let {
     entry,
     title: stepTitle,
     number,
     tryNumber,
-    namedAbove = false,
+    grouped,
     bar,
     open,
     elapsed,
@@ -68,7 +70,6 @@
   const status = $derived(stepStatus(entry.status, open));
   const endingUnrecorded = $derived(entry.status === 'running' && !open);
   const length = $derived(elapsed ?? entry.duration);
-  const barStart = $derived(bar === undefined || bar.offset < EDGE ? 0 : bar.offset);
   const pauseWords = $derived.by((): string | undefined => {
     if (pause === undefined) return undefined;
     const spent = pause.open ? pause.elapsed : pause.entry.duration;
@@ -104,17 +105,24 @@
   {/snippet}
   {#snippet title()}
     <span class="ib-step-row__title">
-      <span class="ib-step-row__number">{number ?? ''}</span>
-      {#if namedAbove && tryNumber !== undefined}
+      <span class="ib-step-row__number">{grouped === undefined ? (number ?? '') : ''}</span>
+      {#if grouped !== undefined}
         <VisuallyHidden>{name.readable}</VisuallyHidden>
-        <span class="ib-step-row__name">{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
+        <span class="ib-step-row__attempt">{RUN_STEPS_COPY.tryNumber(tryNumber ?? 1)}</span>
+        {#if entry.status !== grouped}
+          <!-- The dot already says it to a screen reader. -->
+          <span class="ib-step-row__try" aria-hidden="true">{status.label}</span>
+        {/if}
+        <span class="ib-step-row__took">
+          {length === undefined ? '' : formatDuration(length)}
+        </span>
       {:else}
         <span class="ib-step-row__name">{name.readable}</span>
         {#if tryNumber !== undefined}
           <span class="ib-step-row__try">{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
         {/if}
       {/if}
-      {#if entry.status !== 'completed' && !endingUnrecorded}
+      {#if grouped === undefined && entry.status !== 'completed' && !endingUnrecorded}
         <!-- The dot already says it to a screen reader. -->
         <span class="ib-step-row__word" data-tone={status.dot} aria-hidden="true">
           {status.label}
@@ -123,25 +131,16 @@
     </span>
   {/snippet}
   {#snippet description()}
-    {#if endingUnrecorded}
+    {#if grouped !== undefined}
+      <!-- The heading's bar shows when it ran. -->
+    {:else if endingUnrecorded}
       <span class="ib-step-row__none">{RUN_STEPS_COPY.endingUnrecorded}</span>
     {:else}
-      <span class="ib-step-row__time">
-        <span class="ib-step-row__track" role="img" aria-label={barLabel} data-waterfall>
-          {#if bar !== undefined}
-            <span
-              class="ib-step-row__bar"
-              data-status={entry.status}
-              data-open={bar.open ? '' : undefined}
-              data-instant={bar.instant ? '' : undefined}
-              style={`--start: ${barStart}%; inline-size: ${bar.width + bar.offset - barStart}%`}
-            ></span>
-          {/if}
-        </span>
-        <span class="ib-step-row__duration">
-          {length === undefined ? '' : formatDuration(length)}
-        </span>
-      </span>
+      <StepTrack
+        marks={bar === undefined ? [] : [{ bar, status: entry.status }]}
+        label={barLabel}
+        duration={length === undefined ? '' : formatDuration(length)}
+      />
     {/if}
   {/snippet}
 </SelectableRow>
@@ -188,6 +187,20 @@
     color: var(--cinder-text-muted);
   }
 
+  /* A try's own row: its number in the names' column, and its time under the others' times. */
+  .ib-step-row__attempt,
+  .ib-step-row__took {
+    flex: none;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ib-step-row__took {
+    margin-inline-start: auto;
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+  }
+
   .ib-step-row__word {
     flex: none;
     margin-inline-start: auto;
@@ -215,64 +228,10 @@
     color: var(--cinder-text-muted);
   }
 
-  .ib-step-row__time,
   .ib-step-row__none {
+    display: block;
     margin-block-start: var(--cinder-space-1);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
-  }
-
-  .ib-step-row__none {
-    display: block;
-  }
-
-  .ib-step-row__time {
-    display: flex;
-    align-items: center;
-    gap: var(--cinder-space-3);
-    min-block-size: 1lh;
-  }
-
-  .ib-step-row__track {
-    position: relative;
-    flex: 1;
-    block-size: var(--cinder-space-1-5);
-    border-radius: var(--cinder-radius-sm);
-    /* Faint, and see-through, so it is as faint on the open step's row as on any other. */
-    background: color-mix(in oklab, var(--cinder-fill-track) 35%, transparent);
-    overflow: hidden;
-  }
-
-  /* The shortest step is still a mark as wide as it is tall, wherever in the run it falls. */
-  .ib-step-row__bar {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: min(var(--start), 100% - var(--cinder-space-1-5));
-    min-inline-size: var(--cinder-space-1-5);
-    border-radius: var(--cinder-radius-sm);
-    background: var(--cinder-status-success-solid);
-  }
-
-  .ib-step-row__bar[data-status='failed'],
-  .ib-step-row__bar[data-status='timed-out'] {
-    background: var(--cinder-status-danger-solid);
-  }
-
-  .ib-step-row__bar[data-status='cancelled'] {
-    background: var(--cinder-text-disabled);
-  }
-
-  /* A step still going has no end, so its bar fades out at the edge where it would end. */
-  .ib-step-row__bar[data-open] {
-    background: linear-gradient(to right, var(--cinder-accent-solid), transparent);
-  }
-
-  /* One width down the list, so every track is as long as the next and the bars share a scale. */
-  .ib-step-row__duration {
-    flex: none;
-    min-inline-size: 3.5rem;
-    text-align: end;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
   }
 </style>

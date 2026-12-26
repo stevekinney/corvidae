@@ -22,3 +22,10 @@ describe('the heading of a run’s steps', () => {
     expect(RUN_STEPS_COPY.heading(1, 3, true)).toBe('1 of 3 steps');
   });
 });
+
+test('says how many tries a step took, and how far apart when that is known', () => {
+  const apart = (shortest: string, longest: string) => ({ shortest, longest });
+  expect(RUN_STEPS_COPY.triesApart(11, apart('1m', '1m'))).toBe('11 tries, 1m apart');
+  expect(RUN_STEPS_COPY.triesApart(3, apart('10s', '40s'))).toBe('3 tries, 10s to 40s apart');
+  expect(RUN_STEPS_COPY.triesApart(2, undefined)).toBe('2 tries');
+});

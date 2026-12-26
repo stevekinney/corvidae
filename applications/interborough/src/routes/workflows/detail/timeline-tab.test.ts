@@ -330,14 +330,17 @@ describe('TimelineTab', () => {
       await waitFor(() =>
         expect(view.container.querySelector('article[data-step="3"]')).not.toBeNull(),
       );
-      const labels = [1, 2, 3].map(
-        (step) =>
-          view.container.querySelector(`[data-step-row="${String(step)}"] .ib-step-row__name`)
-            ?.textContent,
-      );
-      // Its row is under the first try's, which has said the step's name; a screen reader hears both.
-      expect(labels).toEqual(['Charge the card', undefined, 'Try 2']);
+      // The name is the heading's, once; a screen reader hears it on each try's row too.
+      const heading = view.container.querySelector('[data-step-tries="1"]');
+      expect(heading?.querySelector('.ib-step-tries__name')?.textContent).toBe('Charge the card');
+      expect(view.container.querySelector('.ib-step-row__name')).toBeNull();
+      expect(view.getByRole('button', { name: /Charge the card\s*Try 1/ })).not.toBeNull();
       expect(view.getByRole('button', { name: /Charge the card\s*Try 2/ })).not.toBeNull();
+      // The step stands as its last try does, which is the one row that says a word.
+      expect(heading?.querySelector('.ib-step-tries__word')).toBeNull();
+      expect(
+        [...view.container.querySelectorAll('.ib-step-row__try')].map((word) => word.textContent),
+      ).toEqual(['Succeeded']);
       expect(view.container.querySelector('article[data-step="3"]')?.textContent).toContain(
         'Try 2',
       );
@@ -378,27 +381,98 @@ describe('TimelineTab', () => {
       }
     });
 
-    test('finds a run in a pause under Running, at the try it will make again', async () => {
-      const tries = [...Array(10).keys()].flatMap((at) => [
-        entry({ step: at * 2 + 1, stepIndex: 0, documentStep: 0, status: 'failed', duration: 5 }),
+    const refused = {
+      status: 'failed',
+      outputSummary: 'GitHub said no',
+      duration: 30_000,
+    } as const;
+    /** A step tried `count` times, a minute apart, that failed each time. */
+    const failing = (count: number) =>
+      [...Array(count).keys()].flatMap((at) => [
         entry({
-          step: at * 2 + 2,
-          stepIndex: at + 1,
+          ...refused,
+          step: at * 2 + 1,
+          stepIndex: at * 2,
+          documentStep: 0,
+          timestamp: 1_000 + at * 90_000,
+        }),
+        ...(at === count - 1
+          ? []
+          : [
+              entry({
+                step: at * 2 + 2,
+                stepIndex: at * 2 + 1,
+                operationType: 'sleep',
+                operationLabel: 'sleep',
+                timestamp: 31_000 + at * 90_000,
+                duration: 60_000,
+              }),
+            ]),
+      ]);
+    const rowsOf = (view: ReturnType<typeof show>) =>
+      [...view.container.querySelectorAll('.ib-step-row__attempt')].map((row) => row.textContent);
+
+    test('says once what many tries share, and shows the latest until the rest are asked for', async () => {
+      const view = show(900, { id: 'wf-eleven', status: 'failed' }, failing(11), ofFile);
+      await waitFor(() => expect(rowsOf(view)).toEqual(['Try 9', 'Try 10', 'Try 11']));
+      expect(view.getByText('1 step ran in 11 tries')).not.toBeNull();
+      expect(view.getByText('11 tries, 1m apart')).not.toBeNull();
+      const heading = view.container.querySelector('[data-step-tries="1"]');
+      expect(heading?.textContent).toContain('GitHub said no');
+      expect(heading?.querySelectorAll('.ib-step-row__bar')).toHaveLength(11);
+      expect(heading?.querySelector('.ib-step-row__duration')?.textContent).toBe('15m 30s');
+      expect(view.queryByText(/before trying again/)).toBeNull();
+      // Three rows are no long list, folded or not.
+      expect(view.queryByRole('radio', { name: 'Running' })).toBeNull();
+
+      await fireEvent.click(view.getByRole('button', { name: 'Show 8 earlier tries' }));
+      expect(rowsOf(view)).toHaveLength(11);
+      expect(view.queryByRole('radio', { name: 'Running' })).toBeNull();
+      await fireEvent.click(view.getByRole('button', { name: 'Hide earlier tries' }));
+      expect(rowsOf(view)).toEqual(['Try 9', 'Try 10', 'Try 11']);
+    });
+
+    test('gives an earlier try that is open its row', async () => {
+      router.navigate('/runs/wf-earlier?step=3', { replace: true });
+      try {
+        const view = show(900, { id: 'wf-earlier', status: 'failed' }, failing(11), ofFile);
+        await waitFor(() => expect(rowsOf(view)).toEqual(['Try 2', 'Try 9', 'Try 10', 'Try 11']));
+        expect(view.getByRole('button', { name: 'Show 7 earlier tries' })).not.toBeNull();
+        expect(view.container.querySelector('article[data-step="3"]')).not.toBeNull();
+      } finally {
+        router.navigate('/', { replace: true });
+      }
+    });
+
+    test('finds a run in a pause under Running, at the try it will make again', async () => {
+      const others = [...Array(9).keys()].map((at) =>
+        entry({ step: at + 1, stepIndex: at, documentStep: at + 1, duration: 5 }),
+      );
+      const tries = [...Array(10).keys()].flatMap((at) => [
+        entry({ ...refused, step: at * 2 + 10, stepIndex: at * 2 + 9, documentStep: 0 }),
+        entry({
+          step: at * 2 + 11,
+          stepIndex: at * 2 + 10,
           operationType: 'sleep',
           operationLabel: 'sleep',
           status: at === 9 ? 'running' : 'completed',
         }),
       ]);
-      const view = show(900, { id: 'wf-pause-only', status: 'running' }, tries, ofFile);
-      await waitFor(() => expect(view.getByText('1 step so far in 10 tries')).not.toBeNull());
+      const view = show(
+        900,
+        { id: 'wf-pause-only', status: 'running' },
+        [...others, ...tries],
+        ofFile,
+      );
+      await waitFor(() => expect(view.getByText('10 steps so far in 19 tries')).not.toBeNull());
       expect(view.getByRole('radio', { name: /^Failed\s*, 10$/ })).not.toBeNull();
       await fireEvent.click(view.getByRole('radio', { name: 'Running' }));
       expect(view.container.querySelectorAll('[data-step-row]')).toHaveLength(1);
       // Alone in the list, so it says its step's name again.
       expect(
-        view.container.querySelector('[data-step-row="19"] .ib-step-row__name')?.textContent,
+        view.container.querySelector('[data-step-row="28"] .ib-step-row__name')?.textContent,
       ).toBe('Charge the card');
-      expect(view.getByText('1 step so far')).not.toBeNull();
+      expect(view.getByText('1 of 10 steps')).not.toBeNull();
     });
 
     test.each([

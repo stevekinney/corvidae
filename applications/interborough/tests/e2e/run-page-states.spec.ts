@@ -592,13 +592,49 @@ function triedAgain(
   return [...entries.slice(0, at), ...again.flat()];
 }
 
-/** The last step is whole in its list, and no part of a row's words is cut off at the list's top. */
-async function expectWholeRows(page: Page, steps: Locator): Promise<void> {
+/** A run of twenty steps in a row, the fourteenth of which failed: too many for the list to show at once. */
+function inTwentySteps(entries: readonly WorkflowTimelineEntry[]): WorkflowTimelineEntry[] {
+  const failed = entries.find((entry) => entry.status === 'failed');
+  const [done] = entries;
+  if (failed === undefined || done === undefined) throw new Error('The seeded run has no steps.');
+  return Array.from({ length: 20 }, (_, at): WorkflowTimelineEntry => ({
+    ...(at === 13 ? failed : done),
+    step: at + 1,
+    stepIndex: at,
+    documentStep: at,
+    timestamp: done.timestamp + at * 60_000,
+    duration: 30_000,
+  }));
+}
+
+/** Answers the read of `run`'s steps with what `change` makes of the seeded ones. */
+async function answerSteps(
+  page: Page,
+  run: string,
+  change: (entries: readonly WorkflowTimelineEntry[]) => WorkflowTimelineEntry[],
+): Promise<void> {
+  await page.route('**/jsonrpc', async (route) => {
+    const call = route.request().postDataJSON() as {
+      method?: string;
+      params?: { workflowId?: string };
+    } | null;
+    if (call?.method !== 'weft.workflows.timeline.get' || call.params?.workflowId !== run) {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const reply = (await response.json()) as { result: WorkflowTimelineEntry[] };
+    await route.fulfill({ response, json: { ...reply, result: change(reply.result) } });
+  });
+}
+
+/** The open step is whole in its list, and no part of a row's words is cut off at the list's top. */
+async function expectWholeRows(page: Page, steps: Locator, open: Locator): Promise<void> {
   const list = steps.locator('.cinder-list-detail__rows');
   await expect(async () => {
-    const boxes = await readBoxes(page, { list, last: steps.locator('[data-step-row]').last() });
-    expect(boxes.last.y).toBeGreaterThanOrEqual(boxes.list.y);
-    expect(boxes.last.y + boxes.last.height).toBeLessThanOrEqual(
+    const boxes = await readBoxes(page, { list, open });
+    expect(boxes.open.y).toBeGreaterThanOrEqual(boxes.list.y);
+    expect(boxes.open.y + boxes.open.height).toBeLessThanOrEqual(
       boxes.list.y + boxes.list.height + 1,
     );
     const cut = await list.evaluate((element) => {
@@ -798,57 +834,77 @@ for (const width of STEP_INSPECTOR_WIDTHS) {
   });
 }
 
+test('/runs/:run a long list opens on whole rows with the failure in view, and stays where a person scrolls it', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await answerSteps(page, world.runs.failed, inTwentySteps);
+  await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, 1280);
+  const how = await openHowItRan(page);
+  const steps = how.getByTestId('run-steps');
+  await expect(steps.locator('[data-step-row]')).toHaveCount(20);
+  await expect(steps.locator('article[data-step="14"]')).toBeVisible();
+  const failed = steps.locator('[data-step-row="14"]');
+  await expectWholeRows(page, steps, failed);
+  // A window that grows moves nothing out of place while nobody has touched the list.
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
+  await expectWholeRows(page, steps, failed);
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await expectWholeRows(page, steps, failed);
+
+  const list = steps.locator('.cinder-list-detail__rows');
+  const scrolled = () => list.evaluate((element) => element.scrollTop);
+  await list.evaluate((element) => element.scrollTo({ top: 40, behavior: 'instant' }));
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
+  expect(await scrolled()).toBe(40);
+});
+
 for (const width of RETRIED_STEPS_WIDTHS) {
-  test(`/runs/:run a long list of tries opens on whole rows, with each wait under its try, at ${String(width)}px`, async ({
+  test(`/runs/:run a step tried eleven times is told once, over its latest tries, at ${String(width)}px`, async ({
     page,
   }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     // The seeded run failed at its second step once. Here that step was tried eleven times.
-    await page.route('**/jsonrpc', async (route) => {
-      const call = route.request().postDataJSON() as {
-        method?: string;
-        params?: { workflowId?: string };
-      } | null;
-      if (
-        call?.method !== 'weft.workflows.timeline.get' ||
-        call.params?.workflowId !== world.runs.failed
-      ) {
-        await route.fallback();
-        return;
-      }
-      const response = await route.fetch();
-      const reply = (await response.json()) as { result: WorkflowTimelineEntry[] };
-      await route.fulfill({ response, json: { ...reply, result: triedAgain(reply.result, 11) } });
-    });
+    await answerSteps(page, world.runs.failed, (entries) => triedAgain(entries, 11));
     await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
     const how = await openHowItRan(page);
     const steps = how.getByTestId('run-steps');
     const rows = steps.locator('[data-step-row]');
-    await expect(rows).toHaveCount(12);
+    // Its first step and the last three tries. The heading over the tries says the rest.
+    await expect(rows).toHaveCount(4);
     await expect(
       steps.getByRole('heading', { level: 3, name: '2 steps ran in 12 tries' }),
     ).toBeVisible();
-    const wait = steps.getByText('Waited 1m before trying again').first();
-    await expect(wait).toHaveCount(1);
-    await expect(steps.getByRole('button').filter({ hasText: 'before trying again' })).toHaveCount(
-      0,
-    );
-    if (width >= 768) {
-      // The last failure is open and in view, and no part of a row's words is cut off at the top.
-      await expect(steps.locator('article[data-step]')).toBeVisible();
-      await expectWholeRows(page, steps);
-      // A window that grows moves nothing out of place while nobody has touched the list.
-      await resizeAndSettle(page, { width: 1920, height: 1080 });
-      await expectWholeRows(page, steps);
-      await resizeAndSettle(page, { width, height: 900 });
-      await expectWholeRows(page, steps);
-    }
+    const tries = steps.locator('[data-step-tries]');
+    await expect(tries).toContainText('Collect merged changes');
+    await expect(tries).toContainText('11 tries, 1m apart');
+    await expect(tries).toContainText('GitHub');
+    await expect(steps.getByText('before trying again')).toHaveCount(0);
+    // The bar over the tries is on the scale of every other step's, so the tracks start and end together.
+    const { step, tried } = await readBoxes(page, {
+      step: rows.first().locator('[data-waterfall]'),
+      tried: tries.locator('[data-waterfall]'),
+    });
+    expect(Math.abs(step.x - tried.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(step.width - tried.width)).toBeLessThanOrEqual(1);
+    if (width >= 768) await expect(steps.locator('article[data-step]')).toBeVisible();
     await captureForDesignReview(page, {
       route: '/runs/:run',
       state: 'long list of tries',
       source: SOURCE,
       ready: () => revealAtTop(how),
     });
+    const earlier = steps.getByRole('button', { name: 'Show 8 earlier tries' });
+    await earlier.click();
+    await expect(rows).toHaveCount(12);
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'earlier tries shown',
+      source: SOURCE,
+      ready: () => revealAtTop(how),
+    });
+    await steps.getByRole('button', { name: 'Hide earlier tries' }).click();
+    await expect(rows).toHaveCount(4);
     await rows.first().click();
     const opened = steps.locator('article[data-step]');
     await expect(opened).toBeVisible();
