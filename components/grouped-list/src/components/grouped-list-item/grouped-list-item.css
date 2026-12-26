@@ -178,7 +178,8 @@
     flex: none;
     inline-size: 5rem;
     font-size: var(--cinder-text-sm);
-    font-variant-numeric: tabular-nums;
+    /* A token, since a face whose tabular figures widen the colon too reads "6 : 30". */
+    font-variant-numeric: var(--cinder-grouped-list-item-lead-font-variant-numeric, tabular-nums);
     color: var(--cinder-text-muted);
   }
 
@@ -348,7 +349,7 @@
     font-size: var(--cinder-text-xl);
     font-weight: var(--cinder-font-bold);
     line-height: var(--_cinder-grouped-list-item-title-line);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: var(--cinder-grouped-list-item-lead-font-variant-numeric, tabular-nums);
     white-space: nowrap;
   }
 

@@ -76,6 +76,8 @@ Set these CSS custom properties on a row, or on an ancestor, to change a time-le
 
 The window's size is `--cinder-text-xl`, and `--cinder-text-lg` in a narrow row.
 
+`--cinder-grouped-list-item-lead-font-variant-numeric` sets the figures of every row's lead, a `lead` snippet's as well as the time window and its caption. It is `tabular-nums` by default, so digits line up from row to row. Some typefaces widen the colon with their tabular figures, and "4–6:30 pm" then reads "4–6 : 30 pm"; set `proportional-nums` for those, usually on the page's root, since it belongs to the typeface rather than to one list. The trailing value and the stale age stay tabular.
+
 ```css
 /* 6.75rem holds "11 pm–2 am" at the default window size, and at one set to 19px. */
 .open-now {
