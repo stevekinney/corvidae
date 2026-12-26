@@ -221,7 +221,10 @@ export function actorOf(record: AuditRecord, lookups: AuditLookups): AuditActor 
     (record.type === 'tool.settled' ||
       (record.type === 'memory.corrected' && text(record, 'writer') === 'agent'));
   if (byAgent) return { kind: 'agent', name: lookups.agentName(agent) };
-  if (principal !== null && principal.startsWith('system:')) {
+  // A Worker rotates its own key and the host refuses it: the record names whose Worker it is,
+  // not who did this.
+  const byHost = record.type === 'worker.rotated' || record.type === 'worker.refused';
+  if (byHost || principal?.startsWith('system:')) {
     return { kind: 'host', name: AUDIT_EVENT_COPY.host };
   }
   if (principal === null) {
@@ -277,6 +280,12 @@ function settingsTarget(record: AuditRecord): string {
   return names.length <= 2
     ? names.join(', ')
     : `${names.slice(0, 2).join(', ')} and ${String(names.length - 2)} more`;
+}
+
+/** A record about one enrolled Worker, told apart by the start of its installation identifier. */
+function workerWording(record: AuditRecord, action: string): Wording {
+  const installationId = text(record, 'installationId') ?? splitResource(record.resource).id;
+  return { action, target: AUDIT_EVENT_COPY.workerTarget(installationId) };
 }
 
 function wordingOf(
@@ -462,6 +471,18 @@ function wordingOf(
       return { action: copy.changedSettings, target: settingsTarget(record) };
     case 'webhook.delivery.exhausted':
       return { action: copy.webhookGaveUp, target: hookTarget(record, lookups) };
+    case 'worker.code-created':
+      return { action: copy.createdWorkerCode, target: copy.workerCodeTarget };
+    case 'worker.code-cancelled':
+      return { action: copy.canceledWorkerCode, target: copy.workerCodeTarget };
+    case 'worker.paired':
+      return workerWording(record, copy.pairedWorker);
+    case 'worker.rotated':
+      return workerWording(record, copy.changedWorkerKey);
+    case 'worker.revoked':
+      return workerWording(record, copy.revokedWorker);
+    case 'worker.refused':
+      return workerWording(record, copy.refusedWorker);
     default:
       return undefined;
   }

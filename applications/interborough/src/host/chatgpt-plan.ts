@@ -150,14 +150,15 @@ export class ChatgptOlderRecordError extends Error {
   }
 }
 
-/** A sign-in or a sign-out on a home that cannot hold the credential. */
+/** A change to the plan on a host that does not offer it: a hosted one, or a remote home. */
 export class ChatgptUnavailableError extends Error {
-  /** Why: a remote home is `deployment`, as every locked write reports. */
+  /** Why: the deployment does not offer the plan, as every locked write reports. */
   readonly reason = 'deployment' as const;
 
   constructor() {
+    // The words the Models settings page shows (`chatgpt-provider-row.svelte`).
     super(
-      'ChatGPT sign-in needs a local home. This host runs on remote storage, where the credential would belong to the deployment.',
+      'ChatGPT sign-in needs Interborough running on your own computer, so it is unavailable on this host.',
     );
     this.name = 'ChatgptUnavailableError';
   }

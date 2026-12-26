@@ -8,13 +8,16 @@ import type { HostSocketData } from './host-websocket.ts';
 
 /** The admissions that skip the workspace's authorize and release. */
 export type HostRouteAdmission =
-  'durable-oauth-callback' | 'trigger-receive' | 'interactive-key-management';
+  'durable-oauth-callback' | 'trigger-receive' | 'interactive-key-management' | 'worker-pairing';
 
 /** The admission a route key declares, when it declares one. */
 const routeAdmissions: Readonly<Record<string, HostRouteAdmission>> = {
   'GET /host/oauth/callback/:id': 'durable-oauth-callback',
   'POST /triggers/:workflow': 'trigger-receive',
   'POST /host/api-keys/jsonrpc': 'interactive-key-management',
+  'POST /worker-pairing/v1/generation': 'worker-pairing',
+  'POST /worker-pairing/v1/observe': 'worker-pairing',
+  'POST /worker-pairing/v1/command': 'worker-pairing',
 };
 
 /** A live registered route and its policy; delegated routes enumerate their own child catalog. */
@@ -34,7 +37,9 @@ export interface HostRouteInventoryEntry {
    * authority through durable state and current initiating membership. A trigger delivery
    * (`trigger-receive`, COR-2169) is sent by an external sender with no session and no key: the
    * trigger's own `receive` authenticates it, so authorize and release are skipped, and the
-   * public-origin guard, which also admits the proxy's `Host` for this one path, checks it.
+   * public-origin guard, which also admits the proxy's `Host` for this one path, checks it. A
+   * Worker's pairing call (`worker-pairing`, COR-3247) carries a one-use code or its record's key
+   * and no workspace credential, and only the loopback guard admits it: no shared or public origin.
    */
   readonly admission?: HostRouteAdmission;
   /** Wire transports reachable through this registered entry. */
@@ -126,6 +131,11 @@ const routeClasses: Readonly<Record<string, WorkspaceOperationClass>> = {
   // A trigger delivery (COR-2169): the one route an external sender calls with no session. It is
   // `deployment-operator` for the inventory, and admitted by `trigger-receive` below.
   'POST /triggers/:workflow': 'deployment-operator',
+  // A Worker's machine calls (COR-3247): `deployment-operator` for the inventory, and admitted by
+  // `worker-pairing` above.
+  'POST /worker-pairing/v1/generation': 'deployment-operator',
+  'POST /worker-pairing/v1/observe': 'deployment-operator',
+  'POST /worker-pairing/v1/command': 'deployment-operator',
 };
 
 type HostHandler = (
@@ -136,13 +146,15 @@ type HostHandler = (
 /**
  * Guard the actual registered handlers with the same inventory used by conformance tests. A route
  * admitted by `trigger-receive` is checked by `refusePublic`, the guard that also admits a public
- * origin's `Host`, and not by `refuse`; no other route is.
+ * origin's `Host`, and not by `refuse`; no other route is. A route admitted by `worker-pairing` is
+ * checked by `refuseMachine`, the loopback guard alone.
  */
 export function authorizeHostRoutes(
   routes: Readonly<Record<string, unknown>>,
   authority: HostAuthority,
   refuse: (request: Request) => Response | undefined,
   refusePublic: (request: Request) => Response | undefined = refuse,
+  refuseMachine: (request: Request) => Response | undefined = refuse,
 ): Record<string, HostHandler | Record<string, HostHandler>> {
   const inventory = inventoryHostRoutes(routes);
   const guarded: Record<string, HostHandler | Record<string, HostHandler>> = {};
@@ -152,7 +164,12 @@ export function authorizeHostRoutes(
     admission?: HostRouteAdmission,
   ): HostHandler => {
     if (typeof handler !== 'function') throw new TypeError('Host routes require handlers');
-    const guard = admission === 'trigger-receive' ? refusePublic : refuse;
+    const guard =
+      admission === 'trigger-receive'
+        ? refusePublic
+        : admission === 'worker-pairing'
+          ? refuseMachine
+          : refuse;
     const serve = async (request: Request, server: Bun.Server<HostSocketData>) => {
       const response: unknown = await Reflect.apply(handler, undefined, [request, server]);
       if (response !== undefined && !(response instanceof Response))
@@ -220,8 +237,8 @@ export function authorizeHostRoutes(
 const contributedOperationClasses: ReadonlyMap<
   string,
   BureauResourceInventoryEntry['workspaceClass']
-> = new Map(
-  [
+> = new Map([
+  ...[
     'interborough.connections.list',
     'interborough.connections.get',
     'interborough.connections.authorize',
@@ -229,8 +246,14 @@ const contributedOperationClasses: ReadonlyMap<
     'interborough.connections.grants.list',
     'interborough.connections.grants.create',
     'interborough.connections.grants.revoke',
-  ].map((name) => [name, 'private-owned']),
-);
+  ].map((name) => [name, 'private-owned'] as const),
+  ...[
+    'interborough.workers.list',
+    'interborough.workers.pairing.create',
+    'interborough.workers.pairing.cancel',
+    'interborough.workers.revoke',
+  ].map((name) => [name, 'administrator-shared'] as const),
+]);
 
 const classified = (entry: BureauResourceInventoryEntry): BureauResourceInventoryEntry => {
   const workspaceClass = contributedOperationClasses.get(entry.key);
