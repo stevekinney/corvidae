@@ -5915,6 +5915,22 @@
         "@anthropic-ai/sdk",
       ],
     },
+    "packages/operative-claude": {
+      "name": "@lostgradient/operative-claude",
+      "dependencies": {
+        "@lostgradient/model-connections": "workspace:*",
+        "@lostgradient/operative": "workspace:*",
+        "armorer": "workspace:*",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/operative-codex": {
       "name": "@lostgradient/operative-codex",
       "dependencies": {
@@ -7463,6 +7479,8 @@
     "@lostgradient/operative": ["@lostgradient/operative@workspace:packages/operative"],
 
     "@lostgradient/operative-anthropic": ["@lostgradient/operative-anthropic@workspace:packages/operative-anthropic"],
+
+    "@lostgradient/operative-claude": ["@lostgradient/operative-claude@workspace:packages/operative-claude"],
 
     "@lostgradient/operative-codex": ["@lostgradient/operative-codex@workspace:packages/operative-codex"],
 
