@@ -394,7 +394,8 @@
         "src/push.test-support.ts",
         "src/workerd-fixture.ts",
         "src/billing.workerd-suite.ts",
-        "scripts/sandbox.ts"
+        "scripts/sandbox.ts",
+        "scripts/verify-consumer.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -794,10 +795,8 @@
         "src/fixtures/environment-configuration.ts",
         "src/in-isolate/bun-test-standin.ts!",
         "src/in-isolate/runner-durable-object.ts!",
-        "scripts/test-consumer.ts!",
-        "scripts/verify-billing-consumer.ts!"
+        "scripts/test-consumer.ts!"
       ],
-      "ignoreDependencies": ["stripe"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
     "packages/storage-cloudflare": {

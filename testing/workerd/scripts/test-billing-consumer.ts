@@ -5,7 +5,7 @@ import { findLocalReferences } from '../src/consumer-installation.ts';
 
 // Proves `billing-consumer/` in a project that never sees the workspace: it is copied outside the
 // repository, installed, type-checked, built and then driven in workerd by
-// `verify-billing-consumer.ts`. Without `--packed` everything comes from the npm registry at the
+// billing's `scripts/verify-consumer.ts`. Without `--packed` everything comes from the npm registry at the
 // versions the application names. With it, billing and Velveteen come from archives packed from
 // this checkout the way the release workflow packs them, which proves them before they are
 // published.
@@ -46,7 +46,12 @@ try {
     recursive: true,
     filter: (source) => !leftovers.has(basename(source)),
   });
-  await cp(join(import.meta.dir, 'verify-billing-consumer.ts'), join(project, 'verify.ts'));
+  // The test is billing's, which may import billing: workerd-testing can't declare it, since
+  // billing already depends on workerd-testing.
+  await cp(
+    join(repository, 'packages/billing/scripts/verify-consumer.ts'),
+    join(project, 'verify.ts'),
+  );
 
   const manifest: {
     dependencies: Record<string, string>;

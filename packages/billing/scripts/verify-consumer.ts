@@ -1,10 +1,10 @@
-// `test-billing-consumer.ts` copies this into the installed copy of `billing-consumer/` and runs it
-// there, after the application's own build. It drives the built Worker in workerd the way a browser
+// `testing/workerd/scripts/test-billing-consumer.ts` copies this into the installed copy of
+// `testing/workerd/billing-consumer/` and runs it there, after the application's own build. It drives the built Worker in workerd the way a browser
 // and Stripe would: the pages' own forms, and signed thin events. Stripe is billing's stand-in,
 // which answers the Worker's requests from outside it.
 import { createStripeStandIn, type StripeStandIn } from '@lostgradient/billing/testing';
 import { withWorker } from '@lostgradient/workerd-testing';
-import { deepStrictEqual, match, ok, rejects, strictEqual } from 'node:assert';
+import { deepStrictEqual, doesNotMatch, match, ok, rejects, strictEqual } from 'node:assert';
 import { join } from 'node:path';
 import { Stripe } from 'stripe';
 
@@ -272,15 +272,16 @@ async function open(standIn: StripeStandIn, gate: Gate, dispatchFetch: Dispatch)
   async function discountCode(percent: number): Promise<string> {
     const coupon = await stripe.coupons.create({ percent_off: percent, duration: 'forever' });
     const promotion = { type: 'coupon' as const, coupon: coupon.id };
-    return (await stripe.promotionCodes.create({ promotion })).code;
+    const made = await stripe.promotionCodes.create({ promotion });
+    return made.code;
   }
 
   /** Asks for the drawing the way the page's link does. */
   async function drawing(account: string | null) {
     const response = await dispatchFetch(`${origin}/export/drawing`, { headers: cookie(account) });
-    const { status, headers } = response;
-    const attached = headers.get('content-disposition')?.startsWith('attachment') ?? false;
-    return { status, attached, body: await response.text() };
+    const disposition = response.headers.get('content-disposition');
+    const attached = disposition?.startsWith('attachment') ?? false;
+    return { status: response.status, attached, body: await response.text() };
   }
 
   /** Sends what Stripe would: a signed thin event that only says which object changed. */
@@ -348,8 +349,21 @@ async function open(standIn: StripeStandIn, gate: Gate, dispatchFetch: Dispatch)
   }
 
   return {
-    ...{ standIn, page, send, submit, formOn, pay, deliver, isOpen, runSchedule, status },
-    ...{ leaveDuringStart, offers, postAccount, discountCode, drawing },
+    standIn,
+    page,
+    send,
+    submit,
+    formOn,
+    pay,
+    deliver,
+    isOpen,
+    runSchedule,
+    status,
+    leaveDuringStart,
+    offers,
+    postAccount,
+    discountCode,
+    drawing,
   };
 }
 
@@ -428,11 +442,11 @@ await fromEmpty('the monthly plan', async (application) => {
   const paid = await pay(ada, await formOn(ada, '/export', '/billing/checkout', 'pro.monthly'));
   // Paid, but neither the return address nor an event has arrived: loading a page unlocks nothing.
   strictEqual(await isOpen(ada), false);
-  ok(!(await page(ada, '/export?billing=paid')).includes('Exporting is open.'));
+  doesNotMatch(await page(ada, '/export?billing=paid'), /Exporting is open\./);
   await deliver('v1.checkout.session.completed', paid.session);
   strictEqual(await isOpen(ada), true);
   match(await page(ada, '/plan'), /Renews on/);
-  ok(!(await page(ada, '/plan')).includes('discount'), 'a full price is called a discount');
+  doesNotMatch(await page(ada, '/plan'), /discount/, 'a full price is called a discount');
   match(await page(ada, '/export'), /href="\/export\/drawing"/);
   const given = await application.drawing(ada);
   deepStrictEqual([given.status, given.attached], [200, true]);
@@ -468,10 +482,11 @@ await fromEmpty('the monthly plan', async (application) => {
   // Once Stripe gives up, nothing is listed, and the locked page sends its visitor to the plan.
   standIn.setSubscriptionStatus(paid.subscription, 'unpaid');
   await deliver('v1.customer.subscription.updated', paid.subscription);
-  ok(!(await page(ada, '/plan')).includes('Export your drawings'), 'unpaid gives nothing');
+  doesNotMatch(await page(ada, '/plan'), /Export your drawings/, 'unpaid gives nothing');
   strictEqual(await isOpen(ada), false);
-  strictEqual((await application.drawing(ada)).status, 403);
-  ok(!(await page(ada, '/')).includes('Keeps exporting'), 'nothing is open to keep');
+  const kept = await application.drawing(ada);
+  strictEqual(kept.status, 403);
+  doesNotMatch(await page(ada, '/'), /Keeps exporting/, 'nothing is open to keep');
   const locked = await page(ada, '/export');
   match(locked, /Your last payment for Pro did not go through, so exporting is off\./);
   match(locked, /See your plan/);
@@ -547,7 +562,7 @@ await fromEmpty(
     match(await page(ada, '/'), /Disputed/);
     strictEqual(await offers(ada, 'export-pack.lifetime'), false);
     match(await page(ada, '/'), /This payment is disputed\./);
-    ok(!(await page(ada, '/')).includes('already includes'), 'a disputed pack opens nothing');
+    doesNotMatch(await page(ada, '/'), /already includes/, 'a disputed pack opens nothing');
     const disputed = await page(ada, '/export');
     match(disputed, /Your export pack payment is disputed, so exporting is off\./);
     match(disputed, /See your purchase/);
