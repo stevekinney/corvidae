@@ -67,6 +67,17 @@ const files: Record<string, string> = {
   "away/+page.svelte": page("Away"),
   "away/+page.ts": `import { redirect } from ${universal}; export const load = () => redirect(303, "/base/open");`,
   "api/+server.ts": endpoint("api"),
+  // Answers with whatever cache header the address asks for.
+  "header/+server.ts": `export const GET = ({ url }) => new Response("header", { headers: { "cache-control": url.searchParams.get("cache") } });`,
+  // A page that declares itself public and reads the private endpoint, at once or after its
+  // headers have gone out.
+  "proxy/+page.svelte": page("Proxy"),
+  "proxy/+page.server.ts": `export const load = async ({ fetch, setHeaders, url }) => {
+  setHeaders({ "cache-control": "public, max-age=3600" });
+  const read = async () => (await fetch(url.searchParams.has("public") ? "/base/cached" : "/base/api")).text();
+  if (url.searchParams.has("late")) return { later: globalThis.protectLate.then(read) };
+  return { value: await read() };
+};`,
 };
 
 const user = { cookie: "user=ada" };
@@ -793,4 +804,15 @@ test("prerender fails for a prerendered route that protect keeps private", async
   let failure: unknown;
   await run([], "unlisted").catch((cause) => (failure = cause));
   expect(String(failure)).toContain("Prerender");
+});
+
+describe("a public address rerouted to a private route", () => {
+  // Listing the address itself grants nothing: what `reroute` serves it from decides.
+  test.each([
+    ["page", get(`${base}/welcome`), "redirect"],
+    ["data request", get(`${base}/welcome`, { accept: dataMediaType }), "data"],
+    ["action", post(`${base}/welcome`), 401],
+  ] as const)("stays private for its %s", async (_name, ask, refusal) => {
+    await expectRefusal(await send(["/welcome"], ask), ask, refusal);
+  });
 });
