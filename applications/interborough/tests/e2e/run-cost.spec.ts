@@ -56,7 +56,8 @@ async function findRow(page: Page, runId: string) {
   for (let pages = 0; pages < 20; pages += 1) {
     if ((await row.count()) > 0 || (await loadMore.count()) === 0) break;
     const shown = await rows.count();
-    await loadMore.click();
+    // Dispatched, not clicked: scrolling to the button would load the page and could remove it.
+    await loadMore.dispatchEvent('click');
     await expect.poll(() => rows.count()).toBeGreaterThan(shown);
   }
   await expect(row).toBeVisible();
