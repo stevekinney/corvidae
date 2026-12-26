@@ -335,11 +335,10 @@ export function accumulateUsage(
           usage.unstated?.includes('prompt') === true &&
           usage.unstated.includes('completion') &&
           (usage.cacheCreationTokens ?? 0) + (usage.cacheReadTokens ?? 0) === 0;
-        if (
-          model === undefined ||
-          getModelPricing(model, costEstimation.pricing) === undefined ||
-          nothingStated
-        ) {
+        if (model === undefined || getModelPricing(model, costEstimation.pricing) === undefined) {
+          runState.callOnUnpricedModel = true;
+          runState.cost = accumulateUnpricedRequest(runState.cost);
+        } else if (nothingStated) {
           runState.cost = accumulateUnpricedRequest(runState.cost);
         } else {
           runState.cost = accumulateRequestCost(

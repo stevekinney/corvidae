@@ -508,14 +508,10 @@ describe('spend a step folds in before it finishes', () => {
 });
 
 describe('spend that cannot be counted against the budget', () => {
-  it.each([
-    [
-      'a response with no usage',
-      { generate: async () => ({ content: '', toolCalls: [{ name: 'next', arguments: {} }] }) },
-    ],
-    ['a model with no price', { costEstimation: { model: 'absent', pricing: PRICING } }],
-  ])('stops the run at %s', async (_name, overrides) => {
-    const result = await executeLoop(options(overrides));
+  const absent = { model: 'absent', pricing: PRICING };
+
+  it('stops the run at a call on a model with no price', async () => {
+    const result = await executeLoop(options({ costEstimation: absent }));
 
     expect(result.finishReason).toBe('budget-exceeded');
     expect(result.steps).toHaveLength(1);
@@ -525,14 +521,69 @@ describe('spend that cannot be counted against the budget', () => {
 
   it('runs on without a costBudget', async () => {
     const result = await executeLoop(
+      options({ costBudget: undefined, costEstimation: absent, generate: scripted(3) }),
+    );
+
+    expect(result.finishReason).toBe('stop-condition');
+  });
+
+  // Only a missing price stops a run: the budget counts what a priced model's calls say.
+  it.each([
+    ['no usage', undefined],
+    ['no completion count', { prompt: 1, completion: 0, total: 1, unstated: ['completion'] }],
+  ] as const)('runs on past a priced response with %s', async (_name, usage) => {
+    const result = await executeLoop(
       options({
-        costBudget: undefined,
-        costEstimation: { model: 'absent', pricing: PRICING },
-        generate: scripted(3),
+        generate: async () => ({
+          content: 'done',
+          toolCalls: [],
+          ...(usage === undefined ? {} : { usage: { ...usage, unstated: [...usage.unstated] } }),
+        }),
       }),
     );
 
     expect(result.finishReason).toBe('stop-condition');
+    expect(result.accounting?.costIncomplete).toBe(true);
+  });
+
+  // The provider the switch names decides the price, though the bare name has none.
+  it.each([
+    ['with usage', STEP_USAGE],
+    ['without usage', undefined],
+  ])('runs a switch to the provider that has a price, %s', async (_name, usage) => {
+    const customPricing = {
+      ...PRICING.customPricing,
+      twin: null,
+      [providerModelPricingKey('priced-provider', 'twin')]: PRICING.customPricing.cheap,
+    };
+    const result = await executeLoop(
+      options(
+        {
+          costEstimation: { model: 'cheap', pricing: { customPricing } },
+          generate: async () => ({
+            content: 'done',
+            toolCalls: [],
+            ...(usage === undefined ? {} : { usage }),
+          }),
+        },
+        {
+          runId: 'run',
+          steering: {
+            sessionId: 'session',
+            getDesiredState: () => ({
+              paused: false,
+              configVersion: 1,
+              model: 'twin',
+              modelProvider: 'priced-provider',
+            }),
+            awaitResume: async () => {},
+          },
+        },
+      ),
+    );
+
+    expect(result.finishReason).toBe('stop-condition');
+    expect(result.costEstimate?.totalCost).toBe(usage === undefined ? undefined : 0.1);
   });
 });
 

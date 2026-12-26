@@ -941,8 +941,8 @@ export interface RunOptionsBase {
    * `costEstimation` with a priced model; `createAgent` refuses a budget without one. A run that
    * reaches `perRunUsd` ends with the finish reason `budget-exceeded` and an error naming
    * `perRunUsd`, and each `warnAt` fraction publishes one `budget.threshold` event as the run
-   * crosses it. A run also ends that way after a call that could not be costed in full
-   * (`accounting.costIncomplete`). A durable run keeps its spend across a recovery, so it neither forgets the cost
+   * crosses it. A run also ends that way after a call on a model with no price that
+   * reported no cost; a priced call that leaves usage out does not end it. A durable run keeps its spend across a recovery, so it neither forgets the cost
    * already incurred nor, as a rule, announces a threshold twice: a host that crashes after a warning is sent and before the step is saved can announce it again.
    */
   costBudget?: RunCostBudget | undefined;

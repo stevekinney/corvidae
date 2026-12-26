@@ -231,6 +231,11 @@ export interface RunState {
   billing?: BillingSource[] | undefined;
   /** A call answered with no usage; see {@link CallRecord}. */
   callWithoutUsage?: true | undefined;
+  /**
+   * A call that reported no cost ran on a model with no price, which a cost budget stops the run
+   * at. It is not checkpointed: it is read by the step that sets it.
+   */
+  callOnUnpricedModel?: true | undefined;
   lastContent: string;
   /**
    * The parts of the run's final assistant row (COR-713), set wherever `lastContent` is: the last

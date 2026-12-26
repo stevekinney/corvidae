@@ -69,8 +69,9 @@ export function checkCostBudget(input: {
       `The run spent $${costAfter.toFixed(6)}, which reached its cost budget (perRunUsd: $${budget.perRunUsd}).`,
     );
   }
-  // A call whose cost is unknown leaves the sum short of what was spent, so it bounds nothing.
-  if (runState.cost?.unpriced === true || runState.callWithoutUsage === true) {
+  // A call on a model with no price adds nothing to the sum, so the budget would never be reached.
+  // A priced call that leaves usage out does not stop the run: the budget counts what it was told.
+  if (runState.callOnUnpricedModel === true) {
     throw new BudgetExceededError(
       `The run made a call whose cost cannot be counted against its cost budget (perRunUsd: $${budget.perRunUsd}).`,
     );
