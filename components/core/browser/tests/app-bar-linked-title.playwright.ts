@@ -82,3 +82,23 @@ for (const theme of ['light', 'dark'] as const) {
     }
   }
 }
+
+// COR-3626: the back chevron points the way back in both directions.
+const MIRRORED = 'matrix(-1, 0, 0, 1, 0, 0)';
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test(`the back chevron points the way back ${direction}`, async ({ page }) => {
+    await open(page, 'light', direction);
+    const glyph = (testId: string) =>
+      page.getByTestId(testId).locator('.cinder-app-bar__leading svg');
+    const turned = direction === 'rtl' ? MIRRORED : 'none';
+    // `text` draws Back as a link, `back-button` as a button.
+    await expect.soft(glyph('text')).toHaveCSS('transform', turned);
+    await expect.soft(glyph('back-button')).toHaveCSS('transform', turned);
+    await expect.soft(glyph('left-to-right-region')).toHaveCSS('transform', 'none');
+    // An action's own icon is never mirrored.
+    await expect
+      .soft(page.getByTestId('long').locator('.cinder-app-bar__trailing svg'))
+      .toHaveCSS('transform', 'none');
+  });
+}
