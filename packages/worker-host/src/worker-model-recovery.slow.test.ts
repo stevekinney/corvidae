@@ -44,6 +44,14 @@ async function startModel(rig: EngineRig, machine: EnrolledMachine, retry = fals
   return { handle, operationId: operationId! };
 }
 
+/** The one event of the operation's one call. */
+async function expectEvent(machine: EnrolledMachine, operationId: string, outcome: string) {
+  await waitUntil(() => machine.state.events.length === 1);
+  expect(machine.state.events).toMatchObject([
+    { observationId: operationId, observation: { outcome } },
+  ]);
+}
+
 /** A provider that has the call and answers only when the test says. */
 function parked(machine: EnrolledMachine) {
   const gate = barrier();
@@ -156,6 +164,8 @@ describe('AC2', () => {
 
       expect(await handle.result()).toEqual(completed);
       expect(machine.state.providerCalls).toHaveLength(1);
+      expect(await attemptOf(rig, operationId)).toBe(2);
+      await expectEvent(machine, operationId, 'succeeded');
     });
   }
 });
@@ -187,15 +197,16 @@ describe('AC3', () => {
       expect(await attemptOf(rig, operationId)).toBe(2);
     });
 
-    for (const [row, name, change, answer] of [
-      ['Answered not acknowledged', 'completed', undefined, ambiguous],
+    for (const [row, name, change, answer, outcome] of [
+      ['Answered not acknowledged', 'completed', undefined, ambiguous, 'succeeded'],
       [
         'Answered not acknowledged',
         'quota',
         'quota-exhausted',
         { status: 'quota', dispatched: true },
+        'failed',
       ],
-      ['Unknown', 'lost answer', 'uncertain-completion', ambiguous],
+      ['Unknown', 'lost answer', 'uncertain-completion', ambiguous, 'started'],
     ] as const) {
       test(`${transport}: row ${row}, Process: a recorded ${name}`, async () => {
         const { rig, machine } = await world(LEASE);
@@ -224,6 +235,8 @@ describe('AC3', () => {
 
         expect(await handle.result()).toEqual(answer);
         expect(machine.state.providerCalls).toHaveLength(1);
+        expect(await attemptOf(rig, operationId)).toBe(2);
+        await expectEvent(machine, operationId, outcome);
       });
     }
   }
@@ -278,6 +291,7 @@ describe('AC6', () => {
         expect(other.state.providerCalls).toHaveLength(0);
         expect(other.state.events).toEqual([]);
         expect(await recordOf(other, operationId)).toBeUndefined();
+        expect(await attemptOf(rig, operationId)).toBe(2);
       });
     }
 
@@ -470,7 +484,7 @@ describe('AC13', () => {
           return { text: 'generated' };
         };
         if (moment === 'after') tap.state.dropAcknowledgement = true;
-        const { handle } = await startModel(first, machine);
+        const { handle, operationId } = await startModel(first, machine);
         const id = handle.id;
         if (moment === 'before') await admission.entered;
         else if (moment === 'after') await waitUntil(() => tap.state.dropped === 1);
@@ -489,6 +503,10 @@ describe('AC13', () => {
 
           expect([completed, ambiguous]).toContainEqual(result as never);
           expect(machine.state.providerCalls).toHaveLength(1);
+          expect(await second.operations()).toEqual([operationId]);
+          // The recovered ledger restores the lease (attempt 1) or requeues (2), whichever it finds.
+          expect([1, 2] as (number | undefined)[]).toContain(await attemptOf(second, operationId));
+          await expectEvent(machine, operationId, moment === 'unknown' ? 'started' : 'succeeded');
         } finally {
           await host.stop();
           await engine.stop();
