@@ -28,6 +28,16 @@ A footer draws a line across its top and, when it has a main region, another abo
 <Footer brand="Acme" {groups} copyright="© 2026 Acme" divided={false} />
 ```
 
+## Lining up with a page's column
+
+The footer spans its parent. To line its contents up with a centered column, set `--cinder-footer-content-max-inline-size` to that column's width, and `--cinder-footer-padding-inline` to its side padding where that isn't `--cinder-space-4`. The footer's surface and top line still span the window. The line above the legal row spans the contents.
+
+```svelte
+<div style="--cinder-footer-content-max-inline-size: 72.5rem">
+  <Footer brand="Acme" copyright="Acme, Inc." />
+</div>
+```
+
 ## Props
 
 <!-- generated:props:start -->

@@ -57,6 +57,18 @@ The `items` snippet can render a [`MegaMenu`](../../../../mega-menu/src/componen
 
 The `marketing-header` example shows all three.
 
+## Lining up with a page's column
+
+The bar spans its parent. To line its brand and its last item up with a centered column of content, set `--cinder-navigation-content-max-inline-size` to that column's width, and `--cinder-navigation-padding-inline` to its side padding where that isn't `--cinder-space-4`. The surface and the line under it still span the window, and the compact menu opens across the whole bar. A bottom bar bounds its tabs to the width and ignores the padding.
+
+```svelte
+<div style="--cinder-navigation-content-max-inline-size: 72.5rem">
+  <Navigation>
+    <!-- brand, items, actions -->
+  </Navigation>
+</div>
+```
+
 ## Props
 
 <!-- generated:props:start -->

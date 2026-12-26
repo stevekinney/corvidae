@@ -16,7 +16,12 @@
     min-block-size: 3.5rem;
     container-type: inline-size;
     container-name: cinder-navigation;
-    padding-inline: var(--cinder-space-4);
+    /* The bar spans its parent; with a content width set, the padding grows so the contents sit in
+       a centered column of that width and padding (COR-3630). Unset, it is the padding alone. */
+    padding-inline: calc(
+      max(0px, (100% - var(--cinder-navigation-content-max-inline-size, 100%)) / 2) +
+        var(--cinder-navigation-padding-inline, var(--cinder-space-4))
+    );
     background: var(--cinder-surface);
     border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
@@ -27,7 +32,7 @@
     height: auto;
     /* A container cannot query its own size, so the bar's inline padding lives on the tab row
        (below), where a narrow bar gives the room back to the labels. */
-    padding-inline: 0;
+    padding-inline: max(0px, (100% - var(--cinder-navigation-content-max-inline-size, 100%)) / 2);
     border-bottom: none;
     border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
