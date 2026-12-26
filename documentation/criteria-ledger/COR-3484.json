@@ -1,7 +1,7 @@
 {
   "issue": "COR-3484",
   "branch": "steve/cor-3483-article-pages",
-  "checkedAt": "171b8bd3086508ab3052d106c9a2ee012f86a35b",
+  "checkedAt": "5e97478e295518c6cce405f01510174b7dea8c89",
   "briefVersion": "d25a293d6bb8",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "markup-reference.playwright.ts draws each published block and the hydrated component from the published stylesheet and compares boxes, colors and font sizes in light and dark; passed on a Sprite at 171b8bd308. The CodeBlock copy button is excluded, as it needs a script."
+      "evidence": "markup-reference.playwright.ts draws each published block and the hydrated component from the published stylesheet and compares boxes, colors and font sizes in light and dark; passed on a Sprite at f0cee2849b. The CodeBlock copy button is excluded, as it needs a script."
     },
     {
       "id": "AC5",
