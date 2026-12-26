@@ -95,12 +95,18 @@ export async function exerciseAdministratorRoutes(
       principal: 'workspace-a:admin',
       source: oauthSource,
     });
-    const cases: Array<{ key: string; path: string; body?: Record<string, unknown> }> = [
+    const cases: Array<{
+      key: string;
+      path: string;
+      body?: Record<string, unknown>;
+      /** What the administrator is answered; 200 when left out. */
+      administrator?: 403;
+    }> = [
       { key: 'GET /host/providers', path: '/host/providers' },
       {
         key: 'PUT /host/providers/:name',
         path: '/host/providers/anthropic',
-        body: { apiKey: 'route-provider-secret', models: ['sonnet'] },
+        body: { apiKey: 'route-provider-secret' },
       },
       {
         key: 'POST /host/providers/:name/test',
@@ -123,6 +129,8 @@ export async function exerciseAdministratorRoutes(
         key: 'PUT /host/plugins/:name',
         path: '/host/plugins/shared-integration',
         body: { configuration: { label: 'route-fixture' } },
+        // Plugin configuration is the operator's (COR-3652), whom no signed-in member is.
+        administrator: 403,
       },
       {
         key: 'PUT /host/plugins/:name/secrets/:key',
@@ -226,7 +234,7 @@ export async function exerciseAdministratorRoutes(
           expect(response.status, `${entry.key} ${actor}`).toBe(403);
           expect(text).toBe('Workspace membership required');
         } else if (actor === 'admin')
-          expect(response.status, `${entry.key} administrator`).toBe(200);
+          expect(response.status, `${entry.key} administrator`).toBe(entry.administrator ?? 200);
         else expect(response.status, `${entry.key} ${actor}`).toBe(403);
         expect(text.includes('route-provider-secret')).toBe(false);
         expect(text.includes('route-fixture-token')).toBe(false);

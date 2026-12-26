@@ -864,6 +864,12 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
         if (authority.workspaceId !== bungalow.workspaceId)
           throw new HostMutationError('forbidden');
         let identity = await authority.revalidate();
+        // `models` is the provider plugin's configuration, which only the operator changes (COR-3652).
+        const requireOperator = (): void => {
+          if (models !== undefined && !identity.capabilities.includes('deployment:operate'))
+            throw new HostMutationError('forbidden');
+        };
+        requireOperator();
         const { document } = await readDocument();
         const wasConnected = loaded.apiKeys.has(provider);
         const text = validated(
@@ -880,6 +886,7 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
           }),
           authorize: async () => {
             identity = await authority.revalidate();
+            requireOperator();
           },
           key: secretKey,
           value: key,

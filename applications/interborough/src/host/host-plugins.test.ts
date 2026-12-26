@@ -1480,29 +1480,10 @@ describe('the host’s governed memory', () => {
   });
 });
 
-test('workspace administrators edit writable remote plugin configuration without deployment powers', async () => {
-  const home = managerHome();
-  const bungalow = { ...home.bungalow, mode: 'remote' as const };
-  const administrator: WorkspaceIdentity = {
-    version: 1,
-    workspaceId: bungalow.workspaceId,
-    actorId: 'administrator',
-    actorKind: 'user',
-    owner: 'owner-administrator',
-    membershipRevision: '1',
-    capabilities: ['workspace:use', 'workspace:manage'],
-  };
-  let current: WorkspaceIdentity | undefined = administrator;
-  const mutation = async (operationId: string) => {
-    const snapshot = await bungalow.readConfiguration();
-    return createHostMutationContext(
-      administrator,
-      { operationId, expectedRevision: snapshot.revision },
-      async () => current,
-    );
-  };
-  const manager = await createPluginManager({
-    bungalow,
+/** A manager over `home`, as a remote home, for the `limited` and `keyed` fixture plugins. */
+function remoteManager(home: ReturnType<typeof managerHome>) {
+  return createPluginManager({
+    bungalow: { ...home.bungalow, mode: 'remote' },
     plugins: fixturePlugins().filter((entry) =>
       ['limited', 'keyed'].includes(entry.descriptor.name),
     ),
@@ -1510,22 +1491,63 @@ test('workspace administrators edit writable remote plugin configuration without
     reservedSecretKeys: [],
     reservedSecretPrefixes: [],
   });
-  const initial = await mutation('remote-configuration');
-  await manager.update('limited', { configuration: { limit: 7 } }, initial);
-  expect(home.configurationText()).toContain('7');
-  expect(
-    await rejectionOf(manager.update('limited', { configuration: { limit: 9 } }, initial)),
-  ).toMatchObject({ code: 'conflict' });
-  const enabling = await mutation('executable-change');
-  expect(await rejectionOf(manager.update('limited', { enabled: false }, enabling))).toMatchObject({
-    code: 'forbidden',
-  });
-  await manager.saveSecret('keyed', KEYED_SECRET, SECRET_VALUE, await mutation('plugin-secret'));
+}
+
+const administratorOf = (workspaceId: string): WorkspaceIdentity => ({
+  version: 1,
+  workspaceId,
+  actorId: 'administrator',
+  actorKind: 'user',
+  owner: 'owner-administrator',
+  membershipRevision: '1',
+  capabilities: ['workspace:use', 'workspace:manage'],
+});
+
+const operatorOf = (workspaceId: string): WorkspaceIdentity => ({
+  ...administratorOf(workspaceId),
+  capabilities: ['workspace:use', 'workspace:manage', 'deployment:operate'],
+});
+
+/** A mutation of `identity`'s against the revision `home` has now. */
+async function mutationOf(
+  home: ReturnType<typeof managerHome>,
+  identity: WorkspaceIdentity,
+  operationId: string,
+  resolve: () => Promise<WorkspaceIdentity | undefined> = async () => identity,
+) {
+  const { revision } = await home.bungalow.readConfiguration();
+  return createHostMutationContext(identity, { operationId, expectedRevision: revision }, resolve);
+}
+
+test('workspace administrators save plugin secrets and change no plugin choices', async () => {
+  const home = managerHome();
+  const manager = await remoteManager(home);
+  const administrator = administratorOf(home.bungalow.workspaceId);
+  for (const [operationId, change] of [
+    ['configure', { configuration: { limit: 7 } }],
+    ['clear', { configuration: null }],
+    ['turn-off', { enabled: false }],
+    ['neither', {}],
+  ] as const) {
+    const mutation = await mutationOf(home, administrator, operationId);
+    expect(await rejectionOf(manager.update('limited', change, mutation))).toMatchObject({
+      code: 'forbidden',
+    });
+  }
+  expect(home.writes).toEqual([]);
+
+  await manager.saveSecret(
+    'keyed',
+    KEYED_SECRET,
+    SECRET_VALUE,
+    await mutationOf(home, administrator, 'plugin-secret'),
+  );
   const readOnly = await createPluginManager({
     bungalow: {
-      ...bungalow,
+      ...home.bungalow,
+      mode: 'remote',
       secretProvider: {
-        ...bungalow.secretProvider,
+        ...home.bungalow.secretProvider,
         capabilities: { read: true, prepare: false, transitions: false },
       },
     },
@@ -1537,16 +1559,36 @@ test('workspace administrators edit writable remote plugin configuration without
   const standing = await readOnly.snapshot();
   expect(standing.lockReason).toBeUndefined();
   expect(standing.credentialLockReason).toBe('deployment');
-  await readOnly.update(
-    'limited',
-    { configuration: { limit: 11 } },
-    await mutation('configuration-only'),
-  );
-  const revoked = await mutation('revoked');
-  current = undefined;
+});
+
+test('a permission removed between the two checks refuses the configuration write', async () => {
+  const home = managerHome();
+  const manager = await remoteManager(home);
+  const operator = operatorOf(home.bungalow.workspaceId);
+  await manager.update('limited', { configuration: { limit: 7 } });
   const before = home.configurationText();
-  expect(
-    await rejectionOf(manager.update('limited', { configuration: { limit: 12 } }, revoked)),
-  ).toMatchObject({ code: 'forbidden' });
+  for (const [operationId, configuration] of [
+    ['changed', { limit: 9 }],
+    ['cleared', null],
+  ] as const) {
+    let checks = 0;
+    const mutation = await mutationOf(home, operator, operationId, async () => {
+      checks += 1;
+      return checks === 1 ? operator : administratorOf(home.bungalow.workspaceId);
+    });
+    expect(await rejectionOf(manager.update('limited', { configuration }, mutation))).toMatchObject(
+      { code: 'forbidden' },
+    );
+    expect(checks).toBe(2);
+  }
   expect(home.configurationText()).toBe(before);
+});
+
+test('the local operator sets and clears plugin configuration', async () => {
+  const home = managerHome();
+  const manager = await remoteManager(home);
+  await manager.update('limited', { configuration: { limit: 7 } });
+  expect(manager.configuration('limited')).toEqual({ limit: 7 });
+  await manager.update('limited', { configuration: null });
+  expect(home.configurationText()).not.toContain('configuration');
 });

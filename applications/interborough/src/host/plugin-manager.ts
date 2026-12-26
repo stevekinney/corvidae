@@ -887,8 +887,9 @@ export async function createPluginManager(options: PluginManagerOptions): Promis
         const authority = mutation ?? (await createLocalHostMutationContext(bungalow));
         if (authority.workspaceId !== bungalow.workspaceId)
           throw new HostMutationError('forbidden');
+        // Every choice of a plugin's is the operator's, whatever the plugin declares (COR-3652).
         const identity = await authority.revalidate();
-        if (enabled !== undefined && !identity.capabilities.includes('deployment:operate'))
+        if (!identity.capabilities.includes('deployment:operate'))
           throw new HostMutationError('forbidden');
         mutationOwner = authority.owner;
         // The standings the write is compared with are taken before it changes them (COR-2098).
@@ -920,7 +921,7 @@ export async function createPluginManager(options: PluginManagerOptions): Promis
         if (live && configuration !== undefined) options.checkDocument?.(nextDocument);
         try {
           const currentIdentity = await authority.revalidate();
-          if (enabled !== undefined && !currentIdentity.capabilities.includes('deployment:operate'))
+          if (!currentIdentity.capabilities.includes('deployment:operate'))
             throw new HostMutationError('forbidden');
           const result = await bungalow.writeConfiguration(
             `${JSON.stringify(nextDocument, null, 2)}\n`,
