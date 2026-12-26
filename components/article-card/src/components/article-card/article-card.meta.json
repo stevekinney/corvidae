@@ -56,5 +56,11 @@
       "name": "--cinder-article-card-title-line-height",
       "description": "The title's line height (default: var(--cinder-leading-tight))."
     }
+  ],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-visible",
+      "reason": "In the example with a column of horizontal cards, those cards are drawn with no width, so their pictures do not show."
+    }
   ]
 }
