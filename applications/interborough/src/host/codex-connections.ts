@@ -62,8 +62,9 @@ export interface CodexConnectionFacts {
 }
 
 /** A Codex call the host refused. It carries a stable reason and a sentence for a person. */
-export class CodexHostRefusedError extends Error {
+class CodexHostRefusedError extends Error {
   constructor(
+    /** Why it was refused: a stable code, never a message from a provider. */
     readonly reason: CodexRefusalReason,
     message: string,
   ) {
@@ -133,17 +134,23 @@ export type CodexClientKind = 'direct' | 'delegated' | 'fork';
 
 type HostClient = CodexAppServerClient & { billing?: CodexBilling };
 
+/** What the host gives the connections Codex runs on. */
 export interface CodexConnectionsOptions {
   /** The Codex directory of the home. */
   readonly directory: string | undefined;
+  /** The ChatGPT plan as it is lent to Codex. */
   readonly plan: CodexPlan;
+  /** Reads the OpenAI API key saved now. */
   readonly readOpenAIKey: () => Promise<string | undefined>;
+  /** Whether Codex is enabled now. */
   readonly enabled: () => boolean;
+  /** The host's own facts about its two connections. */
   readonly facts: CodexConnectionFacts;
   /** Looks for the installed Codex, starting nothing but `--version`. */
   readonly locate: () => Promise<CodexExecutableResolution>;
 }
 
+/** The host's Codex connections: what they admit, start and close. */
 export function createCodexConnections(options: CodexConnectionsOptions) {
   const { directory, plan, facts, locate } = options;
   const runtimes = new Map<CodexClientKind, CodexHostRuntime<HostClient>>();

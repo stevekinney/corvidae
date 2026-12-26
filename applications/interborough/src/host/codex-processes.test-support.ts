@@ -37,8 +37,8 @@ const APP_SERVER = fileURLToPath(
 
 export const PLAN_ID = 'connection-plan';
 export const KEY_ID = 'connection-key';
-export const PRINCIPAL = 'anonymous:local';
-export const DEPLOYMENT = 'deployment-1';
+const PRINCIPAL = 'anonymous:local';
+const DEPLOYMENT = 'deployment-1';
 /** Stand in for bearer values. They must never appear in anything a run reports or saves. */
 export const PLAN_TOKEN = 'sentinel-plan-token-7d1f';
 export const API_KEY = 'sentinel-api-key-93ac';
@@ -123,7 +123,7 @@ export interface CodexHarnessOptions {
 
 export type CodexHarness = Awaited<ReturnType<typeof createCodexHarness>>;
 
-export async function createCodexHarness(harness: CodexHarnessOptions = {}) {
+async function createCodexHarness(harness: CodexHarnessOptions = {}) {
   // No Codex installed on this machine may be found, let alone started.
   const searchPath = process.env['PATH'];
   process.env['PATH'] = '/usr/bin:/bin';
