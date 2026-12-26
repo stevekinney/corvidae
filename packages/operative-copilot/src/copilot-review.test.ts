@@ -42,6 +42,77 @@ describe('a sign-out during the credential read', () => {
   });
 });
 
+/**
+ * A binding whose host signs out just after the first authorization read that follows the
+ * credential read, so the change lands while the runtime's folders are being made.
+ */
+function signsOutWhileFoldersAreMade() {
+  const host = createCopilotHost();
+  const copilot = createFakeCopilot();
+  let epoch = 1;
+  let armed = false;
+  const binding = host.bindingFor(copilot, {
+    readEpoch: async () => {
+      const now = epoch;
+      if (armed) epoch = 2;
+      return now;
+    },
+  });
+  const held = host.holdCredential();
+  return {
+    copilot,
+    binding,
+    async proceed(): Promise<void> {
+      await held.reached;
+      armed = true;
+      held.release();
+    },
+  };
+}
+
+describe('a sign-out while the folders are made', () => {
+  it('starts no client and answers no models', async () => {
+    const { copilot, binding, proceed } = signsOutWhileFoldersAreMade();
+    const listed = rejectionOf(binding.listModels());
+    await proceed();
+    expect(await listed).toMatchObject({ reason: 'epoch-changed' });
+    expect(copilot.clients).toEqual([]);
+  });
+
+  it('starts no client for a turn', async () => {
+    const { copilot, binding, proceed } = signsOutWhileFoldersAreMade();
+    const runner = createCopilotRunner({
+      binding,
+      model: 'gpt-test',
+      tools: [{ name: 'lookup', description: 'n', parameters: {}, execute: async () => null }],
+    });
+    const turn = runTurn(runner);
+    await proceed();
+    const outcome = await Promise.race([
+      turn.ended,
+      prompted(copilot).then(() => 'a client was started'),
+    ]);
+    expect(outcome).toMatchObject({ reason: 'epoch-changed' });
+    expect(copilot.clients).toEqual([]);
+    turn.controller.abort();
+  });
+});
+
+describe('a sign-out while the models are being listed', () => {
+  it('answers no models', async () => {
+    const host = createCopilotHost();
+    const copilot = createFakeCopilot();
+    copilot.models = async () => {
+      host.advanceEpoch();
+      return [{ id: 'gpt-test' }];
+    };
+    expect(await rejectionOf(host.binding(copilot).listModels())).toMatchObject({
+      reason: 'epoch-changed',
+    });
+    expect(copilot.clients[0]!.stopped).toBe(1);
+  });
+});
+
 describe('a start that never settles', () => {
   it('is stopped when the turn is canceled', async () => {
     const { copilot, runner } = createScenario();

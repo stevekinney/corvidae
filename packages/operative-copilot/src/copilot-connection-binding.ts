@@ -183,7 +183,7 @@ const unavailable = {
 
 type ModelsAnswer =
   | { readonly response: DiscoveryResponse }
-  | { readonly reason: CopilotRefusalReason; readonly failure: ProviderFailureCode };
+  | { readonly reason: CopilotRefusalReason; readonly failure?: ProviderFailureCode };
 
 /** One client: started, its identity confirmed, asked for its models and stopped. */
 async function askForModels(
@@ -191,6 +191,7 @@ async function askForModels(
   account: string,
   token: string,
   signal: AbortSignal | undefined,
+  authorized: () => ReturnType<CopilotConnectionBinding['check']>,
 ): Promise<ModelsAnswer> {
   let client: CopilotClientPort | undefined;
   let starting: Promise<void> | undefined;
@@ -203,6 +204,9 @@ async function askForModels(
   let started = false;
   try {
     await createDirectoriesFor(access.directories);
+    // The last wait before a client is started with the token.
+    const before = await authorized();
+    if (!before.ok) return { reason: before.reason };
     signal?.throwIfAborted();
     client = access.createClient(clientOptions(token, access.directories));
     starting = client.start();
@@ -214,6 +218,9 @@ async function askForModels(
     if (identity === 'unreadable') return unavailable;
     const models = modelsOf(await until(client.listModels()));
     const parsed = parseDiscoveryResponse({ models, health: 'healthy' }, Date.now());
+    // A sign-out while the runtime answered: its list is not passed on.
+    const after = await authorized();
+    if (!after.ok) return { reason: after.reason };
     return parsed.ok ? { response: parsed.value } : unavailable;
   } catch (error) {
     if (error instanceof ProviderFailure) throw error;
@@ -335,7 +342,7 @@ export function createCopilotConnectionBinding(
       const { signal } = listing;
       signal?.throwIfAborted();
       const outcome = await dispatch((token) =>
-        askForModels({ createClient, directories }, account, token, signal),
+        askForModels({ createClient, directories }, account, token, signal, () => admit(token)),
       );
       signal?.throwIfAborted();
       if (!outcome.ok) throw new CopilotConnectionRefusedError(outcome.reason, outcome.failure);

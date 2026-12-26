@@ -240,7 +240,8 @@ export async function superviseCopilotTurn(
     let session: CopilotSessionPort;
     try {
       await createDirectoriesFor(access.directories);
-      if (!live) return refusal;
+      // The last wait before a client is started with the token.
+      if (!(await authorized())) return refusal;
       client = access.createClient(clientOptions(token, access.directories));
       starting = client.start();
       if ((await until(starting)) === halted) return refusal;

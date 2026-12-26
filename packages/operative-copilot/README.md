@@ -58,12 +58,12 @@ The check found no `authType` for a client token, so the runner uses a fallback 
 
 ## Message text
 
-The question was whether a prompt can act by itself: whether an `@` mention reads and sends a file, or a `/name` or `!` runs a command. On SDK 2.0.16 and runtime 1.0.129, on 2026-12-26, it did neither. `bun run message-text-check <path to the installed SDK>` sends each prompt through the real runner to the real runtime, which uses the SDK's own-provider settings to call a fake provider on the same machine. The check claims the sign-in itself and leaves out the session's own `github` token, with which the runtime asks GitHub who the token belongs to before it opens any session; the runner never does either.
+The question was whether a prompt can act by itself: whether an `@` mention reads and sends a file, or a `/name` or `!` runs a command. In the run below, on SDK 2.0.16 and runtime 1.0.129 on 2026-12-26, it did neither. Every run used a model served by the SDK's own-provider settings: **a signed-in session on Copilot's own models is untested**, and may treat text differently. `bun run message-text-check <path to the installed SDK>` sends each prompt through the real runner to the real runtime, which uses the SDK's own-provider settings to call a fake provider on the same machine. The check claims the sign-in itself and leaves out the session's own `github` token, with which the runtime asks GitHub who the token belongs to before it opens any session; the runner never does either.
 
 | Text | Result |
 | --- | --- |
 | `@` with an absolute, relative, home or quoted path, also on a resumed turn | sent as written; the file is not looked up, attached or sent |
-| `/review`, `/security-review`, `/diff`, `/allow-all`, `/add-dir` and `!cat` | sent as written; no file looked up, no `git` or `cat` started |
+| `/review`, `/security-review`, `/diff`, `/allow-all`, `/add-dir` and `!cat` | the typed message arrived exactly, with nothing else in the request different from a plain prompt's; no marker file looked up, no `git` or `cat` started |
 | A host tool result holding an `@` mention | sent as written; the file is not looked up |
 | Control: a file attached by hand | looked up and listed in the request by name, without its contents |
 

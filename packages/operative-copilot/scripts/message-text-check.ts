@@ -261,8 +261,55 @@ async function runCase(each: TextCase): Promise<string> {
     }
   }
   const sent = requests.join('\n');
-  return `${each.label} | ${outcome} | requests ${requests.length} | tool calls ${calls} | attached ${sent.includes('<tagged_files>')} | marker sent ${sent.includes(outsideMarker)} | message sent as written ${sent.includes(JSON.stringify(messages.at(-1)).slice(1, -1))}`;
+  const exact = isExactly(messages, stateDirectory);
+  if (each.label === 'plain') surroundings = surroundingsOf(stateDirectory);
+  return `${each.label} | ${outcome} | requests ${requests.length} | tool calls ${calls} | attached ${sent.includes('<tagged_files>')} | marker sent ${sent.includes(outsideMarker)} | user message exact ${exact} | rest as for plain ${surroundingsOf(stateDirectory) === surroundings}`;
 }
+
+interface SentMessage {
+  readonly role?: unknown;
+  readonly content?: unknown;
+}
+
+/** The messages of the last request the model was sent. */
+function lastMessages(): readonly SentMessage[] {
+  const bodies = requests.map(
+    (body) => JSON.parse(body || '{}') as { readonly messages?: SentMessage[] },
+  );
+  return bodies.findLast((body) => body.messages !== undefined)?.messages ?? [];
+}
+
+/** The runtime puts the time, and nothing else, in front of what a person typed. */
+const stamped = /^<current_datetime>[^<]*<\/current_datetime>\n\n/;
+
+function isTyped(message: SentMessage): boolean {
+  return (
+    message.role === 'user' && typeof message.content === 'string' && stamped.test(message.content)
+  );
+}
+
+/** Whether the typed messages the model was sent are the prompts, each one whole and unchanged. */
+function isExactly(prompts: readonly string[], stateDirectory: string): boolean {
+  const typed = lastMessages()
+    .filter(isTyped)
+    .map((message) => String(message.content).replace(stamped, ''));
+  if (JSON.stringify(typed) === JSON.stringify(prompts)) return true;
+  console.log('  sent instead', JSON.stringify(typed).replaceAll(stateDirectory, '<state>'));
+  return false;
+}
+
+/** Everything else the request holds but the model's own turns: what a command might add. */
+function surroundingsOf(stateDirectory: string): string {
+  const others = lastMessages().filter(
+    (message) => !isTyped(message) && (message.role === 'system' || message.role === 'user'),
+  );
+  // Each case has its own folder and session, so those two names are the only expected difference.
+  return JSON.stringify(others)
+    .replaceAll(stateDirectory, '<state>')
+    .replaceAll(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '<session>');
+}
+
+let surroundings: string | undefined;
 
 console.log('sdk', JSON.stringify(manifest.version), 'runtime', manifest.copilotCliVersion);
 try {
