@@ -3,7 +3,7 @@
 @layer cinder.components {
   /* One card for every shape of payload: a header row (the Fields / JSON switch at the start, the
    * count and Copy at the end), a divider, and the body. With nothing to show there is no card,
-   * only one muted line. */
+   * only one muted line, unless the caller says why in `empty`. */
   .cinder-payload-inspector {
     --_cinder-payload-disclosure-target: 1.5rem;
 
@@ -50,6 +50,13 @@
     flex-wrap: wrap;
     padding: var(--cinder-space-2) var(--cinder-space-3);
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  /* As tall without its switch as with it, so the labels of two cards side by side share a line. */
+  .cinder-payload-inspector:not([data-cinder-bare]) .cinder-payload-inspector__header {
+    min-block-size: calc(
+      var(--_cinder-painted-height-sm) + 2 * var(--cinder-space-2) + var(--cinder-border-width)
+    );
   }
 
   /* The muted count shares the label's baseline when there is room (COR-2582). */
@@ -426,7 +433,7 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  /* Few short pairs: one line, labels regular and values bold, joined by commas. It wraps at the
+  /* Few short pairs: one line, labels muted and values bold, joined by commas. It wraps at the
    * card's width and never cuts a value, so nothing is lost on a touch screen, where the title
    * tooltip never shows. */
   .cinder-payload-inspector__inline {
@@ -446,10 +453,6 @@
     display: inline-block;
     max-inline-size: 100%;
     vertical-align: baseline;
-  }
-
-  .cinder-payload-inspector__inline .cinder-payload-inspector__field-label {
-    color: var(--cinder-text-default);
   }
 
   .cinder-payload-inspector__inline-value {

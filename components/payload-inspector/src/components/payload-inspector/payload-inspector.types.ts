@@ -1,3 +1,4 @@
+import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
 /** Schema-facing payload value. Kept permissive to match the runtime `unknown` prop. */
@@ -25,8 +26,8 @@ export type PayloadInspectorProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 
    * array, string, number, boolean, or null. Plain strings are rendered as
    * string values; strings that look like serialized JSON are parsed, and one
    * that does not parse is shown as text. Pass `undefined` when there is no
-   * payload, which draws one muted line and no card. While `streaming`, pass
-   * the JSON text received so far.
+   * payload, which draws one muted line and no card, or the card with `empty`
+   * in it. While `streaming`, pass the JSON text received so far.
    */
   value?: unknown;
   /**
@@ -102,9 +103,8 @@ export type PayloadInspectorProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 
   /**
    * Top-level property names the Fields view leaves out and only the JSON view shows, such as a
    * run's identifier or other internals. The Fields list ends with a muted "1 more in JSON" line
-   * so nothing hides silently, and the header counts every top-level field and says how many are
-   * JSON only ("3 fields, 1 in JSON only"). A name the value does not have is ignored, and so is
-   * the list for a value that is not an object.
+   * so nothing hides silently, and the header counts every top-level field. A name the value does
+   * not have is ignored, and so is the list for a value that is not an object.
    */
   jsonOnly?: readonly string[];
   /**
@@ -136,6 +136,13 @@ export type PayloadInspectorProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 
   onRetry?: () => void;
   /** The muted line shown when there is no payload. Defaults to "No payload". */
   emptyLabel?: string;
+  /**
+   * What the card says when there is no payload, such as why a run has no output. With it the card
+   * keeps its frame and header (the label, and no count, switch or Copy) and draws this in muted
+   * text as its body, so it matches a card beside it that has a payload. Without it, `emptyLabel`
+   * is one muted line and there is no card.
+   */
+  empty?: Snippet;
   /** The file name Download JSON saves a payload over `maxBytes` as. Defaults to "payload.json". */
   downloadFilename?: string;
   /**
@@ -171,8 +178,8 @@ export type PayloadInspectorSchemaProps = {
    * array, string, number, boolean, or null. Plain strings are rendered as
    * string values; strings that look like serialized JSON are parsed, and one
    * that does not parse is shown as text. Pass `undefined` when there is no
-   * payload, which draws one muted line and no card. While `streaming`, pass
-   * the JSON text received so far.
+   * payload, which draws one muted line and no card, or the card with `empty`
+   * in it. While `streaming`, pass the JSON text received so far.
    *
    * @schemaPermissive
    */
@@ -238,9 +245,8 @@ export type PayloadInspectorSchemaProps = {
   /**
    * Top-level property names the Fields view leaves out and only the JSON view shows, such as a
    * run's identifier or other internals. The Fields list ends with a muted "1 more in JSON" line
-   * so nothing hides silently, and the header counts every top-level field and says how many are
-   * JSON only ("3 fields, 1 in JSON only"). A name the value does not have is ignored, and so is
-   * the list for a value that is not an object.
+   * so nothing hides silently, and the header counts every top-level field. A name the value does
+   * not have is ignored, and so is the list for a value that is not an object.
    */
   jsonOnly?: readonly string[];
   /**

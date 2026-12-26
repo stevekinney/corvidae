@@ -60,7 +60,7 @@ test('the count sits beside the label on one line, with Copy at the end', async 
       countText: element.querySelector('.cinder-payload-inspector__size')?.textContent ?? '',
     };
   });
-  expect(read.countText).toContain('4 fields, 3 in JSON only');
+  expect(read.countText).toBe('4 fields');
   expect(
     Math.abs(read.title!.bottom - read.title!.top - (read.label!.bottom - read.label!.top)),
   ).toBeLessThanOrEqual(1);

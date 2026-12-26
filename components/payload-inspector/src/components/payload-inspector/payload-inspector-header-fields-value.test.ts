@@ -76,8 +76,8 @@ describe('fieldsValue', () => {
     expect(view.container.querySelector('.cinder-payload-inspector__more')?.textContent).toBe(
       '3 more in JSON',
     );
-    expect(view.container.querySelector('.cinder-payload-inspector__size')?.textContent).toContain(
-      '4 fields, 3 in JSON only',
+    expect(view.container.querySelector('.cinder-payload-inspector__size')?.textContent).toBe(
+      '4 fields',
     );
   });
 
