@@ -1,0 +1,637 @@
+/// <reference lib="dom" />
+/**
+ * What every Cinder component must do on a page that is never hydrated (COR-3480; the rules are in
+ * `components/foundation/src/_internal/PLATFORM-POLICY.md`). The components come from their
+ * metadata and the pages from their examples, so a new component is held to the rules without
+ * being added to a list.
+ *
+ * The server part (`src/unhydrated-contract.integration.test.ts`) judges `content-in-html`,
+ * `field-submits` and `form-submits` from the server HTML. The browser part
+ * (`components/core/browser/tests/unhydrated-contract.playwright.ts`) judges them again on the
+ * page a browser builds, and `content-visible` from computed style. Both run {@link judgeDocument}.
+ *
+ * To know what an example passes to a component, each example is compiled from an instrumented
+ * copy of its source:
+ *
+ * - every literal text written inside a component's default children starts with a marker, so it
+ *   is either in the HTML or it is not, whatever the same words appear in elsewhere;
+ * - every component that takes a field name is given one if the example gives none, and reports
+ *   the name it was rendered with, and whether it was disabled or locked;
+ * - every form the example writes, and every component whose props are form attributes, carries
+ *   {@link CALLER_FORM}, so only a form a component draws itself is judged.
+ */
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
+
+import {
+  cinderExampleRoots,
+  CORE_ROOT,
+  resolvePackageComponents,
+} from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
+import {
+  readComponentMeta,
+  type UnhydratedExemption,
+  type UnhydratedRule,
+} from '@lostgradient/component-tooling/scripts/lib/component-meta.ts';
+import { componentMetadataPath } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
+import { renderSvelteBatchOnServer, type ServerBatchResult } from '@lostgradient/testing';
+import { parse } from 'svelte/compiler';
+
+const REPOSITORY_ROOT = join(CORE_ROOT, '..', '..');
+
+export const SERVER_RULES = ['content-in-html', 'field-submits', 'form-submits'] as const;
+export const BROWSER_RULES = ['content-visible'] as const;
+
+/** Marks a form the caller wrote, which the caller submits as it likes. */
+const CALLER_FORM = 'data-caller-form';
+
+export type ContractComponent = {
+  id: string;
+  /** Whether it is a form control whose props name the field it submits. */
+  takesFieldName: boolean;
+  /** Whether its props are a form's attributes, so the form it draws is the caller's. */
+  takesFormAttributes: boolean;
+  exemptions: readonly UnhydratedExemption[];
+};
+
+export type Violation = {
+  component: string;
+  rule: UnhydratedRule;
+  /** The example's path from the repository root. */
+  example: string;
+  detail: string;
+};
+
+export type Example = { component: string; path: string };
+
+/** A literal text an example passes as children, and the components around it, outermost first. */
+type PassedText = { marker: string; text: string; chain: readonly string[] };
+
+type FieldProbe = {
+  component: string;
+  nameKey: number;
+  /** Reports whether the field was rendered disabled, when the example says it may be. */
+  disabledKeys: number[];
+  /** The same for a field the person cannot change, which still submits its value. */
+  lockedKeys: number[];
+};
+
+export type InstrumentedExample = {
+  source: string;
+  texts: PassedText[];
+  fields: FieldProbe[];
+  /** Every component tag the example writes. */
+  tags: Set<string>;
+};
+
+export type RenderedExample = Example & InstrumentedExample & ServerBatchResult;
+
+/** Props that extend a native control's attributes take its `name` without declaring one. */
+const FIELD_ATTRIBUTES = /HTML(?:Input|Textarea|Select)Attributes/u;
+const FORM_ATTRIBUTES = /HTMLFormAttributes/u;
+
+function resolveCinderComponents() {
+  return resolvePackageComponents(CORE_ROOT, REPOSITORY_ROOT, { includeFamilies: true });
+}
+
+/** Each component that records an exemption, and the rules it records, from its metadata. */
+export function declaredExemptions(): { component: string; rules: UnhydratedRule[] }[] {
+  return resolveCinderComponents().flatMap(({ id, directory }) => {
+    const read = readComponentMeta(directory, id);
+    const exemptions = read.ok ? read.metadata.unhydratedExemptions : undefined;
+    return exemptions === undefined
+      ? []
+      : [{ component: id, rules: exemptions.map(({ rule }) => rule) }];
+  });
+}
+
+/** Every Cinder component, from its metadata, and the metadata that does not read. */
+export function discoverContractComponents(): {
+  components: Map<string, ContractComponent>;
+  errors: string[];
+} {
+  const components = new Map<string, ContractComponent>();
+  const errors: string[] = [];
+  for (const { id, directory, packageRoot } of resolveCinderComponents()) {
+    const read = readComponentMeta(directory, id);
+    if (!read.ok) {
+      errors.push(`${id}: ${read.error.reason}`);
+      continue;
+    }
+    const typesPath = join(directory, `${id}.types.ts`);
+    const types = existsSync(typesPath) ? readFileSync(typesPath, 'utf8') : '';
+    const schema = JSON.parse(
+      readFileSync(componentMetadataPath(packageRoot, id, 'schema'), 'utf8'),
+    ) as { properties?: Record<string, unknown> };
+    components.set(id, {
+      id,
+      takesFieldName:
+        read.metadata.category === 'form' &&
+        (Object.hasOwn(schema.properties ?? {}, 'name') || FIELD_ATTRIBUTES.test(types)),
+      takesFormAttributes: FORM_ATTRIBUTES.test(types),
+      exemptions: read.metadata.unhydratedExemptions ?? [],
+    });
+  }
+  return { components, errors };
+}
+
+/** Every example of every component, by the directory it sits in. */
+export function contractExamples(): Example[] {
+  return cinderExampleRoots(CORE_ROOT).flatMap((root) =>
+    readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'examples')))
+      .flatMap((entry) =>
+        readdirSync(join(root, entry.name, 'examples'))
+          .filter((file) => file.endsWith('.example.svelte'))
+          .toSorted()
+          .map((file) => ({
+            component: entry.name,
+            path: join(root, entry.name, 'examples', file),
+          })),
+      ),
+  );
+}
+
+/** A short, stable name for an example: `accordion/basic`. */
+export function exampleName(path: string): string {
+  return `${basename(dirname(dirname(path)))}/${basename(path, '.example.svelte')}`;
+}
+
+type Node = Record<string, unknown> & { type: string; start: number; end: number };
+type Attribute = Node & { name?: string; value?: unknown };
+
+function isNode(value: unknown): value is Node {
+  return typeof value === 'object' && value !== null && 'type' in value;
+}
+
+function childrenOf(fragment: unknown): Node[] {
+  return isNode(fragment) && Array.isArray(fragment['nodes']) ? (fragment['nodes'] as Node[]) : [];
+}
+
+function kebabCase(name: string): string {
+  return name.replaceAll(/(?<=[a-z0-9])(?=[A-Z])/gu, '-').toLowerCase();
+}
+
+/** The local names an example imports from Cinder, mapped to the name each is exported as. */
+function cinderImports(root: Node): Map<string, string> {
+  const imports = new Map<string, string>();
+  for (const script of [root['module'], root['instance']]) {
+    if (!isNode(script)) continue;
+    const program = script['content'] as { body: Node[] };
+    for (const statement of program.body) {
+      if (statement.type !== 'ImportDeclaration') continue;
+      const from = String((statement['source'] as { value: unknown }).value);
+      if (!from.startsWith('@lostgradient/')) continue;
+      for (const specifier of statement['specifiers'] as Node[]) {
+        const local = (specifier['local'] as { name: string }).name;
+        const imported = specifier['imported'] as { name?: string } | undefined;
+        imports.set(local, imported?.name ?? local);
+      }
+    }
+  }
+  return imports;
+}
+
+/**
+ * `Accordion.Item` is `accordion-item`, `Tabs.Panel` is `tab-panel` and `RadioGroup.Radio` is
+ * `radio`. A part with no component of its own answers as its root, but takes none of its facts.
+ */
+function componentOfTag(
+  tag: string,
+  imports: ReadonlyMap<string, string>,
+  ids: ReadonlyMap<string, unknown>,
+): { id: string; own: boolean } | undefined {
+  const [local = '', member] = tag.split('.');
+  const root = imports.get(local);
+  if (root === undefined) return undefined;
+  const own =
+    member === undefined
+      ? [kebabCase(root)]
+      : [kebabCase(root + member), kebabCase(root.replace(/s$/u, '') + member), kebabCase(member)];
+  const id = own.find((candidate) => ids.has(candidate));
+  if (id !== undefined) return { id, own: true };
+  return ids.has(kebabCase(root)) ? { id: kebabCase(root), own: false } : undefined;
+}
+
+function attributesOf(node: Node): Attribute[] {
+  return (node['attributes'] as Attribute[] | undefined) ?? [];
+}
+
+function attribute(node: Node, name: string): Attribute | undefined {
+  return attributesOf(node).find((entry) => entry.type === 'Attribute' && entry.name === name);
+}
+
+/** The JavaScript an attribute's value stands for, as written in `source`. */
+function attributeExpression(source: string, node: Attribute): string {
+  if (node.value === true) return 'true';
+  const parts = (Array.isArray(node.value) ? node.value : [node.value]) as Node[];
+  const written = parts.map((part) => {
+    if (part.type === 'Text') return JSON.stringify(part['data']);
+    const expression = part['expression'] as Node;
+    return `(${source.slice(expression.start, expression.end)})`;
+  });
+  return written.join(' + ');
+}
+
+/** `source` with its passed text marked, its fields named and probed, and its own forms marked. */
+export function instrumentExample(
+  source: string,
+  components: ReadonlyMap<string, ContractComponent>,
+): InstrumentedExample {
+  const root = parse(source, { modern: true }) as unknown as Node;
+  const imports = cinderImports(root);
+  const edits: { start: number; end: number; text: string }[] = [];
+  const texts: PassedText[] = [];
+  const fields: FieldProbe[] = [];
+  const tags = new Set<string>();
+  let probes = 0;
+
+  const insert = (at: number, text: string) => edits.push({ start: at, end: at, text });
+
+  /** Replaces the attribute with one that reports its value, adding it when `fallback` is given. */
+  function probe(node: Node, name: string, fallback?: string): number | undefined {
+    const written = attribute(node, name);
+    if (written === undefined && fallback === undefined) return undefined;
+    const key = probes++;
+    const expression = written === undefined ? fallback! : attributeExpression(source, written);
+    const text = `${name}={globalThis.__serverProbe(${key}, ${expression})}`;
+    if (written !== undefined) edits.push({ start: written.start, end: written.end, text });
+    else {
+      const last = attributesOf(node).at(-1);
+      insert(last?.end ?? node.start + 1 + String(node['name']).length, ` ${text}`);
+    }
+    return key;
+  }
+
+  type Context = { chain: readonly string[]; passed: boolean; disabled: boolean };
+
+  function walk(node: Node, context: Context): void {
+    switch (node.type) {
+      case 'Text': {
+        const data = String(node['data']).replaceAll(/\s+/gu, ' ').trim();
+        if (!context.passed || context.chain.length === 0 || data === '') return;
+        const marker = `\uE000${texts.length}\uE001`;
+        insert(node.start + Math.max(0, source.slice(node.start, node.end).search(/\S/u)), marker);
+        texts.push({ marker, text: data, chain: context.chain });
+        return;
+      }
+      case 'Component': {
+        const found = componentOfTag(String(node['name']), imports, components);
+        const chain = found === undefined ? context.chain : [...context.chain, found.id];
+        const facts = found?.own === true ? components.get(found.id) : undefined;
+        const disabled = context.disabled || attribute(node, 'disabled') !== undefined;
+        if (found !== undefined) tags.add(found.id);
+        // Inside something disabled, a field submits nothing by design.
+        if (facts?.takesFieldName && !context.disabled) {
+          const nameKey = probe(node, 'name', `'unhydrated-field-${probes}'`)!;
+          // An example's `disabled` can be false; the render says which it was.
+          const reported = (names: string[]) => names.flatMap((name) => probe(node, name) ?? []);
+          fields.push({
+            component: facts.id,
+            nameKey,
+            disabledKeys: reported(['disabled']),
+            lockedKeys: reported(['readonly', 'readOnly', 'pending']),
+          });
+        }
+        if (facts?.takesFormAttributes && attribute(node, CALLER_FORM) === undefined) {
+          insert(node.start + 1 + String(node['name']).length, ` ${CALLER_FORM}=""`);
+        }
+        // Content a caller asks to render lazily is not expected in the server HTML.
+        if (attribute(node, 'lazy') !== undefined) return;
+        for (const child of childrenOf(node['fragment']))
+          walk(child, { ...context, chain, disabled });
+        return;
+      }
+      case 'SnippetBlock': {
+        const name = (node['expression'] as { name: string }).name;
+        // A named snippet is drawn when the component chooses to, so its text is not judged.
+        const passed = name === 'children' && context.passed;
+        for (const child of childrenOf(node['body'])) walk(child, { ...context, passed });
+        return;
+      }
+      case 'RegularElement': {
+        const tag = String(node['name']);
+        if (tag === 'style' || tag === 'script') return;
+        if (tag === 'form') insert(node.start + 1 + tag.length, ` ${CALLER_FORM}=""`);
+        const passed = context.passed && attribute(node, 'hidden') === undefined;
+        const disabled = context.disabled || attribute(node, 'disabled') !== undefined;
+        for (const child of childrenOf(node['fragment'])) {
+          walk(child, { ...context, passed, disabled });
+        }
+        return;
+      }
+      // The caller's own condition decides what is passed inside these.
+      case 'IfBlock':
+        for (const branch of [node['consequent'], node['alternate']]) {
+          for (const child of childrenOf(branch)) walk(child, { ...context, passed: false });
+        }
+        return;
+      case 'AwaitBlock':
+        for (const branch of [node['pending'], node['then'], node['catch']]) {
+          for (const child of childrenOf(branch)) walk(child, { ...context, passed: false });
+        }
+        return;
+      case 'EachBlock':
+        for (const branch of [node['body'], node['fallback']]) {
+          const passed = context.passed && branch === node['body'];
+          for (const child of childrenOf(branch)) walk(child, { ...context, passed });
+        }
+        return;
+      default:
+        for (const child of childrenOf(node['fragment'])) walk(child, context);
+    }
+  }
+
+  for (const node of childrenOf(root['fragment'])) {
+    walk(node, { chain: [], passed: true, disabled: false });
+  }
+
+  const instrumented = edits
+    .toSorted((left, right) => right.start - left.start)
+    .reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), source);
+  return { source: instrumented, texts, fields, tags };
+}
+
+/** Instruments every example and server-renders them all in one process. */
+export async function renderContractExamples(
+  components: ReadonlyMap<string, ContractComponent>,
+  examples: readonly Example[] = contractExamples(),
+): Promise<RenderedExample[]> {
+  const instrumented = examples.map((example) => ({
+    ...example,
+    ...instrumentExample(readFileSync(example.path, 'utf8'), components),
+  }));
+  const results = await renderSvelteBatchOnServer(
+    instrumented.map(({ path, source }) => ({ sourcePath: path, source })),
+  );
+  return instrumented.map((example, index) => ({ ...example, ...results[index]! }));
+}
+
+/**
+ * The components no example renders, by tag, directory or class, so none of the rules were tried
+ * on them. A new component fails here until an example shows it.
+ */
+export function unrenderedComponents(
+  components: ReadonlyMap<string, ContractComponent>,
+  rendered: readonly RenderedExample[],
+): string[] {
+  const seen = new Set<string>();
+  for (const { component, tags, html = '' } of rendered) {
+    seen.add(component);
+    for (const tag of tags) seen.add(tag);
+    for (const [, id] of html.matchAll(/cinder-([a-z0-9-]+?)(?:__|--|[\s"])/gu)) seen.add(id!);
+  }
+  return [...components.keys()].filter((id) => !seen.has(id));
+}
+
+/** What {@link judgeDocument} needs to know of an example: plain data, so a page can be sent it. */
+export type JudgeInput = {
+  texts: PassedText[];
+  fields: FieldProbe[];
+  records: [number, unknown][];
+  /** Every component id, to read an element's component from its class. */
+  ids: string[];
+  /** The component to blame where no class says which. */
+  fallback: string;
+  callerForm: string;
+  /** Whether to judge what the styles hide, which only a browser can. */
+  visibility: boolean;
+};
+
+export type Finding = { component: string; rule: UnhydratedRule; detail: string };
+
+/**
+ * What a document breaks. It reads nothing outside itself and its arguments, so the browser part
+ * can run it in the page (`page.evaluate`).
+ */
+export function judgeDocument(input: JudgeInput, root: Document = document): Finding[] {
+  const ids = new Set(input.ids);
+  const findings: Finding[] = [];
+  const report = (component: string, rule: UnhydratedRule, detail: string) =>
+    findings.push({ component, rule, detail });
+  const scope = root.querySelector('#app') ?? root.body;
+  const quoted = (text: string) =>
+    JSON.stringify(text.length > 80 ? `${text.slice(0, 79)}…` : text);
+  const componentOf = (element: Element | null): string | undefined => {
+    for (let current = element; current !== null; current = current.parentElement) {
+      for (const name of current.classList) {
+        const id = /^cinder-(.+?)(?:__|--|$)/u.exec(name)?.[1];
+        if (id !== undefined && ids.has(id)) return id;
+      }
+    }
+    return undefined;
+  };
+
+  // Text passed as children. The outermost component of which none of the text inside it is there
+  // lost it, so a closed container answers for what it holds; when every one drew some, the
+  // innermost did.
+  const written = scope.textContent ?? '';
+  const present = input.texts.filter(({ marker }) => written.includes(marker));
+  for (const lost of input.texts) {
+    if (present.includes(lost)) continue;
+    const drawsSomething = (depth: number) =>
+      present.some((other) =>
+        lost.chain.slice(0, depth + 1).every((component, at) => other.chain[at] === component),
+      );
+    const component = lost.chain.find((_, depth) => !drawsSomething(depth)) ?? lost.chain.at(-1)!;
+    report(component, 'content-in-html', `${quoted(lost.text)} is not in the server HTML`);
+  }
+
+  // Fields. A disabled one submits nothing by design, and one nobody may change needs no control to
+  // change it with, only to submit its value.
+  const reported = new Map<number, unknown[]>();
+  for (const [key, value] of input.records) {
+    reported.set(key, [...(reported.get(key) ?? []), value]);
+  }
+  const everTrue = (keys: number[]) => keys.some((key) => reported.get(key)?.some(Boolean));
+  const isOperable = (control: Element) => {
+    if (control.closest('[inert], [hidden], [disabled], template') !== null) return false;
+    const type = control.getAttribute('type')?.toLowerCase() ?? '';
+    if (control.localName === 'button') return type === '' || type === 'submit';
+    return !['hidden', 'button', 'reset', 'image'].includes(type);
+  };
+  const controls = [...scope.querySelectorAll('input, select, textarea, button')];
+  for (const { component, nameKey, disabledKeys, lockedKeys } of input.fields) {
+    if (everTrue(disabledKeys)) continue;
+    const locked = everTrue(lockedKeys);
+    for (const name of new Set(reported.get(nameKey) ?? [])) {
+      if (typeof name !== 'string' || name === '') continue;
+      // A composite field submits its parts under `<name>.<part>`.
+      const submits = controls.some((control) => {
+        const own = control.getAttribute('name') ?? '';
+        return (own === name || own.startsWith(`${name}.`)) && (locked || isOperable(control));
+      });
+      if (!submits) {
+        report(component, 'field-submits', `no operable control submits the field ${quoted(name)}`);
+      }
+    }
+  }
+
+  for (const form of scope.querySelectorAll(`form:not([${input.callerForm}])`)) {
+    if (form.getAttribute('method')?.toLowerCase() === 'post' || form.hasAttribute('action')) {
+      continue;
+    }
+    report(
+      componentOf(form) ?? input.fallback,
+      'form-submits',
+      `its <form class=${quoted(form.getAttribute('class') ?? '')}> has no method="post" or action`,
+    );
+  }
+
+  if (!input.visibility) return findings;
+
+  const style = (element: Element) => root.defaultView!.getComputedStyle(element);
+  const hides = (element: Element) => {
+    const { display, opacity, contentVisibility, overflowX, overflowY } = style(element);
+    if (display === 'none' || Number(opacity) === 0 || contentVisibility === 'hidden') return true;
+    // A clipping box with no size, as a collapsed region is. Text for screen readers is one pixel.
+    const clips = overflowX !== 'visible' || overflowY !== 'visible';
+    return clips && (element.clientWidth === 0 || element.clientHeight === 0);
+  };
+  /** The outermost element that keeps `element` from being seen. */
+  const hiderOf = (element: Element): Element | undefined => {
+    const invisible = style(element).visibility !== 'visible';
+    let hider: Element | undefined;
+    for (let at: Element | null = element; at !== null && at !== scope; at = at.parentElement) {
+      if (hides(at) || (invisible && style(at).visibility !== 'visible')) hider = at;
+    }
+    return hider;
+  };
+  /** Hidden in a way the person can undo with no script. */
+  const reachable = (element: Element) => {
+    for (let at: Element | null = element; at !== null && at !== scope; at = at.parentElement) {
+      if (at.localName === 'details' && !at.hasAttribute('open')) {
+        if (element.closest('summary')?.parentElement !== at) return true;
+      }
+      if (at.getAttribute('hidden') === 'until-found') return true;
+      if (at.hasAttribute('popover') && at.id !== '' && !at.matches(':popover-open')) {
+        if (root.querySelector(`[popovertarget="${CSS.escape(at.id)}"]`) !== null) return true;
+      }
+    }
+    return false;
+  };
+  const textOf = (element: Element) =>
+    [...element.childNodes]
+      .filter((node) => node.nodeType === 3)
+      .map((node) => node.textContent ?? '')
+      .join(' ')
+      .replaceAll(/\uE000\d+\uE001/gu, '')
+      .replaceAll(/\s+/gu, ' ')
+      .trim();
+
+  type Content = { element: Element; key: string; what: string };
+  const content: Content[] = [];
+  for (const element of scope.querySelectorAll('*')) {
+    // An option is read from its select, and the others are never drawn.
+    if (element.closest('script, style, template, noscript, option, optgroup, title, datalist')) {
+      continue;
+    }
+    if (element.localName === 'img' || element.getAttribute('role') === 'img') {
+      const label = element.getAttribute('alt') ?? element.getAttribute('aria-label') ?? '';
+      const source = element.getAttribute('src') ?? label;
+      content.push({ element, key: `image:${source}`, what: `the image ${quoted(label)}` });
+    }
+    const text = textOf(element);
+    if (text !== '') {
+      content.push({ element, key: `text:${text}`, what: `the text ${quoted(text)}` });
+    }
+  }
+  const seen: Content[] = [];
+  const hidden: (Content & { hider: Element })[] = [];
+  for (const item of content) {
+    const hider = hiderOf(item.element);
+    if (hider === undefined) seen.push(item);
+    else if (!reachable(item.element)) hidden.push({ ...item, hider });
+  }
+  for (const { element, hider, key, what } of hidden) {
+    const component = componentOf(hider) ?? input.fallback;
+    // A component that draws the same words twice, and lets CSS show one, hides nothing.
+    const whole = element.closest(`.cinder-${component}`);
+    if (seen.some((other) => other.key === key && whole?.contains(other.element))) continue;
+    const by = `<${hider.localName} class=${quoted(hider.getAttribute('class') ?? '')}>`;
+    report(component, 'content-visible', `${what} is hidden by ${by}`);
+  }
+  return findings;
+}
+
+/** What {@link judgeDocument} is told about one rendered example. */
+export function judgeInput(
+  rendered: RenderedExample,
+  components: ReadonlyMap<string, ContractComponent>,
+  visibility: boolean,
+): JudgeInput {
+  const { texts, fields, records, component } = rendered;
+  return {
+    texts,
+    fields,
+    records,
+    ids: [...components.keys()],
+    fallback: component,
+    callerForm: CALLER_FORM,
+    visibility,
+  };
+}
+
+/** Each finding as a violation of its example, a failed render among them. */
+export function violationsOf(rendered: RenderedExample, findings: Finding[]): Violation[] {
+  const example = relative(REPOSITORY_ROOT, rendered.path);
+  if (rendered.html === undefined) {
+    const detail = `did not server-render: ${rendered.error}`;
+    return [{ component: rendered.component, rule: 'content-in-html', example, detail }];
+  }
+  return findings.map((finding) => ({ ...finding, example }));
+}
+
+/** What one example's server HTML breaks. `parseHtml` makes a document from a body. */
+export function judgeServerRender(
+  rendered: RenderedExample,
+  components: ReadonlyMap<string, ContractComponent>,
+  parseHtml: (html: string) => Document,
+): Violation[] {
+  const findings =
+    rendered.html === undefined
+      ? []
+      : judgeDocument(judgeInput(rendered, components, false), parseHtml(rendered.html));
+  return violationsOf(rendered, findings);
+}
+
+/** One line per component and rule, with how to see it. */
+export function describeViolations(violations: readonly Violation[]): string[] {
+  const groups = new Map<string, Violation[]>();
+  for (const violation of violations) {
+    const key = `${violation.component}: ${violation.rule}`;
+    groups.set(key, [...(groups.get(key) ?? []), violation]);
+  }
+  return [...groups]
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([key, group]) => {
+      const examples = new Set(group.map((violation) => violation.example));
+      return `${key} (${group.length} in ${examples.size} example(s)): ${group[0]!.detail}; see ${group[0]!.example}`;
+    });
+}
+
+/**
+ * The violations no exemption covers, and the exemptions for `rules` that no violation needs any
+ * longer. Only the part that judges a rule can say its exemption is stale.
+ */
+export function compareExemptions(
+  violations: readonly Violation[],
+  components: ReadonlyMap<string, ContractComponent>,
+  rules: readonly UnhydratedRule[],
+): { unexpected: Violation[]; stale: string[] } {
+  const exempt = (violation: Violation) =>
+    components
+      .get(violation.component)
+      ?.exemptions.some((exemption) => exemption.rule === violation.rule) === true;
+  const stale = [...components.values()].flatMap(({ id, exemptions }) =>
+    exemptions
+      .filter(
+        ({ rule }) =>
+          rules.includes(rule) &&
+          !violations.some((violation) => violation.component === id && violation.rule === rule),
+      )
+      .map(({ rule }) => `${id}: ${rule} is exempted but no example breaks it`),
+  );
+  return { unexpected: violations.filter((violation) => !exempt(violation)), stale };
+}

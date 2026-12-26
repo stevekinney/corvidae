@@ -1,0 +1,119 @@
+/// <reference lib="dom" />
+/**
+ * COR-3480: every Cinder example's server HTML in a browser, with every script removed, once with
+ * JavaScript off and once with it on, so nothing that only works with scripting disabled passes.
+ * It judges the server rules again on the page the browser builds, and what only a browser can:
+ * images and text whose computed style hides them. The rules, and how a component records that it
+ * cannot meet one, are in `components/foundation/src/_internal/PLATFORM-POLICY.md`; the examples
+ * and the judging are in `scripts/unhydrated-contract.ts` of the examples fixture support.
+ */
+
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+  fetchHostPage,
+  openServerRenderedPage,
+  serverRenderedPage,
+} from '../../../examples/browser/fixture-support/scripts/server-rendered-page.ts';
+import {
+  BROWSER_RULES,
+  compareExemptions,
+  contractExamples,
+  declaredExemptions,
+  describeViolations,
+  discoverContractComponents,
+  exampleName,
+  judgeDocument,
+  judgeInput,
+  renderContractExamples,
+  violationsOf,
+  type ContractComponent,
+  type RenderedExample,
+  type Violation,
+} from '../../../examples/browser/fixture-support/scripts/unhydrated-contract.ts';
+
+const PATH = '/server-rendered/unhydrated-contract';
+// Every component's stylesheet, as an application that imports them all has them: the fixture
+// host's page holds only what its own fixtures import.
+const ALL_STYLES = new URL('../../src/styles/all.css', import.meta.url).pathname;
+
+const directories = [...new Set(contractExamples().map(({ component }) => component))];
+const exempted = declaredExemptions().filter(({ rules }) =>
+  rules.some((rule) => (BROWSER_RULES as readonly string[]).includes(rule)),
+);
+
+let components: ReadonlyMap<string, ContractComponent>;
+let rendered: RenderedExample[];
+let hostPage: string;
+
+test.beforeAll(async () => {
+  ({ components } = discoverContractComponents());
+  const [examples, host, styles] = await Promise.all([
+    renderContractExamples(components),
+    fetchHostPage(),
+    Bun.build({ entrypoints: [ALL_STYLES] }),
+  ]);
+  rendered = examples;
+  const css = await Promise.all(styles.outputs.map((output) => output.text()));
+  hostPage = host.replace('</head>', () => `<style>${css.join('\n')}</style></head>`);
+});
+
+async function judge(page: Page, example: RenderedExample): Promise<Violation[]> {
+  if (example.html === undefined) return violationsOf(example, []);
+  const path = `${PATH}/${exampleName(example.path)}`;
+  await openServerRenderedPage(page, serverRenderedPage(hostPage, example.html, example.head), {
+    path,
+  });
+  // A picture that has not arrived is not yet hidden or shown by anything.
+  await page.evaluate(async () => {
+    await Promise.all(
+      [...document.images].map((image) => {
+        image.loading = 'eager';
+        return image.decode().catch(() => undefined);
+      }),
+    );
+  });
+  const findings = await page.evaluate(judgeDocument, judgeInput(example, components, true));
+  return violationsOf(example, findings);
+}
+
+for (const javaScriptEnabled of [false, true]) {
+  test.describe(`unhydrated, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
+    test.use({ javaScriptEnabled });
+
+    for (const directory of directories) {
+      test(`${directory}: its examples meet the unhydrated rules`, async ({ page }) => {
+        const violations: Violation[] = [];
+        for (const example of rendered.filter(({ component }) => component === directory)) {
+          violations.push(...(await judge(page, example)));
+        }
+        // Another directory's examples may be what keeps an exemption needed, so none is
+        // judged stale here.
+        const { unexpected } = compareExemptions(violations, components, []);
+        expect(describeViolations(unexpected)).toEqual([]);
+      });
+    }
+
+    for (const { component, rules } of exempted) {
+      test(`${component}: every browser exemption it records is still needed`, async ({ page }) => {
+        const violations: Violation[] = [];
+        const needed = rules.filter((rule) => (BROWSER_RULES as readonly string[]).includes(rule));
+        const showing = rendered.filter(
+          (example) => example.component === component || example.tags.has(component),
+        );
+        for (const example of showing) {
+          violations.push(...(await judge(page, example)));
+          if (
+            needed.every((rule) =>
+              violations.some((found) => found.component === component && found.rule === rule),
+            )
+          ) {
+            break;
+          }
+        }
+        const only = new Map([[component, components.get(component)!]]);
+        expect(compareExemptions(violations, only, BROWSER_RULES).stale).toEqual([]);
+      });
+    }
+  });
+}

@@ -67,12 +67,23 @@ export async function renderServerPage(
 ): Promise<ServerRenderedPage> {
   const [body, hostPage] = await Promise.all([
     renderSvelteOnServer(sourcePath, props),
-    fetch(new URL('/', FIXTURE_ORIGIN)).then(async (response) => {
-      if (!response.ok) throw new Error(`The fixture host answered ${response.status} for /.`);
-      return response.text();
-    }),
+    fetchHostPage(),
   ]);
-  return { body, document: (theme = 'light') => serverRenderedDocument(hostPage, body, theme) };
+  return serverRenderedPage(hostPage, body);
+}
+
+/** The fixture host's built page, from the running fixture server. */
+export async function fetchHostPage(): Promise<string> {
+  const response = await fetch(new URL('/', FIXTURE_ORIGIN));
+  if (!response.ok) throw new Error(`The fixture host answered ${response.status} for /.`);
+  return response.text();
+}
+
+/** A page from a body already rendered on the server, with `head` added to the host's own. */
+export function serverRenderedPage(hostPage: string, body: string, head = ''): ServerRenderedPage {
+  // A function replacement, so `$&` in the added styles is never read as a pattern.
+  const host = hostPage.replace('</head>', () => `${head}</head>`);
+  return { body, document: (theme = 'light') => serverRenderedDocument(host, body, theme) };
 }
 
 /**
