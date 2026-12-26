@@ -199,6 +199,22 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     throw new ConnectionRefusedError('conflict');
   }
 
+  /**
+   * Refuses a sign-in that no longer belongs to the plan as it stood when it started. In a
+   * workspace with members, one that someone else signed in, or signed out, since is refused.
+   */
+  function refuseOvertaken(
+    sharing: ConnectionSharing,
+    connectionId: string,
+    owner: string,
+    atStart: PlanHolder | undefined,
+  ): void {
+    const held = ownershipOf(sharing, connectionId);
+    if (!shared || atStart === undefined || held === undefined || held.owner === owner) return;
+    if (held.owner !== atStart.owner || held.ended !== atStart.ended)
+      throw new ConnectionRefusedError('conflict');
+  }
+
   /** Who holds `connection` now. */
   async function standingOf(
     sharing: ConnectionSharing,
@@ -485,18 +501,21 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
      */
     async claim(connectionId: string, owner: string, atStart?: PlanHolder): Promise<void> {
       await update(async (sharing, recorded) => {
-        const held = ownershipOf(sharing, connectionId);
-        // In a workspace with members, a sign-in belongs to the plan as it stood when it started:
-        // one that someone else signed in, or signed out, since is refused.
-        if (shared && atStart !== undefined && held !== undefined && held.owner !== owner) {
-          if (held.owner !== atStart.owner || held.ended !== atStart.ended)
-            throw new ConnectionRefusedError('conflict');
-        }
+        refuseOvertaken(sharing, connectionId, owner, atStart);
         return {
           next: shared || recorded ? claimConnection(sharing, connectionId, owner) : sharing,
           value: undefined,
         };
       });
+    },
+    /**
+     * The refusals {@link claim} would make, with nothing written: an overtaken sign-in, or a record
+     * that cannot be read. A one-person home has neither to make.
+     */
+    async requireClaimable(connectionId: string, owner: string, atStart?: PlanHolder) {
+      if (!shared) return;
+      const { sharing } = await load();
+      refuseOvertaken(sharing, connectionId, owner, atStart);
     },
     /** Who holds the connection now, or held it: what a sign-in is judged against when it ends. */
     async holderOf(connectionId: string): Promise<PlanHolder> {

@@ -256,6 +256,26 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   },
   pagination: { props: { totalPages: 12, currentPage: 3 } },
   'parameter-field': { props: { label: 'Request timeout', base: 30, unit: 'seconds' } },
+  // This, `session-list` and `sign-in-form` draw no passkey, session or method without content.
+  'passkey-list': {
+    props: {
+      passkeys: [
+        {
+          id: 'laptop',
+          name: 'Work laptop',
+          synced: true,
+          authenticatorId: 'authenticator',
+          createdAt: '2026-01-05T17:00:00Z',
+          lastUsedAt: '2026-03-02T17:00:00Z',
+        },
+      ],
+      waysIn: [
+        { kind: 'passkey', id: 'laptop', label: 'Work laptop' },
+        { kind: 'email', id: 'address', label: 'ada@example.com' },
+      ],
+      removeAction: '#remove',
+    },
+  },
   'payload-inspector': {
     props: {
       label: 'Webhook payload',
@@ -350,6 +370,30 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
     props: { title: 'Members', description: 'People who can open this project.' },
   },
   select: { props: { label: 'Priority', placeholder: 'Choose a priority', options: PRIORITIES } },
+  'session-list': {
+    props: {
+      sessions: [
+        {
+          id: 'here',
+          method: 'passkey',
+          label: 'Firefox on Linux',
+          place: 'Denver',
+          lastActiveAt: '2026-03-02T17:00:00Z',
+          current: true,
+        },
+        {
+          id: 'phone',
+          method: 'oauth',
+          provider: 'https://github.com',
+          providerLabel: 'GitHub',
+          label: 'Safari on iPhone',
+          lastActiveAt: '2026-02-27T09:30:00Z',
+          current: false,
+        },
+      ],
+      endAction: '#end',
+    },
+  },
   'share-card': {
     props: {
       title: 'Invite a teammate',
@@ -361,6 +405,22 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   'shortcut-hint': {
     props: { keys: ['Meta', 'Shift', 'P'] },
     children: 'Open the command palette',
+  },
+  'sign-in-form': {
+    props: {
+      methods: [
+        {
+          kind: 'email',
+          startAction: '#email',
+          verifyAction: '#verify',
+          restartAction: '#restart',
+        },
+        { kind: 'passkey', optionsAction: '#options', verifyAction: '#passkey' },
+        { kind: 'oauth', name: 'github', label: 'GitHub', href: '#github' },
+        { kind: 'recovery', action: '#recovery' },
+      ],
+      attempt: { purpose: 'sign-in', step: 'start' },
+    },
   },
   skeleton: { props: { lines: 3 } },
   slider: { props: { label: 'Brightness', value: 60 } },

@@ -259,6 +259,32 @@
         "typescript": "catalog:",
       },
     },
+    "components/account-security": {
+      "name": "@lostgradient/account-security",
+      "dependencies": {
+        "@lostgradient/alert": "workspace:*",
+        "@lostgradient/badge": "workspace:*",
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/copyable-value": "workspace:*",
+        "@lostgradient/data-list": "workspace:*",
+        "@lostgradient/empty-state": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/relative-time": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/action-row": {
       "name": "@lostgradient/action-row",
       "dependencies": {
@@ -1348,6 +1374,7 @@
         "@codemirror/lint": "catalog:",
         "@lostgradient/access-gate": "workspace:*",
         "@lostgradient/accordion": "workspace:*",
+        "@lostgradient/account-security": "workspace:*",
         "@lostgradient/action-row": "workspace:*",
         "@lostgradient/alert": "workspace:*",
         "@lostgradient/alert-dialog": "workspace:*",
@@ -1519,6 +1546,7 @@
         "@lostgradient/shortcut-field": "workspace:*",
         "@lostgradient/shortcut-hint": "workspace:*",
         "@lostgradient/side-navigation": "workspace:*",
+        "@lostgradient/sign-in-form": "workspace:*",
         "@lostgradient/skeleton": "workspace:*",
         "@lostgradient/skip-link": "workspace:*",
         "@lostgradient/slider": "workspace:*",
@@ -4336,6 +4364,31 @@
         "typescript": "catalog:",
       },
     },
+    "components/sign-in-form": {
+      "name": "@lostgradient/sign-in-form",
+      "dependencies": {
+        "@lostgradient/alert": "workspace:*",
+        "@lostgradient/button": "workspace:*",
+        "@lostgradient/collapsible": "workspace:*",
+        "@lostgradient/divider": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/input": "workspace:*",
+        "@lostgradient/pin-input": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/skeleton": {
       "name": "@lostgradient/skeleton",
       "dependencies": {
@@ -7080,6 +7133,8 @@
 
     "@lostgradient/accordion": ["@lostgradient/accordion@workspace:components/accordion"],
 
+    "@lostgradient/account-security": ["@lostgradient/account-security@workspace:components/account-security"],
+
     "@lostgradient/action-row": ["@lostgradient/action-row@workspace:components/action-row"],
 
     "@lostgradient/alert": ["@lostgradient/alert@workspace:components/alert"],
@@ -7533,6 +7588,8 @@
     "@lostgradient/shortcut-hint": ["@lostgradient/shortcut-hint@workspace:components/shortcut-hint"],
 
     "@lostgradient/side-navigation": ["@lostgradient/side-navigation@workspace:components/side-navigation"],
+
+    "@lostgradient/sign-in-form": ["@lostgradient/sign-in-form@workspace:components/sign-in-form"],
 
     "@lostgradient/skeleton": ["@lostgradient/skeleton@workspace:components/skeleton"],
 
