@@ -18,7 +18,7 @@ import {
   type Transport,
 } from './weft-worker.test-support.ts';
 
-const CHILD = join(import.meta.dir, 'worker-model-recovery.child.test-support.ts');
+const CHILD = require.resolve('./worker-model-recovery.child.test-support.ts');
 
 async function killedMidSend(transport: Transport) {
   const directory = mkdtempSync(join(tmpdir(), 'corvidae-model-recovery-'));

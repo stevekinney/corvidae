@@ -652,13 +652,13 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
             input,
             signal: context.signal,
             report: ({ usage, reference }) => {
-              const clean =
+              const leaks =
                 credential !== undefined &&
                 typeof reference === 'string' &&
                 carries(reference, credential);
               progress.report = {
                 ...progress.report,
-                ...acceptedReport(described, usage && { ...usage }, clean ? undefined : reference),
+                ...acceptedReport(described, usage && { ...usage }, leaks ? undefined : reference),
               };
             },
           });
