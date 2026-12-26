@@ -22,10 +22,10 @@ export class CiEvidenceWorkflowError extends Error {}
 // workspace that has tests (246 of 269 workspaces) and 23 more from the root and sharded lanes.
 // The count is bounded by the workspace count, which a unit test checks (see
 // `ci-evidence-workflow.test.ts`), so the next workspace addition fails there and not in the hosted
-// aggregate. Reports sit five directories below their artifact root. The total-size cap, not this
-// count, is the resource guard: it stops one downloaded artifact consuming the aggregate runner's
-// memory unboundedly.
-export const MAX_JUNIT_REPORTS = 512;
+// aggregate. With 299 workspaces on 2026-12-26 that test asks for 513. Reports sit five directories
+// below their artifact root. The total-size cap, not this count, is the resource guard: it stops one
+// downloaded artifact consuming the aggregate runner's memory unboundedly.
+export const MAX_JUNIT_REPORTS = 1024;
 export const MAX_JUNIT_REPORT_BYTES = 8 * 1024 * 1024;
 export const MAX_JUNIT_TOTAL_BYTES = 64 * 1024 * 1024;
 export const MAX_JUNIT_DIRECTORY_DEPTH = 8;
