@@ -185,6 +185,8 @@ describe('Button link variant', () => {
     expectDeclaration(block, 'text-decoration', 'underline');
     expectDeclaration(block, 'padding', '0');
     expectDeclaration(block, 'min-height', '0');
+    // A transparent border still takes its pixel, which starts the word to the right of the text above.
+    expectDeclaration(block, 'border', '0');
     expectDeclaration(block, 'font-size', 'inherit');
     expectDeclaration(block, 'line-height', 'inherit');
     // The underline stays on hover (every other button drops it), and a coarse pointer's raised

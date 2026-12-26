@@ -2,6 +2,11 @@
 
 ## 0.43.0
 
+- `PayloadInspector` accepts an `empty` snippet, which keeps the card and its header when there is no payload and says why in the body. A card's header is as tall without its switch as with it, so two cards side by side line up.
+- `PayloadInspector` counts its fields once: the header says "4 fields", and only the end of the Fields list says how many more are in JSON. In the one-line layout a field's label is muted, so it no longer reads as one phrase with its value.
+- A `DescriptionList` `tags` definition draws its counted system tags and its "Add a tag" at the size of the other values, and "Add a tag" is an underlined link. An absent value takes that size too.
+- A `Button` with `variant="link"` has no border, so its words start on the edge of the text above it.
+- New token `--cinder-fill-track-quiet`: a fainter `--cinder-fill-track`, for a list that repeats one bar on every row.
 - A `Timeline` with `variant="list"` whose events are all `plain` starts every row at the list's own edge. Its past runs kept room for a marker no row drew, and its band kept a dot in that room. What a band opens then starts under the band's title, and in every list a rule closes it when another row follows.
 - `Timeline` accepts `dateSize`, the least width of a date in a `variant="list"` row, so what follows the dates starts on one line. The dates a band opens are regular weight.
 - The line beside a `Timeline`'s Now marker is always 2px. It was 1.5px, which drew as one pixel or two depending on where the row fell.
