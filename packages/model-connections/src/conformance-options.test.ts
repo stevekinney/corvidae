@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 
+import type { ModelConnection } from './descriptor.ts';
 import {
   createReferenceAdapter,
   runProviderConformance,
   type AdapterFactory,
-  type ModelConnection,
   type ProviderWire,
 } from './testing.ts';
 

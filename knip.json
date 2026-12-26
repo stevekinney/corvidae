@@ -338,6 +338,15 @@
         "!src/**/*.bench.ts!"
       ]
     },
+    "packages/operative-claude": {
+      "entry": ["**/*.test.ts", "scripts/live-check.ts"],
+      "project": [
+        "src/**/*.ts!",
+        "scripts/**/*.ts",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!"
+      ]
+    },
     "packages/operative-codex": {
       "entry": ["**/*.test.ts", "**/*.integration.test.ts"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
