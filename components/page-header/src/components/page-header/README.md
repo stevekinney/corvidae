@@ -36,6 +36,18 @@ Default and large headers compact their actions to the extra-small control size.
 
 In a narrow header (a phone) the actions drop to a row of their own under the title and the status. Pass `narrowActions="beside-status"` to put them at the inline end of the status's row instead, which gives that row's height back to the page; it suits a few compact actions above content that needs the room, such as a chat's context ring and More menu. With no status they sit beside the title instead, so they never take a row alone. A wide header is the same either way.
 
+Pass `narrowActions="hidden"` to show `actions` on wide pages only, for actions a phone already offers elsewhere, such as in its app bar. In a narrow header (32rem of header width or less, whatever the viewport) they take no row and no gap, are not focusable and are not read out. It is the stylesheet that hides them, so it holds in server-rendered markup without JavaScript. `decisions`, the overflow menu and the create action stay, and `actionsNote` goes only when `actions` were all it sat under.
+
+```svelte
+<PageHeader title="Six gardens are open downtown" narrowActions="hidden">
+  {#snippet actions()}
+    <Button variant="secondary" iconOnly label="Share this page"
+      ><Share2 aria-hidden="true" /></Button
+    >
+  {/snippet}
+</PageHeader>
+```
+
 ## Flush by default, inset on request
 
 The header draws no rule by default; pass `divider` for one. It is flush with the content beneath it, with no padding around it, so its title lines up with that content. Pass `inset` to pad it in from the edge of its container.
@@ -203,7 +215,7 @@ Below 720px of the hero's own width the focal value comes first and the copy fol
 | `eyebrow` | `string` | no | — | A short neutral line above a `hero` title, such as the section or the place. |
 | `headingLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | no | `1` | Heading level for the title element. Defaults to `1`. |
 | `inset` | `boolean` | no | `false` | Insets the header with padding around it. Off by default: the header is flush with the content beneath it, so its title lines up with that content. Pass it where the header should sit in from the edge of its container. |
-| `narrowActions` | `"own-row"` \| `"beside-status"` | no | `"own-row"` | Where the actions go in a narrow header (a phone): `own-row` on a row of their own under the title and the status, or `beside-status` at the inline end of the status's row. |
+| `narrowActions` | `"own-row"` \| `"beside-status"` \| `"hidden"` | no | `"own-row"` | Where the actions go in a narrow header (a phone): `own-row` on a row of their own under the title and the status, `beside-status` at the inline end of the status's row, or `hidden` to draw `actions` on a wide header only. |
 | `narrowTitle` | `"visible"` \| `"visually-hidden"` | no | `"visible"` | How the title is drawn in a compact header (21rem wide or less): `visible`, or `visually-hidden` to give its row to the status and the actions while keeping the heading for assistive technology. |
 | `overflowLabel` | `string` | no | `"More actions"` | The accessible name of the overflow menu button. |
 | `statusPlacement` | `"inline"` \| `"below"` | no | `"below"` | Where `status` sits: `inline` beside the title on its first line, or `below` the title. |

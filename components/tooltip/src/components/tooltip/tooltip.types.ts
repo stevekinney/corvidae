@@ -7,6 +7,14 @@ export type TooltipProps = {
   placement?: TooltipPlacement;
   /** Whether to wire tooltip text to the trigger via aria-describedby. @default true */
   describe?: boolean;
+  /**
+   * Whether pressing the trigger closes the tooltip until the pointer or focus leaves and returns.
+   * Only a press of a button, link or other control counts, and not one that is `aria-disabled`.
+   * Pass `false` when the tooltip announces what the press did, such as "Copied", or when showing it
+   * is the only thing the button does.
+   * @default true
+   */
+  closeOnPress?: boolean;
   /** Additional class names merged with the component's root class. */
   class?: string;
   /**

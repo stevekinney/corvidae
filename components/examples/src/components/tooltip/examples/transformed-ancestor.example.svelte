@@ -29,7 +29,7 @@
       <!-- The trigger starts inside the visible part of the box; the content is still larger than the
            box, so it scrolls and the tooltip must keep following the trigger. -->
       <div style="width: 48rem; height: 30rem; padding-top: 4rem; padding-left: 1rem;">
-        <Tooltip text="Transformed ancestor tooltip anchor" placement="bottom">
+        <Tooltip text="Transformed ancestor tooltip anchor" placement="bottom" closeOnPress={false}>
           <span data-testid="transformed-tooltip-trigger">
             <Button variant="secondary">Hover for anchored tooltip</Button>
           </span>
