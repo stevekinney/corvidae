@@ -181,8 +181,8 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     return data.filter(({ status }) => status === 'open').map(({ id }) => id);
   }
 
-  /** Presses a price on the checkout route, and returns the session it leads to. */
-  async function press(price: 'pro.monthly' | 'pack.lifetime') {
+  /** Presses a price on the checkout route, and returns the address it leads to. */
+  async function follow(price: 'pro.monthly' | 'pack.lifetime') {
     const response = await billing.fetch(
       new Request(`${ORIGIN}/billing/checkout`, {
         method: 'POST',
@@ -192,6 +192,12 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     );
     const location = required(response.headers.get('location'), 'address to go to');
     if (location.startsWith(ORIGIN)) throw new Error(`The route went back to ${location}`);
+    return location;
+  }
+
+  /** Presses a price, and returns the open session it leaves. */
+  async function press(price: 'pro.monthly' | 'pack.lifetime') {
+    await follow(price);
     // The newest session comes first.
     const open = await openSessions();
     return required(open[0], 'open session');
@@ -253,6 +259,7 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     customer,
     look,
     lookOnceProcessing,
+    follow,
     openSessions,
     periodEnd,
     press,
@@ -426,8 +433,8 @@ const discounted =
 async function twoPresses(run: BillingRun): Promise<string[]> {
   const made = await account(run, 'two-presses');
   const [first, second] = await Promise.all([
-    made.press('pack.lifetime'),
-    made.press('pack.lifetime'),
+    made.follow('pack.lifetime'),
+    made.follow('pack.lifetime'),
   ]);
   const open = await made.openSessions();
   return [first === second ? 'one session' : 'two sessions', `${open.length} open`];
