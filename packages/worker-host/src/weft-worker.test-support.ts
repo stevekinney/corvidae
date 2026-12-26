@@ -17,7 +17,7 @@ import {
   activity,
   decode,
   Engine,
-  serve,
+  serve as serveEngine,
   workflow,
   type RetryPolicy,
   type ServeOptions,
@@ -26,6 +26,7 @@ import {
   type WorkflowFunction,
 } from '@lostgradient/weft';
 import { bunServerHost } from '@lostgradient/weft/bun';
+import { afterEach, beforeEach, spyOn } from 'bun:test';
 import { z } from 'zod';
 
 import type { WorkerControlLink, WorkerHostPorts } from './types.ts';
@@ -181,7 +182,7 @@ export async function createEngineRig(options: EngineRigOptions = {}) {
       visibilityTimeoutMilliseconds: options.leaseMilliseconds ?? 3000,
     },
   });
-  const server: WeftServer = serve({
+  const server: WeftServer = serveEngine({
     host: bunServerHost,
     engine,
     port: 0,
@@ -593,4 +594,139 @@ export function heldHeartbeats(link: WorkerControlLink, gate: ReturnType<typeof 
       };
     },
   } satisfies WorkerControlLink;
+}
+
+/** The one tap of the tests' traffic, which `useRigCleanup` installs around each test. */
+export const tap = createTap();
+/** Every console call of the running test. */
+export const logs: unknown[] = [];
+const cleanups: (() => Promise<unknown>)[] = [];
+const spies: { mockRestore(): void }[] = [];
+
+/** Taps the traffic and the console around each test of the calling file, and stops what it built. */
+export function useRigCleanup(): void {
+  beforeEach(() => {
+    tap.state.partitioned = false;
+    tap.state.dropAcknowledgement = false;
+    tap.state.dropped = 0;
+    tap.state.tasks = 0;
+    tap.state.rewrite = undefined;
+    tap.state.refused = false;
+    tap.install();
+    logs.length = 0;
+    for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      spies.push(spyOn(console, method).mockImplementation((...args) => void logs.push(args)));
+    }
+  });
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+    for (const spy of spies.splice(0)) spy.mockRestore();
+    tap.restore();
+  });
+}
+
+export async function world(options: EngineRigOptions = {}) {
+  const rig = await createEngineRig(options);
+  cleanups.push(() => rig.stop());
+  const machine = await createEnrolledMachine();
+  return { rig, machine };
+}
+
+export function serve(options: HostRigOptions): HostRig {
+  const host = createHostRig(options);
+  cleanups.push(() => host.stop());
+  return host;
+}
+
+export async function connected(
+  transport: Transport,
+  rig: EngineRig,
+  machine: EnrolledMachine,
+  options: Partial<HostRigOptions> = {},
+) {
+  const host = serve({ transport, rig, machine, ...options });
+  await host.ready();
+  return host;
+}
+
+/** Starts a plain Activity with a sound claim and waits for its task. */
+export async function startEcho(rig: EngineRig, machine: EnrolledMachine, retry = false) {
+  rig.claims.header = machine.claim();
+  const handle = await rig.start('synthetic', { value: 1 }, retry);
+  const [operationId] = await rig.dispatched();
+  return { handle, operationId: operationId! };
+}
+
+export async function failureOf(handle: { result(): Promise<unknown> }): Promise<string> {
+  return handle.result().then(
+    () => 'completed',
+    (error: Error) => error.message,
+  );
+}
+
+/** An Activity that runs until the test releases it, or until its signal aborts. */
+export function held() {
+  const gate = barrier();
+  const seen = { signal: undefined as AbortSignal | undefined };
+  return {
+    ...gate,
+    seen,
+    honoring: async (input: unknown, context: { signal: AbortSignal }) => {
+      seen.signal = context.signal;
+      const aborted = new Promise<never>((_resolve, reject) => {
+        context.signal.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+      await Promise.race([gate.pause(), aborted]);
+      return input;
+    },
+    ignoring: async (input: unknown, context: { signal: AbortSignal }) => {
+      seen.signal = context.signal;
+      await gate.pause();
+      return input;
+    },
+  };
+}
+
+export async function attemptOf(rig: EngineRig, operationId: string) {
+  const task = await rig.task(operationId);
+  return task.attempt;
+}
+
+/** Shuts the Worker down and waits until its client has given up on the call. */
+export async function shutDown(rig: EngineRig) {
+  // A host that reconnects at once would keep an unbounded wait for the disconnect going.
+  await rig.server.shutdownWorker('worker-test', { timeoutMs: 200 });
+  await waitUntil(() => logs.map(String).some((line) => line.includes('still in-flight')));
+}
+
+/** A running Activity, then the connection to the server lost. */
+export async function running(transport: Transport, options: EngineRigOptions) {
+  const { rig, machine } = await world(options);
+  const reconnect = barrier();
+  let registrations = 0;
+  const host = await connected(transport, rig, machine, {
+    link: (link) => ({
+      connect: async (events) => {
+        const connection = await link.connect(events);
+        return {
+          ...connection,
+          register: async (request) => {
+            if ((registrations += 1) > 1) await reconnect.pause();
+            return connection.register(request);
+          },
+        };
+      },
+    }),
+  });
+  const activity = held();
+  host.behaviour.echo = activity.ignoring;
+  const { handle, operationId } = await startEcho(rig, machine);
+  await activity.entered;
+  return { rig, machine, host, activity, handle, operationId, reconnect };
+}
+
+export function lose(transport: Transport) {
+  if (transport === 'websocket') tap.cut();
+  else tap.state.partitioned = true;
 }
