@@ -1145,7 +1145,9 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(loadMore).toBeEnabled();
   await expect.poll(visibleRunIds).toEqual(savedRunIds);
-  await loadMore.click();
+  // A pointer click first scrolls the button into view, where Load more's sentinel loads the page
+  // on its own and takes the button away. Dispatching the click presses it without scrolling.
+  await loadMore.dispatchEvent('click');
   await expect.poll(() => rows.count()).toBeGreaterThan(savedRunIds.length);
 });
 

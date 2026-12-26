@@ -598,7 +598,8 @@ test.describe('Load more (/checks)', () => {
     await expect(page.locator('main')).not.toContainText(/Showing \d/);
     await checkA11y('checks with Load more');
 
-    await more.click();
+    // Dispatched, not clicked: scrolling to the button would load the page and remove it.
+    await more.dispatchEvent('click');
     await expect.poll(() => rows(page).count()).toBeGreaterThan(50);
     await expect(more).toHaveCount(0);
     const bands = await page.locator('main .cinder-data-list-group__label').allTextContents();
@@ -611,7 +612,7 @@ test.describe('Load more (/checks)', () => {
     for (const width of [375, 320] as const) {
       await openChecks(page, width);
       const more = page.locator('main').getByRole('button', { name: 'Load more' });
-      await more.scrollIntoViewIfNeeded();
+      // Measured where it is: scrolling to it would load the last page and remove it.
       const box = await more.boundingBox();
       expect(box?.height ?? 99, `Load more at ${width}`).toBeLessThanOrEqual(36);
     }
@@ -637,7 +638,8 @@ test.describe('Load more (/checks)', () => {
     await openChecks(page, 1280);
     await expect(rows(page)).toHaveCount(50);
 
-    await page.locator('main').getByRole('button', { name: 'Load more' }).click();
+    // Dispatched, not clicked: a scroll would ask on its own, and the failure renames the button.
+    await page.locator('main').getByRole('button', { name: 'Load more' }).dispatchEvent('click');
     await expect(page.locator('main')).toContainText('Couldn’t load more checks.');
     await expect(rows(page)).toHaveCount(50);
     await expect(page.locator('main').getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -886,7 +888,7 @@ test('a server that stops answering over the list keeps it at full contrast, and
   await captureForDesignReview(page, { route: '/checks', state: 'offline', source: SOURCE });
 
   // A row still opens its goal or run, and Load more shows its failed footer, keeping every row.
-  await page.locator('main').getByRole('button', { name: 'Load more' }).click();
+  await page.locator('main').getByRole('button', { name: 'Load more' }).dispatchEvent('click');
   await expect(page.locator('main')).toContainText('Couldn’t load more checks.');
   await expect(rows(page)).toHaveCount(loaded);
 
