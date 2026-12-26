@@ -145,6 +145,14 @@ export function failureOf(error: string): ClaudeFailure {
 /** What the initialization says about the credential the binary will use. */
 export type ClaudeCredentialReport = 'expected' | 'another' | 'unreadable';
 
+export function deliversTextAsWritten(initialization: unknown): boolean {
+  const found = /^(\d+)\.(\d+)\.(\d+)/.exec(textOf(initialization, 'claude_code_version') ?? '');
+  if (found === null) return false;
+  const [major, minor, patch] = [Number(found[1]), Number(found[2]), Number(found[3])];
+  // `client_composed` arrived in Claude Code 2.1.248.
+  return major > 2 || (major === 2 && (minor > 1 || (minor === 1 && patch >= 248)));
+}
+
 export function credentialReportOf(initialization: unknown): ClaudeCredentialReport {
   const account = fieldOf(initialization, 'account');
   const source = textOf(account, 'apiKeySource');

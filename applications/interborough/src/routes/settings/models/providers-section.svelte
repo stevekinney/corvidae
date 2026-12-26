@@ -72,7 +72,11 @@
   <FormSection
     grouped
     heading={copy.heading}
-    description={anyConnected ? copy.connectedDescription : copy.description}
+    description={anyConnected
+      ? copy.connectedDescription
+      : snapshot.models.length > 0
+        ? copy.listedDescription
+        : copy.description}
   />
   <div class="ib-providers__group">
     {#if locked}

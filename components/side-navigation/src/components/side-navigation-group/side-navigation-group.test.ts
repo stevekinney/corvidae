@@ -36,7 +36,7 @@ describe('SideNavigationGroup', () => {
     expect(monogram?.getAttribute('aria-hidden')).toBe('true');
     const sidebarCss = await Bun.file(new URL('../sidebar/sidebar.css', import.meta.url)).text();
     expect(sidebarCss).toMatch(
-      /\.cinder-sidebar\[data-cinder-collapsed\] \.cinder-side-navigation-group__monogram\s*\{[^}]*display:\s*inline-flex;/,
+      /\.cinder-sidebar\[data-cinder-collapsed\]:not\(:where\(\.cinder-sidebar--mobile, :popover-open\)\)\s*\.cinder-side-navigation-group__monogram\s*\{[^}]*display:\s*inline-flex;/,
     );
   });
 
@@ -44,7 +44,7 @@ describe('SideNavigationGroup', () => {
     const { container } = render(SideNavigationGroup, {
       props: { label: '', children: itemSnippet() },
     });
-    const trigger = container.querySelector('button.cinder-side-navigation-group__trigger');
+    const trigger = container.querySelector('summary.cinder-side-navigation-group__trigger');
     expect(trigger).not.toBeNull();
     expect(trigger?.hasAttribute('aria-label')).toBe(false);
     expect(container.querySelector('.cinder-side-navigation-group__label')?.textContent).toBe('');
@@ -54,18 +54,18 @@ describe('SideNavigationGroup', () => {
     const { container } = render(SideNavigationGroup, {
       props: { label: '   ', children: itemSnippet() },
     });
-    const trigger = container.querySelector('button.cinder-side-navigation-group__trigger');
+    const trigger = container.querySelector('summary.cinder-side-navigation-group__trigger');
     expect(trigger).not.toBeNull();
     expect(trigger?.hasAttribute('aria-label')).toBe(false);
   });
 
-  test('header trigger renders as <button type="button"> with label text', () => {
+  test('header trigger renders as the <summary> of a <details> with label text', () => {
     const { container } = render(SideNavigationGroup, {
       props: { label: 'Settings', children: itemSnippet() },
     });
-    const button = container.querySelector('button.cinder-side-navigation-group__trigger');
+    const button = container.querySelector('summary.cinder-side-navigation-group__trigger');
     expect(button).not.toBeNull();
-    expect(button?.getAttribute('type')).toBe('button');
+    expect(button?.parentElement?.tagName).toBe('DETAILS');
     expect(button?.textContent).toContain('Settings');
   });
 
@@ -76,7 +76,7 @@ describe('SideNavigationGroup', () => {
     const button = container.querySelector('.cinder-side-navigation-group__trigger');
     const panel = container.querySelector('.cinder-side-navigation-group__panel');
     expect(button?.getAttribute('aria-expanded')).toBe('true');
-    expect(panel?.hasAttribute('hidden')).toBe(false);
+    expect(panel?.closest('details')?.open).toBe(true);
   });
 
   test('defaults to expanded=true: data-cinder-expanded present on root <li>', () => {
@@ -87,7 +87,7 @@ describe('SideNavigationGroup', () => {
     expect(li?.hasAttribute('data-cinder-expanded')).toBe(true);
   });
 
-  test('expanded=false: aria-expanded="false", panel has hidden attribute, no data-cinder-expanded', () => {
+  test('expanded=false: aria-expanded="false", panel in a closed <details>, no data-cinder-expanded', () => {
     const { container } = render(SideNavigationGroup, {
       props: { label: 'Settings', expanded: false, children: itemSnippet() },
     });
@@ -95,7 +95,7 @@ describe('SideNavigationGroup', () => {
     const panel = container.querySelector('.cinder-side-navigation-group__panel');
     const li = container.querySelector('li.cinder-side-navigation-group');
     expect(button?.getAttribute('aria-expanded')).toBe('false');
-    expect(panel?.hasAttribute('hidden')).toBe(true);
+    expect(panel?.closest('details')?.open).toBe(false);
     expect(li?.hasAttribute('data-cinder-expanded')).toBe(false);
   });
 
@@ -105,7 +105,7 @@ describe('SideNavigationGroup', () => {
     });
     const button = requiredInstance(
       container.querySelector('.cinder-side-navigation-group__trigger'),
-      HTMLButtonElement,
+      HTMLElement,
     );
     expect(button?.getAttribute('aria-expanded')).toBe('true');
     await fireEvent.click(button);
@@ -118,7 +118,7 @@ describe('SideNavigationGroup', () => {
     });
     const button = requiredInstance(
       container.querySelector('.cinder-side-navigation-group__trigger'),
-      HTMLButtonElement,
+      HTMLElement,
     );
     expect(button?.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(button);
@@ -167,15 +167,16 @@ describe('SideNavigationGroup', () => {
     expect(panel?.getAttribute('aria-labelledby')).toBe(button?.id);
   });
 
-  test('disabled=true: trigger has disabled attribute', () => {
+  test('disabled=true: trigger is aria-disabled and out of the tab order', () => {
     const { container } = render(SideNavigationGroup, {
       props: { label: 'Settings', disabled: true, children: itemSnippet() },
     });
     const button = requiredInstance(
       container.querySelector('.cinder-side-navigation-group__trigger'),
-      HTMLButtonElement,
+      HTMLElement,
     );
-    expect(button?.disabled).toBe(true);
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
+    expect(button?.getAttribute('tabindex')).toBe('-1');
   });
 
   test('disabled=true: clicking trigger does not change aria-expanded (defaults true)', async () => {
@@ -184,7 +185,7 @@ describe('SideNavigationGroup', () => {
     });
     const button = requiredInstance(
       container.querySelector('.cinder-side-navigation-group__trigger'),
-      HTMLButtonElement,
+      HTMLElement,
     );
     expect(button?.getAttribute('aria-expanded')).toBe('true');
     await fireEvent.click(button);
@@ -197,7 +198,7 @@ describe('SideNavigationGroup', () => {
     });
     const button = requiredInstance(
       container.querySelector('.cinder-side-navigation-group__trigger'),
-      HTMLButtonElement,
+      HTMLElement,
     );
     await fireEvent.click(button);
     expect(button?.getAttribute('aria-expanded')).toBe('false');
@@ -238,7 +239,7 @@ describe('SideNavigationGroup', () => {
     });
     const button = requiredInstance(
       container.querySelector('.cinder-side-navigation-group__trigger'),
-      HTMLButtonElement,
+      HTMLElement,
     );
     await fireEvent.click(button);
     expect(expandedValue).toBe(false);
@@ -313,9 +314,9 @@ describe('SideNavigationGroup', () => {
     // Verify nav > ul structure
     expect(container.querySelector('nav.cinder-side-navigation')).not.toBeNull();
     expect(container.querySelector('nav > ul.cinder-side-navigation__list')).not.toBeNull();
-    // Verify the group trigger is a button
+    // Verify the group trigger is a native disclosure control
     expect(
-      container.querySelector('.cinder-side-navigation-group__trigger[type="button"]'),
+      container.querySelector('details > summary.cinder-side-navigation-group__trigger'),
     ).not.toBeNull();
     // Verify no duplication: leaf is the real NavigationItem anchor
     expect(container.querySelector('.cinder-navigation-item')).not.toBeNull();
@@ -482,7 +483,7 @@ describe('SideNavigationGroup static section (collapsible={false})', () => {
     const { container } = render(SideNavigationGroup, {
       props: { label: 'Projects', labelVisibility: 'hidden', children: itemSnippet() },
     });
-    expect(container.querySelector('button.cinder-side-navigation-group__trigger')).not.toBeNull();
+    expect(container.querySelector('summary.cinder-side-navigation-group__trigger')).not.toBeNull();
     expect(container.querySelector('li')?.hasAttribute('data-cinder-label-hidden')).toBe(false);
   });
 
@@ -490,7 +491,7 @@ describe('SideNavigationGroup static section (collapsible={false})', () => {
     const { container } = render(SideNavigationGroup, {
       props: { label: 'Projects', children: itemSnippet() },
     });
-    expect(container.querySelector('button.cinder-side-navigation-group__trigger')).not.toBeNull();
+    expect(container.querySelector('summary.cinder-side-navigation-group__trigger')).not.toBeNull();
     expect(container.querySelector('li')?.hasAttribute('data-cinder-static')).toBe(false);
   });
 });

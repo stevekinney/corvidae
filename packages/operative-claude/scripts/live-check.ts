@@ -4,9 +4,10 @@
  *
  * `bun run live-check <path to the installed @anthropic-ai/claude-agent-sdk>`
  *
- * It uses a well-formed invalid key and never yields a prompt, so no model call is made. The
- * planted case uses the options the runner passes; the control loads user and project settings, to
- * show that the planted items would be seen if they were read.
+ * It uses a well-formed invalid key. The planted case uses the options the runner passes and never
+ * yields a prompt, so no model call is made; the control loads user and project settings, to show
+ * that the planted items would be seen if they were read. `message-text-check.ts` then sends prompts,
+ * to a fake provider on the same machine.
  *
  * @module live-check
  */
@@ -23,6 +24,9 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import type { ClaudeQuery } from '../src';
+import { checkMessageText } from './message-text-check';
 
 interface LiveQuery extends AsyncIterable<unknown> {
   initializationResult(): Promise<unknown>;
@@ -257,4 +261,5 @@ try {
 } finally {
   await rm(root, { recursive: true, force: true });
 }
+await checkMessageText(query as ClaudeQuery);
 process.exit(0);

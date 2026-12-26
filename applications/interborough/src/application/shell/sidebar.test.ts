@@ -510,7 +510,8 @@ describe('the sidebar on a tablet (04a)', () => {
     landAt('/chats');
     const navigation = navigationState();
     const { container, findByRole, getByRole, queryByRole } = mount({ navigation });
-    expect(container.querySelector('aside')).toBeNull();
+    // The only sidebar element is the drawer: no inline column stands in the page.
+    expect(container.querySelector('aside:not(.cinder-sidebar--mobile)')).toBeNull();
     expect(queryByRole('dialog')).toBeNull();
     expect(navigation.showPhoneTabs).toBe(false);
     navigation.drawerOpen = true;
@@ -545,7 +546,9 @@ describe('the sidebar as a drawer (04a, 04c, 05r, 07h, 07k)', () => {
     navigation.drawerOpen = true;
 
     const dialog = await findByRole('dialog');
-    expect(dialog.querySelector('.cinder-drawer__title')?.textContent?.trim()).toBe('Interborough');
+    expect(dialog.querySelector('.cinder-sidebar__title')?.textContent?.trim()).toBe(
+      'Interborough',
+    );
     expect(getByRole('button', { name: 'Close navigation' })).not.toBeNull();
     const links = Array.from(dialog.querySelectorAll('nav a')).map(labelOf);
     expect(links).toEqual(ROW_LABELS);
@@ -574,7 +577,11 @@ describe('the sidebar as a drawer (04a, 04c, 05r, 07h, 07k)', () => {
     expect(window.localStorage.getItem('interborough-sidebar-collapsed')).toBeNull();
   });
 
-  test('closes, and records that it is closed, when the drawer is dismissed', async () => {
+  // Escape is the browser's popover behaviour, which happy-dom lacks and the browser suites cover.
+  test.each([
+    ['a press on the backdrop', '.cinder-sidebar__scrim'],
+    ['the close button', '.cinder-sidebar__close'],
+  ])('closes, and records that it is closed, on %s', async (_means, control) => {
     onPhone();
     stubEngine();
     landAt('/');
@@ -582,9 +589,9 @@ describe('the sidebar as a drawer (04a, 04c, 05r, 07h, 07k)', () => {
     const { findByRole, queryByRole } = mount({ navigation });
     navigation.drawerOpen = true;
     const dialog = await findByRole('dialog');
-    // A press and click on the dialog's backdrop dismisses the drawer.
-    await fireEvent.pointerDown(dialog);
-    await fireEvent.click(dialog);
+    const target = dialog.querySelector(control);
+    if (!target) throw new Error(`The drawer has no ${control}`);
+    await fireEvent.click(target);
     await waitFor(() => expect(queryByRole('dialog')?.outerHTML ?? null).toBeNull());
     expect(navigation.drawerOpen).toBe(false);
   });

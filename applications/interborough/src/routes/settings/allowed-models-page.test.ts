@@ -528,3 +528,24 @@ describe('the shortcut', () => {
     await waitFor(() => expect(updates()).toHaveLength(1));
   });
 });
+
+describe('the plan beside the API (COR-3255)', () => {
+  const plan = [model('chatgpt', 'gpt-5')];
+  const api = [model('openai', 'gpt-5')];
+
+  test.each([
+    ['both are offered', { chatgpt: plan, openai: api }, ['ChatGPT plan', 'OpenAI']],
+    ['only the plan is offered', { chatgpt: plan }, ['OpenAI']],
+    ['only the API is offered', { openai: api }, ['OpenAI']],
+  ])('heads each group by name when %s', async (_when, keyless, headings) => {
+    const view = await ready(open({ keyless }));
+
+    await waitFor(() =>
+      expect(
+        [...view.container.querySelectorAll('.weft-allowed__provider')].map(
+          (heading) => heading.textContent,
+        ),
+      ).toEqual([...headings]),
+    );
+  });
+});

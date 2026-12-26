@@ -69,6 +69,14 @@ export interface ClaudeHost {
   /** The stored key changes with no new revision. */
   swapKey(key: string | null): void;
   advanceEpoch(): void;
+  /** Holds the next read of the credential or the epoch until the test releases it. */
+  hold(point: 'credential' | 'epoch'): Held;
+}
+
+interface Held {
+  /** Resolves once the check has stopped here. */
+  readonly reached: Promise<void>;
+  release(): void;
 }
 
 export function createClaudeHost(
@@ -84,6 +92,13 @@ export function createClaudeHost(
   let epoch = 1;
   let blockedThrough = 0;
   const reports: DispatchFailureReport[] = [];
+  const holds = new Map<'credential' | 'epoch', () => Promise<void>>();
+  /** `read`'s value: taken at once, or after the hold on `point` is released. */
+  function pass<Value>(point: 'credential' | 'epoch', read: () => Value): Promise<Value> {
+    const wait = holds.get(point);
+    holds.delete(point);
+    return wait === undefined ? Promise.resolve(read()) : wait().then(read);
+  }
   const authority = createFakeAuthority({});
   const publish = (): void =>
     authority.set(connection.id, {
@@ -107,7 +122,7 @@ export function createClaudeHost(
         if (report.code === 'reauthorize' || report.code === 'account-changed') blockedThrough = 1;
       },
     },
-    readCredential: async () => key,
+    readCredential: () => pass('credential', () => key),
   });
   return {
     connection: () => connection,
@@ -117,8 +132,17 @@ export function createClaudeHost(
         connection,
         request: exampleAdmissionRequest(connection),
         account,
-        readEpoch: async () => epoch,
+        readEpoch: () => pass('epoch', () => epoch),
       }),
+    hold: (point) => {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      holds.set(point, () => {
+        reached.resolve();
+        return released.promise;
+      });
+      return { reached: reached.promise, release: () => released.resolve() };
+    },
     reports,
     revoke: () => {
       member = false;

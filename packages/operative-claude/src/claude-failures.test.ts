@@ -10,14 +10,12 @@ import {
   runTurn,
   type Scenario,
 } from './claude-host.test-support';
-import { claudeMessages, sessionId } from './fake-claude.test-support';
+import { claudeMessages, expectedInitialization, sessionId } from './fake-claude.test-support';
 
 /** A whole turn that succeeds, or the refusal it met. */
 async function nextTurn(scenario: Scenario): Promise<unknown> {
   const index = scenario.claude.sessions.length;
-  scenario.claude.initialize = async () => ({
-    account: { apiKeySource: 'ANTHROPIC_API_KEY', apiProvider: 'firstParty' },
-  });
+  scenario.claude.initialize = async () => expectedInitialization;
   const turn = runTurn(scenario.runner);
   const outcome = await Promise.race([
     turn.ended.then((error) => ({ error })),

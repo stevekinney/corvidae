@@ -42,7 +42,7 @@ test('Enter and Space toggle an open trigger closed, ArrowDown keeps it open', a
       items: [{ id: 'a', label: 'Products', sections: [{ id: 's', links: [] }] }],
     },
   });
-  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  const trigger = requiredInstance(container.querySelector('summary'), HTMLElement);
   await fireEvent.keyDown(trigger, { key: 'Enter' });
   expect(trigger.getAttribute('aria-expanded')).toBe('true');
   await fireEvent.keyDown(trigger, { key: 'ArrowDown' });
@@ -58,7 +58,7 @@ test('a press inside the nav that moves focus to nothing does not close the menu
       items: [{ id: 'a', label: 'Products', sections: [{ id: 's', links: [] }] }],
     },
   });
-  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  const trigger = requiredInstance(container.querySelector('summary'), HTMLElement);
   await fireEvent.click(trigger);
   await fireEvent.pointerDown(trigger);
   await fireEvent.focusOut(trigger, { relatedTarget: null });
@@ -85,7 +85,7 @@ test('a trigger is typeset as a navigation item and carries a chevron that opens
   const { container } = render(MegaMenu, {
     props: { label: 'Main', items: [{ id: 'a', label: 'Products', sections: [] }] },
   });
-  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  const trigger = requiredInstance(container.querySelector('summary'), HTMLElement);
   expect(trigger.querySelector('.cinder-mega-menu__chevron')?.getAttribute('aria-hidden')).toBe(
     'true',
   );
@@ -203,7 +203,7 @@ describe('MegaMenu', () => {
     const panel = requiredInstance(container.querySelector(`#${panelId}`), HTMLElement);
     panel.focus();
     await fireEvent.keyDown(panel, { key: 'Escape' });
-    expect(container.querySelector(`#${panelId}`)).toBeNull();
+    expect(container.querySelector(`details[open] #${panelId}`)).toBeNull();
   });
 
   test('renders a right-facing nested submenu chevron in left-to-right mode', async () => {
@@ -376,7 +376,7 @@ describe('MegaMenu', () => {
 
       await fireEvent.keyDown(backend, { key: 'Escape' });
       await Promise.resolve();
-      expect(shadow.querySelector('.cinder-mega-menu__content')).toBeNull();
+      expect(shadow.querySelector('details[open] .cinder-mega-menu__content')).toBeNull();
       expect(shadow.activeElement).toBe(products);
     } finally {
       view.unmount();
@@ -420,7 +420,7 @@ describe('MegaMenu', () => {
 
     await fireEvent.keyDown(backend, { key: 'Escape' });
     await Promise.resolve();
-    expect(container.querySelector('.cinder-mega-menu__content')).toBeNull();
+    expect(container.querySelector('details[open] .cinder-mega-menu__content')).toBeNull();
     expect(document.activeElement).toBe(products);
   });
 
@@ -562,9 +562,11 @@ describe('MegaMenu', () => {
     await Promise.resolve();
     second.click();
     await Promise.resolve();
-    expect(container.querySelector('.cinder-mega-menu__content')?.getAttribute('data-motion')).toBe(
-      'from-start',
-    );
+    expect(
+      container
+        .querySelector('details[open] .cinder-mega-menu__content')
+        ?.getAttribute('data-motion'),
+    ).toBe('from-start');
   });
 
   test('prefers a nearer DOM direction over LocaleProvider direction', async () => {
@@ -945,7 +947,7 @@ describe('MegaMenu', () => {
 
     const resources = getTriggerByLabel(container, 'Resources');
     expect(resources.getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector('.cinder-mega-menu__content')).toBeNull();
+    expect(container.querySelector('details[open] .cinder-mega-menu__content')).toBeNull();
   });
 
   test('coalesces resize, focus, and direction-chain triggers into one recompute per frame (#1186 row 4a)', async () => {
@@ -1092,7 +1094,7 @@ describe('MegaMenu viewportPlacement', () => {
   test('default and inline leave no placement attribute on the open viewport', async () => {
     for (const props of [{}, { viewportPlacement: 'inline' as const }]) {
       const { container } = render(MegaMenu, { items: placementItems, ...props });
-      await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
+      await fireEvent.click(requiredInstance(container.querySelector('summary'), HTMLElement));
       const viewport = requiredInstance(
         container.querySelector('.cinder-mega-menu__viewport'),
         HTMLElement,
@@ -1109,9 +1111,9 @@ describe('MegaMenu viewportPlacement', () => {
         viewportPlacement: 'overlay',
         viewportVisible,
       });
-      expect(container.querySelector('[data-cinder-viewport-placement]')).toBeNull();
-      await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
-      const wrapper = container.querySelector('[data-cinder-viewport-placement]');
+      expect(container.querySelector('details[open] [data-cinder-viewport-placement]')).toBeNull();
+      await fireEvent.click(requiredInstance(container.querySelector('summary'), HTMLElement));
+      const wrapper = container.querySelector('details[open] [data-cinder-viewport-placement]');
       expect(wrapper?.getAttribute('data-cinder-viewport-placement')).toBe('overlay');
       expect(wrapper?.classList.contains('cinder-mega-menu__viewport')).toBe(viewportVisible);
       cleanup();
@@ -1123,14 +1125,14 @@ describe('MegaMenu viewportPlacement', () => {
       items: placementItems,
       viewportPlacement: 'floating' as never,
     });
-    await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
+    await fireEvent.click(requiredInstance(container.querySelector('summary'), HTMLElement));
     expect(container.querySelector('[data-cinder-viewport-placement]')).toBeNull();
   });
 
   for (const viewportPlacement of ['inline', 'overlay'] as const) {
     test(`${viewportPlacement} keeps the disclosure behaviour`, async () => {
       const { container } = render(MegaMenu, { items: placementItems, viewportPlacement });
-      const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+      const trigger = requiredInstance(container.querySelector('summary'), HTMLElement);
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
       expect(trigger.hasAttribute('aria-controls')).toBe(false);
 
