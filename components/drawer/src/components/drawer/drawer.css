@@ -558,6 +558,13 @@
     .cinder-drawer__panel[data-cinder-placement='bottom'] .cinder-drawer__footer::before {
       content: none;
     }
+
+    /* With no fade, a divided bar draws the edge a side Drawer and a Modal draw, so a row the body
+     * cuts in half ends at a line. */
+    .cinder-drawer__panel[data-cinder-placement='bottom']:not([data-cinder-divided='false'])
+      .cinder-drawer__footer {
+      border-block-start: var(--cinder-border-width) solid;
+    }
   }
 
   /* One fade, the bar's: the body's own on top of it made a solid stripe across the content. */

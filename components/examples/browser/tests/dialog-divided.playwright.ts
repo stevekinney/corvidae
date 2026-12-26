@@ -459,6 +459,11 @@ for (const [kind, block, viewport] of [
       }
       const footer = panel.locator(`.cinder-${block}__footer`);
       await expect.poll(() => paints(footer, '::before'), `footer${form}`).toBe(false);
+      // With no fade, the divided foot ends what scrolls under it at a line; undivided draws none.
+      await expect(footer, `footer edge${form}`).toHaveCSS(
+        'border-top-width',
+        form === '' ? '1px' : '0px',
+      );
       await page.keyboard.press('Escape');
       await expect(panel).toBeHidden();
     }
