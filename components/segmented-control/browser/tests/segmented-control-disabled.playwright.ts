@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { THEME_STORAGE_KEY } from '@lostgradient/testing';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
 
@@ -153,6 +153,82 @@ function readContrast(option: Locator) {
         (Math.max(fill.luminance, text.luminance) + 0.05) /
         (Math.min(fill.luminance, text.luminance) + 0.05),
     };
+  });
+}
+
+/** A system color as this browser computes it. */
+function systemColor(page: Page, name: string): Promise<string> {
+  return page.evaluate((color) => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = color;
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, name);
+}
+
+// COR-3624: in forced colors a disabled label was drawn in the ordinary text color.
+for (const theme of ['light', 'dark'] as const) {
+  test(`every disabled label is GrayText in ${theme} forced colors`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.goto(`${fixtureRoute('segmented-control')}&forcedDisabled=1`, { waitUntil: 'load' });
+    await expect(page.getByTestId('forced-divided')).toBeVisible();
+    const gray = await systemColor(page, 'GrayText');
+    const canvas = await systemColor(page, 'Canvas');
+    const highlight = await systemColor(page, 'Highlight');
+    const text = await systemColor(page, 'CanvasText');
+    expect(gray).not.toBe(text);
+    await expect(page.locator('#forced-divided-stacked-idle')).toHaveAttribute(
+      'data-cinder-orientation',
+      'vertical',
+    );
+
+    for (const divided of ['divided', 'undivided']) {
+      const column = page.getByTestId(`forced-${divided}`);
+      const disabled = column.locator(`${OPTION}:is(:disabled, [aria-disabled='true'])`);
+      expect(await disabled.count()).toBeGreaterThan(14);
+      for (const option of await disabled.all()) {
+        await expect(option, await option.evaluate((e) => e.parentElement!.id)).toHaveCSS(
+          'color',
+          gray,
+        );
+      }
+      // An enabled, idle label is untouched.
+      await expect(column.locator(`#forced-${divided}-attached-idle ${OPTION}`).nth(2)).toHaveCSS(
+        'color',
+        text,
+      );
+
+      // The disabled option that is also the choice still reads as the choice.
+      for (const shape of ['attached', 'detached', 'stacked', 'wholly', 'navigation']) {
+        const chosen = column.locator(`#forced-${divided}-${shape}-chosen ${OPTION}`).nth(1);
+        await expect(chosen, shape).toHaveCSS('background-color', canvas);
+        await expect(chosen, shape).toHaveCSS('outline-style', 'solid');
+        await expect(chosen, shape).toHaveCSS('outline-color', gray);
+      }
+      // A tablist marks its choice with its bar, enabled or disabled.
+      for (const [id, index, color] of [
+        ['idle', 0, highlight],
+        ['chosen', 1, gray],
+      ] as const) {
+        expect(
+          await column
+            .locator(`#forced-${divided}-tablist-${id} ${OPTION}`)
+            .nth(index)
+            .evaluate((element) => getComputedStyle(element, '::after').backgroundColor),
+          id,
+        ).toBe(color);
+      }
+
+      // Focus still shows on a disabled choice.
+      await page.keyboard.press('Tab');
+      for (const shape of ['attached', 'detached', 'stacked', 'tablist']) {
+        const chosen = column.locator(`#forced-${divided}-${shape}-chosen ${OPTION}`).nth(1);
+        await chosen.focus();
+        await expect(chosen, shape).toHaveCSS('outline-style', 'solid');
+        await expect(chosen, shape).toHaveCSS('outline-color', highlight);
+      }
+    }
   });
 }
 

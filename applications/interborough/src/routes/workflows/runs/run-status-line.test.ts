@@ -18,8 +18,8 @@ describe('phrasesWithStep (56g)', () => {
   const going = { failed: false, over: false, waitingForSignal: false };
 
   test('a run going on adds its step after the other parts', () => {
-    expect(phrasesWithStep(['12\u00a0s so far'], 'step 2 of 4', going)).toEqual([
-      '12\u00a0s so far',
+    expect(phrasesWithStep(['12s so far'], 'step 2 of 4', going)).toEqual([
+      '12s so far',
       'step 2 of 4',
     ]);
   });
@@ -55,7 +55,7 @@ describe('startedAgoPhrases (row 54l)', () => {
   } as const;
 
   test('an instance going on says how long ago it started, then the step', () => {
-    expect(startedAgoPhrases(running)).toEqual(['Started 40\u00a0s ago', 'step 2 of 4']);
+    expect(startedAgoPhrases(running)).toEqual(['Started 40s ago', 'step 2 of 4']);
   });
 
   test('a run with no step, one that ended, failed or waits for a signal keeps its own line', () => {
@@ -76,7 +76,7 @@ describe('runStatusLine', () => {
       task: taskFixture({ status: 'working' }),
     });
 
-    expect(line).toEqual({ word: 'Running', phrases: ['12\u00a0s so far'], signals: [] });
+    expect(line).toEqual({ word: 'Running', phrases: ['12s so far'], signals: [] });
   });
 
   test('a run that has ended says nothing more than its word', () => {
@@ -107,7 +107,7 @@ describe('runStatusLine', () => {
 
     expect(line).toEqual({
       word: 'Waiting on you',
-      phrases: ['waiting 1\u00a0h', 'needs an answer to continue'],
+      phrases: ['waiting 1h', 'needs an answer to continue'],
       signals: [],
     });
   });
@@ -126,7 +126,7 @@ describe('runStatusLine', () => {
       }),
     });
 
-    expect(line.phrases).toEqual(['waiting 4\u00a0min', 'needs your approval to continue']);
+    expect(line.phrases).toEqual(['waiting 4m', 'needs your approval to continue']);
   });
 
   test('a question wins over an approval when a run waits on both', () => {
@@ -146,7 +146,7 @@ describe('runStatusLine', () => {
       }),
     });
 
-    expect(line.phrases).toEqual(['waiting 30\u00a0s', 'needs an answer to continue']);
+    expect(line.phrases).toEqual(['waiting 30s', 'needs an answer to continue']);
   });
 
   test('a workflow run parked on a signal reads Waiting and names the signal (56g)', () => {
@@ -203,7 +203,7 @@ describe('runStatusLine', () => {
 
     expect(line).toEqual({
       word: 'Running, checking the result',
-      phrases: ['attempt 2 of 5', 'Agent took 1\u00a0min 12\u00a0s'],
+      phrases: ['attempt 2 of 5', 'Agent took 1m\u00a012s'],
       signals: [],
     });
   });
@@ -227,6 +227,6 @@ describe('runStatusLine', () => {
       attempt: { number: 1, of: 3, checking: false },
     });
 
-    expect(line).toEqual({ word: 'Running', phrases: ['8\u00a0s so far'], signals: [] });
+    expect(line).toEqual({ word: 'Running', phrases: ['8s so far'], signals: [] });
   });
 });

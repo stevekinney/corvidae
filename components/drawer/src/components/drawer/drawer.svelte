@@ -32,6 +32,10 @@
   } from './drawer-detents.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import {
+    DIALOG_SHEET_BREAKPOINT,
+    useViewportBelow,
+  } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
+  import {
     createSlidingDialogState,
     focusDialogBodyUnlessAutofocused,
   } from '@lostgradient/foundation/components/_internal/create-sliding-dialog-state.svelte.ts';
@@ -108,6 +112,9 @@
     'a, button, input, select, textarea, label, summary, [role], [contenteditable]';
 
   const resolvedPlacement = $derived(activePlacement ?? placement);
+  // Below the width where a Modal docks, a bottom sheet's footer lays out as the docked Modal's.
+  const narrowViewport = useViewportBelow(() => DIALOG_SHEET_BREAKPOINT);
+  const dockedFooter = $derived(resolvedPlacement === 'bottom' && narrowViewport.current);
   // Detents belong to the bottom sheet; on a side drawer they are ignored.
   const detentList = $derived(resolvedPlacement === 'bottom' ? normalizeDetents(detents) : []);
   const currentDetent = $derived(resolveDetent(detentList, detent));
@@ -571,7 +578,7 @@
   </div>
 
   {#if footer}
-    <div class="cinder-drawer__footer">
+    <div class="cinder-drawer__footer" data-cinder-sheet={dockedFooter ? 'docked' : undefined}>
       {@render footer()}
     </div>
   {/if}

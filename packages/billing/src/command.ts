@@ -59,6 +59,18 @@ function checkKey(key: string | undefined, live: boolean): asserts key is string
   if (mode === 'test' && live) throw new Error('--live was given with a test key.');
 }
 
+/** Which Stripe account the key is for, so that nobody agrees to change the wrong one. */
+async function describeAccount(stripe: Stripe): Promise<string> {
+  try {
+    const { id, settings, business_profile: business } = await stripe.accounts.retrieveCurrent();
+    const name = settings?.dashboard?.display_name || business?.name;
+    return `Stripe account: ${id}${name ? ` (${name})` : ''}`;
+  } catch {
+    // A restricted key need not be allowed to read it, and a push does not depend on it.
+    return 'Stripe account: it couldn’t be read with this key.';
+  }
+}
+
 /** Everything of a plan that decides what applying it writes. */
 const writesOf = ({ changes, products, prices }: PushPlan): string =>
   JSON.stringify([changes, [...products], [...prices]]);
@@ -82,6 +94,7 @@ async function push(
     write(`Nothing to change: ${account} matches ${catalog.application}.`);
     return 0;
   }
+  write(await describeAccount(stripe));
   write(`Changes to ${account} for ${catalog.application}:`);
   for (const change of plan.changes) write(`  ${describeChange(change, catalog)}`);
   if (!options.yes) {

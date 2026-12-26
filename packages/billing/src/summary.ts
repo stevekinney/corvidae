@@ -164,7 +164,7 @@ export function subscriptionsOf(record: AccountRecord, now: number) {
  * How a one-time purchase stands, or `undefined` for one that is left out. With no charge and a
  * total of nothing, nothing had to be paid.
  */
-function purchaseStatus({
+export function purchaseStatus({
   charge,
   total,
 }: Pick<SessionFact, 'charge' | 'total'>): PurchaseStatus | undefined {

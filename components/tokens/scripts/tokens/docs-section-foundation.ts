@@ -161,6 +161,7 @@ export const FOUNDATION_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-text-disabled',
       '--cinder-fill-disabled',
       '--cinder-fill-track',
+      '--cinder-fill-track-quiet',
       '--cinder-terminal-ansi-black',
       '--cinder-terminal-ansi-red',
       '--cinder-terminal-ansi-green',

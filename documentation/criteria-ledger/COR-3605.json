@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3605",
+  "branch": "steve/cor-3604-bands-and-segments",
+  "checkedAt": "014e45fede40bccacf741bbe5e96bdcf896eea2e",
+  "briefVersion": "fae0c1243dec",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: translucent white eyebrow and description; failed on base"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: 4.5:1 against both gradient stops"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "no dot in any control box; the design reviewer accepted that dots beside and below the row are gone"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: no pill drop shadow on accent and night; failed on base"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: translucent empty radio, stacked SegmentedControl and RadioGroup"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: 3:1 for edge, checked fill and dot"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "page-header-hero-segmented.playwright.ts: off the dark bands and in forced colors drawn as before"
+    }
+  ]
+}
