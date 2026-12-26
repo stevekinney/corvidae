@@ -107,12 +107,14 @@ describe('a login spelled in another case', () => {
       });
 
     const first = runTurn(runnerFor('OctoCat'));
-    (await prompted(copilot, 0)).emit(copilotEvents.idle());
+    const opened = await prompted(copilot, 0);
+    opened.emit(copilotEvents.idle());
     expect(await first.ended).toBeUndefined();
     const saved = first.events.find((event) => event.type === 'state');
 
     const second = runTurn(runnerFor('OCTOCAT'), { state: saved!.state });
-    (await prompted(copilot, 1)).emit(copilotEvents.idle());
+    const resumed = await prompted(copilot, 1);
+    resumed.emit(copilotEvents.idle());
     expect(await second.ended).toBeUndefined();
     expect(copilot.clients[1]!.options.runtime.baseDirectory).toBe(
       copilot.clients[0]!.options.runtime.baseDirectory,
