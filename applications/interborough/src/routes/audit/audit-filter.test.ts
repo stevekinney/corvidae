@@ -30,7 +30,7 @@ describe('the audit filters', () => {
       types: [...AUDIT_EVENT_TYPES],
     });
     expect(filterOf({ ...EMPTY_AUDIT_DRAFT, period: 'all', action: 'removed' }, NOW)).toEqual({
-      types: ['tool.source.removed', 'provider.disconnected'],
+      types: ['tool.source.removed', 'provider.disconnected', 'worker.revoked'],
     });
   });
 
