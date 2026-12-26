@@ -1,0 +1,109 @@
+{
+  "issue": "COR-3257",
+  "branch": "steve/cor-3257-codex-lifecycle",
+  "checkedAt": "d53b51309fa000389b6ef0c6f5acf1d67424b8f7",
+  "briefVersion": "1377886df3c7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Grep of the six names in codex-host.ts finds nothing (exit 0); unit and direct tests pass"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "codex-direct and codex-delegated integration: replaced or revoked connection refuses send, steer, approval answer"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "codex-direct integration; codex-credential.test.ts saving the key chooses it only with no plan"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "codex-direct upgraded home cases, members-shaped home included; chatgpt-plan.test.ts admits Codex on the plan's own record"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "codex-direct and codex-delegated plan sign-out cases"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "codex-direct and codex-delegated token renewal cases"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "codex-direct and codex-delegated rejected sign-in and key cases"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "codex-direct, codex-delegated, e2e-codex-chat-host.integration"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "codex-direct resume and reattach cases"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "codex-direct missing and wrong release; codex-host.test.ts needs-setup"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "codex-delegated cancelled child case"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "codex-direct and codex-delegated exit mid-turn cases"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "codex-direct and codex-delegated failed, rate-limited and interrupted cases"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "codex-direct and codex-delegated, one test per gap and change"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "codex-host.test.ts saved list and unknown account; chatgpt-plan.test.ts label"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "codex-direct truncated and contradictory records"
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "codex-direct two homes and closed host; codex-host.test.ts remote home"
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-branch",
+      "evidence": "e2e-codex-chat-host and e2e-capture-display-clock integration, delegated, operative-codex suite"
+    },
+    {
+      "id": "AC19",
+      "status": "met-on-branch",
+      "evidence": "AC19 scans with positive controls in both process files"
+    },
+    {
+      "id": "AC20",
+      "status": "met-on-branch",
+      "evidence": "codex-host.test.ts parses status and models with host-codex.ts"
+    }
+  ]
+}
