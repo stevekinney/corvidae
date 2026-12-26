@@ -50,17 +50,22 @@ async function failedTurn(
   if (when === 'before') await replace();
   if (when !== 'during') return void (await harness.send(task));
   const held = harness.holdFailure();
-  const surfaced = Promise.withResolvers<void>();
-  const turn = harness.send(task, {
-    // The host has the turn once it saves its identifier: the replacement lands on a running turn.
-    checkpoint: async (value) => {
-      if (JSON.stringify(value)?.includes('turn-') === true) surfaced.resolve();
-    },
-  });
-  await Promise.all([held.reached, surfaced.promise]);
+  // The host has the turn once it streams from it: the replacement lands on a running turn.
+  const streaming = Promise.withResolvers<void>();
+  const events = harness.resolveAgent().runTurn(harness.turnInput(task));
+  const ended = (async () => {
+    try {
+      for await (const event of events) {
+        if (JSON.stringify(event).includes('held')) streaming.resolve();
+      }
+    } catch {
+      // How the turn ends is judged by the turns after it.
+    }
+  })();
+  await Promise.all([held.reached, streaming.promise]);
   await replace();
   held.release();
-  await turn;
+  await ended;
 }
 
 describe('a failed turn on the saved key, with plan chats beside it', () => {
@@ -90,12 +95,11 @@ describe('a failed turn on the saved key, with plan chats beside it', () => {
 });
 
 /** The key's selection, which a sign-out records again only where it can no longer be used. */
-const keyGeneration = (harness: CodexHarness) =>
-  (
-    harness.store.records.get('eligibility-state')?.value as {
-      selections: Record<string, { generation: number }>;
-    }
-  ).selections[KEY_ID]?.generation;
+const keyGeneration = (harness: CodexHarness) => {
+  const saved = harness.store.records.get('eligibility-state')?.value as
+    { selections: Record<string, { generation: number }> } | undefined;
+  return saved?.selections[KEY_ID]?.generation;
+};
 
 describe('a failed turn on the plan sign-in, with a saved key beside it', () => {
   for (const when of MOMENTS) {
@@ -131,11 +135,22 @@ describe('a failed turn on the plan sign-in, with a saved key beside it', () => 
   }
 });
 
+/** One ChatGPT chat that fails as `code`. */
+async function failedChat(harness: CodexHarness, code: 'transient' | 'uncertain-completion') {
+  const chat = await harness.chatCall();
+  await chat.fail(code);
+}
+
+async function rejectedChat(harness: CodexHarness) {
+  const chat = await harness.chatCall();
+  await chat.fail('reauthorize');
+}
+
 describe('a failed chat beside Codex', () => {
   test(
     'a passing failure blocks neither the key nor the chats',
     scenario(keyHome, async (harness) => {
-      await (await harness.chatCall()).fail('transient');
+      await failedChat(harness, 'transient');
       expect(await codexRuns(harness)).toEqual(RUNS);
       expect(await harness.chatsRun()).toBe(true);
     }),
@@ -144,7 +159,7 @@ describe('a failed chat beside Codex', () => {
   test(
     'a passing failure blocks neither Codex on the plan nor the chats',
     scenario({}, async (harness) => {
-      await (await harness.chatCall()).fail('uncertain-completion');
+      await failedChat(harness, 'uncertain-completion');
       expect(await codexRuns(harness)).toEqual(RUNS);
       expect(await harness.chatsRun()).toBe(true);
     }),
@@ -153,7 +168,7 @@ describe('a failed chat beside Codex', () => {
   test(
     'a rejected sign-in blocks the chats and leaves the key alone',
     scenario(keyHome, async (harness) => {
-      await (await harness.chatCall()).fail('reauthorize');
+      await rejectedChat(harness);
       expect(await harness.chatsRun()).toBe(false);
       expect(await codexRuns(harness)).toEqual(RUNS);
     }),
@@ -162,7 +177,7 @@ describe('a failed chat beside Codex', () => {
   test(
     'a rejected sign-in stops Codex on the plan too',
     scenario({}, async (harness) => {
-      await (await harness.chatCall()).fail('reauthorize');
+      await rejectedChat(harness);
       expect(await harness.chatsRun()).toBe(false);
       expect(await codexRuns(harness)).toEqual(BLOCKED);
     }),

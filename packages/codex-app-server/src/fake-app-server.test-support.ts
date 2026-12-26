@@ -377,7 +377,11 @@ export class FakeAppServer {
     this.#notify('turn/started', { threadId, turn: this.#turn(turn.turnId, 'inProgress') });
     if (text === 'unauthorized' || text === 'fail') {
       const held = this.#options.beforeFailure?.();
-      if (held !== undefined) await held;
+      if (held !== undefined) {
+        // A held turn says so: the client that reads this has its turn.
+        this.#agentMessage(turn, 'held-item', 'held');
+        await held;
+      }
     }
     if (this.#options.credential?.includes('expired') === true || text === 'unauthorized') {
       this.#notify('error', {
