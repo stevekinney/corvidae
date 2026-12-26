@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3469",
+  "branch": "steve/cor-3469-side-navigation",
+  "checkedAt": "26f4e0294e5a2aa6ea703ff465d188db31631687",
+  "briefVersion": "f08411e90af5",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-side-navigation.playwright.ts passed on a Sprite in three engines"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same spec"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "same spec"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "same spec; hydrates the served document"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "same spec, portal and focus-trap tests"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "sidebar.integration.test.ts and sidebar-layout-change.test.ts"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "sidebar.integration.test.ts and the new spec"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Interborough captures byte-identical to main; also edits shell.svelte and interface-lint-allowlist.json, both listed in the pull request"
+    },
+    {
+      "id": "AC9",
+      "status": "needs-decision",
+      "evidence": "boxes and captures match main except when submenu content is the widest thing in a section: main widens, the branch stays 320px stacked; contain-intrinsic-inline-size widens short menus and does not reach main's width"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "existing tests pass; edits listed in the pull request"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "both modes pass on the branch; JavaScript-off cases fail on main"
+    }
+  ]
+}

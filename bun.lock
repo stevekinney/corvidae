@@ -3237,6 +3237,7 @@
       "dependencies": {
         "@lostgradient/foundation": "workspace:*",
         "@lucide/svelte": "catalog:",
+        "esm-env": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
@@ -4343,11 +4344,12 @@
       "name": "@lostgradient/side-navigation",
       "dependencies": {
         "@lostgradient/badge": "workspace:*",
-        "@lostgradient/drawer": "workspace:*",
+        "@lostgradient/focus-trap": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/navigation-item": "workspace:*",
         "@lostgradient/status-dot": "workspace:*",
         "@lostgradient/tooltip": "workspace:*",
+        "esm-env": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {

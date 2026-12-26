@@ -98,7 +98,9 @@ describe('scoped theme tokens', () => {
       ]);
 
     expect(sidebarCss).toContain('background: var(--cinder-surface);');
-    expect(sidebarCss).toContain('border-inline-end: none;');
+    // The root rule draws no edge of its own: the popover's border is undone there. Other rules in
+    // the file say `border: 0` too, so only this rule's block is read.
+    expectDeclarations(extractRuleBlock(sidebarCss, '  .cinder-sidebar'), { border: '0' });
     expect(sidebarCss).toContain(
       'border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);',
     );

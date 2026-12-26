@@ -22,6 +22,6 @@ test('nested rows take the same row gap as the top level', () => {
 
 test('a group trigger hovers in the neutral ink tint a navigation row does, never the selected fill', () => {
   expect(css).toMatch(
-    /__trigger:hover:not\(:disabled\) \{[^}]*background-color:\s*color-mix\(in oklch, var\(--cinder-border-ink\), transparent 96%\);/,
+    /__trigger:hover:not\(\[aria-disabled='true'\]\) \{[^}]*background-color:\s*color-mix\(in oklch, var\(--cinder-border-ink\), transparent 96%\);/,
   );
 });

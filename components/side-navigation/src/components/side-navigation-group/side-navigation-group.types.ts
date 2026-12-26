@@ -23,7 +23,7 @@ export type SideNavigationGroupProps = Omit<HTMLLiAttributes, 'id' | 'class'> & 
   expanded?: boolean;
   /** Called with the new state when a person opens or closes the group. Not called when the parent sets `expanded`. */
   onExpandedChange?: (expanded: boolean) => void;
-  /** When true, the disclosure button is disabled. Default: false. */
+  /** When true, the disclosure trigger is disabled. Default: false. */
   disabled?: boolean;
   /**
    * One reason that covers the group's disabled rows ("Choose a connection first"), drawn once
