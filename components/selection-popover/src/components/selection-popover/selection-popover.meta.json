@@ -25,5 +25,11 @@
     "toggled",
     "viewport-clamping",
     "quote"
+  ],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-visible",
+      "reason": "It appears beside a text selection, which only a script can follow."
+    }
   ]
 }

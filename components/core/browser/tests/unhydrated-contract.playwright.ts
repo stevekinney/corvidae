@@ -37,6 +37,12 @@ const PATH = '/server-rendered/unhydrated-contract';
 // host's page holds only what its own fixtures import.
 const ALL_STYLES = new URL('../../src/styles/all.css', import.meta.url).pathname;
 
+const NARROW = { width: 375, height: 812 };
+
+/** What a finding says is hidden, without the element that hides it, which a width may change. */
+const subject = ({ component, detail }: { component: string; detail: string }) =>
+  `${component}: ${detail.split(' is hidden by ')[0]}`;
+
 const directories = [...new Set(contractExamples().map(({ component }) => component))];
 const exempted = declaredExemptions().filter(({ rules }) =>
   rules.some((rule) => (BROWSER_RULES as readonly string[]).includes(rule)),
@@ -76,8 +82,21 @@ async function judge(page: Page, example: RenderedExample): Promise<Violation[]>
       }),
     );
   });
-  const findings = await page.evaluate(judgeDocument, judgeInput(example, components, true));
-  return violationsOf(example, findings);
+  const input = judgeInput(example, components, true);
+  const findings = await page.evaluate(judgeDocument, input);
+  if (!findings.some(({ rule }) => rule === 'content-visible')) {
+    return violationsOf(example, findings);
+  }
+  // Content one width swaps for another is not hidden: what counts is what neither width shows.
+  const wide = page.viewportSize()!;
+  await page.setViewportSize(NARROW);
+  const narrow = await page.evaluate(judgeDocument, input);
+  await page.setViewportSize(wide);
+  const lost = new Set(narrow.map(subject));
+  return violationsOf(
+    example,
+    findings.filter((finding) => finding.rule !== 'content-visible' || lost.has(subject(finding))),
+  );
 }
 
 for (const javaScriptEnabled of [false, true]) {

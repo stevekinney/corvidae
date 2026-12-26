@@ -27,5 +27,11 @@
     "compact-header-and-value",
     "reversible-preview",
     "position"
+  ],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-visible",
+      "reason": "With scripting off, the value readout is hidden, because nothing could update it as a thumb moves."
+    }
   ]
 }

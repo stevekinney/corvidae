@@ -534,7 +534,9 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     if (marked) return true;
     if (!/[\p{L}\p{N}]{2}/u.test(text)) return false;
     const literal = text.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-    return new RegExp(`(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{N}])`, 'u').test(input.source);
+    // Not a piece of a longer word, number or date.
+    const word = '[\\p{L}\\p{N}.:-]';
+    return new RegExp(`(?<!${word})${literal}(?![\\p{L}\\p{N}])`, 'u').test(input.source);
   };
 
   type Content = { element: Element; key: string; what: string };
@@ -566,6 +568,9 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     // A component that draws the same words twice, and lets CSS show one, hides nothing.
     const whole = element.closest(`.cinder-${component}`);
     if (seen.some((other) => other.key === key && whole?.contains(other.element))) continue;
+    // Nor does a copy kept from assistive technology, such as a title repeated in a sticky bar.
+    const copy = element.closest('[aria-hidden="true"]') !== null;
+    if (copy && seen.some((other) => other.key === key)) continue;
     const by = `<${hider.localName} class=${quoted(hider.getAttribute('class') ?? '')}>`;
     report(component, 'content-visible', `${what} is hidden by ${by}`);
   }
