@@ -68,6 +68,10 @@
   const timed = $derived(!lead && timeWindow !== undefined);
   const list = getContext<GroupedListContext | undefined>(GROUPED_LIST_CONTEXT);
   const leadBesideContent = $derived(timed && list?.widestTimeColumn === true);
+  // The window up to and with its first dash, then the rest.
+  const windowParts = $derived(
+    /^(.*?[-–—])(.+)$/su.exec(timeWindow ?? '')?.slice(1) ?? [timeWindow],
+  );
 
   const generatedId = $props.id();
   const hasActions = $derived(actions !== undefined && actions.length > 0);
@@ -151,12 +155,22 @@
   </div>
 {/snippet}
 
+<!-- In a `widest` column a window may wrap after its dash and nowhere else. The two halves touch in
+     the markup, so copied and spoken text are the window as it was given. -->
 {#snippet timedLead()}
   <div
     class="cinder-grouped-list-item__lead cinder-grouped-list-item__lead--timed"
     data-cinder-urgency={urgency}
   >
-    <span class="cinder-grouped-list-item__lead-window">{timeWindow}</span>
+    <span class="cinder-grouped-list-item__lead-window">
+      {#if leadBesideContent}
+        {#each windowParts as part, index (index)}{#if index > 0}<wbr />{/if}<span
+            class="cinder-grouped-list-item__lead-window-part">{part}</span
+          >{/each}
+      {:else}
+        {timeWindow}
+      {/if}
+    </span>
     {#if timeCaption}
       <span class="cinder-grouped-list-item__lead-caption">{timeCaption}</span>
     {/if}

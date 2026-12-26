@@ -20,7 +20,7 @@ The headings follow Cinder’s [group label pattern](../../../../core/documentat
 
 ## The time column
 
-In a time-led list, `timeColumn="widest"` makes one time column as wide as the widest window or caption in the list, so a long window such as "10:30 pm–12:30 am" never runs into the name, and short windows leave no empty gap. Every row uses that width and the names line up. It is plain CSS (a subgrid), so it works in server HTML that is never hydrated. Set `--cinder-grouped-list-item-time-column-min-width` for a column that never goes narrower, such as to keep two lists aligned, and give a `<Skeleton variant="grouped" timed timeColumn="widest">` placeholder the same minimum, or the column jumps when the rows load. The leading slot is a column of the list too, so one row with a `leading` snippet indents every row's time.
+In a time-led list, `timeColumn="widest"` makes one time column as wide as the widest window or caption in the list, so a long window such as "10:30 pm–12:30 am" never runs into the name, and short windows leave no empty gap. Every row uses that width and the names line up. Where the box is too narrow for that, the column gives way to the name: a window wraps after its dash, never inside "10:30 pm", and captions wrap between words, while the name keeps about `8rem` and every word whole. With enlarged text, or in a box under `17rem`, every time goes above its name. In a box under `21rem`, a photo or an `action` button goes under the row's text. It is plain CSS (a subgrid), so it works in server HTML that is never hydrated. Set `--cinder-grouped-list-item-time-column-min-width` for a column that stays at least that wide wherever the name still has its room, such as to keep two lists aligned, and give a `<Skeleton variant="grouped" timed timeColumn="widest">` placeholder the same minimum, or the column jumps when the rows load. The leading slot is a column of the list too, so one row with a `leading` snippet indents every row's time.
 
 ```svelte
 <div style="--cinder-grouped-list-item-time-column-min-width: 7rem">
@@ -30,7 +30,7 @@ In a time-led list, `timeColumn="widest"` makes one time column as wide as the w
 </div>
 ```
 
-With `widest` the list's own width, not each row's, decides when a time-led row takes its narrow form.
+With `widest` the list's own width, not each row's, decides when a time-led row takes its narrow form. At any width, a stale age and a trailing value that don't fit beside the name move under it together.
 
 ## Usage
 
@@ -86,7 +86,7 @@ When the group shows only part of a set (the latest events of a run, the first f
 | `hiddenFields` | `object` | no | — | Extra values the quick-add form submits, by name, each rendered as a hidden input. |
 | `method` | `"get"` \| `"post"` | no | `"post"` | The quick-add form's method. `get` puts the field values in the URL. |
 | `name` | `string` | no | — | The name the quick-add text is submitted under. Required with `action`. |
-| `timeColumn` | `"fixed"` \| `"widest"` | no | `"fixed"` | How time-led rows size their time column. `fixed` gives every list the same width, set with `--cinder-grouped-list-item-time-column-width`. `widest` makes one column as wide as the list's widest window or caption, so no window runs past it and short ones leave no gap; a page sets its minimum with `--cinder-grouped-list-item-time-column-min-width`. |
+| `timeColumn` | `"fixed"` \| `"widest"` | no | `"fixed"` | How time-led rows size their time column. `fixed` gives every list the same width, set with `--cinder-grouped-list-item-time-column-width`. `widest` makes one column as wide as the list's widest window or caption, so no window runs past it and short ones leave no gap; in a narrow box a long window wraps after its dash so the name keeps its room. A page sets the column's minimum with `--cinder-grouped-list-item-time-column-min-width`. |
 | `children` | `(opaque)` | no | — | The rows: GroupedListItem elements. Not expressible in JSON Schema; see the component types for the signature. |
 | `more` | `(opaque)` | no | — | A link to the full set when the group shows only part of it ("View the whole History"), drawn under the group as a Cinder `Link` in its `more` form, on the group's edge, as the header and footer are. It renders after `footer` when both are set. Use it instead of a link placed after the GroupedList, which nothing spaces or insets. It always navigates, so it takes an `href` and no callback. Not expressible in JSON Schema; see the component types for the signature. |
 | `onItemAdd` | `(opaque)` | no | — | Adds a quick-add first row: a leading accent "+", a borderless input and a submit button. Submitting calls this with the trimmed text and clears the input; an empty entry is ignored. `action` adds the row too. Not expressible in JSON Schema; see the component types for the signature. |

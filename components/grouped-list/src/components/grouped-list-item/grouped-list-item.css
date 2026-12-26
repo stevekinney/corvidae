@@ -950,7 +950,9 @@
      queries read. */
   .cinder-grouped-list__group[data-cinder-time-column='widest'] {
     display: grid;
-    grid-template-columns: auto max-content minmax(0, 1fr);
+    /* The time takes its widest text while the rest keeps what it needs, and gives way to it by
+       breaking a window after its dash. */
+    grid-template-columns: auto minmax(min-content, max-content) minmax(min-content, 1fr);
     container: cinder-grouped-list-item / inline-size;
   }
 
@@ -979,8 +981,10 @@
     grid-area: 1 / 2;
     align-self: stretch;
     inline-size: auto;
-    min-inline-size: calc(
-      var(--cinder-grouped-list-item-time-column-min-width, 0px) + var(--cinder-space-3)
+    /* The page's least width, up to what leaves the name its own. */
+    min-inline-size: min(
+      calc(var(--cinder-grouped-list-item-time-column-min-width, 0px) + var(--cinder-space-3)),
+      max(0px, 100cqi - 11.5rem)
     );
     margin: 0;
     padding-block: var(--cinder-space-2-5);
@@ -1072,15 +1076,16 @@
     .cinder-grouped-list__group[data-cinder-time-column='widest']
       > .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: minmax(min-content, 1fr);
     }
 
     .cinder-grouped-list__group[data-cinder-time-column='widest']
       > .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo) {
-      /* A long window leaves less here than a fixed column does, so the photo gives up more of its
-         width before the row would run past its end. */
-      grid-template-columns: minmax(3rem, 1fr) minmax(0, calc(3.5rem + var(--cinder-space-3)));
+      /* The photo gives up width down to 3rem before a window breaks no further. */
+      grid-template-columns:
+        minmax(min-content, 1fr)
+        minmax(calc(3rem + var(--cinder-space-3)), calc(3.5rem + var(--cinder-space-3)));
     }
 
     .cinder-grouped-list__group[data-cinder-time-column='widest']
@@ -1089,39 +1094,202 @@
       > .cinder-grouped-list-item__actions {
       grid-column: 1 / -1;
     }
+  }
 
-    @container cinder-grouped-list-item (width < 20rem) {
-      .cinder-grouped-list__group[data-cinder-time-column='widest']
-        > .cinder-grouped-list-item.cinder-grouped-list-item--timed
-        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
-          .cinder-grouped-list-item__subtitle
-        )
-        :is(
-          .cinder-grouped-list-item__suggested,
-          .cinder-grouped-list-item__title,
-          .cinder-grouped-list-item__meta,
-          .cinder-grouped-list-item__subtitle
-        ) {
-        grid-column: 1;
-      }
+  /* The window's halves stay whole; it wraps between them. */
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
+    > .cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__lead
+    > .cinder-grouped-list-item__lead-window {
+    white-space: normal;
+  }
 
-      .cinder-grouped-list__group[data-cinder-time-column='widest']
-        > .cinder-grouped-list-item.cinder-grouped-list-item--timed
-        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
-          .cinder-grouped-list-item__subtitle
-        )
-        .cinder-grouped-list-item__subtitle {
-        grid-column: 1 / -1;
-      }
+  .cinder-grouped-list-item__lead-window-part {
+    white-space: nowrap;
+  }
 
-      .cinder-grouped-list__group[data-cinder-time-column='widest']
-        > .cinder-grouped-list-item.cinder-grouped-list-item--timed
-        > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
-          .cinder-grouped-list-item__subtitle
-        )
-        > .cinder-grouped-list-item__photo {
-        grid-column: 2;
-      }
+  /* The name keeps 8rem and every word whole: the time gives way to it first. */
+  .cinder-grouped-list__group[data-cinder-time-column='widest']
+    > .cinder-grouped-list-item--timed
+    > .cinder-grouped-list-item__content
+    > .cinder-grouped-list-item__heading
+    > .cinder-grouped-list-item__text
+    > .cinder-grouped-list-item__title {
+    min-inline-size: 8rem;
+    overflow-wrap: break-word;
+  }
+
+  /* A wider list keeps the age and value together: they move under the name as one group, and the
+     photo stays at the row's end. */
+  @container cinder-grouped-list-item (width >= 26rem) {
+    /* The row does not wrap, so the time gives way before the photo leaves the name's line. */
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:not(:has(> .cinder-grouped-list-item__actions)) {
+      flex-wrap: nowrap;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading {
+      display: flex;
+      flex: 1 1 0;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: var(--cinder-space-0-5) var(--cinder-space-3);
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__meta {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--cinder-space-3);
+      margin-inline-start: auto;
+    }
+
+    /* The value's cap is a share of the row, and the group is only as wide as its parts. */
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__meta
+      > .cinder-grouped-list-item__trailing {
+      max-inline-size: none;
+    }
+
+    /* The heading's lines are the narrow row's: the name, the group beside or under it, then the
+       subtitle. */
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__text {
+      display: contents;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__text
+      > .cinder-grouped-list-item__title {
+      flex: 1 1 0;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__text
+      > .cinder-grouped-list-item__subtitle {
+      flex: 0 0 100%;
+      order: 1;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__text
+      > .cinder-grouped-list-item__suggested {
+      flex: 0 0 100%;
+      order: -1;
+    }
+  }
+
+  /* A phone's row has no room for a long window, the name and a photo or a button side by side:
+     the photo or the button goes under the text. */
+  @container cinder-grouped-list-item (width < 21rem) {
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(
+        > :is(.cinder-grouped-list-item__photo, .cinder-grouped-list-item__action)
+      ) {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content:has(
+        > :is(.cinder-grouped-list-item__photo, .cinder-grouped-list-item__action)
+      )
+      > .cinder-grouped-list-item__heading {
+      display: flex;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__photo {
+      align-self: flex-start;
+      inline-size: 3.5rem;
+      margin: 0;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__action {
+      align-self: flex-start;
+      margin: 0;
+    }
+  }
+
+  /* Enlarged text, or a box too small for two columns: every time goes above its name. */
+  @container cinder-grouped-list-item (width < 17rem) {
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__lead {
+      grid-area: 1 / 2 / 2 / -1;
+      align-items: flex-start;
+      min-inline-size: 0;
+      padding-block-end: 0;
+      padding-inline-end: var(--cinder-space-2);
+      border-block-end-width: 0;
+      text-align: start;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content {
+      grid-area: 2 / 2 / 3 / -1;
+      padding-block-start: var(--cinder-space-0-5);
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__leading {
+      grid-row: 1 / 3;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__text
+      > .cinder-grouped-list-item__title {
+      min-inline-size: auto;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item--timed
+      > .cinder-grouped-list-item__content
+      > .cinder-grouped-list-item__heading
+      > .cinder-grouped-list-item__text
+      > .cinder-grouped-list-item__suggested {
+      margin-block-start: 0;
+    }
+
+    .cinder-grouped-list__group[data-cinder-time-column='widest']
+      > .cinder-grouped-list-item.cinder-grouped-list-item--timed[data-cinder-suggested]
+      > .cinder-grouped-list-item__lead {
+      padding-block-start: var(--cinder-space-2-5);
     }
   }
 
@@ -1130,7 +1298,12 @@
   .cinder-grouped-list-item.cinder-grouped-list-item--timed
     .cinder-grouped-list-item__lead[data-cinder-time-column='widest'] {
     inline-size: auto;
-    min-inline-size: var(--cinder-grouped-list-item-time-column-min-width, 0px);
+    min-inline-size: min(
+      var(--cinder-grouped-list-item-time-column-min-width, 0px),
+      /* The list's cap, measured from inside a row: less the row's start padding, and no gap
+         after the column to take off. */
+        max(0px, 100cqi - 11.5rem + var(--cinder-space-4) - var(--cinder-space-3))
+    );
   }
 
   /* ----------------------------------------

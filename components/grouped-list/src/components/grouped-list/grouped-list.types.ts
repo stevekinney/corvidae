@@ -56,8 +56,9 @@ export type GroupedListProps = SharedHtmlAttributes &
     /**
      * How time-led rows size their time column. `fixed` gives every list the same width, set with
      * `--cinder-grouped-list-item-time-column-width`. `widest` makes one column as wide as the
-     * list's widest window or caption, so no window runs past it and short ones leave no gap; a
-     * page sets its minimum with `--cinder-grouped-list-item-time-column-min-width`.
+     * list's widest window or caption, so no window runs past it and short ones leave no gap; in a
+     * narrow box a long window wraps after its dash so the name keeps its room. A page sets the
+     * column's minimum with `--cinder-grouped-list-item-time-column-min-width`.
      * @default 'fixed'
      */
     timeColumn?: 'fixed' | 'widest';

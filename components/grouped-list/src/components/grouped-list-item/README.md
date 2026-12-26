@@ -71,7 +71,7 @@ The name leads. In a row at least 26rem wide the name keeps at least 10rem, and 
 Set these CSS custom properties on a row, or on an ancestor, to change a time-led row. Unset, the row looks as it always has. Set them on an ancestor the list shares with its `<Skeleton variant="grouped" timed />` placeholder, so the two line up.
 
 - `--cinder-grouped-list-item-time-column-width`: the width of the window column, `7rem` by default and `6.25rem` in a row narrower than 26rem. One value sets both, so keep it wide enough for your longest window, which never wraps. A `lead` snippet's column does not read it.
-- `--cinder-grouped-list-item-time-column-min-width`: the least width of the window column in a `GroupedList` with `timeColumn="widest"`, where the column is otherwise as wide as the list's widest window or caption and the fixed width above is not read. Unset, there is no minimum.
+- `--cinder-grouped-list-item-time-column-min-width`: the least width of the window column in a `GroupedList` with `timeColumn="widest"`, where the column is otherwise as wide as the list's widest window or caption and the fixed width above is not read. In a narrow box the minimum gives way so the name keeps its room. Unset, there is no minimum.
 - `--cinder-grouped-list-item-time-caption-font-size`: the size of the line under the window, `var(--cinder-text-sm)` by default and `var(--cinder-text-xs)` in a narrow row. One value sets both. The subtitle and the trailing value do not read it.
 
 The window's size is `--cinder-text-xl`, and `--cinder-text-lg` in a narrow row.

@@ -98,9 +98,10 @@ for (const direction of DIRECTIONS) {
       expect(Math.min(...photoRow.endGaps)).toBeCloseTo(8, 0);
 
       const [minimum] = await readRows(page, `minimum-${width}`);
-      expect(minimum!.column).toBeCloseTo(176, 0);
+      // A narrow box caps the page's minimum at what leaves the name its own.
+      expect(minimum!.column).toBeCloseTo(width === 360 ? 164 : 176, 0);
       const [skeleton] = await readRows(page, `skeleton-${width}`);
-      expect(skeleton!.column).toBeCloseTo(176, 0);
+      expect(skeleton!.column).toBeCloseTo(minimum!.column, 0);
 
       // A list inside a row keeps its own fixed column; the outer one sizes to its own window.
       const [outer] = await readRows(page, `nested-${width}`);
@@ -177,4 +178,170 @@ test('a one-line linked row sits where it does in a fixed column', async ({ page
       expect(widest![index], `${part} at ${width}px`).toBeCloseTo(fixed![index]!, 0);
     }
   }
+});
+
+const NARROW = new URL('./server-rendered/time-column-narrow.svelte', import.meta.url).pathname;
+const WIDTHS = [288, 358, 424, 480, 720];
+const LISTS = ['short', 'long', 'photo', 'glyph', 'minimum'];
+const narrow = new Map<string, ServerRenderedPage>();
+
+test.beforeAll(async () => {
+  narrow.set('plain', await renderServerPage(NARROW, { zoom: false }));
+  narrow.set('zoom', await renderServerPage(NARROW, { zoom: true }));
+});
+
+async function openNarrow(page: Page, size: string): Promise<void> {
+  await resizeAndSettle(page, { width: 900, height: 900 });
+  await openServerRenderedPage(page, narrow.get(size)!, {
+    path: `/server-rendered/time-column-narrow-${size}`,
+  });
+}
+
+/** What each row of one list draws: its words, its parts and whether anything leaves the list. */
+function readNarrow(page: Page, testId: string) {
+  return page.getByTestId(testId).evaluate((box) => {
+    const list = box.querySelector('ul')!;
+    const listBox = list.getBoundingClientRect();
+    return [...list.querySelectorAll(':scope > li')].map((row) => {
+      const part = (name: string) => row.querySelector(`.cinder-grouped-list-item__${name}`);
+      const rect = (name: string) => part(name)?.getBoundingClientRect();
+      // Words that take more than one line box, in the name and in each half of the window.
+      const broken = (element: Element, pattern: RegExp) => {
+        const found: string[] = [];
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const match of node.textContent!.matchAll(pattern)) {
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            if (range.getClientRects().length > 1) found.push(match[0]);
+          }
+        }
+        return found;
+      };
+      const title = rect('title')!;
+      const window_ = part('lead-window')!;
+      const lead = rect('lead')!;
+      const stale = rect('stale');
+      const value = rect('trailing');
+      const photo = rect('photo');
+      const outside = [...row.querySelectorAll('*')].filter((element) => {
+        const found = element.getBoundingClientRect();
+        return (
+          found.width > 1 && (found.right > listBox.right + 0.5 || found.left < listBox.left - 0.5)
+        );
+      });
+      const overlaps =
+        lead.right > title.left + 0.5 &&
+        title.right > lead.left + 0.5 &&
+        rect('lead-window')!.bottom > title.top + 0.5 &&
+        title.bottom > rect('lead-window')!.top + 0.5;
+      return {
+        brokenName: broken(part('title')!, /\S+/g),
+        brokenWindow: broken(window_, /[^–]+–?/g),
+        windowText: window_.textContent,
+        windowHeight: rect('lead-window')!.height,
+        nameWidth: title.width,
+        beside: title.left >= lead.right - 0.5,
+        above: lead.bottom <= title.top + 0.5,
+        overlaps,
+        outside: outside.map((element) => element.getAttribute('class')),
+        metaApart: stale && value ? Math.abs(stale.top - value.top) : 0,
+        // The name's box must not run into the photo or the button beside it.
+        collides: ['photo', 'action'].filter((name) => {
+          const other = rect(name);
+          return (
+            other !== undefined &&
+            other.top < title.bottom &&
+            other.bottom > title.top &&
+            title.right > other.left + 0.5
+          );
+        }),
+        valueCut: [part('trailing')].some(
+          (found) => found !== null && found.scrollWidth > found.clientWidth,
+        ),
+        photo: photo && {
+          width: photo.width,
+          fromEnd: row.getBoundingClientRect().right - photo.right,
+          onNameLine: photo.top < title.bottom,
+        },
+      };
+    });
+  });
+}
+
+for (const size of ['plain', 'zoom']) {
+  const rem = size === 'zoom' ? 32 : 16;
+  for (const width of size === 'zoom' ? [288, 390, 424, 480, 720] : WIDTHS) {
+    test(`a ${width}px widest list keeps its words whole at ${size} text`, async ({ page }) => {
+      await openNarrow(page, size);
+      for (const list of LISTS) {
+        for (const [index, row] of (await readNarrow(page, `${list}-${width}`)).entries()) {
+          const which = `${list} row ${index}`;
+          expect.soft(row.brokenName, `${which}: name words`).toEqual([]);
+          expect.soft(row.brokenWindow, `${which}: window halves`).toEqual([]);
+          expect.soft(row.outside, `${which}: overflow`).toEqual([]);
+          expect.soft(row.overlaps, `${which}: time over name`).toBe(false);
+          expect.soft(row.collides, `${which}: name over photo or button`).toEqual([]);
+          expect.soft(row.metaApart, `${which}: age and value`).toBeLessThan(6);
+          expect.soft(row.valueCut, `${which}: value cut off`).toBe(false);
+          // Beside the time, a name keeps about 8rem; under it, it has the row.
+          expect.soft(row.beside || row.above, `${which}: placed`).toBe(true);
+          if (row.beside) expect.soft(row.nameWidth, `${which}: floor`).toBeGreaterThan(7.9 * rem);
+          if (row.photo) {
+            expect.soft(row.photo.width, `${which}: photo`).toBeGreaterThanOrEqual(3 * rem - 0.5);
+            if (size === 'plain' && width >= 358) {
+              expect.soft(row.photo.onNameLine, `${which}: photo line`).toBe(true);
+              expect.soft(row.photo.fromEnd, `${which}: photo end`).toBeLessThan(40);
+            }
+          }
+          if (size === 'zoom' && width <= 390) {
+            expect.soft(row.above, `${which}: large text stacks`).toBe(true);
+          }
+          if (size === 'plain' && (list === 'short' || width === 720)) {
+            expect.soft(row.beside, `${which}: side by side`).toBe(true);
+          }
+          if (width === 720 && size === 'plain') {
+            expect.soft(row.windowHeight, `${which}: one line`).toBeLessThan(32);
+          }
+        }
+      }
+      const [long] = await readNarrow(page, `long-${width}`);
+      expect(long!.windowText).toBe('10:30 pm–12:30 am');
+    });
+  }
+}
+
+test('each separator is as visible in forced colors as a fixed list’s', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await resizeAndSettle(page, { width: 900, height: 900 });
+  await openServerRenderedPage(page, rendered.get('ltr')!, {
+    path: '/server-rendered/time-column-ltr',
+  });
+
+  /** The colour painted on each row's bottom line, in the middle of each half. */
+  const painted = async (testId: string) => {
+    const rows = page.getByTestId(testId).locator('.cinder-grouped-list-item');
+    const found: string[][] = [];
+    for (const row of await rows.all()) {
+      await row.scrollIntoViewIfNeeded();
+      const halves: string[] = [];
+      for (const half of ['lead', 'content']) {
+        const box = (await row.locator(`.cinder-grouped-list-item__${half}`).boundingBox())!;
+        const bottom = (await row.boundingBox())!;
+        const image = await page.screenshot({
+          clip: { x: box.x + box.width / 2, y: bottom.y + bottom.height - 1, width: 1, height: 1 },
+        });
+        halves.push(image.toString('base64'));
+      }
+      found.push(halves);
+    }
+    return found;
+  };
+
+  const widest = await painted('one-widest-720');
+  const fixed = await painted('one-fixed-720');
+  expect(widest[0]![0], 'the lead half is painted as the content half').toBe(widest[0]![1]);
+  expect(widest.map((halves) => halves[1])).toEqual(fixed.map((halves) => halves[1]));
+  expect(widest[0]![0], 'a line, not the surface').not.toBe(widest[1]![0]);
 });
