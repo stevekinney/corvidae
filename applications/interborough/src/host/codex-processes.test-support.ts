@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { FakeAppServer } from '../../../../packages/codex-app-server/src/fake-app-server.test-support.ts';
 import { CHATGPT_SPENDING_FAILURES } from './chatgpt-plan.ts';
 import { createCodexHost, type CodexHostOptions } from './codex-host.ts';
+import { processEnvironment } from './environment-configuration.ts';
 
 const APP_SERVER = fileURLToPath(
   new URL(
@@ -129,7 +130,7 @@ export type CodexHarness = Awaited<ReturnType<typeof createCodexHarness>>;
 
 async function createCodexHarness(harness: CodexHarnessOptions = {}) {
   // No Codex installed on this machine may be found, let alone started.
-  const searchPath = process.env['PATH'];
+  const searchPath = processEnvironment()['PATH'];
   process.env['PATH'] = '/usr/bin:/bin';
   const home = await realpath(await mkdtemp(join(tmpdir(), 'cx-')));
   const workspace = join(home, 'work');

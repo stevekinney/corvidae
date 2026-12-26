@@ -290,7 +290,9 @@ type HostEligibilityOptions = {
   readonly readCredential: CredentialReader;
   /**
    * The failure codes that spend a selection. Every failure does where this is absent. Name them
-   * where a later call may run after an ordinary failure, such as `['reauthorize']`.
+   * where a later call may run after an ordinary failure, such as `['reauthorize']`. A failure of
+   * a named code spends only while the selection its call was admitted under is still the one held:
+   * a rejection of a replaced credential says nothing about its replacement.
    */
   readonly spendingFailures?: readonly ProviderFailureCode[];
 };
@@ -579,6 +581,12 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
           if (call.notPermitted || passingCause(call) !== undefined) return;
           // The bound is the host's own generation at the moment it records, read inside the swap.
           await update((current) => {
+            const held = [...current.selections.values()];
+            if (
+              spending !== undefined &&
+              !held.some(({ selectionId }) => selectionId === report.selectionId)
+            )
+              return null;
             const through = current.blocked.get(scope) ?? 0;
             if (through >= current.generation) return null;
             const blocked = new Map(current.blocked);

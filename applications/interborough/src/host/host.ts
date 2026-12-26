@@ -162,7 +162,6 @@ import { sha256HexSync } from '@lostgradient/cryptography';
 import {
   chatgptEligibility,
   createCredentialEligibilityStore,
-  installationEnvironment,
   workloadOfRun,
 } from '@lostgradient/host-eligibility';
 import {
@@ -208,6 +207,7 @@ import { openAtAddresses, type HostAddresses } from './applications-by-address.t
 import { publishedBrowserBuildDirectory } from './build-info.ts';
 import {
   CHATGPT_CONNECTION_ID,
+  CHATGPT_SPENDING_FAILURES,
   createChatgptPlan,
   type ChatgptPlan,
   type ChatgptPlanOptions,
@@ -948,6 +948,23 @@ function hostedIngressForHost(
   });
 }
 
+/**
+ * The trusted deployment facts: what the home says it is (never inferred from its mode), and
+ * whether hosted ingress is on. Only one person's own machine, held by one instance, that can also
+ * keep a local credential is the user's installation. A hosted host (COR-3303) or a shared home
+ * with a writable local store is not, and names no environment, so the plan is refused as
+ * `deployment`.
+ */
+function environmentOfHost(
+  hosted: HostedIngress | undefined,
+  capabilities: Parameters<typeof installationEnvironment>[0],
+  localCredentialStorage: boolean,
+): ReturnType<typeof installationEnvironment> {
+  return hosted === undefined
+    ? installationEnvironment(capabilities, localCredentialStorage)
+    : undefined;
+}
+
 /** The operator's member directory: in hosted mode, the one read before the host opened. */
 function directoryOption(
   options: HostOptions,
@@ -1473,15 +1490,11 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const eligibilityState = createCredentialEligibilityStore(chatgptStore, {
       renamed: { [CHATGPT_CONNECTION_ID]: planConnection.id },
     });
-    // The trusted deployment facts: what the home says it is (never inferred from its mode), and
-    // whether hosted ingress is on. Only one person's own machine, held by one instance, that can
-    // also keep a local credential is the user's installation. A hosted host (COR-3303) or a
-    // shared home with a writable local store is not, and names no environment, so the plan is
-    // refused as `deployment`.
-    const confirmedEnvironment =
-      hosted === undefined
-        ? installationEnvironment(bungalow.capabilities, localCredentialStorage)
-        : undefined;
+    const confirmedEnvironment = environmentOfHost(
+      hosted,
+      bungalow.capabilities,
+      localCredentialStorage,
+    );
     // Who may list, manage and use a connection (COR-3235): the plan's dispatch and the routes ask it.
     const connectionGate = createHostConnections({
       credentials,
@@ -1519,6 +1532,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             workspace: bungalow.deploymentId,
             deployment: bungalow.deploymentId,
             state: eligibilityState,
+            spendingFailures: CHATGPT_SPENDING_FAILURES,
           },
           binding,
           planConnection.id,

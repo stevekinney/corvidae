@@ -25,6 +25,7 @@ import {
   type CodexConnectionFacts,
   type CodexPlan,
 } from './codex-connections.ts';
+import { processEnvironment } from './environment-configuration.ts';
 
 /** Host services and credentials used to run Codex. */
 export interface CodexHostOptions {
@@ -86,7 +87,7 @@ export function createCodexHost(options: CodexHostOptions) {
   async function locate(): Promise<CodexExecutableResolution> {
     const { executableVersion } = await import('./codex-process.ts');
     const { locateCodexExecutable } = await import('@lostgradient/codex-app-server');
-    const found = Bun.which('codex', { PATH: process.env['PATH'] ?? '' }) ?? undefined;
+    const found = Bun.which('codex', { PATH: processEnvironment()['PATH'] ?? '' }) ?? undefined;
     return locateCodexExecutable({
       candidates: [installed, found !== undefined && isAbsolute(found) ? found : undefined],
       probe: (executable) => executableVersion(executable),

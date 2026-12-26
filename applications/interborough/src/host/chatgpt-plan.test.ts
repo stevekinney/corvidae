@@ -49,6 +49,7 @@ import {
 import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 import {
   CHATGPT_CONNECTION_ID,
+  CHATGPT_SPENDING_FAILURES,
   ChatgptOlderRecordError,
   createChatgptPlan,
   type ChatgptPlanOptions,
@@ -420,6 +421,7 @@ async function createHarness(options: HarnessOptions = {}) {
             workspace: 'deployment-1',
             deployment: 'deployment-1',
             state: createCredentialEligibilityStore(planStore),
+            spendingFailures: CHATGPT_SPENDING_FAILURES,
           },
           binding,
           CHATGPT_CONNECTION_ID,
@@ -2133,6 +2135,39 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     expect(h.client.calls).toHaveLength(2);
     expect(await h.signedIn()).toBe(true);
     h.expectNoSecrets(first, second);
+  });
+
+  test('a passing failure of a call spends nothing, and the next call runs (COR-3257)', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const generate = h.generate();
+    h.client.failure = Object.assign(new Error('the server failed'), { status: 500 });
+    await h.failure(generate(context()));
+
+    h.client.failure = undefined;
+    await generate(context());
+
+    expect(await h.plan.status()).toMatchObject({ signedIn: true });
+  });
+
+  test('a rejection that arrives after a new sign-in leaves the new one in use (COR-3257)', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const generate = h.generate();
+    const release = Promise.withResolvers<void>();
+    h.client.gate = release.promise;
+    h.client.failure = Object.assign(new Error('unauthorized'), { status: 401 });
+    const older = h.failure(generate(context()));
+    await waitUntil(() => h.client.calls.length === 1, { message: 'the call to be sent' });
+    await h.signInThroughBrowser();
+    release.resolve();
+    await older;
+
+    h.client.gate = undefined;
+    h.client.failure = undefined;
+    await h.generate()(context());
+
+    expect(await h.plan.status()).toMatchObject({ signedIn: true });
   });
 
   test('a call the person aborted is not a plan failure and records nothing', async () => {

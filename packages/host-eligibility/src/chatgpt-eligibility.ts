@@ -6,7 +6,11 @@
  * @module chatgpt-eligibility
  */
 
-import type { ExecutionEnvironment, ProviderCapability } from '@lostgradient/model-connections';
+import type {
+  ExecutionEnvironment,
+  ProviderCapability,
+  ProviderFailureCode,
+} from '@lostgradient/model-connections';
 
 import {
   createHostEligibility,
@@ -42,6 +46,8 @@ export type ChatgptEligibilityFacts = {
   readonly deployment: string;
   /** The authoritative store of the eligibility record. */
   readonly state: EligibilityStateStore;
+  /** The failure codes that spend a selection, as {@link createHostEligibility} takes them. */
+  readonly spendingFailures?: readonly ProviderFailureCode[];
 };
 
 /**
@@ -65,6 +71,7 @@ export function chatgptEligibility(
     workspace,
     deployment,
     state: facts.state,
+    ...(facts.spendingFailures === undefined ? {} : { spendingFailures: facts.spendingFailures }),
     connection: async (id) =>
       id === connectionId
         ? {
