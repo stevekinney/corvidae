@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3624",
+  "branch": "steve/cor-3604-bands-and-segments",
+  "checkedAt": "05213f738a7533cacdccde67a0f2534859120179",
+  "briefVersion": "eb73fa62a8dc",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "segmented-control-disabled.playwright.ts: every disabled label is GrayText"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same test, divided and undivided"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "same test: attached, detached, tablist, stacked, wholly, navigation"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "same test: Canvas fill, GrayText outline, focus outline"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "fails on base in light and dark forced colors"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "light, dark and rtl captures of the disabled fixtures are byte-identical to base"
+    }
+  ]
+}
