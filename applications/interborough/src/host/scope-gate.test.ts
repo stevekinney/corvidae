@@ -97,10 +97,16 @@ describe('bureauScopeRefusal', () => {
     'interborough.connections.disconnect',
     'interborough.connections.grants.create',
     'interborough.connections.grants.revoke',
-  ])('refuses the connection write %s to a session without settings:write', async (method) => {
-    const refusal = await bureauScopeRefusal(jsonRpc(call(method)), lacking('settings:write'));
-    expect(await refusal?.json()).toMatchObject({ error: { data: { scope: 'settings:write' } } });
-  });
+    'interborough.workers.pairing.create',
+    'interborough.workers.pairing.cancel',
+    'interborough.workers.revoke',
+  ])(
+    'refuses the connection or Worker write %s to a session without settings:write',
+    async (method) => {
+      const refusal = await bureauScopeRefusal(jsonRpc(call(method)), lacking('settings:write'));
+      expect(await refusal?.json()).toMatchObject({ error: { data: { scope: 'settings:write' } } });
+    },
+  );
 
   test('refuses the checks list to a session without runs:read, and sends it on to one that holds it (COR-2113)', async () => {
     expect(BUREAU_METHOD_SCOPES.get('bureau.checks.list')).toBe('runs:read');
