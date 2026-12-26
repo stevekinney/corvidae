@@ -2,6 +2,11 @@
 
 ## 0.44.0
 
+- A `SegmentedControl` that scrolls fades each end that hides options, on any background. A focused option and the chosen one are scrolled clear of the fade, without scrolling the page.
+- On the `PageHeader` accent band the eyebrow and description are a translucent white. On the accent and night bands no `SegmentedControl` pill drops a shadow and radios are drawn for the band. The dot pattern ends above the actions row.
+- In forced colors every disabled `SegmentedControl` label is `GrayText`, and a disabled chosen option no longer takes the selection fill. A chosen tab keeps its bar there, enabled or disabled.
+- `PageHeader`'s `actionsNote` has a column at least 6rem wide, so it no longer wraps a few letters per line under an icon button. With a note, the create "+" keeps the edge it has without one.
+- A `PageHeader` title shown in full in a face taller than its line no longer gets a tooltip and a tab stop.
 - Comfortable density no longer darkens the light inset fill: wells, filled fields and borderless lists draw the shared `--cinder-surface-inset`, `oklch(95.5% 0.002 265)`, in place of 92.5%. Dark is unchanged.
 - A linked or clickable `plain` `Card` now shows hover and press: a tint behind it, 12px past its words on both sides. In forced colors the card's own edge thickens in the highlight color instead. At rest it draws nothing, as before.
 - `AppBar`'s back chevron points right on a right-to-left page, where it pointed into the title. A left-to-right region inside one keeps it pointing left.
