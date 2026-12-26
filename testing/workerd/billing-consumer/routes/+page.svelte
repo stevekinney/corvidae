@@ -40,27 +40,43 @@
     processing: 'Processing',
   };
 
+  const purchases = $derived(data.summary?.purchases ?? []);
+  const packStatus = $derived(held(purchases, 'export-pack'));
+  // Whether what the account has opens exporting now.
+  const opens = $derived(data.summary?.features.includes('export') ?? false);
+
   const proCard = $derived.by(() => {
     const plan = data.summary?.plan;
     const ends = plan?.endsAt ? inWords(plan.endsAt) : undefined;
     if (!isLive(plan)) {
-      return offer('pro.monthly', 'Get Pro', ends && `Your plan ended on ${ends}.`);
+      const caveat =
+        packStatus === 'owned' && opens
+          ? 'Your export pack already includes this.'
+          : ends && `Your plan ended on ${ends}.`;
+      return offer('pro.monthly', 'Get Pro', caveat);
     }
-    const caveat = ends && `Your plan ends on ${ends}.`;
+    const caveat =
+      plan.status === 'payment-problem'
+        ? 'Your last payment did not go through.'
+        : ends && `Your plan ends on ${ends}.`;
     return had(planLabels[plan.status], 'See your plan', caveat);
   });
 
   const packLabels = { owned: 'Yours', processing: 'Processing', disputed: 'Disputed' };
 
   const packCard = $derived.by(() => {
-    const purchases = data.summary?.purchases ?? [];
-    const status = held(purchases, 'export-pack');
-    if (status) return had(packLabels[status], 'See your purchase');
+    if (packStatus) {
+      const caveat = packStatus === 'disputed' ? 'This payment is disputed.' : undefined;
+      return had(packLabels[packStatus], 'See your purchase', caveat);
+    }
     // A purchase that no longer stands was refunded, or lost to a dispute.
     const reversed = purchases.some((purchase) => purchase.product === 'export-pack')
       ? 'Your earlier purchase was refunded or reversed.'
       : undefined;
-    return offer('export-pack.lifetime', 'Buy the pack', reversed);
+    const onPlan = isLive(data.summary?.plan) && opens;
+    const keeps = onPlan ? 'Keeps exporting if your plan ends.' : undefined;
+    const caveat = [reversed, keeps].filter(Boolean).join(' ');
+    return offer('export-pack.lifetime', 'Buy the pack', caveat);
   });
 </script>
 

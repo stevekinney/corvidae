@@ -722,7 +722,8 @@ export function load({ locals, url }: ServerLoadEvent) {
     ['cancelled', ['neutral', 'You left checkout, and nothing was charged.']],
     ['owned', ['neutral', 'You already have this.']],
     ['disputed', ['warning', 'That payment is disputed.']],
-    ['failed', ['danger', 'That did not work, and nothing was charged. Try again.']],
+    // A checkout or portal that would not open, and a payment that did not go through.
+    ['failed', ['danger', 'Billing could not finish that, and nothing was charged. Try again.']],
   ]);
   const outcome = $derived(outcomes.get(data.outcome ?? ''));
 </script>
@@ -850,27 +851,43 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     processing: 'Processing',
   };
 
+  const purchases = $derived(data.summary?.purchases ?? []);
+  const packStatus = $derived(held(purchases, 'export-pack'));
+  // Whether what the account has opens exporting now.
+  const opens = $derived(data.summary?.features.includes('export') ?? false);
+
   const proCard = $derived.by(() => {
     const plan = data.summary?.plan;
     const ends = plan?.endsAt ? inWords(plan.endsAt) : undefined;
     if (!isLive(plan)) {
-      return offer('pro.monthly', 'Get Pro', ends && `Your plan ended on ${ends}.`);
+      const caveat =
+        packStatus === 'owned' && opens
+          ? 'Your export pack already includes this.'
+          : ends && `Your plan ended on ${ends}.`;
+      return offer('pro.monthly', 'Get Pro', caveat);
     }
-    const caveat = ends && `Your plan ends on ${ends}.`;
+    const caveat =
+      plan.status === 'payment-problem'
+        ? 'Your last payment did not go through.'
+        : ends && `Your plan ends on ${ends}.`;
     return had(planLabels[plan.status], 'See your plan', caveat);
   });
 
   const packLabels = { owned: 'Yours', processing: 'Processing', disputed: 'Disputed' };
 
   const packCard = $derived.by(() => {
-    const purchases = data.summary?.purchases ?? [];
-    const status = held(purchases, 'export-pack');
-    if (status) return had(packLabels[status], 'See your purchase');
+    if (packStatus) {
+      const caveat = packStatus === 'disputed' ? 'This payment is disputed.' : undefined;
+      return had(packLabels[packStatus], 'See your purchase', caveat);
+    }
     // A purchase that no longer stands was refunded, or lost to a dispute.
     const reversed = purchases.some((purchase) => purchase.product === 'export-pack')
       ? 'Your earlier purchase was refunded or reversed.'
       : undefined;
-    return offer('export-pack.lifetime', 'Buy the pack', reversed);
+    const onPlan = isLive(data.summary?.plan) && opens;
+    const keeps = onPlan ? 'Keeps exporting if your plan ends.' : undefined;
+    const caveat = [reversed, keeps].filter(Boolean).join(' ');
+    return offer('export-pack.lifetime', 'Buy the pack', caveat);
   });
 </script>
 
@@ -913,13 +930,12 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 
 ```svelte
 <script lang="ts">
-  import type { PlanState, PurchaseStatus } from '@lostgradient/billing';
+  import type { PlanState, PurchaseState, PurchaseStatus } from '@lostgradient/billing';
   import { Button } from '@lostgradient/cinder/button';
   import { EmptyState } from '@lostgradient/cinder/empty-state';
   import { GroupedList } from '@lostgradient/cinder/grouped-list';
   import { GroupedListItem } from '@lostgradient/cinder/grouped-list-item';
   import { PlanSummary } from '@lostgradient/cinder/plan-summary';
-  import { Stack } from '@lostgradient/cinder/stack';
 
   import AccountButtons from '../../account-buttons.svelte';
   import catalog, { featureNames } from '../../catalog.ts';
@@ -933,9 +949,18 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     owned: '',
     processing: 'Processing',
     disputed: 'Disputed',
-    // Refunded, or lost to a dispute.
-    refunded: 'Returned',
+    // Billing calls a dispute that was lost `refunded` too.
+    refunded: 'Refunded or reversed',
   };
+
+  /** What a purchase that is yours gives, named as the pages name it. */
+  function gives(purchase: PurchaseState): string {
+    if (purchase.status !== 'owned') return '';
+    const product = Object.entries(catalog.products).find(
+      ([name]) => name === purchase.product,
+    )?.[1];
+    return (product?.features ?? []).map((feature) => `${featureNames[feature]}. `).join('');
+  }
 
   function shown(plan: PlanState) {
     const every = plan.price.interval === 'monthly' ? 'a month' : 'a year';
@@ -959,9 +984,13 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     const { nextAmount, renewsAt, price } = plan;
     if (nextAmount === undefined || renewsAt === undefined) return {};
     const amount = money(nextAmount, price.currency);
-    return {
-      statusDescription: () => `Renews on ${inWords(renewsAt)} for ${amount} before tax.`,
-    };
+    const date = inWords(renewsAt);
+    // Less than the price is a discount. Anything else is only said.
+    const sentence =
+      nextAmount < price.amount
+        ? `Your discount makes the next bill ${amount} before tax, on ${date}.`
+        : `Renews on ${date} for ${amount} before tax.`;
+    return { statusDescription: () => sentence };
   }
 
   const plan = $derived(data.summary?.plan);
@@ -977,7 +1006,7 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     {#each purchases as purchase (purchase.id)}
       <GroupedListItem>
         {#snippet title()}{purchase.name}{/snippet}
-        {#snippet subtitle()}Bought {inWords(purchase.purchasedAt)}{/snippet}
+        {#snippet subtitle()}{gives(purchase)}Bought {inWords(purchase.purchasedAt)}{/snippet}
         {#snippet trailing()}{statuses[purchase.status]}{/snippet}
       </GroupedListItem>
     {/each}
@@ -992,6 +1021,7 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   <PlanSummary
     plan={shown(plan)}
     manageAction={{ action: '/billing/portal', fields: { returnTo: '/plan' } }}
+    {...plan.status === 'payment-problem' ? { manageLabel: 'Update payment method' } : {}}
     {...nextBill(plan)}
   />
   {#if purchases.length > 0}
@@ -999,13 +1029,42 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   {/if}
 {:else if purchases.length > 0}
   {@render bought()}
-  <Stack direction="row" align="center" wrap gap="var(--cinder-space-3)">
-    <span>No monthly plan</span>
-    <Button href="/" size="sm" variant="secondary">See pricing</Button>
-  </Stack>
+  <GroupedList header="Monthly plan">
+    <GroupedListItem>
+      {#snippet title()}No monthly plan{/snippet}
+      {#snippet action()}<Button href="/" size="sm" variant="secondary">See pricing</Button
+        >{/snippet}
+    </GroupedListItem>
+  </GroupedList>
 {:else}
   <PlanSummary emptyCallToAction={{ label: 'See pricing', href: '/' }} />
 {/if}
+```
+
+`routes/export/drawing/+server.ts` is what the feature protects: it asks `has` itself, and answers 403 without it.
+
+```ts
+import { error, type RequestEvent } from '@lostgradient/velveteen/server';
+
+// Stands in for a drawing somebody saved.
+const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+  <circle cx="5" cy="5" r="4" />
+</svg>
+`;
+
+export async function GET({ locals: { account, billing } }: RequestEvent) {
+  if (!billing) error(500, 'The handle hook did not run.');
+  // This is what keeps the drawing from a locked account. A page that leaves out the link does not.
+  if (!account || !(await billing.has(account.id, 'export'))) error(403, 'Exporting is not open.');
+  return new Response(DRAWING, {
+    headers: {
+      'content-type': 'image/svg+xml',
+      'content-disposition': 'attachment; filename="drawing.svg"',
+      // Never kept, so that what was open yesterday is asked about again today.
+      'cache-control': 'private, no-store',
+    },
+  });
+}
 ```
 
 `routes/export/+page.server.ts` decides on the server whether the feature is open.
@@ -1026,7 +1085,7 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 }
 ```
 
-`routes/export/+page.svelte` is the locked page.
+`routes/export/+page.svelte` offers the download, or says what would open it.
 
 ```svelte
 <script lang="ts">
@@ -1046,7 +1105,24 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 
   const { pro, 'export-pack': pack } = catalog.products;
 
+  const plan = $derived(data.summary?.plan);
+  const livePlan = $derived(isLive(plan) ? plan : undefined);
   const standing = $derived(held(data.summary?.purchases ?? [], 'export-pack'));
+
+  /** Why exporting is off, when something the account already has explains it. */
+  const why = $derived.by(() => {
+    if (livePlan?.status === 'processing') {
+      return `Your payment for ${pro.name} is still processing, so exporting is off.`;
+    }
+    if (livePlan) {
+      return `Your last payment for ${pro.name} did not go through, so exporting is off.`;
+    }
+    if (standing === 'processing') {
+      return 'Your export pack payment is still processing, so exporting is off.';
+    }
+    if (standing) return 'Your export pack payment is disputed, so exporting is off.';
+    return undefined;
+  });
 </script>
 
 <svelte:head>
@@ -1058,11 +1134,22 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     {#snippet action()}<AccountButtons account={null} />{/snippet}
   </EmptyState>
 {:else if data.open}
-  <Alert variant="success">Exporting is open. Your drawings are ready.</Alert>
+  <Alert variant="success">
+    Exporting is open. Your drawings are ready.
+    {#snippet actions()}
+      <Button href="/export/drawing" download="drawing.svg" size="sm">Download a drawing</Button>
+    {/snippet}
+  </Alert>
 {:else}
-  {#if isLive(data.summary.plan)}
-    <Alert variant="warning">Your {pro.name} plan does not open exporting right now.</Alert>
-    <div><Button href="/plan">See your plan</Button></div>
+  {#if why}
+    <Alert variant="warning">
+      {why}
+      {#snippet actions()}
+        <Button href="/plan" size="sm" variant="secondary">
+          {livePlan ? 'See your plan' : 'See your purchase'}
+        </Button>
+      {/snippet}
+    </Alert>
   {:else}
     <UpgradePrompt
       headingLevel={2}
@@ -1077,15 +1164,21 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
       }}
     />
   {/if}
-  {#if standing}
+  <!-- What else would open it, or how what the account also has stands. -->
+  {#if !standing}
+    <p>
+      Or <Link href="/" underline="always">buy the export pack</Link> once for
+      {money(pack.prices.lifetime.amount, catalog.currency)}.
+    </p>
+  {:else if livePlan}
     <p>
       Your export pack is {standing}.
       <Link href="/plan" underline="always">See your purchase</Link>.
     </p>
   {:else}
     <p>
-      Or <Link href="/" underline="always">buy the export pack</Link> once for
-      {money(pack.prices.lifetime.amount, catalog.currency)}.
+      Or <Link href="/" underline="always">get {pro.name}</Link> for
+      {money(pro.prices.monthly.amount, catalog.currency)} a month.
     </p>
   {/if}
 {/if}

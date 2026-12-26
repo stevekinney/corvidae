@@ -252,7 +252,11 @@ async function open(standIn: StripeStandIn, gate: Gate, dispatchFetch: Dispatch)
   }
 
   /** Follows a checkout form to Stripe, pays, and returns the session and what paying made. */
-  async function pay(account: string, checkout: Form) {
+  async function pay(
+    account: string,
+    checkout: Form,
+    options: { payment?: 'processing'; promotionCode?: string } = {},
+  ) {
     const location = await submit(account, checkout);
     match(location, /^https:\/\/checkout\.stripe\.test\//);
     const { data: customers } = await stripe.customers.list({ limit: 100 });
@@ -261,7 +265,22 @@ async function open(standIn: StripeStandIn, gate: Gate, dispatchFetch: Dispatch)
     );
     const session = listed.flatMap(({ data }) => data).find((one) => one.url === location);
     ok(session, `no Checkout Session at ${location}`);
-    return { session: session.id, ...standIn.completeSession(session.id) };
+    return { session: session.id, ...standIn.completeSession(session.id, options) };
+  }
+
+  /** A code for part of the price, every month, as a seller makes one in Stripe. */
+  async function discountCode(percent: number): Promise<string> {
+    const coupon = await stripe.coupons.create({ percent_off: percent, duration: 'forever' });
+    const promotion = { type: 'coupon' as const, coupon: coupon.id };
+    return (await stripe.promotionCodes.create({ promotion })).code;
+  }
+
+  /** Asks for the drawing the way the page's link does. */
+  async function drawing(account: string | null) {
+    const response = await dispatchFetch(`${origin}/export/drawing`, { headers: cookie(account) });
+    const { status, headers } = response;
+    const attached = headers.get('content-disposition')?.startsWith('attachment') ?? false;
+    return { status, attached, body: await response.text() };
   }
 
   /** Sends what Stripe would: a signed thin event that only says which object changed. */
@@ -330,7 +349,7 @@ async function open(standIn: StripeStandIn, gate: Gate, dispatchFetch: Dispatch)
 
   return {
     ...{ standIn, page, send, submit, formOn, pay, deliver, isOpen, runSchedule, status },
-    ...{ leaveDuringStart, offers, postAccount },
+    ...{ leaveDuringStart, offers, postAccount, discountCode, drawing },
   };
 }
 
@@ -371,6 +390,8 @@ await fromEmpty('the monthly plan', async (application) => {
       ok(notice, `${path} has no notice for ${outcome}`);
       match(notice[0], new RegExp(`data-cinder-variant="${variant}"`), `${path} ${outcome}`);
       ok(html.indexOf('<h1') >= 0 && html.indexOf('<h1') < notice.index, `${path} title order`);
+      if (outcome === 'failed')
+        match(html, /Billing could not finish that, and nothing was charged/);
     }
   }
 
@@ -396,6 +417,12 @@ await fromEmpty('the monthly plan', async (application) => {
 
   strictEqual(await isOpen(ada), false);
   match(await page(ada, '/plan'), /No plan/);
+  // The drawing is kept by its own address, not by the page leaving out the link.
+  for (const visitor of [null, ada]) {
+    const refused = await application.drawing(visitor);
+    strictEqual(refused.status, 403);
+    ok(!refused.body.includes('<svg'), 'a refusal carries the drawing');
+  }
 
   // The locked page's own form.
   const paid = await pay(ada, await formOn(ada, '/export', '/billing/checkout', 'pro.monthly'));
@@ -405,6 +432,12 @@ await fromEmpty('the monthly plan', async (application) => {
   await deliver('v1.checkout.session.completed', paid.session);
   strictEqual(await isOpen(ada), true);
   match(await page(ada, '/plan'), /Renews on/);
+  ok(!(await page(ada, '/plan')).includes('discount'), 'a full price is called a discount');
+  match(await page(ada, '/export'), /href="\/export\/drawing"/);
+  const given = await application.drawing(ada);
+  deepStrictEqual([given.status, given.attached], [200, true]);
+  match(given.body, /^<svg/);
+  match(await page(ada, '/'), /Keeps exporting if your plan ends\./);
   // The card for the plan leads to it rather than selling it again.
   strictEqual(await application.offers(ada, 'pro.monthly'), false);
   match(await page(ada, '/'), /See your plan/);
@@ -426,6 +459,8 @@ await fromEmpty('the monthly plan', async (application) => {
   await deliver('v1.customer.subscription.updated', paid.subscription);
   strictEqual(await application.offers(ada, 'pro.monthly'), false);
   match(await page(ada, '/'), /Payment problem/);
+  match(await page(ada, '/'), /Your last payment did not go through\./);
+  match(await page(ada, '/plan'), /Update payment method/);
   // Stripe is still trying, so what the plan gives is listed and open.
   match(await page(ada, '/plan'), /Export your drawings/);
   strictEqual(await isOpen(ada), true);
@@ -435,7 +470,10 @@ await fromEmpty('the monthly plan', async (application) => {
   await deliver('v1.customer.subscription.updated', paid.subscription);
   ok(!(await page(ada, '/plan')).includes('Export your drawings'), 'unpaid gives nothing');
   strictEqual(await isOpen(ada), false);
+  strictEqual((await application.drawing(ada)).status, 403);
+  ok(!(await page(ada, '/')).includes('Keeps exporting'), 'nothing is open to keep');
   const locked = await page(ada, '/export');
+  match(locked, /Your last payment for Pro did not go through, so exporting is off\./);
   match(locked, /See your plan/);
   match(locked, /buy the export pack/);
   ok(!locked.includes('Get Pro'), 'a plan that stands is not sold again');
@@ -447,13 +485,27 @@ await fromEmpty('the monthly plan', async (application) => {
   match(await page(ada, '/'), /Your plan ended on/);
 
   // A cancellation whose event never arrives shows after the scheduled run.
-  const theirs = await pay(grace, await formOn(grace, '/', '/billing/checkout', 'pro.monthly'));
+  const promotionCode = await application.discountCode(25);
+  const theirs = await pay(grace, await formOn(grace, '/', '/billing/checkout', 'pro.monthly'), {
+    promotionCode,
+  });
   await deliver('v1.checkout.session.completed', theirs.session);
   ok(theirs.subscription, 'paying for the plan made no subscription');
+  match(await page(grace, '/plan'), /Your discount makes the next bill \$9\.00 before tax, on /);
   standIn.endSubscription(theirs.subscription);
   strictEqual(await isOpen(grace), true);
   await application.runSchedule();
   strictEqual(await isOpen(grace), false);
+
+  // A slow payment that has not finished.
+  const slow = await pay(grace, await formOn(grace, '/', '/billing/checkout', 'pro.monthly'), {
+    payment: 'processing',
+  });
+  await deliver('v1.checkout.session.completed', slow.session);
+  match(
+    await page(grace, '/export'),
+    /Your payment for Pro is still processing, so exporting is off/,
+  );
 });
 
 await fromEmpty(
@@ -474,6 +526,8 @@ await fromEmpty(
     strictEqual(await isOpen(ada), true);
     const owned = await page(ada, '/plan');
     match(owned, /Export pack/);
+    match(owned, /Export your drawings\. (<!--[^>]*-->)*Bought/);
+    match(await page(ada, '/'), /Your export pack already includes this\./);
     // What was bought comes first, then that there is no plan, and neither calls it "Yours".
     ok(owned.indexOf('Export pack') < owned.indexOf('No monthly plan'), 'the purchase comes first');
     ok(!owned.includes('Yours'), 'an owned purchase needs no word');
@@ -492,8 +546,12 @@ await fromEmpty(
     match(await page(ada, '/plan'), /Disputed/);
     match(await page(ada, '/'), /Disputed/);
     strictEqual(await offers(ada, 'export-pack.lifetime'), false);
+    match(await page(ada, '/'), /This payment is disputed\./);
+    ok(!(await page(ada, '/')).includes('already includes'), 'a disputed pack opens nothing');
     const disputed = await page(ada, '/export');
-    match(disputed, /Your export pack is disputed/);
+    match(disputed, /Your export pack payment is disputed, so exporting is off\./);
+    match(disputed, /See your purchase/);
+    match(disputed, /get Pro/);
     ok(!disputed.includes('buy the export pack'), 'a disputed pack is not sold again');
     standIn.settleDispute(dispute, 'won');
     await deliver('v1.charge.dispute.closed', dispute);
@@ -501,8 +559,16 @@ await fromEmpty(
     standIn.refund(paid.charge);
     await deliver('v1.charge.refunded', paid.charge);
     strictEqual(await isOpen(ada), false);
-    match(await page(ada, '/plan'), /Returned/);
+    match(await page(ada, '/plan'), /Refunded or reversed/);
     strictEqual(await offers(ada, 'export-pack.lifetime'), true);
     match(await page(ada, '/'), /Your earlier purchase was refunded or reversed/);
+
+    const again = await pay(
+      ada,
+      await formOn(ada, '/', '/billing/checkout', 'export-pack.lifetime'),
+      { payment: 'processing' },
+    );
+    await deliver('v1.checkout.session.completed', again.session);
+    match(await page(ada, '/export'), /Your export pack payment is still processing, so exporting/);
   },
 );

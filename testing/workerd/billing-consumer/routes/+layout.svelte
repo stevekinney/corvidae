@@ -25,7 +25,8 @@
     ['cancelled', ['neutral', 'You left checkout, and nothing was charged.']],
     ['owned', ['neutral', 'You already have this.']],
     ['disputed', ['warning', 'That payment is disputed.']],
-    ['failed', ['danger', 'That did not work, and nothing was charged. Try again.']],
+    // A checkout or portal that would not open, and a payment that did not go through.
+    ['failed', ['danger', 'Billing could not finish that, and nothing was charged. Try again.']],
   ]);
   const outcome = $derived(outcomes.get(data.outcome ?? ''));
 </script>
