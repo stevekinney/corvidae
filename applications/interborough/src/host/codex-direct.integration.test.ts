@@ -518,8 +518,8 @@ describe('nothing a run saves or says holds a credential (AC19)', () => {
           harness.checkpoints,
         ]);
         // The scan reads what it claims to: something each text must hold is in it.
-        expect(said).toContain('approve-command');
-        expect(harness.savedText()).toContain('eligibility-state');
+        expect(said).toContain('rm -rf build');
+        expect(harness.savedText()).toContain('selections');
         expect(harness.savedText()).toContain('account');
         for (const text of [said, harness.savedText()]) {
           expect(text).not.toContain(PLAN_TOKEN);

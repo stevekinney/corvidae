@@ -265,7 +265,7 @@ describe('nothing a delegated call saves or says holds a credential (AC19)', () 
         ]);
         // The scan reads what it claims to: the billing each child ran under is in it.
         expect(said).toContain(home === keyHome ? 'api-key' : 'plan-token');
-        expect(harness.savedText()).toContain('eligibility-state');
+        expect(harness.savedText()).toContain('selections');
         for (const text of [said, harness.savedText()]) expect(text).not.toContain(token);
       }),
     );
