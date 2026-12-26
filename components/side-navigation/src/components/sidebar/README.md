@@ -22,6 +22,16 @@ See the [SideNavigation versus Sidebar decision](https://github.com/stevekinney/
 </Sidebar>
 ```
 
+Below `mobileBreakpoint` the sidebar is a closed `popover`. The page draws the menu button, and `popovertarget` opens the sidebar with or without script:
+
+```svelte
+<button type="button" popovertarget="app-sidebar">Menu</button>
+
+<Sidebar id="app-sidebar" label="App sidebar">...</Sidebar>
+```
+
+Once hydrated, an open drawer makes the rest of the page `inert`, so a check for `dialog[open]` does not see it; look for `[aria-modal="true"]`. Above the breakpoint the sidebar is no longer a popover, so the button does nothing there, and widening the page returns `collapsed` to the value the wide layout had.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -30,7 +40,7 @@ See the [SideNavigation versus Sidebar decision](https://github.com/stevekinney/
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional CSS class merged with `.cinder-sidebar`. |
 | `closeLabel` | `string` | no | — | Accessible name of the drawer's close button. Default `'Close navigation'`. |
-| `collapsed` | `boolean` | no | — | Whether the sidebar is collapsed. Bindable via `bind:collapsed`. Default `false`. Above `mobileBreakpoint`, `collapsed=true` switches the sidebar to icon-only mode. At or below `mobileBreakpoint`, the sidebar renders inside a `<Drawer>` and `collapsed=true` means the drawer is closed. |
+| `collapsed` | `boolean` | no | — | Whether the sidebar is collapsed. Bindable via `bind:collapsed`. Default `false`. Above `mobileBreakpoint`, `collapsed=true` switches the sidebar to icon-only mode. At or below `mobileBreakpoint`, the sidebar is a `popover` drawer and `collapsed=true` means it is closed. It starts closed there, and sets a bound `collapsed` to `true`. |
 | `drawerQuery` | `string` | no | — | A parenthesized media query that also turns the sidebar into the drawer, beside the width breakpoint, for a layout that depends on more than width: `'(pointer: coarse) and (max-width: 1023.98px)'` gives touch devices the drawer at every width below 1024, because an icon rail with tooltip-only labels has no labels on touch. Read after the page loads; the server markup is the inline column. |
 | `label` | `string` | no | — | Accessible name for the outer landmark and the mobile drawer. Defaults to `'Sidebar'` for convenience but must be unique per page. Navigation content owns its own accessible name; for example, use `SideNavigation.ariaLabel`. |
 | `mobileBreakpoint` | `string` | no | — | Viewport width below which the sidebar switches from the inline aside to the mobile drawer. Accepts a simple CSS length such as `'639.98px'` or `'1024px'`. Default `'639.98px'`, so tablets keep the inline column and its icon rail. |

@@ -939,6 +939,73 @@
           "default": "./dist/testing.js"
         }
       }
+    },
+    "@lostgradient/web-push": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      }
+    },
+    "@lostgradient/chatgpt-sign-in": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./loopback-listener": {
+          "types": "./dist/loopback-listener.d.ts",
+          "default": "./dist/loopback-listener.js"
+        },
+        "./testing": {
+          "types": "./dist/testing.d.ts",
+          "default": "./dist/testing.js"
+        }
+      }
+    },
+    "@lostgradient/model-connections": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./chatgpt-account": {
+          "types": "./dist/chatgpt-account.d.ts",
+          "default": "./dist/chatgpt-account.js"
+        },
+        "./credential-store": {
+          "types": "./dist/credential-store.d.ts",
+          "default": "./dist/credential-store.js"
+        },
+        "./sign-in-store": {
+          "types": "./dist/sign-in-store.d.ts",
+          "default": "./dist/sign-in-store.js"
+        }
+      }
+    },
+    "@lostgradient/execution-controls": {
+      "exports": {
+        ".": {
+          "types": "./.types/src/index.d.ts",
+          "browser": "./lib/index.js",
+          "svelte": "./lib/index.js",
+          "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json",
+        "./usage": {
+          "types": "./.types/src/components/usage-breakdown/index.d.ts",
+          "browser": "./lib/components/usage-breakdown/index.js",
+          "svelte": "./lib/components/usage-breakdown/index.js",
+          "default": "./dist/components/usage-breakdown/index.js"
+        },
+        "./workers": {
+          "types": "./.types/src/components/worker-list/index.d.ts",
+          "browser": "./lib/components/worker-list/index.js",
+          "svelte": "./lib/components/worker-list/index.js",
+          "default": "./dist/components/worker-list/index.js"
+        }
+      }
     }
   }
 }
