@@ -598,7 +598,8 @@ test('the Waiting tab lists tasks in arrival order, a page at a time', async ({
   });
   await checkA11y('workers—the Waiting tab');
 
-  await tasks.getByRole('button', { name: 'Load more' }).click();
+  // Dispatched, not clicked: scrolling to the button would ask for a page as well as the press.
+  await tasks.getByRole('button', { name: 'Load more' }).dispatchEvent('click');
   await expect(waiting).toHaveCount(6);
 });
 

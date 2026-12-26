@@ -240,6 +240,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/markdown',
   '@lostgradient/operative',
   '@lostgradient/operative-anthropic',
+  '@lostgradient/operative-claude',
   '@lostgradient/operative-codex',
   '@lostgradient/operative-gemini',
   '@lostgradient/operative-openai',
