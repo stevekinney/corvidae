@@ -57,11 +57,14 @@
   const canWrite = $derived(
     session.data === undefined || session.data.scopes.includes('settings:write'),
   );
-  // The words point at the API-key action only where this person can use it.
+  // The words point at the API-key action only where this person can use it, and where there is no
+  // key yet: a saved one is said to be what the OpenAI API models run on.
   const keyOffered = $derived(!locked && canWrite);
-  const cannotSignIn = $derived(
-    `You can’t sign in to ChatGPT here.${keyOffered ? ' Use an API key instead.' : ''}`,
+  const savedKey = 'The saved API key is used for OpenAI API models.';
+  const keyAdvice = $derived(
+    hasKey ? ` ${savedKey}` : keyOffered ? ' Use an API key instead.' : '',
   );
+  const cannotSignIn = $derived(`You can’t sign in to ChatGPT here.${keyAdvice}`);
   /** Who was refused a sign-in: the host refuses them again, until they or the page change. */
   let refused = $state<{ readonly subject: string | undefined }>();
   const signInRefused = $derived(
@@ -90,7 +93,7 @@
   };
   const unusable = $derived<Denial>({
     status: 'Plan unavailable',
-    message: `Agents can’t run on this plan here.${keyOffered ? ' Use an API key instead.' : ''}`,
+    message: `Agents can’t run on this plan here.${keyAdvice}`,
   });
   const denials = $derived<Record<NonNullable<ChatgptConnection['denied']>, Denial>>({
     selection: {
@@ -320,9 +323,11 @@
     {:else if unknown}
       <StatusDot status="warning" label="Not checked" labelVisible />
       <span class="account">
-        Your ChatGPT account couldn’t be checked. {keyOffered
-          ? 'Retry, or use an API key.'
-          : 'Retry.'}
+        Your ChatGPT account couldn’t be checked. {hasKey
+          ? `Retry. ${savedKey}`
+          : keyOffered
+            ? 'Retry, or use an API key.'
+            : 'Retry.'}
       </span>
     {:else if expired}
       <StatusDot status="warning" label="Sign in again" labelVisible />

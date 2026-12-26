@@ -20,6 +20,8 @@ export type FakeHost = {
    * models offered at once (`hasKey: false, connected: true`).
    */
   keyless: string[];
+  /** Providers whose models stay listed though none can run them now, as a limited plan's. */
+  unready: string[];
   /** The catalog edits stored. */
   catalog: CatalogEdit[];
   /** The models each provider offers once it has a key, before the edits. */
@@ -87,6 +89,7 @@ function modelsOf(host: FakeHost): ProviderModel[] {
       .filter(([, connected]) => connected)
       .map(([name]) => name),
     ...host.keyless,
+    ...host.unready,
   ].flatMap((name) => host.offered[name] ?? []);
   const shown = rows.map((row) => {
     const edit = host.catalog.find(
@@ -117,6 +120,8 @@ export function installFakeHost(initial: {
   keys: Record<string, boolean>;
   /** The providers that declare no secret; see {@link FakeHost.keyless}. */
   keyless?: string[];
+  /** See {@link FakeHost.unready}. */
+  unready?: string[];
   offered: Record<string, ProviderModel[]>;
   catalog?: CatalogEdit[];
   lockReason?: 'deployment';
@@ -125,6 +130,7 @@ export function installFakeHost(initial: {
   const host: FakeHost = {
     keys: initial.keys,
     keyless: initial.keyless ?? [],
+    unready: initial.unready ?? [],
     offered: initial.offered,
     catalog: initial.catalog ?? [],
     ...(initial.lockReason === undefined ? {} : { lockReason: initial.lockReason }),
@@ -176,6 +182,13 @@ export function installFakeHost(initial: {
             configured: false,
             hasKey: false,
             connected: true,
+          })),
+          ...host.unready.map((name) => ({
+            name,
+            configured: false,
+            hasKey: false,
+            connected: false,
+            showModelsWhenUnavailable: true,
           })),
         ],
         catalog: host.catalog,

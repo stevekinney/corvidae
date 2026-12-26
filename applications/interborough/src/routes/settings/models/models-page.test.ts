@@ -91,6 +91,7 @@ function open(
     /** The models each provider offers, in place of the page's usual ones. */
     offered?: Parameters<typeof installFakeHost>[0]['offered'];
     keyless?: string[];
+    unready?: string[];
     /** Handed the query client the page reads through. */
     onQueryClient?: (queryClient: QueryClient) => void;
   } = {},
@@ -158,6 +159,7 @@ function open(
       openrouter: options.openrouterModels ?? [OPENROUTER_SONNET, OPENROUTER_HAIKU],
     },
     ...(options.keyless === undefined ? {} : { keyless: options.keyless }),
+    ...(options.unready === undefined ? {} : { unready: options.unready }),
     ...(options.catalog === undefined ? {} : { catalog: options.catalog }),
     ...(options.lockReason === undefined ? {} : { lockReason: options.lockReason }),
   });
@@ -298,6 +300,18 @@ describe('the providers', () => {
     await loaded(some.container);
     expect(some.container.textContent).toContain(MODELS_COPY.providers.connectedDescription);
     expect(some.container.textContent).not.toContain(MODELS_COPY.providers.description);
+  });
+
+  test('do not ask for a connection where models are listed and no provider is ready', async () => {
+    const { container } = open({
+      keys: { anthropic: false, openai: false, gemini: false },
+      unready: ['ollama'],
+      offered: { ollama: [GPT] },
+    });
+    await loaded(container);
+
+    expect(container.textContent).toContain(MODELS_COPY.providers.listedDescription);
+    expect(container.textContent).not.toContain(MODELS_COPY.providers.description);
   });
 
   test('do not badge a provider whose plugin needs setup: Connect is all an unconnected row shows', async () => {
@@ -1594,6 +1608,46 @@ describe('the ChatGPT row (COR-3255)', () => {
     attemptId: 'attempt',
     authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
   };
+  const savedKey = 'The saved API key is used for OpenAI API models.';
+
+  test.each([
+    ['unknown', { accountUnknown: true }, `${unchecked} Retry. ${savedKey}`],
+    ['refused', { denied: 'permission' }, `Agents can’t run on this plan here. ${savedKey}`],
+  ])(
+    'names the saved API key rather than suggesting one, for an %s account',
+    async (_which, status, says) => {
+      const { container } = await openWith(
+        { ...usable, signedIn: false, planUse: 'granted', ...status },
+        { keys: { anthropic: true, openai: true } },
+      );
+
+      await waitFor(() => expect(text(row(container))).toContain(says));
+      expect(text(row(container))).not.toMatch(/use an API key(\.| instead)/i);
+    },
+  );
+
+  test('names the saved API key when a sign-in is refused', async () => {
+    const opened = window.open;
+    window.open = () =>
+      ({ location: { replace: () => undefined }, close: () => undefined }) as never;
+    try {
+      const { container, plan } = await openWith(
+        { ...usable, signedIn: false },
+        { keys: { anthropic: true, openai: true } },
+      );
+      plan.start = Response.json({ error: 'forbidden' }, { status: 403 });
+      await waitFor(() => expect(actionsOf(row(container))).toContain('Continue with ChatGPT'));
+
+      await press(container, 'Continue with ChatGPT');
+
+      await waitFor(() =>
+        expect(text(row(container))).toContain(`You can’t sign in to ChatGPT here. ${savedKey}`),
+      );
+      expect(text(row(container))).not.toContain('Use an API key instead.');
+    } finally {
+      window.open = opened;
+    }
+  });
 
   test.each([
     ['the person may write', writer, ' Use an API key instead.'],

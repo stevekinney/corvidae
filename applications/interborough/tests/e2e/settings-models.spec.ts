@@ -1794,6 +1794,17 @@ test.describe('model connections', () => {
     await pictured(page, 'chatgpt-limit-denied-models-listed');
     await expect(row).toContainText('Plan limit reached');
     await expect(table.locator('[data-model="chatgpt/gpt-5"]')).toBeVisible();
+    await expect(page.getByText(MODELS_COPY.providers.listedDescription)).toBeVisible();
+  });
+
+  test('names a saved API key rather than suggesting one', async ({ page }) => {
+    await connect(page, { plan: { ...REFUSED, denied: 'permission' }, key: true });
+    const row = await openConnections(page);
+    await pictured(page, 'chatgpt-plan-denied-with-a-saved-key');
+    await expect(row).toContainText(
+      'Agents can’t run on this plan here. The saved API key is used for OpenAI API models.',
+    );
+    await expect(row.getByRole('button', { name: 'Manage OpenAI' })).toBeVisible();
   });
 
   test('never says Connected beside a sign-in that did not finish', async ({ page }) => {
