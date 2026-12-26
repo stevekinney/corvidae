@@ -38,9 +38,9 @@
     /** Which try of the step it is, from the second on. */
     readonly tryNumber?: number | undefined;
     /**
-     * How the first try ended, when this one is under a heading that says what the step's tries share
-     * (`step-tries-heading.svelte`): the row is then its try, how long it took, and a word only when
-     * it stands otherwise.
+     * How the step stands, when this try is under a heading that says so and what the step's tries
+     * share (`step-tries-heading.svelte`): the row is then its try, how long it took, and a word only
+     * when the try stands otherwise than the step.
      */
     readonly grouped?: WorkflowTimelineEntry['status'] | undefined;
     readonly bar: WaterfallBar | undefined;
@@ -114,12 +114,13 @@
   data-step-row={entry.step}
 >
   {#snippet leading()}
-    <!-- hidden-label-allowed: every step but one that succeeded says its status at the row's end -->
-    <StatusDot status={status.dot} label={status.label} labelVisible={false} live={false} />
+    <span class="ib-step-row__dot" data-grouped={grouped === undefined ? undefined : ''}>
+      <!-- hidden-label-allowed: a word says every status but success, on this row or its heading -->
+      <StatusDot status={status.dot} label={status.label} labelVisible={false} live={false} />
+    </span>
   {/snippet}
   {#snippet title()}
     <span class="ib-step-row__title">
-      <span class="ib-step-row__number">{grouped === undefined ? (number ?? '') : ''}</span>
       {#if grouped !== undefined}
         <VisuallyHidden>{name.readable}</VisuallyHidden>
         <span class="ib-step-row__attempt">{RUN_STEPS_COPY.tryNumber(tryNumber ?? 1)}</span>
@@ -131,6 +132,7 @@
           {length === undefined ? '' : formatDuration(length)}
         </span>
       {:else}
+        <span class="ib-step-row__number">{number ?? ''}</span>
         <span class="ib-step-row__name">{name.readable}</span>
         {#if tryNumber !== undefined}
           <span class="ib-step-row__try">{RUN_STEPS_COPY.tryNumber(tryNumber)}</span>
@@ -147,7 +149,9 @@
 </SelectableRow>
 {#if pauseWords !== undefined}
   <!-- No dot, number or arrow: a pause is not a step, and has nothing to open. -->
-  <p class="ib-step-row__pause">{pauseWords}</p>
+  <p class="ib-step-row__pause" data-grouped={grouped === undefined ? undefined : ''}>
+    {pauseWords}
+  </p>
 {/if}
 
 <style>
@@ -188,7 +192,16 @@
     color: var(--cinder-text-muted);
   }
 
-  /* A try's own row: its number in the names' column, and its time under the others' times. */
+  .ib-step-row__dot {
+    display: inline-flex;
+  }
+
+  /* A try belongs to the step over it: its dot starts where that step's words do. */
+  .ib-step-row__dot[data-grouped] {
+    padding-inline-start: calc(var(--cinder-space-3) * 2);
+  }
+
+  /* A try's own row: its number, and its time under the others' times. */
   .ib-step-row__attempt,
   .ib-step-row__took {
     flex: none;
@@ -227,6 +240,10 @@
     font-size: var(--cinder-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--cinder-text-muted);
+  }
+
+  .ib-step-row__pause[data-grouped] {
+    margin-inline-start: calc(var(--cinder-space-3) * 2);
   }
 
   .ib-step-row__none {

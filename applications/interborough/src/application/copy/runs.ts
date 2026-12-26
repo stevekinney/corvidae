@@ -33,6 +33,8 @@ export const RUN_STEPS_COPY = {
       ? `${counted}, ${apart.shortest} apart`
       : `${counted}, ${apart.shortest} to ${apart.longest} apart`;
   },
+  /** Why the earlier tries of a step failed, once it has moved on from them. */
+  failedBefore: (reason: string): string => `Failed before: ${reason}`,
   /** What the heading of a step tried many times offers: its earlier tries, which start folded. */
   showEarlierTries: (hidden: number): string =>
     `Show ${String(hidden)} earlier ${hidden === 1 ? 'try' : 'tries'}`,

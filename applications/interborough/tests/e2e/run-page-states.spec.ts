@@ -592,6 +592,36 @@ function triedAgain(
   return [...entries.slice(0, at), ...again.flat()];
 }
 
+/** `entries` with the failed step's third try working, after waits of 10 and 40 seconds, and the step after it failing. */
+function workedAtLast(entries: readonly WorkflowTimelineEntry[]): WorkflowTimelineEntry[] {
+  const failed = entries.find((entry) => entry.status === 'failed');
+  const [done] = entries;
+  if (failed?.stepIndex === undefined || failed.documentStep === undefined || done === undefined)
+    throw new Error('The seeded run has no failed step.');
+  const { step, stepIndex, timestamp, documentStep } = failed;
+  const at = (offset: number, seconds: number, duration: number) => ({
+    step: step + offset,
+    stepIndex: stepIndex + offset,
+    timestamp: timestamp + seconds * 1000,
+    duration: duration * 1000,
+  });
+  const pause = {
+    operationType: 'sleep',
+    operationLabel: 'sleep',
+    inputSummary: '10000',
+    status: 'completed',
+  } as const;
+  return [
+    ...entries.slice(0, entries.indexOf(failed)),
+    { ...failed, ...at(0, 0, 30) },
+    { ...pause, ...at(1, 30, 10) },
+    { ...failed, ...at(2, 40, 30) },
+    { ...pause, ...at(3, 70, 40) },
+    { ...done, ...at(4, 110, 30), documentStep },
+    { ...failed, ...at(5, 140, 20), documentStep: documentStep + 1 },
+  ];
+}
+
 /** A run of twenty steps in a row, the fourteenth of which failed: too many for the list to show at once. */
 function inTwentySteps(entries: readonly WorkflowTimelineEntry[]): WorkflowTimelineEntry[] {
   const failed = entries.find((entry) => entry.status === 'failed');
@@ -846,6 +876,12 @@ test('/runs/:run a long list opens on whole rows with the failure in view, and s
   await expect(steps.locator('article[data-step="14"]')).toBeVisible();
   const failed = steps.locator('[data-step-row="14"]');
   await expectWholeRows(page, steps, failed);
+  await captureForDesignReview(page, {
+    route: '/runs/:run',
+    state: 'twenty steps',
+    source: SOURCE,
+    ready: () => revealAtTop(how),
+  });
   // A window that grows moves nothing out of place while nobody has touched the list.
   await resizeAndSettle(page, { width: 1920, height: 1080 });
   await expectWholeRows(page, steps, failed);
@@ -894,9 +930,9 @@ for (const width of RETRIED_STEPS_WIDTHS) {
       source: SOURCE,
       ready: () => revealAtTop(how),
     });
-    const earlier = steps.getByRole('button', { name: 'Show 8 earlier tries' });
-    await earlier.click();
+    await steps.getByRole('button', { name: 'Show 8 earlier tries' }).press('Enter');
     await expect(rows).toHaveCount(12);
+    await expect(steps.getByRole('button', { name: 'Hide earlier tries' })).toBeFocused();
     await captureForDesignReview(page, {
       route: '/runs/:run',
       state: 'earlier tries shown',
@@ -923,6 +959,29 @@ for (const width of RETRIED_STEPS_WIDTHS) {
       await steps.getByRole('button', { name: 'All steps' }).click();
       await expect(how.getByRole('combobox', { name: 'Tab', exact: true })).toBeVisible();
     }
+  });
+}
+
+for (const width of RETRIED_STEPS_WIDTHS) {
+  test(`/runs/:run a step that worked at its third try says which tries failed, at ${String(width)}px`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await answerSteps(page, world.runs.failed, workedAtLast);
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const how = await openHowItRan(page);
+    const steps = how.getByTestId('run-steps');
+    const tries = steps.locator('[data-step-tries]');
+    await expect(tries).toContainText('3 tries, 10s to 40s apart');
+    await expect(tries).toContainText('Failed before: GitHub');
+    await expect(steps.getByRole('button', { name: /Try 1.*Failed/ })).toBeVisible();
+    await expect(steps.getByRole('button', { name: /Try 2.*Failed/ })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'retried step that worked',
+      source: SOURCE,
+      ready: () => revealAtTop(how),
+    });
   });
 }
 

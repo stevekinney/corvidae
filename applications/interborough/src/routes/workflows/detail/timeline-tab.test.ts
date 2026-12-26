@@ -336,11 +336,11 @@ describe('TimelineTab', () => {
       expect(view.container.querySelector('.ib-step-row__name')).toBeNull();
       expect(view.getByRole('button', { name: /Charge the card\s*Try 1/ })).not.toBeNull();
       expect(view.getByRole('button', { name: /Charge the card\s*Try 2/ })).not.toBeNull();
-      // The step stands as its last try does, which is the one row that says a word.
+      // The step stands as its last try does, so the try that failed is the row that says a word.
       expect(heading?.querySelector('.ib-step-tries__word')).toBeNull();
       expect(
         [...view.container.querySelectorAll('.ib-step-row__try')].map((word) => word.textContent),
-      ).toEqual(['Succeeded']);
+      ).toEqual(['Failed']);
       expect(view.container.querySelector('article[data-step="3"]')?.textContent).toContain(
         'Try 2',
       );
@@ -431,9 +431,36 @@ describe('TimelineTab', () => {
 
       await fireEvent.click(view.getByRole('button', { name: 'Show 8 earlier tries' }));
       expect(rowsOf(view)).toHaveLength(11);
+      // The heading moves to the first try's row, and the keyboard stays on its button.
+      await waitFor(() =>
+        expect(document.activeElement?.textContent?.trim()).toBe('Hide earlier tries'),
+      );
       expect(view.queryByRole('radio', { name: 'Running' })).toBeNull();
       await fireEvent.click(view.getByRole('button', { name: 'Hide earlier tries' }));
       expect(rowsOf(view)).toEqual(['Try 9', 'Try 10', 'Try 11']);
+      await waitFor(() =>
+        expect(document.activeElement?.textContent?.trim()).toBe('Show 8 earlier tries'),
+      );
+      expect(view.container.querySelectorAll('.ib-step-row__try')).toHaveLength(0);
+    });
+
+    test('says why the tries before one that worked failed, as past', async () => {
+      const worked = [
+        ...failing(3).slice(0, -1),
+        entry({ step: 5, stepIndex: 4, documentStep: 0, timestamp: 181_000, duration: 5 }),
+      ];
+      const view = show(900, { id: 'wf-worked', status: 'completed' }, worked, ofFile);
+      await waitFor(() => expect(view.getByText('Failed before: GitHub said no')).not.toBeNull());
+    });
+
+    test('scrolls in its frame once very many tries are shown, with no filter', async () => {
+      const view = show(900, { id: 'wf-forty', status: 'failed' }, failing(40), ofFile);
+      await waitFor(() => expect(rowsOf(view)).toHaveLength(3));
+      const frame = view.getByTestId('run-steps');
+      expect(frame.hasAttribute('data-long')).toBe(false);
+      await fireEvent.click(view.getByRole('button', { name: 'Show 37 earlier tries' }));
+      expect(frame.hasAttribute('data-long')).toBe(true);
+      expect(view.queryByRole('radio', { name: 'Running' })).toBeNull();
     });
 
     test('gives an earlier try that is open its row', async () => {

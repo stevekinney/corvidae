@@ -53,7 +53,13 @@
   }: StepTriesHeadingProps = $props();
 
   const status = $derived(stepStatus(last.status, open));
-  const reason = $derived(sharedReason(group));
+  /** A step that has not failed keeps the reason its earlier tries did, said as past. */
+  const reason = $derived.by(() => {
+    const shared = sharedReason(group);
+    return shared === undefined || last.status === 'failed' || last.status === 'timed-out'
+      ? shared
+      : RUN_STEPS_COPY.failedBefore(shared);
+  });
   const span = $derived(spanOfTries(group, elapsed));
   const marks = $derived(
     group.flatMap((entry) => {

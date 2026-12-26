@@ -268,8 +268,14 @@
     );
   }
 
-  function toggleEarlierTries(number: number | undefined): void {
+  /**
+   * Shows or hides the earlier tries. The heading is drawn over the first try shown, so its button is
+   * a new one after this, and takes the focus the pressed one had.
+   */
+  async function toggleEarlierTries(number: number | undefined): Promise<void> {
     if (!unfolded.delete(number)) unfolded.add(number);
+    await tick();
+    frame?.querySelector<HTMLElement>(`[data-step-tries="${String(number)}"] button`)?.focus();
   }
 
   const visibleEntries = $derived(filteredEntries.filter((entry) => !folded(entry)));
@@ -318,7 +324,7 @@
   const STEPS_LIST_WIDTH = 280;
   /**
    * From this many rows the list has a filter, and scrolls in a frame of its own. Tries that start
-   * folded are not among them, so asking to see them changes neither.
+   * folded are not among them, so asking to see a few changes neither.
    */
   const LONG_LIST_FROM = 10;
   const longList = $derived(
@@ -329,6 +335,9 @@
       ) >=
       LONG_LIST_FROM,
   );
+  /** A list this long scrolls in its frame however it came to be, so the open step stays beside it. */
+  const TALL_LIST_FROM = 20;
+  const scrolls = $derived(longList || pageEntries.length >= TALL_LIST_FROM);
   /** A phone: the steps and the open step start on the page's left edge and use its whole width. */
   const phone = new MediaQuery('(max-width: 37.49rem)', false);
 
@@ -644,7 +653,7 @@
       style:--ib-step-number-digits={numberDigits}
       data-phone={phone.current ? '' : undefined}
       data-stacked={frameWidth < STEPS_PUSH_BELOW ? '' : undefined}
-      data-long={longList && frameWidth >= STEPS_PUSH_BELOW ? '' : undefined}
+      data-long={scrolls && frameWidth >= STEPS_PUSH_BELOW ? '' : undefined}
       data-testid="run-steps"
       bind:this={frame}
       bind:clientWidth={frameWidth}
@@ -753,7 +762,7 @@
               {bars}
               hidden={earlier.filter(folded).length}
               expanded={unfolded.has(number)}
-              onToggle={earlier.length === 0 ? undefined : () => toggleEarlierTries(number)}
+              onToggle={earlier.length === 0 ? undefined : () => void toggleEarlierTries(number)}
             />
           {/if}
           <StepRow
@@ -761,7 +770,7 @@
             title={titles.get(entry.step)}
             number={numbers.get(entry.step)}
             tryNumber={tries.get(entry.step)}
-            grouped={group?.[0]?.status}
+            grouped={group === undefined ? undefined : lastTry(entry).status}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
             elapsed={elapsedOf(entry)}
