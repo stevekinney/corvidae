@@ -214,7 +214,7 @@
           {#if typeof item.definition === 'string'}
             {item.definition}
           {:else if typeof item.definition === 'function'}
-            {@render item.definition()}
+            {@render item.definition(item)}
           {:else if item.definition.type === 'editable'}
             {const editable = $derived(item.definition)}
             {const rowKey = $derived(item.id ?? item.term)}
