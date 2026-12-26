@@ -36,6 +36,7 @@ export type ChipDisplayProps = Omit<HTMLAttributes<HTMLSpanElement>, 'class'> & 
    * before it. A small sparkle glyph before the label tells a sighted person too, not colour alone. The chip gains no tint or border.
    */
   suggested?: boolean;
+  /** An icon drawn before the label. It is hidden from assistive technology. */
   leadingIcon?: Snippet;
   /** Additional class names merged onto the chip element. */
   class?: string;
@@ -76,13 +77,15 @@ export type ChipToggleProps = Omit<
    * before it. A small sparkle glyph before the label tells a sighted person too, not colour alone. The chip gains no tint or border.
    */
   suggested?: boolean;
+  /** An icon drawn before the label. It is hidden from assistive technology. */
   leadingIcon?: Snippet;
   /** Additional class names merged onto the chip element. */
   class?: string;
   /** Toggle mode only. Whether the chip is currently in the pressed (selected) state. Reflected as `aria-pressed`. */
   pressed: boolean;
+  /** Toggle mode only. Called with the new state when the chip is pressed. Set `pressed` from it. */
   onPressedChange?: (pressed: boolean) => void;
-  /** Toggle mode only. When true, disables the toggle button and prevents interaction. */
+  /** Toggle and removable modes. Turns off the toggle, or the remove button. */
   disabled?: boolean;
   // Cross-variant sentinel props
   onRemove?: never;
@@ -109,11 +112,13 @@ export type ChipRemovableProps = Omit<HTMLAttributes<HTMLSpanElement>, 'class'> 
    * before it. A small sparkle glyph before the label tells a sighted person too, not colour alone. The chip gains no tint or border.
    */
   suggested?: boolean;
+  /** An icon drawn before the label. It is hidden from assistive technology. */
   leadingIcon?: Snippet;
   /** Additional class names merged onto the chip element. */
   class?: string;
+  /** Removable mode only. Called when the remove button is pressed. */
   onRemove?: () => void;
-  /** Removable mode only. When true, disables the remove button and prevents removal. */
+  /** Toggle and removable modes. Turns off the toggle, or the remove button. */
   disabled?: boolean;
   /** Removable mode only. Accessible label for the remove button. Defaults to `Remove` followed by the chip's `label`. */
   removeAriaLabel?: string;
@@ -162,8 +167,9 @@ type ChipDiscriminant =
       label: string;
       /** Toggle mode only. Whether the chip is currently in the pressed (selected) state. Reflected as `aria-pressed`. */
       pressed: boolean;
+      /** Toggle mode only. Called with the new state when the chip is pressed. Set `pressed` from it. */
       onPressedChange?: (pressed: boolean) => void;
-      /** Toggle mode only. When true, disables the toggle button and prevents interaction. */
+      /** Toggle and removable modes. Turns off the toggle, or the remove button. */
       disabled?: boolean;
       onRemove?: never;
       removeAriaLabel?: never;
@@ -173,8 +179,9 @@ type ChipDiscriminant =
       mode: 'removable';
       /** Visible text content of the chip and fallback accessible name for the remove button. */
       label: string;
+      /** Removable mode only. Called when the remove button is pressed. */
       onRemove?: () => void;
-      /** Removable mode only. When true, disables the remove button and prevents removal. */
+      /** Toggle and removable modes. Turns off the toggle, or the remove button. */
       disabled?: boolean;
       /** Removable mode only. Accessible label for the remove button. Defaults to `Remove` followed by the chip's `label`. */
       removeAriaLabel?: string;
@@ -201,6 +208,7 @@ export type ChipProps = SharedHtmlAttributes &
      * before it. A small sparkle glyph before the label tells a sighted person too, not colour alone. The chip gains no tint or border.
      */
     suggested?: boolean;
+    /** An icon drawn before the label. It is hidden from assistive technology. */
     leadingIcon?: Snippet;
     /** Additional class names merged onto the chip element. */
     class?: string;

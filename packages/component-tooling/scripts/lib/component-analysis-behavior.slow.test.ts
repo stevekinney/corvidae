@@ -393,20 +393,21 @@ describe('analyzeComponent — accordion.svelte', () => {
 });
 
 // ---------------------------------------------------------------------------
-// SideNavigationItem — non-destructuring $props() returns empty props array
+// SideNavigationItem — props that differ between the link and button arms of its type
 // ---------------------------------------------------------------------------
 
-describe('analyzeComponent — side-navigation-item.svelte (non-destructuring $props)', () => {
-  it('returns an empty props array when $props() is not destructured', async () => {
+describe('analyzeComponent — side-navigation-item.svelte (link or button Props)', () => {
+  it('lists its props, with their defaults', async () => {
     const manifest = await analyzeComponent(componentPath('side-navigation-item'));
-    // SideNavigationItem uses `const props: SideNavigationItemProps = $props()` (no
-    // destructuring), so extractPropsFromSvelteAst returns [] and the manifest has no props.
-    // (NavigationItem previously covered this path but now destructures $props() to forward
-    // native attributes via `...rest`, so the non-destructure case moved to this component.)
-    expect(manifest.props).toEqual([]);
+    const props = new Map(manifest.props.map((prop) => [prop.name, prop]));
+    expect(props.get('current')?.defaultValue).toBe('page');
+    expect(props.get('href')).toMatchObject({
+      control: { kind: 'unknown', rawType: 'string' },
+      optional: true,
+    });
   });
 
-  it('still returns the correct name and kebabName', async () => {
+  it('returns the correct name and kebabName', async () => {
     const manifest = await analyzeComponent(componentPath('side-navigation-item'));
     expect(manifest.name).toBe('SideNavigationItem');
     expect(manifest.kebabName).toBe('side-navigation-item');
