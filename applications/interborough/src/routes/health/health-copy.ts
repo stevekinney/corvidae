@@ -22,7 +22,7 @@ export type HealthTabValue = (typeof HEALTH_PAGE_TABS)[number]['value'];
 
 /** The words of the page's frame: the heading's storage line, the tab bar and the live indicator. */
 export const HEALTH_FRAME_COPY = {
-  /** The tab bar's accessible name, and the prefix its select shows below 640 pixels ("Section: Storage"). */
+  /** The accessible name of the tab bar, and of the select it becomes below 640 pixels. */
   tabsLabel: 'Section',
   /** The line under the heading, before the storage details: the backend in plain words, no path. */
   runningOn: (backend: string): string => `Running on ${backend}`,
