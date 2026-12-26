@@ -18,6 +18,12 @@ declare global {
   interface VelveteenLocals {
     [key: string]: unknown;
   }
+  /**
+   * What `createApplication`'s `platform` option holds, such as a Worker's bindings. Applications
+   * declare its members; reading one they have not declared is a type error.
+   */
+  // eslint-disable-next-line typescript-eslint/no-empty-object-type -- empty until an application declares it; an index signature would accept any name.
+  interface VelveteenPlatform {}
 }
 
 export type CookieOptions = {
@@ -43,7 +49,8 @@ export type RequestEvent = {
   route: { id: string | null };
   locals: Partial<VelveteenLocals>;
   cookies: Cookies;
-  platform: unknown;
+  /** The application's `platform` option, typed by what it declares on {@link VelveteenPlatform}. */
+  platform: VelveteenPlatform;
   fetch: Fetch;
   setHeaders(this: void, headers: Record<string, string>): void;
   getClientAddress(): string;
@@ -148,6 +155,11 @@ export type FetchServiceGroup = {
     this: void,
     mount: MountStart,
   ) => FetchService | Promise<FetchService>;
+  /**
+   * `true` when the service authorizes every request itself, so `protect` lets requests for the
+   * mount and its root paths through. Without it they are private.
+   */
+  checksOwnCallers?: boolean;
 };
 export type ApplicationOptions = {
   /**
@@ -184,6 +196,7 @@ export type ApplicationOptions = {
   origin?: string | undefined;
   /** Transform the rendered page head before it is inserted into the document template. */
   transformPageHead?: (head: string) => string;
+  /** What the host gives every request as `event.platform`, such as a Worker's `env`. */
   platform?: unknown;
   getClientAddress?: (request: Request) => string;
   filterSerializedResponseHeaders?: (name: string, value: string) => boolean;

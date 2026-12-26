@@ -29,6 +29,14 @@ import { preparePage, runServerLoads } from "./loads.ts";
 import { dataResponse, documentResponse } from "./responses.ts";
 import { renderPage, resolveDeferred } from "./render.ts";
 import { exposeSite } from "./site-files.ts";
+import {
+  gateKey,
+  routedSpelling,
+  type Exposure,
+  type Gate,
+  type Rule,
+  type Target,
+} from "./protect.ts";
 import { createRequestTrace } from "./tracing.ts";
 import {
   dispatchMount,
@@ -71,6 +79,8 @@ export type { RequestTraceSpan } from "./tracing.ts";
 export { dataMediaType } from "../data/contract.ts";
 export { staticPageDataPath } from "../data/static-page-data.ts";
 export { getRequestEvent } from "./context.ts";
+export { protect } from "./protect.ts";
+export type { ProtectOptions } from "./protect.ts";
 export { robots, sitemap } from "./site-files.ts";
 export type {
   RobotsOptions,
@@ -180,6 +190,24 @@ const pageRequest = (request: Request, url: URL, base: string) => {
     ["document", "iframe", "frame"].includes(destination ?? "") ||
     !!request.headers.get("accept")?.includes("text/html")
   );
+};
+
+/**
+ * A response `protect` did not clear for everyone must not be stored by a shared cache, and a
+ * refusal by no cache, or it would outlive signing in.
+ */
+const keepPrivate = (response: Response, exposure: Exposure | undefined) => {
+  if (!exposure || response.status === 101) return response;
+  const declared = response.headers.get("cache-control") ?? "";
+  if (exposure === "refused" || !/\b(private|no-store)\s*(,|$)/i.test(declared))
+    response.headers.set("cache-control", "private, no-store");
+  for (const name of [
+    "cdn-cache-control",
+    "cloudflare-cdn-cache-control",
+    "surrogate-control",
+  ])
+    response.headers.delete(name);
+  return response;
 };
 
 /** A root layout's `cache-control` is meant for pages, and must not make a 404 cacheable. */
@@ -389,6 +417,14 @@ async function createGeneration(
       fetched: [],
     };
     const reroutedEvents = new WeakSet<RequestEvent>();
+    // What `protect` needs of this request: its rules, what they passed and where events route.
+    const rules: Rule[] = [];
+    let exposure: Exposure | undefined;
+    const checked = new WeakMap<
+      RequestEvent,
+      { href: string; request: Request }
+    >();
+    const routedPaths = new WeakMap<RequestEvent, string>();
     let page: ResolvedPage | undefined;
     const isData = dataRequest(request);
     // Without a `handleError` hook this is the only trace an unexpected failure leaves.
@@ -551,6 +587,8 @@ async function createGeneration(
       }
       if (base && pathname !== base && !pathname.startsWith(`${base}/`))
         return null;
+      const spelled = routedSpelling(pathname.slice(base.length) || "/");
+      if (spelled !== undefined) routedPaths.set(event, spelled);
       try {
         return matchRoute(
           registry.manifest,
@@ -593,10 +631,140 @@ async function createGeneration(
       return respond(event);
     };
     let preparedMatch: Awaited<ReturnType<typeof findRoute>>;
+    const routed = new WeakMap<
+      RequestEvent,
+      { href: string; match: typeof preparedMatch }
+    >();
     // Why the request's own address could not be routed. `handle` still runs, and `resolve`
     // throws it for that address. `answered` says whether it ever did.
     let unroutable:
       { cause: unknown; href: string; answered: boolean } | undefined;
+    /** One event and address is routed once, so what `protect` checked is what runs. */
+    const routeFor = async (event: RequestEvent) => {
+      if (event === context.event) return preparedMatch;
+      const known = routed.get(event);
+      if (known?.href === event.url.href) return known.match;
+      const match = await findRoute(event);
+      routed.set(event, { href: event.url.href, match });
+      return match;
+    };
+    const isAction = (
+      route: NonNullable<Awaited<ReturnType<typeof findRoute>>>["route"],
+      event: RequestEvent,
+    ) =>
+      request.method === "POST" &&
+      route.leaf !== undefined &&
+      (event.url.searchParams.has("/remote") ||
+        htmlRequest(request) ||
+        request.headers.get("x-velveteen-action") === "true");
+    const servesEndpoint = (
+      route: NonNullable<Awaited<ReturnType<typeof findRoute>>>["route"],
+      event: RequestEvent,
+    ) =>
+      !!route.endpoint &&
+      !isAction(route, event) &&
+      (route.leaf === undefined ||
+        !["GET", "HEAD"].includes(request.method) ||
+        (!isData && !htmlRequest(request)));
+    /** What `resolve` would dispatch this event to, in its order: mount, remote, route. */
+    const describeTarget = async (event: RequestEvent): Promise<Target> => {
+      const reading = ["GET", "HEAD"].includes(request.method);
+      const routedPath = async (path: string) => {
+        if (!hooks?.reroute) return undefined;
+        const address = {
+          ...context.event,
+          url: new URL(`${base}${path}`, url),
+        };
+        await findRoute(address);
+        return routedPaths.get(address);
+      };
+      const nowhere = {
+        kind: "route" as const,
+        base,
+        routeId: null,
+        path: undefined,
+        forms: [],
+        isRouteId: (value: string) =>
+          registry.manifest.routes.some((route) => route.id === value),
+        routedPath,
+      };
+      if (
+        unroutable &&
+        (event === context.event || event.url.href === unroutable.href)
+      )
+        return {
+          ...nowhere,
+          readsPage: reading && pageRequest(request, event.url, base),
+        };
+      const mounted = findMount(
+        owner.mounts,
+        base,
+        new URL(event.request.url).pathname,
+      );
+      if (mounted)
+        return {
+          kind: "mount",
+          base,
+          readsPage: false,
+          checksOwnCallers: mounted.checksOwnCallers,
+        };
+      if (event.url.pathname.startsWith(`${base}/_remote/`))
+        return { kind: "remote", base, readsPage: false };
+      const matched = await routeFor(event);
+      if (!matched)
+        return {
+          ...nowhere,
+          path: matched === null ? undefined : routedPaths.get(event),
+          readsPage: reading && pageRequest(request, event.url, base),
+        };
+      // `allow` sees the route that would answer.
+      event.params = matched.params;
+      event.route = { id: matched.route.id };
+      const { route } = matched;
+      return {
+        ...nowhere,
+        routeId: route.id,
+        path: routedPaths.get(event),
+        forms: isAction(route, event)
+          ? event.url.searchParams.getAll("/remote")
+          : [],
+        readsPage:
+          reading && route.leaf !== undefined && !servesEndpoint(route, event),
+      };
+    };
+    const expose = (next: Exposure) => {
+      if (exposure !== "refused") exposure = next;
+    };
+    /** Run every `protect` rule that has not passed this event at this address. */
+    const enforce = async (event: RequestEvent) => {
+      if (!rules.length) return undefined;
+      const passed = checked.get(event);
+      if (passed?.href === event.url.href && passed.request === event.request)
+        return undefined;
+      const target = await describeTarget(event);
+      for (const rule of rules) {
+        const refusal = await rule.refusal(event, target, expose);
+        if (refusal) return refusal;
+      }
+      checked.set(event, { href: event.url.href, request: event.request });
+      return undefined;
+    };
+    const gate: Gate = {
+      async protect(rule, event) {
+        rules.push(rule);
+        checked.delete(event);
+        return enforce(event);
+      },
+    };
+    Object.assign(context.event, { [gateKey]: gate });
+    const permits = async (
+      names: readonly string[],
+      event: RequestEvent,
+    ): Promise<boolean> => {
+      for (const rule of rules)
+        if (!(await rule.permits(event, names, expose))) return false;
+      return true;
+    };
     const resolve = async (
       event: RequestEvent = context.event,
     ): Promise<Response> => {
@@ -610,6 +778,9 @@ async function createGeneration(
           unroutable.answered = true;
           throw unroutable.cause;
         }
+        // A handler after `protect` may have changed where this goes.
+        const refusal = await enforce(event);
+        if (refusal) return refusal;
         const mounted = dispatchMount(
           owner.mounts,
           base,
@@ -626,10 +797,12 @@ async function createGeneration(
           return dispatchRemote(options.remotes ?? {}, request, event, {
             publicError,
             admitted: true,
+            permits: rules.length
+              ? (names) => permits(names, event)
+              : undefined,
           });
         }
-        const matched =
-          event === context.event ? preparedMatch : await findRoute(event);
+        const matched = await routeFor(event);
         if (matched === null) return new Response("Not Found", { status: 404 });
         if (!matched) {
           if (!pageRequest(event.request, event.url, base))
@@ -660,19 +833,8 @@ async function createGeneration(
           });
         }
         const hasRemoteForm = event.url.searchParams.has("/remote");
-        const isAction =
-          request.method === "POST" &&
-          route.leaf !== undefined &&
-          (hasRemoteForm ||
-            htmlRequest(request) ||
-            request.headers.get("x-velveteen-action") === "true");
-        if (
-          route.endpoint &&
-          !isAction &&
-          (route.leaf === undefined ||
-            !["GET", "HEAD"].includes(request.method) ||
-            (!isData && !htmlRequest(request)))
-        ) {
+        const action = isAction(route, event);
+        if (servesEndpoint(route, event)) {
           const module = await registryNode(registry, route.node).endpoint!();
           const methods = Object.keys(module).filter((name) =>
             /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/.test(name),
@@ -698,7 +860,7 @@ async function createGeneration(
             throw new TypeError("Endpoint must return a Response");
           return result;
         }
-        if (!["GET", "HEAD"].includes(request.method) && !isAction)
+        if (!["GET", "HEAD"].includes(request.method) && !action)
           return new Response("Method Not Allowed", {
             status: 405,
             headers: { allow: "GET, HEAD" },
@@ -713,8 +875,8 @@ async function createGeneration(
         payload = prepared.payload;
         if (options.prerendering) payload.prerendered = true;
         if (origin !== undefined) payload.origin = origin;
-        if (isAction) {
-          const action = async () => {
+        if (action) {
+          const submit = async () => {
             if (hasRemoteForm)
               return runRemoteForm(options.remoteForms ?? {}, event);
             const module = await registryNode(
@@ -723,7 +885,7 @@ async function createGeneration(
             ).pageServer?.();
             return runAction(module?.actions, event);
           };
-          const result = await (trace ? trace.action(event, action) : action());
+          const result = await (trace ? trace.action(event, submit) : submit());
           payload.form = result.data ?? null;
           payload.status = result.status;
         }
@@ -808,7 +970,7 @@ async function createGeneration(
         }),
         controller.signal,
       );
-      const owned = context.apply(response);
+      const owned = keepPrivate(context.apply(response), exposure);
       const status =
         isData && owned.headers.get("content-type")?.startsWith(dataMediaType)
           ? payload.status
