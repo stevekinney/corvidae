@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3626",
+  "branch": "steve/cor-3627-card-bar-schedule",
+  "checkedAt": "fdb30b39799f716cc6e4da880139f556ec3a99d6",
+  "briefVersion": "5eb55542dc98",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "app-bar-linked-title.playwright.ts on a Sprite: link form chevron mirrored right to left"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same spec: button form chevron mirrored right to left"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "left-to-right app bar captures pixel-identical to base"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "same spec: the Share action icon computes transform none in both directions"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "same spec: a dir=ltr region inside a right-to-left page computes transform none"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "right-to-left case fails on base and passes at head"
+    }
+  ]
+}
