@@ -14,6 +14,7 @@
     errorId as buildErrorId,
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
+  import { scrollEdgeFade } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import NativeSelect from '@lostgradient/select/components/select/native-select.svelte';
 
@@ -24,6 +25,7 @@
   } from './segmented-control-state.svelte.ts';
   import type { SegmentedControlProps } from './segmented-control.types.ts';
   import '@lostgradient/form-field/components/form-field/form-field.css';
+  import '@lostgradient/foundation/components/_scroll-edge-fade.css';
   import '@lostgradient/radio-group/components/radio-group/radio-indicator.css';
   import './segmented-control.css';
 
@@ -188,6 +190,61 @@
     };
   };
 
+  // COR-3604: a scrolling control fades each end that hides options (`_scroll-edge-fade.css`), and
+  // the chosen or focused option is scrolled clear of the fade. Only the container moves:
+  // `scrollIntoView` would scroll the page too.
+  const edgeFade = scrollEdgeFade('inline');
+  const CHOSEN_OPTION =
+    '.cinder-segmented-control-option:is([data-cinder-selected], [data-cinder-current], [data-cinder-pressed])';
+
+  const keepOptionClear: Attachment<HTMLDivElement> = (node) => {
+    const reveal = (option: Element | null): void => {
+      if (option === null) return;
+      const style = getComputedStyle(node);
+      const frame = node.getBoundingClientRect();
+      const box = option.getBoundingClientRect();
+      // The scroll padding is the fade and the ring, the same room focus scrolling keeps.
+      const low = frame.left + (Number.parseFloat(style.scrollPaddingLeft) || 0);
+      const high = frame.right - (Number.parseFloat(style.scrollPaddingRight) || 0);
+      let distance = 0;
+      if (box.left < low) distance = box.left - low;
+      else if (box.right > high) distance = box.right - high;
+      if (distance !== 0) node.scrollBy({ left: distance, behavior: 'instant' });
+    };
+    const revealCurrent = (): void => {
+      reveal(node.querySelector(':focus-visible') ?? node.querySelector(CHOSEN_OPTION));
+    };
+    // Only for the keyboard: moving an option between a pointer's press and release loses the click.
+    const onFocus = (event: FocusEvent): void => {
+      const target = event.target as Element;
+      if (target.matches(':focus-visible')) reveal(target);
+    };
+    node.addEventListener('focusin', onFocus);
+    // The first observation is the first layout; a narrower room or a late font comes after.
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(revealCurrent);
+    resizeObserver?.observe(node);
+    for (const child of node.children) resizeObserver?.observe(child);
+    const mutationObserver =
+      typeof MutationObserver === 'undefined'
+        ? undefined
+        : new MutationObserver((records) => {
+            for (const record of records) {
+              const target = record.target as Element;
+              if (target.matches(CHOSEN_OPTION)) reveal(target);
+            }
+          });
+    mutationObserver?.observe(node, {
+      subtree: true,
+      attributeFilter: ['data-cinder-selected', 'data-cinder-current', 'data-cinder-pressed'],
+    });
+    return () => {
+      node.removeEventListener('focusin', onFocus);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
+  };
+
   const controller = new SegmentedControlController({
     selectionMode: () => selectionMode,
     variant: () => effectiveVariant,
@@ -309,6 +366,8 @@
     data-cinder-overflowing={overflowing ? '' : undefined}
     data-cinder-stacked={stacked ? '' : undefined}
     {@attach measureRoom}
+    {@attach overflowing ? undefined : edgeFade}
+    {@attach keepOptionClear}
   >
     {#if overflowing}
       <NativeSelect

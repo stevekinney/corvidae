@@ -13,6 +13,7 @@ import type {
   DecisionStatus,
   ProviderAdapter,
 } from './conformance-types.ts';
+import type { ConnectionRuntime } from './descriptor.ts';
 
 interface Verdict {
   readonly status: DecisionStatus;
@@ -379,14 +380,32 @@ const unsupportedPurposeCheck: Check = async (environment) => {
 
 const allModes: readonly ConformanceMode[] = ['api', 'subscription', 'local'];
 
+/**
+ * What the suite's host records differently, for an adapter that rightly refuses the defaults. It
+ * changes only the two keyed modes' connections and credentials: every check still runs.
+ */
+export interface ConformanceOptions {
+  /** The runtime of the `api` and `subscription` connections. `hosted` when omitted. */
+  readonly runtime?: ConnectionRuntime;
+  /** What every issued credential starts with, such as a provider's key prefix. Empty when omitted. */
+  readonly secretPrefix?: string;
+}
+
 function prepare(
   factory: AdapterFactory,
   fixture: LaneFixture,
   mode: ConformanceMode,
+  options: ConformanceOptions,
 ): CaseEnvironment {
   const provider = createFakeProvider();
   const adapter = factory(provider.wire);
-  const host = createConformanceHost({ lane: fixture.lane, mode, adapter, provider });
+  const host = createConformanceHost({
+    lane: fixture.lane,
+    mode,
+    adapter,
+    provider,
+    ...options,
+  });
   for (const accountId of [host.accountId(), host.nextAccountId()]) {
     provider.setCatalog(accountId, catalogFor(accountId));
   }
@@ -399,8 +418,9 @@ async function decide(
   mode: ConformanceMode,
   check: string,
   run: Check,
+  options: ConformanceOptions,
 ): Promise<CaseDecision> {
-  const environment = prepare(factory, fixture, mode);
+  const environment = prepare(factory, fixture, mode, options);
   let verdict: Verdict;
   try {
     verdict = await run(environment);
@@ -427,27 +447,32 @@ const fixtures: readonly LaneFixture[] = [inferenceFixture, harnessFixture];
  * request, a credential or a provider's message. Running it again on the same adapter yields the
  * same report.
  */
-export async function runProviderConformance(factory: AdapterFactory): Promise<ConformanceReport> {
+export async function runProviderConformance(
+  factory: AdapterFactory,
+  options: ConformanceOptions = {},
+): Promise<ConformanceReport> {
   const { abilities } = factory(createFakeProvider().wire);
   const decisions: CaseDecision[] = [];
+  const record = async (
+    fixture: LaneFixture,
+    mode: ConformanceMode,
+    check: string,
+    run: Check,
+  ): Promise<void> => {
+    decisions.push(await decide(factory, fixture, mode, check, run, options));
+  };
   for (const fixture of fixtures) {
     const lane: ConformanceLane = fixture.lane;
     if (!abilities.purposes.includes(purposeOfLane[lane])) {
-      decisions.push(
-        await decide(factory, fixture, 'api', 'purpose-boundary', unsupportedPurposeCheck),
-      );
+      await record(fixture, 'api', 'purpose-boundary', unsupportedPurposeCheck);
       continue;
     }
     for (const mode of allModes) {
       if (!abilities.modes.includes(mode)) {
-        decisions.push(
-          await decide(factory, fixture, mode, 'unsupported-mode', unsupportedModeCheck),
-        );
+        await record(fixture, mode, 'unsupported-mode', unsupportedModeCheck);
         continue;
       }
-      for (const [check, run] of supportedChecks) {
-        decisions.push(await decide(factory, fixture, mode, check, run));
-      }
+      for (const [check, run] of supportedChecks) await record(fixture, mode, check, run);
     }
   }
   return {

@@ -267,9 +267,23 @@
       }
     },
     "track": {
-      "$value": {
-        "colorSpace": "oklch",
-        "components": [0.46, 0.03, 265]
+      "$root": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.46, 0.03, 265]
+        }
+      },
+      "quiet": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.46, 0.03, 265],
+          "alpha": 0.35
+        },
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssRecipe": "color-mix(in oklch, var(--cinder-fill-track), transparent 65%)"
+          }
+        }
       }
     }
   },

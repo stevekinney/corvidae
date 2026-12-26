@@ -1,0 +1,14 @@
+{
+  "name": "billing-consumer",
+  "main": "artifact/worker/worker.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "artifact/public", "binding": "ASSETS" },
+  // Without a database id, the first `wrangler deploy` makes the database.
+  "d1_databases": [{ "binding": "DB", "database_name": "billing-consumer" }],
+  // Once a day, the `scheduled` handler reads Stripe again for what an event did not say.
+  "triggers": { "crons": ["17 4 * * *"] },
+  // The one address the application answers at. A deployment names its own.
+  "vars": { "PUBLIC_ORIGIN": "http://localhost:8787" },
+}

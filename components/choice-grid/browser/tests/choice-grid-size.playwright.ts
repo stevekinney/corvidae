@@ -74,6 +74,8 @@ test.describe('ChoiceGrid compact size', () => {
     await page.waitForLoadState('networkidle');
 
     const states = page.locator('#example-mount-compact-states .cinder-choice-grid-item');
+    // `evaluateAll` does not wait, and the fixture mounts after window load.
+    await states.first().waitFor({ state: 'attached' });
     const boxes = await states.evaluateAll((elements) =>
       elements.map((element) => {
         const rect = element.getBoundingClientRect();

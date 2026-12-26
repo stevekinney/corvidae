@@ -1,0 +1,26 @@
+{
+  "name": "billing-consumer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "check": "bun build.ts && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "deploy": "bun build.ts && wrangler deploy",
+    "start": "bun build.ts && wrangler dev"
+  },
+  "dependencies": {
+    "@lostgradient/billing": "0.1.0",
+    "@lostgradient/cinder": "0.42.0",
+    "@lostgradient/storage": "0.1.0",
+    "@lostgradient/storage-d1": "0.3.0",
+    "@lostgradient/velveteen": "0.11.0",
+    "svelte": "5.61.1"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/node": "26.6.6",
+    "svelte-check": "4.7.8",
+    "typescript": "6.0.3",
+    "wrangler": "4.177.0"
+  }
+}

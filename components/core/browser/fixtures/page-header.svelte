@@ -6,9 +6,11 @@
     KeyFacts,
     Link,
     PageHeader,
+    RadioGroup,
     Segment,
     SegmentedControl,
   } from '@lostgradient/cinder';
+  import Share2 from '@lucide/svelte/icons/share-2';
   import { SvelteSet } from 'svelte/reactivity';
 
   // COR-2327 B2: a narrow header's actions beside the status (`narrowActions="beside-status"`),
@@ -28,6 +30,21 @@
   const heroFacts = new URLSearchParams(globalThis.location.search).get('hero-facts') === '1';
   const linkedFacts = [{ value: 'Map', href: '#map' }];
   const days = ['Today', 'Mon', 'Tue', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const tallTitle = new URLSearchParams(globalThis.location.search).get('tall-title') === '1';
+  const long = 'Refunds waiting on your approval since the start of the autumn sale';
+  const tallTitles = [
+    { id: 'one-line', title: 'Approvals', titleLines: undefined },
+    { id: 'one-line-clamped', title: 'Approvals', titleLines: 1 as const },
+    { id: 'two-lines', title: 'Refunds waiting on your approval', titleLines: 2 as const },
+    { id: 'cut-in-height', title: long, titleLines: 2 as const },
+    { id: 'cut-in-width', title: long, titleLines: 1 as const },
+  ];
+  // COR-3604: controls with more options than a phone band can show, the chosen one at the far end.
+  const segmentedOverflow =
+    new URLSearchParams(globalThis.location.search).get('segmented-overflow') === '1';
+  const overflowDirection = new URLSearchParams(globalThis.location.search).get('direction');
+  const nights = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  let night = $state('Saturday');
 
   // The collapsed large title (COR-2445): the header sets `collapsed` from an IntersectionObserver
   // on its title, against the viewport, and a scroll container clips what the observer sees. So this
@@ -56,6 +73,52 @@
     <KeyFacts items={linkedFacts} />
     <p><Link href="#map">Map</Link></p>
   </div>
+{:else if tallTitle}
+  <!-- COR-3646: titles shown in full and titles really cut off, for a face taller than its line. -->
+  <div class="narrow-header">
+    {#each tallTitles as { id, title, titleLines } (id)}
+      <div data-testid={id}>
+        <PageHeader headingLevel={2} {title} {...titleLines ? { titleLines } : {}} />
+      </div>
+    {/each}
+  </div>
+{:else if segmentedOverflow}
+  <!-- Below a tall block, so that a script that scrolls the page to show an option is seen. -->
+  <div class="scroll-spacer"></div>
+  <div dir={overflowDirection === 'rtl' ? 'rtl' : undefined}>
+    <PageHeader headingLevel={2} variant="hero" tone="accent" title="Happy hours">
+      {#snippet actions()}
+        <SegmentedControl
+          id="overflow-days"
+          variant="navigation"
+          density="toolbar"
+          label="Day"
+          labelVisible={false}
+        >
+          {#each [...days, 'Later'] as day (day)}
+            <Segment href={`#day-${day}`} current={day === 'Sun'}>{day}</Segment>
+          {/each}
+        </SegmentedControl>
+        <SegmentedControl
+          id="overflow-nights"
+          density="toolbar"
+          label="Night"
+          labelVisible={false}
+          bind:value={night}
+        >
+          {#each nights as name (name)}
+            <Segment value={name}>{name}</Segment>
+          {/each}
+        </SegmentedControl>
+        <SegmentedControl id="overflow-fits" value="list" label="View" labelVisible={false}>
+          <Segment value="list">List</Segment>
+          <Segment value="map">Map</Segment>
+        </SegmentedControl>
+        <Button onclick={() => (night = 'Monday')}>First night</Button>
+      {/snippet}
+    </PageHeader>
+  </div>
+  <div class="scroll-spacer"></div>
 {:else if heroSegmented}
   {#each ['accent', 'night', 'tint'] as const as tone (tone)}
     <div data-testid={`segmented-${tone}`}>
@@ -133,6 +196,11 @@
             <Segment value="off">Off</Segment>
           </SegmentedControl>
           <Button variant="primary">Reserve</Button>
+          <!-- COR-3605: the radios a RadioGroup draws on the band, one empty and one chosen. -->
+          <RadioGroup name={`segmented-${tone}-kind`} label="Kind" value="beer">
+            <RadioGroup.Option id={`segmented-${tone}-kind-beer`} value="beer" label="Beer" />
+            <RadioGroup.Option id={`segmented-${tone}-kind-wine`} value="wine" label="Wine" />
+          </RadioGroup>
         {/snippet}
       </PageHeader>
     </div>
@@ -282,6 +350,45 @@
           {/snippet}
         </PageHeader>
       </div>
+    {/each}
+    <!-- COR-3636: each shape of actions with and without a note, at the two header widths where the
+         note's column was too narrow or an empty one inset the create "+". -->
+    {#snippet shareButton()}
+      <Button variant="secondary" size="sm" iconOnly label="Share">
+        <Share2 aria-hidden="true" />
+      </Button>
+    {/snippet}
+    {#snippet publishButton()}<Button
+        variant="secondary"
+        size="sm"
+        label="Publish this release"
+      />{/snippet}
+    {#each [760, 513] as inlineSize (inlineSize)}
+      {#each ['icon', 'create', 'icon-create', 'labeled-create', 'labeled', 'long-word'] as shape (shape)}
+        {#each [true, false] as noted (noted)}
+          <!-- The spec sets each case's width from `data-inline-size`. -->
+          <div
+            data-testid={`note-${inlineSize}-${shape}-${noted ? 'with' : 'without'}`}
+            data-inline-size={inlineSize}
+          >
+            <PageHeader
+              title="Release notes for the whole of the autumn"
+              {...noted
+                ? {
+                    actionsNote:
+                      shape === 'long-word'
+                        ? 'Runs build 1.3.0.20261226.abcdefghijk today.'
+                        : 'Sharing sends the address of this page.',
+                  }
+                : {}}
+              {...shape.includes('create') ? { createAction: { label: 'New release' } } : {}}
+              {...shape === 'create'
+                ? {}
+                : { actions: shape.startsWith('labeled') ? publishButton : shareButton }}
+            />
+          </div>
+        {/each}
+      {/each}
     {/each}
   {/if}
 

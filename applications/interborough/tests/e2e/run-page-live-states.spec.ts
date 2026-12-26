@@ -247,7 +247,7 @@ for (const width of WIDTHS) {
         await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
 
         const header = page.locator('[data-run-header]');
-        await expect(header).toContainText(/Running\s*, started 40\ss ago, step 2 of 4/);
+        await expect(header).toContainText(/Running\s*started 40s ago\s*step 2 of 4/i);
         await expect(header.getByRole('link', { name: 'Run again' })).toHaveCount(0);
         await expect(header.getByRole('button', { name: 'Run again' })).toHaveCount(0);
         // Started by names the viewer, the manual launch and the current run (54l).
@@ -265,6 +265,16 @@ for (const width of WIDTHS) {
         await expect(page.locator('[data-section="input-output"]')).not.toContainText(
           'in JSON only',
         );
+        // The spinner and the sentence beside it share a center line.
+        const offset = await page.locator('.ib-run__pending').evaluate((note) => {
+          const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+          const words = document.createRange();
+          words.selectNodeContents(note);
+          words.setStartAfter(note.querySelector('span')!);
+          const spinner = note.querySelector('.cinder-spinner')!.getBoundingClientRect();
+          return Math.abs(middle(spinner) - middle(words.getBoundingClientRect()));
+        });
+        expect(offset).toBeLessThanOrEqual(1);
         const details = page.getByRole('complementary', { name: 'Run details' });
         await expect(details).toContainText(/Tags\s*None/);
         await expect(details.getByRole('button', { name: 'Add a tag' })).toBeVisible();
@@ -366,7 +376,7 @@ for (const width of WIDTHS) {
 
         const header = page.locator('[data-run-header]');
         await expect(header).toContainText('Waiting');
-        await expect(header).toContainText('Waiting for signal');
+        await expect(header).toContainText('Waiting for a signal');
         // What it waits for, and nothing of its step (56g).
         await expect(header).not.toContainText('step 2 of 4');
         await expect(header).toContainText('notes-approved');
@@ -398,7 +408,7 @@ for (const width of WIDTHS) {
         await openRun(page, `/runs/${encodeURIComponent(world.runs.done)}`, width, now);
 
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Look up order 4472');
-        await expect(page.locator('[data-run-header]')).toContainText(/12\u00a0s so far/);
+        await expect(page.locator('[data-run-header]')).toContainText(/12s so far/);
         await expect(page.locator('[data-run-header] [data-status-word]')).toHaveAttribute(
           'data-status-word',
           'Running',
@@ -406,7 +416,7 @@ for (const width of WIDTHS) {
         // What happened says when it started to the second, and the call after the start (06b).
         const happened = page.locator('[data-section="what-happened"]');
         await expect(happened).toContainText('Started 10:45:50\u00a0AM');
-        await expect(happened.locator('.ib-run-happened__offset').first()).toHaveText('+4 s');
+        await expect(happened.locator('.ib-run-happened__offset').first()).toHaveText('+4s');
         await expect(happened).toContainText('Not run yet');
         // The bar is docked: on the screen without scrolling, above the tab bar on a phone.
         const bar = page.getByRole('group', { name: 'Message the run' });
@@ -529,7 +539,7 @@ for (const width of WIDTHS) {
         // The tries are in the explanation's Tries row, with how long they took in all (row 55b),
         // and the step's message is in none of the words: only the stack, behind its disclosure.
         await expect(block.locator('[data-explanation="root"] dl')).toContainText(
-          /Tries\s*3, 3\.4\ss in all/,
+          /Tries\s*3 in 3s/,
         );
         await expect(block).not.toContainText('GitHub did not answer');
         await captureForDesignReview(page, {

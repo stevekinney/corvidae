@@ -14,12 +14,11 @@
   import {
     failureHeading,
     sentenceOf,
-    triesTookWords,
     type InstanceEntry,
     type InstanceProgress,
   } from './run-instance.ts';
   import { oneLine } from '~/src/lib/one-line.ts';
-  import { durationWords } from './run-rows.ts';
+  import { elapsedWords, tookWords } from './run-durations.ts';
   import RunFailureCard from './run-failure-card.svelte';
   import RunFailureExplanation from './run-failure-explanation.svelte';
   import RunInstancePartial from './run-instance-partial.svelte';
@@ -85,16 +84,16 @@
 
   // How long a step that was tried again took in all (row 55b): the explanation's Tries row says
   // it, and the page's own sentence below says it while the Bureau has no answer.
-  const tookWords = $derived(
+  const triesTime = $derived(
     progress === undefined || progress.tries < 2 || triesTook === undefined
       ? undefined
-      : triesTookWords(triesTook),
+      : tookWords(triesTook),
   );
-  // "Interborough tried 3 times in 3.4 s.", said after why it failed when the step was tried again.
+  // "Interborough tried 3 times in 3s.", said after why it failed when the step was tried again.
   const tried = $derived(
     progress === undefined || progress.tries < 2
       ? undefined
-      : copy.triedIn(progress.tries, tookWords),
+      : copy.triedIn(progress.tries, triesTime),
   );
   const retryKeeps = $derived(
     retryVersion === undefined || progress?.at === null || progress?.at === undefined
@@ -151,7 +150,7 @@
       >
         <span class="ib-run-happened__title">{entry.title}</span>
         {#if entry.offsetMilliseconds !== undefined}
-          <span class="ib-run-happened__offset">+{durationWords(entry.offsetMilliseconds)}</span>
+          <span class="ib-run-happened__offset">+{elapsedWords(entry.offsetMilliseconds)}</span>
         {/if}
         {#if entry.state === 'current' && signalDetail !== undefined}
           <span class="ib-run-happened__detail">{signalDetail}</span>
@@ -175,7 +174,7 @@
       {heading}
       offset={failedEntry?.offsetMilliseconds === undefined
         ? undefined
-        : `+${durationWords(failedEntry.offsetMilliseconds)}`}
+        : `+${elapsedWords(failedEntry.offsetMilliseconds)}`}
       {errorStack}
       data-testid="run-step-failure"
     >
@@ -184,7 +183,7 @@
            about the failure show only while the Bureau has no answer, or holds none. The step has
            no row of its own: the heading and the Bureau's sentence both name it, the sentence
            because Chat and the command line read it alone. The Bureau's remediation is the one next step. -->
-      <RunFailureExplanation {runId} {category} showStep={false} took={tookWords} {fallback} />
+      <RunFailureExplanation {runId} {category} showStep={false} took={triesTime} {fallback} />
       {#if retryKeeps !== undefined}
         <Text variant="body" data-run-retry-sentence>{retryKeeps}</Text>
       {/if}

@@ -3,6 +3,7 @@
   "dark-parts-by-fill-no-page-edge": ["card"],
   "checkbox-task-circle": ["checkbox"],
   "docked-sheet-actions-wrap-reverse": ["modal", "confirm-dialog"],
+  "bottom-drawer-footer-follows-docked-modal": ["drawer"],
   "filled-field-inset-fill-same-edge": ["input", "select", "textarea", "search-field"],
   "segmented-control-scrolls-never-wraps": ["segmented-control"],
   "segmented-control-overflow-select-opt-in": ["segmented-control"],

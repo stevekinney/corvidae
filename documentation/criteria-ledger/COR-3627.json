@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3627",
+  "branch": "steve/cor-3627-card-bar-schedule",
+  "checkedAt": "c51d18b7579998a7c1ae32d4d10d76a30c3865b2",
+  "briefVersion": "f15a2ac2750d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "card-edged.playwright.ts on a Sprite, light and dark: hover, press and rest all differ; red at ec6c382cde, green at head"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same spec: plain button shows both, disabled plain button draws nothing"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "same spec, forced colors light and dark: the card's own box thickens to a ring-width Highlight outline on hover and press, reaching no further; red against the previous card.css"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "rest draws no pseudo-element, word boxes identical across states, card pages pixel-identical to base at rest"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "static plain card unchanged on hover and press in all four modes"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "24 of 24 focus-state sheets pixel-identical between base and head"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "new cases in card-edged.playwright.ts fail on base (round-1/logs/before-core.log)"
+    }
+  ]
+}
