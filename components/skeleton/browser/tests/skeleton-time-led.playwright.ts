@@ -8,7 +8,9 @@ type Part = 'window' | 'name' | 'trailing' | 'subtitle';
 type Row = { height: number } & Record<Part, { left: number; right: number }>;
 
 /** Where a row's parts start and end, from the row's own corner. */
-function measure(rows: Locator, parts: Record<Part, string>): Promise<Row[]> {
+async function measure(rows: Locator, parts: Record<Part, string>): Promise<Row[]> {
+  // `evaluateAll` does not wait, and the fixture mounts after window load.
+  await rows.first().waitFor({ state: 'attached' });
   return rows.evaluateAll((elements, selectors: Record<string, string>) => {
     return elements.map((row) => {
       const origin = row.getBoundingClientRect();

@@ -52,10 +52,12 @@ for (const testId of ['phone', 'narrow', 'wide'] as const) {
 test('in the wide schedule every day’s description starts at the same x', async ({ page }) => {
   await resizeAndSettle(page, { width: 900, height: 900 });
   await page.goto(fixtureRoute('week-schedule-windows'), { waitUntil: 'load' });
-  const lefts = await page
-    .getByTestId('wide')
-    .locator('.cinder-week-schedule__description')
-    .evaluateAll((all) => all.map((element) => element.getBoundingClientRect().left));
+  const descriptions = page.getByTestId('wide').locator('.cinder-week-schedule__description');
+  // `evaluateAll` does not wait, and the fixture mounts after window load.
+  await descriptions.first().waitFor({ state: 'attached' });
+  const lefts = await descriptions.evaluateAll((all) =>
+    all.map((element) => element.getBoundingClientRect().left),
+  );
   expect(lefts).toHaveLength(3);
   // The day's column still holds 56px inside the row's padding.
   const day = await page

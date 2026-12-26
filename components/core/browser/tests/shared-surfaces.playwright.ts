@@ -192,7 +192,11 @@ test.describe('GroupedListItem trailing cluster', () => {
 type SurfaceStyle = { background: string; borderWidth: string; radius: string };
 
 /** The fill, edge and corner of each selector's surface. */
-function surfaces(page: Page, selectors: string[]): Promise<SurfaceStyle[]> {
+async function surfaces(page: Page, selectors: string[]): Promise<SurfaceStyle[]> {
+  // The fixture mounts after window load, and `evaluate` does not wait for an element.
+  await Promise.all(
+    selectors.map((selector) => page.locator(selector).first().waitFor({ state: 'attached' })),
+  );
   return page.evaluate(
     (selectors) =>
       selectors.map((selector) => {
@@ -249,10 +253,12 @@ test('a FormSection heading at level 2 is the size of a Section title at level 2
   page,
 }) => {
   await openAt(page, 1280);
-  const sizes = await page.evaluate(() =>
-    ['.cinder-section__title', '.cinder-form-section__heading'].map(
-      (selector) =>
-        getComputedStyle(document.querySelector(`[data-testid="surfaces"] ${selector}`)!).fontSize,
+  const sizes = await Promise.all(
+    ['.cinder-section__title', '.cinder-form-section__heading'].map((selector) =>
+      page
+        .locator(`[data-testid="surfaces"] ${selector}`)
+        .first()
+        .evaluate((element) => getComputedStyle(element).fontSize),
     ),
   );
   expect(sizes[1]).toBe(sizes[0]);
@@ -262,6 +268,8 @@ test.describe('StatisticGroup', () => {
   test('a stat whose label wraps keeps its value on its neighbours’ line', async ({ page }) => {
     // Narrow enough that the longest label wraps, wide enough that the group keeps 3 columns.
     await openAt(page, 640);
+    // `evaluateAll` reads whatever is there, so wait for the group's first label.
+    await page.getByTestId('statistics').locator('.cinder-statistic__label').first().waitFor();
     const tops = await page
       .getByTestId('statistics')
       .locator('.cinder-statistic-group')

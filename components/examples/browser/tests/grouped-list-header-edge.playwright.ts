@@ -213,7 +213,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(fixtureRoute('grouped-list-header-edge'), { waitUntil: 'load' });
-    const widths = await page.locator('.cinder-grouped-list__group').evaluateAll((groups) =>
+    // `evaluateAll` does not wait, and the fixture mounts after window load.
+    const listGroups = page.locator('.cinder-grouped-list__group');
+    await listGroups.first().waitFor({ state: 'attached' });
+    const widths = await listGroups.evaluateAll((groups) =>
       groups.map((group) => {
         const style = getComputedStyle(group);
         return [

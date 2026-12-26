@@ -368,7 +368,8 @@ for (const width of widthsFor(CAPTURE_WIDTHS, [NIGHTLY_WIDTH, 375])) {
     const more = page.getByRole('button', { name: 'Load more' });
     while ((await more.count()) > 0) {
       const before = await page.locator('main li[data-run]').count();
-      await more.first().click();
+      // Dispatched, not clicked: scrolling to the button would load the page and remove it.
+      await more.first().dispatchEvent('click');
       await expect(async () => {
         expect(await page.locator('main li[data-run]').count()).toBeGreaterThan(before);
       }).toPass();
