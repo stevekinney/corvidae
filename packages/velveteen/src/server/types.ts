@@ -49,6 +49,7 @@ export type RequestEvent = {
   route: { id: string | null };
   locals: Partial<VelveteenLocals>;
   cookies: Cookies;
+  /** The application's `platform` option, typed by what it declares on {@link VelveteenPlatform}. */
   platform: VelveteenPlatform;
   fetch: Fetch;
   setHeaders(this: void, headers: Record<string, string>): void;
@@ -195,6 +196,7 @@ export type ApplicationOptions = {
   origin?: string | undefined;
   /** Transform the rendered page head before it is inserted into the document template. */
   transformPageHead?: (head: string) => string;
+  /** What the host gives every request as `event.platform`, such as a Worker's `env`. */
   platform?: unknown;
   getClientAddress?: (request: Request) => string;
   filterSerializedResponseHeaders?: (name: string, value: string) => boolean;

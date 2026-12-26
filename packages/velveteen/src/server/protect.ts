@@ -6,6 +6,7 @@ import { redirect } from "../data/errors.ts";
 import { validRemoteName } from "../remote/protocol.ts";
 import type { RequestEvent, ServerHooks } from "./types.ts";
 
+/** What `protect` makes public, and what it does about everything else. */
 export type ProtectOptions = {
   /**
    * What anyone may reach. A string that starts with `/` is a route id, such as `/blog/[slug]`, or
@@ -115,6 +116,11 @@ export function protect(
     }
   }
 
+  /** An application written in JavaScript can answer with anything; only `true` passes. */
+  const allows = async (event: RequestEvent) => {
+    const answer: unknown = await allow(event);
+    return answer === true;
+  };
   const passes = async (
     event: RequestEvent,
     expose: (exposure: Exposure) => void,
@@ -122,7 +128,7 @@ export function protect(
     expose("private");
     let passed = false;
     try {
-      passed = (await allow(event)) === true;
+      passed = await allows(event);
     } finally {
       if (!passed) expose("refused");
     }
@@ -166,7 +172,7 @@ export function protect(
     const gate = (event as Gated)[gateKey];
     // Without the application's record nothing says what this is for, so it is private.
     if (!gate)
-      return (await allow(event)) === true
+      return (await allows(event))
         ? resolve(event)
         : new Response("Unauthorized", {
             status: 401,

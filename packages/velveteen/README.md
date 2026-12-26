@@ -51,6 +51,18 @@ const application = await createApplication({
 });
 ```
 
+A group that authorizes every request itself, such as an OAuth issuer or an API that checks bearer tokens, declares `checksOwnCallers: true` so that [`protect`](#private-routes) lets its mount and root paths through. A function mount cannot declare it; write it as a group with `rootPaths: () => []`.
+
+```ts
+mounts: {
+  "/api": {
+    checksOwnCallers: true,
+    rootPaths: () => [],
+    start: ({ publicOrigin, mountPath }) => createApi(publicOrigin + mountPath),
+  },
+},
+```
+
 ### Background work
 
 `event.waitUntil(promise)`, and the `waitUntil` a mount is given, keep work running after the response is sent. `retire` waits for it, and a rejection reaches `handleError`. Pass the host's own `waitUntil` as the second argument of `fetch`, as a Worker's `ctx` does, so the host keeps the request alive too.
@@ -64,11 +76,105 @@ An application now answers at one public origin, checks every write, renders unm
 - **Public origin**: `createApplication` requires `publicOrigin`, exactly an HTTPS origin or an HTTP loopback origin. Use one application for each address.
 - **Other hosts**: a request for another host, or with no `Host`, is redirected (a page `GET`) or answered 421. A proxy must forward the `Host` the browser sent, and health checks must use the public host name.
 - **Writes**: [the write rule](#writes) replaces the form and remote function rules and covers WebSocket upgrades. Two requests are newly refused: one from a client that sends a cookie but no `Origin`, such as a command-line client that keeps cookies, and one with `Sec-Fetch-Site: none`, which a browser sends for a request no page made, such as some from extensions. Send a matching `Origin` from the first; drop the cookie or make the request from a page for the second. Writes from another site are refused even with a bearer token.
+- **`platform`**: `event.platform` is the global `VelveteenPlatform`, which was `unknown`. Declare the members you read, as [the private routes example](#private-routes) does.
 - **`machineFormPaths`**: removed from `FetchServiceGroup`. Delete it; a client with no cookie and no `Origin` passes.
 - **Mounts**: a group's `start` and a function mount receive `{ publicOrigin, mountPath }` instead of the base path string. `mountPath` is the mount's full path.
 - **`waitUntil`**: `RequestEvent` and `FetchArrival` require it. Code that builds either by hand adds one.
 - **Prerendering**: `prerender`'s `origin` must be HTTPS or loopback, and defaults to `https://velveteen.invalid`.
 - **`velveteen dev`**: visited at `http://localhost:<port>`, and replaces `PUBLIC_ORIGIN` from `vars` and `.dev.vars`.
+
+## Private routes
+
+`protect` is a `handle` hook that makes an application private except for what it lists. It decides who may reach something, not who is signed in: `allow` is yours.
+
+> [!WARNING] Files are served without `protect`
+>
+> Public assets (`static/` and `/_assets/`) and prerendered pages and their data are served as files, so no hook sees the request. Put nothing private in them. A route that is prerendered must be listed, or the prerender fails.
+
+This Worker lets anyone read the home page and the blog, and asks for a session for everything else:
+
+```ts
+// app.d.ts
+declare global {
+  interface VelveteenPlatform {
+    ASSETS: Fetcher;
+    PUBLIC_ORIGIN: string;
+    SESSIONS: KVNamespace;
+  }
+}
+export {};
+```
+
+```ts
+// worker.ts
+import {
+  createApplication,
+  fetchAssetSource,
+  protect,
+} from "@lostgradient/velveteen/server";
+import { manifest } from "./velveteen-manifest.js";
+import { registry } from "./velveteen-registry.js";
+
+const handle = protect({
+  public: ["/", "/blog/[slug]", "listPosts"],
+  signIn: "/sign-in",
+  async allow({ cookies, platform }) {
+    const session = cookies.get("session");
+    return (
+      session !== undefined && (await platform.SESSIONS.get(session)) !== null
+    );
+  },
+});
+
+let application: ReturnType<typeof createApplication> | undefined;
+
+export default {
+  async fetch(
+    request: Request,
+    env: VelveteenPlatform,
+    context: ExecutionContext,
+  ): Promise<Response> {
+    application ??= createApplication({
+      publicOrigin: env.PUBLIC_ORIGIN,
+      generation: { directory: "", manifest },
+      registry,
+      assets: fetchAssetSource(env.ASSETS),
+      platform: env,
+      hooks: { handle },
+    });
+    return (await application).fetch(request, context);
+  },
+};
+```
+
+A string in `public` that starts with `/` is a route id, such as `/blog/[slug]`, or a path, such as `/blog/hello`, both without the base path. Any other string is the name of a remote query, command or form. A path names the address a request is served from after [`reroute`](#the-handle-hook), so a public address rerouted to a private route stays private. The `signIn` page is always public.
+
+Everything else calls `allow`, which passes a caller only by answering `true`; any other answer, or a throw, refuses. A refused `GET` or `HEAD` for a page or its data is redirected to `signIn` with `returnTo`. Anything else, such as an action, an endpoint, a mount or a remote function, is answered 401. No load, action or handler runs first.
+
+- An address no route matches is private, and so is one that cannot be routed.
+- A remote request passes only when every function it names is listed. A batch with one private query is refused whole.
+- A remote form runs on its page's address, so both the form and the page must pass.
+- A public command's `refresh` skips a private query for a caller `allow` refuses.
+- A mount is private, whatever `public` lists, unless it declares [`checksOwnCallers`](#mounts). That includes a `signIn` page that a mount serves.
+- A refusal is `private, no-store`, and so is a private response that does not already say `private` or `no-store`, so a shared cache never keeps one.
+
+Compose it with `sequence` after the hook that fills `event.locals`, when `allow` reads them: `sequence(identify, protect(options))`.
+
+`returnTo` is the path and query that were asked for, and is left out when the path could name another site. Anyone can write the sign-in page's address by hand, so check it again before following it. Redirect to the resolved address, not to its `pathname`, which can begin with `//`:
+
+```ts
+// routes/sign-in/+page.server.ts
+import { redirect } from "@lostgradient/velveteen/server";
+import type { RequestEvent } from "@lostgradient/velveteen/server";
+
+export const actions = {
+  default: async ({ url }: RequestEvent) => {
+    // Check the credentials and set the session cookie, then:
+    const target = new URL(url.searchParams.get("returnTo") ?? "/", url);
+    redirect(303, target.origin === url.origin ? target.href : "/");
+  },
+};
+```
 
 ## Sharing global stylesheets
 
@@ -258,7 +364,7 @@ An address no route matches is answered 404 with the root `+error.svelte` inside
 
 ## Cloudflare Workers
 
-Build the application with `runtime: "workers"` before bundling a Worker, then make the Worker entry import the build-output modules. That runtime resolves packages to their Workers builds (the `workerd` and `worker` export conditions); the default, `"bun"`, suits Bun or Node through a Fetch host. The entry constructs `createApplication` with the generated `manifest` and `registry`, and passes `fetchAssetSource(env.ASSETS)` for the Worker static-assets binding. It can also pass `env` as `platform`, mount Fetch services, and export Durable Object classes normally:
+Build the application with `runtime: "workers"` before bundling a Worker, then make the Worker entry import the build-output modules. That runtime resolves packages to their Workers builds (the `workerd` and `worker` export conditions); the default, `"bun"`, suits Bun or Node through a Fetch host. The entry constructs `createApplication` with the generated `manifest` and `registry`, and passes `fetchAssetSource(env.ASSETS)` for the Worker static-assets binding. It can also pass `env` as `platform`, which loads, actions, endpoints and hooks read as `event.platform`, typed by the global [`VelveteenPlatform`](#private-routes) interface you declare, mount Fetch services, and export Durable Object classes normally:
 
 ```ts
 import {

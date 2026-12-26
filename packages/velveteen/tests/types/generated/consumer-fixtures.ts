@@ -4,7 +4,10 @@ const actionModule = JSON.stringify(
 );
 /** Real application consumers; separate files keep each generated contract independently observable. */
 export const consumerFixtures: Record<string, string> = {
-  "app.d.ts": `declare global { interface VelveteenLocals { user?: { id: string; role: 'admin' | 'member' }; requestId: string; } } export {};`,
+  "app.d.ts": `declare global { interface VelveteenLocals { user?: { id: string; role: 'admin' | 'member' }; requestId: string; } interface VelveteenPlatform { GREETING: string; } } export {};`,
+  "platform/hooks.ts": `import type { ServerHooks } from ${JSON.stringify(resolve(import.meta.dir, "../../../src/server/types.ts"))}; export const handle = (({event, resolve}) => { const greeting: string = event.platform.GREETING; event.setHeaders({'x-greeting': greeting}); return resolve(event); }) satisfies NonNullable<ServerHooks['handle']>;`,
+  "platform/+page.server.ts": `import type { PageServerLoad, Actions } from './$types'; export const load = (({platform}) => { const greeting: string = platform.GREETING; return { greeting }; }) satisfies PageServerLoad; export const actions = { default: ({platform}) => { const greeting: string = platform.GREETING; return { greeting }; } } satisfies Actions;`,
+  "platform/+server.ts": `import type { RequestHandler } from './$types'; export const GET = (({platform}) => new Response(platform.GREETING)) satisfies RequestHandler;`,
   "hooks.ts": `import type { RequestEvent, ServerHooks } from ${JSON.stringify(resolve(import.meta.dir, "../../../src/server/types.ts"))}; export const empty: RequestEvent['locals'] = {}; export const handle = (({event, resolve}) => { const user = event.locals.user; if (user) { const id: string = user.id; const role: 'admin' | 'member' = user.role; event.locals.requestId = id + role; } return resolve(event); }) satisfies NonNullable<ServerHooks['handle']>;`,
   "request-event.ts": `import { getRequestEvent } from ${JSON.stringify(resolve(import.meta.dir, "../../../src/server/context.ts"))}; export function requestIdentity() { const { locals } = getRequestEvent(); if (!locals.user) return undefined; const id: string = locals.user.id; return id; }`,
   "remote.ts": `import { defineRemote } from ${JSON.stringify(resolve(import.meta.dir, "../../../src/remote/server.ts"))}; export const remote = defineRemote({ kind: 'query', validate: (value: unknown) => value, handle: (_input, event) => event.locals.requestId });`,
@@ -181,6 +184,30 @@ export const invalidConsumers = [
     code: `import type { PageData } from './$types'; const slug: PageData['slug'] = 1;`,
     diagnostic: "TS2322",
     detail: "number",
+  },
+  {
+    file: "platform/invalid-hook-platform.ts",
+    code: `import type { ServerHooks } from ${JSON.stringify(resolve(import.meta.dir, "../../../src/server/types.ts"))}; export const handle = (({event, resolve}) => { void event.platform.MISSING; return resolve(event); }) satisfies NonNullable<ServerHooks['handle']>;`,
+    diagnostic: "TS2339",
+    detail: "MISSING",
+  },
+  {
+    file: "platform/invalid-load-platform.ts",
+    code: `import type { PageServerLoad } from './$types'; export const load = (({platform}) => ({ value: platform.MISSING })) satisfies PageServerLoad;`,
+    diagnostic: "TS2339",
+    detail: "MISSING",
+  },
+  {
+    file: "platform/invalid-action-platform.ts",
+    code: `import type { Actions } from './$types'; export const actions = { default: ({platform}) => ({ value: platform.MISSING }) } satisfies Actions;`,
+    diagnostic: "TS2339",
+    detail: "MISSING",
+  },
+  {
+    file: "platform/invalid-endpoint-platform.ts",
+    code: `import type { RequestHandler } from './$types'; export const GET = (({platform}) => new Response(platform.MISSING)) satisfies RequestHandler;`,
+    diagnostic: "TS2339",
+    detail: "MISSING",
   },
   {
     file: "api/invalid-handler.ts",

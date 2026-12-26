@@ -26,7 +26,7 @@ function eventFor(url = "http://app.test/page"): RequestEvent {
     route: { id: "/" },
     locals: {},
     cookies: { get: () => undefined, getAll: () => [], set() {}, delete() {} },
-    platform: undefined,
+    platform: {},
     fetch: globalThis.fetch,
     setHeaders() {},
     getClientAddress: () => "127.0.0.1",
