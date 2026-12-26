@@ -8,9 +8,10 @@
  * subscription whose first payment is slow is `active` before the money arrives and `past_due` if
  * it fails; a disputed charge stays `disputed` after the dispute is won; a deleted customer comes
  * back as `{ deleted: true }` with no metadata, fails a list of its sessions with
- * `resource_missing`, and still has charges that can be read and refunded; a session made free has
- * no payment intent and no charge; a completed session cannot be expired; and a discount never
- * changes a price, only what the next invoice comes to.
+ * `resource_missing`, leaves an open session reading `open` that cannot be completed, and still has
+ * charges that can be read and refunded; a session made free has no payment intent and no charge;
+ * a completed session cannot be expired; and a discount never changes a price, only what the next
+ * invoice comes to.
  */
 
 import { amountOff, createDiscounts, type Coupon } from './testing-discounts.ts';
@@ -193,7 +194,6 @@ const SESSION = {
   integration_identifier: text,
   managed_payments: object({ enabled: boolean }),
   allow_promotion_codes: boolean,
-  discounts: list(object({ coupon: text })),
   allowed_payment_method_types: list(text),
 };
 const PORTAL_SESSION = { customer: text, configuration: text, return_url: text };
@@ -268,11 +268,6 @@ export function createAccountState(options: {
     if (price === undefined) throw noSuch('price', id);
     if (!price.active || (price.recurring === null) !== (mode === 'payment')) {
       throw new StripeFailure(`Price ${id} cannot be sold in ${mode} mode.`);
-    }
-    if (parameters['discounts'] !== undefined && parameters['allow_promotion_codes']) {
-      throw new StripeFailure(
-        'You may only specify one of these parameters: allow_promotion_codes, discounts.',
-      );
     }
     const data = (parameters['subscription_data'] ?? {}) as Parameters_;
     const managed = parameters['managed_payments'] as Parameters_ | undefined;
@@ -378,6 +373,10 @@ export function createAccountState(options: {
   ): CompletedSession {
     const session = found(sessions, 'checkout.session', id);
     if (session.status !== 'open') throw new Error(`Session ${id} is not open`);
+    // The session goes on reading `open`, and nobody can pay it.
+    if (customers.get(session.customer)?.deleted !== false) {
+      throw new Error('Cannot confirm Checkout Session for a deleted customer.');
+    }
     let coupon: Coupon | undefined;
     if (promotionCode !== undefined) {
       if (!session.allow_promotion_codes) throw new Error(`Session ${id} takes no code.`);
