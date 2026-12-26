@@ -2150,6 +2150,15 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     expect(await h.plan.status()).toMatchObject({ signedIn: true });
   });
 
+  test('a dropped connection may have been billed, so it spends the selection (COR-3257)', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    h.client.failure = new Error('the socket closed');
+    await h.failure(h.generate()(context()));
+
+    expect(await h.plan.status()).toMatchObject({ signedIn: false, denied: 'selection' });
+  });
+
   test('a rejection that arrives after a new sign-in leaves the new one in use (COR-3257)', async () => {
     const h = await createHarness({ policy: {} });
     await h.signInThroughBrowser();
