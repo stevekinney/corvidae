@@ -3,7 +3,12 @@
 ## 0.44.0
 
 - The `cinder-article` class styles a long article that is already HTML with the reading roles and their measure, from the stylesheet alone. Components inside it keep their own type and spacing. It shares its rules with `cinder-markdown-content`, which looks as it did.
-- The static markup reference covers `CodeBlock`, `Table`, `Link` and `Pagination` with links, and keeps the line breaks inside `<pre>`.
+- The static markup reference covers `CodeBlock`, `Table`, `Link` and `Pagination` with links, and keeps the line breaks inside `<pre>`. ||||||| ec6c382cde =======
+- `SignInForm` signs a person in with an emailed code, a passkey, another service or a recovery code. Its forms and links work before the page hydrates and without JavaScript, and it never calls WebAuthn: the application passes `onPasskey`.
+- `PasskeyList` lists passkeys, adds one through `onAdd` and removes one through a form, after a confirmation that names the ways to sign in that would remain. It refuses the last one.
+- `SessionList` lists where a person is signed in, marks the current session, and ends one session or all the others through forms.
+
+> > > > > > > origin/main
 
 ## 0.43.0
 

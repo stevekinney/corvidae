@@ -219,6 +219,7 @@
       models={failure === undefined ? providers.data.models : []}
       {policy}
       {failure}
+      providerName={names.title}
       onRetry={() => void providers.refetch()}
     />
   {:else if providers.isError}

@@ -24,6 +24,7 @@ import {
   ChatgptOlderRecordError,
   ChatgptUnavailableError,
   type ChatgptPlan,
+  type ChatgptStatus,
 } from './chatgpt-plan.ts';
 import { ConnectionRefusedError } from './connection-access.ts';
 import { refusal } from './connection-routes.ts';
@@ -108,7 +109,8 @@ export function chatgptRoutes(
   return {
     [HOST_CHATGPT_ROUTE]: {
       GET: (request: Request) =>
-        refuse(request) ?? respond(() => plan.status(), 'GET', HOST_CHATGPT_ROUTE, log),
+        refuse(request) ??
+        respond((): Promise<ChatgptStatus> => plan.status(), 'GET', HOST_CHATGPT_ROUTE, log),
       DELETE: (request: Request) =>
         refuse(request) ?? respond(() => plan.signOut(request), 'DELETE', HOST_CHATGPT_ROUTE, log),
     },
