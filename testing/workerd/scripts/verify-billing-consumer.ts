@@ -407,7 +407,7 @@ await fromEmpty('the monthly plan', async (application) => {
   match(await page(ada, '/plan'), /Renews on/);
   // The card for the plan leads to it rather than selling it again.
   strictEqual(await application.offers(ada, 'pro.monthly'), false);
-  match(await page(ada, '/'), /Current plan/);
+  match(await page(ada, '/'), /See your plan/);
   strictEqual(await application.offers(ada, 'export-pack.lifetime'), true);
 
   strictEqual(await isOpen(grace), false);
@@ -426,6 +426,19 @@ await fromEmpty('the monthly plan', async (application) => {
   await deliver('v1.customer.subscription.updated', paid.subscription);
   strictEqual(await application.offers(ada, 'pro.monthly'), false);
   match(await page(ada, '/'), /Payment problem/);
+  // Stripe is still trying, so what the plan gives is listed and open.
+  match(await page(ada, '/plan'), /Export your drawings/);
+  strictEqual(await isOpen(ada), true);
+
+  // Once Stripe gives up, nothing is listed, and the locked page sends its visitor to the plan.
+  standIn.setSubscriptionStatus(paid.subscription, 'unpaid');
+  await deliver('v1.customer.subscription.updated', paid.subscription);
+  ok(!(await page(ada, '/plan')).includes('Export your drawings'), 'unpaid gives nothing');
+  strictEqual(await isOpen(ada), false);
+  const locked = await page(ada, '/export');
+  match(locked, /See your plan/);
+  match(locked, /buy the export pack/);
+  ok(!locked.includes('Get Pro'), 'a plan that stands is not sold again');
 
   standIn.endSubscription(paid.subscription);
   await deliver('v1.customer.subscription.deleted', paid.subscription);
@@ -465,7 +478,7 @@ await fromEmpty(
     ok(owned.indexOf('Export pack') < owned.indexOf('No monthly plan'), 'the purchase comes first');
     ok(!owned.includes('Yours'), 'an owned purchase needs no word');
     strictEqual(await offers(ada, 'export-pack.lifetime'), false);
-    match(await page(ada, '/'), /You have this/);
+    match(await page(ada, '/'), /See your purchase/);
     strictEqual(await offers(ada, 'pro.monthly'), true);
 
     strictEqual(await isOpen(grace), false);
@@ -479,14 +492,17 @@ await fromEmpty(
     match(await page(ada, '/plan'), /Disputed/);
     match(await page(ada, '/'), /Disputed/);
     strictEqual(await offers(ada, 'export-pack.lifetime'), false);
+    const disputed = await page(ada, '/export');
+    match(disputed, /Your export pack is disputed/);
+    ok(!disputed.includes('buy the export pack'), 'a disputed pack is not sold again');
     standIn.settleDispute(dispute, 'won');
     await deliver('v1.charge.dispute.closed', dispute);
 
     standIn.refund(paid.charge);
     await deliver('v1.charge.refunded', paid.charge);
     strictEqual(await isOpen(ada), false);
-    match(await page(ada, '/plan'), /Refunded/);
+    match(await page(ada, '/plan'), /Returned/);
     strictEqual(await offers(ada, 'export-pack.lifetime'), true);
-    match(await page(ada, '/'), /Your earlier purchase was refunded/);
+    match(await page(ada, '/'), /Your earlier purchase was refunded or reversed/);
   },
 );

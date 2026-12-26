@@ -454,6 +454,32 @@ export function money(amount: number, currency: string): string {
 }
 ```
 
+`standing.ts` says what billing will not sell again, so that the pages agree.
+
+```ts file=standing.ts
+import type { PlanState, PurchaseState } from '@lostgradient/billing';
+
+// What keeps something from being sold again. The pages ask here, so that they agree.
+
+/** Whether a plan has not ended. Billing starts no second subscription beside one. */
+export function isLive(
+  plan: PlanState | null | undefined,
+): plan is PlanState & { status: Exclude<PlanState['status'], 'ended'> } {
+  return plan != null && plan.status !== 'ended';
+}
+
+/**
+ * How the purchase of a product that billing will not sell again stands, or `undefined` when it
+ * would sell it, as it does once every purchase has been refunded or lost to a dispute.
+ */
+export function held(purchases: PurchaseState[], product: string) {
+  const statuses = purchases
+    .filter((purchase) => purchase.product === product)
+    .map((purchase) => purchase.status);
+  return (['owned', 'processing', 'disputed'] as const).find((status) => statuses.includes(status));
+}
+```
+
 `accounts.ts` is where your sign-in goes. Until then, anyone can pick either account, and a visitor who has picked neither is not signed in.
 
 ```ts file=accounts.ts
@@ -789,6 +815,7 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 
   import catalog, { featureNames } from '../catalog.ts';
   import { inWords, money } from '../format.ts';
+  import { held, isLive } from '../standing.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -823,29 +850,27 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     processing: 'Processing',
   };
 
-  // Billing starts no second subscription while one has not ended.
   const proCard = $derived.by(() => {
     const plan = data.summary?.plan;
-    if (!plan) return offer('pro.monthly', 'Get Pro');
-    const ends = plan.endsAt ? inWords(plan.endsAt) : undefined;
-    if (plan.status === 'ended') {
+    const ends = plan?.endsAt ? inWords(plan.endsAt) : undefined;
+    if (!isLive(plan)) {
       return offer('pro.monthly', 'Get Pro', ends && `Your plan ended on ${ends}.`);
     }
-    const label = planLabels[plan.status];
-    if (plan.status === 'processing') return had(label, 'View your plan');
-    return had(label, 'Current plan', ends && `Your plan ends on ${ends}.`);
+    const caveat = ends && `Your plan ends on ${ends}.`;
+    return had(planLabels[plan.status], 'See your plan', caveat);
   });
 
-  // Billing sells the pack again only once every purchase of it has been refunded or lost.
+  const packLabels = { owned: 'Yours', processing: 'Processing', disputed: 'Disputed' };
+
   const packCard = $derived.by(() => {
-    const statuses = (data.summary?.purchases ?? [])
-      .filter((purchase) => purchase.product === 'export-pack')
-      .map((purchase) => purchase.status);
-    if (statuses.includes('owned')) return had('Yours', 'You have this');
-    if (statuses.includes('processing')) return had('Processing', 'View your plan');
-    if (statuses.includes('disputed')) return had('Disputed', 'View your plan');
-    const refunded = statuses.length > 0 ? 'Your earlier purchase was refunded.' : undefined;
-    return offer('export-pack.lifetime', 'Buy the pack', refunded);
+    const purchases = data.summary?.purchases ?? [];
+    const status = held(purchases, 'export-pack');
+    if (status) return had(packLabels[status], 'See your purchase');
+    // A purchase that no longer stands was refunded, or lost to a dispute.
+    const reversed = purchases.some((purchase) => purchase.product === 'export-pack')
+      ? 'Your earlier purchase was refunded or reversed.'
+      : undefined;
+    return offer('export-pack.lifetime', 'Buy the pack', reversed);
   });
 </script>
 
@@ -908,20 +933,23 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
     owned: '',
     processing: 'Processing',
     disputed: 'Disputed',
-    refunded: 'Refunded',
+    // Refunded, or lost to a dispute.
+    refunded: 'Returned',
   };
 
   function shown(plan: PlanState) {
     const every = plan.price.interval === 'monthly' ? 'a month' : 'a year';
     const date = plan.renewsAt ?? plan.endsAt;
-    // A plan that has ended, or is not paid yet, includes nothing.
-    const included = plan.status !== 'ended' && plan.status !== 'processing';
     const product = Object.entries(catalog.products).find(([name]) => name === plan.product)?.[1];
+    // What the account has now: a plan that has ended or is not being paid for may give nothing.
+    const has = plan.status === 'ended' ? [] : (data.summary?.features ?? []);
     return {
       name: plan.name,
       price: `${money(plan.price.amount, plan.price.currency)} ${every}`,
       status: plan.status,
-      features: included ? (product?.features.map((feature) => featureNames[feature]) ?? []) : [],
+      features: (product?.features ?? [])
+        .filter((feature) => has.includes(feature))
+        .map((feature) => featureNames[feature]),
       ...(date === undefined ? {} : { date: inWords(date) }),
     };
   }
@@ -987,9 +1015,14 @@ import { error, type ServerLoadEvent } from '@lostgradient/velveteen/server';
 
 export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   if (!billing) error(500, 'The handle hook did not run.');
-  // Decide access on the server, and send a locked account nothing it has not paid for.
   // `null` is a visitor who has not picked an account.
-  return { open: account ? await billing.has(account.id, 'export') : null };
+  if (!account) return { open: null, summary: null };
+  // Decide access on the server, and send a locked account nothing it has not paid for. The
+  // summary says why it is locked.
+  return {
+    open: await billing.has(account.id, 'export'),
+    summary: await billing.summary(account.id),
+  };
 }
 ```
 
@@ -998,6 +1031,7 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
 ```svelte
 <script lang="ts">
   import { Alert } from '@lostgradient/cinder/alert';
+  import { Button } from '@lostgradient/cinder/button';
   import { EmptyState } from '@lostgradient/cinder/empty-state';
   import { Link } from '@lostgradient/cinder/link';
   import { UpgradePrompt } from '@lostgradient/cinder/upgrade-prompt';
@@ -1005,40 +1039,55 @@ export async function load({ locals: { account, billing } }: ServerLoadEvent) {
   import AccountButtons from '../../account-buttons.svelte';
   import catalog from '../../catalog.ts';
   import { money } from '../../format.ts';
+  import { held, isLive } from '../../standing.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
 
   const { pro, 'export-pack': pack } = catalog.products;
+
+  const standing = $derived(held(data.summary?.purchases ?? [], 'export-pack'));
 </script>
 
 <svelte:head>
   <title>Export</title>
 </svelte:head>
 
-{#if data.open === null}
+{#if !data.summary}
   <EmptyState headingLevel={2} title="Sign in to export your drawings">
     {#snippet action()}<AccountButtons account={null} />{/snippet}
   </EmptyState>
 {:else if data.open}
   <Alert variant="success">Exporting is open. Your drawings are ready.</Alert>
 {:else}
-  <UpgradePrompt
-    headingLevel={2}
-    title="Unlock exporting"
-    reason="Save your drawings as image files."
-    planName={pro.name}
-    price={`${money(pro.prices.monthly.amount, catalog.currency)} a month`}
-    callToActionLabel="Get Pro"
-    formAction={{
-      action: '/billing/checkout',
-      fields: { price: 'pro.monthly', returnTo: '/export' },
-    }}
-  />
-  <p>
-    Or <Link href="/" underline="always">buy the export pack</Link> once for
-    {money(pack.prices.lifetime.amount, catalog.currency)}.
-  </p>
+  {#if isLive(data.summary.plan)}
+    <Alert variant="warning">Your {pro.name} plan does not open exporting right now.</Alert>
+    <div><Button href="/plan">See your plan</Button></div>
+  {:else}
+    <UpgradePrompt
+      headingLevel={2}
+      title="Unlock exporting"
+      reason="Save your drawings as image files."
+      planName={pro.name}
+      price={`${money(pro.prices.monthly.amount, catalog.currency)} a month`}
+      callToActionLabel="Get Pro"
+      formAction={{
+        action: '/billing/checkout',
+        fields: { price: 'pro.monthly', returnTo: '/export' },
+      }}
+    />
+  {/if}
+  {#if standing}
+    <p>
+      Your export pack is {standing}.
+      <Link href="/plan" underline="always">See your purchase</Link>.
+    </p>
+  {:else}
+    <p>
+      Or <Link href="/" underline="always">buy the export pack</Link> once for
+      {money(pack.prices.lifetime.amount, catalog.currency)}.
+    </p>
+  {/if}
 {/if}
 ```
 

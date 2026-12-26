@@ -5,6 +5,7 @@
 
   import catalog, { featureNames } from '../catalog.ts';
   import { inWords, money } from '../format.ts';
+  import { held, isLive } from '../standing.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -39,29 +40,27 @@
     processing: 'Processing',
   };
 
-  // Billing starts no second subscription while one has not ended.
   const proCard = $derived.by(() => {
     const plan = data.summary?.plan;
-    if (!plan) return offer('pro.monthly', 'Get Pro');
-    const ends = plan.endsAt ? inWords(plan.endsAt) : undefined;
-    if (plan.status === 'ended') {
+    const ends = plan?.endsAt ? inWords(plan.endsAt) : undefined;
+    if (!isLive(plan)) {
       return offer('pro.monthly', 'Get Pro', ends && `Your plan ended on ${ends}.`);
     }
-    const label = planLabels[plan.status];
-    if (plan.status === 'processing') return had(label, 'View your plan');
-    return had(label, 'Current plan', ends && `Your plan ends on ${ends}.`);
+    const caveat = ends && `Your plan ends on ${ends}.`;
+    return had(planLabels[plan.status], 'See your plan', caveat);
   });
 
-  // Billing sells the pack again only once every purchase of it has been refunded or lost.
+  const packLabels = { owned: 'Yours', processing: 'Processing', disputed: 'Disputed' };
+
   const packCard = $derived.by(() => {
-    const statuses = (data.summary?.purchases ?? [])
-      .filter((purchase) => purchase.product === 'export-pack')
-      .map((purchase) => purchase.status);
-    if (statuses.includes('owned')) return had('Yours', 'You have this');
-    if (statuses.includes('processing')) return had('Processing', 'View your plan');
-    if (statuses.includes('disputed')) return had('Disputed', 'View your plan');
-    const refunded = statuses.length > 0 ? 'Your earlier purchase was refunded.' : undefined;
-    return offer('export-pack.lifetime', 'Buy the pack', refunded);
+    const purchases = data.summary?.purchases ?? [];
+    const status = held(purchases, 'export-pack');
+    if (status) return had(packLabels[status], 'See your purchase');
+    // A purchase that no longer stands was refunded, or lost to a dispute.
+    const reversed = purchases.some((purchase) => purchase.product === 'export-pack')
+      ? 'Your earlier purchase was refunded or reversed.'
+      : undefined;
+    return offer('export-pack.lifetime', 'Buy the pack', reversed);
   });
 </script>
 

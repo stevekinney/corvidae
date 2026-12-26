@@ -19,20 +19,23 @@
     owned: '',
     processing: 'Processing',
     disputed: 'Disputed',
-    refunded: 'Refunded',
+    // Refunded, or lost to a dispute.
+    refunded: 'Returned',
   };
 
   function shown(plan: PlanState) {
     const every = plan.price.interval === 'monthly' ? 'a month' : 'a year';
     const date = plan.renewsAt ?? plan.endsAt;
-    // A plan that has ended, or is not paid yet, includes nothing.
-    const included = plan.status !== 'ended' && plan.status !== 'processing';
     const product = Object.entries(catalog.products).find(([name]) => name === plan.product)?.[1];
+    // What the account has now: a plan that has ended or is not being paid for may give nothing.
+    const has = plan.status === 'ended' ? [] : (data.summary?.features ?? []);
     return {
       name: plan.name,
       price: `${money(plan.price.amount, plan.price.currency)} ${every}`,
       status: plan.status,
-      features: included ? (product?.features.map((feature) => featureNames[feature]) ?? []) : [],
+      features: (product?.features ?? [])
+        .filter((feature) => has.includes(feature))
+        .map((feature) => featureNames[feature]),
       ...(date === undefined ? {} : { date: inWords(date) }),
     };
   }
