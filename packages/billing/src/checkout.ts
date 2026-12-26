@@ -12,7 +12,7 @@ import { Stripe } from 'stripe';
 import type { BillingContext } from './billing.ts';
 import type { Price } from './catalog.ts';
 import { createCustomers, RESEND_FOR } from './customers.ts';
-import { namesAccount } from './facts.ts';
+import { namesAccount, type Reading } from './facts.ts';
 import { isClosed, type AccountRecord, type CheckoutState } from './records.ts';
 import { productNameOfPrice, productOf, subscriptionsOf, summarize } from './summary.ts';
 
@@ -121,12 +121,16 @@ export function createSettlement(context: BillingContext) {
     }
   }
 
-  /** Expires every open session this application has for a customer, but not `keeping`. */
-  async function expireOpen(customer: string): Promise<void> {
+  /**
+   * Expires every open session this application has for a customer, but not one that names another
+   * account, which a customer that changed hands can have.
+   */
+  async function expireOpen(customer: string, accountId: string): Promise<void> {
     try {
       for await (const session of stripe.checkout.sessions.list({ customer, limit: 100 })) {
         if (session.status !== 'open') continue;
-        if (session.metadata?.['application'] === application) await expire(session.id);
+        const { application: from, account: owner = accountId } = session.metadata ?? {};
+        if (from === application && owner === accountId) await expire(session.id);
       }
     } catch (error) {
       // A deleted customer's sessions cannot be listed.
@@ -148,7 +152,7 @@ export function createSettlement(context: BillingContext) {
         if (!isSpent(error)) throw error;
       }
     }
-    await expireOpen(checkout.customer);
+    await expireOpen(checkout.customer, accountId);
     return undefined;
   }
 
@@ -182,7 +186,7 @@ export function createSettlement(context: BillingContext) {
 /** The checkout route's part that decides and makes a checkout. */
 export function createCheckout(
   context: BillingContext,
-  refresh: (accountId: string) => Promise<unknown>,
+  refresh: (accountId: string, onSaved?: (reading: Reading) => void) => Promise<unknown>,
 ) {
   const { catalog, now, report, store, stripe } = context;
   const { application } = catalog;
@@ -220,6 +224,7 @@ export function createCheckout(
           recurring.interval_count === 1;
     if (
       !found?.active ||
+      found.metadata['application'] !== application ||
       found.unit_amount !== price.amount ||
       found.currency !== catalog.currency ||
       !sameInterval
@@ -278,7 +283,12 @@ export function createCheckout(
     /** The key this press saved, which another press replacing it means this one lost. */
     let mine: string | undefined;
     let price: string | undefined;
-    await refresh(accountId);
+    let foreign = false;
+    await refresh(accountId, (reading) => {
+      foreign = reading.foreign.length > 0;
+    });
+    // Its subscriptions are not read, so a sale could be a second one of what is being charged.
+    if (foreign) return { back: 'failed' };
     for (let turn = 0; turn < TURNS; turn += 1) {
       const loaded = await store.load(accountId);
       const { record } = loaded;

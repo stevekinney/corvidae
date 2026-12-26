@@ -24,6 +24,7 @@ import { checkSite, createRoutes, type BillingService, type Site } from './route
 import { refreshStale, type RefreshStaleResult } from './stale.ts';
 import {
   productNameOfPrice,
+  purchaseStatus,
   subscriptionsOf,
   summarize,
   type BillingSummary,
@@ -121,6 +122,7 @@ export interface Billing<Feature extends string = string> extends BillingService
 }
 
 const KEY = /^(?:sk|rk)_(test|live)_/;
+const WEBHOOK_SECRET = /^whsec_.{16}/s;
 
 /**
  * What every part of billing works with, checked and copied from the options.
@@ -144,8 +146,11 @@ export function billingContext<Feature extends string>(
       'The Stripe key must start with sk_test_, rk_test_, sk_live_ or rk_live_.',
     );
   }
-  if (typeof webhookSecret !== 'string' || !webhookSecret.startsWith('whsec_')) {
-    throw new BillingError('invalid-input', 'The webhook secret must start with whsec_.');
+  if (typeof webhookSecret !== 'string' || !WEBHOOK_SECRET.test(webhookSecret)) {
+    throw new BillingError(
+      'invalid-input',
+      'The webhook secret must start with whsec_ and have at least 16 characters after it.',
+    );
   }
   const report = reporterFor(onError);
   const client = (limits: { timeout?: number; maxNetworkRetries?: number }) =>
@@ -191,15 +196,18 @@ const isPaid = (session: SessionRead): boolean => {
 };
 
 /**
- * A purchase that starts waiting for `onPurchase` waits until it has been told of. With no
- * `onPurchase` set, a purchase paid now is done, so a hook added later is not told of it.
+ * A purchase that starts waiting for `onPurchase` waits until it has been told of, or until it is
+ * refunded in full or lost to a dispute, after which nothing is owed for it. With no `onPurchase`
+ * set, a purchase paid now is done, so a hook added later is not told of it.
  */
 function hookState(
   before: HookState | undefined,
   session: SessionRead,
   hooked: boolean,
 ): HookState {
-  if (before === 'done' || before === 'waiting') return before;
+  if (before === 'done') return before;
+  if (session.subscription === null && purchaseStatus(session) === 'refunded') return 'done';
+  if (before === 'waiting') return before;
   if (!isPaid(session)) return 'not-due';
   return hooked ? 'waiting' : 'done';
 }
@@ -431,7 +439,7 @@ async function tellOfPurchases(
 async function refreshAccount<Feature extends string>(
   context: BillingContext<Feature>,
   accountId: string,
-  onSaved?: () => void,
+  onSaved?: (reading: Reading) => void,
 ): Promise<BillingSummary<Feature>> {
   const { catalog, now, store, stripe } = context;
   const { application } = catalog;
@@ -459,13 +467,41 @@ async function refreshAccount<Feature extends string>(
       const operations = store.moveAttempt(accountId, loaded.record.attemptedAt, startedAt);
       if (await store.save(accountId, loaded, record, operations)) {
         reportRead(context, accountId, reading, record);
-        onSaved?.();
+        onSaved?.(reading);
         const saved = await tellOfPurchases(context, accountId, record);
         return summarize(saved, catalog, now());
       }
     }
     if (attempt === WRITE_ATTEMPTS) throw store.conflict(accountId);
     loaded = await store.load(accountId);
+  }
+}
+
+/**
+ * What a method of `Billing` rejects with when Stripe fails: what was being done and which request
+ * failed. Stripe's message, headers and error object can repeat an email address or part of a key,
+ * so none of them is passed on. Any other failure is passed on as it is.
+ */
+async function asBillingError<Result>(
+  doing: string,
+  accountId: string,
+  run: () => Promise<Result>,
+): Promise<Result> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof Stripe.errors.StripeError)) throw error;
+    const { rawType, type, code, requestId } = error;
+    const details = [
+      rawType ?? type,
+      code === undefined ? '' : `code ${code}`,
+      requestId === undefined ? '' : `request ${requestId}`,
+    ].filter(Boolean);
+    throw new BillingError(
+      'stripe-failed',
+      `Stripe failed while ${doing}: ${details.join(', ')}.`,
+      accountId,
+    );
   }
 }
 
@@ -484,18 +520,24 @@ export function billingFor<Feature extends string>(
     return summarize(record, catalog, now());
   }
   const forRoutes = { ...context, stripe: context.routeStripe };
+  const { closeAccount } = createClosing(context, (accountId, onSaved) =>
+    refreshAccount(context, accountId, onSaved),
+  );
   return {
     summary,
     ...createRoutes(forRoutes, (accountId, onSaved) =>
       refreshAccount(forRoutes, accountId, onSaved),
     ),
-    ...createClosing(context, (accountId) => refreshAccount(context, accountId)),
+    closeAccount: (accountId) =>
+      asBillingError('closing the account', accountId, () => closeAccount(accountId)),
     ...createGrants(context),
     refreshStale: (options) =>
       refreshStale(context, (accountId) => refreshAccount(context, accountId), options),
     async refresh(accountId) {
       assertAccountId(accountId);
-      return refreshAccount(context, accountId);
+      return asBillingError('refreshing the account', accountId, () =>
+        refreshAccount(context, accountId),
+      );
     },
     async has(accountId, feature) {
       if (!catalog.features.includes(feature)) {

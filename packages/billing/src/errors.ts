@@ -18,6 +18,7 @@ export type BillingErrorCode =
   | 'catalog-not-pushed'
   | 'checkout-failed'
   | 'portal-failed'
+  | 'stripe-failed'
   | 'account-closed'
   | 'paid-after-closing'
   | 'webhook-misconfigured';

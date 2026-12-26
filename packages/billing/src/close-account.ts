@@ -8,6 +8,7 @@ import { Stripe } from 'stripe';
 import type { BillingContext } from './billing.ts';
 import { createSettlement } from './checkout.ts';
 import { createCustomers } from './customers.ts';
+import { BillingError } from './errors.ts';
 import type { Reading } from './facts.ts';
 import { assertAccountId } from './records.ts';
 
@@ -54,7 +55,7 @@ export async function cancelSubscriptions(stripe: Stripe, reading: Reading): Pro
 
 export function createClosing(
   context: BillingContext,
-  refresh: (accountId: string) => Promise<unknown>,
+  refresh: (accountId: string, onSaved: (reading: Reading) => void) => Promise<unknown>,
 ) {
   const { now, store } = context;
   const { recover } = createCustomers(context);
@@ -63,10 +64,12 @@ export function createClosing(
   async function closeAccount(accountId: string): Promise<void> {
     assertAccountId(accountId);
     await store.update(accountId, (record) => {
-      const { customerRequest: request } = record;
+      const { customerRequest: request, checkout } = record;
       return {
         record: {
           ...record,
+          // Where the account was, which nothing sends it back to now.
+          ...(checkout ? { checkout: { ...checkout, returnTo: '/' } } : {}),
           closedAt: record.closedAt ?? now(),
           grants: [],
           customerRequest: request === null ? null : { ...request, email: null },
@@ -79,10 +82,22 @@ export function createClosing(
     const { record } = await store.load(accountId);
     if (record.checkout) await settle(accountId, record.checkout);
     for (const customer of record.customers) {
-      if (!customer.deleted) await expireOpen(customer.id);
+      if (!customer.deleted) await expireOpen(customer.id, accountId);
     }
     // Reading a closed account cancels what it subscribes to.
-    await refresh(accountId);
+    let foreign: readonly string[] = [];
+    await refresh(accountId, (reading) => {
+      foreign = reading.foreign;
+    });
+    // Its subscriptions were left alone, since the customer may now be someone else's.
+    if (foreign.length > 0) {
+      throw new BillingError(
+        'foreign-object',
+        `The account is closed, but Stripe's ${foreign.join(', ')} does not name it, so nothing ` +
+          'that customer subscribes to was canceled. Check it in Stripe.',
+        accountId,
+      );
+    }
   }
 
   return { closeAccount };

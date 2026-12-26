@@ -345,7 +345,7 @@ describe('refresh', () => {
         request === failing ? stripeFailure(500) : undefined,
       );
       const refused = await failureOf(shop.connect({ fetch }).billing.refresh('ada'));
-      expect([failing, refused]).toMatchObject([failing, { statusCode: 500 }]);
+      expect([failing, refused]).toMatchObject([failing, { code: 'stripe-failed' }]);
       expect(await shop.storage.get(shop.keys.account('ada'))).toEqual(before);
       expect(await shop.billing.has('ada', 'themes')).toBe(true);
     }

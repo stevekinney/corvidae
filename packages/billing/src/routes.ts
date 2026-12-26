@@ -4,8 +4,10 @@
  */
 
 import type { BillingContext } from './billing.ts';
+import { bytesOf } from './body.ts';
 import { catalogPrice, createCheckout } from './checkout.ts';
 import { BillingError } from './errors.ts';
+import type { Reading } from './facts.ts';
 import { assertAccountId, type AccountRecord } from './records.ts';
 import { createWebhook } from './webhook.ts';
 
@@ -89,6 +91,8 @@ function isLocalPath(value: unknown): value is string {
 
 /** The longest `returnTo` a checkout saves. */
 const RETURN_LIMIT = 2048;
+/** The longest body of a checkout or portal form. */
+const FORM_LIMIT = 16 * 1024;
 
 export function checkSite(options: {
   origin: string;
@@ -116,7 +120,7 @@ const redirect = (location: string): Response => answer(303, { location });
 
 export function createRoutes(
   context: BillingContext,
-  refresh: (accountId: string, onSaved?: () => void) => Promise<unknown>,
+  refresh: (accountId: string, onSaved?: (reading: Reading) => void) => Promise<unknown>,
 ): BillingService {
   const { report, site, store } = context;
   const { origin, basePath, signInPage } = site;
@@ -172,8 +176,11 @@ export function createRoutes(
       if (!isFromHere(request)) return answer(403);
       let form: FormData;
       try {
-        // A copy, so that `account` can read the request's body too.
-        form = await request.clone().formData();
+        // Read within limits, and not copied: `account` finds the body already read.
+        const bytes = await bytesOf(request, FORM_LIMIT);
+        if (typeof bytes === 'number') return answer(bytes);
+        const type = request.headers.get('content-type') ?? '';
+        form = await new Response(bytes, { headers: { 'content-type': type } }).formData();
       } catch {
         return answer(400);
       }
@@ -209,7 +216,12 @@ export function createRoutes(
   });
 
   const openPortal = button('portal-failed', async (account, _form, returnTo) => {
-    await refresh(account.id);
+    let foreign = false;
+    await refresh(account.id, (reading) => {
+      foreign = reading.foreign.length > 0;
+    });
+    // The portal shows a customer's invoices and cards, and this one may be someone else's now.
+    if (foreign) return redirect(wayBack(returnTo, 'failed'));
     const { record } = await store.load(account.id);
     const customer = record.customers.find(({ deleted }) => !deleted)?.id;
     if (customer === undefined) return redirect(wayBack(returnTo));

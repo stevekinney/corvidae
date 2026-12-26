@@ -141,6 +141,40 @@ describe('billing push', () => {
     expect(result.output).toContain('change product pro (name, tax code)');
   });
 
+  /** A stand-in that answers who the account is, as Stripe does at `GET /v1/account`. */
+  const answering = (account: () => Response) => {
+    const standIn = createStripeStandIn();
+    const fetch: NonNullable<CommandHost['fetch']> = async (input, init) => {
+      const request = new Request(input, init);
+      return new URL(request.url).pathname === '/v1/account' ? account() : standIn.fetch(request);
+    };
+    return { standIn, fetch };
+  };
+
+  test.each([
+    ['its name', { settings: { dashboard: { display_name: 'Hemitone' } } }, 'acct_1 (Hemitone)'],
+    ['its business name', { business_profile: { name: 'Hemitone LLC' } }, 'acct_1 (Hemitone LLC)'],
+    ['no name', { settings: { dashboard: { display_name: null } } }, 'acct_1'],
+  ])('shows the Stripe account with %s above the changes', async (_case, fields, shown) => {
+    const { fetch } = answering(() =>
+      Response.json({ id: 'acct_1', object: 'account', ...fields }),
+    );
+    const { output } = await run(push$, { fetch });
+    const lines = output.split('\n');
+    expect(lines[0]).toBe(`Stripe account: ${shown}`);
+    expect(lines[1]).toStartWith('Changes to the Stripe test account');
+  });
+
+  test('says when the key may not read the account, and pushes anyway', async () => {
+    const { fetch } = answering(() =>
+      Response.json({ error: { type: 'invalid_request_error' } }, { status: 403 }),
+    );
+    const result = await run([...push$, '--yes'], { fetch });
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('Stripe account: it couldn’t be read with this key.');
+    expect(result.output).toContain('Applied ');
+  });
+
   test('names the entry of an invalid catalog', async () => {
     const invalid = await catalogFile('invalid.ts', moduleOf({ ...before, currency: 'USD' }));
     const result = await run(['push', '--catalog', invalid]);

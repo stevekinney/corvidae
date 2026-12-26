@@ -228,7 +228,6 @@ describe('an event', () => {
 
   test.each([
     ['of an unknown type', 'product.created', 'prod_1'],
-    ['about something Stripe does not have', 'charge.succeeded', 'ch_999'],
     ['about a customer that is gone', 'customer.deleted', 'cus_999'],
     ['with an id that is none', 'charge.succeeded', 'ch_1/refund'],
   ])('%s gets 200 and changes nothing', async (_what, type, id) => {
@@ -238,6 +237,12 @@ describe('an event', () => {
     expect(await send(shop, type, id)).toBe(200);
     expect(await shop.record('ada')).toEqual(before);
     expect(codes(shop)).toEqual([]);
+  });
+
+  test('about something Stripe does not have gets 200 and is reported', async () => {
+    const shop = await createShop();
+    expect(await send(shop, 'charge.succeeded', 'ch_999')).toBe(200);
+    expect(codes(shop)).toEqual(['webhook-misconfigured']);
   });
 
   test('for a customer billing did not make gets 200 and changes nothing', async () => {
@@ -551,7 +556,8 @@ describe('the event types', () => {
     }
     expect(calls).toBe(1);
     expect(codes(shop)).toEqual(['purchase-hook-failed']);
-    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'waiting' }]);
+    // Refunded before the call ever finished, so nothing is left to tell.
+    expect(await shop.sessions('ada')).toMatchObject([{ hook: 'done' }]);
   });
 
   /** How many reads of the account have been saved. */

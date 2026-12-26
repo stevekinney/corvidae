@@ -23,7 +23,7 @@ const catalog = defineCatalog({
 
 /** The statuses of a signed event, and of the same one with a changed body. */
 async function deliverEvents(): Promise<number[]> {
-  const secret = 'whsec_worker';
+  const secret = 'whsec_worker_for_tests';
   const billing = createBilling({
     catalog,
     storage: new MemoryStorage(),

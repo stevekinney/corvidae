@@ -145,7 +145,9 @@ describe('closing an account', () => {
     'cancels the rest when Stripe refuses the %s, then rejects',
     async (refused) => {
       const { billing, bad, other, statusOf } = await oneRefused(refused);
-      expect(await rejectionOf(billing.closeAccount('ada'))).toMatchObject({ statusCode: 400 });
+      expect(await rejectionOf(billing.closeAccount('ada'))).toMatchObject({
+        code: 'stripe-failed',
+      });
       expect([await statusOf(bad), await statusOf(other)]).toEqual(['active', 'canceled']);
     },
   );
@@ -156,7 +158,7 @@ describe('closing an account', () => {
     await shop.customers.ensureCustomer({ id: 'ada' });
     const record = await shop.record('ada');
     await shop.put(shop.keys.account('ada'), { ...record, closedAt: 1 });
-    expect(await rejectionOf(billing.refresh('ada'))).toMatchObject({ statusCode: 400 });
+    expect(await rejectionOf(billing.refresh('ada'))).toMatchObject({ code: 'stripe-failed' });
     expect([await statusOf(bad), await statusOf(other)]).toEqual(['active', 'canceled']);
   });
 

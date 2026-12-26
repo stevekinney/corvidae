@@ -101,7 +101,7 @@ async function account(run: BillingRun, name: string, { clocked = false } = {}) 
     stripe: {
       secretKey,
       // No event reaches this run, so any secret does.
-      webhookSecret: 'whsec_unused',
+      webhookSecret: 'whsec_unused_by_this_script',
       fetch: clock === undefined ? run.fetch : onClock(run.fetch, clock),
     },
     origin: ORIGIN,
