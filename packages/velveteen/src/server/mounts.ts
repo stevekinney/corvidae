@@ -8,6 +8,7 @@ import type {
 type Mounted = {
   path: string;
   root: boolean;
+  checksOwnCallers: boolean;
   fetch: (
     request: Request,
     arrival?: FetchArrival,
@@ -132,12 +133,16 @@ export async function startMounts(
         service = await start({ publicOrigin, mountPath });
         services.set(key, service);
       }
+      const declared = options.mounts?.[key];
+      const checksOwnCallers =
+        typeof declared === "object" && declared.checksOwnCallers === true;
       mounts.push(
         typeof service === "function"
-          ? { path, root, fetch: service }
+          ? { path, root, checksOwnCallers, fetch: service }
           : {
               path,
               root,
+              checksOwnCallers,
               fetch: service.fetch.bind(service),
               close: root ? undefined : service.close?.bind(service),
             },
