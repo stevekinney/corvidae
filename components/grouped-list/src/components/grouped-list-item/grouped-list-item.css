@@ -1197,10 +1197,12 @@
     > .cinder-grouped-list-item__heading
     > .cinder-grouped-list-item__text
     > .cinder-grouped-list-item__title {
-    flex: 1 1 0;
-    /* Every word stays whole, and 8rem is a preference: never wider than the room there is. */
-    min-inline-size: min(8rem, 100%);
-    max-inline-size: 100%;
+    /* The name wraps between words beside the stale age and value, which move under it only when
+       its longest word does not fit beside them. The 5rem floor keeps a name of short words from
+       shrinking to one of them. */
+    flex: 1 1 min-content;
+    min-inline-size: min(5rem, 100%);
+    max-inline-size: max-content;
     overflow-wrap: break-word;
   }
 

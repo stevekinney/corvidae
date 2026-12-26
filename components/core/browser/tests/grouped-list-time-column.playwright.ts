@@ -243,7 +243,6 @@ function readNarrow(page: Page, testId: string) {
         brokenWindow: broken(window_, /[^–]+–?/g),
         windowText: window_.textContent,
         windowHeight: rect('lead-window')!.height,
-        nameWidth: title.width,
         beside: title.left >= lead.right - 0.5,
         above: lead.bottom <= title.top + 0.5,
         overlaps,
@@ -288,9 +287,8 @@ for (const size of ['plain', 'zoom']) {
           expect.soft(row.collides, `${which}: name over photo or button`).toEqual([]);
           expect.soft(row.metaApart, `${which}: age and value`).toBeLessThan(6);
           expect.soft(row.valueCut, `${which}: value cut off`).toBe(false);
-          // Beside the time, a name keeps about 8rem; under it, it has the row.
+          // The name is beside the time or under it, and `brokenName` above holds its words.
           expect.soft(row.beside || row.above, `${which}: placed`).toBe(true);
-          if (row.beside) expect.soft(row.nameWidth, `${which}: floor`).toBeGreaterThan(7.9 * rem);
           if (row.photo) {
             expect.soft(row.photo.width, `${which}: photo`).toBeGreaterThanOrEqual(3 * rem - 0.5);
             if (size === 'plain' && width >= 358) {
