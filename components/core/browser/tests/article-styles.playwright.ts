@@ -197,7 +197,7 @@ for (const direction of ['ltr', 'rtl']) {
       }
       const rtl = getComputedStyle(element).direction === 'rtl';
       const firstOfLine: DOMRect[] = [];
-      for (const part of parts.sort((a, b) => a.top + a.bottom - (b.top + b.bottom))) {
+      for (const part of parts.toSorted((a, b) => a.top + a.bottom - (b.top + b.bottom))) {
         const line = firstOfLine.at(-1);
         const middle = (part.top + part.bottom) / 2;
         if (!line || middle > line.bottom) firstOfLine.push(part);

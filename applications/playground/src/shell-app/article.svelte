@@ -132,11 +132,11 @@
         src="/media/intro-wide.jpg"
         width="1920"
         height="1080"
-        alt="The opening frame of a short introduction video"
+        alt="A gradient from blue at the top left to near black at the bottom right"
       />
       <figcaption>
-        The opening frame of the introduction. A caption says what to look for, not what the reader
-        can already see.
+        A picture wider than the text shrinks to fit. A caption says what to look for, not what the
+        reader can already see.
       </figcaption>
     </figure>
 
