@@ -57,7 +57,7 @@
     block-size: var(--cinder-space-1-5);
     border-radius: var(--cinder-radius-sm);
     /* Faint, and see-through, so it is as faint on the open step's row as on any other. */
-    background: color-mix(in oklab, var(--cinder-fill-track) 35%, transparent);
+    background: var(--cinder-fill-track-quiet);
     overflow: hidden;
   }
 

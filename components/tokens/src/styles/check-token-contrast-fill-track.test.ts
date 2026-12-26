@@ -52,6 +52,19 @@ describe('the bar track', () => {
     });
   }
 
+  it('the quiet track is fainter than the track and still visible on every surface', () => {
+    const quiet = values.readTranslucentToken('--cinder-fill-track-quiet');
+    for (const arm of ['light', 'dark'] as const) {
+      for (const ground of Object.values(surfaces)) {
+        const ratio = values.translucentContrastOn(quiet[arm], ground[arm]);
+        expect(ratio).toBeGreaterThanOrEqual(1.2);
+        expect(ratio).toBeLessThan(
+          contrastRatio(wcagLuminance(fillTrack[arm]), wcagLuminance(ground[arm])),
+        );
+      }
+    }
+  });
+
   it('a slider rail (border.control) reaches 3:1 on the page in both themes', () => {
     for (const arm of ['light', 'dark'] as const) {
       expect(

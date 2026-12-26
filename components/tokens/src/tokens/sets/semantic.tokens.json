@@ -656,20 +656,38 @@
       }
     },
     "track": {
-      "$value": {
-        "colorSpace": "oklch",
-        "components": [0.82, 0.006, 255]
+      "$root": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.82, 0.006, 255]
+        },
+        "$description": "The unfilled channel of a bar the eye reads as a share of a whole: Progress, Meter, a ring chart's track, an AttemptsIndicator's empty segments and an audio seek. It sits about 2.1:1 from the white page in light (1.75:1 at 82% lightness until the Loupe audit round three, 2026-12-16, when attempt dots, sparkbar tracks and a spinner ring still read as missing; it is 78% now) and about 2.5:1 from the dark surface (46% lightness in dark, raised from 38% by the Loupe audit round two of 2026-12-16 because a meter, quota and progress track sat 1.7:1 from the raised surface and vanished; 2.2 to 2.7:1 against every dark surface), so the remaining range is visible at 0% instead of reading as a surface (`surface.inset` was 1.14:1 in light and 1.05:1 in dark). A bar's fill carries the value, so its channel needs to be seen, not to reach 3:1. A control whose rail is itself the boundary (a Slider) uses `border.control`, which clears 3:1.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-fill-track",
+            "public": true,
+            "category": "color",
+            "cssRecipe": "light-dark(oklch(74% 0.006 255), oklch(46% 0.03 265))",
+            "palette": {
+              "family": "neutral",
+              "role": "fill-track"
+            }
+          }
+        }
       },
-      "$description": "The unfilled channel of a bar the eye reads as a share of a whole: Progress, Meter, a ring chart's track, an AttemptsIndicator's empty segments and an audio seek. It sits about 2.1:1 from the white page in light (1.75:1 at 82% lightness until the Loupe audit round three, 2026-12-16, when attempt dots, sparkbar tracks and a spinner ring still read as missing; it is 78% now) and about 2.5:1 from the dark surface (46% lightness in dark, raised from 38% by the Loupe audit round two of 2026-12-16 because a meter, quota and progress track sat 1.7:1 from the raised surface and vanished; 2.2 to 2.7:1 against every dark surface), so the remaining range is visible at 0% instead of reading as a surface (`surface.inset` was 1.14:1 in light and 1.05:1 in dark). A bar's fill carries the value, so its channel needs to be seen, not to reach 3:1. A control whose rail is itself the boundary (a Slider) uses `border.control`, which clears 3:1.",
-      "$extensions": {
-        "com.lostgradient.cinder": {
-          "cssProperty": "--cinder-fill-track",
-          "public": true,
-          "category": "color",
-          "cssRecipe": "light-dark(oklch(74% 0.006 255), oklch(46% 0.03 265))",
-          "palette": {
-            "family": "neutral",
-            "role": "fill-track"
+      "quiet": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.74, 0.006, 255],
+          "alpha": 0.35
+        },
+        "$description": "A quieter `fill.track`, for a chart that repeats one bar down a list, such as the steps of a run on one time scale: at full strength a dozen channels stacked together read as a block of gray, louder than the bars on them. It is `fill.track` at 35%, so it follows a retuned track and stays as faint on a selected row's tint as on the page. Only for a bar whose length is also written beside it: the channel is about 1.3:1 from the page, too faint to be the only sign of the range. A single meter or progress bar uses `fill.track`.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-fill-track-quiet",
+            "public": true,
+            "category": "color",
+            "cssRecipe": "color-mix(in oklch, var(--cinder-fill-track), transparent 65%)"
           }
         }
       }
