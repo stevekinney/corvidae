@@ -36,7 +36,7 @@
     Toggle,
     VisuallyHidden,
   } from '@lostgradient/cinder';
-  import { Ellipsis, ExternalLink, Pencil, Play, Trash2 } from '@lucide/svelte';
+  import { CirclePause, Ellipsis, ExternalLink, Pencil, Play, Trash2 } from '@lucide/svelte';
 
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
@@ -85,6 +85,7 @@
   import ScheduleBlockers from './schedule-blockers.svelte';
   import ScheduleNotice from './schedule-notice.svelte';
   import ScheduleRuns from './schedule-runs.svelte';
+  import { upcomingRows } from './schedule-runs-model.ts';
   import { cadenceIdentifiers, scheduleNameIdentifiers } from './schedule-presentation.ts';
   import {
     fetchScheduleDetail,
@@ -280,7 +281,7 @@
     {@const input = scheduleInput(schedule, overlay.data?.inputs?.get(schedule.id), file)}
     {@const switchWritable = !fileDefined && (allowed.pause || allowed.resume)}
     {@const switchable = switchWritable || kind.kind === 'workflow-file'}
-    {@const blockedReason = runNowOffReason(row)}
+    {@const blockedReason = runNowOffReason(row, file?.paused === true)}
     {@const waiting =
       blockedReason === null && waitsForRun(schedule, kind.kind, runHistory.data?.items ?? [])}
     {@const runNowHeld = blockedReason !== null || waiting}
@@ -299,7 +300,7 @@
           ? `${fileDefinition} ${copy.pausedWorkflowSwitch(row.workflowLabel)}`
           : fileDefinition}
     {@const writable = !writeGate.disabled && !actions.busy}
-    {@const agentNames = fileDefined ? [] : row.agentIds}
+    {@const agentNames = row.agentIds}
     {@const problems = new Map(
       row.allBlockers.flatMap((blocker) =>
         blocker.kind === 'cannot-load'
@@ -478,9 +479,13 @@
       actions={headerActions}
     />
 
-    {#if workflowPaused && file !== undefined}
-      <p class="ib-schedule__sentence" data-testid="schedule-workflow-paused">
-        {copy.workflowPaused.text(row.workflowLabel)}
+    <!-- Shown for a schedule turned back on too: a paused workflow still starts nothing. -->
+    {#if file?.paused === true}
+      <div class="ib-schedule__blocker" data-testid="schedule-workflow-paused">
+        <span class="ib-schedule__blocker-glyph" data-tone="muted" aria-hidden="true"
+          ><CirclePause size={16} /></span
+        >
+        <span class="ib-schedule__blocker-text">{copy.workflowPaused.text(row.workflowLabel)}</span>
         {#if file.hash !== null}
           {@const resumable = { id: file.id, hash: file.hash }}
           <Link
@@ -494,7 +499,7 @@
             }}>{copy.workflowPaused.resume}</Link
           >
         {/if}
-      </p>
+      </div>
     {/if}
     {#if row.allBlockers.length > 0}
       <ScheduleBlockers blockers={row.allBlockers} {problems} id="ib-schedule-blockers" />
@@ -505,35 +510,23 @@
         <div class="ib-schedule__section-head">
           <h2 id="ib-schedule-runs-heading" class="ib-records__subheading">{copy.runsHeading}</h2>
           <p class="ib-records__muted" data-testid="schedule-zone">
-            {copy.runsNote(formatTimeZoneLabel(now, { style: 'long' }))}
+            {(upcomingRows(schedule, row, now).length > 0 ? copy.runsNote : copy.runsNotePast)(
+              formatTimeZoneLabel(now, { style: 'long' }),
+            )}
           </p>
         </div>
         <ScheduleRuns
           {schedule}
           {row}
+          filePaused={file?.paused === true}
           {now}
           canSkip={allowed.skip && !writeGate.disabled}
           busy={actions.busy}
           onSkip={(occurrence) => actions.skip.mutate({ target, occurrence })}
           onUnskip={(occurrence) => actions.unskip.mutate({ target, occurrence })}
-          runOnce={allowed.runNow && !waiting
-            ? {
-                reason: blockedReason,
-                disabled: !writable,
-                onRun: () => actions.runNow.mutate(target),
-              }
-            : null}
         />
       </section>
-      <ScheduleDetailsCard
-        {schedule}
-        {row}
-        {input}
-        agents={rowQueries.agents}
-        editPath={allowed.edit ? scheduleEditPath(schedule.id) : undefined}
-        setInFile={kind.kind === 'workflow-file'}
-        {now}
-      />
+      <ScheduleDetailsCard {schedule} {input} setInFile={kind.kind === 'workflow-file'} {now} />
     </div>
 
     <ConfirmDialog

@@ -18,9 +18,7 @@ import {
   scheduleInput,
   sentenceCadence,
   triggerInput,
-  viewerClockNote,
   waitsForRun,
-  whenRows,
 } from './schedule-detail-model.ts';
 
 // Monday, Nov 2, 2026, 10:46 AM in Central time.
@@ -108,21 +106,37 @@ describe('waitsForRun', () => {
 
 describe('runNowOffReason', () => {
   test('is null when nothing keeps the schedule from starting', () => {
-    expect(runNowOffReason({ allBlockers: [] })).toBeNull();
+    expect(runNowOffReason({ workflowLabel: 'Triage inbox', allBlockers: [] }, false)).toBeNull();
   });
 
   test('says each reason in order: the workflow first, then the provider', () => {
     expect(
-      runNowOffReason({
-        allBlockers: [
-          { kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' },
-          { kind: 'provider' },
-        ],
-      }),
+      runNowOffReason(
+        {
+          workflowLabel: 'Order refund',
+          allBlockers: [
+            { kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' },
+            { kind: 'provider' },
+          ],
+        },
+        false,
+      ),
     ).toBe('Order refund can’t load. No model provider is connected.');
     expect(
-      runNowOffReason({ allBlockers: [{ kind: 'deleted', workflowType: 'weekly-cleanup' }] }),
+      runNowOffReason(
+        {
+          workflowLabel: 'weekly-cleanup',
+          allBlockers: [{ kind: 'deleted', workflowType: 'weekly-cleanup' }],
+        },
+        false,
+      ),
     ).toBe('weekly-cleanup was deleted.');
+  });
+
+  test('says the workflow is paused, which the Bureau starts nothing from, before the rest', () => {
+    expect(
+      runNowOffReason({ workflowLabel: 'Triage inbox', allBlockers: [{ kind: 'provider' }] }, true),
+    ).toBe('Triage inbox is paused. No model provider is connected.');
   });
 });
 
@@ -131,18 +145,23 @@ describe('the cadence in the sentence and the card', () => {
     expect(sentenceCadence(schedule(), NOW)).toMatch(/^every day at \d{1,2}:\d{2}\u00a0[AP]M/);
   });
 
-  test('says a cadence with no clock time as a cron, as it always has', () => {
-    expect(sentenceCadence(schedule({ cronExpression: '*/7 9 * * 1-5' }), NOW)).toBe(
-      'on cron */7 9 * * 1-5',
+  test('says a cadence with no clock time as a cron, with the zone its hours are read in', () => {
+    const cron = schedule({ cronExpression: '0 9,17 * * 1-5' });
+    expect(sentenceCadence(cron, NOW)).toBe('on cron 0 9,17 * * 1-5 in UTC');
+    expect(sentenceCadence({ ...cron, timeZone: 'America/Los_Angeles' }, NOW)).toBe(
+      'on cron 0 9,17 * * 1-5 in Pacific time',
     );
   });
 
-  test('When rows are the New schedule form’s own', () => {
-    expect(whenRows(schedule())).toEqual([
-      { label: 'Repeats', value: 'Every day' },
-      { label: 'At', value: '9:00\u00a0AM' },
-      { label: 'Time zone', value: 'UTC' },
-    ]);
+  test('names the zone of a clock time said in the schedule’s own hours, not the viewer’s', () => {
+    const named = schedule({ cronExpression: '0 9 * * MON', timeZone: 'America/Los_Angeles' });
+    expect(sentenceCadence(named, NOW)).toBe('on Mondays at 09:00 in Pacific time');
+  });
+
+  test('names no zone for a cadence that reads the same in every zone', () => {
+    expect(sentenceCadence(schedule({ cronExpression: '*/15 * * * *' }), NOW)).toBe(
+      'every 15 minutes',
+    );
   });
 });
 
@@ -217,20 +236,5 @@ describe('where a workflow file stopped parsing', () => {
   test('says the file and the line, or the type alone when no line is known', () => {
     expect(problemLocation('order-refund', 12)).toBe('order-refund.json, line 12');
     expect(problemLocation('order-refund', undefined)).toBe('order-refund');
-  });
-});
-
-describe('viewerClockNote', () => {
-  test('reads the schedule’s clock in the viewer’s zone, whose cadence puts a no-break space before AM or PM', () => {
-    const note = viewerClockNote(
-      schedule({ cronExpression: '0 9 * * *', timeZone: 'Pacific/Kiritimati' }),
-      NOW,
-    );
-
-    expect(note).toMatch(/^That is \d{1,2}:\d{2}\s[AP]M in /);
-  });
-
-  test('says nothing for a schedule with no clock time', () => {
-    expect(viewerClockNote(schedule({ cronExpression: '*/15 * * * *' }), NOW)).toBeNull();
   });
 });

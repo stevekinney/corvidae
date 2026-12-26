@@ -151,34 +151,16 @@ for (const width of WIDTHS) {
       'Upcoming above, past below, times in Central time',
     );
 
-    // The details card: What runs, Input (Fields and JSON, one copy button), When, Behaviour, Created.
+    // The details card says only what the sentence does not: Input (Fields and JSON, one copy
+    // button), Behaviour and Created.
     const card = main.getByTestId('schedule-details');
-    await expect(card.getByTestId('schedule-workflow')).toContainText(
-      'Chat with an agent (built in) agentRun',
-    );
-    await expect(card.getByTestId('schedule-agents')).toHaveText('Assistant');
+    await expect(card.getByRole('heading', { level: 3 })).toHaveText(['Input', 'Behavior']);
+    await expect(card.getByRole('link')).toHaveCount(0);
     const input = card.getByTestId('schedule-input');
     await expect(input.getByRole('radio', { name: 'Fields' })).toBeChecked();
     await expect(input.getByRole('button', { name: 'Copy input' })).toBeVisible();
     await expect(input).toContainText('Message');
     await expect(input).toContainText('Summarize yesterday’s chats and open reviews.');
-    const when = card.getByRole('heading', { level: 3, name: 'When' });
-    await expect(when).toBeVisible();
-    await expect(card.getByRole('link', { name: 'Edit' })).toHaveAttribute(
-      'href',
-      /\/schedules\/.+\/edit$/,
-    );
-    for (const [label, value] of [
-      ['Repeats', 'Every day'],
-      ['At', '9:00\u00a0AM'],
-      ['Time zone', 'UTC'],
-    ] as const) {
-      await expect(card.locator('dt', { hasText: new RegExp(`^${label}$`) })).toBeVisible();
-      await expect(card.getByText(value, { exact: true })).toBeVisible();
-    }
-    await expect(card.getByTestId('schedule-viewer-clock')).toHaveText(
-      'That is 3:00\u00a0AM in Central time.',
-    );
     await expect(card.getByTestId('schedule-overlap')).toHaveText('Skip this one');
     await expect(card.getByTestId('schedule-catch-up')).toHaveText('Don’t catch up on missed runs');
     await expect(card.getByTestId('schedule-revision')).toHaveText('Latest');
@@ -232,7 +214,8 @@ test.describe('the workflow-version explanation on a coarse phone', () => {
           );
         }),
       ).toBe(true);
-      await info.scrollIntoViewIfNeeded();
+      // In the middle of the screen, so the touches above and below it are on the screen too.
+      await info.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await expect(info).toBeInViewport();
 
       // The face stays compact, but a real touch 21px above or below its middle is still owned by
@@ -326,6 +309,19 @@ test('a detail label keeps its info button inside its column on a 320px phone', 
     terms.map((term) => term.scrollWidth - term.clientWidth),
   );
   expect(Math.max(...overflow)).toBeLessThanOrEqual(1);
+  // The label is one line, so its row is no taller than the button.
+  const lines = await label.evaluateAll((terms) => terms.map((term) => term.clientHeight));
+  expect(Math.max(...lines)).toBeLessThanOrEqual(30);
+});
+
+test('the missed band says all of its title on a 320px phone', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 812 });
+  await openSchedule(page, 'Daily summary');
+  const title = runsList(page).locator('.cinder-stacked-list-item__band-title');
+  await expect(title).toHaveText('Missed 4 times since Oct 30');
+  expect(await title.evaluate((part) => part.scrollWidth - part.clientWidth)).toBeLessThanOrEqual(
+    1,
+  );
 });
 
 test('Inbox triage is paused and its workflow is paused too,with the link that resumes the workflow', async ({
@@ -354,9 +350,11 @@ test('Inbox triage is paused and its workflow is paused too,with the link that r
   await expect(
     main.locator('.cinder-page-header').getByRole('link', { name: 'Edit' }),
   ).toBeVisible();
-  for (const name of ['Run now', 'More actions']) {
-    await expect(main.getByRole('button', { name })).toBeVisible();
-  }
+  await expect(main.getByRole('button', { name: 'More actions' })).toBeVisible();
+  // The Bureau starts nothing from a paused workflow, so Run now is off and says why.
+  const runNow = main.getByRole('button', { name: 'Run now' });
+  await expect(runNow).toHaveAttribute('aria-disabled', 'true');
+  await expect(runNow).toHaveAccessibleDescription('Triage inbox is paused.');
 
   await captureForDesignReview(page, {
     route: '/schedules/:schedule',
@@ -598,16 +596,7 @@ for (const width of WIDTHS) {
     await expect(list.getByRole('button', { name: /^Skip / })).toHaveCount(3);
     for (let index = 0; index < 3; index += 1) {
       await expect(upcoming.nth(index).getByRole('button', { name: /^Skip / })).toBeVisible();
-      await expect(upcoming.nth(index).locator('.cinder-timeline-item__marker')).toBeVisible();
-      // The circle is level with the date it marks.
-      const drop = await upcoming.nth(index).evaluate((row) => {
-        const middle = (selector: string) => {
-          const box = row.querySelector(selector)!.getBoundingClientRect();
-          return (box.top + box.bottom) / 2;
-        };
-        return middle('.cinder-timeline-item__marker') - middle('.cinder-timeline-item__time');
-      });
-      expect(Math.abs(drop)).toBeLessThanOrEqual(1.5);
+      await expect(upcoming.nth(index).locator('.cinder-timeline-item__marker')).toBeHidden();
     }
 
     // The Now marker splits upcoming from past, with the time the page reads.
@@ -619,11 +608,8 @@ for (const width of WIDTHS) {
     // The four misses are one collapsed amber band, with a break where the clock changed under it.
     const band = list.locator('li[data-cinder-kind="band"]');
     await expect(band).toContainText('Missed 4 times since Oct 30');
-    // The band finishes its sentence on a wide screen; a phone's band is only the count, and the
-    // reason is on each fire it opens to.
-    if (width >= 640) await expect(band).toContainText('while Interborough was off');
-    // The collapsed fires are in the same item, hidden, so only the drawn text is read.
-    else await expect(band).not.toContainText('Interborough was off', { useInnerText: true });
+    // The band finishes its sentence at every width.
+    await expect(band.getByText('while Interborough was off')).toBeVisible();
     const toggle = band.locator('button[aria-expanded]').first();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(list.locator('> li[data-cinder-kind="separator"]')).toHaveText(
@@ -692,21 +678,19 @@ for (const width of WIDTHS) {
       expect(Math.abs(dateCenter - durationCenter)).toBeLessThanOrEqual(1);
     }
 
-    // Open, the band lists each miss in the viewer's zone and offers one run, not four; the break
+    // Open, the band lists when each was missed, in the viewer's zone, and nothing else; the break
     // moves inside it, between the misses either side of the change, and the Done run follows.
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(band.getByText('Hide')).toBeVisible();
-    await expect(band.getByRole('button', { name: 'Run once now' })).toBeVisible();
+    await expect(band.getByRole('button')).toHaveCount(1);
     const misses = band.locator('li[data-cinder-plain]');
     await expect(misses).toHaveCount(4);
     await expect(misses.nth(0)).toContainText('Mon Nov 2, 3:00\u00a0AM');
     await expect(misses.nth(1)).toContainText('Sun Nov 1, 3:00\u00a0AM');
     await expect(misses.nth(2)).toContainText('Sat Oct 31, 4:00\u00a0AM');
     await expect(misses.nth(3)).toContainText('Fri Oct 30, 4:00\u00a0AM');
-    for (let index = 0; index < 4; index += 1) {
-      await expect(misses.nth(index)).toContainText('Missed, Interborough was off');
-    }
+    await expect(band.getByText(/Interborough was off/)).toHaveCount(1);
     await expect(band.locator('li[data-cinder-kind="separator"]')).toHaveText(
       'Daylight saving time ended Nov 1',
     );
@@ -802,7 +786,7 @@ test('Weekly refund audit, held for its workflow, skips a run and takes the skip
 }) => {
   await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Weekly refund audit');
-  const upcoming = runsList(page).locator('li[data-cinder-tone="pending"]');
+  const upcoming = runsList(page).locator('li[data-cinder-kind="event"]');
   await expect(upcoming).toHaveCount(2);
   const undo = upcoming
     .nth(0)
@@ -823,7 +807,7 @@ test('Weekly refund audit, held for its workflow, skips a run and takes the skip
   }
 });
 
-test('Run once now starts one run, not one per miss', async ({ page }) => {
+test('Run now starts one run of a schedule that missed four', async ({ page }) => {
   await resizeAndSettle(page, { width: 1280, height: 1000 });
   // The Bureau's run now is answered by the specification, so no run is made in the world.
   const starts: string[] = [];
@@ -843,10 +827,7 @@ test('Run once now starts one run, not one per miss', async ({ page }) => {
     });
   });
   await openSchedule(page, 'Daily summary');
-  await runsList(page)
-    .getByRole('button', { name: /Show each/ })
-    .click();
-  await runsList(page).getByRole('button', { name: 'Run once now' }).click();
+  await page.getByRole('button', { name: 'Run now' }).click();
   await expect(page.getByRole('button', { name: 'Open run' })).toBeVisible();
   expect(starts).toEqual(['bureau.schedules.runnow']);
 });
@@ -860,6 +841,7 @@ test('Inbox triage, paused with its workflow, has no upcoming runs and two Done 
   const list = runsList(page);
 
   await expect(page.getByTestId('schedule-no-upcoming')).toHaveCount(0);
+  await expect(page.getByTestId('schedule-zone')).toHaveText('Times in Central time');
   await expect(list.locator('li[data-cinder-tone="pending"]')).toHaveCount(0);
   await expect(list.locator('li[data-cinder-kind="now"]')).toHaveCount(0);
   const done = list.locator('li[data-cinder-kind="run"]');
@@ -899,7 +881,7 @@ test('Release notes digest: a failed run says where it stopped and why, in one l
   await expect(failed).toHaveCount(1);
   await expect(failed).toContainText('Failed');
   await expect(failed).toContainText('Fri Oct 30, 11:00\u00a0AM');
-  await expect(failed).toContainText('Failed at step 2: GitHub didn’t answer');
+  await expect(failed).toContainText('At step 2: GitHub didn’t answer');
   await expect(failed).toContainText('3 s');
   // The Release notes cadence follows the viewer's own clock, so nothing marks a change in it.
   await expect(list.locator('li[data-cinder-kind="separator"]')).toHaveCount(0);
@@ -929,7 +911,7 @@ for (const width of WIDTHS) {
     await expect(main.locator('.cinder-page-header [data-status-word]')).toHaveCount(0);
     // The file's trigger says America/Chicago, the viewer's own zone, so no second time follows.
     await expect(main.getByTestId('schedule-status-line')).toHaveText(
-      'Runs Release notes every Friday at 11:00\u00a0AM, set in the workflow’s file.',
+      'Runs Release notes with Assistant every Friday at 11:00\u00a0AM, set in the workflow’s file.',
     );
     // The file's path is a machine value: Open file goes to it, and the header never spells it out.
     await expect(main.locator('.cinder-page-header')).not.toContainText('.json');
@@ -1102,7 +1084,7 @@ for (const width of WIDTHS) {
     await expect(header.locator('[data-status-word]')).toHaveCount(0);
     await expect(header).not.toContainText(/running|open run/i);
     await expect(main.getByTestId('schedule-status-line')).toHaveText(
-      'Runs Release notes every Friday at 11:00\u00a0AM, set in the workflow’s file.',
+      'Runs Release notes with Assistant every Friday at 11:00\u00a0AM, set in the workflow’s file.',
     );
     await expectNothingBetweenHeaderAndRuns(page);
 
@@ -1217,12 +1199,21 @@ for (const width of [375, 1280]) {
     });
     await checkA11y(`schedule detail, Run now waits for a run, at ${width}px`);
 
+    // The run that is going started after the newest miss, so it sits between Now and the band.
+    const order = await runsList(page)
+      .locator('> li')
+      .evaluateAll((items) => items.map((item) => item.getAttribute('data-cinder-kind')));
+    expect(order.slice(order.indexOf('now'), order.indexOf('band') + 1)).toEqual([
+      'now',
+      'run',
+      'band',
+    ]);
+
     // The missed runs offer no second button for what the header's is waiting to do.
     await runsList(page)
       .getByRole('button', { name: /Show each/ })
       .click();
     await expect(runsList(page).getByRole('button', { name: /Hide/ })).toBeVisible();
-    await expect(runsList(page).getByRole('button', { name: 'Run once now' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'A run is going' })).toHaveCount(1);
     // The Runs list links to the run that is going, so the card does not name it again.
     await expect(page.getByTestId('schedule-details')).not.toContainText('Running now');
@@ -1238,10 +1229,6 @@ for (const width of [375, 1280]) {
     await expect(runsList(page)).not.toContainText('Running');
     await expect(runNow).toBeEnabled();
     await expect(waiting).toHaveCount(0);
-    await runsList(page)
-      .getByRole('button', { name: /Show each/ })
-      .click();
-    await expect(runsList(page).getByRole('button', { name: 'Run once now' })).toBeEnabled();
   });
 }
 
@@ -1267,15 +1254,15 @@ for (const width of WIDTHS) {
       '/settings/models',
     );
 
-    // The reasons above say why it will not start once; the runs only list both fires.
+    // The reasons above say why it will not start once; each run says only that it won't.
     const list = runsList(page);
-    const upcoming = list.locator('li[data-cinder-tone="pending"]');
+    const upcoming = list.locator('li[data-cinder-kind="event"]');
     await expect(upcoming).toHaveCount(2);
     await expect(upcoming.nth(0)).toContainText('Mon Nov 9, 11:00\u00a0AM');
-    await expect(upcoming.nth(0)).toContainText('in 7 days');
+    await expect(upcoming.nth(0)).toContainText('Won’t start');
     await expect(upcoming.nth(1)).toContainText('Mon Nov 2, 11:00\u00a0AM');
-    await expect(upcoming.nth(1)).toContainText('in 14 minutes');
-    await expect(upcoming.nth(1).getByTestId('schedule-fire-note')).toHaveCount(0);
+    await expect(upcoming.nth(1)).toContainText('Won’t start');
+    await expect(list).not.toContainText('in 14 minutes');
     // Both keep Skip, because skipping one prevents its start once things are fixed.
     await expect(
       upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00\u00a0AM' }),

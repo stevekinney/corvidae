@@ -2,7 +2,7 @@
  * The Runs list of a schedule's page, over a client the test fakes (COR-2018, rows 72k, 72v, 72w,
  * 73a, 73b, 73f, 73g, 73h, 73k, 73l, 73m): the rows of a run that is going and one that failed
  * with their second lines, Skip on the next run only, the skipped run crossed out with no Undo, the
- * band of misses and its Run once now, and what a schedule that has not run says below Now.
+ * band of misses and where it sits, and what a schedule that has not run says below Now.
  */
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -110,7 +110,7 @@ describe('a run that is going and a run that failed (rows 73f and 73k)', () => {
     await waitFor(() => expect(going?.textContent).toContain('Started with Run now'));
     expect(failed?.textContent).toContain('Failed');
     expect(failed?.textContent).toContain('3 s');
-    await waitFor(() => expect(failed?.textContent).toContain('Failed at step 2'));
+    await waitFor(() => expect(failed?.textContent).toContain('At step 2'));
     expect(failed?.textContent).toContain('GitHub didn’t answer');
     expect(failed?.textContent).not.toContain('HTTP 503');
     // Both rows link to their run.
@@ -176,7 +176,7 @@ describe('Skip, and a skipped run (rows 72k, 73a, 73g and 73p)', () => {
       { kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' },
       { kind: 'provider' },
     ];
-    const { findAllByRole } = render(ScheduleRunsHarness, {
+    const { container, findAllByRole } = render(ScheduleRunsHarness, {
       props: {
         client: client({}),
         schedule: schedule({
@@ -194,6 +194,12 @@ describe('Skip, and a skipped run (rows 72k, 73a, 73g and 73p)', () => {
       expect.stringMatching(/^Skip Mon Nov 9/),
       expect.stringMatching(/^Skip Mon Nov 2/),
     ]);
+    // Neither counts down to a start that will not happen.
+    expect(
+      rows(container, 'event').map(
+        (row) => row.querySelector('.cinder-timeline-item__title')?.textContent,
+      ),
+    ).toEqual(['Won’t start', 'Won’t start']);
   });
 
   test('is not offered, nor is Undo, without the scope to write', async () => {
@@ -242,8 +248,7 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
     recordedAt: Date.parse(at),
   }));
 
-  test('are one band, and open to each miss with one Run once now that starts one run', async () => {
-    let started = 0;
+  test('are one band that says why once, and opens to when each was missed and nothing else', async () => {
     const { container, findByRole, findByText } = render(ScheduleRunsHarness, {
       props: {
         client: client({
@@ -253,7 +258,6 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
         schedule: schedule(),
         row: ACTIVE,
         now: NOW,
-        runOnce: { reason: null, disabled: false, onRun: () => (started += 1) },
       },
     });
 
@@ -262,65 +266,40 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
     await fireEvent.click(toggle);
     const band = rows(container, 'band')[0];
     if (band === undefined) throw new Error('expected the band');
-    expect(within(band).getAllByText(/^Missed, Interborough was off$/)).toHaveLength(4);
-    await fireEvent.click(within(band).getByRole('button', { name: 'Run once now' }));
-    expect(started).toBe(1);
+    expect(band.querySelectorAll('time')).toHaveLength(4);
+    expect(within(band).getAllByText(/Interborough was off/)).toHaveLength(1);
+    // The header's Run now starts a run, so the band has only the button that closes it.
+    expect(within(band).getAllByRole('button')).toHaveLength(1);
   });
 
-  test('hand the keyboard to Hide when the run Run once now started takes it away', async () => {
-    const props = {
-      client: client({ missed: MISSED }),
-      schedule: schedule(),
-      row: ACTIVE,
-      now: NOW,
-      runOnce: { reason: null, disabled: false, onRun: () => undefined },
-    };
-    const { container, findByRole, queryByRole, rerender } = render(ScheduleRunsHarness, { props });
-
-    await fireEvent.click(await findByRole('button', { name: /Show each/ }));
-    const button = await findByRole('button', { name: 'Run once now' });
-    button.focus();
-    await fireEvent.click(button);
-    // A browser takes the focus off the button while it is disabled for the write.
-    button.blur();
-    await rerender({ runOnce: null });
-
-    expect(queryByRole('button', { name: 'Run once now' })).toBeNull();
-    const band = within(rows(container, 'band')[0] as HTMLElement);
-    expect(document.activeElement).toBe(band.getByRole('button', { name: /Hide/ }));
-  });
-
-  test('keep Run once now off, with its reason, while Run now is', async () => {
-    const { container, findByRole } = render(ScheduleRunsHarness, {
+  test('sit where the newest of them falls among the runs', async () => {
+    const { container } = render(ScheduleRunsHarness, {
       props: {
-        client: client({ missed: MISSED }),
+        client: client({
+          missed: MISSED,
+          runs: [
+            run('going', '2026-11-02T16:45:00.000Z', 'running', 0),
+            run('done', '2026-10-29T09:00:00.000Z', 'completed'),
+          ],
+        }),
         schedule: schedule(),
         row: ACTIVE,
         now: NOW,
-        runOnce: {
-          reason: 'No model provider is connected.',
-          disabled: true,
-          onRun: () => undefined,
-        },
       },
     });
 
-    await fireEvent.click(await findByRole('button', { name: /Show each/ }));
-    const button = within(rows(container, 'band')[0] as HTMLElement).getByRole('button', {
-      name: 'Run once now',
-    });
-    expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(button.getAttribute('title')).toBe('No model provider is connected.');
-  });
-
-  test('offer nothing beside the misses for a schedule that offers no Run now', async () => {
-    const { container, findByRole, queryByRole } = render(ScheduleRunsHarness, {
-      props: { client: client({ missed: MISSED }), schedule: schedule(), row: ACTIVE, now: NOW },
-    });
-
-    await fireEvent.click(await findByRole('button', { name: /Show each/ }));
-    expect(rows(container, 'band')).toHaveLength(1);
-    expect(queryByRole('button', { name: 'Run once now' })).toBeNull();
+    await waitFor(() => expect(rows(container, 'run')).toHaveLength(2));
+    await waitFor(() => expect(rows(container, 'band')).toHaveLength(1));
+    const kinds = Array.from(
+      container.querySelectorAll('[data-testid="schedule-runs"] > li'),
+      (item) => item.getAttribute('data-cinder-kind'),
+    );
+    expect(kinds.filter((kind) => kind !== 'event' && kind !== 'separator')).toEqual([
+      'now',
+      'run',
+      'band',
+      'run',
+    ]);
   });
 });
 
@@ -374,7 +353,7 @@ describe('a schedule that is paused, and one that has never run (rows 72v, 72w, 
     const empty = await findByRole('group', { name: 'No runs yet.' });
     expect(empty.textContent?.trim()).toBe('No runs yet.');
     expect(container.querySelector('[data-testid="schedule-fire-note"]')).toBeNull();
-    expect(container.textContent).not.toMatch(/won’t start|can’t load|no provider/);
+    expect(container.textContent).not.toMatch(/can’t load|no provider/);
     // Now sits between the upcoming runs and the empty state.
     expect(rows(container, 'now')).toHaveLength(1);
   });

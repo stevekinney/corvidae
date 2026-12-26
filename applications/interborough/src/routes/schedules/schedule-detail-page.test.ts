@@ -185,16 +185,13 @@ describe('the heading of a schedule', () => {
     expect(sentence.textContent?.replace(/\s+/g, ' ').trim()).toMatch(/\. No next run\.$/);
   });
 
-  test('marks Edit, the menu and When › Edit as controls that change the schedule, so the shell holds them with Run now while the server does not answer (row 73p)', async () => {
-    const { findByRole, findAllByRole } = open(`/schedules/${DAILY}`);
+  test('marks Edit and the menu as controls that change the schedule, so the shell holds them with Run now while the server does not answer (row 73p)', async () => {
+    const { findByRole } = open(`/schedules/${DAILY}`);
 
     const edit = await findByRole('button', { name: 'Edit' });
     const menu = await findByRole('button', { name: 'More actions' });
     expect(edit.hasAttribute('data-changes')).toBe(true);
     expect(menu.hasAttribute('data-changes')).toBe(true);
-    const links = await findAllByRole('link', { name: 'Edit' });
-    expect(links.every((link) => link.hasAttribute('data-changes'))).toBe(true);
-    expect(links.length).toBeGreaterThan(0);
   });
 
   test('a paused schedule has the switch off and says Paused, and only that, of when it runs', async () => {
@@ -254,6 +251,44 @@ describe('a schedule whose workflow is paused', () => {
 
     await waitFor(() => expect(stub?.callsTo('bureau.workflows.resume')).toHaveLength(1));
     expect(stub?.callsTo('bureau.workflows.resume')[0]?.params['id']).toBe('triage');
+  });
+
+  test('has Run now off, because the Bureau refuses to start a paused workflow', async () => {
+    const { findByRole } = open(`/schedules/${TRIAGE}`);
+
+    const button = await findByRole('button', { name: 'Run now' });
+    await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'));
+    const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toBe('Triage inbox is paused.');
+
+    await fireEvent.click(button);
+    expect(stub?.callsTo('bureau.workflows.start')).toHaveLength(0);
+  });
+
+  test('says so for a schedule turned back on while its workflow stays paused', async () => {
+    const { findByRole, findByTestId } = open(`/schedules/${TRIAGE}`, {
+      schedules: [
+        scheduleFixture(TRIAGE, 'triage', {
+          description: 'Inbox triage',
+          cronExpression: '0 8 * * *',
+          nextFireAt: NOW + DAY,
+        }),
+      ],
+    });
+
+    const note = await findByTestId('schedule-workflow-paused');
+    expect(note.textContent).toContain('Triage inbox is paused, so this schedule won’t run it.');
+    const button = await findByRole('button', { name: 'Run now' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    // The runs agree with the notice: none counts down, and the empty state promises no first run.
+    const runs = await findByTestId('schedule-runs');
+    const titles = Array.from(runs.querySelectorAll('.cinder-timeline-item__title'), (title) =>
+      title.textContent?.trim(),
+    );
+    expect(titles.length).toBeGreaterThan(0);
+    expect(new Set(titles)).toEqual(new Set(['Won’t start']));
+    const empty = await findByRole('group', { name: 'No runs yet.' });
+    expect(empty.textContent?.trim()).toBe('No runs yet.');
   });
 });
 
@@ -370,7 +405,7 @@ describe('a schedule while one of its runs is going', () => {
 });
 
 describe('the details card', () => {
-  test('has What runs, Input with a Fields and JSON switch and a copy button, When, Behaviour and Created', async () => {
+  test('has Input with a Fields and JSON switch and a copy button, Behaviour and Created, and nothing the sentence says', async () => {
     const written: string[] = [];
     const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     Object.defineProperty(navigator, 'clipboard', {
@@ -380,14 +415,6 @@ describe('the details card', () => {
     try {
       const { findByTestId } = open(`/schedules/${DAILY}`);
       const card = within(await findByTestId('schedule-details'));
-
-      // What runs: the built-in workflow with its small identifier, and the agent.
-      expect(card.getByTestId('schedule-workflow').textContent).toContain('Chat with an agent');
-      expect(card.getByTestId('schedule-workflow').textContent).toContain('(built in)');
-      expect(card.getByTestId('schedule-workflow').querySelector('code')?.textContent).toBe(
-        'agentRun',
-      );
-      expect(card.getByTestId('schedule-agents').textContent).toContain('Assistant');
 
       // Input: fields first, JSON on the switch, one copy button.
       const input = within(card.getByTestId('schedule-input'));
@@ -406,15 +433,11 @@ describe('the details card', () => {
         }),
       );
 
-      // When: the form's labels, with Edit; Behaviour; Created.
-      expect(card.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
-        `/schedules/${DAILY}/edit`,
-      );
-      for (const label of ['Repeats', 'At', 'Time zone'])
-        expect(card.getByText(label)).not.toBeNull();
-      expect(card.getByText('Every day')).not.toBeNull();
-      expect(card.getByText('9:00 AM')).not.toBeNull();
-      expect(card.getByText('UTC')).not.toBeNull();
+      // The workflow, the agent and the cadence are the sentence's, and Edit is the header's.
+      expect(
+        card.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+      ).toEqual(['Input', 'Behavior']);
+      expect(card.queryByRole('link')).toBeNull();
       expect(card.getByText('If a run is still going')).not.toBeNull();
       expect(card.getByText('Skip this one')).not.toBeNull();
       expect(card.getByText('If Interborough was off')).not.toBeNull();
@@ -434,7 +457,7 @@ describe('the details card', () => {
   test('has no Input group for a workflow with no input, and a file’s trigger values are its fields', async () => {
     const { findByTestId, queryByTestId } = open(`/schedules/${TRIAGE}`);
     const card = await findByTestId('schedule-details');
-    expect(within(card).getByText('Triage inbox')).not.toBeNull();
+    expect(within(card).getByText('If a run is still going')).not.toBeNull();
     expect(queryByTestId('schedule-input')).toBeNull();
   });
 
@@ -474,9 +497,6 @@ describe('a schedule whose workflow cannot start', () => {
   test('names the workflow by its name everywhere, and its reason beside a link to the workflow', async () => {
     const { findByTestId } = open(`/schedules/${BROKEN}`, brokenWorld());
 
-    const workflow = await findByTestId('schedule-workflow');
-    expect(workflow.querySelector('code')).toBeNull();
-    expect(workflow.textContent).toContain('Order refund');
     const sentence = await findByTestId('schedule-status-line');
     expect(sentence.textContent).toContain('Order refund');
     expect(sentence.textContent).not.toContain('order-refund');
@@ -500,7 +520,7 @@ describe('a schedule whose workflow cannot start', () => {
 });
 
 describe('a schedule on a workflow that runs more than one agent', () => {
-  test('lists the agents with commas between them', async () => {
+  test('names every agent in the sentence, for a schedule set in its file too', async () => {
     const { findByTestId } = open(`/schedules/${DIGEST}`, {
       files: [
         readyFile('digest', {
@@ -514,9 +534,11 @@ describe('a schedule on a workflow that runs more than one agent', () => {
       ],
     });
 
-    const agents = await findByTestId('schedule-agents');
+    const sentence = await findByTestId('schedule-status-line');
     await waitFor(() =>
-      expect(agents.textContent?.replace(/\s+/g, ' ').trim()).toBe('Assistant, Tool runner'),
+      expect(sentence.textContent?.replace(/\s+/g, ' ').trim()).toStartWith(
+        'Runs Release notes with Assistant and Tool runner every ',
+      ),
     );
   });
 });
