@@ -1707,7 +1707,8 @@ async function shareOverA2A(request: APIRequestContext, value: unknown): Promise
     values: Record<string, unknown>;
   };
   await bureauCall(request, 'bureau.settings.update', {
-    patch: { 'a2a.agents': value },
+    // Null clears a setting: one that held nothing reads as `undefined`, which JSON leaves out.
+    patch: { 'a2a.agents': value ?? null },
     expectedRevision: revision,
   });
   return values['a2a.agents'];
@@ -1753,6 +1754,11 @@ test('/reviews says a remote agent asked, after the rest, and links neither its 
       });
       expect(words.x + words.width).toBeLessThanOrEqual(room.x + room.width + 1);
       expect(words.y + words.height).toBeLessThanOrEqual(room.y + room.height + 1);
+      // An ellipsis for the fact after them would take their last letters, so none is drawn.
+      const cut = await rowOf(page, remote)
+        .locator('.ib-review-row__from')
+        .evaluate((facts) => facts.scrollWidth - facts.clientWidth);
+      expect(cut).toBeLessThanOrEqual(0);
       await captureForDesignReview(page, {
         route: '/reviews',
         state: 'remote-agent-list',

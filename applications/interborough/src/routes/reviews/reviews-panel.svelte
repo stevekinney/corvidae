@@ -705,7 +705,10 @@
               {@const line = reviewLineTwo(item.review, undefined)}
               {@const from = line.from ?? agentName}
               <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
-              <span class="ib-review-row__kind">
+              <span
+                class="ib-review-row__kind"
+                class:ib-review-row__kind--remote={isFromRemoteAgent(item.review)}
+              >
                 <span class="ib-review-row__from"
                   ><RowFacts
                     facts={[

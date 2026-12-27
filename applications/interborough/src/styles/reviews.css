@@ -266,6 +266,12 @@
   white-space: nowrap;
 }
 
+/* "Asked by a remote agent" is read whole at every width, so its row wraps between its facts. */
+.ib-review-row__kind--remote .ib-review-row__from {
+  --ib-later-fact-display: inline-block;
+  white-space: normal;
+}
+
 @container reviews-frame (inline-size < 600px) {
   .ib-review-row__kind {
     flex-wrap: wrap;

@@ -270,11 +270,15 @@
                 label={agentLabel(agent.name, listed)}
                 standalone
                 labelPosition="start"
-                {...codex ? { description: copy.agents.codex } : {}}
+                {...codex ? { description: copy.agents.codex, descriptionVisible: false } : {}}
                 checked={!codex && shared(agent.name, agent.definition)}
                 disabled={disabled || codex}
                 onCheckedChange={(next) => share(agent.name, next)}
               />
+              {#if codex}
+                <!-- Under the name, so the switch keeps its column. It describes the switch above. -->
+                <p class="ib-a2a__muted" aria-hidden="true">{copy.agents.codex}</p>
+              {/if}
             </li>
           {/each}
         </ul>
