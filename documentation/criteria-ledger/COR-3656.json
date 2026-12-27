@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3656",
+  "branch": "steve/cor-3656-native-disclosure",
+  "checkedAt": "d3e8c9d42b",
+  "briefVersion": "a7b05bc9adb1",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "New spec, unhydrated and script-on cases pass; the sampled cases fail on main."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "New spec: shows every input row once the input is open, with no Show all."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "DisclosureTrigger region renders details/summary; type test in disclosure-trigger.test.ts."
+    },
+    {
+      "id": "AC4",
+      "status": "needs-decision",
+      "evidence": "Committed no-movement case passes at its one width. At 320 and 390 the ErrorState default block is 40px shorter after hydration, identically on main."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Sprite probe, not a committed case: 1043 boxes, 16 differ, all in the band at 320px with 200% text (AC10)."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "New spec: opens and closes with focus kept, and loses no draft or re-announces."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "disclosure-trigger basic example uses region; README rewritten."
+    },
+    {
+      "id": "AC8",
+      "status": "needs-decision",
+      "evidence": "Exemptions removed, but the contract reports the hidden Hide label for group-row and timeline: reachable() never counts a closed details' own summary."
+    },
+    {
+      "id": "AC9",
+      "status": "needs-decision",
+      "evidence": "Some test edits exceed the allowed kinds: aria-controls, data-cinder-open, closed-state textContent and parent-depth assertions."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "Band cases: title 0px at 320 and 57px at 390 on main, pass on head; captures viewed."
+    }
+  ]
+}
