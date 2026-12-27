@@ -1,10 +1,11 @@
-import type {
-  ApprovalContext,
-  CodexAppServerClient,
-  CodexAppServerOptions,
-  CodexApprovalHandlers,
-  CodexThread,
-  CodexTurn,
+import {
+  CODEX_WORKSPACE_SANDBOX_POLICY,
+  type ApprovalContext,
+  type CodexAppServerClient,
+  type CodexAppServerOptions,
+  type CodexApprovalHandlers,
+  type CodexThread,
+  type CodexTurn,
 } from '@lostgradient/codex-app-server';
 import type {
   ChildApprovalDecision,
@@ -203,7 +204,6 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
   const threadOptions = {
     cwd: directory,
     model,
-    sandbox: 'workspace-write' as const,
     approvalPolicy: 'untrusted' as const,
     ...(instructions === undefined ? {} : { developerInstructions: instructions }),
   };
@@ -343,7 +343,11 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
         threadId = thread.id;
         yield { type: 'state', state: { threadId } };
         input.signal.throwIfAborted();
-        turn = await thread.startTurn(input.message, undefined, { signal: turnSignal });
+        turn = await thread.startTurn(
+          input.message,
+          { sandboxPolicy: CODEX_WORKSPACE_SANDBOX_POLICY },
+          { signal: turnSignal },
+        );
       } else {
         if (attached === undefined || id === undefined || typeof activeTurnId !== 'string') {
           throw new Error('The saved Codex active turn is invalid.');

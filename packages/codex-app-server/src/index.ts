@@ -53,6 +53,7 @@ export type {
 } from './host-lifecycle.ts';
 export {
   connectManagedCodex,
+  removeManagedCodexProjects,
   stopManagedCodex,
   type ManagedCodexServerOptions,
 } from './managed-server.ts';
@@ -67,8 +68,13 @@ export type { GetAccountRateLimitsResponse } from './protocol/v2/GetAccountRateL
 export type { GetAccountResponse } from './protocol/v2/GetAccountResponse.ts';
 export type { Thread } from './protocol/v2/Thread.ts';
 export type { ThreadItem } from './protocol/v2/ThreadItem.ts';
-export type { ThreadStartParams } from './protocol/v2/ThreadStartParams.ts';
 export type { Turn } from './protocol/v2/Turn.ts';
 export type { TurnStartParams } from './protocol/v2/TurnStartParams.ts';
 export type { TurnStatus } from './protocol/v2/TurnStatus.ts';
 export type { UserInput } from './protocol/v2/UserInput.ts';
+export {
+  CODEX_WORKSPACE_SANDBOX_POLICY,
+  type ThreadForkParams,
+  type ThreadResumeParams,
+  type ThreadStartParams,
+} from './thread-options.ts';

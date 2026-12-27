@@ -47,7 +47,7 @@ export function credentialArguments(credential: CodexCredential): string[] {
 }
 
 /** The keys that `-c` / `--config` arguments set, whichever spelling the command line uses. */
-function configurationKeys(argumentList: readonly string[]): string[] {
+export function configurationKeys(argumentList: readonly string[]): string[] {
   const keys: string[] = [];
   argumentList.forEach((argument, index) => {
     let setting: string | undefined;
