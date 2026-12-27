@@ -428,7 +428,7 @@ describe('a Bureau restarted with model workflows in flight', () => {
         modelWorkflow: createModelWorkflow().modelWorkflow,
       });
       const report = await bureau.recovery().finally(() => failing.mockRestore());
-      expect(report?.perRunFailures).toEqual(expected!.perRunFailures);
+      expect(report?.perRunFailures).toEqual(expected.perRunFailures);
       expect(cancel.mock.calls.map(([runId]) => runId)).toEqual(cancelled);
       expect(diagnosticsOf.get(bureau)!.map((diagnostic) => diagnostic.message)).toContainEqual(
         expect.stringContaining('classifying it by its input'),

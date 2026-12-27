@@ -251,6 +251,13 @@ export type TerminalRunPurge = {
   collectAgain: () => Promise<TerminalRunPurge>;
 };
 
+/** The deletes a create batch opens with, or none when the start displaces no run. */
+export function displacedRunDeletes(
+  purge: TerminalRunPurge | undefined,
+): BatchOperation[] | undefined {
+  return purge?.operations;
+}
+
 /**
  * Prepare a prior terminal run for displacement by a `'start-new'` restart WITHOUT
  * committing the destructive delete. Returns the storage delete operations (for the

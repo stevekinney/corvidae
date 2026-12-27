@@ -32,7 +32,7 @@ import { StartIdempotencyRaceLostError } from './start-commit-errors.ts';
 import { tagStartConditions, type TaggedStartCondition } from './start-condition-tags.ts';
 import { identityFromStartOperations } from './start-identity.ts';
 import { attributeLostStartPreconditionOrRetry } from './start-precondition-attribution.ts';
-import type { TerminalRunPurge } from './start-terminal-conflict-purge.ts';
+import { displacedRunDeletes, type TerminalRunPurge } from './start-terminal-conflict-purge.ts';
 
 /**
  * Builds the id-dependent operations and compare-and-swap preconditions for an
@@ -261,6 +261,21 @@ async function hasStartConditionConflict(
   return false;
 }
 
+/**
+ * The displaced run's rows, collected again when one of its tasks moved on, or `undefined` when
+ * none did. A finished run gets no new task, so this ends, and it takes none of the admission
+ * attempts.
+ */
+async function collectMovedTasksAgain(
+  internals: EngineInternals,
+  conditions: TaggedStartCondition[],
+  purge: TerminalRunPurge | undefined,
+): Promise<TerminalRunPurge | undefined> {
+  if (purge === undefined) return undefined;
+  const moved = await hasStartConditionConflict(internals, conditions, ['displaced-task']);
+  return moved ? purge.collectAgain() : undefined;
+}
+
 function mergeAdditionalStartOperations(
   additional: BatchOperation[] | undefined,
   idempotent: BatchOperation[] | undefined,
@@ -379,14 +394,14 @@ export async function buildAndCommitStartBatch(
         mergeAdditionalStartOperations(idempotent?.operations, workflowConcurrency?.operations),
       ),
       context.callbacks,
-      terminalRunPurge?.operations,
+      displacedRunDeletes(terminalRunPurge),
       serializedCheckpoint,
     );
     const conditions = tagStartConditions({
       idempotency: idempotent?.conditions,
       duplicateId: context.duplicateIdCondition,
       duplicateIdGeneration: context.duplicateIdGenerationCondition,
-      displacedTasks: terminalRunPurge?.taskConditions,
+      displacedRun: terminalRunPurge,
       workflowConcurrency: workflowConcurrency?.conditions,
       workerStartOverride: context.additionalStartConditions,
       catalogEntry: catalogEntryPrecondition,
@@ -463,13 +478,9 @@ export async function buildAndCommitStartBatch(
     if (outcome === 'claim-lost') {
       return throwWorkflowClaimUnavailable(internals, workflowId);
     }
-    // A task of the displaced run moved on, so its rows are collected again. A finished run gets no
-    // new task, so this ends, and it takes none of the concurrency attempts.
-    if (
-      terminalRunPurge !== undefined &&
-      (await hasStartConditionConflict(internals, conditions, ['displaced-task']))
-    ) {
-      terminalRunPurge = await terminalRunPurge.collectAgain();
+    const collectedAgain = await collectMovedTasksAgain(internals, conditions, terminalRunPurge);
+    if (collectedAgain !== undefined) {
+      terminalRunPurge = collectedAgain;
       attempt -= 1;
       continue;
     }

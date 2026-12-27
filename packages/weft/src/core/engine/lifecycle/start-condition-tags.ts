@@ -9,6 +9,7 @@
  */
 
 import type { ConditionalBatchCondition } from '@lostgradient/storage';
+import type { TerminalRunPurge } from './start-terminal-conflict-purge.ts';
 
 export type TaggedStartCondition = {
   source:
@@ -54,10 +55,11 @@ function tagWorkflowConcurrencyConditions(
   }));
 }
 
-function tagDisplacedTaskConditions(
-  conditions: ConditionalBatchCondition[] | undefined,
-): TaggedStartCondition[] {
-  return (conditions ?? []).map((condition) => ({ source: 'displaced-task', condition }));
+function tagDisplacedTaskConditions(purge: TerminalRunPurge | undefined): TaggedStartCondition[] {
+  return (purge?.taskConditions ?? []).map((condition) => ({
+    source: 'displaced-task',
+    condition,
+  }));
 }
 
 function tagWorkerStartOverrideConditions(
@@ -71,7 +73,7 @@ export function tagStartConditions(conditions: {
   idempotency: ConditionalBatchCondition[] | undefined;
   duplicateId: ConditionalBatchCondition | undefined;
   duplicateIdGeneration: ConditionalBatchCondition | undefined;
-  displacedTasks: ConditionalBatchCondition[] | undefined;
+  displacedRun: TerminalRunPurge | undefined;
   workflowConcurrency: ConditionalBatchCondition[] | undefined;
   workerStartOverride: ConditionalBatchCondition[] | undefined;
   catalogEntry: TaggedStartCondition | undefined;
@@ -80,7 +82,7 @@ export function tagStartConditions(conditions: {
   return [
     ...tagStartPreconditions(conditions.idempotency),
     ...tagDuplicateIdConditions(conditions.duplicateId, conditions.duplicateIdGeneration),
-    ...tagDisplacedTaskConditions(conditions.displacedTasks),
+    ...tagDisplacedTaskConditions(conditions.displacedRun),
     ...tagWorkflowConcurrencyConditions(conditions.workflowConcurrency ?? []),
     ...tagWorkerStartOverrideConditions(conditions.workerStartOverride),
     ...(conditions.catalogEntry === undefined ? [] : [conditions.catalogEntry]),
