@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3652",
+  "branch": "steve/cor-3652-plugin-settings-permission",
+  "checkedAt": "36e8b3c5f5",
+  "briefVersion": "337a8c32ae85",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "hosted-plugin-configuration.test.ts: refused to an administrator and a member"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "hosted-plugin-configuration.test.ts: keeps the address the operator set"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "host-plugins.test.ts: a permission removed between the two checks"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "host-plugins.test.ts: the local operator sets and clears plugin configuration"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "hosted-plugin-configuration.test.ts provider connect tests; provider-manager.test.ts removal between checks"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "hosted-plugin-configuration.test.ts: tells a caller who may not change it"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "plugins-page.test.ts: a caller who may not change plugin configuration"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "models-provider-configuration.test.ts: a caller who may not change plugin settings"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/README.md, Plugins section, read"
+    },
+    {
+      "id": "AC10",
+      "status": "not-met",
+      "evidence": "runs on the merged commit"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "refused-save tests in plugins-page.test.ts and models-provider-configuration.test.ts"
+    }
+  ]
+}
