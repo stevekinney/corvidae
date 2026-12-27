@@ -106,12 +106,10 @@
    * control a caller draws inside the summary keeps its own click.
    */
   function handleSummaryClick(event: MouseEvent): void {
-    const clicked = event.target;
-    if (
-      clicked instanceof Element &&
-      clicked.closest('a, button, input, select, textarea, label')
-    ) {
-      return;
+    const { target: clicked, currentTarget: summary } = event;
+    if (clicked instanceof Element && summary instanceof Element) {
+      const control = clicked.closest('a, button, input, select, textarea, label');
+      if (control !== null && summary.contains(control)) return;
     }
     event.preventDefault();
     setExpanded(!expanded);

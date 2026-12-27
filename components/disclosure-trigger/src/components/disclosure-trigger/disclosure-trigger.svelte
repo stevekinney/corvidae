@@ -30,10 +30,11 @@
     onBrowserToggle: (next) => (open = next),
   });
 
-  /** Hydrated, the state drives the element, so the browser's own toggle never runs. */
-  function handleSummaryClick(event: MouseEvent & { currentTarget: EventTarget & HTMLElement }) {
-    summaryAttributes.onclick?.(event);
-    if (event.defaultPrevented) return;
+  /**
+   * Hydrated, the state drives the element, so the browser's own toggle never runs. A caller's
+   * `onclick` still runs, from the spread.
+   */
+  function handleSummaryClick(event: MouseEvent) {
     event.preventDefault();
     open = open !== true;
   }
