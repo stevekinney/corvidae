@@ -2071,6 +2071,38 @@ describe('usage and cost (COR-2524)', () => {
     expect(await viewField(registry, 'run-1', 'usage')).toEqual(FIRST_STEP);
   });
 
+  it('COR-3643: a process that takes a run over keeps what its record says the last one learned, and never its own earlier figures', async () => {
+    const before = build();
+    await admit(before.registry, 'run-1');
+    const learned = {
+      ...FIRST_STEP,
+      costIncomplete: true as const,
+      billing: ['api-key', 'plan'] as const,
+      tokensUnstated: true as const,
+      runtime: 'local' as const,
+    };
+    await before.registry.recordUsage('run-1', learned);
+
+    // This process only sees the parent's own calls, then a child of its own that is still running.
+    const { registry } = build({}, { kv: before.kv });
+    const own = { ...SECOND_STEP, billing: ['api-key'] as const, runtime: 'local' as const };
+    await registry.recordUsage('run-1', { ...own, billing: ['api-key', 'unknown'] });
+    expect((await viewField(registry, 'run-1', 'usage'))?.billing).toEqual([
+      'api-key',
+      'plan',
+      'unknown',
+    ]);
+
+    await registry.recordSettled('run-1', { ...SETTLEMENT, usage: { ...TOTAL, ...own } });
+    expect(await viewField(registry, 'run-1', 'usage')).toEqual({
+      ...TOTAL,
+      ...own,
+      costIncomplete: true,
+      billing: ['api-key', 'plan'],
+      tokensUnstated: true,
+    });
+  });
+
   it('(m) takes no figure from a process another live claim has replaced, and takes it again once the claim is gone', async () => {
     const { registry, held } = build();
     await admit(registry, 'run-1');

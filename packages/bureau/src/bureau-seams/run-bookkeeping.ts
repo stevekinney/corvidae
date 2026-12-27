@@ -12,12 +12,16 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { peekTaskFailure } from '../run-outcome-details';
 import { serializeUnknownError } from '../serialization';
 import { RunLoopingEvent, RunOverspendingEvent, RunStalledEvent } from '../events';
-import { settledTaskState, type TaskUsage } from '../task-registry';
+import type { ChildBillingLedger } from '../child-billing-ledger';
+import { settledTaskState } from '../task-registry';
+import { type RunFigures, type TaskUsage, taskUsageOf } from '../task-usage';
 
 /** The callables run bookkeeping reads from elsewhere in `constructBureau`. */
 export interface RunBookkeepingPeers {
   /** Stops the lazy expiry sweep once no review is held. */
   readonly stopLazyExpirySweepWhenNoneHeld: () => void;
+  /** COR-3643 — who the child agents of each run bill. */
+  readonly childBilling: ChildBillingLedger;
 }
 
 /** Builds the run bookkeeping of one Bureau. Synchronous, and registers nothing. */
@@ -121,17 +125,41 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
   }): void {
     if (action.type !== 'usage.accumulated') return;
     const detail = recordOf(action.detail);
-    const usage = usageOfDetail(recordOf(detail['totalUsage']), detail['totalCost']);
-    if (usage === undefined) return;
-    core.tasks.recordUsage(action.runId, usage).catch((error: unknown) => {
+    const figures: RunFigures = {
+      tokens: detail['totalUsage'],
+      cost: detail['totalCost'],
+      accounting: detail['accounting'],
+    };
+    latestFigures.set(action.runId, figures);
+    const usage = writeTaskUsage(action.runId, figures);
+    if (usage !== undefined) judgeRunSpend(action.runId, usage.costUsd);
+  }
+
+  /** COR-3643 — each live run's figures so far, so a child that starts or ends is recorded at once. */
+  const latestFigures = new Map<string, RunFigures>();
+  peers.childBilling.onChange((parentRunId) => {
+    const figures = latestFigures.get(parentRunId);
+    if (figures !== undefined) writeTaskUsage(parentRunId, figures);
+  });
+
+  function writeTaskUsage(runId: string, figures: RunFigures): TaskUsage | undefined {
+    const usage = taskUsageOf(figures, peers.childBilling.billingOf(runId));
+    if (usage === undefined) return undefined;
+    core.tasks.recordUsage(runId, usage).catch((error: unknown) => {
       diagnose({
         level: 'error',
         scope: 'task-registry',
-        message: `[bureau] Could not record the usage of task "${action.runId}": ${serializeUnknownError(error)}`,
+        message: `[bureau] Could not record the usage of task "${runId}": ${serializeUnknownError(error)}`,
         cause: error,
       });
     });
-    judgeRunSpend(action.runId, usage.costUsd);
+    return usage;
+  }
+
+  /** Drops what is held of a run that has left the store. */
+  function forgetRunFigures(runId: string): void {
+    latestFigures.delete(runId);
+    peers.childBilling.forget(runId);
   }
 
   /**
@@ -292,10 +320,19 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
     }
     // COR-2524 — the run's own total, written in the same compare-and-swap as the settlement. A
     // run with no priced request says `null`: the run's `costEstimate` is absent, never `0`.
-    const usage = usageOfDetail(
-      recordOf(detail['usage']),
-      recordOf(detail['costEstimate'])['totalCost'],
+    // COR-3643 — with how that cost was worked out and who the run and its children bill, a child
+    // that has not finished counting as unknown.
+    const result = recordOf(detail['result']);
+    const usage = taskUsageOf(
+      {
+        tokens: detail['usage'],
+        cost: recordOf(detail['costEstimate'])['totalCost'],
+        accounting: detail['accounting'] ?? result['accounting'],
+        steps: Array.isArray(result['steps']) ? result['steps'] : undefined,
+      },
+      peers.childBilling.billingOf(action.runId),
     );
+    latestFigures.delete(action.runId);
     // COR-2531 — why the run failed, from what its own events said, kept on the task with the
     // settlement. Read, not taken: the announcement of the settlement takes it for `run.error`.
     const failedBecause =
@@ -337,31 +374,10 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
     watchRunAttention,
     unwatchRunAttention,
     recordTaskSettlement,
+    forgetRunFigures,
   };
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-}
-
-/**
- * A task's usage from a run's token total and its cost so far, or `undefined` when the tokens are
- * not numbers. A cost that is not a finite number is `null`: unknown, never `0`.
- */
-function usageOfDetail(tokens: Record<string, unknown>, cost: unknown): TaskUsage | undefined {
-  const { prompt, completion, total } = tokens;
-  if (
-    typeof prompt !== 'number' ||
-    typeof completion !== 'number' ||
-    typeof total !== 'number' ||
-    !Number.isFinite(prompt + completion + total)
-  ) {
-    return undefined;
-  }
-  return {
-    promptTokens: prompt,
-    completionTokens: completion,
-    totalTokens: total,
-    costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : null,
-  };
 }

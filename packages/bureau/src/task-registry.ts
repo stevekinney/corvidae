@@ -64,6 +64,13 @@ import {
   type TaskListingScope,
   type TaskListingSiblings,
 } from './task-list-snapshots';
+import {
+  isTaskUsage,
+  sameTaskUsage,
+  type TaskUsage,
+  taskUsageView,
+  withInheritedAccounting,
+} from './task-usage';
 import { isTryAgentName } from './agent-try';
 import { runRefusalOf, type RunRefusal } from './run-refusal';
 import {
@@ -195,18 +202,6 @@ export interface TaskSettlement {
    * process's, or one the Bureau wrote), which keeps what the record holds.
    */
   readonly failure?: TaskFailure | undefined;
-}
-
-/**
- * COR-2524 — what a task's run has used and what it cost, as the record keeps it and the view
- * shows it. `costUsd` is `null`, never `0`, until a request has been priced from the model catalog:
- * a model with no price, or a run with nothing priced yet, is unknown, not free.
- */
-export interface TaskUsage {
-  readonly promptTokens: number;
-  readonly completionTokens: number;
-  readonly totalTokens: number;
-  readonly costUsd: number | null;
 }
 
 /**
@@ -1313,17 +1308,6 @@ function isPendingWakeup(value: unknown): boolean {
   return isRecord(value) && typeof value['wakeAt'] === 'number' && Number.isFinite(value['wakeAt']);
 }
 
-function isTaskUsage(value: unknown): boolean {
-  if (!isRecord(value)) return false;
-  const count = (field: unknown): boolean => typeof field === 'number' && Number.isFinite(field);
-  return (
-    count(value['promptTokens']) &&
-    count(value['completionTokens']) &&
-    count(value['totalTokens']) &&
-    (value['costUsd'] === null || count(value['costUsd']))
-  );
-}
-
 function isStoredTaskAttention(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -1476,14 +1460,24 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     return Object.keys(kept).length === 0 ? rest : { ...rest, attention: kept };
   }
 
-  function sameUsage(left: TaskUsage | undefined, right: TaskUsage): boolean {
-    return (
-      left !== undefined &&
-      left.promptTokens === right.promptTokens &&
-      left.completionTokens === right.completionTokens &&
-      left.totalTokens === right.totalTokens &&
-      left.costUsd === right.costUsd
-    );
+  /**
+   * COR-3643 — what each task's record held before this process first wrote its usage: `undefined`
+   * for a run this process started, and what an earlier process learned for one it took over. Kept
+   * once that first write commits, so a source that no longer holds (a child still running when a
+   * step was written) is not carried from this process's own writes.
+   */
+  const inheritedUsage = new Map<string, TaskUsage | undefined>();
+
+  /** `usage` with what the task's record held before this process, and a way to keep that. */
+  function usageWrite(taskId: string, usage: TaskUsage) {
+    let inherited: TaskUsage | undefined;
+    return {
+      over(record: TaskRecord): TaskUsage {
+        inherited = inheritedUsage.has(taskId) ? inheritedUsage.get(taskId) : record.usage;
+        return withInheritedAccounting(inherited, usage);
+      },
+      committed: () => void inheritedUsage.set(taskId, inherited),
+    };
   }
 
   async function read(taskId: string): Promise<TaskRecord | undefined> {
@@ -1652,7 +1646,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         record,
         status === 'completed' || status === 'failed' || status === 'canceled',
       ),
-      usage: record.usage ?? null,
+      usage: record.usage === undefined ? null : taskUsageView(record.usage),
       attention,
       stalledSince,
       failure,
@@ -2205,6 +2199,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       // record, and one a cancellation settles, keeps its note until the Bureau is disposed: at
       // most one small entry for each such refused run.
       notedRefusals.delete(taskId);
+      if (settlement.usage !== undefined) inheritedUsage.delete(taskId);
       await announceRecordedSettlement(taskId, captured.settled, captured.newlySettled);
     }
     return recorded;
@@ -2221,7 +2216,9 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       record.incarnation === '' || record.kind === 'schedule-fire'
         ? (settlement.answer ?? record.settled?.answer)
         : undefined;
-    const { answer: _ignored, usage, failure, ...rest } = settlement;
+    const { answer: _ignored, usage: ownUsage, failure, ...rest } = settlement;
+    const usage =
+      ownUsage === undefined ? undefined : usageWrite(record.taskId, ownUsage).over(record);
     // COR-2526: an ended task is neither stalled nor looping, so the settlement drops both. COR-2531:
     // nor is it retrying, and a failure the record held belongs to the settlement it replaces.
     const {
@@ -2510,17 +2507,22 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
 
     recordUsage(taskId, usage) {
       return queueLiveWrite(taskId, async () => {
-        await update(
+        const write = usageWrite(taskId, usage);
+        let live = false;
+        const recorded = await update(
           taskId,
           (record) => {
             // The settlement carries the run's own total: a step figure that lands after it is stale.
-            if (record.settled !== undefined) return undefined;
-            return sameUsage(record.usage, usage) ? undefined : { ...record, usage };
+            live = record.settled === undefined;
+            if (!live) return undefined;
+            const next = write.over(record);
+            return sameTaskUsage(record.usage, next) ? undefined : { ...record, usage: next };
           },
           false,
           undefined,
           true,
         );
+        if (recorded && live) write.committed();
       });
     },
 
