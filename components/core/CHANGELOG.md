@@ -4,6 +4,7 @@
 
 - One press of Escape closes one layer. A `Popover` inside a `Modal` or `Drawer` closes on the first press and the dialog on the second, where one press closed both. So does a focused toast.
 - A `Modal` or `Drawer` whose opener is gone when it closes, such as after a delete, leaves focus on the nearest element that was around the opener, not on the page's body. Point `triggerRef` at another element before closing to choose it.
+- A wrapped `StatusDot` label keeps its dot on the first line.
 - A `GroupedListItem` action accepts `variant: 'ghost-danger'` and an `icon`, drawn before its label and hidden from assistive technology. On a narrow row, a `ghost-danger` action that starts a line has its icon on the text edge; in forced colors, where it draws a border, the border is on the text edge.
 - A `WorkerList` action accepts `destructive`, which draws it as ghost-danger, and `icon`. A Worker accepts `standing: { label, tone }`, the host's words and dot tone in place of the status's. It is display only.
 - `Skeleton`'s `grouped` rows draw the leading slot with `timed` too, so the bars start where the loaded text does. It accepts `leadingKind`, as `GroupedListItem` does.
