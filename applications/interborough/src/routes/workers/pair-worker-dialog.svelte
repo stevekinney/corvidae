@@ -564,7 +564,7 @@
   }
 
   .ib-pair-worker__held {
-    min-block-size: var(--cinder-button-height-md);
+    min-block-size: var(--cinder-control-height-md);
   }
 
   .ib-pair-worker__body :global(.ib-pair-worker__command) {
