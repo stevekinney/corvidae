@@ -160,6 +160,20 @@ engine.register(greetingWorkflow);
 
 `formatGreeting`'s own `execute` body never runs in this configuration — it exists so the workflow type-checks and so an inline or worker-mode engine could still run the same workflow. The engine derives the activity's qualified name (`greeting.formatGreeting`) from its own canonical workflow registration, never from the call site, and durably records queue, retry policy, headers, and the workflow's execution token on the task before any worker claims it.
 
+To send only some workflows' Activities to Workers, name their types in `workflowTypes`. Every other type keeps running its Activities on the engine's host, as if the engine had no `activityExecution`. Left out, every type is remote. An empty list, or an empty name in it, is refused when the engine is created. A workflow recovered after a restart follows the same list, so give the reopened engine the same option.
+
+```typescript
+import { Engine } from '@lostgradient/weft';
+
+const engine = new Engine({
+  activityExecution: { mode: 'remote', workflowTypes: ['greeting'] },
+});
+```
+
+A call chooses its own queue with `ctx.run(formatGreeting, input, { queue: 'priority' })`. The queue is the call's, then the engine's `queue`, then `default`, and a retry waits on the same one.
+
+Purging a workflow, with `purgeById` or in bulk, removes the task records its `ctx.run()` calls left: each task's input, its attempts, and its result. A late result, heartbeat, or cancel for a purged task is refused as for a task that never existed. A purge leaves a task you dispatched yourself with `dispatchTask`, which `taskRetentionWindowMs` removes in time.
+
 Because dispatch is durable, `ctx.run()` never falls back to local execution: an activity call started before any `serve()` call exists (or before a worker with capacity connects) simply leaves its task `queued` on the engine's storage until one does. Attach a server the same way `dispatchTask` requires — `serve({ engine })` — and a connected worker advertising the matching activity claims and executes it, exactly as in [Task dispatch](#task-dispatch) below. This works over either transport: a `RemoteWorker` claims it over WebSocket, and a `LongPollWorker` claims the identical durable record through its poll loop whenever no WebSocket worker is available for the task's queue — `LongPollWorker`'s `activities` map must key the implementation by the SAME qualified `${workflowType}.${activityName}` name `ctx.run()` derives, not the bare activity name shown elsewhere in this guide's long-poll examples.
 
 This is a genuinely different durability domain from `dispatchTask`: `ctx.run()` durably parks the calling workflow (the same durable-completion mechanism `ActivityContext.completeAsync()` uses) until the result arrives, and the exact value or error a worker returns resumes that `ctx.run()` call — including through an engine restart, since the task's `queued`/`leased` ledger record and the workflow's own checkpoint both survive independently of the process that created them.
