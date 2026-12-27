@@ -1,14 +1,14 @@
 {
   "issue": "COR-3660",
   "branch": "steve/cor-3660-codex-one-person",
-  "checkedAt": "c56e57d31e6c8ca2c98c97e71d278298d2de7560",
+  "checkedAt": "707ba5b3b433597f546149b705aadf21812d9607",
   "briefVersion": "6a4307407bd9",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "codex-one-person.integration.test.ts: 'Codex is not available, and its routes start nothing', in hosted mode and with members"
+      "evidence": "codex-one-person.integration.test.ts: 'Codex is not available, and its routes start nothing', in hosted mode and with members; workspace-conformance.slow.test.ts: the three Codex routes for every actor"
     },
     {
       "id": "AC2",
@@ -23,12 +23,12 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "codex-one-person.integration.test.ts: the three server-stop tests, for the plan, a key, a server that will not stop, and no program"
+      "evidence": "codex-one-person.integration.test.ts: the server-stop tests, for the plan, a key, a server that will not stop, a record that cannot be read, and no program; managed-server.integration.test.ts: a stop command that ignores the end signal is over at the limit"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "agent-pages, agent-editor-page, chat-conversation, composer-state and plugins-page component tests; the reason over HTTP in codex-one-person.integration.test.ts"
+      "evidence": "agent-pages, agent-editor-page, chat-conversation, composer-state, chat-composer-blocked and plugins-page component tests; the reason, the remedy and the remembered tools over HTTP in codex-one-person.integration.test.ts"
     },
     {
       "id": "AC6",
