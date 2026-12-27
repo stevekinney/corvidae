@@ -1379,7 +1379,9 @@ test.describe('Codex agent editor', () => {
       });
     });
 
-    test(`/agents/new copies a Codex agent while Codex lists no models at ${width} pixels`, async ({
+    // The review of this state asks for a phone 390 pixels wide.
+    const copyWidth = width === 375 ? 390 : width;
+    test(`/agents/new copies a Codex agent while Codex lists no models at ${copyWidth} pixels`, async ({
       page,
       request,
     }) => {
@@ -1401,7 +1403,7 @@ test.describe('Codex agent editor', () => {
         await page.route('**/host/codex/models', (route) =>
           route.fulfill({ json: { enabled: true, models: [] } }),
         );
-        await resizeAndSettle(page, { width, height: 900 });
+        await resizeAndSettle(page, { width: copyWidth, height: 900 });
         await page.goto(`${origin}${agentDuplicatePath(id)}`);
         const model = page.getByRole('combobox', { name: 'Model', exact: true });
         await expect(model).toHaveValue('codex/gpt-5');

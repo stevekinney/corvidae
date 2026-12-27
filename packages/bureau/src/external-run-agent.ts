@@ -11,11 +11,11 @@ import { readFileAgentBinding } from './agent-file-catalog';
 import type { FileAgentRuntime } from './agent-file-runtime';
 
 /** What the task of a run says when nothing recorded which account it started on. */
-export const UNRECORDED_ACCOUNT_MESSAGE =
+const UNRECORDED_ACCOUNT_MESSAGE =
   'This run started before Bureau kept a record of the account that pays for it, so it can’t go on after a restart. Send the message again to start a new run.';
 
 /** What the task of a run says when its agent would now run on another account. */
-export const CHANGED_ACCOUNT_MESSAGE =
+const CHANGED_ACCOUNT_MESSAGE =
   'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.';
 
 /** The agent a recovered external run goes on with, or why it may not. */

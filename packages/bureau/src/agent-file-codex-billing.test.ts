@@ -25,7 +25,6 @@ import {
   AGENT_SNAPSHOT_KEY_PREFIX,
   createAgentSnapshotStore,
 } from './agent-snapshot-store';
-import { CHANGED_ACCOUNT_MESSAGE, UNRECORDED_ACCOUNT_MESSAGE } from './external-run-agent';
 import { createControlledRunner } from './external-runner.test-support';
 import {
   callAs,
@@ -52,6 +51,11 @@ const MESSAGE: Readonly<Record<Payer, string>> = {
   plan: 'Its codex.billing is plan, which Codex is not using.',
   'api-key': 'Its codex.billing is api-key, which Codex is not using.',
 };
+/** What a person reads when a run cannot go on after a restart. */
+const UNRECORDED_ACCOUNT_MESSAGE =
+  'This run started before Bureau kept a record of the account that pays for it, so it can’t go on after a restart. Send the message again to start a new run.';
+const CHANGED_ACCOUNT_MESSAGE =
+  'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.';
 const ROW = createVendorCatalog().descriptors.find((row) => row.provider === 'openai')!;
 
 /** The host's Codex: the payer it uses, the models it lists, and the turns each payer was sent. */

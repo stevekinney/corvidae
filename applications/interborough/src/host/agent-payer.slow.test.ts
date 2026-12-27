@@ -162,6 +162,13 @@ describe('an agent on the plan and one on the key, for the same model', () => {
         expect(text).toContain('answered');
       });
       expect(asked, `forked from the ${payer} to the ${switched}`).toEqual(ONE[switched]);
+
+      // The switch was the chat's own: the agent's next chat is on the agent's payer.
+      const next = await during(world, async () => {
+        world.chat('admin', `on-${payer}`, `next-${payer}`).catch(() => undefined);
+        await reviewOf(world, `next-${payer}`);
+      });
+      expect(next, `a new chat on the ${payer}`).toEqual(ONE[payer]);
     }
   });
 
@@ -185,6 +192,20 @@ describe('an agent on the plan and one on the key, for the same model', () => {
     expect(answers['plan']).not.toContain('answered');
   });
 });
+
+/** Lets `person` use the administrator's plan, and answers what ends that. */
+async function grantPlan(world: World, person: Person): Promise<() => Promise<void>> {
+  const { connections } = await world.accepted('admin', 'interborough.connections.list');
+  const { id: connectionId } = (connections as { id: string; provider: string }[]).find(
+    (connection) => connection.provider === 'chatgpt',
+  )!;
+  const grant = { connectionId, grantee: `team:${person}` };
+  await world.accepted('admin', 'interborough.connections.grants.create', {
+    ...grant,
+    permissions: ['use'],
+  });
+  return () => world.accepted('admin', 'interborough.connections.grants.revoke', grant);
+}
 
 /** The control for a refusal: the same person does run an agent the administrator made on the key. */
 async function answersOnTheKey(world: World, person: Person): Promise<void> {
@@ -213,7 +234,17 @@ describe('a member who may not use the plan', () => {
       });
       expect(lead.error).toBeUndefined();
       await answersOnTheKey(world, person);
-      const throughMessageId = replyIn(await world.chat('admin', 'planned', 'admins-chat'));
+      // The fork a person can reach is of their own chat, from when they could use the plan.
+      const endGrant = await grantPlan(world, person);
+      const throughMessageId = replyIn(await world.chat(person, 'planned', 'granted-chat'));
+      const fork = { contextId: 'granted-chat', throughMessageId };
+      const forked = await world.accepted(person, 'bureau.contexts.fork', {
+        ...fork,
+        commandId: 'fork-while-granted',
+      });
+      const inFork = () => world.chat(person, 'planned', forked.contextId);
+      expect(await during(world, inFork)).toEqual(ONE.plan);
+      await endGrant();
       const keyed = await world.accepted(person, 'bureau.agents.definitions.get', { id: 'keyed' });
 
       const answers: Record<string, string> = {};
@@ -225,18 +256,24 @@ describe('a member who may not use the plan', () => {
             'agents.definitions.update',
             { id: 'keyed', expectedHash: keyed.hash, definition: definitionOn('plan') },
           ],
-          fork: [
-            'contexts.fork',
-            { contextId: 'admins-chat', commandId: 'fork', throughMessageId },
-          ],
         } as const;
         for (const [way, [method, params]] of Object.entries(ways)) {
           const { error } = await world.operation(person, `bureau.${method}`, params);
           answers[way] = String(error?.data?.['weftCode']);
         }
-        for (const agent of ['planned', 'lead']) {
-          const { text } = await world.chat(person, agent, `${agent}-chat`);
-          answers[agent] = String(/"type":"(RUN_ERROR|RUN_FINISHED)"/u.exec(text)?.[1]);
+        const again = await world.operation(person, 'bureau.contexts.fork', {
+          ...fork,
+          commandId: 'fork-after-grant',
+        });
+        // Their own chat is theirs to copy; what they may not do is run anything in the copy.
+        expect(again.error).toBeUndefined();
+        for (const [way, agent, thread] of [
+          ['run', 'planned', 'own-chat'],
+          ['fork', 'planned', again.result.contextId],
+          ['delegate', 'lead', 'lead-chat'],
+        ] as const) {
+          const { text } = await world.chat(person, agent, thread);
+          answers[way] = String(/"type":"(RUN_ERROR|RUN_FINISHED)"/u.exec(text)?.[1]);
         }
       });
 
@@ -245,9 +282,9 @@ describe('a member who may not use the plan', () => {
         create: written,
         try: written,
         repoint: written,
-        fork: 'NotFound',
-        planned: 'RUN_ERROR',
-        lead: 'RUN_ERROR',
+        run: 'RUN_ERROR',
+        fork: 'RUN_ERROR',
+        delegate: 'RUN_ERROR',
       });
       expect(asked).toEqual(NONE);
     },
@@ -297,24 +334,22 @@ describe('a payer that goes away while a run is on it', () => {
     expect(await during(world, () => world.chat('admin', 'asks', 'next'))).toEqual(NONE);
   });
 
-  test('a grant of the plan: nothing more is asked of it or of the key', async () => {
-    const world = await open({ members: true });
-    const { connections } = await world.accepted('admin', 'interborough.connections.list');
-    const { id: connectionId } = (connections as { id: string; provider: string }[]).find(
-      (connection) => connection.provider === 'chatgpt',
-    )!;
-    const toBob = { connectionId, grantee: 'team:bob' };
-    await world.accepted('admin', 'interborough.connections.grants.create', {
-      ...toBob,
-      permissions: ['use'],
-    });
-    const { asked, text } = await interrupted(world, 'bob', 'plan', () =>
-      world.accepted('admin', 'interborough.connections.grants.revoke', toBob),
-    );
+  test.each([
+    { grant: 'kept', asks: 2 },
+    { grant: 'ended', asks: 1 },
+  ])(
+    'a grant of the plan that is $grant: bob asks it $asks times, and never the key',
+    async (row) => {
+      const world = await open({ members: true });
+      const endGrant = await grantPlan(world, 'bob');
+      const { asked, text } = await interrupted(world, 'bob', 'plan', async () => {
+        if (row.grant === 'ended') await endGrant();
+      });
 
-    expect(asked).toEqual({ plan: 1, key: 0 });
-    expect(text).not.toContain('answered');
-  });
+      expect(asked).toEqual({ plan: row.asks, key: 0 });
+      expect(text.includes('answered')).toBe(row.grant === 'kept');
+    },
+  );
 });
 
 const DELEGATES = {
@@ -387,6 +422,9 @@ test('no key, token or account address is in what an agent, a run or the trail r
     for (const method of ['definitions.get', 'definitions.revisions', 'versions.list'])
       answers.push(await world.accepted('admin', `bureau.agents.${method}`, { id }));
   }
+  // The control: the host does hold the account's address, and says it where the account is shown.
+  const { text: account } = await world.request('admin', 'GET', '/host/chatgpt');
+  expect(account).toContain('@example.test');
   const tokens = [...world.asked.plan, ...world.asked.key].map(({ authorization }) =>
     (authorization ?? '').replace('Bearer ', ''),
   );
@@ -399,7 +437,12 @@ test('no key, token or account address is in what an agent, a run or the trail r
   expect(secrets.length).toBeGreaterThan(2);
   // The scan reads the records it is about: the agents' files, their snapshots and references.
   expect([...files.keys()].filter((path) => path.startsWith('agents/'))).toHaveLength(2);
-  for (const record of ['bureau-agent-snapshot:v1:', 'bureau-agent-run:v1:'])
+  for (const record of [
+    'bureau-agent-snapshot:v1:',
+    'bureau-agent-run:v1:',
+    `"resolvedModel":"chatgpt/${MODEL}"`,
+    `"resolvedModel":"openai/${MODEL}"`,
+  ])
     expect(stored.includes(record), record).toBe(true);
   const said = JSON.stringify(answers);
   for (const [index, secret] of [...secrets, '@example.test'].entries()) {
