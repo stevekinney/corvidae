@@ -154,8 +154,11 @@ for (const javaScript of [false, true]) {
               expect({ block, shown, order: screen }).toEqual({ block, shown, order: dom });
               expect({ block, shown, order: tab }).toEqual({ block, shown, order: dom });
               if (ROWS.includes(block)) {
-                expect(dom.length).toBe(shown === 'open' ? 3 : 2);
-                expect(dom.at(-1)).toBe(shown === 'open' ? 'Details button' : 'Line two link');
+                // A band draws no line two.
+                const closed = block === 'band-row' ? 1 : 2;
+                expect(dom.length).toBe(shown === 'open' ? closed + 1 : closed);
+                if (shown === 'open') expect(dom.at(-1)).toBe('Details button');
+                else if (block !== 'band-row') expect(dom.at(-1)).toBe('Line two link');
               }
             }
           }
