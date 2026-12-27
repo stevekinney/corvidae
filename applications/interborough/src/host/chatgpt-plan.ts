@@ -170,17 +170,24 @@ export class ChatgptUnavailableError extends Error {
 const CHATGPT_RETRY_MESSAGE = CHATGPT_RUN_FAILURE['try-again'];
 
 /**
- * The failures of a plan call that spend the selection: a rejected sign-in, a used-up limit, an
- * account the plan does not serve and a refusal nothing explains, which may have been billed. A
- * failure that passes (a server error, an unavailable runtime, an account that changed under the
- * call) spends nothing, and the next message runs.
+ * Who a policy of the plan judges for: its own chats, which any failure stops, or a runtime the
+ * plan's token is lent to, which only a rejected sign-in stops.
  */
-export const CHATGPT_SPENDING_FAILURES = [
-  'reauthorize',
-  'quota-exhausted',
-  'operation-denied',
-  'uncertain-completion',
-] as const;
+type ChatgptPlanUse = 'chats' | 'lent';
+
+/** The record of rejected sign-ins within the plan's eligibility state. */
+export const CHATGPT_REJECTIONS = 'chatgpt-sign-in';
+
+/**
+ * How the plan's policy records a failure: every one spends the chats' selection, unless that
+ * selection was replaced since the call began, and a rejected sign-in is recorded apart too.
+ */
+export function chatgptFailureRecords(use: ChatgptPlanUse) {
+  return {
+    ignoreReplaced: true,
+    rejections: { scope: CHATGPT_REJECTIONS, judged: use === 'lent' },
+  } as const;
+}
 
 /**
  * A call the host's eligibility policy refused (COR-3221). The message says what to do and holds
@@ -275,9 +282,12 @@ export type ChatgptPlanOptions = {
    * The host's eligibility policy (COR-3221), built over the plan's own account, revision and
    * credential read. Without it the plan applies only `available`. With it a sign-in is offered,
    * the plan is listed and a call runs only where the policy admits it, and a failed call is
-   * recorded durably.
+   * recorded durably. It is built once for the chats and once for what the token is lent to.
    */
-  readonly eligibility: (binding: ChatgptEligibilityBinding) => HostEligibility;
+  readonly eligibility: (
+    binding: ChatgptEligibilityBinding,
+    use: ChatgptPlanUse,
+  ) => HostEligibility;
   /**
    * Who started a call, read from the host's own record of the run (`runId` is the generate
    * context's, never a caller's claim). Defaults to a direct call.
@@ -581,11 +591,13 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   // The host's eligibility policy over this plan (COR-3221). What it last decided is held for the
   // synchronous catalog; every call is judged again when it runs.
-  const policy = options.eligibility({
+  const binding: ChatgptEligibilityBinding = {
     account: () => view?.accountId,
     revision: () => connectionRevision,
     readCredential: () => accessToken(),
-  });
+  };
+  const policy = options.eligibility(binding, 'chats');
+  const lending = options.eligibility(binding, 'lent');
   const workload = options.workload ?? (() => Promise.resolve('direct' as const));
   let eligible = false;
   let denied: SafeExplanation | undefined;
@@ -1259,8 +1271,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   return {
     async accessToken() {
       if (!(await mayConnect())) throw new ChatgptUnavailableError();
-      // Another local host-owned runtime asks: it is a harness, and the policy judges it too.
-      const granted = await policy.admit(connectionId, 'harness');
+      // Another local host-owned runtime asks: it is a harness, and only a rejected sign-in stops it.
+      const granted = await lending.admit(connectionId, 'harness');
       if (granted.ok) return granted.handle.reveal() ?? '';
       if (granted.credentialError !== undefined) throw granted.credentialError;
       throw eligibilityError(granted.explanation);

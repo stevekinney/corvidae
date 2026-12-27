@@ -21,7 +21,7 @@ function shellLiteral(value: string): string {
 
 /** A ChatGPT plan the host signs in to before the chat is set up. */
 export interface CodexChatPlan {
-  readonly options: Parameters<typeof startHost>[0]['chatgptPlan'];
+  readonly options: NonNullable<NonNullable<Parameters<typeof startHost>[0]>['chatgptPlan']>;
   signIn(url: URL): Promise<void>;
 }
 

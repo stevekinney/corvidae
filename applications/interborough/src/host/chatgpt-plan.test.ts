@@ -36,6 +36,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { ProviderFailure } from '@lostgradient/model-connections';
 import {
   createSealedCredentialStore,
   credentialKeyOf,
@@ -49,7 +50,7 @@ import {
 import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 import {
   CHATGPT_CONNECTION_ID,
-  CHATGPT_SPENDING_FAILURES,
+  chatgptFailureRecords,
   ChatgptOlderRecordError,
   createChatgptPlan,
   type ChatgptPlanOptions,
@@ -412,7 +413,7 @@ async function createHarness(options: HarnessOptions = {}) {
       ...(policy.workload === undefined ? {} : { workload: policy.workload }),
       ...(options.mayUse === undefined ? {} : { mayUse: options.mayUse }),
       ...(options.onSignedIn === undefined ? {} : { onSignedIn: options.onSignedIn }),
-      eligibility: (binding) =>
+      eligibility: (binding, use) =>
         chatgptEligibility(
           {
             environment: (policy.localCredentialStorage ?? true) ? 'user-installation' : undefined,
@@ -421,7 +422,7 @@ async function createHarness(options: HarnessOptions = {}) {
             workspace: 'deployment-1',
             deployment: 'deployment-1',
             state: createCredentialEligibilityStore(planStore),
-            spendingFailures: CHATGPT_SPENDING_FAILURES,
+            ...chatgptFailureRecords(use),
           },
           binding,
           CHATGPT_CONNECTION_ID,
@@ -2038,7 +2039,10 @@ describe('a catalog edit for a model the list no longer holds', () => {
 });
 
 /** Another host process over the same store records a failure: the entitlement is gone. */
-async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Promise<void> {
+async function spendElsewhere(
+  h: Awaited<ReturnType<typeof createHarness>>,
+  code?: 'reauthorize',
+): Promise<void> {
   const state = (await h.valueOf('eligibility-state')) as {
     selections: Record<string, { accountId: string }>;
   };
@@ -2051,11 +2055,13 @@ async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Pro
       workspace: 'deployment-1',
       deployment: 'deployment-1',
       state: createCredentialEligibilityStore(h.store),
+      ...chatgptFailureRecords('chats'),
     },
     { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
     CHATGPT_CONNECTION_ID,
   );
   await callBound(other, CHATGPT_CONNECTION_ID, 'direct', async () => {
+    if (code !== undefined) throw new ProviderFailure(code);
     throw new Error('the other process failed');
   });
 }
@@ -2137,17 +2143,14 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     h.expectNoSecrets(first, second);
   });
 
-  test('a passing failure of a call spends nothing, and the next call runs (COR-3257)', async () => {
+  test('a server error spends the chats’ selection, and the token is still lent (COR-3257)', async () => {
     const h = await createHarness({ policy: {} });
     await h.signInThroughBrowser();
-    const generate = h.generate();
     h.client.failure = Object.assign(new Error('the server failed'), { status: 500 });
-    await h.failure(generate(context()));
+    await h.failure(h.generate()(context()));
 
-    h.client.failure = undefined;
-    await generate(context());
-
-    expect(await h.plan.status()).toMatchObject({ signedIn: true });
+    expect(await h.plan.status()).toMatchObject({ signedIn: false, denied: 'selection' });
+    expect(await h.plan.accessToken()).toBe(await h.storedToken());
   });
 
   test('a dropped connection may have been billed, so it spends the selection (COR-3257)', async () => {
@@ -2332,7 +2335,13 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
 
     expect(await h.plan.accessToken()).toBe(await h.storedToken());
 
+    // Another failure stops the chats and not the runtime the token is lent to.
     await spendElsewhere(h);
+    expect(await h.plan.accessToken()).toBe(await h.storedToken());
+
+    // A spent selection runs no further call, so the rejection is of a new one.
+    await h.signInThroughBrowser();
+    await spendElsewhere(h, 'reauthorize');
     const error = await rejectionOf(h.plan.accessToken());
     expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
     expect(serialize(error)).not.toContain(await h.storedToken());

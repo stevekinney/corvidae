@@ -37,7 +37,7 @@ import {
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { ChatgptPlan } from './chatgpt-plan.ts';
+import { chatgptFailureRecords, type ChatgptPlan } from './chatgpt-plan.ts';
 import { readCodexIdentity, writeCodexIdentity } from './codex-identity.ts';
 
 /** What Codex is lent of the ChatGPT plan. */
@@ -178,21 +178,32 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     // An account nobody could read, or whose sign-in expired, is not a signed-out one: the saved
     // key waits for a sign-out.
     const accountUnknown = status.accountUnknown === true;
+    // `signedIn` is the chats' verdict. A plan the chats alone have stopped is still Codex's to
+    // judge, by its own policy.
+    const signedIn =
+      status.signedIn || (status.planUse === 'granted' && status.denied === 'selection');
+    let planSpent = false;
+    if (signedIn) {
+      const decision = await planPolicy.decide(facts.planId, 'direct');
+      planSpent = !decision.eligible && decision.reason === 'selection-blocked';
+    }
     const planNeedsAttention =
       accountUnknown ||
-      (!status.signedIn && (status.expired === true || status.planUse !== undefined));
-    const billing: CodexBilling | undefined = status.signedIn
-      ? 'plan-token'
-      : key !== undefined && !planNeedsAttention
-        ? 'api-key'
-        : undefined;
+      planSpent ||
+      (!signedIn && (status.expired === true || status.planUse !== undefined));
+    const billing: CodexBilling | undefined =
+      signedIn && !planSpent
+        ? 'plan-token'
+        : key !== undefined && !planNeedsAttention
+          ? 'api-key'
+          : undefined;
     return {
       billing,
       key,
       accountUnknown,
       planNeedsAttention,
-      planSpent: status.denied === 'selection',
-      email: status.signedIn ? status.email : undefined,
+      planSpent,
+      email: signedIn ? status.email : undefined,
     };
   }
 
@@ -235,6 +246,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     capability: ProviderCapability,
     connection: () => ModelConnection,
     accountId: () => Promise<string | undefined>,
+    records?: ReturnType<typeof chatgptFailureRecords>,
   ): HostEligibility {
     return createHostEligibility({
       environment,
@@ -244,6 +256,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
       deployment: facts.workspace,
       state: facts.state,
       spendingFailures: ['reauthorize'],
+      ...records,
       connection: async (asked) =>
         asked === id
           ? { connection: connection(), capability, accountId: await accountId() }
@@ -261,6 +274,8 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     CHATGPT_PLAN_CAPABILITY,
     () => describe(facts.planId, 'plan', 'local', 'chatgpt-account', plan.revision() + 1),
     () => plan.lentIdentity().then((lent) => lent?.accountId),
+    // The sign-in is shared with the chats, whose other failures are not Codex's.
+    chatgptFailureRecords('lent'),
   );
   // A key is a secret of the home, not a sign-in kept on this machine, so a hosted home may use it.
   const keyPolicy = policy(
@@ -596,7 +611,8 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     async recordUpgradeSelection(): Promise<void> {
       try {
         const { billing } = await account();
-        if (billing === undefined) return;
+        // The plan's selection is the chats' too, and only its sign-in records one.
+        if (billing !== 'api-key') return;
         const { eligibility, id } = policyFor(billing);
         const decision = await eligibility.decide(id, 'direct');
         if (!decision.eligible && decision.reason === 'missing-selection')

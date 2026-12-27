@@ -208,7 +208,7 @@ import { openAtAddresses, type HostAddresses } from './applications-by-address.t
 import { publishedBrowserBuildDirectory } from './build-info.ts';
 import {
   CHATGPT_CONNECTION_ID,
-  CHATGPT_SPENDING_FAILURES,
+  chatgptFailureRecords,
   createChatgptPlan,
   type ChatgptPlan,
   type ChatgptPlanOptions,
@@ -1524,7 +1524,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       describeConnection: (revision) => credentials.registry.describe(planConnection, revision),
       // The eligibility policy (COR-3221): the environment and the credential location are the
       // host's own, and the durable record lives beside the credential it governs.
-      eligibility: (binding) =>
+      eligibility: (binding, use) =>
         chatgptEligibility(
           {
             environment: confirmedEnvironment,
@@ -1533,7 +1533,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             workspace: bungalow.deploymentId,
             deployment: bungalow.deploymentId,
             state: eligibilityState,
-            spendingFailures: CHATGPT_SPENDING_FAILURES,
+            ...chatgptFailureRecords(use),
           },
           binding,
           planConnection.id,

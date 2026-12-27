@@ -350,8 +350,10 @@ test('a plan the host policy refuses never becomes an API key (COR-3221)', async
         bureau: () => undefined,
       });
 
-    // What the real plan answers when its policy refuses a signed-in plan: a session, no use.
-    const refused = await host({
+    // What the real plan answers where no policy lets the signed-in account run: a session, no use.
+    const refused = await host({ signedIn: false, planUse: 'granted' }).status();
+    // Where only the chats' selection is spent, Codex judges the plan for itself.
+    const chatsStopped = await host({
       signedIn: false,
       planUse: 'granted',
       denied: 'selection',
@@ -359,8 +361,9 @@ test('a plan the host policy refuses never becomes an API key (COR-3221)', async
     const noPlan = await host({ signedIn: false }).status();
 
     expect(refused).toMatchObject({ planNeedsAttention: true, billing: undefined });
+    expect(chatsStopped).toMatchObject({ planNeedsAttention: false, billing: 'plan-token' });
     expect(noPlan).toMatchObject({ planNeedsAttention: false, billing: 'api-key' });
-    expect(keyReads).toHaveLength(2);
+    expect(keyReads).toHaveLength(3);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

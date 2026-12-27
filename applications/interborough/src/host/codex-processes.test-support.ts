@@ -27,7 +27,7 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 import { FakeAppServer } from '../../../../packages/codex-app-server/src/fake-app-server.test-support.ts';
-import { CHATGPT_SPENDING_FAILURES } from './chatgpt-plan.ts';
+import { chatgptFailureRecords } from './chatgpt-plan.ts';
 import { createCodexHost, type CodexHostOptions } from './codex-host.ts';
 import { processEnvironment } from './environment-configuration.ts';
 
@@ -267,7 +267,7 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
       workspace: DEPLOYMENT,
       deployment: DEPLOYMENT,
       state,
-      spendingFailures: CHATGPT_SPENDING_FAILURES,
+      ...chatgptFailureRecords('chats'),
     },
     {
       account: () => (plan.signedIn ? plan.accountId : undefined),
