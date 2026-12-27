@@ -62,6 +62,6 @@
 
   /* Room for the popover above its trigger. */
   .row[data-placement='top'] {
-    padding-block-start: 10rem;
+    padding-block-start: calc(var(--cinder-space-4) * 10);
   }
 </style>
