@@ -15,5 +15,11 @@
     },
     { "reason": "Only showing Markdown that someone already wrote — use markdown." }
   ],
-  "related": ["markdown-editor", "form-field", "markdown"]
+  "related": ["markdown-editor", "form-field", "markdown"],
+  "unhydratedExemptions": [
+    {
+      "rule": "field-submits",
+      "reason": "Without a script there is nothing to type in: the field submits only the value it was given, from a hidden input (COR-3655)."
+    }
+  ]
 }

@@ -13,5 +13,11 @@
     { "reason": "Showing arbitrary rich content rather than menu actions — use popover." }
   ],
   "related": ["dropdown", "dropdown-menu", "dropdown-item"],
-  "compound": { "parts": ["context-menu-trigger"] }
+  "compound": { "parts": ["context-menu-trigger"] },
+  "unhydratedExemptions": [
+    {
+      "rule": "content-in-html",
+      "reason": "Draws its menu only once a script opens it, so the items a caller passes are not in the server HTML."
+    }
+  ]
 }

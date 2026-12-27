@@ -73,6 +73,7 @@
       "ignoreDependencies": ["@lostgradient/component-tooling"]
     },
     "components/examples": {
+      "ignoreDependencies": ["@lostgradient/terminal"],
       "entry": [
         "browser/playwright.config.ts",
         "browser/fixture-declarations.ts",

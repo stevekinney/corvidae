@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3480",
+  "branch": "steve/cor-3480-unhydrated-contract",
+  "checkedAt": "18d98ad2d48f10273784a363cf86ee6cd3197a46",
+  "briefVersion": "5b46c62dfb02",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "PLATFORM-POLICY.md section Unhydrated pages; the components/core/README.md authoring checklist links to it"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "discoverContractComponents reads component metadata of Cinder, Chat, Editor and Terminal; unhydrated-contract.integration.test.ts renders every component"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-contract.integration.test.ts passed at 501ff36906, server part again at 18d98ad2d4; literal and expression children text, named fields and own forms; a failed render is its own failure"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-contract.playwright.ts passed at 501ff36906, server part again at 18d98ad2d4; each exception has its reason beside the code and in the policy"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "parseUnhydratedExemptions rejects a missing reason (component-meta.test.ts); both suites fail a stale exemption; test/unhydrated-contract.test.ts fails an exempted component whose example throws; a finding is blamed on the nearest component a class names, and test/unhydrated-contract.test.ts fails the two hidden-title and form cases"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Accordion, NumberInput and Image reverted one at a time on a Sprite at 342f38b857, each failing with component and rule; outputs in the pull request body"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Pull request body: 20 to 40 seconds isolated, about 9 minutes browser on 4 workers, what it catches, review date 2027-06-30"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-contract.playwright.ts opens server HTML through openServerRenderedPage with JavaScript off and on; 526 passed"
+    }
+  ]
+}

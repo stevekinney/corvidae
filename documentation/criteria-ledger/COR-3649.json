@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3649",
+  "branch": "steve/cor-3649-worker-row-actions",
+  "checkedAt": "09d3b67e1aaa01af13311a4ebd35f6a8097b2e8e",
+  "briefVersion": "a2c93cf1cefb",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "ghost-danger action: grouped-list-item-danger-action.test.ts; grouped-list-danger-action.playwright.ts light, dark, forced colors, and icon on the text edge at 240, 320, 390px, ltr and rtl"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "grouped-list-item-danger-action.test.ts: icon first, aria-hidden, name unchanged; failed on main"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-list-removal.test.ts: destructive draws ghost-danger, also with primary"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-list-removal.test.ts compares the other markup for all six statuses; choosing and order checked"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "existing worker-list and grouped-list-item tests unchanged and passing"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-list-removal.playwright.ts ltr and rtl at 320px"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "both READMEs, grouped-list-item.meta.json, CHANGELOG 0.44.0"
+    }
+  ]
+}

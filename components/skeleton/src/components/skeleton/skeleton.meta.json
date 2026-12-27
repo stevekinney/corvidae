@@ -27,5 +27,11 @@
     "grouped-loading",
     "list-loading",
     "table-loading"
+  ],
+  "unhydratedExemptions": [
+    {
+      "rule": "content-visible",
+      "reason": "Content it holds while loading stays hidden, and only a script ends the loading."
+    }
   ]
 }
