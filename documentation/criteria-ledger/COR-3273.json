@@ -1,9 +1,9 @@
 {
   "issue": "COR-3273",
   "branch": "steve/cor-3273-worker-connection",
-  "checkedAt": "c648bc3a32dee85b747225b8f58cd2c46ac5c92c",
+  "checkedAt": "06b557ba2539bfc8e39ec80fd762d6b9ef2dfb87",
   "briefVersion": "1b3a75222a64",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -63,7 +63,7 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/workers/paired-workers.test.ts, exit 0"
+      "evidence": "applications/interborough/src/routes/workers/paired-workers.test.ts, exit 0; health-workers-pairing.spec.ts on a Sprite, exit 0"
     },
     {
       "id": "AC13",
@@ -77,8 +77,8 @@
     },
     {
       "id": "AC15",
-      "status": "needs-decision",
-      "evidence": "applications/interborough/src/host/worker-presence-deployment.test.ts and worker-presence.integration.test.ts pass with a period in the name, not the agreed hyphen"
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence-deployment.test.ts, exit 0; applications/interborough/src/host/worker-presence.integration.test.ts, exit 0"
     }
   ]
 }
