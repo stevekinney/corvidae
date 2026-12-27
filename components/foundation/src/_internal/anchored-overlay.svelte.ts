@@ -170,6 +170,41 @@ function cacheFloatingUiModule(
   return floatingUiModulePromise;
 }
 
+const measuring = new WeakMap<HTMLElement, { count: number; restore?: () => void }>();
+
+/**
+ * Floating UI answers in the coordinates of the mode the panel is in while it measures, whatever
+ * `strategy` it is asked for, and a stylesheet may hold the panel in the other one. So the panel
+ * takes the mode its position will be written in before it is measured: a panel not yet positioned
+ * also goes to the origin, where the whole containing block is its room. A panel whose template
+ * ignores the position (a docked sheet) gets its own style back once the last measurement ends.
+ */
+async function measureInMode<T>(
+  panel: HTMLElement,
+  strategy: 'fixed' | 'absolute',
+  measure: () => Promise<T>,
+): Promise<T> {
+  const state = measuring.get(panel) ?? { count: 0 };
+  measuring.set(panel, state);
+  state.count += 1;
+  const { position, left, top } = panel.style;
+  panel.style.position = strategy;
+  if (left === '') {
+    Object.assign(panel.style, { left: '0px', top: '0px' });
+    state.restore ??= () => Object.assign(panel.style, { position, left, top });
+  }
+  try {
+    return await measure();
+  } finally {
+    state.count -= 1;
+    if (state.count === 0) {
+      // A position written while this measured stays.
+      if (panel.style.left === '0px' && panel.style.top === '0px') state.restore?.();
+      delete state.restore;
+    }
+  }
+}
+
 export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
   let positionReady = $state(false);
   let positionStyle = $state('');
@@ -295,11 +330,9 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         let result: Awaited<ReturnType<typeof computePosition>>;
         const strategy = strategyOverride ?? (panel.closest('dialog') ? 'absolute' : 'fixed');
         try {
-          result = await computePosition(anchor, panel, {
-            placement: activePlacement,
-            middleware,
-            strategy,
-          });
+          result = await measureInMode(panel, strategy, () =>
+            computePosition(anchor, panel, { placement: activePlacement, middleware, strategy }),
+          );
         } catch {
           if (cancelled || currentGeneration !== generation) return;
           positionReady = false;

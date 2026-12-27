@@ -220,7 +220,10 @@ describe('anchored overlay width styles', () => {
     await waitFor(() => {
       expect(computePositionSpy).toHaveBeenCalledTimes(2);
     });
-    expect(panel.getAttribute('style')).toContain('max-block-size: min(24rem, 120px)');
+    // The second position is written a turn after it is measured.
+    await waitFor(() => {
+      expect(panel.getAttribute('style')).toContain('max-block-size: min(24rem, 120px)');
+    });
   });
 
   test('clears available-height sizing when size turns off while open', async () => {
@@ -279,6 +282,54 @@ describe('anchored overlay width styles', () => {
     expect(style).not.toContain('top:');
     expect(style).not.toContain('bottom:');
     expect(style).not.toContain('right:');
+  });
+});
+
+describe('anchored overlay coordinate mode', () => {
+  // Floating UI answers in the coordinates of the mode the panel is in when it measures it, not
+  // the `strategy` it is asked for. Every surface's stylesheet says `position: fixed`, so a panel in
+  // a dialog was first measured fixed and then written `absolute` with those viewport numbers.
+  const answerInTheModeOf = (panel: HTMLElement, options: unknown) => {
+    const relativeToDialog = panel.style.position === (options as { strategy: string }).strategy;
+    return {
+      ...(relativeToDialog ? { x: 21, y: 777 } : { x: 405, y: 793 }),
+      placement: 'bottom-start',
+      middlewareData: {},
+    };
+  };
+
+  test('writes a first position in the mode the panel is in, inside a dialog', async () => {
+    computePositionSpy.mockImplementationOnce(async (_anchor, panel, options) =>
+      answerInTheModeOf(panel, options),
+    );
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    render(AnchoredOverlayBoundaryFixture, { target: dialog, props: { size: false } });
+    const panel = screen.getByTestId('panel');
+
+    // The written position, not the origin the panel measures from.
+    await waitFor(() => expect(panel.getAttribute('style')).toMatch(/left: (21|405)px/));
+    expect([panel.style.position, panel.style.left, panel.style.top]).toEqual([
+      'absolute',
+      '21px',
+      '777px',
+    ]);
+    dialog.remove();
+  });
+
+  test('leaves no measuring style behind when no position is written', async () => {
+    let measured: string[] = [];
+    computePositionSpy.mockImplementationOnce(async (_anchor, panel) => {
+      measured = [panel.style.position, panel.style.left, panel.style.top];
+      throw new Error('no layout');
+    });
+    render(AnchoredOverlayBoundaryFixture, { size: false });
+    const panel = screen.getByTestId('panel');
+
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    await waitFor(() =>
+      expect([panel.style.position, panel.style.left, panel.style.top]).toEqual(['', '', '']),
+    );
+    expect(measured).toEqual(['fixed', '0px', '0px']);
   });
 });
 
