@@ -8,7 +8,7 @@ setupHappyDom();
 
 const { render, cleanup, fireEvent } = await import('@testing-library/svelte');
 const { default: PayloadInspector } = await import('./payload-inspector.svelte');
-const { headerCount, jsonOnlyKeysOf, withoutKeys } = await import('./payload-inspector-model.ts');
+const { jsonOnlyKeysOf, withoutKeys } = await import('./payload-inspector-model.ts');
 
 beforeEach(() => document.body.replaceChildren());
 afterEach(() => cleanup());
@@ -35,12 +35,13 @@ describe('the fields only the JSON view shows (jsonOnly)', () => {
     );
   });
 
-  test('count every top-level field in the header and say how many are JSON only', () => {
+  test('count with the others in the header, which leaves how many they are to the line under the list', () => {
     const view = render(PayloadInspector, { value: INPUT, label: 'Input', jsonOnly: ['runId'] });
 
     expect(view.container.querySelector('.cinder-payload-inspector__size')?.textContent).toBe(
-      '3 fields, 1 in JSON only',
+      '3 fields',
     );
+    expect(view.container.textContent?.match(/in JSON/g)).toEqual(['in JSON']);
   });
 
   test('are all there in the JSON view, so nothing is lost', async () => {
@@ -75,11 +76,5 @@ describe('the model of the fields only the JSON view shows', () => {
       maximumSteps: 8,
     });
     expect(withoutKeys(INPUT, [])).toBe(INPUT);
-  });
-
-  test('counts the fields before saying how many are JSON only, and the size after', () => {
-    expect(headerCount(INPUT, { jsonOnly: 1 })).toBe('3 fields, 1 in JSON only');
-    expect(headerCount(INPUT, { jsonOnly: 0 })).toBe('3 fields');
-    expect(headerCount(INPUT, { jsonOnly: 1, bytes: 2048 })).toBe('3 fields, 1 in JSON only, 2 KB');
   });
 });

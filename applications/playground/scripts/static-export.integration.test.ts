@@ -13,6 +13,7 @@ import {
   documentationExampleStylesheetUrls,
 } from '../src/component-sources.ts';
 import { discoverExamples } from '../src/discover.ts';
+import { MISSING_ASSET_RELOAD } from '../src/missing-asset-reload.ts';
 import { assetUrlsFromHtml, initialRoutePayload } from './initial-route-payload.ts';
 import { fingerprintStaticAssets } from './static-asset-fingerprints.ts';
 import {
@@ -483,6 +484,12 @@ describe('static export', () => {
       const notFoundHtml = await readFile(join(outputDirectory, '404.html'), 'utf8');
       expect(notFoundHtml).toContain('Page not found');
       expect(notFoundHtml).toContain('role="search"');
+      // A failed stylesheet is only noticed by a script that runs before it.
+      for (const html of [indexHtml, guideHtml, mcpServerHtml, notFoundHtml]) {
+        const reload = html.indexOf(MISSING_ASSET_RELOAD);
+        expect(reload).toBeGreaterThan(-1);
+        expect(reload).toBeLessThan(html.indexOf('<link rel="stylesheet"'));
+      }
       expect(notFoundHtml).toMatch(/href="\/assets\/[a-f0-9]{64}\/styles\/all\.css"/);
       const socialImageUrl = [...rendered].find((url) => url.endsWith('/social.png'));
       if (socialImageUrl === undefined) throw new Error('missing fingerprinted social image');

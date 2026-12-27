@@ -103,6 +103,27 @@ describe('authorization that changes while it is being checked', () => {
   }
 });
 
+describe('a sign-out during the credential read', () => {
+  it('starts no process holding the signed-out key', async () => {
+    const scenario = createScenario();
+    const held = scenario.host.hold('credential');
+    const turn = runTurn(scenario.runner);
+    await held.reached;
+    scenario.host.advanceEpoch();
+    held.release();
+    // Whichever comes first, so a runner that starts a process fails here rather than waiting.
+    const outcome = await Promise.race([
+      turn.ended,
+      waitUntil(() => scenario.claude.sessions.length > 0, { message: 'the query' })
+        .then(() => 'a process was started')
+        .catch(() => 'no process'),
+    ]);
+    expect(outcome).toMatchObject({ reason: 'epoch-changed' });
+    expect(scenario.claude.sessions).toEqual([]);
+    turn.controller.abort();
+  });
+});
+
 describe('a binary that would not deliver the text as written', () => {
   for (const [name, version] of [
     ['is older than the field', '2.1.247'],

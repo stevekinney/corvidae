@@ -242,6 +242,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/operative-anthropic',
   '@lostgradient/operative-claude',
   '@lostgradient/operative-codex',
+  '@lostgradient/operative-copilot',
   '@lostgradient/operative-gemini',
   '@lostgradient/operative-openai',
   '@lostgradient/operative-openrouter',

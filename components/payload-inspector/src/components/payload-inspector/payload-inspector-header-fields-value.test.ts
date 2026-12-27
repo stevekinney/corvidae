@@ -46,7 +46,7 @@ describe('the header', () => {
     // The switch shares Copy's group, so a narrow card keeps both on the title's row.
     expect(actions?.querySelector('[role="radiogroup"]')).not.toBeNull();
     expect(stylesheet).toMatch(
-      /\.cinder-payload-inspector__title \{[^}]*flex: 1 1 8rem;[^}]*min-inline-size: 0;/,
+      /\.cinder-payload-inspector__title \{[^}]*flex: 1 1 5rem;[^}]*min-inline-size: 0;/,
     );
     expect(stylesheet).toMatch(
       /\.cinder-payload-inspector__title \{[^}]*flex-direction: row;[^}]*align-items: baseline;/,
@@ -76,8 +76,8 @@ describe('fieldsValue', () => {
     expect(view.container.querySelector('.cinder-payload-inspector__more')?.textContent).toBe(
       '3 more in JSON',
     );
-    expect(view.container.querySelector('.cinder-payload-inspector__size')?.textContent).toContain(
-      '4 fields, 3 in JSON only',
+    expect(view.container.querySelector('.cinder-payload-inspector__size')?.textContent).toBe(
+      '4 fields',
     );
   });
 

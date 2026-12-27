@@ -11,7 +11,6 @@ import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 import type { WorkflowRunHistoryEvent } from '~/src/lib/workflow-files.ts';
 import { isBuiltInWorkflow } from '~/src/lib/workflow-type-name.ts';
 import { stepLabel } from '~/src/routes/workflow-definitions/workflow-presentation.ts';
-import { durationWords } from './run-rows.ts';
 
 /** One step as a workflow file writes it. */
 export type InstanceStep = Readonly<Record<string, unknown>>;
@@ -259,12 +258,6 @@ export function versionStanding(
   if (current === null || current === '')
     return { state: 'unknown', ran: label(ran), current: null };
   return { state: ran === current ? 'current' : 'older', ran: label(ran), current: label(current) };
-}
-
-/** How long tries took, in words: tenths of a second under ten seconds ("3.4 s"), else whole units. */
-export function triesTookWords(milliseconds: number): string {
-  if (milliseconds < 10_000) return `${(Math.max(0, milliseconds) / 1000).toFixed(1)}\u00a0s`;
-  return durationWords(milliseconds);
 }
 
 /** One entry of the engine's timeline of a run, as far as the tries of a step need it. */

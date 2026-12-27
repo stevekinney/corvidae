@@ -177,6 +177,11 @@
       animation: none;
       opacity: 0;
     }
+
+    /* The attribute rule above outranks the one before it, so it needs its own answer. */
+    .cinder-_scroll-fade[data-cinder-overflows]::after {
+      opacity: 0;
+    }
   }
 
   /* ---- block-start (::before) — mirror of block-end, for both-edges fades ---- */
@@ -223,6 +228,10 @@
   @media (forced-colors: active) {
     .cinder-_scroll-fade-start::before {
       animation: none;
+      opacity: 0;
+    }
+
+    .cinder-_scroll-fade-start[data-cinder-overflows-start]::before {
       opacity: 0;
     }
   }
@@ -291,6 +300,10 @@
       animation: none;
       opacity: 0;
     }
+
+    .cinder-_scroll-fade-inline-end[data-cinder-overflows-inline-end]::after {
+      opacity: 0;
+    }
   }
 
   /* ---- inline-start (::before) — pairs with inline-end for both-edges fades ---- */
@@ -354,6 +367,10 @@
   @media (forced-colors: active) {
     .cinder-_scroll-fade-inline-start::before {
       animation: none;
+      opacity: 0;
+    }
+
+    .cinder-_scroll-fade-inline-start[data-cinder-overflows-inline-start]::before {
       opacity: 0;
     }
   }

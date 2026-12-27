@@ -67,6 +67,7 @@
     failedMessage = "Couldn't load the full result.",
     onRetry,
     emptyLabel = 'No payload',
+    empty,
     downloadFilename = 'payload.json',
     class: className,
     ...rest
@@ -161,13 +162,21 @@
   );
 
   type Mode =
-    'failed' | 'none' | 'unserializable' | 'oversize' | 'invalid' | 'streaming' | 'text' | 'ready';
+    | 'failed'
+    | 'none'
+    | 'empty'
+    | 'unserializable'
+    | 'oversize'
+    | 'invalid'
+    | 'streaming'
+    | 'text'
+    | 'ready';
 
   // The card is in exactly one of these states, and each one decides the header and the body, so
   // the order below is the precedence.
   const mode = $derived.by((): Mode => {
     if (failed) return 'failed';
-    if (isEmpty) return 'none';
+    if (isEmpty) return empty === undefined ? 'none' : 'empty';
     if (plain && typeof value === 'string' && !streaming) return 'text';
     if (arriving) return 'streaming';
     if (!parseResult.ok) return 'invalid';
@@ -188,7 +197,9 @@
   const copyLabel = $derived(
     mode === 'invalid' || mode === 'text' ? 'Copy text' : `Copy ${label ?? 'payload'}`,
   );
-  const showCopy = $derived(!bare && mode !== 'none' && mode !== 'unserializable');
+  const showCopy = $derived(
+    !bare && mode !== 'none' && mode !== 'empty' && mode !== 'unserializable',
+  );
   const copyDisabled = $derived(mode === 'failed' || mode === 'streaming');
   const showSwitch = $derived(
     viewSwitch && (mode === 'ready' || mode === 'streaming' || mode === 'invalid'),
@@ -208,7 +219,7 @@
   const countText = $derived.by((): string | undefined => {
     if (bare) return undefined;
     if (mode === 'ready') {
-      return headerCount(fieldsSource, { bytes, jsonOnly: hiddenFields.length });
+      return headerCount(fieldsSource, { bytes });
     }
     if (mode === 'streaming') return headerCount(shown, { streaming: true });
     if (mode === 'invalid' || mode === 'text') return 'Text';
@@ -383,6 +394,8 @@
             <Button variant="secondary" size="sm" onclick={onRetry}>Try again</Button>
           {/if}
         </div>
+      {:else if mode === 'empty'}
+        <div class="cinder-payload-inspector__empty">{@render empty?.()}</div>
       {:else if mode === 'unserializable'}
         <p class="cinder-payload-inspector__notice">
           This value can't be serialized as JSON (it may contain circular references or BigInt
