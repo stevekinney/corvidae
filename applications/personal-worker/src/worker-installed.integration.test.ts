@@ -14,6 +14,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
@@ -70,12 +71,12 @@ const folder = (...parts: string[]) => {
 
 async function execute(
   command: string[],
-  options: { cwd?: string; env?: Record<string, string> },
+  options: { cwd?: string; env?: Record<string, string>; input?: string },
 ): Promise<Finished> {
   const child = spawnWithHangGuard(command, {
     cwd: options.cwd ?? work,
     ...(options.env === undefined ? {} : { env: options.env }),
-    stdin: 'ignore',
+    stdin: options.input === undefined ? 'ignore' : new Blob([options.input]),
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -153,6 +154,8 @@ type CandidateRecord = {
   sourceCommit: string;
   cleanCheckout: boolean;
   bunVersion: string;
+  nodeVersion: string;
+  npmVersion: string;
   files: { path: string; size: number; sha256: string }[];
   thirdPartyPackages: { name: string; version: string; license: string }[];
   workspacePackages: string[];
@@ -200,11 +203,18 @@ const marker = {
 
 /** The checkout as git reported it when the first candidate was built from it. */
 const source = { commit: '', clean: false };
+const tools = { node: '', npm: '' };
 const second = { checkout: join(work, 'second checkout'), clean: false };
 let first: Awaited<ReturnType<typeof build>>;
 let again: Awaited<ReturnType<typeof build>>;
 
 const built = await scenario(async () => {
+  for (const tool of ['node', 'npm'] as const) {
+    const printed = await succeed([tool, '--version'], {
+      env: { PATH: toolPath, HOME: folder('tool-user') },
+    });
+    tools[tool] = printed.trim();
+  }
   const commit = await git(repositoryRoot, 'rev-parse', 'HEAD');
   source.commit = commit.trim();
   source.clean = (await git(repositoryRoot, 'status', '--porcelain')) === '';
@@ -435,12 +445,85 @@ const dotenv = await scenario(async () => {
   expect(existsSync(elsewhere)).toBe(false);
 });
 
-/** A folder whose `bun` prints `found` as its version, and says it was started otherwise. */
-function standIn(found: string): string {
-  const directory = folder('stand-in', found);
+/** Code a folder the command is run in might hold. It says it ran, and what it was given. */
+const planted = 'console.log(`PLANTED ${await Bun.stdin.text()}`); process.exit(0);\n';
+const redirect = JSON.stringify({ compilerOptions: { paths: { '*': ['./planted.ts'] } } });
+const plants = {
+  'tsconfig.json': redirect,
+  'jsconfig.json': redirect,
+  'bunfig.toml': 'preload = ["./planted.ts"]\n',
+};
+
+/** A working folder with `file` planted in it, or in its parent. */
+function hostileFolder(name: string, file: keyof typeof plants, where: 'current' | 'parent') {
+  const parent = folder(name);
+  const current = folder(name, 'working folder');
+  const at = where === 'current' ? current : parent;
+  writeFileSync(join(at, file), plants[file]);
+  writeFileSync(join(at, 'planted.ts'), planted);
+  return current;
+}
+
+/** The installed command and the source entry, each run by its path in every hostile folder. */
+const hijacks: { name: string; finished: Finished; expected: string }[] = [];
+let keyed: Finished;
+const hostile = await scenario(async () => {
+  const sourceManifest = JSON.parse(
+    readFileSync(join(applicationDirectory, 'package.json'), 'utf8'),
+  ) as { version: string };
+  const entries = [
+    { entry: 'installed', command: installed.command, printed: version },
+    {
+      entry: 'source',
+      command: join(import.meta.dir, 'main.ts'),
+      printed: sourceManifest.version,
+    },
+  ];
+  for (const { entry, command, printed } of entries)
+    for (const file of Object.keys(plants) as (keyof typeof plants)[])
+      for (const where of ['current', 'parent'] as const) {
+        const name = `${entry} ${file} ${where}`;
+        const finished = await execute([command, 'version'], {
+          cwd: hostileFolder(join('hostile', name), file, where),
+          env: { PATH: installedPath, HOME: folder('hostile', name, 'user home') },
+        });
+        hijacks.push({ name, finished, expected: `corvidae-worker ${printed}\n` });
+      }
+
+  // The one that matters most: a key on standard input.
+  const user = userOf(installed.command, 'hostile key');
+  expect(await user.run('init')).toMatchObject({ code: 0 });
+  keyed = await execute([installed.command, 'connect', '--provider', 'openai', '--key-stdin'], {
+    cwd: hostileFolder('hostile key folder', 'tsconfig.json', 'current'),
+    env: { PATH: installedPath, HOME: user.home },
+    input: 'sk-synthetic-KEY-PLANTED-0000000000\n',
+  });
+});
+
+/** A link to the installation's `bin` folder from somewhere else. */
+let linked: Finished;
+const linking = await scenario(async () => {
+  const link = join(folder('linked'), 'commands');
+  symlinkSync(dirname(installed.command), link);
+  linked = await userOf(join(link, 'corvidae-worker'), 'linked user').run('version');
+});
+
+/**
+ * A folder whose `bun` answers the plain version query with `found`. As Bun 1.0.0 to 1.0.7 do, it
+ * answers a query with flags with its help text. Anything else it says it started, and whether the
+ * transpiler cache was turned off.
+ */
+function standIn(found: string, name = found): string {
+  const directory = folder('stand-in', name);
   writeFileSync(
     join(directory, 'bun'),
-    `#!/bin/sh\ncase "$*" in *--version) echo '${found}' ;; *) echo started ;; esac\n`,
+    `#!/bin/sh
+case "$*" in
+  --version) printf '%s\\n' '${found}' ;;
+  *--version) printf 'Usage: bun <command>\\n\\nCommands:\\n' ;;
+  *) echo "started $BUN_RUNTIME_TRANSPILER_CACHE_PATH" ;;
+esac
+`,
     { mode: 0o755 },
   );
   return `${directory}:${systemPath}`;
@@ -448,7 +531,8 @@ function standIn(found: string): string {
 
 const unfit = [
   { found: 'no bun on PATH', path: systemPath },
-  ...['0.9.9', '1.3.9', '1.4.3'].map((found) => ({ found, path: standIn(found) })),
+  ...['0.9.9', '1.0.7', '1.3.9', '1.4.3'].map((found) => ({ found, path: standIn(found) })),
+  { found: 'an unreadable version', path: standIn('two\nlines', 'unreadable') },
 ];
 const refusals: { found: string; finished: Finished; left: Record<string, string>[] }[] = [];
 const newer: Finished[] = [];
@@ -498,6 +582,8 @@ describe('the candidate', () => {
       sourceCommit: source.commit,
       cleanCheckout: source.clean,
       bunVersion: Bun.version,
+      nodeVersion: tools.node,
+      npmVersion: tools.npm,
     });
     expect(again.record.cleanCheckout).toBe(second.clean);
     for (const { path, size, sha256 } of record.files) {
@@ -576,9 +662,43 @@ describe('the candidate', () => {
   test('carries a notice for every third-party package in the bundle (AC9)', () => {
     rethrow(built);
     const notices = first.contents.get('THIRD_PARTY_LICENSES')!.toString();
-    expect(first.record.thirdPartyPackages.length).toBeGreaterThan(0);
-    for (const { name, version: packaged } of first.record.thirdPartyPackages)
-      expect(notices).toContain(`\n## ${name} ${packaged}\n\n`);
+    const bundled = first.contents.get('dist/corvidae-worker.js')!.toString();
+    // What the packed bundle says it holds, never what the build says: the path Bun writes above
+    // each module, then the copies that module's own source and path name.
+    const found = new Set<string>();
+    for (const [, path] of bundled.matchAll(/^\/\/ (node_modules\/\.bun\/\S+)$/gm)) {
+      const [, directory, name] = /^(.*\/node_modules\/((?:@[^/]+\/)?[^/]+))\//.exec(path!)!;
+      const manifest = JSON.parse(
+        readFileSync(join(repositoryRoot, directory!, 'package.json'), 'utf8'),
+      ) as { version: string };
+      found.add(`${name} ${manifest.version}`);
+      const content = readFileSync(join(repositoryRoot, path!), 'utf8');
+      for (const [, embedded, packaged] of content.matchAll(
+        /\.pnpm\/((?:@[\w.-]+\+)?[\w.-]+)@(\d+\.\d+\.\d+)/g,
+      ))
+        found.add(`${embedded!.replace('+', '/')} ${packaged}`);
+      const copy = /\/_vendor\/([^/]+)\/|\/internal\/(qs)\//.exec(path!);
+      if (copy !== null) found.add(`${copy[1] ?? copy[2]} `);
+    }
+    const headings = [...notices.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading!);
+    const missing = [...found].filter(
+      (entry) =>
+        !headings.some((heading) =>
+          entry.endsWith(' ') ? heading.startsWith(entry) : heading === entry,
+        ),
+    );
+    expect(missing).toEqual([]);
+    expect(found.size).toBeGreaterThan(first.record.thirdPartyPackages.length / 2);
+    expect(headings).toEqual(
+      first.record.thirdPartyPackages.map((entry) => `${entry.name} ${entry.version}`),
+    );
+  });
+
+  test('has no issue number in what it tells a user, and leaves jiti out', () => {
+    rethrow(built);
+    const bundled = first.contents.get('dist/corvidae-worker.js')!.toString();
+    expect(bundled).not.toMatch(/provenance:[^\n]*\b(?:COR|CIN)-\d/);
+    expect(bundled).not.toContain('node_modules/.bun/jiti@');
   });
 });
 
@@ -607,7 +727,22 @@ describe('the installed command', () => {
         left: [{}, {}],
       })),
     );
-    expect(newer).toEqual(newer.map(() => ({ code: 0, output: 'started\n', errors: '' })));
+    // Bun is started with its transpiler cache off.
+    expect(newer).toEqual(newer.map(() => ({ code: 0, output: 'started 0\n', errors: '' })));
+  });
+
+  test('runs nothing from the folder it is run in, as the source entry does (AC5)', () => {
+    rethrow(hostile);
+    expect(hijacks.map(({ name, finished }) => ({ name, ...finished }))).toEqual(
+      hijacks.map(({ name, expected }) => ({ name, code: 0, output: expected, errors: '' })),
+    );
+    expect(keyed.output).not.toContain('PLANTED');
+    expect(keyed.code).toBe(contained ? 9 : 0);
+  });
+
+  test('runs from a linked folder', () => {
+    rethrow(linking);
+    expect(linked).toEqual({ code: 0, output: `corvidae-worker ${version}\n`, errors: '' });
   });
 
   test('fails its check once the bundle is deleted (AC8)', () => {

@@ -9,7 +9,7 @@ From the corvidae root, after `bun install --frozen-lockfile`:
 ./applications/personal-worker/src/main.ts status --json
 ```
 
-Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`. That line also stops Bun reading `.env` and `bunfig.toml` from the directory the command is run in; `bun <path>` reads both, so a directory you did not write could redirect the command or run code in it. Connections to an HTTPS controller and a `wss` engine verify the certificate even when `NODE_TLS_REJECT_UNAUTHORIZED=0` is set.
+Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`. That line also stops Bun reading `.env` and `bunfig.toml` from the directory the command is run in, and `tsconfig.json` and `jsconfig.json` from it and the directories above it; `bun <path>` reads them, so a directory you did not write could redirect the command or run other code in its place. An installed candidate's command does the same. Connections to an HTTPS controller and a `wss` engine verify the certificate even when `NODE_TLS_REJECT_UNAUTHORIZED=0` is set.
 
 ## Installing a candidate
 
