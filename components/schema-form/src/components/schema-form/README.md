@@ -43,6 +43,12 @@ The three value channels have distinct ownership. `value` seeds internal state o
 
 Pass `issues` to show problems the host found with a submitted value, such as a server-side refusal: each `{ path, message }` appears on the field its `path` names (property names and array indexes; `[]` is the whole value) like a built-in validation message, and editing the field clears it. A string with `writeOnly: true` is a password field. A path that names no field shows on the form itself. A summary of a closed group prints a value as `••••` when its schema, or any schema under it, is `writeOnly` or `x-secret`, and the hidden output field is emptied once `onSubmit` settles, and a form whose schema has such a field offers no Edit as JSON panel, since the panel prints the whole value. An optional `date`, `time` or `date-time` field left blank (or cleared) is omitted from the value instead of sent as an empty string, which no RFC 3339 check accepts.
 
+## Without a script
+
+`SchemaForm` needs JavaScript to submit, because the script is what collects the answers. In server HTML its Submit is `disabled`, so neither a click nor Enter in a field sends the form, and it is enabled when the form mounts. What a person typed before then is kept. With JavaScript off the form can be read but not submitted. A form mounted only in the browser is never held this way.
+
+With `submitVisible={false}` the server HTML holds a hidden disabled button for the same reason. A button of your own outside the form, tied to it with `form`, is yours to disable until your script runs.
+
 ## Control shapes
 
 Each shape below has exactly one schema rule. A schema that does not match a rule keeps the rendering it had before (a generic array editor, an object group, or the raw JSON textarea), so a rule never guesses.

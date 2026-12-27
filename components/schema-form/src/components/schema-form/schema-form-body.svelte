@@ -7,7 +7,11 @@
 -->
 <script lang="ts">
   import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
-  import { tick, untrack, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { ownEntry } from '@lostgradient/tokens/own-entry';
@@ -213,6 +217,16 @@
   const filterQuery = $derived(filterText.trim().toLowerCase());
 
   const formId = $derived((rest.id as string | undefined) ?? `${generatedId}-form`);
+  /**
+   * False in the server HTML and until a hydrated form mounts, so nothing submits it before the
+   * script that collects the answers is running. A client-only mount has no server form to wait on.
+   */
+  let mounted = $state(
+    typeof document !== 'undefined' && untrack(() => unhydratedElement(formId, 'form') === null),
+  );
+  onMount(() => {
+    mounted = true;
+  });
   const rootFields = $derived(
     arrangeFields(model.field.kind === 'object' ? model.field.fields : [model.field]),
   );
@@ -1315,6 +1329,7 @@
   role={bare ? 'group' : undefined}
   novalidate={bare ? undefined : (novalidate ?? true)}
   onsubmit={bare ? undefined : handleSubmit}
+  {...{ [UNHYDRATED_ATTRIBUTE]: mounted || bare ? undefined : '' }}
 >
   {#if readOnly}
     <SchemaFormReadOnly field={model.field} value={formState.formValue} {secrets} />
@@ -1396,9 +1411,13 @@
         type="submit"
         variant="primary"
         class="cinder-schema-form__submit"
-        disabled={frozen}
+        disabled={frozen || !mounted}
         label={submitting ? 'Validating...' : submitLabel}
       />
+    {:else if !mounted && !bare}
+      <!-- With no button of its own, a form still submits on Enter. A disabled default button is
+           what stops that with no script. -->
+      <button type="submit" disabled hidden></button>
     {/if}
   {/if}
 </svelte:element>
