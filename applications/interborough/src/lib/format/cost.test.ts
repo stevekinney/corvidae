@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 
-import { attemptsCost, formatAttemptsCost, formatCost } from './cost.ts';
+import {
+  attemptsCost,
+  billingSourceWords,
+  formatAttemptsCost,
+  formatCost,
+  reportedLocation,
+  runCostText,
+  tokenCountWords,
+  type CostPart,
+} from './cost.ts';
 
 const attempt = (costUsd: number | null) => ({ usage: { costUsd } });
 
@@ -60,5 +69,142 @@ describe('a goal’s cost from its attempts', () => {
 
   it('states the floor when a partial subtotal is exactly one cent', () => {
     expect(formatAttemptsCost(attemptsCost([attempt(0.01), attempt(null)]))).toBe('At least $0.01');
+  });
+});
+
+describe('the cost text of a record', () => {
+  const table: readonly (readonly [string, CostPart, string | undefined])[] = [
+    ['reported', { costUsd: 0.12, costBasis: 'reported' }, '$0.12'],
+    ['estimated', { costUsd: 0.12, costBasis: 'estimated' }, '$0.12 (estimated)'],
+    ['mixed', { costUsd: 0.12, costBasis: 'mixed' }, '$0.12 (estimated)'],
+    [
+      'incomplete and reported',
+      { costUsd: 0.12, costBasis: 'reported', costIncomplete: true },
+      'At least $0.12',
+    ],
+    [
+      'incomplete and estimated',
+      { costUsd: 0.12, costBasis: 'estimated', costIncomplete: true },
+      'At least $0.12 (estimated)',
+    ],
+    [
+      'incomplete and mixed',
+      { costUsd: 0.12, costBasis: 'mixed', costIncomplete: true },
+      'At least $0.12 (estimated)',
+    ],
+    ['incomplete with no basis', { costUsd: 0.12, costIncomplete: true }, 'At least $0.12'],
+    ['no price', { costUsd: null, costIncomplete: true }, 'Price unknown'],
+    [
+      'incomplete under one cent',
+      { costUsd: 0.004, costBasis: 'reported', costIncomplete: true },
+      'Known costs total less than $0.01',
+    ],
+    [
+      'incomplete and estimated under one cent',
+      { costUsd: 0.004, costBasis: 'estimated', costIncomplete: true },
+      'Known costs total less than $0.01 (estimated)',
+    ],
+    [
+      'incomplete at nothing',
+      { costUsd: 0, costIncomplete: true },
+      'Known costs total less than $0.01',
+    ],
+    ['under one cent', { costUsd: 0.004, costBasis: 'reported' }, '< $0.01'],
+    ['estimated under one cent', { costUsd: 0.004, costBasis: 'estimated' }, '< $0.01 (estimated)'],
+    ['an older run', { costUsd: 0.12 }, '$0.12'],
+    ['an older run under one cent', { costUsd: 0.004 }, '< $0.01'],
+    ['an older run with no price', { costUsd: null }, undefined],
+  ];
+
+  it.each(table)('AC1: %s', (_name, part, words) => {
+    expect(runCostText(part)).toBe(words as string);
+  });
+
+  it('AC1: says nothing for a run with no usage', () => {
+    expect(runCostText(null)).toBeUndefined();
+    expect(runCostText(undefined)).toBeUndefined();
+  });
+
+  it('AC1: never says `$0.00` for a missing figure', () => {
+    for (const [, part] of table) expect(runCostText(part) ?? '').not.toContain('$0.00');
+  });
+});
+
+describe('a total over several runs', () => {
+  const total = (...parts: CostPart[]) =>
+    formatAttemptsCost(attemptsCost(parts.map((usage) => ({ usage }))));
+
+  it('AC16: ends `(estimated)` when any priced part is estimated or mixed', () => {
+    const reported = { costUsd: 0.5, costBasis: 'reported' } as const;
+    expect(total(reported, { costUsd: 0.25, costBasis: 'estimated' })).toBe('$0.75 (estimated)');
+    expect(total(reported, { costUsd: 0.25, costBasis: 'mixed' })).toBe('$0.75 (estimated)');
+    expect(total(reported, reported)).toBe('$1.00');
+  });
+
+  it('AC16: says `At least` when a part is incomplete or has no cost', () => {
+    const priced = { costUsd: 0.5, costBasis: 'reported' } as const;
+    expect(total(priced, { ...priced, costIncomplete: true })).toBe('At least $1.00');
+    expect(total(priced, { costUsd: null })).toBe('At least $0.50');
+    expect(total(priced, { costUsd: null, costIncomplete: true })).toBe('At least $0.50');
+  });
+
+  it('AC16: adds no mark for an older part with a cost', () => {
+    expect(total({ costUsd: 0.5 }, { costUsd: 0.25 })).toBe('$0.75');
+  });
+
+  it('AC16: does not mark a total estimated for a part with no price', () => {
+    expect(total({ costUsd: 0.5 }, { costUsd: null, costBasis: 'estimated' })).toBe(
+      'At least $0.50',
+    );
+  });
+
+  it('AC16: with no priced part, says `Price unknown` when one is incomplete, else nothing', () => {
+    expect(total({ costUsd: null }, { costUsd: null, costIncomplete: true })).toBe('Price unknown');
+    expect(total({ costUsd: null }, { costUsd: null })).toBeUndefined();
+  });
+
+  it('AC3: has a form for the middle of a sentence', () => {
+    const floor = { costUsd: 0.31, partial: true, estimated: true } as const;
+    expect(formatAttemptsCost(floor, 'sentence')).toBe('at least $0.31 (estimated)');
+    expect(formatAttemptsCost({ costUsd: 0.004, partial: true }, 'sentence')).toBe(
+      'Known costs total less than $0.01',
+    );
+  });
+});
+
+describe('a token count', () => {
+  it('AC15: is the number when every count was stated', () => {
+    expect(tokenCountWords(0, false, '0')).toBe('0');
+    expect(tokenCountWords(1200, false, '1,200')).toBe('1,200');
+  });
+
+  it('AC15: is unknown at 0 and a floor otherwise when a count was not stated', () => {
+    expect(tokenCountWords(0, true, '0')).toBe('Unknown');
+    expect(tokenCountWords(1200, true, '1,200')).toBe('At least 1,200');
+    expect(tokenCountWords(1200, true, '1,200', 'sentence')).toBe('at least 1,200');
+  });
+});
+
+describe('who a run billed, and where it ran', () => {
+  it('names one source for each value', () => {
+    expect(billingSourceWords(['api-key', 'plan', 'platform', 'none', 'unknown'])).toEqual([
+      'Your API key',
+      'Subscription plan',
+      'Platform billing',
+      'Local model, nothing billed',
+      'Unknown',
+    ]);
+  });
+
+  it('names nothing with no field, or only unknown', () => {
+    expect(billingSourceWords(undefined)).toEqual([]);
+    expect(billingSourceWords(['unknown'])).toEqual([]);
+  });
+
+  it('AC13: names a location only for a run reported as elsewhere', () => {
+    expect(reportedLocation('customer-managed')).toBe('Customer-managed Worker');
+    expect(reportedLocation('hosted')).toBe('Hosted service');
+    expect(reportedLocation('local')).toBeUndefined();
+    expect(reportedLocation(undefined)).toBeUndefined();
   });
 });
