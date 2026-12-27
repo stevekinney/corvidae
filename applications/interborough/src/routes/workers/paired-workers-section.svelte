@@ -279,7 +279,8 @@
       }}
     >
       {#if notice.kind === 'removed'}
-        Access removed. On its computer, run <Text variant="code">{UNPAIR_COMMAND}</Text> and press Enter
+        Access removed. On its computer, from your Corvidae folder, run
+        <Text variant="code" class="ib-paired-workers__command">{UNPAIR_COMMAND}</Text> and press Enter
         if it asks for a revocation code.
       {:else}
         {notice.text}
@@ -300,6 +301,7 @@
         label={copy.title}
         workers={rows}
         copy={pairedListCopy}
+        unreportedVisible={false}
         onAction={(installationId) => openRemoval(installationId)}
         {...canWrite
           ? {
@@ -338,6 +340,7 @@
     typeToConfirmLabel={copy.removal.typeLabel(confirmationText(worker.installationId))}
     closeOnConfirm={false}
     busy={removalBusy}
+    busyLabel={copy.removal.busy}
     triggerRef={removal.trigger}
     onConfirm={() => void removeAccess()}
     onExitComplete={() => {
@@ -368,6 +371,7 @@
     font-size: var(--cinder-text-sm);
   }
 
+  .ib-paired-workers :global(.ib-paired-workers__command),
   :global(.ib-paired-workers__identifier) {
     overflow-wrap: anywhere;
   }

@@ -18,7 +18,13 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { inheritedEnvironment } from '~/scripts/environment-configuration.ts';
 import { E2E_FLEET_WORKER_ID, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
-import { openPairingState, pairedSection, PAIRING_STATES } from './paired-workers-support.ts';
+import {
+  openPairingState,
+  pairedSection,
+  PAIRING_STATES,
+  pairingState,
+} from './paired-workers-support.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
@@ -80,7 +86,7 @@ async function takePairing(page: Page) {
     const drawn = document.querySelector('dialog[open] [data-pairing-code] code');
     const pairs = [...document.querySelectorAll('dialog[open] code')]
       .map((block) => block.textContent?.trim() ?? '')
-      .find((text) => text.startsWith('corvidae-worker pair '));
+      .find((text) => text.startsWith('./applications/personal-worker/src/main.ts pair '));
     const [, origin, scope] = /--origin (\S+) --scope (\S+) --yes$/.exec(pairs ?? '') ?? [];
     const code = drawn?.textContent?.trim() ?? '';
     if (drawn === null || code === '' || origin === undefined || scope === undefined) return null;
@@ -293,13 +299,38 @@ test.describe('personal worker enrollment, in every state', () => {
     });
   }
 
+  test('the section stays where it is while its list is read', async ({ page, context }) => {
+    const empty = await context.newPage();
+    await openPairingState(page, pairingState('section-reading'));
+    await openPairingState(empty, pairingState('section-empty'));
+    const top = async (of: Page) => {
+      const box = await pairedSection(of)
+        .getByRole('heading', { name: 'Paired Workers' })
+        .boundingBox();
+      return box?.y;
+    };
+    expect(await top(page)).toBe(await top(empty));
+  });
+
+  test('a copy that fails says so where the button is, on a short phone', async ({ page }) => {
+    await resizeAndSettle(page, { width: 320, height: 568 });
+    await openPairingState(page, pairingState('dialog-code-copy-failed'));
+    for (const name of ['Copy setup command', 'Copy pair command', 'Copy code']) {
+      const button = dialog(page).getByRole('button', { name });
+      await button.click();
+      const said = dialog(page).getByText("Couldn't copy.");
+      await expect(said).toBeInViewport({ ratio: 1 });
+      const { pressed, words } = await readBoxes(page, { pressed: button, words: said });
+      const gap = words.y - (pressed.y + pressed.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(24);
+    }
+  });
+
   test('a dialog is worked by keyboard, and gives focus back to what opened it', async ({
     page,
   }) => {
-    await openPairingState(
-      page,
-      PAIRING_STATES.find(({ name }) => name === 'section-list')!,
-    );
+    await openPairingState(page, pairingState('section-list'));
     const opener = pairedSection(page).getByRole('button', { name: 'Pair a Worker' });
     await opener.focus();
     await page.keyboard.press('Enter');

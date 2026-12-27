@@ -11,7 +11,17 @@
    * Two answers can cross. `round` counts what the dialog is waiting for, and an answer to an
    * earlier one is ignored, so a late `get` cannot bring back a code that was cancelled.
    */
-  import { Alert, Button, CodeBlock, CopyButton, Input, Modal, Text } from '@lostgradient/cinder';
+  import {
+    Alert,
+    Button,
+    CodeBlock,
+    CopyButton,
+    Input,
+    Modal,
+    Spinner,
+    Text,
+    VisuallyHidden,
+  } from '@lostgradient/cinder';
   import Ban from '@lucide/svelte/icons/ban';
   import { flushSync, onDestroy } from 'svelte';
 
@@ -32,12 +42,7 @@
     type PairingClock,
     type PairingCode,
   } from './paired-workers-data.ts';
-  import {
-    CHECKOUT_COMMAND,
-    PAIRED_WORKER_COPY,
-    UNPAIR_COMMAND,
-    WORKER_COMMAND,
-  } from './worker-copy.ts';
+  import { PAIRED_WORKER_COPY, UNPAIR_COMMAND, WORKER_COMMAND } from './worker-copy.ts';
 
   interface Props {
     readonly clock: PairingClock;
@@ -57,7 +62,9 @@
 
   type Step =
     | { readonly kind: 'name' | 'creating' | 'create-failed' }
-    | { readonly kind: 'unavailable' | 'forbidden' | 'cancelled' | 'cancelling' | 'code' }
+    | { readonly kind: 'unavailable' | 'forbidden' | 'cancelled' | 'code' }
+    /** Both wait for a `cancel`: one a person asked for, and one because the code's time was up. */
+    | { readonly kind: 'cancelling' | 'checking' }
     /** `answered` when the host said what became of the code. */
     | { readonly kind: 'expired'; readonly answered: boolean }
     /** `known` while the Worker that used the code can be read. */
@@ -77,7 +84,8 @@
   let issued = $state<Pick<PairingCode, 'codeId' | 'expiresAt'> & { readonly command: string }>();
   let now = $state(0);
   let checkFailing = $state(false);
-  let copyFailed = $state(false);
+  /** The copy that failed last, whose button says so. */
+  let copyFailed = $state<'set-up' | 'pair' | 'code'>();
 
   /**
    * Whose code is on screen. Not `$state`, because a component being destroyed reads the value a
@@ -112,6 +120,8 @@
         return copy.cancelled;
       case 'cancelling':
         return copy.cancelling;
+      case 'checking':
+        return copy.checking;
       case 'expired':
         return step.answered ? copy.expired : copy.expiredUnknown;
       case 'used':
@@ -134,9 +144,9 @@
       step.kind === 'unfinished' ||
       (step.kind === 'code' && expiring),
   );
-  const offersClose = $derived(
-    sentence !== undefined && step.kind !== 'cancelling' && step.kind !== 'cancel-failed',
-  );
+  /** While a `cancel` is on its way there is nothing to press, and the dialog cannot be left. */
+  const held = $derived(step.kind === 'cancelling' || step.kind === 'checking');
+  const offersClose = $derived(sentence !== undefined && !held && step.kind !== 'cancel-failed');
 
   /** The time as "4:09". */
   function countdown(milliseconds: number): string {
@@ -164,7 +174,7 @@
     shownCodeId = undefined;
     stopTimers();
     checkFailing = false;
-    copyFailed = false;
+    copyFailed = undefined;
     round += 1;
     return round;
   }
@@ -274,8 +284,10 @@
   }
 
   /** Cancels the newest code, whose answer says whether a Worker got there first. */
-  async function takeBack(): Promise<'gone' | 'used' | 'unknown' | 'ignored'> {
-    const mine = go({ kind: 'cancelling' });
+  async function takeBack(
+    kind: 'cancelling' | 'checking',
+  ): Promise<'gone' | 'used' | 'unknown' | 'ignored'> {
+    const mine = go({ kind });
     const codeId = issued?.codeId;
     if (codeId === undefined) return 'gone';
     const outcome = await cancelOutcome(clock, codeId);
@@ -295,7 +307,7 @@
   }
 
   async function expire(): Promise<void> {
-    const outcome = await takeBack();
+    const outcome = await takeBack('checking');
     if (outcome === 'gone' || outcome === 'unknown') {
       go({ kind: 'expired', answered: outcome === 'gone' });
     }
@@ -303,7 +315,7 @@
 
   async function cancelThen(purpose: 'close' | 'create'): Promise<void> {
     const expired = step.kind === 'expired';
-    const outcome = await takeBack();
+    const outcome = await takeBack('cancelling');
     if (outcome === 'gone') {
       if (purpose === 'create') await create();
       else close();
@@ -329,7 +341,7 @@
   /** Escape or the close button. The dialog is `open` until this says otherwise. */
   function dismissed(): void {
     if (step.kind === 'code') void cancelThen('close');
-    else if (step.kind !== 'cancelling') close();
+    else if (!held) close();
   }
 
   /** The page may be kept and shown again, so nothing is left of the dialog for that. */
@@ -340,9 +352,9 @@
   }
 
   onDestroy(() => {
-    const held = shownCodeId;
+    const codeId = shownCodeId;
     leave();
-    if (held !== undefined) abandon(held);
+    if (codeId !== undefined) abandon(codeId);
   });
 </script>
 
@@ -350,20 +362,49 @@
 
 {#snippet ban()}<Ban size={16} aria-hidden="true" />{/snippet}
 
+<!-- The button is on the heading's line, so that what it says when it fails is under it and is on
+  screen wherever the button was. -->
+{#snippet copyable(
+  which: 'set-up' | 'pair' | 'code',
+  heading: string,
+  value: string,
+  label: string,
+  copiedLabel: string,
+)}
+  <div class="ib-pair-worker__heading">
+    <Text>{heading}</Text>
+    <CopyButton
+      {value}
+      {label}
+      {copiedLabel}
+      onError={() => (copyFailed = which)}
+      onCopiedChange={(copied) => (copyFailed = copied ? undefined : copyFailed)}
+    />
+  </div>
+  <div role="status">
+    {#if copyFailed === which}<Text class="ib-pair-worker__failure">{copy.copyFailed}</Text>{/if}
+  </div>
+  <CodeBlock code={value} wrap />
+{/snippet}
+
 <Modal
   bind:open={() => open, () => {}}
   {title}
   {triggerRef}
   class="ib-pair-worker"
   dismissOnBackdropClick={false}
-  dismissOnEscape={step.kind !== 'cancelling'}
-  closeButtonVisible={step.kind !== 'cancelling'}
+  dismissOnEscape={!held}
+  closeButtonVisible={!held}
   onDismiss={dismissed}
   onExitComplete={() => onClosed(removing)}
 >
   <div class="ib-pair-worker__body" data-testid="pair-worker" data-step={step.kind}>
     <!-- Always here, so a step that is reached while the person is in the terminal is announced. -->
     <div role="status" class="ib-pair-worker__sentence">
+      {#if held}
+        <!-- The sentence says it, so the spinner, a status of its own, says nothing. -->
+        <span class="ib-pair-worker__spinner" aria-hidden="true"><Spinner size="sm" /></span>
+      {/if}
       {#if sentence !== undefined}<Text>{sentence}</Text>{/if}
     </div>
     {#if form}
@@ -394,58 +435,35 @@
       {/if}
     {:else if step.kind === 'code' && code !== undefined && issued !== undefined}
       <Text>{copy.where}</Text>
+      <Text>{copy.fromFolder}</Text>
       <div class="ib-pair-worker__step">
-        <Text>{copy.setUp}</Text>
-        <CodeBlock code={`${WORKER_COMMAND} init`} wrap />
+        {@render copyable(
+          'set-up',
+          copy.setUp,
+          `${WORKER_COMMAND} init`,
+          copy.copySetUp,
+          copy.commandCopied,
+        )}
       </div>
       <div class="ib-pair-worker__step">
-        <Text>{copy.start}</Text>
-        <div class="ib-pair-worker__copy">
-          <CodeBlock code={issued.command} wrap />
-          <CopyButton
-            value={issued.command}
-            label={copy.copyCommand}
-            copiedLabel={copy.commandCopied}
-            onError={() => (copyFailed = true)}
-            onCopiedChange={(copied) => (copyFailed = copied ? false : copyFailed)}
-          />
-        </div>
-        <Text class="ib-pair-worker__note">
-          In a Corvidae checkout, type <Text variant="code">{CHECKOUT_COMMAND}</Text> in place of
-          <Text variant="code">{WORKER_COMMAND}</Text>.
-        </Text>
+        {@render copyable('pair', copy.start, issued.command, copy.copyPair, copy.commandCopied)}
       </div>
-      <div class="ib-pair-worker__step">
-        <Text>{copy.paste}</Text>
-        <div class="ib-pair-worker__copy" data-pairing-code>
-          <CodeBlock {code} wrap />
-          <CopyButton
-            value={code}
-            label={copy.copyCode}
-            copiedLabel={copy.codeCopied}
-            onError={() => (copyFailed = true)}
-            onCopiedChange={(copied) => (copyFailed = copied ? false : copyFailed)}
-          />
-        </div>
+      <div class="ib-pair-worker__step" data-pairing-code>
+        {@render copyable('code', copy.paste, code, copy.copyCode, copy.codeCopied)}
         <Text class="ib-pair-worker__note">{copy.warning}</Text>
       </div>
       <div class="ib-pair-worker__status">
         <Text class="ib-pair-worker__time">{copy.expiresIn(countdown(left))}</Text>
+        <!-- The time above says it to the eye. -->
+        <VisuallyHidden role="status">{expiring ? copy.expiring : ''}</VisuallyHidden>
         <div role="status">
-          {#if expiring}<Text class="ib-pair-worker__expiring">{copy.expiring}</Text>{/if}
-        </div>
-        <div role="status">
-          <Text>{copy.waiting}</Text>
-          {#if checkFailing}<Text>{copy.checkFailing}</Text>{/if}
-        </div>
-        <div role="status">
-          {#if copyFailed}<Text>{copy.copyFailed}</Text>{/if}
+          <Text>{checkFailing ? copy.checkFailing : copy.waiting}</Text>
         </div>
       </div>
       <Text class="ib-pair-worker__note">
         If the command stops with an error, do what it says. If it says to run unpair first, run
-        <Text variant="code">{UNPAIR_COMMAND}</Text>, press Enter if it asks for a revocation code,
-        then run step 2 again.
+        <Text variant="code" class="ib-pair-worker__command">{UNPAIR_COMMAND}</Text>, press Enter if
+        it asks for a revocation code, then run step 2 again.
       </Text>
     {:else if step.kind === 'paired'}
       <CodeBlock code={step.worker.installationId} wrap />
@@ -494,9 +512,14 @@
       </Button>
     {:else if offersClose}
       <Button variant="secondary" onclick={close}>{copy.close}</Button>
+    {:else if held}
+      <!-- The room the buttons had, so the dialog keeps its foot while there are none. -->
+      <div class="ib-pair-worker__held"></div>
     {/if}
     {#if offersNewCode}
-      <Button variant="primary" onclick={newCode}>{copy.newCode}</Button>
+      <Button variant={step.kind === 'code' ? 'secondary' : 'primary'} onclick={newCode}>
+        {copy.newCode}
+      </Button>
     {/if}
   {/snippet}
 </Modal>
@@ -522,11 +545,30 @@
     gap: var(--cinder-space-1);
   }
 
-  .ib-pair-worker__copy {
+  .ib-pair-worker__heading {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
+    align-items: center;
     gap: var(--cinder-space-2);
+  }
+
+  .ib-pair-worker__sentence {
+    display: flex;
+    align-items: baseline;
+    gap: var(--cinder-space-2);
+  }
+
+  .ib-pair-worker__spinner {
+    align-self: center;
+    display: inline-flex;
+  }
+
+  .ib-pair-worker__held {
+    min-block-size: var(--cinder-button-height-md);
+  }
+
+  .ib-pair-worker__body :global(.ib-pair-worker__command) {
+    overflow-wrap: anywhere;
   }
 
   .ib-pair-worker__body :global(.ib-pair-worker__note) {
@@ -543,7 +585,7 @@
     margin-block-end: calc(var(--cinder-space-4) * -1);
   }
 
-  .ib-pair-worker__status > :empty {
-    margin-block-end: calc(var(--cinder-space-1) * -1);
+  .ib-pair-worker__step > :empty {
+    margin-block-end: calc(var(--cinder-space-2) * -1);
   }
 </style>

@@ -196,10 +196,9 @@ export const WORKER_COPY = {
   },
 } as const;
 
-/** The three commands the page shows. `CHECKOUT_COMMAND` stands in for `WORKER_COMMAND` until it is published. */
-export const WORKER_COMMAND = 'corvidae-worker';
-export const CHECKOUT_COMMAND = './applications/personal-worker/src/main.ts';
-export const UNPAIR_COMMAND = 'corvidae-worker unpair';
+/** What the page says to run, from a Corvidae folder, because `corvidae-worker` isn't published. */
+export const WORKER_COMMAND = './applications/personal-worker/src/main.ts';
+export const UNPAIR_COMMAND = `${WORKER_COMMAND} unpair`;
 
 /**
  * What the "Paired Workers" section says (COR-3264). The words are the outcome tables' of that
@@ -208,7 +207,7 @@ export const UNPAIR_COMMAND = 'corvidae-worker unpair';
 export const PAIRED_WORKER_COPY = {
   title: 'Paired Workers',
   description:
-    "Workers on this computer that you paired with Interborough. They can't run its work yet.",
+    "Programs you paired on Interborough's computer. They can't run work yet; to run work elsewhere, connect a worker above.",
   pair: 'Pair a Worker',
   removeAccess: 'Remove access',
   tryAgain: 'Try again',
@@ -220,12 +219,10 @@ export const PAIRED_WORKER_COPY = {
   forbidden: 'Only a workspace administrator can see or pair Workers.',
   readOnly: "You can see paired Workers but you can't change them.",
   row: {
-    location: "On Interborough's computer",
-    neverSeen: "Last seen isn't reported yet",
-    active: { label: 'Paired', reason: "Doesn't run Interborough's work yet" },
+    active: { label: 'Paired' },
     confirmed: { label: 'Finishing setup', reason: 'Waiting for the pair command to finish' },
     expired: { label: "Setup didn't finish", reason: 'Pair it again with a new code' },
-    revoked: { reason: 'To tidy up, run corvidae-worker unpair on its computer' },
+    revoked: { label: 'Access removed' },
   },
   pairing: {
     title: 'Pair a Worker',
@@ -244,7 +241,9 @@ export const PAIRED_WORKER_COPY = {
     forbidden: 'You no longer have permission to pair Workers.',
     cancelled: 'This code was cancelled.',
     cancelling: 'Cancelling the code…',
+    checking: 'Checking whether the code was used…',
     where: 'Run these in a terminal on the computer running Interborough.',
+    fromFolder: 'From your Corvidae folder, run:',
     setUp: '1. Set up the Worker',
     start: '2. Start pairing',
     paste: '3. When it asks "Pairing code:", paste this code. Nothing shows as you paste.',
@@ -258,14 +257,18 @@ export const PAIRED_WORKER_COPY = {
     expired: 'This code expired. Nothing was paired.',
     expiredUnknown: 'This code expired. Check the list to see whether a Worker used it.',
     finishing: 'A Worker used your code. Waiting for the command to finish…',
-    compare: 'Check that this matches the "Installation" line the command printed:',
+    compare:
+      'Check that this matches the "Installation:" line printed after you pasted the code. Step 1 printed a different one.',
     mismatch: "If it doesn't match, something else used your code. Remove its access.",
-    unfinished: "A Worker used your code but didn't finish. Run step 2 again with a new code.",
+    unfinished:
+      "A Worker used your code but didn't finish. Create a new code and run the pair command again.",
     removed: "That Worker's access was removed.",
-    usedUnknown: 'The code was used. Check the list of paired Workers.',
+    usedUnknown:
+      'The code was used. Check the list of paired Workers. Compare its identifier with the "Installation:" line printed after you pasted the code.',
     cancelFailed: (time: string): string =>
       `Couldn't cancel the code. It still works until ${time}.`,
-    copyCommand: 'Copy command',
+    copySetUp: 'Copy setup command',
+    copyPair: 'Copy pair command',
     commandCopied: 'Command copied',
     copyCode: 'Copy code',
     codeCopied: 'Code copied',
@@ -278,7 +281,8 @@ export const PAIRED_WORKER_COPY = {
   },
   removal: {
     title: (name: string): string => `Remove access for ${name}?`,
-    body: "It loses access now, and work in progress is not finished. This isn't a drain, which lets a Worker finish first. To use it again, pair it with a new code.",
+    body: 'It loses access now. To use it again, pair it with a new code.',
+    busy: 'Removing access…',
     installation: 'Installation',
     typeLabel: (characters: string): string => `Type ${characters} to confirm`,
     already: 'Access was already removed.',

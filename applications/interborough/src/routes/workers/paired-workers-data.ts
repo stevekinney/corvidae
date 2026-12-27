@@ -176,17 +176,21 @@ export const REMOVE_ACCESS_ACTION = 'remove-access';
 
 /** The words of the shared list that are not true of a Worker nothing has connected. */
 export const pairedListCopy: Partial<WorkerListCopy> = {
-  neverSeen: PAIRED_WORKER_COPY.row.neverSeen,
   emptyTitle: PAIRED_WORKER_COPY.emptyTitle,
-  locationLabel: () => PAIRED_WORKER_COPY.row.location,
 };
 
 const order = { active: 0, confirmed: 1, expired: 2, revoked: 3 } as const;
-const tone = { active: 'neutral', confirmed: 'pending', expired: 'warning' } as const;
+const tone = {
+  active: 'neutral',
+  confirmed: 'pending',
+  expired: 'warning',
+  revoked: 'neutral',
+} as const;
 
 /**
  * The rows, working ones first. `removeAccess` is the action each Worker that still has access
- * offers; without it the rows offer none.
+ * offers; without it the rows offer none. A row leaves out where the Worker is and when it was last
+ * seen, because the first is said once above the list and no record of one holds the second.
  */
 export function pairedWorkerRows(
   workers: readonly EnrolledWorker[],
@@ -201,18 +205,13 @@ export function pairedWorkerRows(
     )
     .map(({ installationId, label, state }) => {
       const words = PAIRED_WORKER_COPY.row[state];
-      const row = {
+      return {
         id: installationId,
         name: label,
-        location: { kind: 'this-computer' },
-        eligibility: { kind: 'ineligible', reason: words.reason },
-      } as const;
-      if (state === 'revoked') return { ...row, status: 'revoked' };
-      return {
-        ...row,
-        status: 'offline',
-        standing: { label: PAIRED_WORKER_COPY.row[state].label, tone: tone[state] },
-        ...(removeAccess === undefined ? {} : { actions: [removeAccess] }),
+        status: state === 'revoked' ? 'revoked' : 'offline',
+        standing: { label: words.label, tone: tone[state] },
+        ...('reason' in words ? { eligibility: { kind: 'ineligible', reason: words.reason } } : {}),
+        ...(removeAccess === undefined || state === 'revoked' ? {} : { actions: [removeAccess] }),
       };
     });
 }

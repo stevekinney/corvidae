@@ -10,8 +10,8 @@ import { expect } from './fixtures.ts';
 const FIRST = '3f1c9a52-7d40-4b8e-9c11-5a2e6b7d8f90';
 const SECOND = 'b7e20d14-1a6f-4c3b-8d95-0e4f7a9c2b61';
 
-/** Stands for a pairing code. It pairs nothing: no host issued it. */
-export const STAND_IN_CODE = 'STANDIN-7QXM-ZT4K-9WPD-2LRC-8HVN';
+/** Stands for a pairing code, and is as long as one. It pairs nothing: no host issued it. */
+export const STAND_IN_CODE = 'STANDIN-not-a-code_STANDIN-not-a-code_STAND';
 
 type Worker = {
   installationId: string;
@@ -158,7 +158,44 @@ async function confirming(page: Page): Promise<void> {
   await expect(dialog(page).getByText('Remove access for Studio laptop?')).toBeVisible();
 }
 
+/** Confirms the removal of `FIRST`, whose dialog is open. */
+async function confirmed(page: Page): Promise<void> {
+  await dialog(page)
+    .getByLabel(`Type ${FIRST.slice(0, 8)} to confirm`)
+    .fill(FIRST.slice(0, 8));
+  await press(page, 'Remove access');
+}
+
 const failed = { status: 500 } as const;
+
+/** Makes every copy fail, as a browser that refuses the clipboard does. */
+async function refuseClipboard(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('refused')) },
+    });
+    document.execCommand = () => false;
+  });
+}
+
+/** What the section says of a removal that did not go as asked, once the host has `change`d. */
+function noticeState(
+  name: string,
+  shows: string,
+  change: (host: PairingHost) => void,
+): PairingState {
+  return {
+    name: `notice-${name}`,
+    before: (host) => (host.workers = [pairedWorker()]),
+    async reach(page, host) {
+      await confirming(page);
+      change(host);
+      await confirmed(page);
+      await expect(dialog(page)).toHaveCount(0);
+    },
+    shows,
+  };
+}
 
 export type PairingState = {
   readonly name: string;
@@ -215,14 +252,46 @@ const sectionStates: readonly PairingState[] = [
     before: (host) => (host.workers = [pairedWorker()]),
     async reach(page) {
       await confirming(page);
-      await dialog(page)
-        .getByLabel(`Type ${FIRST.slice(0, 8)} to confirm`)
-        .fill(FIRST.slice(0, 8));
-      await press(page, 'Remove access');
+      await confirmed(page);
       await expect(dialog(page)).toHaveCount(0);
     },
-    shows: 'Access removed. On its computer, run',
+    shows: 'Access removed. On its computer, from your Corvidae folder, run',
   },
+  {
+    name: 'section-twelve',
+    before: (host) =>
+      (host.workers = Array.from({ length: 12 }, (_, index) =>
+        pairedWorker({
+          installationId: `${String(index).padStart(8, '0')}${FIRST.slice(8)}`,
+          label: `Laptop ${String(index + 1)}`,
+        }),
+      )),
+    shows: 'Laptop 12',
+  },
+  {
+    name: 'section-longest-name',
+    before: (host) =>
+      (host.workers = [
+        pairedWorker({ label: 'Reading room computer by the window, '.repeat(4).slice(0, 128) }),
+        pairedWorker({ installationId: SECOND, label: 'x'.repeat(128) }),
+      ]),
+    shows: 'Reading room computer',
+  },
+  noticeState('already-removed', 'Access was already removed.', (host) => {
+    host.workers = [pairedWorker({ state: 'revoked' })];
+  }),
+  noticeState('changed', 'Studio laptop changed since you opened this', (host) => {
+    host.workers = [pairedWorker({ generation: 2 })];
+  }),
+  noticeState('no-longer-listed', 'Interborough no longer lists this Worker.', (host) => {
+    host.workers = [];
+  }),
+  noticeState('unchecked', "Couldn't check this Worker, so nothing was removed.", (host) => {
+    host.answers.set('list', failed);
+  }),
+  noticeState('failed', "Couldn't remove access. It may still have access.", (host) => {
+    host.answers.set('revoke', failed);
+  }),
 ];
 
 const dialogStates: readonly PairingState[] = [
@@ -234,6 +303,14 @@ const dialogStates: readonly PairingState[] = [
       await press(page, 'Create code');
     },
     shows: 'Enter a name.',
+  },
+  {
+    name: 'dialog-name-too-long',
+    async reach(page) {
+      await named(page, 'x'.repeat(129));
+      await press(page, 'Create code');
+    },
+    shows: 'Use 128 characters or fewer.',
   },
   {
     name: 'dialog-creating',
@@ -274,16 +351,19 @@ const dialogStates: readonly PairingState[] = [
   },
   { name: 'dialog-code', reach: code, shows: 'Waiting for a Worker to use the code…' },
   {
+    name: 'dialog-code-longest-name',
+    async reach(page) {
+      await named(page, 'x'.repeat(128));
+      await press(page, 'Create code');
+    },
+    shows: 'Waiting for a Worker to use the code…',
+  },
+  {
     name: 'dialog-code-copy-failed',
     async reach(page) {
-      await page.evaluate(() => {
-        Object.defineProperty(navigator, 'clipboard', {
-          value: { writeText: () => Promise.reject(new Error('refused')) },
-        });
-        document.execCommand = () => false;
-      });
+      await refuseClipboard(page);
       await code(page);
-      await press(page, 'Copy command');
+      await press(page, 'Copy pair command');
     },
     shows: "Couldn't copy. Select the text and copy it yourself.",
   },
@@ -293,7 +373,7 @@ const dialogStates: readonly PairingState[] = [
       await code(page);
       await page.clock.fastForward(250_000);
     },
-    shows: 'This code is about to expire.',
+    shows: 'Expires in 0:',
   },
   {
     name: 'dialog-code-unchecked',
@@ -321,6 +401,15 @@ const dialogStates: readonly PairingState[] = [
       await press(page, 'Cancel code');
     },
     shows: 'Cancelling the code…',
+  },
+  {
+    name: 'dialog-checking',
+    async reach(page, host) {
+      await code(page);
+      host.answers.set('pairing.cancel', 'held');
+      await page.clock.fastForward(301_000);
+    },
+    shows: 'Checking whether the code was used…',
   },
   {
     name: 'dialog-cancel-failed',
@@ -394,12 +483,9 @@ const confirmationStates: readonly PairingState[] = [
     },
     async reach(page) {
       await confirming(page);
-      await dialog(page)
-        .getByLabel(`Type ${FIRST.slice(0, 8)} to confirm`)
-        .fill(FIRST.slice(0, 8));
-      await press(page, 'Remove access');
+      await confirmed(page);
     },
-    shows: 'It loses access now',
+    shows: 'Removing access…',
   },
 ];
 
@@ -409,6 +495,13 @@ export const PAIRING_STATES: readonly PairingState[] = [
   ...dialogStates,
   ...confirmationStates,
 ];
+
+/** The state called `name`. */
+export function pairingState(name: string): PairingState {
+  const found = PAIRING_STATES.find((state) => state.name === name);
+  if (found === undefined) throw new Error(`There is no pairing state "${name}".`);
+  return found;
+}
 
 /** Opens the page in `state`, with a clock the state may move. */
 export async function openPairingState(page: Page, state: PairingState): Promise<PairingHost> {

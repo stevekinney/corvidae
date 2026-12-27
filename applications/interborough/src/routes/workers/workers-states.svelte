@@ -59,7 +59,14 @@
       data-list-empty="workers"
       title={copy.empty.title}
       description={copy.empty.description}
-      actions={[{ label: copy.empty.howToConnect, href: copy.empty.guideAddress, external: true }]}
+      actions={[
+        {
+          label: copy.empty.howToConnect,
+          href: copy.empty.guideAddress,
+          external: true,
+          variant: 'secondary',
+        },
+      ]}
     >
       {#snippet icon()}<Cpu />{/snippet}
     </EmptyState>

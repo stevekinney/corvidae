@@ -24,8 +24,10 @@ import {
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';
 const SECOND = 'bbbbbbbb-2222-4222-8222-222222222222';
 const REMOVED =
-  'Access removed. On its computer, run corvidae-worker unpair and press Enter if it asks for a revocation code.';
-const CHECK_LIST = 'The code was used. Check the list of paired Workers.';
+  'Access removed. On its computer, from your Corvidae folder, run ./applications/personal-worker/src/main.ts unpair and press Enter if it asks for a revocation code.';
+const CHECK_LIST =
+  'The code was used. Check the list of paired Workers. Compare its identifier with the "Installation:" line printed after you pasted the code.';
+const COPY_BUTTONS = ['Copy setup command', 'Copy pair command', 'Copy code'];
 
 let clock: TestClock;
 let host: TestHost;
@@ -75,7 +77,7 @@ describe('AC1: the section', () => {
     const page = await open();
     const said = page.text(page.section);
     expect(said).toContain(
-      "Workers on this computer that you paired with Interborough. They can't run its work yet.",
+      "Programs you paired on Interborough's computer. They can't run work yet; to run work elsewhere, connect a worker above.",
     );
     expect(said).toContain('No Worker paired');
     expect(said).toContain('Pair one to see it here.');
@@ -200,22 +202,17 @@ describe('AC2: the rows', () => {
   });
 
   test.each([
-    [SECOND, 'Paired', "Doesn't run Interborough's work yet", 1],
-    ['b', 'Finishing setup', 'Waiting for the pair command to finish', 1],
-    ['c', "Setup didn't finish", 'Pair it again with a new code', 1],
-    ['d', 'Access removed', 'To tidy up, run corvidae-worker unpair on its computer', 0],
-  ])('%s says %s', async (id, standing, reason, actions) => {
+    [SECOND, 'Paired', 'neutral', 1],
+    ['b', 'Finishing setup Waiting for the pair command to finish', 'pending', 1],
+    ['c', "Setup didn't finish Pair it again with a new code", 'warning', 1],
+    ['d', 'Access removed', 'neutral', 0],
+  ])('%s says %s and nothing more', async (id, standing, tone, actions) => {
     const page = await open(four);
     const row = page.section.querySelector<HTMLElement>(`[data-worker="${id}"]`)!;
-    const said = page.text(row);
-    for (const words of [
+    expect(page.text(row.querySelector<HTMLElement>('.cinder-grouped-list-item__subtitle'))).toBe(
       standing,
-      reason,
-      "On Interborough's computer",
-      "Last seen isn't reported yet",
-    ]) {
-      expect(said).toContain(words);
-    }
+    );
+    expect(row.querySelector('.cinder-status-dot')?.getAttribute('data-cinder-status')).toBe(tone);
     const buttons = row.querySelectorAll('button');
     expect(buttons).toHaveLength(actions);
     for (const button of buttons) {
@@ -293,26 +290,27 @@ describe('AC4: the pairing dialog', () => {
     for (const words of [
       'Pair Studio laptop',
       'Run these in a terminal on the computer running Interborough.',
+      'From your Corvidae folder, run:',
       '1. Set up the Worker',
-      'corvidae-worker init',
+      './applications/personal-worker/src/main.ts init',
       '2. Start pairing',
-      'corvidae-worker pair --origin http://127.0.0.1:4500 --scope scope-1 --yes',
-      'In a Corvidae checkout, type ./applications/personal-worker/src/main.ts in place of corvidae-worker.',
+      './applications/personal-worker/src/main.ts pair --origin http://127.0.0.1:4500 --scope scope-1 --yes',
       '3. When it asks "Pairing code:", paste this code. Nothing shows as you paste.',
       CANARY,
       'Anyone who uses this code can pair a Worker in your name. Paste it only into that command.',
       'Expires in 5:00',
       'Waiting for a Worker to use the code…',
-      'If the command stops with an error, do what it says. If it says to run unpair first, run corvidae-worker unpair, press Enter if it asks for a revocation code, then run step 2 again.',
+      'If the command stops with an error, do what it says. If it says to run unpair first, run ./applications/personal-worker/src/main.ts unpair, press Enter if it asks for a revocation code, then run step 2 again.',
     ]) {
       expect(said).toContain(words);
     }
-    expect(page.controls).toEqual(['Copy command', 'Copy code', 'Cancel code']);
+    expect(said).not.toContain('corvidae-worker');
+    expect(page.controls).toEqual([...COPY_BUTTONS, 'Cancel code']);
     await clock.pass(51_000);
     expect(page.text()).toContain('Expires in 4:09');
   });
 
-  test('says when a copy failed', async () => {
+  test('says when a copy failed, under the button that was pressed', async () => {
     const page = await open();
     await page.showCode();
     const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -321,9 +319,19 @@ describe('AC4: the pairing dialog', () => {
       value: { writeText: () => Promise.reject(new Error('refused')) },
     });
     try {
-      await page.press('Copy code');
-      expect(page.text()).toContain("Couldn't copy. Select the text and copy it yourself.");
-      expect(page.controls).toEqual(['Copy command', 'Copy code', 'Cancel code']);
+      for (const name of COPY_BUTTONS) {
+        await page.press(name);
+        const said = within(page.dialog!).getByText(
+          "Couldn't copy. Select the text and copy it yourself.",
+        );
+        const button = within(page.dialog!).getByRole('button', { name });
+        const line = [...page.dialog!.querySelectorAll('.ib-pair-worker__heading')].find((each) =>
+          each.contains(button),
+        );
+        expect(line?.nextElementSibling?.contains(said)).toBe(true);
+        expect(said.closest('[role="status"]')).not.toBeNull();
+      }
+      expect(page.controls).toEqual([...COPY_BUTTONS, 'Cancel code']);
     } finally {
       if (clipboard === undefined) Reflect.deleteProperty(navigator, 'clipboard');
       else Object.defineProperty(navigator, 'clipboard', clipboard);
@@ -338,7 +346,13 @@ describe('AC4: the pairing dialog', () => {
     await clock.pass(1_000);
     const line = within(page.dialog!).getByText('This code is about to expire.');
     expect(line.closest('[role="status"]')).not.toBeNull();
-    expect(page.controls).toEqual(['Copy command', 'Copy code', 'Cancel code', 'New code']);
+    // Announced, and not drawn: the time beside it says the same.
+    expect(line.classList.contains('cinder-sr-only')).toBe(true);
+    expect(page.controls).toEqual([...COPY_BUTTONS, 'Cancel code', 'New code']);
+    for (const name of ['Cancel code', 'New code']) {
+      const button = within(page.dialog!).getByRole('button', { name });
+      expect(button.classList.contains('button-variant-secondary')).toBe(true);
+    }
     await clock.pass(5_000);
     expect(within(page.dialog!).getByText('This code is about to expire.')).toBe(line);
   });
@@ -349,6 +363,7 @@ describe('AC4: the pairing dialog', () => {
     host.refuse('pairing.get', 500);
     await clock.pass(2_000);
     expect(page.text()).toContain("Can't check whether the code was used. Trying again.");
+    expect(page.text()).not.toContain('Waiting for a Worker to use the code…');
     expect(page.text()).toContain(CANARY);
     host.usual('pairing.get');
     await clock.pass(2_000);
@@ -375,8 +390,26 @@ describe('AC4: the pairing dialog', () => {
     expect(page.text()).toContain('Cancelling the code…');
     expect(page.controls).toEqual([]);
     expect(page.dialog!.querySelector('.cinder-modal__close')).toBeNull();
+    expect(page.dialog!.querySelector('.cinder-spinner')).not.toBeNull();
     await page.escape();
     expect(page.text()).toContain('Cancelling the code…');
+  });
+
+  test('a code whose time is up is checked, which cannot be dismissed either', async () => {
+    const page = await open();
+    await page.showCode();
+    const answer = Promise.withResolvers<unknown>();
+    host.on('pairing.cancel', () => answer.promise);
+    await clock.pass(300_000);
+    expect(page.text()).toContain('Checking whether the code was used…');
+    expect(page.controls).toEqual([]);
+    expect(page.dialog!.querySelector('.cinder-spinner')).not.toBeNull();
+    await page.escape();
+    expect(page.text()).toContain('Checking whether the code was used…');
+    answer.resolve({ cancelled: true });
+    await settle();
+    expect(page.text()).toContain('This code expired. Nothing was paired.');
+    expect(page.dialog!.querySelector('.cinder-spinner')).toBeNull();
   });
 
   test('a cancel that fails says until when the code works', async () => {
@@ -413,12 +446,12 @@ describe('AC4: the pairing dialog', () => {
     ['confirmed', 'A Worker used your code. Waiting for the command to finish…', ['Close']],
     [
       'active',
-      'Check that this matches the "Installation" line the command printed:',
+      'Check that this matches the "Installation:" line printed after you pasted the code. Step 1 printed a different one.',
       ['Remove access', 'Done'],
     ],
     [
       'expired',
-      "A Worker used your code but didn't finish. Run step 2 again with a new code.",
+      "A Worker used your code but didn't finish. Create a new code and run the pair command again.",
       ['Close', 'New code'],
     ],
     ['revoked', "That Worker's access was removed.", ['Close']],
@@ -515,7 +548,7 @@ describe('AC6: when the host is asked', () => {
     }));
     host.ignore('pairing.cancel');
     await page.showCode();
-    expect(page.text()).toContain('Cancelling the code…');
+    expect(page.text()).toContain('Checking whether the code was used…');
     expectNoTrace(page);
     await clock.pass(6_000);
     expect(host.count('pairing.get')).toBe(0);
@@ -773,7 +806,7 @@ describe('AC7: what each event does with the code', () => {
     host.ignore('pairing.cancel');
     await clock.pass(300_000);
     expectNoTrace(page);
-    expect(page.text()).toContain('Cancelling the code…');
+    expect(page.text()).toContain('Checking whether the code was used…');
     expect(host.count('pairing.cancel')).toBe(1);
   });
 
@@ -984,7 +1017,7 @@ describe('AC9: removing access', () => {
     const said = page.text();
     for (const words of [
       'Remove access for Studio laptop?',
-      "It loses access now, and work in progress is not finished. This isn't a drain, which lets a Worker finish first. To use it again, pair it with a new code.",
+      'It loses access now. To use it again, pair it with a new code.',
       `Installation ${FIRST}`,
       'Type aaaaaaaa to confirm',
     ]) {
@@ -1054,7 +1087,7 @@ describe('AC9: removing access', () => {
     host.on('revoke', () => answer.promise);
     await page.openRemoval(FIRST);
     await page.confirmRemoval(FIRST);
-    await page.press('Remove access');
+    await page.press('Removing access…');
     await page.escape();
     expect(page.text()).toContain('Remove access for Studio laptop?');
     answer.resolve({ revoked: true });
@@ -1164,6 +1197,19 @@ describe('AC13: the Weft workers', () => {
     const summary = page.view.getByTestId('workers-summary');
     expect(page.text(summary)).toStartWith('1 of 1 connected');
     expect(page.section.contains(summary)).toBe(false);
+  });
+
+  test('with none, the empty state offers one secondary button', async () => {
+    routeHappyPaths(fleet, { workers: [], deployments: [], queues: [] });
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    const empty = page.view.getByTestId('workers-state');
+    expect(page.text(empty)).toContain('No workers connected');
+    const buttons = [...empty.querySelectorAll('.cinder-button')];
+    expect(buttons.map((button) => page.text(button as HTMLElement))).toEqual([
+      expect.stringContaining('How to connect a worker'),
+    ]);
+    expect(buttons[0]!.classList.contains('button-variant-secondary')).toBe(true);
   });
 });
 

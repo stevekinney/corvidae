@@ -132,6 +132,22 @@ describe('worker standing', () => {
     expect(onSelect).toHaveBeenCalledWith('wrk-2');
   });
 
+  test('draws a finished removal in a neutral tone, with no control', () => {
+    const { container } = list(
+      [
+        worker('wrk-1', {
+          status: 'revoked',
+          standing: { label: 'Access removed', tone: 'neutral' },
+        }),
+      ],
+      { onAction: () => {} },
+    );
+
+    expect(statusDot(container).textContent.trim()).toBe('Access removed');
+    expect(statusDot(container).getAttribute('data-cinder-status')).toBe('neutral');
+    expect(container.querySelector('button')).toBeNull();
+  });
+
   test.each([
     ['a blank label', { label: ' \u202e ', tone: 'danger' }],
     ['a tone the dot does not know', { label: 'Paired', tone: 'constructor' }],
