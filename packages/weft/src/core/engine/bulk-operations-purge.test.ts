@@ -33,6 +33,7 @@ import {
   type RemoteTaskRecord,
 } from '../task-ledger/task-ledger.ts';
 import { activity, workflow, type WorkflowState } from '../types.ts';
+import { asyncActivityWorkflowPrefix } from './async-activity-records.ts';
 import {
   clearPurgedWorkflowInMemoryState,
   collectWorkflowPurgeDeleteOperations,
@@ -686,6 +687,79 @@ describe("a purged workflow's tasks", () => {
     expect(await engine.purgeById('asked')).toBe(true);
     expect(claimedBetween).toBe(true);
     expect(await traces(storage, 'asked')).toEqual([]);
+  });
+
+  /** Runs `during` once, when the first listing of the keys under `prefix` has ended. */
+  function afterListing(storage: MemoryStorage, prefix: string, during: () => Promise<unknown>) {
+    const scan = storage.scan.bind(storage);
+    const keys = storage.keys.bind(storage);
+    let ran = false;
+    async function* then<T>(listed: string, entries: AsyncIterable<T>): AsyncIterable<T> {
+      yield* entries;
+      if (ran || listed !== prefix) return;
+      ran = true;
+      await during();
+    }
+    storage.scan = (listed, options) => then(listed, scan(listed, options));
+    storage.keys = (listed, options) => then(listed, keys(listed, options));
+    return { ran: () => ran };
+  }
+
+  // The answer of a task still held is stored beside the run's pending records, under a prefix the
+  // purge lists on its own. A Worker can send it after either listing.
+  const listings = [
+    ['tasks', taskLedgerKey('async-act:v1:asked:')],
+    ['pending records', asyncActivityWorkflowPrefix('asked')],
+  ] as const;
+  for (const [listed, prefix] of listings) {
+    for (const way of ['purgeById', 'start-new'] as const) {
+      it(`take with them an answer that comes once ${way} has listed the ${listed}`, async () => {
+        const storage = new MemoryStorage();
+        const engine = open(storage);
+        const attemptToken = await run(engine, 'asked', 'leased');
+        const answering = afterListing(storage, prefix, () =>
+          applyWorkerTaskResult(
+            serve(engine),
+            undefined,
+            {
+              operationId: taskOf('asked'),
+              attemptToken,
+              status: 'completed',
+              value: outputOf('asked'),
+            },
+            'worker-1',
+          ),
+        );
+        if (way === 'purgeById') {
+          expect(await engine.purgeById('asked')).toBe(true);
+          expect(await traces(storage, 'asked')).toEqual([]);
+        } else {
+          await engine.start('asking', 'fresh', { id: 'asked', onTerminalConflict: 'start-new' });
+          const entries = await contents(storage);
+          const kept = entries.filter(([, value]) => value.includes('planted-'));
+          expect(kept.map(([key]) => key)).toEqual([]);
+        }
+        expect(answering.ran()).toBe(true);
+      });
+    }
+  }
+
+  it('take with them an attempt claimed while a start under the same ID was collecting', async () => {
+    const storage = new MemoryStorage();
+    const engine = open(storage);
+    await run(engine, 'asked', 'queued');
+    let refused: unknown;
+    const claiming = afterListing(storage, asyncActivityWorkflowPrefix('asked'), async () => {
+      refused = await claim(storage, taskOf('asked')).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    });
+    await engine.start('asking', 'fresh', { id: 'asked', onTerminalConflict: 'start-new' });
+    expect(claiming.ran()).toBe(true);
+    expect(refused).toBeInstanceOf(Error);
+    const entries = await contents(storage);
+    expect(entries.filter(([key]) => key.startsWith('task-attempt:'))).toEqual([]);
   });
 
   it('are not written back by a delayed redispatch that a server still holds', async () => {

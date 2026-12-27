@@ -247,11 +247,11 @@ export async function collectWorkflowPurgeDeleteOperations(
   await drainUpdateHistory(internals, state);
   const attributeBytes = await internals.storage.get(KEYS.attribute(workflowId));
   const deleteOperations = buildWorkflowIndexDeleteOperations(state, attributeBytes);
+  // Tasks first: a task stores its answer under a prefix listed below, in the batch that ends it.
+  const taskKeys = new Set<string>();
+  taskConditions.push(...(await addTaskRecordDeleteKeys(internals.storage, taskKeys, workflowId)));
   const deleteKeys = await collectWorkflowPurgeDeleteKeys(internals, state);
-  taskConditions.push(
-    ...(await addTaskRecordDeleteKeys(internals.storage, deleteKeys, workflowId)),
-  );
-  appendKeyDeleteOperations(deleteOperations, deleteKeys);
+  appendKeyDeleteOperations(deleteOperations, deleteKeys.union(taskKeys));
   const visibilityMaintenance = refreshWorkflowVisibilityMaintenance(internals);
   if (visibilityMaintenance !== undefined) await visibilityMaintenance;
   deleteOperations.push(...visibilityIndexOperations(internals, state, null));
