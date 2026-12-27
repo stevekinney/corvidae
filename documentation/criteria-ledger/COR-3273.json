@@ -1,14 +1,14 @@
 {
   "issue": "COR-3273",
   "branch": "steve/cor-3273-worker-connection",
-  "checkedAt": "7ab01cef5400f1b38777312ff631c5c386d92db7",
+  "checkedAt": "c648bc3a32dee85b747225b8f58cd2c46ac5c92c",
   "briefVersion": "1b3a75222a64",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/worker-presence.integration.test.ts, exit 0; command-line.test.ts; worker-start.integration.test.ts pins --engine"
+      "evidence": "applications/interborough/src/host/worker-presence.integration.test.ts, exit 0"
     },
     {
       "id": "AC2",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0 (49 of 49 cases)"
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0"
     },
     {
       "id": "AC4",
@@ -63,7 +63,7 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/workers/paired-workers.test.ts, exit 0; health-workers-pairing.spec.ts on a Sprite, exit 0. The Deployments tab still lists the build."
+      "evidence": "applications/interborough/src/routes/workers/paired-workers.test.ts, exit 0"
     },
     {
       "id": "AC13",
@@ -74,6 +74,11 @@
       "id": "AC14",
       "status": "met-on-branch",
       "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0; applications/interborough/src/host/worker-presence.integration.test.ts, exit 0"
+    },
+    {
+      "id": "AC15",
+      "status": "needs-decision",
+      "evidence": "applications/interborough/src/host/worker-presence-deployment.test.ts and worker-presence.integration.test.ts pass with a period in the name, not the agreed hyphen"
     }
   ]
 }
