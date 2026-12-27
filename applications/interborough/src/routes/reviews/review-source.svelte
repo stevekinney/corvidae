@@ -3,7 +3,8 @@
    * The one line under a review's question that says where it came from: who asked, in which chat or
    * workflow, and since when. Each part is a link: the agent to its page, the chat (or the run, for
    * a question that has no chat) to where it is, and the time to the run it belongs to. A review
-   * that was decided says when it was asked rather than that it is waiting.
+   * that was decided says when it was asked rather than that it is waiting. One whose run a remote
+   * caller began says so in place of the chat and links neither: both belong to that caller.
    */
   import { RelativeTime, humanizeIdentifier } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
@@ -20,6 +21,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
+  import { isFromRemoteAgent } from './review-items.ts';
 
   interface ReviewSourceProps {
     readonly review: ListedReview;
@@ -31,7 +33,10 @@
 
   const router = reviewsNavigation();
   const displayName = useAgentDisplayName();
-  const sessionId = $derived(review.kind === 'engine-review' ? undefined : review.sessionId);
+  const remote = $derived(isFromRemoteAgent(review));
+  const sessionId = $derived(
+    review.kind === 'engine-review' || remote ? undefined : review.sessionId,
+  );
 
   const chat = createQuery(
     () => ({
@@ -48,6 +53,8 @@
   );
   const codexReview = $derived(review.kind === 'human-wait' && review.child?.protocol === 'codex');
   const runPath = $derived(workflowDetailPath(review.runId));
+  const workflowName = (identifier: string): string =>
+    REVIEWS_COPY.source.workflowNamed(humanizeIdentifier(identifier, { casing: 'sentence' }));
   const place = $derived.by(() => {
     if (review.kind === 'engine-review') {
       // A run with no workflow name is known only by its id, which is set as an identifier.
@@ -66,10 +73,14 @@
     {#if waiting}
       <!-- How long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). -->
       {REVIEWS_COPY.source.waiting}
-      <a href={router.href(runPath)}>{waitingFor(review.requestedAt, Date.now())}</a>
+      {#if remote}{waitingFor(review.requestedAt, Date.now())}{:else}<a href={router.href(runPath)}
+          >{waitingFor(review.requestedAt, Date.now())}</a
+        >{/if}
     {:else}
       {REVIEWS_COPY.source.askedAt}
-      <a href={router.href(runPath)}><RelativeTime date={review.requestedAt} /></a>
+      {#if remote}<RelativeTime date={review.requestedAt} />{:else}<a href={router.href(runPath)}
+          ><RelativeTime date={review.requestedAt} /></a
+        >{/if}
     {/if}
   </span>
 {/snippet}
@@ -79,11 +90,10 @@
   <p class="ib-review-source ib-fact-line" data-testid="review-source">
     <span>
       {REVIEWS_COPY.source.askedBy}
-      <a href={router.href(runPath)}
-        >{REVIEWS_COPY.source.workflowNamed(
-          humanizeIdentifier(review.workflowName, { casing: 'sentence' }),
-        )}</a
-      >
+      {#if remote}{workflowName(review.workflowName)}
+        {REVIEWS_COPY.source.forRemoteAgent}{:else}<a href={router.href(runPath)}
+          >{workflowName(review.workflowName)}</a
+        >{/if}
     </span>
     {#if review.step !== undefined}<span>{REVIEWS_COPY.source.step(review.step)}</span>{/if}
     {@render when()}
@@ -103,11 +113,11 @@
             : REVIEWS_COPY.unknownAgent}</span
         >
       {/if}
-      {REVIEWS_COPY.source.in}
-      <a href={router.href(place.path)}
-        >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
-          >{:else}{place.label}{/if}</a
-      >
+      {#if remote}{REVIEWS_COPY.source.forRemoteAgent}{:else}{REVIEWS_COPY.source.in}
+        <a href={router.href(place.path)}
+          >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
+            >{:else}{place.label}{/if}</a
+        >{/if}
     </span>
     {@render when()}
   </p>

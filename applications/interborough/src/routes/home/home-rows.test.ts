@@ -12,6 +12,7 @@ import { chatStatusWord } from '~/src/routes/chat/session-groups.ts';
 import {
   attentionRows,
   checklistSteps,
+  NEEDS_YOU_ROW_LIMIT,
   needsYouRows,
   recentChatRows,
   runningRows,
@@ -91,6 +92,21 @@ describe('needsYouRows', () => {
     expect(needsYouRows([decided], { agents: AGENTS, tools: TOOLS })).toEqual([]);
     const [row] = needsYouRows([RELEASE_QUESTION], { agents: undefined, tools: undefined });
     expect(row?.agent).toBe('Request human input');
+  });
+
+  test('lists a review of yours ahead of 120 older ones from remote agents', () => {
+    const remote = Array.from({ length: 120 }, (_, index) => ({
+      ...REFUND_APPROVAL,
+      id: `approval:remote-${String(index)}`,
+      requestedAt: REFUND_APPROVAL.requestedAt - 1_000_000 - index,
+      caller: {},
+    }));
+    const rows = needsYouRows([...remote, REFUND_APPROVAL], { agents: AGENTS, tools: TOOLS });
+    expect(rows).toHaveLength(121);
+    expect(rows.slice(0, NEEDS_YOU_ROW_LIMIT).map((row) => row.key)).toEqual([
+      `bureau:${REFUND_APPROVAL.id}`,
+      ...[119, 118, 117, 116].map((index) => `bureau:approval:remote-${String(index)}`),
+    ]);
   });
 
   test('lists a workflow review as a review with no agent', () => {

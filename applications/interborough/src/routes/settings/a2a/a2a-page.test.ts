@@ -383,6 +383,53 @@ describe('Recent calls', () => {
   });
 });
 
+test('the switch of an agent that runs on Codex is off, cannot be changed and says why', async () => {
+  const served = servedSettings({
+    values: { ...servedSettings().values, 'a2a.agents': { assistant: true, echo: true } },
+  });
+  stub = installSettingsBureau(served, {
+    'bureau.agents.list': () => ({ agents: SAMPLE_AGENTS }),
+    'bureau.agents.definitions.list': () => ({
+      agents: [
+        {
+          id: 'assistant',
+          source: 'file',
+          state: 'ready',
+          unavailable: null,
+          name: 'Assistant',
+          description: null,
+          a2a: true,
+          runtime: 'codex',
+          hash: null,
+          problem: null,
+        },
+      ],
+      nextOffset: null,
+    }),
+    'bureau.audit.query': () => ({ records: [], nextCursor: null }),
+  });
+  landAt('/settings/a2a');
+  const view = render(RouteOutletHarness, {
+    props: {
+      client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+      scopes: AUTHORIZATION_SCOPES,
+    },
+  } as never);
+  const switches = await view.findByTestId('a2a-agent-switches');
+  await waitFor(() => expect(switches.querySelectorAll('li')).toHaveLength(8));
+
+  const codex = switches.querySelector<HTMLElement>('[data-agent="assistant"]')!;
+  const stateOf = (item: HTMLElement) => {
+    const { checked, disabled } = within(item).getByRole<HTMLInputElement>('switch');
+    return { checked, disabled };
+  };
+  expect(stateOf(codex)).toEqual({ checked: false, disabled: true });
+  expect(codex.textContent).toContain("Codex agents can't answer remote calls.");
+  const other = switches.querySelector<HTMLElement>('[data-agent="echo"]')!;
+  expect(stateOf(other)).toEqual({ checked: true, disabled: false });
+  expect(other.textContent).not.toContain('Codex');
+});
+
 describe('the agents a disabled plugin holds back', () => {
   test('are listed after the agents that can run, each with a switch, and counted', async () => {
     const running = SAMPLE_AGENTS.slice(0, 6);

@@ -2,7 +2,8 @@
  * What `/reviews` lists: the merged list of `bureau.reviews.list`, which holds the Bureau's tool
  * approvals and questions and the engine's workflow reviews together. An item is one of them with a
  * key that is unique across the sources, for selection and keyed rendering. The server orders the
- * list (waiting: the longest first; decided: the latest decision first), and this keeps its order.
+ * list (waiting: the longest first; decided: the latest decision first), and this keeps its order,
+ * except that the waiting reviews a remote caller's work asks for come after the others.
  */
 import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
@@ -26,11 +27,32 @@ export function inboxKey(review: Pick<ListedReview, 'source' | 'id'>): string {
   return `${review.source}:${review.id}`;
 }
 
+/** Reviews with the review named by `key` open. */
+export function reviewPath(key: string): string {
+  return `/reviews?review=${encodeURIComponent(key)}`;
+}
+
 function toItem(review: ListedReview): InboxItem {
   return { key: inboxKey(review), review };
 }
 
-/** The reviews still waiting, in the order the list gave them, each once. */
+/** Whether an API key or an A2A caller began the run a review belongs to, which the Bureau says. */
+export function isFromRemoteAgent(review: ListedReview): boolean {
+  return review.caller !== undefined;
+}
+
+/** `items` with a remote caller's after the others, each half in the order given. */
+export function ownFirst(items: readonly InboxItem[]): InboxItem[] {
+  return [
+    ...items.filter(({ review }) => !isFromRemoteAgent(review)),
+    ...items.filter(({ review }) => isFromRemoteAgent(review)),
+  ];
+}
+
+/**
+ * The reviews still waiting, each once: a remote caller's after the others, and otherwise in the
+ * order the list gave them.
+ */
 export function waitingItems(reviews: readonly ListedReview[]): InboxItem[] {
   const seen = new Set<string>();
   const items: InboxItem[] = [];
@@ -41,7 +63,7 @@ export function waitingItems(reviews: readonly ListedReview[]): InboxItem[] {
     seen.add(item.key);
     items.push(item);
   }
-  return items;
+  return ownFirst(items);
 }
 
 /**

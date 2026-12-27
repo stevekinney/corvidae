@@ -15,6 +15,10 @@ export const REVIEWS_COPY = {
   keysHint: 'J and K move between reviews.',
   /** The bands the Done list is grouped under, before the day's date. */
   day: { today: 'Today', yesterday: 'Yesterday' },
+  /** The two bands of the Waiting list, drawn only when it holds both. */
+  asker: { own: 'From your work', remote: 'From remote agents' },
+  /** On a row's second line, when a remote caller began the run. */
+  askedByRemoteAgent: 'Asked by a remote agent',
   /** The small line over an open question's and an open workflow review's heading (an approval's is `toolApproval`). */
   questionEyebrow: 'Question from an agent',
   workflowEyebrow: 'Review requested by a workflow',
@@ -105,6 +109,8 @@ export const REVIEWS_COPY = {
   source: {
     askedBy: 'Asked by',
     in: 'in',
+    /** After the agent, in place of its chat, when a remote caller began the run. */
+    forRemoteAgent: 'for a remote agent',
     /** Before how long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). */
     waiting: 'waiting',
     askedAt: 'asked',

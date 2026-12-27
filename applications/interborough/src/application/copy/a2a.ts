@@ -54,6 +54,8 @@ export const A2A_COPY = {
     loadFailed: 'The agents could not be listed.',
     retry: 'Try again',
     none: 'No agents yet.',
+    /** Under the switch of an agent that runs on Codex, which stays off. */
+    codex: "Codex agents can't answer remote calls.",
   },
   pushNotifications: {
     label: 'Push notifications',

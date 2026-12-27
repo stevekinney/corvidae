@@ -135,6 +135,19 @@ describe('buildNotificationEntries', () => {
     expect(entry?.sessionId).toBeUndefined();
   });
 
+  test('a remote agent’s review opens the review, beside what waits in the same chat', () => {
+    const own = question({ sessionId: 'session-refund' });
+    const entries = buildNotificationEntries(
+      sources({ reviews: [approval({ caller: {} }), own], notifications: [] }),
+    );
+
+    expect(entries.map(({ href, sessionId }) => ({ href, sessionId }))).toEqual([
+      { href: '/chats/session-refund', sessionId: 'session-refund' },
+      { href: '/reviews?review=bureau%3Aapproval%3Arun-1%3Acall-1', sessionId: undefined },
+    ]);
+    expect(entries[1]?.chat).toBeUndefined();
+  });
+
   test('a review keeps the title of its chat, or the words for an untitled one, for a search to find it by', () => {
     const [titled] = buildNotificationEntries(sources({ reviews: [approval()] }));
     const [untitled] = buildNotificationEntries(

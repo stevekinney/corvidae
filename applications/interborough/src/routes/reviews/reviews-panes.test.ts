@@ -110,6 +110,28 @@ describe('the source line', () => {
     expect(links).toEqual(['/runs/run-77', '/runs/run-77']);
   });
 
+  test('says a remote agent asked, links neither its chat nor its run, and never reads the chat', async () => {
+    const approval = toolApprovalFixture({
+      agentName: 'researcher',
+      sessionId: 'session-remote',
+      requestedAt: Date.now() - 240_000,
+      caller: {},
+    });
+    const { container, findByTestId } = open({ reviews: [approval] });
+    await openFirst(container);
+    const source = await findByTestId('review-source');
+    expect(source.textContent?.replaceAll(/\s+/g, ' ')).toContain(
+      'Asked by Researcher for a remote agent',
+    );
+    expect(source.textContent).toContain('4 min');
+    const links = [...container.querySelectorAll('[data-review] a')].map((link) =>
+      link.getAttribute('href'),
+    );
+    expect(links).toEqual(['/agents/researcher']);
+    expect(rows(container)[0]?.textContent).toContain('Asked by a remote agent');
+    expect(stub?.callsTo('bureau.contexts.get')).toEqual([]);
+  });
+
   test('says the workflow asked, for a workflow review', async () => {
     const entry: PendingReviewEntry = {
       status: 'pending',

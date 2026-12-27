@@ -55,6 +55,16 @@ describe('what waits', () => {
     expect(waitingItems(reviews).map((item) => item.key)).toEqual(['bureau:b', 'engine:a']);
   });
 
+  test('puts what remote agents ask after the rest, each in the order given', () => {
+    const reviews = [
+      toolApprovalFixture({ id: 'r1', caller: {} }),
+      toolApprovalFixture({ id: 'a' }),
+      toolApprovalFixture({ id: 'r2', caller: {} }),
+      toolApprovalFixture({ id: 'b' }),
+    ];
+    expect(waitingItems(reviews).map((item) => item.review.id)).toEqual(['a', 'b', 'r1', 'r2']);
+  });
+
   test('lists a review once, even when the list repeats it', () => {
     const review = toolApprovalFixture({ id: 'b' });
     expect(waitingItems([review, review])).toHaveLength(1);

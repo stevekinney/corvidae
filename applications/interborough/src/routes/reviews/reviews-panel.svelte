@@ -61,7 +61,9 @@
   import type { ReviewDecisionSubmission } from './review-decision-form.svelte';
   import {
     NO_LONGER_WAITING_LINGER_MILLISECONDS,
+    isFromRemoteAgent,
     neighbourKey,
+    ownFirst,
     resolutionTone,
     resolutionWord,
     reviewLineTwo,
@@ -235,8 +237,15 @@
     for (const [key, held] of lingering) {
       if (!keys.has(key)) listed.splice(Math.min(held.index, listed.length), 0, held.item);
     }
-    return listed;
+    // One put back by its place stays among its own kind, so each band is drawn once.
+    return mode === 'waiting' ? ownFirst(listed) : listed;
   });
+  /** Whether Waiting holds both a remote caller's reviews and others, and so names each band. */
+  const bothAskers = $derived(
+    mode === 'waiting' &&
+      visible.some(({ review }) => isFromRemoteAgent(review)) &&
+      visible.some(({ review }) => !isFromRemoteAgent(review)),
+  );
   $effect(() => {
     const listed = new Set(items.map((item) => item.key));
     untrack(() => {
@@ -563,6 +572,12 @@
     return { key: `day-${String(calendarDay(at, zone))}`, label: dateLine(at, zone), detail };
   }
 
+  /** The band a waiting review is listed under when both kinds wait. */
+  function askerGroup(item: InboxItem): DataListGroup {
+    const asker = isFromRemoteAgent(item.review) ? 'remote' : 'own';
+    return { key: asker, label: REVIEWS_COPY.asker[asker] };
+  }
+
   /** Whether the empty state is the panel: nothing is listed and no review is open or named. */
   const emptied = $derived(
     phase === 'ready' &&
@@ -660,7 +675,7 @@
         storageKey="interborough-reviews"
         {...phoneViewport.current ? {} : { header: keysHint }}
         {...gone ? { notFound: goneDetail } : {}}
-        {...mode === 'done' ? { groupBy: dayGroup } : {}}
+        {...mode === 'done' ? { groupBy: dayGroup } : bothAskers ? { groupBy: askerGroup } : {}}
       >
         {#snippet list(item, row)}
           <SelectableRow
@@ -693,7 +708,11 @@
               <span class="ib-review-row__kind">
                 <span class="ib-review-row__from"
                   ><RowFacts
-                    facts={[line.kind, ...(from === undefined ? [] : [from])]}
+                    facts={[
+                      line.kind,
+                      ...(isFromRemoteAgent(item.review) ? [REVIEWS_COPY.askedByRemoteAgent] : []),
+                      ...(from === undefined ? [] : [from]),
+                    ]}
                     prose
                   /></span
                 >
