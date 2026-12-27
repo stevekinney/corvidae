@@ -1,5 +1,6 @@
 import {
   CodexHostUnavailableError,
+  CodexStartError,
   type CodexActiveTurns,
   type CodexAppServerClient,
   type CodexBilling,
@@ -47,6 +48,8 @@ export interface BoundCodexThread {
 export interface BoundCodexClient extends CodexLifecycleClient {
   /** The billing source the host chose for this client, when it says. A different one is refused. */
   readonly billing?: CodexBilling;
+  /** As `CodexClientPort.close`: `deadline` ends the wait for a turn still being created. */
+  close(options?: { readonly deadline?: Promise<unknown> }): Promise<void>;
   /** Opens a new thread. */
   startThread(
     parameters: ThreadStartParams,
@@ -137,7 +140,12 @@ export interface CodexLease {
 
 type CodexLeaseResult =
   | { readonly ok: true; readonly lease: CodexLease }
-  | { readonly ok: false; readonly reason: CodexRefusalReason };
+  | {
+      readonly ok: false;
+      readonly reason: CodexRefusalReason;
+      /** Why Codex could not start: its message tells a person what to do and holds no secret. */
+      readonly startFailure?: CodexStartError;
+    };
 
 type CodexDispatchResult<Value> =
   | { readonly ok: true; readonly value: Value }
@@ -304,7 +312,11 @@ export function createCodexConnectionBinding(
           ...(leaseOptions?.reattach === true ? { reattach: true } : {}),
         });
       } catch (error) {
-        return { ok: false, reason: unavailableReason(error) };
+        return {
+          ok: false,
+          reason: unavailableReason(error),
+          ...(error instanceof CodexStartError ? { startFailure: error } : {}),
+        };
       }
       let closing: Promise<void> | undefined;
       let asked = false;

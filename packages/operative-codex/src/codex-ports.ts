@@ -24,7 +24,11 @@ export interface CodexClientPort {
   /** The billing source selected by the host for this client, when known. */
   readonly billing?: 'plan-token' | 'api-key';
   startThread(parameters?: ThreadStartParams): Promise<CodexThreadPort>;
-  close(): Promise<void>;
+  /**
+   * Closes the client. A client that waits for a turn still being created waits no longer than
+   * `deadline`, so a caller that has already started a bounded stop keeps one bound.
+   */
+  close(options?: { readonly deadline?: Promise<unknown> }): Promise<void>;
 }
 
 /** Starts a client. The default is `CodexAppServerClient.start`. */

@@ -208,6 +208,7 @@ import { openAtAddresses, type HostAddresses } from './applications-by-address.t
 import { publishedBrowserBuildDirectory } from './build-info.ts';
 import {
   CHATGPT_CONNECTION_ID,
+  chatgptFailureRecords,
   createChatgptPlan,
   type ChatgptPlan,
   type ChatgptPlanOptions,
@@ -948,6 +949,23 @@ function hostedIngressForHost(
   });
 }
 
+/**
+ * The trusted deployment facts: what the home says it is (never inferred from its mode), and
+ * whether hosted ingress is on. Only one person's own machine, held by one instance, that can also
+ * keep a local credential is the user's installation. A hosted host (COR-3303) or a shared home
+ * with a writable local store is not, and names no environment, so the plan is refused as
+ * `deployment`.
+ */
+function environmentOfHost(
+  hosted: HostedIngress | undefined,
+  capabilities: Parameters<typeof installationEnvironment>[0],
+  localCredentialStorage: boolean,
+): ReturnType<typeof installationEnvironment> {
+  return hosted === undefined
+    ? installationEnvironment(capabilities, localCredentialStorage)
+    : undefined;
+}
+
 /** The operator's member directory: in hosted mode, the one read before the host opened. */
 function directoryOption(
   options: HostOptions,
@@ -1444,7 +1462,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     await hosted?.requireKnownActors();
     const database = redactDatabase(bungalow.database, databaseKinds);
     const stateDescription = describeDatabaseState(bungalow.database, databaseKinds);
-    const workspaceSecrets = createWorkspaceSecrets(bungalow);
+    const workspaceSecrets = createWorkspaceSecrets(bungalow, {
+      // Saving the OpenAI key is how a person chooses it for Codex.
+      published: (key) => (key === 'openai-api-key' ? held.codex?.keyChanged() : undefined),
+    });
     await workspaceSecrets.reconcile();
     const approval = await approvalSecret(bungalow);
     const delegation = await delegationSecret(bungalow);
@@ -1466,6 +1487,15 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...PLAN_CONNECTION_SOURCE,
       id: credentials.registry.idOf(PLAN_CONNECTION_SOURCE),
     };
+    // One eligibility record for the home, which the plan's policy and Codex's both read.
+    const eligibilityState = createCredentialEligibilityStore(chatgptStore, {
+      renamed: { [CHATGPT_CONNECTION_ID]: planConnection.id },
+    });
+    const confirmedEnvironment = environmentOfHost(
+      hosted,
+      bungalow.capabilities,
+      localCredentialStorage,
+    );
     // Who may list, manage and use a connection (COR-3235): the plan's dispatch and the routes ask it.
     const connectionGate = createHostConnections({
       credentials,
@@ -1494,25 +1524,16 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       describeConnection: (revision) => credentials.registry.describe(planConnection, revision),
       // The eligibility policy (COR-3221): the environment and the credential location are the
       // host's own, and the durable record lives beside the credential it governs.
-      eligibility: (binding) =>
+      eligibility: (binding, use) =>
         chatgptEligibility(
           {
-            // The trusted deployment facts: what the home says it is (never inferred from its
-            // mode), and whether hosted ingress is on. Only one person's own machine, held by one
-            // instance, that can also keep a local credential is the user's installation. A
-            // hosted host (COR-3303) or a shared home with a writable local store is not, and
-            // names no environment, so the plan is refused as `deployment`.
-            environment:
-              hosted === undefined
-                ? installationEnvironment(bungalow.capabilities, localCredentialStorage)
-                : undefined,
+            environment: confirmedEnvironment,
             localCredentialStorage,
             principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,
             deployment: bungalow.deploymentId,
-            state: createCredentialEligibilityStore(chatgptStore, {
-              renamed: { [CHATGPT_CONNECTION_ID]: planConnection.id },
-            }),
+            state: eligibilityState,
+            ...chatgptFailureRecords(use),
           },
           binding,
           planConnection.id,
@@ -1544,8 +1565,22 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       enabled: () =>
         options.plugins === undefined && held.plugins?.settings()['codex']?.enabled !== false,
       readOpenAIKey: () => workspaceSecrets.read('openai-api-key'),
+      connections: {
+        planId: planConnection.id,
+        keyId: credentials.registry.idOf({
+          provider: 'openai',
+          kind: 'api-key',
+          reference: 'openai-api-key',
+        }),
+        principal: ANONYMOUS_LOCAL_OWNER,
+        workspace: bungalow.deploymentId,
+        environment: confirmedEnvironment,
+        localCredentialStorage,
+        state: eligibilityState,
+      },
       bureau: () => held.bureau,
     });
+    held.codex = codex;
     const actualStorage =
       claimedRemoteStorage ?? createHostStorage(bungalow.database, clock.now, databaseKinds);
     held.storage = actualStorage;
@@ -1683,7 +1718,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     held.providers = providers;
     // A change to the sign-in (completed, signed out, no longer usable) reaches the catalog.
-    chatgptPlan.attach(() => providers.reload());
+    chatgptPlan.attach(async () => {
+      // A sign-in brings Codex's models back first, so the agents the reload reads again find
+      // them, also where the host started while the earlier sign-in was rejected. A sign-out
+      // asks nothing: Codex accepts no connection until it has finished.
+      const { signedIn } = await chatgptPlan.status();
+      if (signedIn) await codex.restoreModels().catch(() => undefined);
+      return providers.reload();
+    });
     // An older record a newer one superseded is removed, finishing a removal that was interrupted.
     // It never keeps the host from starting: the next start and the next sign-out try again.
     await credentials.removeSupersededRecords().catch(() => {
@@ -2790,6 +2832,7 @@ type Held = {
   reviewedWorker?: { dispose(): Promise<void> };
   providers?: ProviderManager;
   chatgptPlan?: ChatgptPlan;
+  codex?: ReturnType<typeof createCodexHost>;
   plugins?: PluginManager;
   skills?: SkillManager;
   toolSources?: ToolSourceManager;
@@ -2843,6 +2886,8 @@ async function teardown(held: Held): Promise<void> {
   await step(held.nightlyCleanUp && (() => held.nightlyCleanUp?.close()));
   await step(held.reviewedWorker && (() => held.reviewedWorker?.dispose()));
   await step(held.bureau && (() => held.bureau?.shutdown({ policy: 'detach' })));
+  // After the Bureau has detached, so a daemon turn it left running keeps running.
+  await step(held.codex && (() => held.codex?.close()));
   // After the Bureau: a run still in flight may be calling a source's tool.
   await step(held.toolSources && (() => held.toolSources?.close()));
   await step(held.replacementEngine && (() => held.replacementEngine?.[Symbol.asyncDispose]()));

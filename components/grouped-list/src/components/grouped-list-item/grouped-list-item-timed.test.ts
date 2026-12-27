@@ -157,7 +157,9 @@ describe('GroupedListItem time-led row', () => {
     expect(css).toMatch(
       /__lead-window \{[^}]*line-height: var\(--_cinder-grouped-list-item-title-line\)/,
     );
-    expect(css).toMatch(/__lead-window \{[^}]*font-variant-numeric: tabular-nums/);
+    expect(css).toMatch(
+      /__lead-window \{[^}]*font-variant-numeric: var\(\s*--cinder-grouped-list-item-lead-font-variant-numeric,\s*tabular-nums\s*\)/,
+    );
     expect(css).toMatch(
       /\n {2}\.cinder-grouped-list-item__lead-caption \{[^}]*font-size: var\(--cinder-grouped-list-item-time-caption-font-size, var\(--cinder-text-sm\)\)/,
     );

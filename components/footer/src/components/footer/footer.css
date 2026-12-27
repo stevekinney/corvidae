@@ -210,13 +210,17 @@
     margin: 0;
     padding: 0;
     display: inline-flex;
-    gap: var(--cinder-space-3);
+    gap: var(--cinder-space-4);
     flex-wrap: wrap;
   }
 
-  /* The foundation gives every list item a bottom margin. In this row it made the links' box four
-     pixels taller than the copyright's, so the centred row put the links two pixels above the
-     copyright. The row's gap spaces the items; the items carry no margin of their own. */
+  /* The foundation gives every list item a bottom margin. In the legal row it made the links' box
+     four pixels taller than the copyright's, so the centred row put the links two pixels above the
+     copyright, and in the other lists it added to their gap. Each list's gap spaces its items; the
+     items of the footer's own lists carry no margin. */
+  .cinder-footer__list > li,
+  .cinder-footer__center-links > li,
+  .cinder-footer__social > li,
   .cinder-footer__legal-links > li {
     margin: 0;
   }

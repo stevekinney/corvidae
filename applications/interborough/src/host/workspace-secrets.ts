@@ -151,7 +151,13 @@ function assertOperation(
 }
 
 /** Create one host's secret resolver; provider storage, rather than this object, arbitrates races. */
-export function createWorkspaceSecrets(home: SecretHome): WorkspaceSecrets {
+export function createWorkspaceSecrets(
+  home: SecretHome,
+  options: {
+    /** Awaited once a publication of `key` commits, before the caller hears of it. */
+    readonly published?: (key: string) => Promise<void> | undefined;
+  } = {},
+): WorkspaceSecrets {
   const provider = home.secretProvider;
   const workspaceId = home.workspaceId;
   if (provider.workspaceId !== workspaceId) {
@@ -303,17 +309,19 @@ export function createWorkspaceSecrets(home: SecretHome): WorkspaceSecrets {
         ];
       }
       if (next === 'unknown') {
-        if (await reconcileOperation({ ...operation, state: 'unknown' }))
+        if (await reconcileOperation({ ...operation, state: 'unknown' })) {
+          await options.published?.(key);
           return { outcome: 'committed', configurationHash, publishedNow: true };
+        }
         pending = [
           ...pending.filter((item) => item.id !== operationId),
           { id: operationId, state: 'unknown' },
         ];
         return { outcome: 'unknown' };
       }
-      return result.outcome === 'committed'
-        ? { ...result, configurationHash, publishedNow: true }
-        : result;
+      if (result.outcome !== 'committed') return result;
+      await options.published?.(key);
+      return { ...result, configurationHash, publishedNow: true };
     },
     async write(key, value, operationId = randomUUID()) {
       const snapshot = await home.readConfiguration();

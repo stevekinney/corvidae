@@ -4,6 +4,7 @@
  * of the whole list, in server HTML that is never hydrated, in both writing directions.
  */
 
+import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -312,6 +313,182 @@ for (const size of ['plain', 'zoom']) {
     });
   }
 }
+
+// COR-3637: a button shares the name's baseline, and a wider font than CI's breaks no word, puts no
+// row past its list and drops no button under its name.
+
+const WIDE_FONT = new URL('./server-rendered/time-column-wide-font.svelte', import.meta.url)
+  .pathname;
+/** `CINDER_WIDE_FONT=verdana` draws Verdana itself, on a host that has it. */
+const VERDANA = environmentConfiguration().cinderWideFont === 'verdana';
+/** "Fern and Fig Neighborhood Kitchen" in Verdana at 16px, in CSS pixels. */
+const VERDANA_NAME_WIDTH = 283;
+/** At least Verdana's width, and wide enough that "Neighborhood" broke before the fix. */
+const LETTER_SPACING = '0.08em';
+const WIDE_LISTS = ['image-save', 'image-long-save', 'image-suggested', 'image-suggested-save'];
+const wide = new Map<string, ServerRenderedPage>();
+
+test.beforeAll(async () => {
+  for (const size of ['plain', 'zoom']) {
+    const props = { verdana: VERDANA, spacing: LETTER_SPACING, zoom: size === 'zoom' };
+    wide.set(size, await renderServerPage(WIDE_FONT, props));
+  }
+});
+
+async function openWide(page: Page, size = 'plain'): Promise<void> {
+  await resizeAndSettle(page, { width: 900, height: 900 });
+  await openServerRenderedPage(page, wide.get(size)!, {
+    path: `/server-rendered/time-column-wide-font-${size}`,
+  });
+}
+
+test('a button’s label shares the name’s first baseline', async ({ page }) => {
+  await openWide(page);
+  for (const timeColumn of ['fixed', 'widest']) {
+    for (const width of [300, 358, 720]) {
+      const offsets = await page.getByTestId(`baseline-${timeColumn}-${width}`).evaluate((box) =>
+        [...box.querySelectorAll('.cinder-grouped-list-item')].map((row) => {
+          /** Where the first line of an element's text sits: an empty box in it ends there. */
+          const baseline = (part: string) => {
+            const element = row.querySelector(part)!;
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            let text = walker.nextNode() as Text;
+            while (text.textContent.trim() === '') text = walker.nextNode() as Text;
+            const line = document.createElement('span');
+            const mark = document.createElement('span');
+            mark.style.cssText = 'display: inline-block; inline-size: 0; block-size: 0';
+            text.replaceWith(line);
+            line.append(mark, text);
+            const at = mark.getBoundingClientRect().bottom;
+            line.replaceWith(text);
+            return at;
+          };
+          return (
+            baseline('.cinder-grouped-list-item__action') -
+            baseline('.cinder-grouped-list-item__title')
+          );
+        }),
+      );
+      expect(offsets).toHaveLength(3);
+      for (const [index, offset] of offsets.entries()) {
+        expect
+          .soft(Math.abs(offset), `${timeColumn} ${width}px row ${index}: ${offset}`)
+          .toBeLessThanOrEqual(1);
+      }
+    }
+  }
+});
+
+test('in Verdana’s width a 352px list breaks no word and keeps its button by the name', async ({
+  page,
+}) => {
+  await openWide(page);
+  const nameWidth = await page
+    .getByTestId('name-width')
+    .evaluate((name) => name.getBoundingClientRect().width);
+  // Only the stand-in has a width to prove: Verdana is as wide as the host draws it.
+  if (!VERDANA) {
+    expect(nameWidth, 'the text is at least as wide as in Verdana').toBeGreaterThanOrEqual(
+      VERDANA_NAME_WIDTH - 0.5,
+    );
+  }
+  for (const testId of WIDE_LISTS) {
+    const row = await page.getByTestId(testId).evaluate((box) => {
+      const item = box.querySelector('.cinder-grouped-list-item')!;
+      const part = (name: string) => item.querySelector(`.cinder-grouped-list-item__${name}`);
+      const broken: string[] = [];
+      for (const name of ['title', 'subtitle', 'lead-caption', 'suggested']) {
+        const element = part(name);
+        if (element === null) continue;
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          for (const match of node.textContent!.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            if (range.getClientRects().length > 1) broken.push(match[0]);
+          }
+        }
+      }
+      const title = part('title')!.getBoundingClientRect();
+      const action = part('action')?.getBoundingClientRect();
+      return {
+        broken,
+        beside:
+          action === undefined ||
+          (action.left >= title.right - 0.5 && action.top < title.bottom - 0.5),
+      };
+    });
+    expect.soft(row.broken, `${testId}: broken words`).toEqual([]);
+    expect.soft(row.beside, `${testId}: button beside the name`).toBe(true);
+  }
+});
+
+for (const size of ['plain', 'zoom']) {
+  test(`in Verdana’s width no row is wider than its list from 240px up (${size} text)`, async ({
+    page,
+  }) => {
+    await openWide(page, size);
+    const widths = Array.from({ length: 61 }, (_, index) => 240 + index * 8);
+    const failures = await page.evaluate(
+      ({ lists, widths }) =>
+        lists.flatMap((testId) => {
+          const box = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!;
+          const at = widths.filter((width) => {
+            box.style.inlineSize = `${width}px`;
+            const list = box.querySelector('ul')!;
+            const row = list.querySelector('li')!;
+            const bounds = row.getBoundingClientRect();
+            const own = list.getBoundingClientRect();
+            return (
+              list.scrollWidth > list.clientWidth ||
+              bounds.right > own.right + 0.5 ||
+              bounds.left < own.left - 0.5 ||
+              [...row.querySelectorAll('*')].some((element) => {
+                const rect = element.getBoundingClientRect();
+                return (
+                  rect.width > 0 && (rect.right > own.right + 0.5 || rect.left < own.left - 0.5)
+                );
+              })
+            );
+          });
+          return at.length === 0
+            ? []
+            : [`${testId} at ${at[0]}–${at.at(-1)}px (${at.length} widths)`];
+        }),
+      { lists: WIDE_LISTS, widths },
+    );
+    expect(failures).toEqual([]);
+  });
+}
+
+test('at 200% text a button that wraps keeps the row’s padding under it', async ({ page }) => {
+  await openWide(page, 'zoom');
+  for (const testId of ['image-save', 'image-long-save', 'image-suggested-save']) {
+    for (const width of [352, 390]) {
+      const gaps = await page.getByTestId(testId).evaluate((box, width) => {
+        box.style.inlineSize = `${width}px`;
+        const rect = (name: string) =>
+          box.querySelector(`.cinder-grouped-list-item__${name}`)!.getBoundingClientRect();
+        const row = box.querySelector('.cinder-grouped-list-item')!.getBoundingClientRect();
+        const button = box
+          .querySelector('.cinder-grouped-list-item__action .cinder-button')!
+          .getBoundingClientRect();
+        return {
+          wrapped: button.top >= rect('title').bottom - 0.5,
+          above: button.top - rect('heading').bottom,
+          below: row.bottom - button.bottom,
+        };
+      }, width);
+      const which = `${testId} at ${width}px`;
+      expect.soft(gaps.wrapped, `${which}: the button is under the name`).toBe(true);
+      // The row's own block padding is 0.625rem, 20px at this text size.
+      expect.soft(gaps.below, `${which}: under the button`).toBeGreaterThanOrEqual(19.5);
+      // A "Suggested" row keeps no room above its button for that word once it has wrapped.
+      expect.soft(gaps.above, `${which}: over the button`).toBeLessThanOrEqual(24);
+    }
+  }
+});
 
 test('each separator is as visible in forced colors as a fixed list’s', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });

@@ -38,6 +38,10 @@
     <div data-testid="{width}-set" class="{width} set">
       <GroupedList aria-label="Open now, {width}, set">{@render rows()}</GroupedList>
     </div>
+    <div data-testid="{width}-example" class="{width} readme-example">
+      <GroupedList aria-label="Open now, {width}, the README’s values">{@render rows()}</GroupedList
+      >
+    </div>
   {/each}
 
   <div data-testid="edgeless" class="wide">
@@ -64,9 +68,16 @@
     inline-size: calc(var(--cinder-space-4) * 22);
   }
 
-  /* 104px, 13px, and the 19px window and 15px subtitle of the design that needs them. */
+  /* The README's "Time column settings" example, at the default window sizes. */
+  .readme-example {
+    --cinder-grouped-list-item-time-column-width: calc(var(--cinder-space-4) * 6.75);
+    --cinder-grouped-list-item-time-caption-font-size: calc(var(--cinder-space-4) * 0.8125);
+  }
+
+  /* 108px, 13px, and the 19px window and 15px subtitle of the design that needs them: 104px, the
+     design's own width, is 4px short of "11 pm–2 am" at 19px (COR-3608). */
   .set {
-    --cinder-grouped-list-item-time-column-width: calc(var(--cinder-space-4) * 6.5);
+    --cinder-grouped-list-item-time-column-width: calc(var(--cinder-space-4) * 6.75);
     --cinder-grouped-list-item-time-caption-font-size: calc(var(--cinder-space-4) * 0.8125);
     --cinder-text-xl: calc(var(--cinder-space-4) * 1.1875);
     --cinder-text-sm: calc(var(--cinder-space-4) * 0.9375);

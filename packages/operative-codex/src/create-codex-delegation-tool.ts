@@ -59,8 +59,8 @@ export interface CreateCodexDelegationToolOptions {
   /** Starts the client. Defaults to `CodexAppServerClient.start`. */
   readonly start?: StartCodexClient | undefined;
   /**
-   * How long a cancel waits for Codex to answer `turn/interrupt` before it closes the client
-   * anyway. Defaults to five seconds.
+   * How long a cancel waits for a starting turn to arrive and for Codex to answer
+   * `turn/interrupt` before it closes the client anyway. Defaults to five seconds.
    */
   readonly interruptWaitMilliseconds?: number | undefined;
   /** The wait itself, replaceable by a test. Defaults to a real timer. */
@@ -374,32 +374,38 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         };
 
         let client: CodexClientPort | undefined;
-        let turn: CodexTurnPort | undefined;
+        // Set as soon as the turn is asked for: Codex can have it, and be asking a person about it,
+        // before the host hands it back.
+        let starting: Promise<CodexTurnPort> | undefined;
         let stopping: Promise<void> | undefined;
         let closing: Promise<void> | undefined;
         // Closes the client once, whoever asks first. Nothing to close until a client has started.
-        const closeClient = (): Promise<void> => {
+        const closeClient = (deadline?: Promise<void>): Promise<void> => {
           if (client === undefined) return Promise.resolve();
-          closing ??= client.close().catch(() => undefined);
+          closing ??= client
+            .close(deadline === undefined ? undefined : { deadline })
+            .catch(() => undefined);
           return closing;
         };
         // The turn is asked to stop and then the client is closed, whatever the stop answers.
         const stop = (): void => {
           stopping ??= (async () => {
-            if (turn !== undefined) {
-              // The close below ends the turn whether Codex took the interrupt, refused it, or never
-              // answered: the wait is bounded, since the client has no request timeout.
-              const waiting = new AbortController();
-              try {
+            // One wait for the whole cancel, from now: the interrupt, which a turn that starts late
+            // still gets, and then the close. The close below ends the turn whether Codex took the
+            // interrupt, refused it, or never answered; the client has no request timeout.
+            const waiting = new AbortController();
+            const deadline = interruptTimer(interruptWait, waiting.signal);
+            try {
+              if (starting !== undefined) {
                 await Promise.race([
-                  turn.interrupt().catch(() => undefined),
-                  interruptTimer(interruptWait, waiting.signal),
+                  starting.then((turn) => turn.interrupt()).catch(() => undefined),
+                  deadline,
                 ]);
-              } finally {
-                waiting.abort();
               }
+              await closeClient(deadline);
+            } finally {
+              waiting.abort();
             }
-            await closeClient();
           })();
         };
         signal.addEventListener('abort', stop, { once: true });
@@ -434,11 +440,10 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
             }
           }
           signal.throwIfAborted();
-          turn = await thread.startTurn(params.task, {
+          starting = thread.startTurn(params.task, {
             sandboxPolicy: CODEX_WORKSPACE_SANDBOX_POLICY,
           });
-          // An abort that came while the turn was starting finds it now.
-          if (signal.aborted) stop();
+          const turn = await starting;
 
           let message = '';
           const changedFiles = new Set<string>();
