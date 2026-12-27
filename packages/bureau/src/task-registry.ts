@@ -366,8 +366,12 @@ export interface TaskRecord {
    * with the run's own total in the write that settles it. A settlement written by another process
    * (a cancellation, an owner-lost sweep) leaves the last figure the run recorded. Absent before the
    * run's first step, and in a record written before it was kept; the view then reads `null`.
+   *
+   * COR-3643 — a {@link TaskUsage} as stored, not judged: figures this build cannot read (a wrong
+   * count, or a value a newer build added) must not hide the run they belong to. Read it through
+   * the registry's `usageOf`, which answers `undefined` for those.
    */
-  readonly usage?: TaskUsage | undefined;
+  readonly usage?: unknown;
   /**
    * COR-2526 — whether the task is stalled or looping, kept on the record so a process that does not
    * hold the run reads it. Absent when neither holds, and in a record written before it was kept.
@@ -1344,7 +1348,6 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['external'] === undefined || value['external'] === true) &&
     (value['ownerProcess'] === undefined || typeof value['ownerProcess'] === 'string') &&
     (value['pendingWakeup'] === undefined || isPendingWakeup(value['pendingWakeup'])) &&
-    (value['usage'] === undefined || isTaskUsage(value['usage'])) &&
     (value['attention'] === undefined || isStoredTaskAttention(value['attention'])) &&
     (value['overspending'] === undefined || isTaskOverspending(value['overspending'])) &&
     (value['failure'] === undefined || isTaskFailure(value['failure'])) &&
@@ -1468,12 +1471,22 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
    */
   const inheritedUsage = new Map<string, TaskUsage | undefined>();
 
+  /** The record's usage, or `undefined` when it has none or holds one this build cannot read. */
+  function usageOf(record: TaskRecord): TaskUsage | undefined {
+    if (record.usage === undefined || isTaskUsage(record.usage)) return record.usage;
+    diagnose(
+      `Ignored the unreadable usage of task "${record.taskId}"`,
+      new Error(`The usage of task "${record.taskId}" is not one this version can read.`),
+    );
+    return undefined;
+  }
+
   /** `usage` with what the task's record held before this process, and a way to keep that. */
   function usageWrite(taskId: string, usage: TaskUsage) {
     let inherited: TaskUsage | undefined;
     return {
       over(record: TaskRecord): TaskUsage {
-        inherited = inheritedUsage.has(taskId) ? inheritedUsage.get(taskId) : record.usage;
+        inherited = inheritedUsage.has(taskId) ? inheritedUsage.get(taskId) : usageOf(record);
         return withInheritedAccounting(inherited, usage);
       },
       committed: () => void inheritedUsage.set(taskId, inherited),
@@ -1544,6 +1557,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
 
   function viewOf(record: TaskRecord, reviews: readonly PendingReview[] | undefined): TaskView {
     const live = host.liveTask(record.taskId);
+    const usage = usageOf(record);
     const openWaits: TaskOpenWait[] = (reviews ?? []).map((review) =>
       review.kind === 'human-wait'
         ? { kind: 'human-wait', reviewId: review.id, signalName: review.signalName }
@@ -1646,7 +1660,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         record,
         status === 'completed' || status === 'failed' || status === 'canceled',
       ),
-      usage: record.usage === undefined ? null : taskUsageView(record.usage),
+      usage: usage === undefined ? null : taskUsageView(usage),
       attention,
       stalledSince,
       failure,
@@ -2516,7 +2530,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             live = record.settled === undefined;
             if (!live) return undefined;
             const next = write.over(record);
-            return sameTaskUsage(record.usage, next) ? undefined : { ...record, usage: next };
+            return sameTaskUsage(usageOf(record), next) ? undefined : { ...record, usage: next };
           },
           false,
           undefined,
@@ -2634,7 +2648,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             ? (record.attention?.loopingSince ?? null)
             : null,
           overspending: record.overspending ?? null,
-          costUsd: record.usage?.costUsd ?? null,
+          costUsd: view.usage?.costUsd ?? null,
           settledAt: record.settled?.at ?? null,
         });
       }

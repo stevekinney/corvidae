@@ -451,7 +451,13 @@ describe('a stored usage', () => {
   ] as const)('with a wrong %s (%j) reads as one with a wrong count', async (field, value) => {
     const wrongCount = await readWith({ ...COUNTS, promptTokens: 'three' });
     const wrongField = await readWith({ ...COUNTS, [field]: value });
-    expect(wrongField?.usage).toEqual(wrongCount?.usage as never);
-    expect(wrongField === undefined).toBe(wrongCount === undefined);
+    // The figures are not served, and the run they belong to still is.
+    for (const view of [wrongCount, wrongField]) {
+      expect(view).toMatchObject({ status: 'completed', usage: null });
+    }
+  });
+
+  it('serves no field a newer version added', async () => {
+    expect((await readWith({ ...COUNTS, invoice: 'one' }))?.usage).toEqual(COUNTS);
   });
 });
