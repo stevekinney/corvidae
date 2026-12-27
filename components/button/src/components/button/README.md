@@ -20,6 +20,8 @@ When `href` is set, the component renders as `<a>`; otherwise it renders as `<bu
 
 Set `touchFace` when the button itself should fill the 44px touch target. On coarse pointers this gives the face a 44px minimum height and width, so a small icon-only button draws as a 44px square. Set `touchFace="always"` to use the full face with both fine and coarse pointers. Compact header actions keep their usual size.
 
+Set `--cinder-button-height-xs`, `-sm`, `-md` or `-lg` to change a size's height; it holds with a mouse and with touch, and `touchFace` draws the taller of it and 44px. With none set, a button on a coarse pointer is 24, 28, 32 or 40px tall (24, 32, 40 or 48px comfortable) with a 44px hit area. Raising `--cinder-control-height-*` does not change it there. Compact header actions and `link` ignore it.
+
 ## Filled by default
 
 A Button is a pill, and with no `variant` it draws the filled `soft` face: a tinted fill with no outline, so a row of actions reads as filled controls rather than a row of boxes. `primary` is unchanged and marks the one action a region is organized around. Ask for `secondary` by name only where an outlined face is the point, such as a field's colour well.

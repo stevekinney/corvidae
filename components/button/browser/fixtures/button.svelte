@@ -3,6 +3,28 @@
 
   const query = new URLSearchParams(globalThis.location.search);
   const showCurrent = query.has('current');
+  const showHeights = query.has('heights');
+  const sizes = ['xs', 'sm', 'md', 'lg'] as const;
+  const step = (name: string, value: string) =>
+    sizes.map((size) => `--cinder-${name}-height-${size}: ${value}`).join('; ');
+  // The heights a page can ask for, and the two that must change nothing on a touch screen.
+  const heightRows = [
+    { id: 'default', label: 'No height set', style: '', density: undefined },
+    { id: 'tall', label: 'Page sets 3rem', style: step('button', '3rem'), density: undefined },
+    {
+      id: 'target',
+      label: 'Page sets 2.75rem',
+      style: step('button', '2.75rem'),
+      density: undefined,
+    },
+    {
+      id: 'raised',
+      label: 'Control step 4rem',
+      style: step('control', '4rem'),
+      density: undefined,
+    },
+    { id: 'comfortable', label: 'Comfortable', style: '', density: 'comfortable' },
+  ];
   const touchFaceSetting = query.get('touchFace');
   const touchFace = touchFaceSetting === 'always' ? 'always' : touchFaceSetting === '1';
   const currentVariants = [
@@ -15,7 +37,28 @@
   ] as const;
 </script>
 
-{#if touchFaceSetting !== null}
+{#if showHeights}
+  <div class="height-preview" data-testid="button-heights">
+    {#each heightRows as row (row.id)}
+      <p>{row.label}</p>
+      <div class="height-row" data-testid={row.id} style={row.style} data-density={row.density}>
+        {#each sizes as size (size)}
+          <Button {size} variant="secondary" label={size} data-probe={size} />
+        {/each}
+        <Button size="md" variant="secondary" iconOnly label="Add" data-probe="icon">+</Button>
+        <Button size="sm" variant="secondary" label="Face" touchFace data-probe="face" />
+        <Button
+          size="sm"
+          variant="secondary"
+          iconOnly
+          label="Face icon"
+          touchFace
+          data-probe="face-icon">+</Button
+        >
+      </div>
+    {/each}
+  </div>
+{:else if touchFaceSetting !== null}
   <div class="example-preview-row touch-face-preview" data-testid="button-touch-face">
     <Button size="sm" variant="secondary" label="Read details" {touchFace} />
     <Button size="sm" variant="secondary" iconOnly label="Search" {touchFace}>
@@ -168,6 +211,19 @@
 {/if}
 
 <style>
+  .height-preview {
+    display: grid;
+    gap: var(--cinder-space-2);
+    padding: var(--cinder-space-3);
+  }
+
+  .height-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-3);
+  }
+
   .touch-face-preview {
     display: flex;
     align-items: center;
