@@ -60,6 +60,12 @@ describe.each(INSTALLS)('a deployment for each Worker, on $install', ({ options,
       deploymentOf(own.installationId).toUpperCase(),
       deploymentOf(other.installationId).toUpperCase(),
       `${deploymentOf(other.installationId)} `,
+      // The whole name decides, not how it starts or what stands before or after the period.
+      `${deploymentOf(other.installationId)}.${own.installationId}`,
+      `${deploymentOf(own.installationId)}.${other.installationId}`,
+      `corvidae-personal-worker-${other.installationId}`,
+      `another-worker.${other.installationId}`,
+      'corvidae-personal-worker.',
       'corvidae-personal-worker',
       'anything-else',
     ])
@@ -73,6 +79,26 @@ describe.each(INSTALLS)('a deployment for each Worker, on $install', ({ options,
     await refused(world, { ...itself(other), deploymentName: deploymentOf(own.installationId) });
     await connects(itself(own), own);
     expect(await buildsOf(world, own)).toEqual(['0.0.0-noop']);
+  });
+
+  test.if(actor === 'local')('its name works in an address, period and all', async () => {
+    const own = await pairedPeer(world, actor);
+    using worker = program(world, itself(own));
+    await worker.connect();
+    const name = deploymentOf(own.installationId);
+    // As it is, and with the period encoded too.
+    for (const written of [name, name.replace('.', '%2E')]) {
+      const address = `${world.origin()}/v1/worker-deployments/${written}/drain`;
+      for (const [method, state] of [
+        ['POST', 'draining'],
+        ['DELETE', 'connected'],
+      ] as const) {
+        const response = await fetch(address, { method });
+        expect(await response.json()).toMatchObject({ deploymentName: name });
+        expect(response.status).toBe(200);
+        expect(await presenceOf(world, own, actor)).toMatchObject({ state });
+      }
+    }
   });
 
   test('a Worker whose Activities changed connects again, and may change back', async () => {
