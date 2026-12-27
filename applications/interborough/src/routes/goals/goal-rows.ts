@@ -112,9 +112,19 @@ export type GoalRow = {
 };
 
 /**
- * One goal as a row. `recorded` is what the Bureau's task for each attempt says of its run, by run:
- * only that says whether a cost was estimated or is incomplete. An attempt with no record there
- * counts the figure the goal itself holds.
+ * What one attempt cost: the record of its run's task, whose marks say whether the figure is an
+ * estimate or incomplete, keeping the amount the goal holds when the record states none.
+ */
+function attemptCostPart(
+  attempt: Goal['attempts'][number],
+  recorded: CostPart | undefined,
+): CostPart {
+  if (recorded === undefined) return attempt.usage;
+  return { ...recorded, costUsd: recorded.costUsd ?? attempt.usage.costUsd };
+}
+
+/**
+ * One goal as a row. `recorded` is what the Bureau's task for each attempt says of its run, by run.
  */
 export function goalRow(goal: Goal, recorded: ReadonlyMap<string, CostPart> = new Map()): GoalRow {
   const started = Date.parse(goal.createdAt);
@@ -130,7 +140,9 @@ export function goalRow(goal: Goal, recorded: ReadonlyMap<string, CostPart> = ne
     made: goal.usage.attempts,
     allowed: goal.bounds.maximumAttempts,
     cost: attemptsCost(
-      goal.attempts.map((attempt) => ({ usage: recorded.get(attempt.runId) ?? attempt.usage })),
+      goal.attempts.map((attempt) => ({
+        usage: attemptCostPart(attempt, recorded.get(attempt.runId)),
+      })),
     ),
     startedAt: Number.isNaN(started) ? null : started,
   };

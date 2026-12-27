@@ -216,6 +216,24 @@ describe('the context meter in the page’s words', () => {
     expect(total).not.toContain(String.fromCodePoint(0xb7));
   });
 
+  test('AC3: prints an incomplete estimate’s total as the footer (COR-3266)', async () => {
+    const total = contextTotalOf([
+      {
+        usage: { totalTokens: 118_400, costUsd: 0.31, costBasis: 'mixed', costIncomplete: true },
+      },
+    ]);
+    const { container, findByTestId } = render(ChatContextMeter, {
+      props: { report: contextReportOf(REPORT, total), labels: contextMeterLabels(total) },
+    });
+
+    await fireEvent.click(trigger(container));
+
+    const footer = await findByTestId('context-window-total');
+    expect(footer.textContent?.trim()).toBe(
+      'Used in total: 118,400 tokens, at least $0.31 (estimated)',
+    );
+  });
+
   test('draws its track with the contrast rule, so an empty window still reads as a meter in both themes (18c)', async () => {
     const css = await Bun.file(
       new URL(

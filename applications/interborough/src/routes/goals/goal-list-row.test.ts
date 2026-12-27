@@ -134,6 +134,15 @@ describe('a goal’s cost on its row (COR-2525)', () => {
     expect(formatAttemptsCost(unpriced.cost)).toBe('Price unknown');
   });
 
+  test('keeps the amount the goal holds when the task’s record states none (COR-3266)', () => {
+    const row = goalRow(
+      goalFixture('goal-1', { attempts: [attempt(0, 0.5)] }),
+      new Map([['goal-1-a0', { costUsd: null, costIncomplete: true }]]),
+    );
+
+    expect(formatAttemptsCost(row.cost)).toBe('At least $0.50');
+  });
+
   test('AC4: says nothing when no attempt has a cost, never `$0.00`', () => {
     expect(costOf([null, null])).toBeNull();
     expect(costOf([])).toBeNull();
