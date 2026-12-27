@@ -1,14 +1,14 @@
 {
   "issue": "COR-3649",
   "branch": "steve/cor-3649-worker-row-actions",
-  "checkedAt": "bb50c81108c7ad4f7635964287ace42c324c5e10",
+  "checkedAt": "09d3b67e1aaa01af13311a4ebd35f6a8097b2e8e",
   "briefVersion": "a2c93cf1cefb",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "grouped-list-item-danger-action.test.ts; grouped-list-danger-action.playwright.ts light, dark, forced colors"
+      "evidence": "ghost-danger action: grouped-list-item-danger-action.test.ts; grouped-list-danger-action.playwright.ts light, dark, forced colors, and icon on the text edge at 240, 320, 390px, ltr and rtl"
     },
     {
       "id": "AC2",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "worker-list-removal.test.ts; destructive wins over primary; failed on main"
+      "evidence": "worker-list-removal.test.ts: destructive draws ghost-danger, also with primary"
     },
     {
       "id": "AC4",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "worker-list-removal.playwright.ts ltr and rtl at 320px; both fail against main"
+      "evidence": "worker-list-removal.playwright.ts ltr and rtl at 320px"
     },
     {
       "id": "AC7",
