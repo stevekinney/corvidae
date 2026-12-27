@@ -16,8 +16,8 @@
     acceptsChanges,
     canTakeNewWork,
     defaultWorkerListCopy,
+    standingOf,
     statusOf,
-    statusTone,
   } from './worker-list.utilities.ts';
   import './worker-list.css';
 
@@ -92,7 +92,8 @@
         key: JSON.stringify(['action', action.id, occurrence]),
         label: text,
         accessibleName: named(text),
-        variant: action.primary ? 'primary' : 'secondary',
+        variant: action.destructive ? 'ghost-danger' : action.primary ? 'primary' : 'secondary',
+        ...(action.icon === undefined ? {} : { icon: action.icon }),
         changes: true,
         disabled: action.disabledReason !== undefined,
         ...(action.disabledReason === undefined
@@ -174,6 +175,7 @@
         )}
         {const labelled = $derived(capabilities?.filter((entry) => plainText(entry.label) !== ''))}
         {const buttons = $derived(actionsOf(worker))}
+        {const standing = $derived(standingOf(worker, copy.statusLabel))}
         <GroupedListItem
           aria-label={accessibleName(worker)}
           data-worker={worker.id}
@@ -195,11 +197,7 @@
           {/snippet}
           {#snippet subtitle()}
             <span class="worker-list__line" data-worker-standing>
-              <StatusDot
-                status={statusTone(status)}
-                label={copy.statusLabel(status)}
-                labelVisible
-              />
+              <StatusDot status={standing.tone} label={standing.label} labelVisible />
               <span class="worker-list__piece"><bdi>{availability(worker)}</bdi></span>
               {#if worker.id === selectedWorkerId && !drawsChoice(worker)}
                 <span class="worker-list__piece">{copy.chosen}</span>
