@@ -1,7 +1,7 @@
 {
   "issue": "COR-3661",
   "branch": "steve/cinder-escape-and-icons",
-  "checkedAt": "488942dea36c998003a94ca1eb50a12ecc21d821",
+  "checkedAt": "f5895b42002b3d8fee25f0d72a99d39a4ef8fb4a",
   "briefVersion": "62df4c2d198f",
   "status": "READY",
   "criteria": [
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "search-field-icon-size.playwright.ts unset case: 16px icons, 24px button, 48x44 target, field heights 28/32/40; measured identical on main 9ebe649f0b and on the branch (round-1/logs)"
+      "evidence": "search-field-icon-size.playwright.ts unset case: 16px icons, 24px button, 48x44 target, field heights 28/32/40, as main"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "search-field-icon-size.playwright.ts set cases, ltr and rtl: target at least 44px, inside the field, 0px over the text"
+      "evidence": "search-field-icon-size.playwright.ts set cases, ltr and rtl: 32x24 button, target at least 44px, inside the field, 0px over the text; empty and filled heights match"
     },
     {
       "id": "AC5",
