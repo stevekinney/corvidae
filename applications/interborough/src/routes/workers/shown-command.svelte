@@ -11,7 +11,7 @@
 
   let { command }: Props = $props();
 
-  const parts = $derived(command.split(/(?<=[/ ])/));
+  const parts = $derived(command.split(/(?<=[^.][/ ])/));
 </script>
 
 <Text variant="code" dir="ltr"
