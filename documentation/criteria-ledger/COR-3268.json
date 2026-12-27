@@ -1,7 +1,7 @@
 {
   "issue": "COR-3268",
   "branch": "steve/cor-3268-worker-start",
-  "checkedAt": "10ac484dec039c4e4c053e4ee97c553ebf74e5fc",
+  "checkedAt": "ef110825d1986e95e0726cd032152234f458032c",
   "briefVersion": "99f838c4bbae",
   "status": "READY",
   "criteria": [
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "worker-start.integration.test.ts: '<provider>: a second stop and a kill repeat no call after a restart'"
+      "evidence": "worker-start.integration.test.ts: '<provider>: a second stop and a kill repeat no call after a restart', 'a link to the engine that went silent holds up no second stop and no drain deadline', 'an answer that never ends, from a provider or the controller, holds up no second stop'"
     },
     {
       "id": "AC12",
@@ -68,7 +68,7 @@
     {
       "id": "AC13",
       "status": "met-on-branch",
-      "evidence": "worker-start.integration.test.ts: 'a stop exits 0 wherever it comes', 'a stop during startup, the drain deadline and a torn receipt', 'whichever of a stop and a revocation came first'"
+      "evidence": "worker-start.integration.test.ts: 'a stop exits 0 wherever it comes', 'a stop during startup, the drain deadline and a torn receipt', 'whichever of a stop and a revocation came first', 'a link to the engine that went silent holds up no second stop and no drain deadline', 'a renewal that is never answered holds up no second stop, and the note of it stays'"
     },
     {
       "id": "AC14",
