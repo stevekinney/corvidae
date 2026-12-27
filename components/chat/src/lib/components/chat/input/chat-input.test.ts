@@ -208,12 +208,17 @@ describe('ChatInput', () => {
     );
   });
 
-  test('keeps focus on Stop while the run is stopping and takes no message (COR-3265)', async () => {
+  test.each([
+    { box: 'a draft', value: 'ready' },
+    // Send is off until the update that makes it Stop.
+    { box: 'nothing', value: '' },
+  ])('keeps focus on Stop while the run is stopping, with $box typed (COR-3265)', async (row) => {
     const props = {
       id: 'stopping-focus',
       sending: true,
       allowFollowUp: true,
-      value: 'ready',
+      liveFollowUps: true,
+      value: row.value,
       onstop: () => undefined,
     };
     const rendered = render(ChatInput, props);

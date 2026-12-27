@@ -938,23 +938,22 @@
   // a Send that is disabled while the box is empty. If either held focus, hand focus to Send (or
   // the textarea while Send is disabled) before it goes, so focus is not dropped to the body. While
   // a run is stopping the box takes nothing, and the side button gives way to Stop in Send's place.
-  // The box is enabled again in the update that ends the run, so it is focused after that update.
-  async function handFocusToEditor(): Promise<void> {
+  // The same update turns Send and the box on or off, and one that is off takes no focus, so the
+  // choice is made after it.
+  async function handFocusOn(): Promise<void> {
     await tick();
-    if (status === undefined || (status.kind !== 'blocked' && !isComposerNoticeStatus(status)))
-      focusEditor();
+    if (status?.kind === 'blocked' || isComposerNoticeStatus(status)) return;
+    if (sendButtonRef?.hasAttribute('disabled') === false) sendButtonRef.focus();
+    else focusEditor();
   }
   $effect.pre(() => {
     const send = untrack(() => sendButtonRef);
     if (!showSideStopButton) {
       const stopButton = untrack(() => stopButtonRef);
-      if (stopButton !== null && document.activeElement === stopButton) {
-        if ((showStopButton || canSubmit) && send !== null) send.focus();
-        else void handFocusToEditor();
-      }
+      if (stopButton !== null && document.activeElement === stopButton) void handFocusOn();
     }
     if (!showStopButton && !canSubmit && send !== null && send.hasAttribute('data-stop')) {
-      if (document.activeElement === send) void handFocusToEditor();
+      if (document.activeElement === send) void handFocusOn();
     }
   });
 
