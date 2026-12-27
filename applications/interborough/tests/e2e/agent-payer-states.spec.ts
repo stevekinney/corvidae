@@ -5,7 +5,6 @@
  * which words is tested in `agent-file-codex-billing.test.ts` and `codex-payer-switch.integration.test.ts`.
  */
 import { request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
-
 import { readFile } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
@@ -15,7 +14,7 @@ import {
   agentFilePath,
   bureau,
   createAgentFile,
-  listedStateOf,
+  readAgent,
   removeAgent,
   writeAgentFileAtomically,
 } from './agent-support.ts';
@@ -49,6 +48,40 @@ const STOPPED = {
     'This run can’t continue after a restart, because the record of the agent it started with can’t be read. Send the message again to start a new run.',
 } as const;
 
+/** Edits the file of the agent `id`, and waits until the Bureau says of it the `problem` that makes. */
+async function editAgentFile(
+  api: APIRequestContext,
+  id: string,
+  problem: string,
+  change: (text: string) => string,
+): Promise<void> {
+  const file = await agentFilePath(api, id);
+  const text = await readFile(file, 'utf8');
+  const changed = change(text);
+  expect(changed).not.toBe(text);
+  await writeAgentFileAtomically(file, changed);
+  const problemOf = async () => {
+    const agent = await readAgent(api, id);
+    return agent.problem?.code;
+  };
+  await expect.poll(problemOf).toBe(problem);
+}
+
+/** The identifier of the last reply in the chat `contextId`, or `undefined` before there is one. */
+async function lastReplyOf(api: APIRequestContext, contextId: string): Promise<string | undefined> {
+  const response = await api.get(`/bureau/ag-ui/threads/${encodeURIComponent(contextId)}/messages`);
+  const { messages = [] } = (await response.json()) as {
+    messages?: { id: string; role: string }[];
+  };
+  return messages.findLast((message) => message.role === 'assistant')?.id;
+}
+
+/** The identifier of the chat `page` is on, once its address names it. */
+async function openChatOf(page: Page): Promise<string> {
+  await expect(page).toHaveURL(/\/chats\/(?!new)[^/?]+$/);
+  return decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1)!);
+}
+
 /**
  * The host at `path`, with an agent on it that a chat can start until `hold` names its payer, in the
  * file, as a person who edits it would: the Bureau refuses to save one that could not run.
@@ -70,12 +103,9 @@ async function prepare(request: APIRequestContext, path: string, id: string) {
     origin,
     api,
     async hold(billing: string) {
-      const file = await agentFilePath(api, id);
-      const text = await readFile(file, 'utf8');
-      const named = text.replace(/^codex:\n/m, `codex:\n  billing: ${billing}\n`);
-      expect(named).not.toBe(text);
-      await writeAgentFileAtomically(file, named);
-      await expect.poll(() => listedStateOf(api, id)).toBe('invalid');
+      await editAgentFile(api, id, 'needs-setup', (text) =>
+        text.replace(/^codex:\n( +)/m, `codex:\n$1billing: ${billing}\n$1`),
+      );
     },
     async close() {
       await removeAgent(api, id);
@@ -163,13 +193,13 @@ for (const width of [390, 1280]) {
       }
     });
 
-    test(`/agents/:agent/edit says who pays, and /chats/:chat, its fork and its stopped run say why an agent on the ${payer} can’t run, at ${width} pixels`, async ({
+    test(`/agents/:agent/edit says who pays, and /chats/:chat and its stopped run say why an agent on the ${payer} can’t run, at ${width} pixels`, async ({
       page,
       request,
       checkA11y,
     }) => {
       const id = `chat-${payer}-${width}`;
-      const { origin, api, hold, close } = await prepare(request, host, id);
+      const { origin, hold, close } = await prepare(request, host, id);
       try {
         await resizeAndSettle(page, { width, height: 900 });
         await page.goto(`${origin}${agentEditPath(id)}`);
@@ -191,9 +221,7 @@ for (const width of [390, 1280]) {
         await composer.press('Enter');
         const transcript = page.getByRole('log', { name: 'Messages' });
         await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
-        await expect(page).toHaveURL(/\/chats\/(?!new)[^/?]+$/);
-        const chat = page.url();
-        const contextId = decodeURIComponent(new URL(chat).pathname.split('/').at(-1)!);
+        const chat = `${origin}/chats/${encodeURIComponent(await openChatOf(page))}`;
 
         if (payer === 'plan') {
           for (const [state, says] of Object.entries(STOPPED)) {
@@ -209,38 +237,21 @@ for (const width of [390, 1280]) {
           await page.unrouteAll({ behavior: 'wait' });
         }
 
-        const answered = await api.get(
-          `/bureau/ag-ui/threads/${encodeURIComponent(contextId)}/messages`,
-        );
-        const { messages } = (await answered.json()) as { messages: { id: string }[] };
         await hold(payer);
-        const forked = await bureau(api, 'bureau.contexts.fork', {
-          contextId,
-          throughMessageId: messages.at(-1)!.id,
-          commandId: `fork-${id}`,
-        });
-        expect(forked.fault).toBeUndefined();
-        const { contextId: fork } = forked.result as { contextId: string };
-
         const blocked = page.locator('[data-chat-composer-status="blocked"]');
-        for (const [state, address] of [
-          ['refused', chat],
-          ['refused fork', `${origin}/chats/${encodeURIComponent(fork)}`],
-        ] as const) {
-          await page.goto(address);
-          await expect(blocked).toContainText(message);
-          await expect(blocked.getByRole('link', { name: SETUP.action })).toHaveAttribute(
-            'href',
-            '/settings/models',
-          );
-          await expect(composer).toHaveCount(0);
-          await checkA11y(`a ${state} chat at ${width}px`);
-          await captureForDesignReview(page, {
-            route: '/chats/:chat',
-            state: `${state}, ${payer}`,
-            source: SOURCE,
-          });
-        }
+        await page.goto(chat);
+        await expect(blocked).toContainText(message);
+        await expect(blocked.getByRole('link', { name: SETUP.action })).toHaveAttribute(
+          'href',
+          '/settings/models',
+        );
+        await expect(composer).toHaveCount(0);
+        await checkA11y(`a refused chat at ${width}px`);
+        await captureForDesignReview(page, {
+          route: '/chats/:chat',
+          state: `refused, ${payer}`,
+          source: SOURCE,
+        });
 
         await stopLastRun(page, message);
         await page.goto(chat);
@@ -257,4 +268,50 @@ for (const width of [390, 1280]) {
       }
     });
   }
+
+  // No Codex chat can be branched, so the fork that can't run is of an agent on a model of its own.
+  // One on a ChatGPT model the person may not use answers as one no provider here offers does.
+  test(`/chats/:chat and its fork tell a person only that the agent isn’t available, at ${width} pixels`, async ({
+    page,
+    request,
+    checkA11y,
+  }) => {
+    const id = `withheld-${width}`;
+    await createAgentFile(request, id, { name: 'Notes helper', tools: [], card: [] });
+    try {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto(`/chats/new?agent=${id}`);
+      const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+      await composer.fill('Tidy the notes');
+      await composer.press('Enter');
+      const contextId = await openChatOf(page);
+      await expect.poll(() => lastReplyOf(request, contextId)).toBeDefined();
+      const forked = await bureau(request, 'bureau.contexts.fork', {
+        contextId,
+        throughMessageId: await lastReplyOf(request, contextId),
+        commandId: `fork-${crypto.randomUUID()}`,
+      });
+      expect(forked.fault).toBeUndefined();
+      const { contextId: fork } = forked.result as { contextId: string };
+      await editAgentFile(request, id, 'unknown-model', (text) =>
+        text.replace(/^model: .*$/m, 'model: chatgpt/gpt-4.1'),
+      );
+
+      for (const [state, thread] of [
+        ['agent not available', contextId],
+        ['fork, agent not available', fork],
+      ] as const) {
+        await page.goto(`/chats/${encodeURIComponent(thread)}`);
+        const blocked = page.locator('[data-chat-composer-status="blocked"]');
+        await expect(blocked).toContainText('This agent isn’t available to you.');
+        await expect(blocked.getByRole('link', { name: SETUP.action })).toHaveCount(0);
+        await expect(composer).toHaveCount(0);
+        await expect(page.getByText(/ChatGPT|gpt-4/)).toHaveCount(0);
+        await checkA11y(`a chat whose ${state} at ${width}px`);
+        await captureForDesignReview(page, { route: '/chats/:chat', state, source: SOURCE });
+      }
+    } finally {
+      await removeAgent(request, id);
+    }
+  });
 }
