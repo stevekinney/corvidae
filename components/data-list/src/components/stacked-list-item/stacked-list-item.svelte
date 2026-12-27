@@ -29,6 +29,7 @@
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
   import {
     hydratedExpandedAttribute,
+    hydratedHiddenAttribute,
     nativeDisclosure,
     servedDisclosureAttributes,
   } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
@@ -413,7 +414,11 @@
         </summary>
       </details>
     </div>
-    <div bind:this={detailsRegion} class="cinder-stacked-list-item__details">
+    <div
+      bind:this={detailsRegion}
+      class="cinder-stacked-list-item__details"
+      hidden={hydratedHiddenAttribute(expanded)}
+    >
       {#if details}{@render details()}{/if}
     </div>
   {:else}
@@ -517,7 +522,11 @@
             <div class="cinder-stacked-list-item__detail">{@render detail()}</div>
           {/if}
           {#if details}
-            <div bind:this={detailsRegion} class="cinder-stacked-list-item__details">
+            <div
+              bind:this={detailsRegion}
+              class="cinder-stacked-list-item__details"
+              hidden={hydratedHiddenAttribute(expanded)}
+            >
               {@render details()}
             </div>
           {/if}

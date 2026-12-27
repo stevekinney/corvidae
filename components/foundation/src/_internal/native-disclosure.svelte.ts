@@ -26,6 +26,14 @@ export function hydratedExpandedAttribute(open: boolean): '' | undefined {
   return BROWSER && open ? '' : undefined;
 }
 
+/**
+ * The `hidden` value of content that stands outside the `<details>` that opens it. Server HTML never
+ * carries it, so the stylesheet alone hides it there; hydrated, focus lists read the attribute.
+ */
+export function hydratedHiddenAttribute(open: boolean): true | undefined {
+  return BROWSER && !open ? true : undefined;
+}
+
 export type NativeDisclosureOptions = {
   /** Whether the component's state says the disclosure is open. */
   open: () => boolean;

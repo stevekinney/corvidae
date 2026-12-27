@@ -167,6 +167,41 @@ for (const javaScript of [false, true]) {
   }
 }
 
+test("a row's trigger is named by the one label it draws", async ({ browser }) => {
+  for (const javaScript of [false, true]) {
+    const { context, page } = await open(browser, { javaScript, direction: 'ltr', width: 800 });
+    try {
+      for (const block of [...ROWS, 'timeline']) {
+        const summary = page.getByTestId(block).locator('summary');
+        const show = block === 'timeline' ? 'Show each' : 'Show';
+        await expect(summary).toHaveAccessibleName(new RegExp(show));
+        await expect(summary).not.toHaveAccessibleName(/Hide/u);
+        await summary.click();
+        await expect(summary).toHaveAccessibleName(/Hide/u);
+        await expect(summary).not.toHaveAccessibleName(/Show/u);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('a row that closes around the focus hands it to its summary', async ({ browser }) => {
+  const { context, page } = await open(browser, { javaScript: true, direction: 'ltr', width: 800 });
+  try {
+    for (const block of ROWS) {
+      const summary = page.getByTestId(block).locator('summary');
+      await summary.click();
+      await page.getByTestId(block).getByRole('button', { name: 'Details button' }).focus();
+      // Clicked from script, so nothing but the closing moves the focus.
+      await summary.evaluate((element: HTMLElement) => element.click());
+      await expect(summary).toBeFocused();
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test("a row's details stay hidden when the sibling rule cannot match them", async ({ browser }) => {
   const { context, page } = await open(browser, {
     javaScript: false,

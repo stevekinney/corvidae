@@ -117,7 +117,7 @@ async function waitForApprovalArrival(page: Page, rawCallId: string): Promise<vo
 /** Traverses the live approval card with real Tab events until a decision control is focused. */
 async function reachApprovalDecision(page: Page, card: Locator): Promise<void> {
   const focusableSelector =
-    'button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])';
+    'button, input, textarea, select, summary, a[href], [tabindex]:not([tabindex="-1"])';
   const focusableCount = await card.locator(focusableSelector).count();
   if (focusableCount === 0) throw new Error('approval card has no keyboard-focusable controls');
   const seenFocusIndexes = new Set<number>();
