@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3264",
+  "branch": "steve/cor-3264-worker-pairing",
+  "checkedAt": "353f51b53ab8dbc5692956efed6067ecdc0cf3a1",
+  "briefVersion": "ee0a1f060f3a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC1: the section'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC2: the rows', as amended: no location or last-seen on a row; worker-list-unreported.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-enrollment.test.ts, host-route-policy.test.ts and catalog-consumer-inventory.slow.test.ts"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC4: the pairing dialog'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC5'"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC6'"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC7'"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC8'; health-workers-pairing.spec.ts, whereKept in its three journeys"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC9'"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts, describe 'AC10'"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "health-workers-pairing.spec.ts: 'pairs with the shipped command, refuses a second use of the code, and removes access' and 'a cancelled code and an expired one pair nothing'"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "health-workers-pairing.spec.ts: 'a paired Worker with the name of a connected one changes nothing about the connected ones'; health-workers*, 05, 06 and 19 specs unchanged and passing"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "paired-workers.test.ts: 'with none, the empty state offers one secondary button'; existing component and health-workers-states tests pass unchanged; the round-2 design review is the coordinator's"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "health-workers-pairing.spec.ts: every state 'fits a phone, a tablet and a desktop', the short-phone copy case and the keyboard case"
+    }
+  ]
+}
