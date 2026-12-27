@@ -88,7 +88,8 @@ async function open(browser: Browser, { javaScript, direction, width }: State) {
  */
 async function orders(page: Page, block: string) {
   const { dom, screen } = await page.getByTestId(block).evaluate((root) => {
-    const rightToLeft = document.documentElement.dir === 'rtl';
+    // A line reads in the direction of the box that lays it out, not the document's: the decision
+    // card's actions stay left to right while their words are.
     const name = (element: Element) =>
       (element.getAttribute('aria-label') ?? element.textContent ?? '')
         .replaceAll(/\s+/gu, ' ')
@@ -97,13 +98,18 @@ async function orders(page: Page, block: string) {
       .filter((element) => element.checkVisibility() && !element.matches(':disabled'))
       .map((element) => {
         const box = element.getBoundingClientRect();
-        return { name: name(element), middle: box.top + box.height / 2, left: box.left };
+        return {
+          name: name(element),
+          middle: box.top + box.height / 2,
+          left: box.left,
+          rightToLeft: getComputedStyle(element.parentElement!).direction === 'rtl',
+        };
       });
     // Two controls whose middles are within a line of each other are on one line.
     const sorted = drawn.toSorted((a, b) =>
       Math.abs(a.middle - b.middle) > 12
         ? a.middle - b.middle
-        : (a.left - b.left) * (rightToLeft ? -1 : 1),
+        : (a.left - b.left) * (a.rightToLeft ? -1 : 1),
     );
     return { dom: drawn.map((item) => item.name), screen: sorted.map((item) => item.name) };
   });
