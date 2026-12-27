@@ -182,7 +182,11 @@ const cases = [
     ...opened,
     act: () => fireEvent.click(document.querySelector('summary')!),
   },
-  { component: 'StackedListItem', ...closed, act: press(/Show/) },
+  {
+    component: 'StackedListItem',
+    ...closed,
+    act: () => fireEvent.click(document.querySelector('summary')!),
+  },
   { component: 'Text', ...opened, act: press('Show less') },
   {
     component: 'TableOfContents',
