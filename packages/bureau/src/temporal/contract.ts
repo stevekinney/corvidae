@@ -482,13 +482,56 @@ export type StoredRunResult = Omit<
   readonly failure?: StoredRunFailure;
 };
 
+/** How two parts of one run's cost were worked out, as one. */
+function combineAccounting(
+  previous: StoredRunResult['accounting'],
+  next: StoredRunResult['accounting'],
+): StoredRunResult['accounting'] {
+  if (previous === undefined || next === undefined) return previous ?? next;
+  const bases = new Set(
+    [previous.costBasis, next.costBasis].filter((basis) => basis !== undefined),
+  );
+  const [basis] = bases;
+  const billing = [...new Set([...(previous.billing ?? []), ...(next.billing ?? [])])].toSorted();
+  return {
+    ...(basis === undefined ? {} : { costBasis: bases.size > 1 ? 'mixed' : basis }),
+    ...(previous.costIncomplete || next.costIncomplete ? { costIncomplete: true } : {}),
+    ...(billing.length > 0 ? { billing } : {}),
+    ...(previous.tokensUnstated || next.tokensUnstated ? { tokensUnstated: true } : {}),
+  };
+}
+
+/** The known cost of two parts of one run; `accounting` says when a part of it is unknown. */
+function combineCost(
+  previous: StoredRunResult['costEstimate'],
+  next: StoredRunResult['costEstimate'],
+  usage: StoredRunResult['usage'],
+): StoredRunResult['costEstimate'] {
+  if (previous === undefined || next === undefined) {
+    const only = previous ?? next;
+    return only === undefined ? undefined : { ...only, usage };
+  }
+  return {
+    ...next,
+    promptCost: previous.promptCost + next.promptCost,
+    completionCost: previous.completionCost + next.completionCost,
+    cacheWriteCost: previous.cacheWriteCost + next.cacheWriteCost,
+    cacheReadCost: previous.cacheReadCost + next.cacheReadCost,
+    ...(previous.reportedCost === undefined && next.reportedCost === undefined
+      ? {}
+      : { reportedCost: (previous.reportedCost ?? 0) + (next.reportedCost ?? 0) }),
+    totalCost: previous.totalCost + next.totalCost,
+    usage,
+  };
+}
+
 /** A run's result so far, with its next step's added. The Workflow bundle imports no Operative code. */
 export function appendStep(
   previous: StoredRunResult | undefined,
   next: StoredRunResult,
 ): StoredRunResult {
   if (previous === undefined) return next;
-  return {
+  const appended: StoredRunResult = {
     ...next,
     steps: [...previous.steps, ...next.steps],
     parts: [...previous.parts, ...next.parts],
@@ -521,6 +564,13 @@ export function appendStep(
         ? {}
         : { reportedCost: (previous.usage.reportedCost ?? 0) + (next.usage.reportedCost ?? 0) }),
     },
+  };
+  const accounting = combineAccounting(previous.accounting, next.accounting);
+  const costEstimate = combineCost(previous.costEstimate, next.costEstimate, appended.usage);
+  return {
+    ...appended,
+    ...(accounting === undefined ? {} : { accounting }),
+    ...(costEstimate === undefined ? {} : { costEstimate }),
   };
 }
 

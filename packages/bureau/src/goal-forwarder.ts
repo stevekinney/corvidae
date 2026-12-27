@@ -226,6 +226,10 @@ export function createAttemptForwarder(
       steps: reading.result.steps.length,
       tokens: reading.result.usage.total,
       ...(cost === undefined ? {} : { costUsd: cost }),
+      // Without a `costUsd` the cost is already unaccounted for.
+      ...(cost !== undefined && reading.result.accounting?.costIncomplete === true
+        ? { costIncomplete: true }
+        : {}),
     };
     try {
       await durable.engine.signal(

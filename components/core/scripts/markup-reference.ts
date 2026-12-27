@@ -120,6 +120,10 @@ const markupReferenceComponents: ReadonlyArray<{
   { component: 'callout', name: 'Callout', examples: ['variants'] },
   { component: 'stacked-list-item', name: 'StackedListItem', examples: ['basic', 'selected-row'] },
   { component: 'edge-to-edge-list', name: 'EdgeToEdgeList', examples: ['basic'] },
+  { component: 'code-block', name: 'CodeBlock', examples: ['static-markup'] },
+  { component: 'table', name: 'Table', examples: ['static-markup'] },
+  { component: 'link', name: 'Link', examples: ['static-markup'] },
+  { component: 'pagination', name: 'Pagination', examples: ['static-markup'] },
 ];
 
 const packageDirectory = resolve(import.meta.dirname, '..');
@@ -134,12 +138,16 @@ function examplePath(component: string, id: string): string {
   return resolve(scratchDirectory, `${component}-${id}.svelte`);
 }
 
-/** Server-render output carries hydration markers; a static page needs none of them. */
+/**
+ * Server-render output carries hydration markers; a static page needs none of them. Whitespace
+ * between elements is collapsed for the formatter to reflow, except inside `<pre>`, where it is the
+ * content: a highlighted block without line numbers has only line breaks between its lines.
+ */
 function stripHydrationMarkers(html: string): string {
   return html
     .replaceAll(/<!--[\s\S]*?-->/g, '')
     .replaceAll(/\sdata-cinder-adopt="[^"]*"/g, '')
-    .replaceAll(/>\s+</g, '> <');
+    .replaceAll(/(<pre\b[\s\S]*?<\/pre>)|>\s+(?=<)/g, (_match, pre?: string) => pre ?? '> ');
 }
 
 /** Every class the markup uses, base classes before modifier classes, each once. */

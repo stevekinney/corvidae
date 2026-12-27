@@ -142,8 +142,17 @@ describe('createCodexDelegationTool: the call', () => {
     });
     expect(h.fake.clients).toHaveLength(1);
     expect(client.options.cwd).toBe('/work/app');
-    expect(client.threadParameters).toEqual([
-      { cwd: '/work/app', sandbox: 'workspace-write', approvalPolicy: 'untrusted' },
+    expect(client.threadParameters).toEqual([{ cwd: '/work/app', approvalPolicy: 'untrusted' }]);
+    expect(client.turnParameters).toEqual([
+      {
+        sandboxPolicy: {
+          type: 'workspaceWrite',
+          writableRoots: [],
+          networkAccess: false,
+          excludeTmpdirEnvVar: false,
+          excludeSlashTmp: false,
+        },
+      },
     ]);
     expect(client.turnInputs).toEqual(['fix the bug']);
     expect(client.calls).toEqual(['thread/start', 'turn/start', 'close']);

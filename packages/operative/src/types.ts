@@ -578,6 +578,27 @@ export type OnErrorHook = OperativeHookMap['onError'];
  */
 export type StopCondition = (context: StepResult) => boolean | Promise<boolean>;
 
+/** How a run's cost was worked out and who its model calls bill. Nothing here is ever `false`. */
+export interface RunAccounting {
+  /**
+   * How the priced requests were priced: from the list (`estimated`), from what the provider
+   * charged (`reported`), or both (`mixed`). Absent when no request was priced.
+   */
+  costBasis?: 'estimated' | 'reported' | 'mixed' | undefined;
+  /**
+   * Part or all of a model call's cost is known to be missing from the run's cost. A cache count
+   * the provider leaves out cannot be detected and does not set this. The estimate is then low
+   * where cache tokens are counted apart from input (Anthropic), and usually high where they are
+   * part of input and so priced at the full input rate (OpenAI, Gemini, and OpenRouter when it
+   * reports no cost).
+   */
+  costIncomplete?: true | undefined;
+  /** Who the run's model calls bill, sorted and unique. A call that states none adds `unknown`. */
+  billing?: ReadonlyArray<NonNullable<TokenUsage['billing']>> | undefined;
+  /** A token count in the run's usage was not stated, so it holds a placeholder. */
+  tokensUnstated?: true | undefined;
+}
+
 /**
  * Result of a completed agent loop run.
  */
@@ -604,6 +625,12 @@ export interface RunResultBase {
    * {@link estimateCost}'s doc comment.
    */
   costEstimate?: CostEstimate | undefined;
+  /**
+   * How the run's cost was worked out and who its model calls bill. It is separate from
+   * {@link RunResultBase.costEstimate}, so it is present when there is no estimate. Absent for a
+   * run with no model call to describe.
+   */
+  accounting?: RunAccounting | undefined;
   finishReason: FinishReason;
   error?: unknown;
   schemaValidation?: { success: boolean; error?: unknown } | undefined;
@@ -914,7 +941,8 @@ export interface RunOptionsBase {
    * `costEstimation` with a priced model; `createAgent` refuses a budget without one. A run that
    * reaches `perRunUsd` ends with the finish reason `budget-exceeded` and an error naming
    * `perRunUsd`, and each `warnAt` fraction publishes one `budget.threshold` event as the run
-   * crosses it. A durable run keeps its spend across a recovery, so it neither forgets the cost
+   * crosses it. A run also ends that way after a call on a model with no price that
+   * reported no cost; a priced call that leaves usage out does not end it. A durable run keeps its spend across a recovery, so it neither forgets the cost
    * already incurred nor, as a rule, announces a threshold twice: a host that crashes after a warning is sent and before the step is saved can announce it again.
    */
   costBudget?: RunCostBudget | undefined;

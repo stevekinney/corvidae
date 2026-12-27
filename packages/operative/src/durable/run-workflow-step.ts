@@ -104,6 +104,8 @@ export interface DurableStepMemoResult {
     RunCursor,
     | 'totalUsage'
     | 'cost'
+    | 'billing'
+    | 'callWithoutUsage'
     | 'lastContent'
     | 'lastParts'
     | 'finalRowIsReplacement'
@@ -218,6 +220,8 @@ export function runStepMemo(
     const runState = createRunState();
     runState.totalUsage = { ...carriedAccumulators.totalUsage };
     runState.cost = carriedAccumulators.cost ? { ...carriedAccumulators.cost } : undefined;
+    runState.billing = [...(carriedAccumulators.billing ?? [])];
+    if (carriedAccumulators.callWithoutUsage) runState.callWithoutUsage = true;
     runState.lastContent = carriedAccumulators.lastContent;
     runState.lastParts = carriedAccumulators.lastParts;
     runState.finalRowIsReplacement = carriedAccumulators.finalRowIsReplacement;
@@ -302,6 +306,8 @@ export function runStepMemo(
       nextAccumulators: {
         totalUsage: runState.totalUsage,
         cost: runState.cost,
+        billing: runState.billing,
+        ...(runState.callWithoutUsage ? { callWithoutUsage: true as const } : {}),
         lastContent: runState.lastContent,
         lastParts: runState.lastParts,
         finalRowIsReplacement: runState.finalRowIsReplacement,

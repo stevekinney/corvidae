@@ -1,7 +1,7 @@
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, spyOn, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -127,6 +127,66 @@ test('an unknown ChatGPT account keeps the saved Codex models and says to try ag
       start.mockRestore();
     }
   } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('removes stored projects from the sessions home before a child of its own starts', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
+  const sessions = join(home, 'codex', 'sessions');
+  const executable = spyOn(codexProcess, 'executableVersion').mockResolvedValue(
+    PINNED_CODEX_VERSION,
+  );
+  const atStart: string[] = [];
+  const start = spyOn(codexProcess, 'startCodexClient').mockImplementation(async () => {
+    atStart.push(await readFile(join(sessions, 'config.toml'), 'utf8'));
+    throw new Error('No child in this test.');
+  });
+  try {
+    await mkdir(sessions, { recursive: true });
+    await writeFile(
+      join(home, 'codex', 'models.json'),
+      JSON.stringify({
+        release: PINNED_CODEX_VERSION,
+        billing: 'api-key',
+        models: [{ model: 'gpt-5', displayName: 'GPT-5' }],
+      }),
+    );
+    await writeFile(
+      join(sessions, 'config.toml'),
+      '[projects."/work/app"]\ntrust_level = "trusted"\n',
+    );
+    const host = createCodexHost({
+      home,
+      enabled: () => true,
+      plan: {
+        status: async () => ({ available: true, signedIn: false, pending: false, models: [] }),
+        accessToken: async () => 'unused',
+      },
+      readOpenAIKey: async () => 'fixture-key',
+      bureau: () => undefined,
+    });
+    await host.restoreModels();
+    const resolved = host.resolveFileAgent({
+      name: 'Release notes',
+      description: null,
+      instructions: '',
+      model: 'codex/gpt-5',
+      codex: { workingDirectory: home },
+      tools: [],
+      card: [],
+      a2a: false,
+    });
+    if (resolved === undefined || !('runner' in resolved) || resolved.runner.fork === undefined)
+      throw new Error('expected a runner that can reply');
+
+    const reply = resolved.runner.fork({ threadId: 'thread-1', lastTurnId: 'turn-1' });
+    expect(await rejectionOf(reply)).toMatchObject({ message: 'No child in this test.' });
+    expect(atStart).toHaveLength(1);
+    expect(atStart[0]).not.toContain('projects');
+  } finally {
+    executable.mockRestore();
+    start.mockRestore();
     await rm(home, { recursive: true, force: true });
   }
 });

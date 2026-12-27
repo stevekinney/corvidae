@@ -64,13 +64,16 @@ function harness(
   notifications: readonly CodexTurnEvent[] = [agentReply],
 ) {
   const calls: string[][] = [];
+  /** The parameters of every thread and turn request, in order. */
+  const requests: { method: string; parameters: unknown }[] = [];
   const steerReceived = Promise.withResolvers<void>();
   const start: NonNullable<CodexSessionRunnerOptions['start']> = async (options) => {
     calls.push(['client', options.codexHome ?? 'missing']);
     const done = Promise.withResolvers<CodexTurnResult>();
     const thread = {
       id: 'thread-1',
-      async startTurn(message: unknown) {
+      async startTurn(message: unknown, parameters?: unknown) {
+        requests.push({ method: 'turn/start', parameters });
         calls.push(['turn', String(message)]);
         return {
           id: 'turn-1',
@@ -96,15 +99,18 @@ function harness(
       },
     };
     return {
-      startThread: async () => {
+      startThread: async (parameters) => {
+        requests.push({ method: 'thread/start', parameters });
         calls.push(['start']);
         return thread;
       },
-      resumeThread: async (id: string) => {
+      resumeThread: async (id: string, parameters) => {
+        requests.push({ method: 'thread/resume', parameters });
         calls.push(['resume', id]);
         return thread;
       },
       forkThread: async (id, parameters) => {
+        requests.push({ method: 'thread/fork', parameters });
         calls.push(['fork', id, parameters?.lastTurnId ?? 'missing']);
         return { id: 'forked-thread' };
       },
@@ -120,10 +126,51 @@ function harness(
       client: { codexHome: '/codex-home' },
       start,
     });
-  return { calls, runner };
+  return { calls, requests, runner };
 }
 
 describe('Codex session runner', () => {
+  test('sets the sandbox on each turn and never on a new, resumed or forked thread', async () => {
+    const { requests, runner } = harness();
+    const run = async (state?: { threadId: string }) => {
+      await Array.fromAsync(
+        runner().runTurn(
+          input({
+            state,
+            claimInput: async (deliver) => ((await deliver?.('Go on.')) ? ['Go on.'] : []),
+          }),
+        ),
+      );
+    };
+    await run();
+    await run({ threadId: 'thread-1' });
+    await runner().fork?.({ threadId: 'thread-1', lastTurnId: 'turn-1' });
+    await run({ threadId: 'forked-thread' });
+
+    expect(requests.map(({ method }) => method)).toEqual([
+      'thread/start',
+      'turn/start',
+      'thread/resume',
+      'turn/start',
+      'thread/fork',
+      'thread/resume',
+      'turn/start',
+    ]);
+    for (const { method, parameters } of requests) {
+      if (method === 'turn/start') {
+        expect(parameters).toEqual({
+          sandboxPolicy: {
+            type: 'workspaceWrite',
+            writableRoots: [],
+            networkAccess: false,
+            excludeTmpdirEnvVar: false,
+            excludeSlashTmp: false,
+          },
+        });
+      } else expect(Object.keys(parameters as object)).not.toContain('sandbox');
+    }
+  });
+
   test('reports a native command start and completion with the same tool call', async () => {
     const command = {
       type: 'commandExecution' as const,
