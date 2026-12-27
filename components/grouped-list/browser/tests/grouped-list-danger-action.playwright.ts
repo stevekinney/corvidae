@@ -67,7 +67,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(painted.own).toBe(painted.token);
     const ordinary = await fills(page.getByRole('button', { name: 'Rename' }));
     expect(ordinary.own).not.toBe(ordinary.token);
-    expect((await danger(page, 'pair').evaluate(toneOf)).contrast).toBeGreaterThanOrEqual(4.5);
+    const words = await danger(page, 'pair').evaluate(toneOf);
+    expect(words.contrast).toBeGreaterThanOrEqual(4.5);
   });
 }
 

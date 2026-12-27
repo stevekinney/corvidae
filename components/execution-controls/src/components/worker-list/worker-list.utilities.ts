@@ -27,7 +27,7 @@ export function acceptsChanges(worker: WorkerPresentation): boolean {
   return worker.readOnly !== true && statusOf(worker) !== 'revoked';
 }
 
-export function statusTone(status: WorkerStatus): StatusDotStatus {
+function statusTone(status: WorkerStatus): StatusDotStatus {
   switch (status) {
     case 'connected':
       return 'success';

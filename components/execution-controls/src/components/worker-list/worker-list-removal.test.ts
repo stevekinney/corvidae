@@ -98,7 +98,8 @@ describe('worker standing', () => {
       const plain = drawn(status, {});
       const stood = drawn(status, { standing });
 
-      expect(stood.words).toEqual(Array(3).fill(['Finishing setup', 'pending']));
+      const word = ['Finishing setup', 'pending'];
+      expect(stood.words).toEqual([word, word, word]);
       expect(plain.words).not.toEqual(stood.words);
       expect(stood.rest).toBe(plain.rest);
     },
