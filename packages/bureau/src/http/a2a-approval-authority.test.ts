@@ -28,7 +28,7 @@ import {
   decide,
   person,
   serveCallers,
-} from '../testing/approval-authority.test-support.ts';
+} from '../testing/expired-reviews.test-support.ts';
 import { A2UI_EXTENSION_URI } from '../a2ui/catalogs.ts';
 import { COMMAND_RECEIPTS_EXTENSION_URI } from './a2a-command-receipts.ts';
 import { call as callPush, openPushBureau, webhook } from './a2a-push.test-support.ts';

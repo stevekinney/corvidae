@@ -28,7 +28,7 @@ import {
   person,
   serveCallers,
   startAsKey,
-} from './testing/approval-authority.test-support.ts';
+} from './testing/expired-reviews.test-support.ts';
 
 const MINUTE = 60_000;
 const worlds: ApprovalWorld[] = [];

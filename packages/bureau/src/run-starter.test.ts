@@ -20,7 +20,7 @@ import {
   decide,
   memberOf,
   serveCallers,
-} from './testing/approval-authority.test-support.ts';
+} from './testing/expired-reviews.test-support.ts';
 import { workflowFileText } from './testing/workflow-file-fixtures.test-support.ts';
 import { CHECK, createCheckValidator } from './testing/goal-fixtures.test-support.ts';
 

@@ -24,7 +24,7 @@ import {
   DAY,
   memberOf,
   serveCallers,
-} from '../testing/approval-authority.test-support.ts';
+} from '../testing/expired-reviews.test-support.ts';
 import { workspaceConformanceLedger } from './workspace-conformance-ledger.test-support.ts';
 import { z } from 'zod';
 
