@@ -1,19 +1,19 @@
 {
   "issue": "COR-3643",
   "branch": "steve/cor-3643-run-accounting",
-  "checkedAt": "6ca7323236400e496371d3711a6a362175a5f98d",
+  "checkedAt": "db4ba2580bde24cd6c542a15c11799e4834e5530",
   "briefVersion": "7b07b2c33dc8",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/task-run-accounting.test.ts, one case per row of the record table, durable and not; the row for a Temporal run states no usage at all."
+      "evidence": "packages/bureau/src/task-run-accounting.test.ts, one case per row of the record table, durable and not; the row for a Temporal run states no usage at all. An older record that a child joins after an approval keeps unknown."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "task-run-accounting.test.ts: 'serves every field where a task is listed, read, inspected and canceled, and on RUN_FINISHED' and 'keeps every field after the settlement and after the Bureau is opened again', exact equality."
+      "evidence": "task-run-accounting.test.ts: 'serves every field where a task is listed, read, inspected and canceled, and on RUN_FINISHED' and 'keeps every field after the settlement and after the Bureau is opened again', exact equality. RUN_FINISHED waits for a settlement still being written."
     },
     {
       "id": "AC3",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/run-accounting.test.ts: saved key, deployment key, ChatGPT plan and keyless provider, each changed or removed while the call is held, a child agent, and a code agent. run-accounting.integration.test.ts: Codex direct and delegated on a key and on the plan, with tokensUnstated and costIncomplete."
+      "evidence": "applications/interborough/src/host/run-accounting.test.ts: saved key, deployment key, ChatGPT plan and keyless provider, each changed or removed while the call is held, a child agent, and a code agent. run-accounting.integration.test.ts: Codex direct and delegated on a key and on the plan, with tokensUnstated and costIncomplete. A call that fails after it was billed says who it billed."
     },
     {
       "id": "AC6",
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "run-accounting.test.ts, 'nothing else the host answers says who a call billed, and what does names nobody'; it fails at 17 places with the strips removed."
+      "evidence": "run-accounting.test.ts, 'nothing else the host answers says who a call billed, and what does names nobody'; it fails at 17 places with the strips removed. enhanced-streaming.test.ts and decisions-operations.test.ts cover a streamed row and a decision."
     },
     {
       "id": "AC8",
