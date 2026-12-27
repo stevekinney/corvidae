@@ -460,7 +460,9 @@ describe('a blocked composer', () => {
 
       await waitFor(() => expect(row(container)?.textContent).toContain('isn’t available'));
       await waitFor(() =>
-        expect(queryByRole('button', { name: COPY.enableAndRestart })).toBeNull(),
+        expect(
+          queryByRole('button', { name: COPY.enableAndRestart })?.outerHTML ?? null,
+        ).toBeNull(),
       );
       expect(host.requests.length).toBeGreaterThan(0);
     } finally {
