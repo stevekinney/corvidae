@@ -1,4 +1,5 @@
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
+import { chatgptEligibility } from '@lostgradient/host-eligibility';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, spyOn, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -333,7 +334,16 @@ test('a plan the host policy refuses never becomes an API key (COR-3221)', async
   const home = await mkdtemp(join(tmpdir(), 'interborough-codex-'));
   try {
     const keyReads: string[] = [];
-    const host = (status: { signedIn: boolean; planUse?: 'granted'; denied?: 'selection' }) =>
+    const selected = installedConnections();
+    await chatgptEligibility(
+      { ...selected, deployment: selected.workspace },
+      { account: () => 'account-1', revision: () => 0, readCredential: async () => 'unused' },
+      selected.planId,
+    ).select(selected.planId);
+    const host = (
+      status: { signedIn: boolean; planUse?: 'granted'; denied?: 'selection' },
+      connections = installedConnections(),
+    ) =>
       createCodexHost({
         home,
         enabled: () => true,
@@ -346,18 +356,15 @@ test('a plan the host policy refuses never becomes an API key (COR-3221)', async
           keyReads.push('read');
           return 'fixture-key';
         },
-        connections: installedConnections(),
+        connections,
         bureau: () => undefined,
       });
 
-    // What the real plan answers where no policy lets the signed-in account run: a session, no use.
-    const refused = await host({ signedIn: false, planUse: 'granted' }).status();
-    // Where only the chats' selection is spent, Codex judges the plan for itself.
-    const chatsStopped = await host({
-      signedIn: false,
-      planUse: 'granted',
-      denied: 'selection',
-    }).status();
+    // What the real plan answers when its policy refuses a signed-in plan: a session, no use.
+    const chats = { signedIn: false, planUse: 'granted', denied: 'selection' } as const;
+    const refused = await host(chats).status();
+    // Where the plan has a selection the chats alone have spent, Codex judges it for itself.
+    const chatsStopped = await host(chats, selected).status();
     const noPlan = await host({ signedIn: false }).status();
 
     expect(refused).toMatchObject({ planNeedsAttention: true, billing: undefined });

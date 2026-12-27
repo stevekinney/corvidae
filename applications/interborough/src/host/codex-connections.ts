@@ -171,6 +171,16 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     return key === undefined || key.length === 0 ? undefined : key;
   }
 
+  /**
+   * Whether only the chats' verdict refuses the plan: their selection is there and spent. A home
+   * with no selection of the plan has nothing for Codex to judge.
+   */
+  async function onlyChatsRefuse(status: Awaited<ReturnType<CodexPlan['status']>>) {
+    if (status.planUse !== 'granted' || status.denied !== 'selection') return false;
+    const { state } = await facts.state.read();
+    return state.selections.has(facts.planId);
+  }
+
   /** Which credential Codex would run on now. */
   async function account() {
     const status = await plan.status();
@@ -180,8 +190,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     const accountUnknown = status.accountUnknown === true;
     // `signedIn` is the chats' verdict. A plan the chats alone have stopped is still Codex's to
     // judge, by its own policy.
-    const signedIn =
-      status.signedIn || (status.planUse === 'granted' && status.denied === 'selection');
+    const signedIn = status.signedIn || (await onlyChatsRefuse(status));
     let planSpent = false;
     if (signedIn) {
       const decision = await planPolicy.decide(facts.planId, 'direct');
@@ -611,8 +620,7 @@ export function createCodexConnections(options: CodexConnectionsOptions) {
     async recordUpgradeSelection(): Promise<void> {
       try {
         const { billing } = await account();
-        // The plan's selection is the chats' too, and only its sign-in records one.
-        if (billing !== 'api-key') return;
+        if (billing === undefined) return;
         const { eligibility, id } = policyFor(billing);
         const decision = await eligibility.decide(id, 'direct');
         if (!decision.eligible && decision.reason === 'missing-selection')

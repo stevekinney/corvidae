@@ -148,20 +148,20 @@ async function rejectedChat(harness: CodexHarness) {
 
 describe('a failed chat beside Codex', () => {
   test(
-    'a passing failure blocks neither the key nor the chats',
+    'a passing failure stops the chats and not the key',
     scenario(keyHome, async (harness) => {
       await failedChat(harness, 'transient');
       expect(await codexRuns(harness)).toEqual(RUNS);
-      expect(await harness.chatsRun()).toBe(true);
+      expect(await harness.chatsRun()).toBe(false);
     }),
   );
 
   test(
-    'a passing failure blocks neither Codex on the plan nor the chats',
+    'a passing failure stops the chats and not Codex on the plan',
     scenario({}, async (harness) => {
       await failedChat(harness, 'runtime-unavailable');
       expect(await codexRuns(harness)).toEqual(RUNS);
-      expect(await harness.chatsRun()).toBe(true);
+      expect(await harness.chatsRun()).toBe(false);
     }),
   );
 
@@ -184,12 +184,12 @@ describe('a failed chat beside Codex', () => {
   );
 
   test(
-    'a chat at the usage limit stops the sign-in, Codex on it too, and leaves the key alone',
+    'a chat at the usage limit stops the chats, not Codex on the plan, and leaves the key alone',
     scenario({}, async (harness) => {
       const chat = await harness.chatCall();
       await chat.fail('quota-exhausted');
       expect(await harness.chatsRun()).toBe(false);
-      expect(await codexRuns(harness)).toEqual(BLOCKED);
+      expect(await codexRuns(harness)).toEqual(RUNS);
       await harness.signOut();
       await harness.saveKey(API_KEY);
       await harness.host.modelChoices();
