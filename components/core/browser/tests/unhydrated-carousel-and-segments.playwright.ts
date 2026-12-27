@@ -307,12 +307,15 @@ test.describe('hydration', () => {
   test('a click with a modifier key follows the link', async ({ page, context }) => {
     const hydrate = await openHydratable(page);
     await hydrate();
+    // A route on the page does not reach the page it opens, which would go to the network.
+    await context.route(new URL(PATH, FIXTURE_ORIGIN).href, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Opened</title>' }),
+    );
 
     const opened = context.waitForEvent('page');
     await tab(page, 'Diff').click({ modifiers: ['ControlOrMeta'] });
     const popup = await opened;
-    // A new page opens blank and takes its address when the navigation commits.
-    await expect.poll(() => popup.url()).toContain('#panel-diff');
+    await popup.waitForURL(/#panel-diff$/);
     await expect(tab(page, 'Editor')).toHaveAttribute('aria-selected', 'true');
   });
 });
