@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { compileModule } from 'svelte/compiler';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import {
   applyAnchoredOverlayMaxBlockSize,
   getAnchoredOverlayAvailableHeightStyle,
@@ -380,15 +380,18 @@ describe('anchored overlay coordinate mode', () => {
       throw new Error('no layout');
     });
     // A panel widened after it was measured was placed by its narrower width.
-    const rect = HTMLButtonElement.prototype.getBoundingClientRect;
-    HTMLButtonElement.prototype.getBoundingClientRect = () => ({ width: 136 }) as DOMRect;
+    const restore = stubPrototypeMethod(
+      HTMLButtonElement.prototype,
+      'getBoundingClientRect',
+      () => ({ width: 136 }) as DOMRect,
+    );
     try {
       render(AnchoredOverlayBoundaryFixture, { size: false, widthMode: 'match-anchor' });
       await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
       await waitFor(() => expect(styles(screen.getByTestId('panel'))).toEqual(['', '', '', '']));
       expect(measured).toEqual(['fixed', '0px', '0px', '136px']);
     } finally {
-      HTMLButtonElement.prototype.getBoundingClientRect = rect;
+      restore();
     }
   });
 });
