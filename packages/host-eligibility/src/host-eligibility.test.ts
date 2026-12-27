@@ -740,10 +740,11 @@ describe('the durable record', () => {
       callBound(eligibility, 'plan', 'direct', async () => {
         throw new ProviderFailure(code);
       });
-    const decisions = async () => [
-      (await every.decide('plan', 'direct')).eligible,
-      (await lenient.decide('plan', 'direct')).eligible,
-    ];
+    const eligible = async ({ decide }: HostEligibility) => {
+      const decision = await decide('plan', 'direct');
+      return decision.eligible;
+    };
+    const decisions = async () => [await eligible(every), await eligible(lenient)];
 
     await every.select('plan');
     await fail(every, 'transient');
