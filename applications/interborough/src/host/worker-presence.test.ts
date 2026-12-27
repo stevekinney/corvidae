@@ -4,16 +4,31 @@
  * install.
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 
-import { createWorld, newKey, proof, type World } from './worker-enrollment.test-support.ts';
 import {
+  createWorld,
+  loseStanding,
+  newKey,
+  peer,
+  pluck,
+  proof,
+  ROWS,
+  SECRET_MARKER,
+  type Peer,
+  type World,
+} from './worker-enrollment.test-support.ts';
+import {
+  announcement,
   INSTALLS,
   itself,
+  pairAgain,
   pairedPeer,
+  presenceOf,
   program,
   queueOf,
   refused,
+  upgradeAnswer,
 } from './worker-presence.test-support.ts';
 
 /** Dispatches one task to an installation's queue, as a workflow would. */
@@ -106,7 +121,7 @@ describe.each(INSTALLS)('who can reach a Worker’s queue, on $install', ({ opti
       const own = await pairedPeer(world, actor);
       const queue = queueOf(own.installationId);
       const operationId = await waitingTask(world, queue);
-      const { deployment, ...manifest } = {
+      const manifest = {
         manifestVersion: 1,
         protocolVersion: 8,
         sdkVersion: '1',
@@ -136,7 +151,7 @@ describe.each(INSTALLS)('who can reach a Worker’s queue, on $install', ({ opti
           [`tasks/${queue}?activity=probe.noop&timeout=0`, undefined],
           [`tasks/${queue}/heartbeat`, attempt],
           [`tasks/${queue}/result`, attempt],
-          ['worker-sessions', { queue, manifest: { ...manifest, deployment } }],
+          ['worker-sessions', { queue, manifest }],
         ] as const) {
           const { status, text } = await call(path, headers, body);
           expect([401, 403], path).toContain(status);
@@ -192,7 +207,6 @@ describe.each(INSTALLS)('who can reach a Worker’s queue, on $install', ({ opti
 test('a program that took the ID on `default` before it was paired does not keep the Worker out', async () => {
   await using world = await createWorld({ solo: true });
   const { scopeId, code } = await world.code('local');
-  const { peer } = await import('./worker-enrollment.test-support.ts');
   const own = peer(world, scopeId);
   using impostor = program(world, { queue: 'default', workerId: own.installationId });
   await impostor.connect();
@@ -203,4 +217,364 @@ test('a program that took the ID on `default` before it was paired does not keep
     queueOf(own.installationId),
   );
   await waitUntil(() => !impostor.connected, { message: 'the impostor to be dropped' });
+});
+
+const FIVE_MINUTES = 5 * 60 * 1000;
+const streamOf = (machine: Peer): string => `/v1/tasks/${queueOf(machine.installationId)}/stream`;
+
+describe('which pairing connects', () => {
+  let world: World;
+  beforeAll(async () => {
+    world = await createWorld();
+  });
+  afterAll(async () => {
+    await world.close();
+  });
+
+  test('`confirmed` and `expired` do not', async () => {
+    const issued = await world.code();
+    const own = peer(world, issued.scopeId);
+    expect(await pluck(own.start(issued.code), 'json')).toEqual({ ok: true });
+    await refused(world, itself(own));
+    world.clock.advance(FIVE_MINUTES);
+    await refused(world, itself(own));
+  });
+
+  test('a person who is no longer an administrator loses the next connection, not the open one', async () => {
+    const own = await pairedPeer(world, 'admin');
+    using worker = program(world, itself(own));
+    await worker.connect();
+    const restore = loseStanding(world, 'demoted');
+    try {
+      expect(await presenceOf(world, own, 'other-admin')).toMatchObject({ state: 'connected' });
+      expect(worker.ready).toBe(true);
+      await worker.disconnect();
+      await refused(world, itself(own));
+    } finally {
+      restore();
+    }
+  });
+
+  // The Worker's own retrying is Weft's adapter's, which `worker-presence.integration.test.ts` runs.
+  test('a directory that cannot answer refuses for now, and the same key is let in once it can', async () => {
+    const own = await pairedPeer(world, 'admin');
+    const restore = loseStanding(world, 'failing');
+    try {
+      await refused(world, itself(own));
+    } finally {
+      restore();
+    }
+    using worker = program(world, itself(own));
+    await worker.connect();
+    expect(worker.ready).toBe(true);
+  });
+
+  test('every refusal reads the same, and the key counts only where the pairing paths take it', async () => {
+    const own = await pairedPeer(world, 'admin');
+    const revoked = await pairedPeer(world, 'admin');
+    await world.revoke(revoked.installationId);
+    const headers = proof(own.key);
+    const query = new URLSearchParams({ key: own.key.secret, keyId: own.key.keyId });
+    const answers = [
+      await upgradeAnswer(world, streamOf(own), {}),
+      await upgradeAnswer(world, streamOf(own), proof(newKey())),
+      await upgradeAnswer(world, streamOf(own), { authorization: headers['authorization']! }),
+      await upgradeAnswer(world, streamOf(own), {
+        'x-api-key': own.key.secret,
+        'x-corvidae-key-id': own.key.keyId,
+      }),
+      await upgradeAnswer(world, `${streamOf(own)}?${query}`, {}),
+      await upgradeAnswer(world, streamOf(revoked), proof(revoked.key)),
+      await upgradeAnswer(world, `/v1/tasks/${queueOf(crypto.randomUUID())}/stream`, headers),
+    ];
+    const restore = loseStanding(world, 'failing');
+    try {
+      answers.push(await upgradeAnswer(world, streamOf(own), headers));
+    } finally {
+      restore();
+    }
+    expect(new Set(answers.map((answer) => JSON.stringify(answer)))).toEqual(
+      new Set([JSON.stringify({ status: 403, body: 'This Worker cannot connect.' })]),
+    );
+    expect(await upgradeAnswer(world, streamOf(own), headers)).toMatchObject({ status: 101 });
+  });
+
+  test('a restarted host takes the Worker back with the key it has', async () => {
+    const own = await pairedPeer(world, 'admin');
+    using worker = program(world, itself(own));
+    await worker.connect();
+    await world.restart();
+    await waitUntil(() => !worker.connected, { message: 'the old socket to close' });
+    await worker.connect();
+    expect(await presenceOf(world, own, 'admin')).toMatchObject({ state: 'connected' });
+  });
+});
+
+describe('a change to a pairing closes its socket before the answer', () => {
+  let world: World;
+  beforeAll(async () => {
+    world = await createWorld({ solo: true });
+  });
+  afterAll(async () => {
+    await world.close();
+  });
+
+  test('rotating the key: the old one cannot come back, and the new one can', async () => {
+    const own = await pairedPeer(world, 'local');
+    using worker = program(world, itself(own));
+    await worker.connect();
+    const replacement = newKey();
+    expect(await pluck(own.rotate(replacement), 'json')).toEqual({ ok: true });
+    expect(await presenceOf(world, own)).toMatchObject({ state: 'offline' });
+    await waitUntil(() => !worker.connected, { message: 'the old socket to close' });
+    await refused(world, itself(own));
+    using next = program(world, itself(own, replacement));
+    await next.connect();
+    expect(await presenceOf(world, own)).toMatchObject({ state: 'connected' });
+  });
+
+  test('removing access and pairing again: only the new key connects', async () => {
+    const own = await pairedPeer(world, 'local');
+    const old = own.key;
+    using worker = program(world, itself(own));
+    await worker.connect();
+    await world.revoke(own.installationId, 'local');
+    expect(await presenceOf(world, own)).toBeUndefined();
+    await waitUntil(() => !worker.connected, { message: 'the socket to close' });
+    await pairAgain(world, own, 'local');
+    expect(await presenceOf(world, own)).toMatchObject({ state: 'offline' });
+    await refused(world, itself(own, old));
+    using next = program(world, itself(own));
+    await next.connect();
+    expect(await presenceOf(world, own)).toMatchObject({ state: 'connected' });
+  });
+
+  test('a connection that read the pairing just before it was revoked does not open', async () => {
+    const own = await pairedPeer(world, 'local');
+    const gate = world.seams.hold('read', 'pairing:');
+    const connecting = refused(world, itself(own));
+    await gate.entered;
+    await world.revoke(own.installationId, 'local');
+    gate.release();
+    await connecting;
+  });
+
+  test('a revocation whose write had an unknown end closes the socket too', async () => {
+    const own = await pairedPeer(world, 'local');
+    using worker = program(world, itself(own));
+    await worker.connect();
+    world.seams.failWrites = true;
+    try {
+      expect((await world.revoke(own.installationId, 'local')).fault).toBeDefined();
+    } finally {
+      world.seams.failWrites = false;
+    }
+    await waitUntil(() => !worker.connected, { message: 'the socket to close' });
+    // The pairing still stands, so the Worker may prove it again.
+    expect(await presenceOf(world, own)).toMatchObject({ state: 'offline' });
+    await worker.connect();
+    expect(await presenceOf(world, own)).toMatchObject({ state: 'connected' });
+  });
+});
+
+describe('what the list says of a Worker', () => {
+  let world: World;
+  beforeAll(async () => {
+    world = await createWorld({ solo: true });
+  });
+  afterAll(async () => {
+    await world.close();
+  });
+
+  const weft = async (method: string, params: object) => {
+    const response = await fetch(new URL('/jsonrpc', world.host().url), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    expect(await response.json()).toHaveProperty('result');
+  };
+
+  test('never connected, connected, drained, then offline as soon as its socket closes', async () => {
+    const own = await pairedPeer(world, 'local');
+    expect(await presenceOf(world, own)).toEqual({ state: 'offline', connections: [] });
+
+    using worker = program(world, {
+      ...itself(own),
+      capabilities: announcement(own.destination().scopeId),
+    });
+    await worker.connect();
+    const connections = [
+      { id: 'openai', provider: 'openai', billing: 'api-key', models: ['test-model'] },
+    ] as const;
+    const began = await presenceOf(world, own);
+    expect(began).toEqual({ state: 'connected', lastSeenAt: expect.any(Number), connections });
+
+    await weft('weft.workers.drain', { workerId: own.installationId });
+    expect(await presenceOf(world, own)).toEqual({ ...began, state: 'draining' });
+    await weft('weft.workers.resume', { workerId: own.installationId });
+    expect(await presenceOf(world, own)).toEqual(began);
+
+    world.clock.advance(1000);
+    await worker.disconnect();
+    await waitUntil(async () => (await presenceOf(world, own))?.state === 'offline', {
+      message: 'the Worker to read offline',
+    });
+    // Weft still holds the session for its reconnect grace, and calls it active.
+    const summaries = world.host().server.registry.getWorkerSummaries(world.clock.now());
+    expect(summaries.find(({ id }) => id === own.installationId)?.health).toBe('active');
+    const ended = await presenceOf(world, own);
+    expect(ended).toMatchObject({ state: 'offline', connections });
+    expect(ended!.lastSeenAt! - began!.lastSeenAt!).toBeGreaterThanOrEqual(1000);
+  });
+
+  test('a Weft Worker with the same name, build and Activities changes nothing', async () => {
+    const own = await pairedPeer(world, 'local', 'corvidae-personal-worker');
+    using ordinary = program(world, { queue: 'default', workerId: 'corvidae-personal-worker' });
+    await ordinary.connect();
+    expect(await presenceOf(world, own)).toEqual({ state: 'offline', connections: [] });
+  });
+
+  test('only an active Worker has a presence', async () => {
+    const issued = await world.code('local');
+    const confirmed = peer(world, issued.scopeId);
+    await confirmed.start(issued.code);
+    const revoked = await pairedPeer(world, 'local');
+    await world.revoke(revoked.installationId, 'local');
+    const others = (await world.list('local')).filter(({ state }) => state !== 'active');
+    expect(others.length).toBeGreaterThanOrEqual(2);
+    expect(others.filter((entry) => 'presence' in entry)).toEqual([]);
+  });
+
+  test('an announcement that is not as agreed is ignored whole, and the Worker still connects', async () => {
+    const own = await pairedPeer(world, 'local');
+    const good = announcement(own.destination().scopeId).interborough;
+    const [entry] = good.connections;
+    for (const interborough of [
+      'connected',
+      { ...good, version: 2 },
+      { ...good, account: 'someone' },
+      { ...good, connections: [entry, { ...entry, scope: crypto.randomUUID() }] },
+      { ...good, connections: [entry, { ...entry, email: 'someone@example.com' }] },
+      { ...good, connections: [{ ...entry, models: ['x'.repeat(257)] }] },
+      { ...good, connections: Array.from({ length: 17 }, () => entry) },
+    ]) {
+      using worker = program(world, { ...itself(own), capabilities: { interborough } });
+      await worker.connect();
+      expect(await presenceOf(world, own)).toMatchObject({ state: 'connected', connections: [] });
+      await worker.disconnect();
+      await waitUntil(async () => (await presenceOf(world, own))?.state === 'offline');
+    }
+  });
+});
+
+describe('what a restart keeps', () => {
+  test('when a Worker was last seen and what it announced, written at a start and an end alone', async () => {
+    await using world = await createWorld({ solo: true });
+    const own = await pairedPeer(world, 'local');
+    const stored = () => world.rows('presence:');
+    expect(await stored()).toEqual([]);
+    const worker = program(world, {
+      ...itself(own),
+      capabilities: announcement(own.destination().scopeId, ['kept-model']),
+    });
+    const before = world.seams.writes;
+    await worker.connect();
+    await waitUntil(() => world.seams.writes === before + 1);
+    const [[, began]] = (await stored()) as [[string, string]];
+    expect(JSON.parse(began)).toEqual({
+      version: 1,
+      lastSeenAt: expect.any(Number),
+      connections: announcement(own.destination().scopeId, ['kept-model']).interborough.connections,
+    });
+
+    world.clock.advance(60_000);
+    for (let read = 0; read < 3; read += 1) await world.list('local');
+    expect(world.seams.writes).toBe(before + 1);
+    await worker.disconnect();
+    worker[Symbol.dispose]();
+    await waitUntil(() => world.seams.writes === before + 2);
+    const ended = await presenceOf(world, own);
+    expect(ended!.lastSeenAt).toBeGreaterThan(JSON.parse(began).lastSeenAt);
+
+    await world.restart();
+    expect(await presenceOf(world, own)).toEqual(ended!);
+    expect(world.seams.writes).toBe(before + 2);
+  });
+
+  test('a session the host itself ends is recorded before its storage closes', async () => {
+    await using world = await createWorld({ solo: true });
+    const own = await pairedPeer(world, 'local');
+    const worker = program(world, itself(own));
+    await worker.connect();
+    const began = await presenceOf(world, own);
+    world.clock.advance(60_000);
+    await world.host().close();
+    worker[Symbol.dispose]();
+    await world.restart();
+    const seen = await presenceOf(world, own);
+    expect(seen!.lastSeenAt! - began!.lastSeenAt!).toBeGreaterThanOrEqual(60_000);
+  });
+
+  test('a home with no presence row, or a damaged one, lists its Workers offline and lets them in', async () => {
+    await using world = await createWorld({ solo: true });
+    const [older, damaged] = [await pairedPeer(world, 'local'), await pairedPeer(world, 'local')];
+    await world
+      .storage()
+      .put(
+        `${ROWS}presence:${damaged.installationId}`,
+        new TextEncoder().encode('{"version":2,"lastSeenAt":1,"connections":[]}'),
+      );
+    await world.restart();
+    for (const own of [older, damaged]) {
+      expect(await presenceOf(world, own)).toEqual({ state: 'offline', connections: [] });
+      await refused(world, { queue: 'default', workerId: own.installationId });
+      using worker = program(world, itself(own));
+      await worker.connect();
+      expect(await presenceOf(world, own)).toMatchObject({ state: 'connected' });
+    }
+  });
+});
+
+test('the pairing key is in no log, event, audit entry, list answer, address or stored value', async () => {
+  const said: string[] = [];
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+    spyOn(console, level).mockImplementation((...words) => {
+      said.push(Bun.inspect(words));
+    }),
+  );
+  try {
+    await using world = await createWorld({ solo: true });
+    const { engine, server } = world.host();
+    const dispatch = spyOn(engine, 'dispatchEvent');
+    const own = await pairedPeer(world, 'local');
+    using worker = program(world, {
+      ...itself(own),
+      capabilities: announcement(own.destination().scopeId),
+    });
+    await worker.connect();
+    await refused(world, { ...itself(own), queue: 'default' });
+    await refused(world, { ...itself(own), workerId: 'someone-else' });
+    const registered = Bun.inspect(server.registry.getWorker(own.installationId), { depth: 12 });
+    const listed = JSON.stringify(await world.list('local'));
+    const replacement = newKey();
+    await own.rotate(replacement);
+    await world.revoke(own.installationId, 'local');
+    await refused(world, itself(own, replacement));
+    const events = dispatch.mock.calls.map(([event]) => Bun.inspect(event, { depth: 8 }));
+    dispatch.mockRestore();
+
+    const stored: string[] = [];
+    for await (const [key, value] of world.storage().scan(''))
+      stored.push(key, Buffer.from(value).toString('latin1'));
+    const everything = { said, logged: world.logged, events, registered, listed, stored };
+    const text = JSON.stringify({ ...everything, audit: await world.audit() });
+    // The scan reads what it should: each part of it is there.
+    expect(events.length).toBeGreaterThan(0);
+    for (const part of [registered, listed, stored.join()])
+      expect(part).toContain(own.installationId);
+    expect(text.includes(SECRET_MARKER)).toBe(false);
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
 });

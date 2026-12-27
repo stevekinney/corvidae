@@ -5,6 +5,7 @@
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { RemoteWorker, type RemoteWorkerOptions } from '@lostgradient/weft';
 import { expect } from 'bun:test';
+import { request as httpRequest } from 'node:http';
 
 import {
   newKey,
@@ -96,6 +97,53 @@ export const itself = (machine: Peer, key: Key = machine.key): Claim => ({
   workerId: machine.installationId,
   headers: proof(key),
 });
+
+/** What `interborough.workers.list` says of one installation. */
+export async function presenceOf(world: World, machine: Peer, actor = 'local') {
+  const workers = await world.list(actor);
+  const found = workers.find(({ installationId }) => installationId === machine.installationId);
+  return found?.presence;
+}
+
+/** The status and body an upgrade is refused with, which a WebSocket client never shows. */
+export function upgradeAnswer(
+  world: World,
+  path: string,
+  headers: Record<string, string>,
+): Promise<{ status: number | undefined; body: string }> {
+  const { promise, resolve, reject } = Promise.withResolvers<{
+    status: number | undefined;
+    body: string;
+  }>();
+  const sent = httpRequest({
+    host: '127.0.0.1',
+    port: world.port(),
+    path,
+    headers: {
+      ...headers,
+      connection: 'Upgrade',
+      upgrade: 'websocket',
+      'sec-websocket-version': '13',
+      'sec-websocket-key': Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString(
+        'base64',
+      ),
+    },
+  });
+  sent.on('response', (response) => {
+    const chunks: Buffer[] = [];
+    response.on('data', (chunk: Buffer) => chunks.push(chunk));
+    response.on('end', () =>
+      resolve({ status: response.statusCode, body: Buffer.concat(chunks).toString() }),
+    );
+  });
+  sent.on('upgrade', (_response, socket) => {
+    socket.destroy();
+    resolve({ status: 101, body: '' });
+  });
+  sent.on('error', reject);
+  sent.end();
+  return promise;
+}
 
 /** The registration is refused, and the Worker's identifier is no more registered than it was. */
 export async function refused(world: World, claim: Claim): Promise<void> {

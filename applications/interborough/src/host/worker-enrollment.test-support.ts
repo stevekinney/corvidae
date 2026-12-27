@@ -18,6 +18,7 @@ import { join } from 'node:path';
 
 import type { ApiPrincipal } from './api-routes.ts';
 import { startHost, type Host, type HostOptions } from './host.ts';
+import type { WorkerPresenceView } from './worker-presence.ts';
 
 /** Every stored enrollment row starts with this. */
 export const ROWS = 'interborough:worker-enrollment:';
@@ -180,6 +181,7 @@ export type Listed = {
   readonly generation: number;
   readonly origin: string;
   readonly responsibleActorId: string;
+  readonly presence?: WorkerPresenceView;
 };
 
 export type WorldOptions = {

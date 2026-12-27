@@ -3,7 +3,8 @@
  * at `/bureau/jsonrpc` and `/jsonrpc`. Only a current administrator reaches them: a member, a machine
  * caller and a principal with no workspace are refused before anything is read.
  *
- * - `interborough.workers.list` answers every enrollment from the stored records alone.
+ * - `interborough.workers.list` answers every enrollment from the stored records, and whether an
+ *   `active` one is connected from the sockets its key opened (`worker-presence.ts`).
  * - `.pairing.create` answers a one-use code with the `scopeId` and this host's own loopback origin,
  *   which a Worker on this machine pairs with. Hosted mode offers no pairing.
  * - `.pairing.get` answers whether a code is unused, used (and by which installation) or expired.
@@ -22,17 +23,20 @@ import {
   type WorkspaceMembershipOptions,
 } from '@lostgradient/bureau';
 import type { Storage } from '@lostgradient/storage';
+import type { WeftServer } from '@lostgradient/weft';
 import { z } from 'zod';
 
-import { workerEnrollmentRoutes } from './worker-enrollment-routes.ts';
+import { workerConnection, workerEnrollmentRoutes } from './worker-enrollment-routes.ts';
 import {
   createWorkerEnrollment,
   EnrollmentConflictError,
   EnrollmentNotFoundError,
+  WORKER_ENROLLMENT_PREFIX,
   type EnrollmentMember,
   type Standing,
   type WorkerEnrollment,
 } from './worker-enrollment.ts';
+import { createWorkerPresence, workerPresenceSchema } from './worker-presence.ts';
 
 /** What {@link workerEnrollmentOperations} reads, asked on each call: the home is open by then. */
 export type WorkerEnrollmentOperationsHost = {
@@ -100,6 +104,8 @@ const worker = z.strictObject({
   generation: z.number(),
   origin: z.string(),
   responsibleActorId: z.string(),
+  /** Whether an `active` Worker is connected, and what it last said it may call. */
+  presence: workerPresenceSchema.optional(),
 });
 
 /**
@@ -248,11 +254,22 @@ type HostWorkerEnrollmentOptions = {
       }
     | undefined;
   readonly pairingOrigin: () => string | undefined;
+  /** Weft's Worker registry, or `undefined` before its server exists. */
+  readonly registry: () => WeftServer['registry'] | undefined;
 };
 
-/** Enrollment as one host serves it: its machine routes and its catalog operations. */
+/**
+ * Enrollment as one host serves it: its machine routes, its catalog operations, and the sockets its
+ * Workers connect with.
+ */
 export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions) {
   const { directory } = options;
+  const presence = createWorkerPresence({
+    storage: options.storage,
+    now: options.now,
+    rowPrefix: `${WORKER_ENROLLMENT_PREFIX}presence:`,
+    registry: options.registry,
+  });
 
   const membership = async (owner: string): Promise<WorkspaceMembership | null> => {
     if (directory.resolveOwnerMembership === undefined)
@@ -277,6 +294,7 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     storage: options.storage,
     now: options.now,
     standing,
+    presence,
     // Strict, so a record the trail would drop (a shutdown) is refused and said rather than lost.
     audit: async ({ type, actor, subject, installationId, generation, reason }) => {
       const trail = options.auditTrail();
@@ -310,5 +328,9 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
   return {
     routes: workerEnrollmentRoutes(enrollment),
     operations: workerEnrollmentOperations(() => host),
+    presence,
+    /** Before the listener opens: no other program may take a paired Worker's identifier. */
+    reserveStored: enrollment.reserveStored,
+    connect: workerConnection(enrollment, presence),
   };
 }
