@@ -13,6 +13,7 @@ import {
   taskFixture,
 } from '~/src/lib/bureau-fixtures.test-support.ts';
 import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { NO_KEY_CASES } from '~/src/lib/format/no-key-cases.test-support.ts';
 import RunListRow from './run-list-row.svelte';
 import { buildRunRows, runListRows, type RunRow } from './run-rows.ts';
 
@@ -134,6 +135,102 @@ describe('the cost of an instance of a workflow file', () => {
       partial: true,
     });
     expect(rowsOf(engineRow(), step('s1', null))[0]?.cost).toBeNull();
+  });
+});
+
+describe('the cost text in the Cost column (COR-3266)', () => {
+  const recorded = (
+    costUsd: number | null,
+    extra: Partial<NonNullable<TaskView['usage']>>,
+  ): NonNullable<TaskView['usage']> => ({ ...usage(costUsd), ...extra });
+  const textOf = (rows: readonly RunRow[]): (string | undefined)[] =>
+    rows.map((row) => {
+      cleanup();
+      return cellOf(row);
+    });
+
+  test.each([
+    ['$0.12', recorded(0.12, { costBasis: 'reported' })],
+    ['$0.12 (estimated)', recorded(0.12, { costBasis: 'mixed' })],
+    ['At least $0.12', recorded(0.12, { costBasis: 'reported', costIncomplete: true })],
+    [
+      'At least $0.12 (estimated)',
+      recorded(0.12, { costBasis: 'estimated', costIncomplete: true }),
+    ],
+    ['Price unknown', recorded(null, { costIncomplete: true, billing: ['plan'] })],
+  ] as const)('AC11: a run’s row says `%s`', (words, reported) => {
+    const rows = rowsOf(taskFixture({ id: 'run-a', status: 'completed', usage: reported }));
+
+    expect(textOf(rows)).toEqual([words]);
+  });
+
+  test('AC11: a goal’s attempt says its task’s cost text', () => {
+    const goal = goalFixture('goal-1', {
+      attempts: [goalAttemptFixture('goal-1-a0', { usage: { steps: 1, tokens: 1, costUsd: 0.5 } })],
+    });
+    const rows = runListRows(
+      buildRunRows({
+        tasks: [
+          taskFixture({
+            id: 'goal-1-a0',
+            status: 'completed',
+            usage: recorded(0.5, { costBasis: 'estimated' }),
+          }),
+        ],
+        goals: [goal],
+        chats: [],
+      }),
+    );
+
+    expect(textOf(rows)).toEqual(['$0.50 (estimated)']);
+  });
+
+  test('AC16: a workflow instance’s row carries its steps’ marks', () => {
+    const step = (id: string, reported: NonNullable<TaskView['usage']>) =>
+      taskFixture({
+        id,
+        status: 'completed',
+        origin: { kind: 'parent', parentRunId: 'instance-1' },
+        usage: reported,
+      });
+
+    const rows = rowsOf(
+      step('s1', recorded(0.25, { costBasis: 'estimated' })),
+      step('s2', recorded(null, { costIncomplete: true })),
+    );
+
+    expect(textOf(rows)).toEqual(['At least $0.25 (estimated)']);
+    cleanup();
+    expect(textOf(rowsOf(step('s1', recorded(null, { costIncomplete: true }))))).toEqual([
+      'Price unknown',
+    ]);
+  });
+});
+
+describe('a run that used no API key, on its row (COR-3266)', () => {
+  test.each(NO_KEY_CASES)('says $record', ({ usage: recorded, cost }) => {
+    const [row] = rowsOf(taskFixture({ id: 'run-a', status: 'completed', usage: recorded }));
+    if (row === undefined) throw new Error('No row was made.');
+
+    expect(cellOf(row)).toBe(cost);
+  });
+
+  test('says no sum is partial when no part of it is known', () => {
+    const [row] = rowsOf(
+      taskFixture({
+        id: 'run-a',
+        status: 'completed',
+        usage: { ...usage(null), costIncomplete: true },
+      }),
+    );
+    if (row === undefined) throw new Error('No row was made.');
+    const { container } = render(RunListRow, {
+      props: { row, now: NOW, zone: 'America/Chicago', agentLabel: (name: string) => name },
+    });
+    const cell = container.querySelector('[data-testid="run-cost"]');
+
+    expect(cell?.textContent).toBe(COST_COPY.unpriced);
+    expect(cell?.getAttribute('title')).toBe(COST_COPY.column);
   });
 });
 

@@ -28,6 +28,11 @@ export type ChatReplyDetailsContent = {
    * priced is unknown, never free, so the line is left out and never says `$0.00`.
    */
   readonly cost: string | undefined;
+  /**
+   * Who the run billed, one entry for each source the host names, such as `Your API key`. Left out,
+   * or empty, when the host recorded none.
+   */
+  readonly billingSources?: readonly string[] | undefined;
 };
 
 /** The words the reply details print; a host translates them. */
@@ -64,6 +69,8 @@ export type ChatReplyDetailsLabels = {
   readonly usageNote: string;
   /** The label beside the amount a run cost. */
   readonly cost: string;
+  /** The label beside who the run billed. */
+  readonly billingSource?: string | undefined;
 };
 
 /** The English words of the reply details. */
@@ -84,16 +91,18 @@ export const DEFAULT_REPLY_DETAILS_LABELS: ChatReplyDetailsLabels = {
   usage: 'What this run used',
   usageNote: 'Counted across every step of the run, not this reply alone.',
   cost: 'Cost',
+  billingSource: 'Billing source',
 };
 
-/** Whether there is nothing to print: no plan, no context, no usage and no cost. */
+/** Whether there is nothing to print: no plan, no context, no usage, no cost and no billing. */
 export function isEmptyReplyDetails(content: ChatReplyDetailsContent): boolean {
   return (
     content.model === undefined &&
     content.why === undefined &&
     content.saw === undefined &&
     content.usage.length === 0 &&
-    content.cost === undefined
+    content.cost === undefined &&
+    (content.billingSources?.length ?? 0) === 0
   );
 }
 

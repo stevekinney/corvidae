@@ -264,6 +264,14 @@ if (CAPTURING) {
               : { ...goal, attempts: pricedAttempts((goal['attempts'] as Json[]) ?? [], priced) };
           }),
         }));
+        // The goal's own amounts are the case's: what the attempts' tasks recorded is left out.
+        await rewriteBureauAnswer(page, 'bureau.tasks.list', (result) => ({
+          ...result,
+          tasks: ((result['tasks'] as Json[] | undefined) ?? []).map((task) => ({
+            ...task,
+            usage: null,
+          })),
+        }));
         await openAt(page, '/goals', width);
 
         const cost = (id: string) =>
@@ -343,7 +351,11 @@ async function priceStreamedRuns(page: Page, costUsd: number | null): Promise<vo
     const value = costUsd === null ? 'null' : String(costUsd);
     await route.fulfill({
       response,
-      body: text.replaceAll(/"costUsd":\s*[^,}\]]+/g, `"costUsd":${value}`),
+      // The host's stub model states no usage, which the Bureau marks; these cases are of a run
+      // recorded without those marks.
+      body: text
+        .replaceAll(/"(?:costIncomplete|tokensUnstated)":true,/g, '')
+        .replaceAll(/"costUsd":\s*[^,}\]]+/g, `"costUsd":${value}`),
     });
   });
 }
