@@ -126,7 +126,15 @@ for (const surface of ['modal', 'drawer'] as const) {
 for (const width of [320, 390, 1280]) {
   test.describe(`at ${width}px`, () => {
     // A phone has a touch screen, where the days are larger and the calendar taller.
-    test.use(width < 500 ? { hasTouch: true, isMobile: true } : {});
+    test.use(
+      width < 500
+        ? {
+            hasTouch: true,
+            // Firefox has no mobile emulation.
+            isMobile: async ({ browserName }, use) => use(browserName !== 'firefox'),
+          }
+        : {},
+    );
 
     for (const kind of ['date-picker', 'date-range'] as const) {
       for (const surface of ['modal', 'drawer'] as const) {
