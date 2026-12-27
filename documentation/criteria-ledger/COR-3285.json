@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3285",
+  "branch": "steve/cor-3285-installable-package",
+  "checkedAt": "56a6f28c10a5d864cab5dcc2b08fed7cbac692bb",
+  "briefVersion": "b7af445901ff",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-installed.integration.test.ts: the AC1 tests; package-candidate.test.ts: arguments and folder"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-installed.integration.test.ts: 'holds exactly its files, a generated manifest and no links'"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-installed.integration.test.ts: 'is the same bytes from another checkout folder'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-installed.integration.test.ts: 'holds nothing of the builder or its environment'; shown failing with the manifest substitution disabled"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-installed.integration.test.ts on macOS: the completed call and the .env test; the Linux run is recorded on the pull request"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-installed.integration.test.ts: CONNECT proxy with a test certificate; models fails without NODE_EXTRA_CA_CERTS"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "worker-installed.integration.test.ts: 'refuses without a new enough Bun'"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "worker-installed.integration.test.ts: 'fails its check once the bundle is deleted'"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "package-candidate.test.ts: third-party notices; worker-installed.integration.test.ts: a notice for every package"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/README.md 'Installing a candidate', just before 'Commands'"
+    }
+  ]
+}
