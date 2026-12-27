@@ -86,7 +86,7 @@ test.describe('before the script, JavaScript off', () => {
     await expect(submitOf(page, 'answers')).toBeDisabled();
 
     await submitOf(page, 'answers').click({ force: true });
-    for (const selector of ['#answers-name', '#answers-seats', '#lone-note']) {
+    for (const selector of ['#answers-4_name', '#answers-5_seats', '#lone-4_note']) {
       await page.locator(selector).fill('3');
       await page.locator(selector).press('Enter');
     }
@@ -114,8 +114,8 @@ test('hydration releases Submit, moves nothing and sends what was typed first', 
   await openServerRenderedPage(page, rendered, { path: PATH });
   for (const url of styles) await page.addStyleTag({ url });
 
-  const name = page.locator('#answers-name');
-  const seats = page.locator('#answers-seats');
+  const name = page.locator('#answers-4_name');
+  const seats = page.locator('#answers-5_seats');
   await name.fill('Ada');
   await seats.fill('3');
   await name.press('Enter');

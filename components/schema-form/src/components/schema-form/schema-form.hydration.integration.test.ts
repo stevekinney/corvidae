@@ -43,7 +43,7 @@ const served = (html: string) => {
   return submitOf(container);
 };
 
-async function hydrated(html: string, props: Record<string, unknown>) {
+async function hydrated(html: string, props: typeof enabled) {
   const result = hydrateServerHtml(SchemaForm, html, props);
   await tick();
   expect(result.warnings.filter((warning) => /hydration/i.test(warning))).toEqual([]);

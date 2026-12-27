@@ -306,18 +306,17 @@
   setSegmentedControlContext(contextValue);
 
   /** A native input that holds focus turns `inert` at mount, so its label takes the focus over. */
-  function keepFocus(): void {
+  async function keepFocus(): Promise<void> {
     const focused = document.activeElement;
     if (!servedStrip?.contains(focused) || !(focused instanceof HTMLInputElement)) return;
-    const label = focused.parentElement;
-    void tick().then(() => {
-      if (label?.isConnected) label.focus();
-    });
+    const option = focused.parentElement;
+    await tick();
+    if (option?.isConnected) option.focus();
   }
 
   // Runs after every segment has registered.
   onMount(() => {
-    keepFocus();
+    void keepFocus();
     mounted = true;
     if (servedChoices === undefined) return;
     if (selectionMode !== 'multiple') {

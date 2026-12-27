@@ -1417,7 +1417,7 @@
     {:else if !mounted && !bare}
       <!-- With no button of its own, a form still submits on Enter. A disabled default button is
            what stops that with no script. -->
-      <button type="submit" disabled hidden></button>
+      <button type="submit" aria-label={submitLabel} disabled hidden></button>
     {/if}
   {/if}
 </svelte:element>
