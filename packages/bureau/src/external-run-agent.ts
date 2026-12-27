@@ -20,7 +20,7 @@ const UNREADABLE_RECORD_MESSAGE =
 
 /** What the task of a run says when its agent would now run on another account. */
 const CHANGED_ACCOUNT_MESSAGE =
-  'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.';
+  'This run started on another account than the one its agent uses now, so it stopped. Send the message again to start a new run.';
 
 /** The agent a recovered external run goes on with, or why it may not. */
 export type ExternalRunAgent =

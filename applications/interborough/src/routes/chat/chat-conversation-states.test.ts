@@ -1148,6 +1148,25 @@ describe('the last turn’s outcome and its recovery commands (COR-2725)', () =>
     expect(container.textContent).not.toContain('Retry keeps');
   });
 
+  test('a stopped run that says to send the message again keeps Retry, and does not also say what it keeps (COR-3265)', async () => {
+    const statusMessage =
+      'This run started on another account than the one its agent uses now, so it stopped. Send the message again to start a new run.';
+    const failed = stoppedRun('failed')() as { tasks: object[] };
+    serve(ONLY_TOOLS('finished'), {
+      answers: {
+        'bureau.tasks.list': () => ({
+          ...failed,
+          tasks: failed.tasks.map((task) => ({ ...task, statusMessage })),
+        }),
+      },
+    });
+    const { container, findByRole } = mount();
+
+    await findByRole('button', { name: 'Retry' });
+    expect(container.textContent).toContain('Send the message again to start a new run.');
+    expect(container.textContent).not.toContain('Retry keeps');
+  });
+
   test('a turn of only tool calls that failed is one danger alert with Retry and Why it failed, and no status line beside a second Retry', async () => {
     serve(ONLY_TOOLS('finished'), { answers: { 'bureau.tasks.list': stoppedRun('failed') } });
     const { container, findByRole } = mount();

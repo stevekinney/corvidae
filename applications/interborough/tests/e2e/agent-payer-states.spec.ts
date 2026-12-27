@@ -41,7 +41,7 @@ const PAYERS = [
 /** What a run stopped by a restart says, when its agent can still run. */
 const STOPPED = {
   'account changed':
-    'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.',
+    'This run started on another account than the one its agent uses now, so it stopped. Send the message again to start a new run.',
   'account not recorded':
     'This run started before Interborough recorded which account pays for it, so it can’t continue after a restart. Send the message again to start a new run.',
   'record unreadable':

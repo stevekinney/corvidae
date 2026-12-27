@@ -650,9 +650,14 @@
   const codexSetup = $derived(codexSetupNeeded(refusal?.problem));
   // COR-3265: any other agent the Bureau lists for nobody to start, or will not show this person. The
   // Bureau answers a person who may not use the agent's model as if there were no such model, and says
-  // no more, so neither does the chat: every one of them reads the same.
+  // no more, so neither does the chat: every one of them reads the same. Only a new run asks whether
+  // the agent can be started: a message sent while a run is going, or waits on the person, joins that
+  // run, so the composer stays. So it does for an agent that is being tried (`try:`), which no list
+  // holds and which the Bureau starts.
   const agentNotAvailable = $derived(
     agent !== '' &&
+      !agent.startsWith('try:') &&
+      (choosing || (!session.streaming && context.data?.activity === 'idle')) &&
       agents.data !== undefined &&
       agentSummary === undefined &&
       (refusal?.state === 'invalid' ||
@@ -1553,8 +1558,9 @@
   function turnState(message: Message): ChatTurnState | undefined {
     const state = turnStateFromOutcome(outcome, message);
     if (state?.kind !== 'failed') return state;
-    // Nothing can be retried while the agent can't run, so the turn doesn't say what Retry keeps.
-    if (refusedHere !== undefined) {
+    // Nothing can be retried while the agent can't run, and a cause that says to send the message
+    // again has said what to do, so neither turn adds what Retry keeps.
+    if (refusedHere !== undefined || state.cause?.includes('Send the message again')) {
       const explained = failedTurnExplanation && { explanationLink: failedTurnExplanation };
       return { ...state, ...explained, keeps: '' };
     }

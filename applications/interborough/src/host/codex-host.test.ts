@@ -522,6 +522,12 @@ test.each([
     after: { plan: false, key: false },
     says: 'This agent is set to use your OpenAI API key, but no key is saved. Add one to run it.',
   },
+  {
+    named: 'api-key',
+    before: { plan: false, key: true },
+    after: { plan: true, key: false },
+    says: 'This agent is set to use your OpenAI API key, but no key is saved. Sign out of ChatGPT and add one to run it.',
+  },
   // The key is saved and no plan is in use, so only the sign-in that needs attention is in the way.
   {
     named: 'api-key',
@@ -583,6 +589,24 @@ test('an agent on the key says to add one once a sign-in that needed attention i
     accounts.expired = false;
     await codex.host.refreshAccount();
     expect(codex.resolve('api-key')).toMatchObject({ message: expect.stringContaining('Add one') });
+  } finally {
+    await codex.dispose();
+  }
+});
+
+test('an agent on the key is told about a key added or removed while the plan pays (COR-3265)', async () => {
+  const accounts: Accounts = { plan: true, key: false };
+  const codex = await payerHost(accounts);
+  const says = () => (codex.resolve('api-key') as { message: string }).message;
+  try {
+    expect(says()).toContain('Sign out of ChatGPT and add one to run it.');
+    accounts.key = true;
+    await codex.host.refreshAccount();
+    expect(says()).toContain('Sign out of ChatGPT to run it.');
+    accounts.key = false;
+    await codex.host.refreshAccount();
+    expect(says()).toContain('Sign out of ChatGPT and add one to run it.');
+    expect(codex.payer()).toBe('chatgpt');
   } finally {
     await codex.dispose();
   }

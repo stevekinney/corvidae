@@ -57,7 +57,7 @@ const UNRECORDED_ACCOUNT_MESSAGE =
 const UNREADABLE_RECORD_MESSAGE =
   'This run can’t continue after a restart, because the record of the agent it started with can’t be read. Send the message again to start a new run.';
 const CHANGED_ACCOUNT_MESSAGE =
-  'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.';
+  'This run started on another account than the one its agent uses now, so it stopped. Send the message again to start a new run.';
 const ROW = createVendorCatalog().descriptors.find((row) => row.provider === 'openai')!;
 
 /** The host's Codex: the payer it uses, the models it lists, and the turns each payer was sent. */
@@ -766,6 +766,7 @@ describe('a run rebuilt after a restart', () => {
     // One marked as ended is deleted once its retention has passed, with someone still waiting on it.
     expect(waiting).not.toHaveProperty('settledAt');
 
+    await clock.advance(300_000);
     turn.finish();
     await task.result();
     await waitUntil(
@@ -775,6 +776,16 @@ describe('a run rebuilt after a restart', () => {
       },
       { message: 'the reference is settled with its run' },
     );
+
+    // As a process that stopped before it marked the reference leaves it. Another Bureau marks it
+    // with the time the run ended, which its retention counts from, not with the time it looked.
+    const { settledAt: _, ...unmarked } = (await reference())!;
+    await textValueStore(storage).set(
+      `${AGENT_RUN_REFERENCE_KEY_PREFIX}${task.id}`,
+      JSON.stringify(unmarked),
+    );
+    await peer.bureau.maintain();
+    expect(await reference()).toMatchObject({ settledAt: '2026-12-01T00:05:00.000Z' });
   });
 
   it('reads a snapshot stored before `billing` was, as one that names no payer', async () => {

@@ -940,6 +940,87 @@ describe('an existing session', () => {
     },
   );
 
+  const notFound = (): never => {
+    throw new StubFault('NotFound', 404, 'No agent with id "assistant"');
+  };
+  const offline = (): never => {
+    throw new StubFault('Unavailable', 503, 'The Bureau is starting.');
+  };
+  const never = (): Promise<never> => new Promise(() => undefined);
+  const brokenFile = refusedAgent({
+    code: 'invalid-frontmatter',
+    message: 'The frontmatter is not valid YAML.',
+    issues: null,
+  });
+
+  // The composer goes only where the Bureau would refuse the message. It asks whether the agent can
+  // be started for a new run alone, so a message for a run that is there already still gets to it.
+  test.each([
+    { chat: 'agent’s file is broken', definition: () => brokenFile, blocked: true },
+    { chat: 'agent was deleted', definition: notFound, blocked: true },
+    { chat: 'run waits on the person', activity: 'awaiting-input', definition: notFound },
+    { chat: 'run is going elsewhere', activity: 'running', definition: () => hiddenModel },
+    { chat: 'agent is being tried', agentName: 'try:4d1f', definition: notFound },
+    { chat: 'agent is not read yet', definition: never },
+    { chat: 'agent could not be read', definition: offline },
+    { chat: 'agent list is not read yet', agents: never, definition: notFound },
+    { chat: 'agent list could not be read', agents: offline, definition: notFound },
+  ])(
+    'a chat whose $chat keeps its composer unless the Bureau would refuse the message (COR-3265)',
+    async ({
+      activity = 'idle',
+      agentName = 'assistant',
+      agents = () => ({ agents: [] }),
+      definition,
+      blocked = false,
+    }) => {
+      const served = bureau(
+        {
+          'bureau.contexts.get': () => ({ ...CONTEXT, agentName, activity }),
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': agents,
+          'bureau.agents.definitions.get': definition,
+        },
+        (url) => {
+          if (url.endsWith('/messages')) {
+            return Response.json({
+              threadId: 'session-1',
+              messages: [
+                { id: 'u1', role: 'user', content: 'First question' },
+                { id: 'a1', role: 'assistant', content: 'First answer' },
+              ],
+            });
+          }
+          return url.includes('/threads/')
+            ? sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }])
+            : undefined;
+        },
+      );
+      restore = served.restore;
+      landAt('/chats/session-1');
+
+      const { container, findByText, queryByText } = mount({
+        sessionId: 'session-1',
+        title: 'Plan the week',
+        agentName,
+      });
+      await findByText('First answer');
+      if (blocked) {
+        await findByText('This agent isn’t available to you.');
+        expect(container.querySelector('form.chat-input')).toBeNull();
+        return;
+      }
+      const asked = () => served.calls.map(({ method }) => method);
+      const listed = agents !== never && agents !== offline;
+      await waitFor(() =>
+        expect(asked()).toContain(listed ? 'bureau.agents.definitions.get' : 'bureau.agents.list'),
+      );
+      await quietFor(50);
+      expect(queryByText('This agent isn’t available to you.')).toBeNull();
+      expect(container.querySelector('form.chat-input')).not.toBeNull();
+    },
+  );
+
   test('a message the Bureau refuses because the agent went away reads as that, and never names the thread (COR-3265)', async () => {
     let refused = false;
     restore = bureau(

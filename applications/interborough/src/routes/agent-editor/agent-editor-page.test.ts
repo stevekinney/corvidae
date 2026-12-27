@@ -1215,6 +1215,14 @@ describe('a file the Bureau cannot use', () => {
   test.each([
     { names: 'the plan', billing: 'plan', host: 'plan-token', says: 'your ChatGPT plan' },
     { names: 'the key', billing: 'api-key', host: 'api-key', says: 'your OpenAI API key' },
+    // The host moved to the other account after the agent was read: the file still says who pays.
+    { names: 'the plan on a key', billing: 'plan', host: 'api-key', says: 'your ChatGPT plan' },
+    {
+      names: 'the key on a plan',
+      billing: 'api-key',
+      host: 'plan-token',
+      says: 'your OpenAI API key',
+    },
     { names: 'no payer', billing: undefined, host: 'api-key', says: 'your OpenAI API key' },
     { names: 'no payer, before the host says', billing: undefined, host: undefined, says: null },
   ] as const)(

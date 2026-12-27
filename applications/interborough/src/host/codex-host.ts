@@ -43,6 +43,9 @@ const UNUSED_PAYER = {
   /** For a person who isn't signed in to ChatGPT and only lacks the key. */
   'no-api-key':
     'This agent is set to use your OpenAI API key, but no key is saved. Add one to run it.',
+  /** For a person whose sign-in is in the way as well. */
+  'no-api-key-signed-in':
+    'This agent is set to use your OpenAI API key, but no key is saved. Sign out of ChatGPT and add one to run it.',
   /** For an agent whose file names no payer, while Codex has none. */
   none: 'This agent runs on Codex, but Codex has no account to use now. Sign in with ChatGPT or add an OpenAI API key to run it.',
 } as const;
@@ -109,8 +112,8 @@ export function createCodexHost(options: CodexHostOptions) {
       : join(installDirectory, 'node_modules', '.bin', 'codex');
   let installing: Promise<void> | undefined;
   let billing: CodexBilling | undefined;
-  /** Whether a saved key is all that Codex lacks: no sign-in is in its way. */
-  let onlyLacksKey = false;
+  /** What an agent set to the key is told: its key is there, or is missing, or a sign-in is in its way too. */
+  let keyStanding: 'api-key' | 'no-api-key' | 'no-api-key-signed-in' = 'api-key';
   /** Whether the account was read and nobody pays, which is not the same as not having read it. */
   let nobodyPays = false;
   let models: readonly CodexModelChoice[] = [];
@@ -175,11 +178,19 @@ export function createCodexHost(options: CodexHostOptions) {
     return true;
   }
 
-  /** Holds who pays for Codex, and what is missing when nobody does. */
-  function holdPayer(account: Awaited<ReturnType<typeof connections.account>>): void {
+  type Account = Awaited<ReturnType<typeof connections.account>>;
+
+  /** Holds who pays for Codex, and what the key would need to. */
+  function holdPayer(account: Account): void {
     billing = account.billing;
     nobodyPays = billing === undefined;
-    onlyLacksKey = account.key === undefined && !account.planNeedsAttention;
+    holdKeyStanding(account);
+  }
+
+  function holdKeyStanding({ key, billing: payer, planNeedsAttention }: Account): void {
+    const signInStands = payer === 'plan-token' || planNeedsAttention;
+    keyStanding =
+      key !== undefined ? 'api-key' : signInStands ? 'no-api-key-signed-in' : 'no-api-key';
   }
 
   async function refreshModels(): Promise<void> {
@@ -201,8 +212,9 @@ export function createCodexHost(options: CodexHostOptions) {
     const current = await connections.account();
     if (current.accountUnknown) return;
     if (current.billing === seen) {
-      // Nobody paid before and nobody does now, but what is missing may have changed.
+      // The payer is the same, or there still is none, but what is missing may have changed.
       if (billing === undefined) holdPayer(current);
+      else holdKeyStanding(current);
       return;
     }
     epoch += 1;
@@ -279,8 +291,7 @@ export function createCodexHost(options: CodexHostOptions) {
       const payer = named === 'plan' ? 'plan-token' : 'api-key';
       if (payer !== billing) {
         const id = definition.model.slice('codex/'.length);
-        const noKey = named === 'api-key' && billing === undefined && onlyLacksKey;
-        const message = UNUSED_PAYER[noKey ? 'no-api-key' : named];
+        const message = UNUSED_PAYER[named === 'plan' ? 'plan' : keyStanding];
         return {
           code: 'needs-setup',
           message,

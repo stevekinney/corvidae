@@ -211,7 +211,7 @@ describe.each(['plan', 'api-key'] as const)('a turn that started on the %s', (st
     ['changedAndEdited', NOT_USED[started]],
     [
       'changedUnnamed',
-      'This run started on another account than the one its agent uses now, so it did not go on. Send the message again to start a new run.',
+      'This run started on another account than the one its agent uses now, so it stopped. Send the message again to start a new run.',
     ],
   ] as const)('is never handed to Codex on the other payer: %s', (name, message) => {
     const found = evidence[started][name];
