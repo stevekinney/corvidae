@@ -791,6 +791,57 @@ describe('an existing session', () => {
     expect(container.querySelector('.chat-message-regenerate-button')).toBeNull();
   });
 
+  test.each([
+    'Codex runs only on a one-person install of Interborough.',
+    'Codex runs only on a one-person install of Interborough. Remove the Codex tool to use this agent again.',
+  ])(
+    'a chat whose agent this host never runs says why and offers nothing that starts it (COR-3660): %s',
+    async (message) => {
+      const served = bureau(
+        {
+          'bureau.contexts.get': () => ({ ...CONTEXT, endReason: 'host-stopped' }),
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': () => ({ agents: [] }),
+          'bureau.agents.definitions.get': () => ({
+            ...readyAgent({ id: 'assistant' }),
+            state: 'invalid',
+            problem: { code: 'unavailable-on-host', message, issues: null },
+          }),
+        },
+        (url) => {
+          if (url.endsWith('/messages')) {
+            return Response.json({
+              threadId: 'session-1',
+              messages: [
+                { id: 'u1', role: 'user', content: 'First question' },
+                { id: 'a1', role: 'assistant', content: 'First answer' },
+              ],
+            });
+          }
+          if (url.includes('/threads/')) {
+            return sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }]);
+          }
+          return undefined;
+        },
+      );
+      restore = served.restore;
+      landAt('/chats/session-1');
+
+      const { container, findByText, getByRole, queryByRole } = mount({
+        sessionId: 'session-1',
+        title: 'Plan the week',
+        agentName: 'assistant',
+      });
+      await findByText('First answer');
+      await findByText(message);
+
+      expect(getByRole('link', { name: CHAT_COPY.composer.newChat })).not.toBeNull();
+      expect(container.querySelector('.chat-message-regenerate-button')).toBeNull();
+      expect(queryByRole('button', { name: /Continue|Retry|Enable/ })).toBeNull();
+      expect(container.textContent).not.toMatch(/Connect|Settings|API key|plugin/);
+    },
+  );
+
   test('keeps regeneration failure status on its affected answer only', async () => {
     restore = bureau(
       {

@@ -87,6 +87,7 @@
     hasAvailableModel,
     listAgentVersions,
     renameAgent,
+    unavailableHere,
     updateAgent,
     type AgentCatalog,
     type AgentFault,
@@ -376,6 +377,8 @@
   const invalidAgent = $derived(
     detail.data !== undefined && detail.data.state === 'invalid' ? detail.data : undefined,
   );
+  /** Why this kind of host never runs the agent (COR-3660). */
+  const refusedHere = $derived(unavailableHere(invalidAgent?.problem));
 
   const filePath = $derived.by(() => {
     const identifier = invalidAgent?.id ?? editor?.identifier ?? '';
@@ -929,6 +932,12 @@
       <p class="weft-agent-editor__alert-title">{copy.copy.sourceFailed.title}</p>
       <p class="weft-agent-editor__alert-body">{copy.copy.sourceFailed.description}</p>
       <Button variant="secondary" onclick={() => void source.refetch()}>{RETRY_LABEL}</Button>
+    </Alert>
+  {:else if refusedHere !== undefined}
+    <!-- Nothing is wrong with the file and reloading changes nothing, so the reason stands alone. -->
+    <Alert variant="info" data-testid="agent-unavailable-here">
+      <p class="weft-agent-editor__alert-title">{copy.unavailableHereTitle}</p>
+      <p class="weft-agent-editor__alert-body">{refusedHere}</p>
     </Alert>
   {:else if invalidAgent !== undefined}
     <Alert variant="danger">

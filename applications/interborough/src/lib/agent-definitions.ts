@@ -213,6 +213,17 @@ const problemSchema = z.object({
 export type AgentProblem = z.infer<typeof problemSchema>;
 
 /**
+ * Why this kind of host never runs the agent, in the host's own words, or `undefined` when it could
+ * (COR-3660). Nothing is wrong with the agent's file and no setting brings it back, so a page says
+ * this sentence alone, without the advice it gives for a file with a problem.
+ */
+export function unavailableHere(
+  problem: Pick<AgentProblem, 'code' | 'message'> | null | undefined,
+): string | undefined {
+  return problem?.code === 'unavailable-on-host' ? problem.message : undefined;
+}
+
+/**
  * Why an `unavailable` agent cannot run (COR-2009): its plugin is disabled, as in `Plugin Demo is
  * disabled`. A stub that predates the key reads as available.
  */

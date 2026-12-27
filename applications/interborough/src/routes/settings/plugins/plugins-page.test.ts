@@ -15,6 +15,7 @@ import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
 import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import {
   contribution,
   installFakePluginHost,
@@ -128,9 +129,18 @@ function mount(
     pendingSettings?: string[];
     /** Other Bureau operations a test answers, such as the runs in flight. */
     answers?: Record<string, (params: Record<string, unknown>) => unknown>;
+    /** What `/host/codex` says of the Codex setup. */
+    codex?: object;
   } = {},
 ) {
-  const { agents = [], skills = [], pendingSettings = [], answers = {}, ...hostOptions } = options;
+  const {
+    agents = [],
+    skills = [],
+    pendingSettings = [],
+    answers = {},
+    codex,
+    ...hostOptions
+  } = options;
   const served = servedSettings({ pendingRestart: new Set(pendingSettings) });
   stub = installSettingsBureau(served, {
     ...answers,
@@ -163,6 +173,23 @@ function mount(
       sources: [],
     }),
   });
+  if (codex !== undefined) {
+    const underneath = globalThis.fetch;
+    const restore = installFetchImplementation(async (input, init) =>
+      new URL(input instanceof Request ? input.url : String(input), 'http://localhost').pathname ===
+      '/host/codex'
+        ? Response.json(codex)
+        : underneath(input, init),
+    );
+    const bureau = stub;
+    stub = {
+      ...bureau,
+      restore: () => {
+        restore();
+        bureau.restore();
+      },
+    };
+  }
   // The host starting again is the Bureau starting again: what was stored is what runs.
   host = installFakePluginHost(plugins, {
     ...hostOptions,
@@ -424,6 +451,34 @@ describe('a plugin', () => {
     expect(detailOf(container).textContent).toContain(PLUGINS_COPY.enableNote);
     // A plugin that is off is not in use.
     expect(container.querySelector('[data-testid="plugin-in-use"]')).toBeNull();
+  });
+
+  test.each([
+    {
+      where: 'a host with members (COR-3660)',
+      setup: { reason: 'Codex runs only on a one-person install of Interborough.' },
+      says: 'Codex runs only on a one-person install of Interborough.',
+      offersEnable: false,
+    },
+    {
+      where: 'a one-person host whose home is elsewhere',
+      setup: {},
+      says: 'Codex runs only where Interborough runs on your own computer, so it is unavailable on this host.',
+      offersEnable: true,
+    },
+  ])('says why Codex is unavailable on $where', async ({ setup, says, offersEnable }) => {
+    const codex = { name: 'codex', title: 'Codex', enabled: false };
+    const { container, getByRole } = open('codex', [codex], {
+      codex: { available: false, release: '0.174.0', ...setup },
+    });
+    await loaded(container, 'codex');
+
+    await waitFor(() =>
+      expect(detailOf(container).textContent?.replaceAll(/\s+/g, ' ')).toContain(says),
+    );
+    expect(getByRole('switch', { name: PLUGINS_COPY.disabled })).toHaveProperty('checked', false);
+    expect(detailOf(container).textContent?.includes(PLUGINS_COPY.enableNote)).toBe(offersEnable);
+    expect(detailOf(container).textContent).not.toMatch(/Install|Connect|API key/);
   });
 
   test('does not ask for a secret the host creates itself when the plugin is first enabled', async () => {

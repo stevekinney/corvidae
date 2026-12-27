@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
 import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
-import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { AGENT_EDITOR_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
 import {
   STUB_REMOTE_AGENT_DIRECTORY,
   StubFault,
@@ -540,6 +540,40 @@ describe('the list of agents, and the agent editor', () => {
     expect(router.pathname).toBe('/agents');
     action.click();
     expect(router.pathname).toBe('/agents/new');
+  });
+
+  test('lists the agents this host never runs apart, each with only the host’s reason (COR-3660)', async () => {
+    const reasons = {
+      'codex-direct': 'Codex runs only on a one-person install of Interborough.',
+      'codex-delegate':
+        'Codex runs only on a one-person install of Interborough. Remove the Codex tool to use this agent again.',
+    };
+    restore = bureau(
+      {
+        'bureau.agents.list': () => ({ agents: [AGENT] }),
+        'bureau.agents.definitions.list': () => ({
+          agents: Object.entries(reasons).map(([id, message]) => ({
+            ...INVALID_LISTING,
+            id,
+            name: `Agent ${id}`,
+            problem: { code: 'unavailable-on-host', message, issues: null },
+          })),
+          nextOffset: null,
+        }),
+      },
+      hostPaths,
+    ).restore;
+    landAt('/agents');
+    const { container, findByText, queryByText } = mount(AgentList);
+
+    await findByText(AGENTS_COPY.unavailableHereLabel);
+    for (const [id, reason] of Object.entries(reasons)) {
+      const row = container.querySelector(`[data-agent="${id}"]`);
+      expect(row?.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(`Agent ${id} ${reason}`);
+      expect(row?.querySelector('a')?.getAttribute('href')).toBe(`/agents/${id}/edit`);
+    }
+    expect(queryByText(AGENTS_COPY.invalidListLabel)).toBeNull();
+    expect(queryByText(AGENT_EDITOR_COPY.invalidBadge)).toBeNull();
   });
 
   test('shows an invalid agent file with its error and its path, and a way to its editor', async () => {

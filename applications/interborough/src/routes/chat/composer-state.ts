@@ -7,8 +7,8 @@
  * C5): the draft stays in the box and Send is off until the server answers (Retry lives in the
  * banner, so the drawer has no action). Otherwise a blocked row says the first of these that holds,
  * because each makes the ones after it moot: the host is restarting after a plugin was enabled, the
- * chat is archived (Chat's neutral Archived bar, with New chat and the primary Unarchive), the
- * chat's agent comes from a disabled plugin, the host stopped the chat when it restarted, a chat
+ * chat is archived (Chat's neutral Archived bar, with New chat and the primary Unarchive), this kind
+ * of host never runs the chat's agent, the agent comes from a disabled plugin, the host stopped the chat when it restarted, a chat
  * started from Workflows has no agent that can create workflows, or no provider is connected for an
  * agent that needs a model.
  * Otherwise the composer says, in this order, the reconnect count, a draft put back from the draft
@@ -56,6 +56,11 @@ export interface ComposerFacts {
    * the unreachable and restarting rows come first, as they do for every other write.
    */
   readonly archived?: ArchivedChat | undefined;
+  /**
+   * The chat's agent is one this kind of host never runs (COR-3660): `reason` is the host's own
+   * sentence, and `newChat` offers a chat with another agent, for a chat that is already open.
+   */
+  readonly refused?: { readonly reason: string; readonly newChat: boolean } | undefined;
   /** The chat's agent, when it comes from a plugin that is disabled. */
   readonly unavailable?: UnavailableAgent | undefined;
   /**
@@ -112,6 +117,15 @@ export function composerStatusOf(facts: ComposerFacts): ChatComposerStatus | und
       when: facts.archived.when,
       newChat: { label: COPY.newChat, href: facts.newChatHref },
       unarchive: { label: COPY.unarchive, onclick: facts.archived.unarchive, primary: true },
+    };
+  }
+  if (facts.refused !== undefined) {
+    return {
+      kind: 'blocked',
+      reason: facts.refused.reason,
+      ...(facts.refused.newChat
+        ? { action: { label: COPY.newChat, href: facts.newChatHref } }
+        : {}),
     };
   }
   if (facts.unavailable !== undefined) {

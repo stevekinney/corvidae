@@ -194,8 +194,8 @@
       <p class="ib-plugin__description">{plugin.descriptor.description}</p>
       {#if codexSetup?.available === false}
         <p class="ib-plugin__description">
-          Codex runs only where Interborough runs on your own computer, so it is unavailable on this
-          host.
+          {codexSetup.reason ??
+            'Codex runs only where Interborough runs on your own computer, so it is unavailable on this host.'}
         </p>
       {/if}
     </div>
@@ -213,7 +213,7 @@
           label={enabled ? copy.enabled : copy.disabled}
           // hidden-label-allowed: the list badge and the switch's position already say whether it is on
           labelVisible={false}
-          checked={enabled}
+          checked={enabled && codexSetup?.reason === undefined}
           disabled={locked || codexSetup?.available === false}
           pending={checking}
           onCheckedChangeRequest={request}
@@ -228,7 +228,7 @@
       {copy.holdingBack.body(heldBack, title)}
     </p>
   {/if}
-  {#if !plugin.descriptor.required && !enabled}
+  {#if !plugin.descriptor.required && !enabled && codexSetup?.reason === undefined}
     <p class="ib-plugin__note">{copy.enableNote}</p>
   {/if}
 

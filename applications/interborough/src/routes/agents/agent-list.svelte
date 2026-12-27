@@ -39,6 +39,7 @@
   } from '@lostgradient/cinder';
   import { Bot, Plug, Plus } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import type { Snippet } from 'svelte';
 
   import { getConnection } from '~/src/application/connection.svelte.ts';
   import FileLocationDetail from '~/src/application/file-location-detail.svelte';
@@ -49,7 +50,11 @@
   import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
-  import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import {
+    listAgentDefinitions,
+    unavailableHere,
+    type AgentListing,
+  } from '~/src/lib/agent-definitions.ts';
   import { agentEditPath } from '~/src/lib/agent-paths.ts';
   import { agentsListQuery } from '~/src/lib/agent-queries.ts';
   import { listAllContexts } from '~/src/lib/bureau-client.ts';
@@ -98,7 +103,15 @@
     }),
     undefined,
   );
-  const invalid = $derived((definitions.data ?? []).filter((entry) => entry.state === 'invalid'));
+  const unusable = $derived((definitions.data ?? []).filter((entry) => entry.state === 'invalid'));
+  // An agent this kind of host never runs (COR-3660) has nothing wrong with its file, so it is
+  // listed apart from the ones that do, with the host's reason.
+  const refused = $derived(
+    unusable.filter((entry) => unavailableHere(entry.problem) !== undefined),
+  );
+  const invalid = $derived(
+    unusable.filter((entry) => unavailableHere(entry.problem) === undefined),
+  );
 
   // A model agent cannot answer while no provider is connected, so its New chat says so.
   const providers = useHostProviders();
@@ -171,13 +184,21 @@
   const matchedInvalid = $derived(
     needle === '' ? invalid : invalid.filter((entry) => entry.id.toLowerCase().includes(needle)),
   );
+  const matchedRefused = $derived(
+    refused.filter((entry) => `${entry.name}\n${entry.id}`.toLowerCase().includes(needle)),
+  );
   const shownHeld = $derived(segment === 'all' ? matchedHeld : []);
   const shownInvalid = $derived(segment === 'all' ? matchedInvalid : []);
+  const shownRefused = $derived(segment === 'all' ? matchedRefused : []);
   const segments = $derived<FilterSegment[]>([
     {
       value: 'all',
       label: AGENTS_COPY.segments.all,
-      count: matchedAvailable.length + matchedHeld.length + matchedInvalid.length,
+      count:
+        matchedAvailable.length +
+        matchedHeld.length +
+        matchedInvalid.length +
+        matchedRefused.length,
     },
     {
       value: 'available',
@@ -198,7 +219,10 @@
   );
   const loading = $derived(!failed && agents.data === undefined);
   const nothing = $derived(
-    agents.isSuccess && availableRows.length === 0 && heldRows.length === 0 && invalid.length === 0,
+    agents.isSuccess &&
+      availableRows.length === 0 &&
+      heldRows.length === 0 &&
+      unusable.length === 0,
   );
   const hostPaths = createQuery(() => ({
     queryKey: queryKeys.hostPaths(),
@@ -206,9 +230,14 @@
     enabled: nothing,
   }));
   const directory = $derived(hostPaths.data?.agentDirectory ?? AGENT_EDITOR_COPY.fallbackDirectory);
-  const onlyHeld = $derived(agents.isSuccess && availableRows.length === 0 && heldRows.length > 0);
+  const onlyHeld = $derived(
+    agents.isSuccess && availableRows.length === 0 && heldRows.length > 0 && refused.length === 0,
+  );
   const nothingShown = $derived(
-    matchedAvailable.length === 0 && shownHeld.length === 0 && shownInvalid.length === 0,
+    matchedAvailable.length === 0 &&
+      shownHeld.length === 0 &&
+      shownInvalid.length === 0 &&
+      shownRefused.length === 0,
   );
   // Only the host's own agents exist, so a compact line offers to make the first of the owner's.
   const noneOfYours = $derived(
@@ -216,7 +245,7 @@
       availableRows.length > 0 &&
       availableRows.every((row) => row.builtIn) &&
       heldRows.length === 0 &&
-      invalid.length === 0,
+      unusable.length === 0,
   );
 
   const enableLabel = AGENTS_COPY.enable.action;
@@ -557,30 +586,62 @@
           </DataList>
         {/snippet}
 
-        {#if shownInvalid.length > 0}
+        {#snippet refusedRows()}
+          <DataList
+            items={shownRefused}
+            key={(entry) => entry.id}
+            aria-label={AGENTS_COPY.unavailableHereLabel}
+          >
+            {#snippet children(entry: AgentListing)}
+              <StackedListItem
+                href={router.href(agentEditPath(entry.id))}
+                data-agent={entry.id}
+                data-state="refused"
+              >
+                {#snippet title()}
+                  <span class="ib-agent-name">{entry.name}</span>
+                {/snippet}
+                {#snippet description()}
+                  <span class="ib-agent-row__description" data-testid="agent-unavailable-here">
+                    {unavailableHere(entry.problem)}
+                  </span>
+                {/snippet}
+              </StackedListItem>
+            {/snippet}
+          </DataList>
+        {/snippet}
+
+        {#snippet fileGroup(label: string, rows: Snippet)}
           {#if phone}
             <!-- As the Available list is on a phone: a caption on the page's edge over rows that
                  run edge to edge, so no card title sits a border and padding in from the rows. -->
             <section class="ib-agents__flat">
               <div class="ib-agents__caption">
-                <h2 class="ib-agents__caption-title">{AGENTS_COPY.invalidListLabel}</h2>
+                <h2 class="ib-agents__caption-title">{label}</h2>
               </div>
               <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
-                {@render invalidRows()}
+                {@render rows()}
               </EdgeToEdgeList>
             </section>
           {:else}
             <Card
               class="ib-agents__group"
-              title={AGENTS_COPY.invalidListLabel}
+              title={label}
               headingLevel={2}
               variant="card"
               edge="border"
               padding="none"
             >
-              {@render invalidRows()}
+              {@render rows()}
             </Card>
           {/if}
+        {/snippet}
+
+        {#if shownRefused.length > 0}
+          {@render fileGroup(AGENTS_COPY.unavailableHereLabel, refusedRows)}
+        {/if}
+        {#if shownInvalid.length > 0}
+          {@render fileGroup(AGENTS_COPY.invalidListLabel, invalidRows)}
         {/if}
       {/if}
     </div>

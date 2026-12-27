@@ -138,6 +138,7 @@
     getAgentCatalog,
     getAgentDefinition,
     listAgentDefinitions,
+    unavailableHere,
   } from '~/src/lib/agent-definitions.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { agentPath } from '~/src/lib/agent-paths.ts';
@@ -607,7 +608,13 @@
   const readiness = useChatReadiness();
   const chatMissing = $derived.by(() => {
     const ready = readiness();
-    return choosing && !codexAgent && ready !== undefined && ready !== 'ready' ? ready : undefined;
+    return choosing &&
+      !codexAgent &&
+      refusedHere === undefined &&
+      ready !== undefined &&
+      ready !== 'ready'
+      ? ready
+      : undefined;
   });
 
   // An agent that a disabled plugin ships (`plugin:name`) cannot run, and the composer says so with
@@ -628,7 +635,15 @@
     }),
     undefined,
   );
-  const codexAgent = $derived(definition.data?.definition?.codex != null);
+  // COR-3660: why this kind of host never runs the chat's agent. The chat stays readable, and offers
+  // nothing that would start its agent. A new chat reads it from the list its picker already asked for.
+  const refusal = $derived(
+    definition.data ?? agentDefinitions.data?.find((entry) => entry.id === agent),
+  );
+  const refusedHere = $derived(unavailableHere(refusal?.problem));
+  const codexAgent = $derived(
+    refusedHere === undefined && definition.data?.definition?.codex != null,
+  );
   $effect(() => {
     if (!codexAgent || readOnly || session.streaming || context.data?.activity !== 'running')
       return;
@@ -647,9 +662,11 @@
   // What the agent is called where a person reads it: its display name, in words (`tool-runner`
   // reads "Tool runner"). An agent held back by a plugin is not in the catalog, so its name is the
   // definition's, without the plugin's prefix.
-  const unavailableName = $derived(agentLabel(definition.data?.name ?? agent, undefined));
+  const unavailableName = $derived(agentLabel(refusal?.name ?? agent, undefined));
   const agentShown = $derived(
-    agentUnavailable || agentDisabled ? unavailableName : agentLabel(agent, agents.data),
+    agentUnavailable || agentDisabled || refusedHere !== undefined
+      ? unavailableName
+      : agentLabel(agent, agents.data),
   );
   /** Enables the disabled agent, from the composer, and reads the agent again. */
   async function enableDisabledAgent(): Promise<void> {
@@ -770,8 +787,13 @@
   // A read-only chat offers no Regenerate or Try again: either would start a run its agent may not
   // start (COR-2429, design review 2).
   const mayRegenerate = $derived(
-    !readOnly && archivedAt === null && !agentDisabled && !agentUnavailable,
+    !readOnly &&
+      archivedAt === null &&
+      !agentDisabled &&
+      !agentUnavailable &&
+      refusedHere === undefined,
   );
+  const canRetryTurn = $derived(session.canRetryTurn && refusedHere === undefined);
   let archiving = $state(false);
   /**
    * Archives the chat or unarchives it (`chat-archive.ts`). Unarchived from the bar, the composer
@@ -802,6 +824,7 @@
               when: shortDate(epochOf(archivedAt) ?? clock(), clock()),
               unarchive: () => void setArchived(false, true),
             },
+      refused: refusedHere === undefined ? undefined : { reason: refusedHere, newChat: !choosing },
       unavailable: agentUnavailable
         ? {
             agent: unavailableName,
@@ -1372,6 +1395,7 @@
     canInspectChatgptFailure = true;
   });
   const latestPlanFailure = $derived.by(() => {
+    if (refusedHere !== undefined) return undefined;
     if (lastStop?.state.kind === 'failed') return chatgptRunFailure(lastStop.state.cause);
     if (retryNoteId === undefined) return undefined;
     for (const id of shown.ids.slice(lastTurnStart(shown))) {
@@ -1425,7 +1449,7 @@
   });
   function planRecovery(cause: string): Extract<ChatTurnState, { kind: 'failed' }>['recovery'] {
     const failure = chatgptRunFailure(cause);
-    if (failure === undefined || readOnly) return undefined;
+    if (failure === undefined || readOnly || refusedHere !== undefined) return undefined;
     const failureTitle = CHATGPT_RUN_FAILURE[failure];
     // Nothing is wrong with the account: the plain Retry is the whole recovery.
     if (failure === 'try-again') return { title: failureTitle };
@@ -1657,7 +1681,7 @@
     entries: readonly ToolCallEntry[],
     callId: string,
   ): string | undefined {
-    if (readOnly || !session.canRetryTurn || session.streaming) return undefined;
+    if (readOnly || !canRetryTurn || session.streaming) return undefined;
     const finalGroup = [...activity.groups.values()]
       .filter((group) => group.messageIds.some((id) => currentTurnMessageIds.has(id)))
       .at(-1);
@@ -3392,7 +3416,7 @@
           {toolCallHost}
           currentPrincipal={context.data?.owner ?? undefined}
           approvalReceiptHref={reviewHrefOf}
-          {...readOnly ? {} : { onApprovalRequestAgain: askAgainOf }}
+          {...readOnly || refusedHere !== undefined ? {} : { onApprovalRequestAgain: askAgainOf }}
           {...readOnly ? {} : { onRetryStep: retryStepOf }}
           surfaceMode="transparent"
           scrollFadeVisible
@@ -3424,11 +3448,12 @@
                 },
               }
             : {}}
-          {...!readOnly && session.canRetryTurn ? { onRetryTurn: retryTurn } : {}}
+          {...!readOnly && canRetryTurn ? { onRetryTurn: retryTurn } : {}}
           {...!readOnly && !codexAgent && discardableRun !== undefined
             ? { onDiscardTurn: discardTurn }
             : {}}
           {...!readOnly &&
+          refusedHere === undefined &&
           (discardableRun !== undefined || (codexAgent && lastStop?.state.kind === 'stopped'))
             ? { onContinueTurn: resumeTurn }
             : {}}
@@ -3558,13 +3583,13 @@
                     </Link>
                   {/if}
                 {/if}
-                {#if note.id === retryNoteId}
+                {#if note.id === retryNoteId && refusedHere === undefined}
                   <Button
                     data-changes
                     type="button"
                     size="sm"
                     variant="secondary"
-                    disabled={!session.canRetryTurn}
+                    disabled={!canRetryTurn}
                     onclick={() => void retryTurn()}
                     label={CHAT_COPY.stopLine.retry}
                   />
