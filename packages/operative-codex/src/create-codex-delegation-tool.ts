@@ -380,28 +380,32 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         let stopping: Promise<void> | undefined;
         let closing: Promise<void> | undefined;
         // Closes the client once, whoever asks first. Nothing to close until a client has started.
-        const closeClient = (): Promise<void> => {
+        const closeClient = (deadline?: Promise<void>): Promise<void> => {
           if (client === undefined) return Promise.resolve();
-          closing ??= client.close().catch(() => undefined);
+          closing ??= client
+            .close(deadline === undefined ? undefined : { deadline })
+            .catch(() => undefined);
           return closing;
         };
         // The turn is asked to stop and then the client is closed, whatever the stop answers.
         const stop = (): void => {
           stopping ??= (async () => {
-            if (starting !== undefined) {
-              // The close below ends the turn whether Codex took the interrupt, refused it, or never
-              // answered: the wait is bounded, since the client has no request timeout.
-              const waiting = new AbortController();
-              try {
+            // One wait for the whole cancel, from now: the interrupt, which a turn that starts late
+            // still gets, and then the close. The close below ends the turn whether Codex took the
+            // interrupt, refused it, or never answered; the client has no request timeout.
+            const waiting = new AbortController();
+            const deadline = interruptTimer(interruptWait, waiting.signal);
+            try {
+              if (starting !== undefined) {
                 await Promise.race([
                   starting.then((turn) => turn.interrupt()).catch(() => undefined),
-                  interruptTimer(interruptWait, waiting.signal),
+                  deadline,
                 ]);
-              } finally {
-                waiting.abort();
               }
+              await closeClient(deadline);
+            } finally {
+              waiting.abort();
             }
-            await closeClient();
           })();
         };
         signal.addEventListener('abort', stop, { once: true });

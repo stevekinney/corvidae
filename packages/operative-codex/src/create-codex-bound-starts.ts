@@ -312,7 +312,11 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
               await outlast(turn);
               return turn;
             } catch (error) {
-              if (closed || isClientLoss(error)) return undefined;
+              // A cancel ends the request itself: a decision, like a lost client, and nothing the
+              // host's selection is spent on.
+              if (closed || isClientLoss(error) || requestOptions?.signal?.aborted === true) {
+                return undefined;
+              }
               throw error;
             }
           });
@@ -334,7 +338,10 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
           }
           const turn =
             'turn' in first ? first.turn : first.dispatched.ok ? first.dispatched.value : undefined;
-          if (turn === undefined) throw new CodexClientClosedError();
+          if (turn === undefined) {
+            requestOptions?.signal?.throwIfAborted();
+            throw new CodexClientClosedError();
+          }
           route.bindTurn(turn.id);
           tracked.push(runtime.turns.track(turn));
           return confirm(turn, recorded);
@@ -350,7 +357,7 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
     }
 
     /** Releases the client. Safe to call again: the lease closes the client once. */
-    async function release(): Promise<void> {
+    async function release(bounds?: { readonly deadline?: Promise<unknown> }): Promise<void> {
       closed = true;
       // A client that ended by itself with its turn still running leaves the turn to be rejoined:
       // the host's registry holds it as lost, and its pending approvals stay answerable. Closing a
@@ -366,7 +373,7 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
         if (creating !== undefined) {
           const waiting = new AbortController();
           try {
-            await Promise.race([creating, timer(wait, waiting.signal)]);
+            await Promise.race([creating, bounds?.deadline ?? timer(wait, waiting.signal)]);
           } finally {
             waiting.abort();
           }

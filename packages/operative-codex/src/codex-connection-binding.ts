@@ -48,6 +48,8 @@ export interface BoundCodexThread {
 export interface BoundCodexClient extends CodexLifecycleClient {
   /** The billing source the host chose for this client, when it says. A different one is refused. */
   readonly billing?: CodexBilling;
+  /** As `CodexClientPort.close`: `deadline` ends the wait for a turn still being created. */
+  close(options?: { readonly deadline?: Promise<unknown> }): Promise<void>;
   /** Opens a new thread. */
   startThread(
     parameters: ThreadStartParams,
