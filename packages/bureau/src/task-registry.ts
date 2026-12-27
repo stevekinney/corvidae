@@ -70,6 +70,7 @@ import {
   sameTaskUsage,
   type TaskUsage,
   taskUsageView,
+  withChildSources,
   withInheritedAccounting,
 } from './task-usage';
 import { isTryAgentName } from './agent-try';
@@ -373,6 +374,13 @@ export interface TaskRecord {
    * the registry's `usageOf`, which answers `undefined` for those.
    */
   readonly usage?: unknown;
+  /**
+   * COR-3643 — the child runs an approved call started after the task settled that have not
+   * finished. Who they bill is not known yet, so the view adds `unknown` while one is here, and
+   * `usage` holds only what was billed. A child whose process dies stays here, and so stays
+   * unknown. Never empty: absent when none is running, and in a record written before it was kept.
+   */
+  readonly lateChildren?: readonly string[] | undefined;
   /**
    * COR-2526 — whether the task is stalled or looping, kept on the record so a process that does not
    * hold the run reads it. Absent when neither holds, and in a record written before it was kept.
@@ -849,8 +857,9 @@ export interface TaskRegistry {
   recordUsage(taskId: string, usage: TaskUsage): Promise<void>;
   /**
    * COR-3643 — adds a child run that started after its task settled, which only an approved call
-   * dispatches, to who the task billed: `unknown` while the child runs, then who it `billed`. It
-   * writes only a settled record that holds a usage, and does not count as a change of the record.
+   * dispatches, to who the task billed: it reads `unknown` while the child runs, then who it
+   * `billed`. It writes only a settled record that holds a usage, and does not count as a change of
+   * the record. The children of one run may be recorded by several processes, in any order.
    * Resolves whether the task was one.
    */
   recordLateChildBilling(
@@ -1367,6 +1376,9 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['external'] === undefined || value['external'] === true) &&
     (value['ownerProcess'] === undefined || typeof value['ownerProcess'] === 'string') &&
     (value['pendingWakeup'] === undefined || isPendingWakeup(value['pendingWakeup'])) &&
+    (value['lateChildren'] === undefined ||
+      (Array.isArray(value['lateChildren']) &&
+        value['lateChildren'].every((child) => typeof child === 'string'))) &&
     (value['attention'] === undefined || isStoredTaskAttention(value['attention'])) &&
     (value['overspending'] === undefined || isTaskOverspending(value['overspending'])) &&
     (value['failure'] === undefined || isTaskFailure(value['failure'])) &&
@@ -1500,16 +1512,6 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
    * step was written) is not carried from this process's own writes.
    */
   const inheritedUsage = new Map<string, TaskUsage | undefined>();
-
-  /**
-   * The children of settled tasks that are running ({@link TaskRegistry.recordLateChildBilling}),
-   * who the ones that finished meanwhile billed, and what the record said before the first of them.
-   * Dropped as the last one finishes.
-   */
-  const lateChildren = new Map<
-    string,
-    { running: Set<string>; billed: Set<BillingSource>; before?: TaskUsage | undefined }
-  >();
 
   /** The record's usage, or `undefined` when it has none or holds one this build cannot read. */
   function usageOf(record: TaskRecord): TaskUsage | undefined {
@@ -1700,7 +1702,13 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         record,
         status === 'completed' || status === 'failed' || status === 'canceled',
       ),
-      usage: usage === undefined ? null : taskUsageView(usage),
+      // COR-3643 — a late child still running bills someone not yet known.
+      usage:
+        usage === undefined
+          ? null
+          : taskUsageView(
+              record.lateChildren === undefined ? usage : withChildSources(usage, ['unknown']),
+            ),
       attention,
       stalledSince,
       failure,
@@ -2585,12 +2593,6 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       return queueLiveWrite(taskId, async () => {
         // The settlement of the run the approval belongs to may still be landing.
         await settlementWrites.get(taskId)?.catch(() => undefined);
-        const late = lateChildren.get(taskId) ?? { running: new Set(), billed: new Set() };
-        if (billed === undefined) late.running.add(childRunId);
-        else late.running.delete(childRunId);
-        for (const source of billed ?? []) late.billed.add(source);
-        const added = [...late.billed, ...(late.running.size > 0 ? (['unknown'] as const) : [])];
-        let { before } = late;
         let settled = false;
         await update(
           taskId,
@@ -2599,22 +2601,19 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             settled = record.settled !== undefined && usage !== undefined;
             // A live run's own next figure counts the child.
             if (record.settled === undefined || usage === undefined) return undefined;
-            before = late.before ?? usage;
-            // An older record names no source, and holds zeros for a call that stated no usage. A run
-            // that made no call reads the same, so who it billed is not known here either.
-            const billing = [...new Set([...(before.billing ?? ['unknown' as const]), ...added])];
-            // Children that made no call leave the record as it was before them.
-            const next: TaskUsage = {
-              ...usage,
-              costIncomplete: added.length > 0 ? true : before.costIncomplete,
-              billing: added.length > 0 ? billing.toSorted() : before.billing,
+            // Each write changes only what it knows, from the stored record: another process may be
+            // recording another child of the same run.
+            const { lateChildren = [], ...rest } = record;
+            const running = lateChildren.filter((child) => child !== childRunId);
+            if (billed === undefined) running.push(childRunId);
+            return {
+              ...rest,
+              ...(running.length === 0 ? {} : { lateChildren: running }),
+              usage: withChildSources(usage, billed ?? []),
             };
-            return sameTaskUsage(usage, next) ? undefined : { ...record, usage: next };
           },
           false,
         );
-        if (late.running.size === 0 || !settled) lateChildren.delete(taskId);
-        else lateChildren.set(taskId, { ...late, before });
         return settled;
       });
     },

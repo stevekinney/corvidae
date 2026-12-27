@@ -6,6 +6,7 @@ import { EventType } from '@ag-ui/core';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import {
+  type BillingSource,
   createAgent,
   createSubagentTool,
   stopWhen,
@@ -489,6 +490,106 @@ it.each([
     });
   },
 );
+
+describe('late children of one run in two processes', () => {
+  type Finish = readonly ['a' | 'b', string, readonly BillingSource[]];
+
+  /** One settled run, and a registry of it in each of two Bureaus over one storage. */
+  async function twoProcesses() {
+    const storage = new MemoryStorage();
+    const { bureau } = await start(
+      'non-durable',
+      { parent: () => ({ content: 'Done.', usage: STEP }) },
+      { overrides: { storage } },
+    );
+    const task = await bureau.tasks.start('parent', 'Go.');
+    await task.result();
+    expect(await recorded(bureau, task.id)).toEqual(STEP_FIELDS);
+    const other = await startFileBureau({ overrides: { storage } });
+    harnesses.push(other);
+    const processes = {
+      a: bureau.internals.taskRegistry,
+      b: other.bureau.internals.taskRegistry,
+    };
+    return { storage, processes, taskId: task.id, bureau, other: other.bureau };
+  }
+
+  const PLAN: Finish = ['a', 'first', ['plan']];
+  it.each<[string, Finish[], BillingSource[]]>([
+    ['the other then makes no call', [PLAN, ['b', 'second', []]], ['api-key', 'plan']],
+    ['the other then bills none', [PLAN, ['b', 'second', ['none']]], ['api-key', 'none', 'plan']],
+    ['the other first makes no call', [['b', 'second', []], PLAN], ['api-key', 'plan']],
+    ['the other first bills none', [['b', 'second', ['none']], PLAN], ['api-key', 'none', 'plan']],
+    [
+      'three finish across both',
+      [['b', 'second', ['none']], PLAN, ['b', 'third', []]],
+      ['api-key', 'none', 'plan'],
+    ],
+    [
+      'three finish and the last bills someone unknown',
+      [['b', 'third', []], PLAN, ['b', 'second', ['unknown']]],
+      ['api-key', 'plan', 'unknown'],
+    ],
+  ])('keep what each billed when %s', async (_name, finishes, billing) => {
+    const { processes, taskId, bureau } = await twoProcesses();
+    for (const [where, child] of finishes) {
+      await processes[where].recordLateChildBilling(taskId, child);
+    }
+
+    const billed = new Set<BillingSource>(['api-key']);
+    for (const [index, [where, child, sources]] of finishes.entries()) {
+      await processes[where].recordLateChildBilling(taskId, child, sources);
+      for (const source of sources) billed.add(source);
+      const running = index < finishes.length - 1;
+      // Whoever is still running is unknown, whichever process it runs in.
+      expect(await usageIn(bureau.tasks, taskId)).toEqual({
+        ...STEP_FIELDS,
+        costIncomplete: true,
+        billing: [...new Set([...billed, ...(running ? ['unknown' as const] : [])])].toSorted(),
+      });
+    }
+    expect(await usageIn(bureau.tasks, taskId)).toMatchObject({ billing });
+  });
+
+  it('leave the record as it was when none of them made a call', async () => {
+    const { processes, taskId, bureau } = await twoProcesses();
+    await processes.a.recordLateChildBilling(taskId, 'first');
+    await processes.b.recordLateChildBilling(taskId, 'second');
+    await processes.a.recordLateChildBilling(taskId, 'first', []);
+    await processes.b.recordLateChildBilling(taskId, 'second', []);
+    expect(await usageIn(bureau.tasks, taskId)).toEqual(STEP_FIELDS);
+  });
+
+  it('stay unknown when the process of one ends before it does', async () => {
+    const { processes, taskId, bureau, other } = await twoProcesses();
+    await processes.b.recordLateChildBilling(taskId, 'lost');
+    await other.dispose();
+    await processes.a.recordLateChildBilling(taskId, 'first');
+    await processes.a.recordLateChildBilling(taskId, 'first', ['plan']);
+    expect(await usageIn(bureau.tasks, taskId)).toEqual({
+      ...STEP_FIELDS,
+      costIncomplete: true,
+      billing: ['api-key', 'plan', 'unknown'],
+    });
+  });
+
+  it('keep every write when both processes write at once', async () => {
+    const { processes, taskId, bureau } = await twoProcesses();
+    await Promise.all([
+      processes.a.recordLateChildBilling(taskId, 'first'),
+      processes.b.recordLateChildBilling(taskId, 'second'),
+    ]);
+    await Promise.all([
+      processes.a.recordLateChildBilling(taskId, 'first', ['plan']),
+      processes.b.recordLateChildBilling(taskId, 'second', ['none']),
+    ]);
+    expect(await usageIn(bureau.tasks, taskId)).toEqual({
+      ...STEP_FIELDS,
+      costIncomplete: true,
+      billing: ['api-key', 'none', 'plan'],
+    });
+  });
+});
 
 it('a Temporal run states no runtime', async () => {
   const temporal = createFakeTemporal();

@@ -98,6 +98,18 @@ export function taskUsageView(usage: TaskUsage): TaskUsage {
   };
 }
 
+/**
+ * `usage` with the `sources` a child billed, whose cost it never holds. A child that made no call
+ * changes nothing. A usage that names no source is an older record's, which holds zeros for a call
+ * that stated no usage, or that of a run that made no call: they read the same, so who else was
+ * billed is not known.
+ */
+export function withChildSources(usage: TaskUsage, sources: readonly BillingSource[]): TaskUsage {
+  if (sources.length === 0) return usage;
+  const billing = [...new Set([...(usage.billing ?? ['unknown' as const]), ...sources])].toSorted();
+  return { ...usage, costIncomplete: true, billing };
+}
+
 /** Whether two usages say the same in every field. */
 export function sameTaskUsage(left: TaskUsage | undefined, right: TaskUsage): boolean {
   return (
