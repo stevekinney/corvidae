@@ -163,7 +163,7 @@ for (const width of [320, 390, 1280]) {
                 element.style.inlineSize = '';
                 return [drawn, wanted];
               });
-              expect(drawn).toBeGreaterThanOrEqual(wanted!);
+              expect(drawn).toBeGreaterThanOrEqual(wanted);
             }
           });
         }
