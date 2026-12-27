@@ -628,8 +628,8 @@ describe('createCodexDelegationTool: the outcome matrix', () => {
           const thread = await client.startThread(...parameters);
           return {
             id: thread.id,
-            async startTurn(input) {
-              const turn = await thread.startTurn(input);
+            async startTurn(input, parameters) {
+              const turn = await thread.startTurn(input, parameters);
               await returning.promise;
               return turn;
             },

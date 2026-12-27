@@ -1,4 +1,4 @@
-import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
+import { CodexStartError, PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { chatgptEligibility } from '@lostgradient/host-eligibility';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, spyOn, test } from 'bun:test';
@@ -339,7 +339,8 @@ test('removes stored projects from the sessions home before a child of its own s
   const atStart: string[] = [];
   const start = spyOn(codexProcess, 'startCodexClient').mockImplementation(async () => {
     atStart.push(await readFile(join(sessions, 'config.toml'), 'utf8'));
-    throw new Error('No child in this test.');
+    // What a child that cannot start throws, which reaches the caller with its own message.
+    throw new CodexStartError('No child in this test.');
   });
   try {
     await mkdir(sessions, { recursive: true });
