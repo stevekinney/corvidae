@@ -239,8 +239,8 @@
   });
 
   function enterAgain(control: HTMLInputElement | HTMLTextAreaElement, text: string): void {
-    const type = (value: string) => {
-      control.value = value;
+    const type = (entry: string) => {
+      control.value = entry;
       control.dispatchEvent(new Event('input', { bubbles: true }));
     };
     if (control.getAttribute('role') !== 'spinbutton') {
@@ -249,8 +249,8 @@
     }
     // A number field takes the served text as its own value without reporting it, and reports only a
     // change, on leaving. So it is emptied and left, then typed and left again.
-    for (const value of ['', text]) {
-      type(value);
+    for (const entry of ['', text]) {
+      type(entry);
       control.dispatchEvent(new FocusEvent('blur'));
     }
     if (document.activeElement === control) control.dispatchEvent(new FocusEvent('focus'));
