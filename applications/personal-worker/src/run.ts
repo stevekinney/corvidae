@@ -78,7 +78,8 @@ const deploymentName = 'corvidae-personal-worker';
 /**
  * How the Worker names itself to the Interborough it is paired with. An engine holds every Worker of
  * one deployment and build to the same Activities for good, so each installation has a deployment of
- * its own, and a build that hosts other Activities has another name.
+ * its own, and a build that hosts other Activities has another name. The period is part of the name:
+ * the Worker contract takes 40 unbroken letters, digits and hyphens for a secret, and refuses them.
  */
 function ownDeployment(installationId: string) {
   const shape = sha256HexSync(activityNames.toSorted().join(','));
