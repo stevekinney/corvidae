@@ -83,8 +83,8 @@ async function openChatOf(page: Page): Promise<string> {
 }
 
 /**
- * The host at `path`, with an agent on it that a chat can start until `hold` names its payer, in the
- * file, as a person who edits it would: the Bureau refuses to save one that could not run.
+ * The host at `path`, with an agent on it that a chat can start until `hold` names another payer, in
+ * the file, as a person who edits it would: the Bureau refuses to save one that could not run.
  */
 async function prepare(request: APIRequestContext, path: string, id: string) {
   const prepared = await request.get(`${E2E_BARRIER_URL}${path}`);
@@ -104,7 +104,8 @@ async function prepare(request: APIRequestContext, path: string, id: string) {
     api,
     async hold(billing: string) {
       await editAgentFile(api, id, 'needs-setup', (text) =>
-        text.replace(/^codex:\n( +)/m, `codex:\n$1billing: ${billing}\n$1`),
+        // A new Codex agent is saved with the payer Codex used then.
+        text.replace(/^( +billing: ).*$/m, `$1${billing}`),
       );
     },
     async close() {
@@ -203,7 +204,7 @@ for (const width of [390, 1280]) {
       try {
         await resizeAndSettle(page, { width, height: 900 });
         await page.goto(`${origin}${agentEditPath(id)}`);
-        // The file names no payer, so this is the one the host's Codex uses.
+        // Until then the file names the payer it was saved with, which is the one Codex uses.
         await expect(page.getByTestId('agent-payer')).toHaveText(
           payer === 'plan'
             ? 'Codex runs this agent on your OpenAI API key.'
