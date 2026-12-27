@@ -52,6 +52,7 @@ export { default as LinkIcon } from '@lucide/svelte/icons/link';
 export { default as List } from '@lucide/svelte/icons/list';
 export { default as ListChecks } from '@lucide/svelte/icons/list-checks';
 export { default as ListOrdered } from '@lucide/svelte/icons/list-ordered';
+export { default as LocateFixed } from '@lucide/svelte/icons/locate-fixed';
 export { default as MapIcon } from '@lucide/svelte/icons/map';
 export { default as MapPin } from '@lucide/svelte/icons/map-pin';
 export { default as Maximize2 } from '@lucide/svelte/icons/maximize-2';
