@@ -1,7 +1,7 @@
 {
   "issue": "COR-3480",
   "branch": "steve/cor-3480-unhydrated-contract",
-  "checkedAt": "e6c0bd82125a3938dd21ce84286bc867686afe92",
+  "checkedAt": "342f38b857a8fcb52685d94d2a1fd2ad57c25677",
   "briefVersion": "5b46c62dfb02",
   "status": "READY",
   "criteria": [
@@ -13,37 +13,37 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "discoverContractComponents reads component metadata; unhydrated-contract.integration.test.ts renders every component"
+      "evidence": "discoverContractComponents reads component metadata of Cinder, Chat, Editor and Terminal; unhydrated-contract.integration.test.ts renders every component"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "unhydrated-contract.integration.test.ts passed at e6c0bd8212;literal default-children text, named fields and own forms"
+      "evidence": "unhydrated-contract.integration.test.ts passed at 342f38b857; literal and expression children text, named fields and own forms; a failed render is its own failure"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "unhydrated-contract.playwright.ts passed at e6c0bd8212;text is judged where the caller passed it, so a component's own wording is not"
+      "evidence": "unhydrated-contract.playwright.ts passed at 342f38b857; each exception has its reason beside the code and in the policy"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "parseUnhydratedExemptions rejects a missing reason (component-meta.test.ts); both suites fail a stale exemption"
+      "evidence": "parseUnhydratedExemptions rejects a missing reason (component-meta.test.ts); both suites fail a stale exemption; test/unhydrated-contract.test.ts fails an exempted component whose example throws"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Accordion, NumberInput and Image reverted one at a time on a Sprite at 7fcbb122af, each failing with component and rule; outputs in the pull request body"
+      "evidence": "Accordion, NumberInput and Image reverted one at a time on a Sprite at 342f38b857, each failing with component and rule; outputs in the pull request body"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "Pull request body: about 20 seconds isolated, about 8 minutes browser on 4 workers, what it catches, review date 2027-06-30"
+      "evidence": "Pull request body: 20 to 40 seconds isolated, about 9 minutes browser on 4 workers, what it catches, review date 2027-06-30"
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "unhydrated-contract.playwright.ts opens server HTML through openServerRenderedPage with JavaScript off and on; 500 passed"
+      "evidence": "unhydrated-contract.playwright.ts opens server HTML through openServerRenderedPage with JavaScript off and on; 526 passed"
     }
   ]
 }
