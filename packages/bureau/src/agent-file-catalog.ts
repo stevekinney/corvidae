@@ -583,7 +583,8 @@ export interface AgentFileCatalogOptions {
    */
   readonly unavailableTools?: ReadonlySet<string> | undefined;
   /** The tools this kind of host never offers, as {@link BureauOptions.unsupportedTools} says (COR-3660). */
-  readonly unsupportedTools?: Readonly<Record<string, string>> | undefined;
+  readonly unsupportedTools?:
+    Readonly<Record<string, { readonly reason: string; readonly remedy: string }>> | undefined;
   readonly models: Pick<Models, 'catalog' | 'summarizer'>;
   /** Turns a catalog model into the function a run calls. The host holds the credentials. */
   readonly resolveGenerate: (descriptor: BackendDescriptor) => GenerateFunction;
@@ -1141,12 +1142,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
   function checkUnsupportedTools(definition: AgentFileDefinition): AgentFileProblem | undefined {
     const unsupported = options.unsupportedTools ?? {};
     for (const name of definition.tools) {
-      const message = Object.hasOwn(unsupported, name) ? unsupported[name] : undefined;
-      if (message === undefined || Object.hasOwn(options.tools, name)) continue;
+      const refusal = Object.hasOwn(unsupported, name) ? unsupported[name] : undefined;
+      if (refusal === undefined || Object.hasOwn(options.tools, name)) continue;
       return {
         code: 'unavailable-on-host',
-        message,
-        issues: [{ path: 'tools', message, reference: name }],
+        message: refusal.reason,
+        issues: [{ path: 'tools', message: refusal.remedy, reference: name }],
       };
     }
     return undefined;

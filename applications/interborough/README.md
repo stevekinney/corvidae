@@ -352,7 +352,7 @@ Codex runs only on a one-person install of Interborough. Codex is a tool for one
 When a home that used Codex becomes a host with members:
 
 - Its Codex agents stay on disk as they were. The Agents page lists them as unavailable and says why, and they work again when the home is started for one person.
-- An agent that lists the `codex:delegate` tool is unavailable too. Remove the tool from its file, and the agent works again on the host with members.
+- An agent that lists the `codex:delegate` tool is unavailable too. An administrator can remove the Codex tool from its file, and the agent works again on the host with members.
 - At each start the host stops the Codex server the home left running. If it cannot, it logs that a server may still be running, with the command that ends it.
 
 ### Changing providers without a restart

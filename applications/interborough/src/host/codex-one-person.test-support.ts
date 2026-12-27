@@ -1,7 +1,6 @@
 /**
- * One home that has used Codex, for the tests of where Codex runs (COR-3660). An earlier release
- * sets it up, and the current one then starts it for one person or with members, in hosted mode or
- * not. The `codex` it finds is a shell script that writes down every command, and its daemon is the
+ * One home that has used Codex, for the tests of where Codex runs (COR-3660). It is set up with
+ * Codex available, then started for one person or with members, in hosted mode or not. The `codex` it finds is a shell script that writes down every command, and its daemon is the
  * fake App Server on a socket in this process, which writes down every method. `HOME` is an empty
  * folder and `PATH` holds no Codex, so no real program, account or home is touched, and every key is
  * made up.
@@ -275,7 +274,7 @@ export async function openCodexHome(root: string, workspaceId: string) {
     return host;
   }
 
-  /** Starts the home as the release before COR-3660 did: with Codex, whoever the host serves. */
+  /** Starts the home with Codex available, so it comes to hold what a home that used Codex holds. */
   async function startEarlier(as: HostKind): Promise<Host> {
     const create = codexHost.createCodexHost;
     const earlier = spyOn(codexHost, 'createCodexHost').mockImplementation((options) =>
@@ -338,7 +337,7 @@ export async function openCodexHome(root: string, workspaceId: string) {
     });
   }
 
-  /** The review the member's chat waits on, once it is asked; `not` skips one already answered. */
+  /** Waits for a review of the chat `threadId` and gives its id; `not` skips the one it names. */
   async function pendingReview(threadId: string, not?: string): Promise<string> {
     let found: string | undefined;
     await waitUntil(
@@ -357,11 +356,11 @@ export async function openCodexHome(root: string, workspaceId: string) {
     return found!;
   }
 
-  /** Answers one of the member's reviews. */
+  /** Resolves the review `id` with an approval. */
   const approve = (id: string) =>
     operation('member', 'bureau.reviews.resolve', { id, decision: 'approve' });
 
-  /** Sends the member's `content` to `agent`, and approves the call that hands it to Codex. */
+  /** Sends `content` to `agent`; for the delegate agent, also resolves the review of its tool call. */
   async function chat(agent: string, threadId: string, content: string) {
     const sent: Promise<unknown> = send('member', agent, threadId, content);
     // A turn left open when its host stops ends with its connection.
@@ -428,7 +427,7 @@ export async function openCodexHome(root: string, workspaceId: string) {
       ];
     },
     /**
-     * Starts the home on the earlier release, saves a key, loads the models, and writes both agents
+     * Starts the home with Codex available, saves a key, loads the models, and writes both agents
      * with a schedule of each.
      */
     async setUp(as: HostKind): Promise<void> {
@@ -440,12 +439,14 @@ export async function openCodexHome(root: string, workspaceId: string) {
       const definitions = {
         [DIRECT_AGENT]: {
           name: 'Codex direct',
+          description: 'Keeps the notes in order.',
           model: 'codex/gpt-5',
           codex: { workingDirectory },
           instructions: 'Help with the notes.',
         },
         [DELEGATE_AGENT]: {
           name: 'Codex delegate',
+          description: 'Plans the work and hands it on.',
           model: 'openai/gpt-4o',
           tools: ['codex:delegate'],
           instructions: 'Hand the work to Codex.',

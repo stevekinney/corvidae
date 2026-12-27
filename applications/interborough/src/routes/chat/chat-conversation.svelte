@@ -138,7 +138,7 @@
     getAgentCatalog,
     getAgentDefinition,
     listAgentDefinitions,
-    unavailableHere,
+    unavailableHereText,
   } from '~/src/lib/agent-definitions.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { agentPath } from '~/src/lib/agent-paths.ts';
@@ -640,7 +640,7 @@
   const refusal = $derived(
     definition.data ?? agentDefinitions.data?.find((entry) => entry.id === agent),
   );
-  const refusedHere = $derived(unavailableHere(refusal?.problem));
+  const refusedHere = $derived(unavailableHereText(refusal?.problem));
   const codexAgent = $derived(
     refusedHere === undefined && definition.data?.definition?.codex != null,
   );

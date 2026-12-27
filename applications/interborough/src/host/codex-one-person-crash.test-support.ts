@@ -1,6 +1,6 @@
 /**
  * The process that dies in `codex-one-person.integration.test.ts` (COR-3660): it starts the home it
- * is given on the earlier release, leaves turns of both Codex agents waiting for an approval, prints
+ * is given with Codex available, leaves turns of both Codex agents waiting for an approval, prints
  * their reviews as one line of JSON, and stays until the test kills it.
  *
  * Usage: `bun codex-one-person-crash.test-support.ts <root> <workspace id> <host kind>`

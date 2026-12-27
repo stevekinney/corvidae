@@ -1,7 +1,7 @@
 /**
- * COR-3660: Codex runs only on a one-person install. One home uses Codex on the release before, and
- * is then started as a host with members, once in hosted mode and once without it, over HTTP. The
- * stand-in for Codex writes down every command and every method it is sent.
+ * COR-3660: Codex runs only on a one-person install. One home uses Codex, and is then started as a
+ * host with members, once in hosted mode and once without it, over HTTP. The stand-in for Codex
+ * writes down every command and every method it is sent.
  *
  * The hosts and their children run at module scope, off the per-test clock, and each test reads what
  * was recorded.
@@ -10,7 +10,7 @@ import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { rename, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,7 +23,8 @@ import {
 } from './codex-one-person.test-support.ts';
 
 const SENTENCE = 'Codex runs only on a one-person install of Interborough.';
-const REMOVE_THE_TOOL = 'Remove the Codex tool to use this agent again.';
+const REMOVE_THE_TOOL =
+  'An administrator can remove the Codex tool from this agent’s file to use it again.';
 const STOPPED = 'The process that was running this task stopped before it finished.';
 const NOT_REBUILT = 'Recovered run could not be reconstructed';
 /** The answers to the three approvals `leaveWaiting` leaves. */
@@ -124,6 +125,16 @@ async function startedAgain(home: Home, kind: HostKind) {
   return { status, runs: runs(home), logged: [...home.logged] };
 }
 
+/** How Settings and Capabilities list the Codex plugin. */
+async function listedPlugin(home: Home) {
+  const { text } = await home.request('administrator', 'GET', '/host/plugins');
+  const { plugins } = JSON.parse(text) as {
+    plugins: { status: string; descriptor: { name: string }; lastListing?: { tools: unknown[] } }[];
+  };
+  const { status, lastListing } = plugins.find(({ descriptor }) => descriptor.name === 'codex')!;
+  return { status, lastListing };
+}
+
 /** The Codex tools the agent editor offers. */
 async function offeredTools(home: Home): Promise<string[]> {
   const { result } = await home.operation<{ tools: { name: string }[] }>(
@@ -140,7 +151,7 @@ async function startEverything(home: Home) {
     for (const threadId of [`new-${agent}`, `saved-${agent}`]) {
       const answer = await Promise.race([
         home.send('member', agent, threadId, 'hello').then(({ text }) => text),
-        // On a host that still runs it, the delegate agent waits here for its call's approval.
+        // Where Codex runs, the delegate agent waits here for its call's approval.
         waitForReview(home, threadId),
       ]);
       chats.push(answer);
@@ -189,7 +200,7 @@ async function waitForReview(home: Home, threadId: string): Promise<string> {
   return `waiting for a review of ${threadId}`;
 }
 
-/** A home that used Codex on the release before, stopped cleanly, and started with members. */
+/** A home that used Codex, stopped cleanly, and started with members. */
 async function upgraded(kind: HostKind) {
   const home = await createCodexHome();
   const other = await createCodexHome();
@@ -211,6 +222,7 @@ async function upgraded(kind: HostKind) {
     ].map((task) => `${task?.status}: ${task?.statusMessage}`);
     const answers = await answersOf(home);
     const offered = await offeredTools(home);
+    const plugin = await listedPlugin(home);
     const resolved = await refusalsOf(home, reviews);
     const listed = await home.operation<{ reviews: unknown[] }>('member', 'bureau.reviews.list');
     const work = await startEverything(home);
@@ -226,6 +238,10 @@ async function upgraded(kind: HostKind) {
     await writeFile(binding, 'api-key:made-up-digest', { mode: 0o600 });
     await home.refuseStop();
     const refused = await startedAgain(home, kind);
+    // A folder in the file's place cannot be read, whoever runs the test.
+    await rm(binding);
+    await mkdir(binding);
+    const unreadable = await startedAgain(home, kind);
     await rename(home.executable, `${home.executable}-gone`);
     const missing = await startedAgain(home, kind);
 
@@ -234,6 +250,7 @@ async function upgraded(kind: HostKind) {
       stopped,
       answers,
       offered,
+      plugin,
       resolved,
       waitingReviews: listed.result?.reviews,
       work,
@@ -243,6 +260,7 @@ async function upgraded(kind: HostKind) {
       first,
       plan,
       refused,
+      unreadable,
       missing,
       otherHome: other.commands(),
     };
@@ -320,7 +338,11 @@ for (const kind of ['members', 'hosted'] as const) {
     expect(JSON.parse(status!.text)).toMatchObject({ available: false, reason: SENTENCE });
     expect(JSON.parse(models!.text)).toEqual({ enabled: false, models: [] });
     expect(install?.status).toBe(403);
-    expect(JSON.parse(install!.text)).toEqual({ error: 'locked', reason: 'deployment' });
+    expect(JSON.parse(install!.text)).toEqual({
+      error: 'locked',
+      reason: 'deployment',
+      message: SENTENCE,
+    });
     expect(found.answers.member).toEqual([403, 403, 403]);
   });
 
@@ -328,6 +350,10 @@ for (const kind of ['members', 'hosted'] as const) {
     // The editor offers Codex only when the models route says it is enabled.
     expect(JSON.parse(found.answers.administrator[1]!.text)).toMatchObject({ enabled: false });
     expect(found.offered).toEqual([]);
+  });
+
+  test(`${kind}: the tools the home remembers from Codex are not listed as ones to turn on`, () => {
+    expect(found.plugin).toEqual({ status: 'disabled', lastListing: undefined });
   });
 
   test(`${kind}: no agent starts Codex, in a new chat, a saved one, a task or a schedule`, () => {
@@ -354,7 +380,7 @@ for (const kind of ['members', 'hosted'] as const) {
       [DIRECT_AGENT]: { state: 'invalid', problem: { message: SENTENCE } },
       [DELEGATE_AGENT]: {
         state: 'invalid',
-        problem: { message: `${SENTENCE} ${REMOVE_THE_TOOL}` },
+        problem: { message: SENTENCE, issues: [{ path: 'tools', message: REMOVE_THE_TOOL }] },
       },
     });
     for (const { problem } of Object.values(found.answers.definitions))
@@ -387,6 +413,14 @@ for (const kind of ['members', 'hosted'] as const) {
     expect(found.refused.status).toBe(200);
     expect(found.refused.runs).toEqual([stop]);
     expect(found.refused.logged.join('\n')).toContain('A Codex server may still be running');
+  });
+
+  test(`${kind}: a record of the server that cannot be read is said, and leaves the host running`, () => {
+    expect(found.unreadable.status).toBe(200);
+    expect(found.unreadable.runs).toEqual([]);
+    expect(found.unreadable.logged.join('\n')).toContain(
+      'A Codex server may still be running for this home. It did not stop.',
+    );
   });
 
   test(`${kind}: with no Codex program the host says how to end the server`, () => {

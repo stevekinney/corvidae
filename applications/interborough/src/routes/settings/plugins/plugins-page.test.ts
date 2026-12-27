@@ -468,7 +468,7 @@ describe('a plugin', () => {
     },
   ])('says why Codex is unavailable on $where', async ({ setup, says, offersEnable }) => {
     const codex = { name: 'codex', title: 'Codex', enabled: false };
-    const { container, getByRole } = open('codex', [codex], {
+    const { container, queryByRole } = open('codex', [codex], {
       codex: { available: false, release: '0.174.0', ...setup },
     });
     await loaded(container, 'codex');
@@ -476,7 +476,7 @@ describe('a plugin', () => {
     await waitFor(() =>
       expect(detailOf(container).textContent?.replaceAll(/\s+/g, ' ')).toContain(says),
     );
-    expect(getByRole('switch', { name: PLUGINS_COPY.disabled })).toHaveProperty('checked', false);
+    expect(queryByRole('switch', { name: PLUGINS_COPY.disabled }) !== null).toBe(offersEnable);
     expect(detailOf(container).textContent?.includes(PLUGINS_COPY.enableNote)).toBe(offersEnable);
     expect(detailOf(container).textContent).not.toMatch(/Install|Connect|API key/);
   });

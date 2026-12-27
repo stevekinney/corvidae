@@ -8,9 +8,9 @@
  * banner, so the drawer has no action). Otherwise a blocked row says the first of these that holds,
  * because each makes the ones after it moot: the host is restarting after a plugin was enabled, the
  * chat is archived (Chat's neutral Archived bar, with New chat and the primary Unarchive), this kind
- * of host never runs the chat's agent, the agent comes from a disabled plugin, the host stopped the chat when it restarted, a chat
- * started from Workflows has no agent that can create workflows, or no provider is connected for an
- * agent that needs a model.
+ * of host never runs the chat's agent, the agent comes from a disabled plugin, the host stopped the
+ * chat when it restarted, a chat started from Workflows has no agent that can create workflows, or
+ * no provider is connected for an agent that needs a model.
  * Otherwise the composer says, in this order, the reconnect count, a draft put back from the draft
  * store with when it was written (COR-2284 C7), a queued follow-up, a note about a setting that was
  * just changed, and, while the chat is working, that a message sent now waits for the run to finish.
@@ -126,6 +126,7 @@ export function composerStatusOf(facts: ComposerFacts): ChatComposerStatus | und
     return {
       kind: 'blocked',
       reason: facts.refused.reason,
+      tone: 'info',
       ...(facts.refused.newChat
         ? { action: { label: COPY.newChat, href: facts.newChatHref } }
         : {}),

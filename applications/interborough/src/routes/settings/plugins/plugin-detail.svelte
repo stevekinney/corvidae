@@ -213,13 +213,13 @@
       {/if}
       {#if plugin.descriptor.required}
         <span class="ib-plugin__always-on">{copy.alwaysOn}</span>
-      {:else}
+      {:else if codexSetup?.reason === undefined}
         <Toggle
           id={`plugin-enabled-${name}`}
           label={enabled ? copy.enabled : copy.disabled}
           // hidden-label-allowed: the list badge and the switch's position already say whether it is on
           labelVisible={false}
-          checked={enabled && codexSetup?.reason === undefined}
+          checked={enabled}
           disabled={locked || configurationLocked || codexSetup?.available === false}
           pending={checking}
           onCheckedChangeRequest={request}

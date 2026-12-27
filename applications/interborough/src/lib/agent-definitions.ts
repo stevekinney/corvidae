@@ -215,12 +215,21 @@ export type AgentProblem = z.infer<typeof problemSchema>;
 /**
  * Why this kind of host never runs the agent, in the host's own words, or `undefined` when it could
  * (COR-3660). Nothing is wrong with the agent's file and no setting brings it back, so a page says
- * this sentence alone, without the advice it gives for a file with a problem.
+ * this without the advice it gives for a file with a problem. `reason` holds for every such agent of
+ * the host, and `remedy` is what makes this one work again, when anything does.
  */
 export function unavailableHere(
-  problem: Pick<AgentProblem, 'code' | 'message'> | null | undefined,
-): string | undefined {
-  return problem?.code === 'unavailable-on-host' ? problem.message : undefined;
+  problem: AgentProblem | null | undefined,
+): { readonly reason: string; readonly remedy: string | undefined } | undefined {
+  if (problem?.code !== 'unavailable-on-host') return undefined;
+  return { reason: problem.message, remedy: problem.issues?.[0]?.message };
+}
+
+/** {@link unavailableHere} as one text, for a page about one agent. */
+export function unavailableHereText(problem: AgentProblem | null | undefined): string | undefined {
+  const refused = unavailableHere(problem);
+  if (refused === undefined) return undefined;
+  return refused.remedy === undefined ? refused.reason : `${refused.reason} ${refused.remedy}`;
 }
 
 /**

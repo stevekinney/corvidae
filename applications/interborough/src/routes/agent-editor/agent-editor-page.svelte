@@ -87,7 +87,7 @@
     hasAvailableModel,
     listAgentVersions,
     renameAgent,
-    unavailableHere,
+    unavailableHereText,
     updateAgent,
     type AgentCatalog,
     type AgentFault,
@@ -378,7 +378,7 @@
     detail.data !== undefined && detail.data.state === 'invalid' ? detail.data : undefined,
   );
   /** Why this kind of host never runs the agent (COR-3660). */
-  const refusedHere = $derived(unavailableHere(invalidAgent?.problem));
+  const refusedHere = $derived(unavailableHereText(invalidAgent?.problem));
 
   const filePath = $derived.by(() => {
     const identifier = invalidAgent?.id ?? editor?.identifier ?? '';
@@ -820,17 +820,25 @@
   {/if}
 {/snippet}
 
+{#snippet subtitle()}
+  {#if agentId === undefined}
+    <span data-testid="agent-new-subtitle"
+      >{noProvider ? copy.newAgent.subtitleNoProvider : newAgentSubtitle}</span
+    >
+  {:else}
+    <span data-testid="agent-edit-subtitle">{editSubtitle}</span>
+  {/if}
+{/snippet}
+
 <div class="weft-agent-editor" data-editor={condition}>
-  <PageHeader title={heading} headingLevel={1}>
-    {#snippet description()}
-      {#if agentId === undefined}
-        <span data-testid="agent-new-subtitle"
-          >{noProvider ? copy.newAgent.subtitleNoProvider : newAgentSubtitle}</span
-        >
-      {:else}
-        <span data-testid="agent-edit-subtitle">{editSubtitle}</span>
-      {/if}
-    {/snippet}
+  <!-- An agent with no form to save says nothing of what a save makes. -->
+  <PageHeader
+    title={heading}
+    headingLevel={1}
+    {...agentId !== undefined && (loadFailed || invalidAgent !== undefined)
+      ? {}
+      : { description: subtitle }}
+  >
     {#snippet actions()}
       {#if editor !== undefined}
         <!-- Below 1024px Try it is this button beside the title, opening the sheet (rows 43t, 44a). -->

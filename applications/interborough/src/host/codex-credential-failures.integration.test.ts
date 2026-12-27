@@ -244,6 +244,27 @@ describe('a rejected key, then a plan sign-in', () => {
   );
 });
 
+describe('a plan sign-in during a turn whose key is then rejected', () => {
+  test(
+    'runs the plan and the chats, and leaves the key blocked until the sign-out chooses it',
+    scenario(bothHome, async (harness) => {
+      const chosen = keyGeneration(harness);
+      await failedTurn(harness, 'during', 'unauthorized', async () => {
+        await harness.signIn();
+        await harness.host.modelChoices();
+      });
+      expect(await codexRuns(harness)).toEqual(RUNS);
+      expect(await harness.chatsRun()).toBe(true);
+      expect(keyGeneration(harness)).toBe(chosen);
+      await harness.signOut();
+      await harness.host.modelChoices();
+      // Only a key that was blocked is chosen again.
+      expect(keyGeneration(harness)).toBeGreaterThan(chosen!);
+      expect(await codexRuns(harness)).toEqual(RUNS);
+    }),
+  );
+});
+
 describe('a plan sign-out beside what a key pays for', () => {
   test(
     'leaves a delegated call on the key running',

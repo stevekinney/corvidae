@@ -261,7 +261,11 @@ export function createCodexHost(options: CodexHostOptions) {
         `A Codex server may still be running for this home. ${cause} To end it, run: CODEX_HOME='${sessions}' codex app-server daemon stop (Codex ${PINNED_CODEX_VERSION}).`,
       );
     try {
-      const found = await realpath(sessions).catch(() => undefined);
+      // No folder means Codex never ran here; one that cannot be looked at may hold a server's record.
+      const found = await realpath(sessions).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+      });
       if (found === undefined) return;
       // A folder that leads out of this home belongs to something else, so it is left alone.
       if (found !== join(await realpath(homeDirectory), 'sessions')) {
@@ -330,12 +334,16 @@ export function createCodexHost(options: CodexHostOptions) {
 
   return {
     plugin,
-    /** The Codex tools this host never offers, each with what a person has to do about it. */
+    /** The Codex tools this host never offers, each with why and what a person can do about it. */
     unsupportedTools:
       options.unavailable === undefined
         ? {}
         : {
-            'codex:delegate': `${options.unavailable} Remove the Codex tool to use this agent again.`,
+            'codex:delegate': {
+              reason: options.unavailable,
+              remedy:
+                'An administrator can remove the Codex tool from this agent’s file to use it again.',
+            },
           },
     resolveFileAgent,
     restoreModels,

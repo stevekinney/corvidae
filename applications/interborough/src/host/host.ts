@@ -336,7 +336,13 @@ import {
 } from './skill-manager.ts';
 import { skillRoutes } from './skill-routes.ts';
 import { storageDeletionApplied, storageDeletionOf, storageResourceOf } from './storage-audit.ts';
-import { createToolListingMemory, rememberPluginListings } from './tool-listing-memory.ts';
+import {
+  createToolListingMemory,
+  pluginListingOwner,
+  rememberPluginListings,
+  withoutListingOf,
+  type ToolListingMemory,
+} from './tool-listing-memory.ts';
 import { agentToolUseOf } from './tool-source-agents.ts';
 import { createToolSourceManager, type ToolSourceManager } from './tool-source-manager.ts';
 import { toolSourceRoutes } from './tool-source-routes.ts';
@@ -973,6 +979,15 @@ function environmentOfHost(
  */
 function codexRefusal(options: HostOptions): string | undefined {
   return options.workspaceAuthentication === undefined ? undefined : CODEX_ONE_PERSON_ONLY;
+}
+
+/** The plugins' last listings: without the ones of `codex`, on a host that never runs it (COR-3660). */
+function pluginListingsOf(
+  memory: ToolListingMemory,
+  codex: BureauPluginEntry,
+  refusal: string | undefined,
+): ToolListingMemory {
+  return refusal === undefined ? memory : withoutListingOf(memory, pluginListingOwner(codex));
 }
 
 /** The operator's member directory: in hosted mode, the one read before the host opened. */
@@ -1688,7 +1703,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       },
       reservedSecretKeys: [APPROVAL_SECRET_KEY, DELEGATION_SECRET_KEY, A2A_API_KEY_SECRET_KEY],
       reservedSecretPrefixes: [ANSWER_ENCRYPTION_KEY, TOOL_SOURCE_SECRET_PREFIX],
-      listings: toolListings,
+      listings: pluginListingsOf(toolListings, codex.plugin, codexUnavailable),
     });
     held.plugins = pluginManager;
     await pluginManager.ensureGeneratedSecrets();

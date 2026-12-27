@@ -76,11 +76,12 @@ describe('a blocked composer', () => {
     ).toEqual({
       kind: 'blocked',
       reason: 'Not here.',
+      tone: 'info',
       action: { label: 'New chat', href: '/chats/new' },
     });
     expect(
       composerStatusOf(facts({ ...others, refused: { reason: 'Not here.', newChat: false } })),
-    ).toEqual({ kind: 'blocked', reason: 'Not here.' });
+    ).toEqual({ kind: 'blocked', reason: 'Not here.', tone: 'info' });
   });
 
   test('says no agent can create workflows once, with a link to Agents', () => {

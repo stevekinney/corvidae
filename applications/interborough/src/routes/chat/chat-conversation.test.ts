@@ -792,11 +792,15 @@ describe('an existing session', () => {
   });
 
   test.each([
-    'Codex runs only on a one-person install of Interborough.',
-    'Codex runs only on a one-person install of Interborough. Remove the Codex tool to use this agent again.',
+    { agentUses: 'Codex', issues: null, says: 'Never on this host.' },
+    {
+      agentUses: 'its tool',
+      issues: [{ path: 'tools', message: 'Remove the tool.' }],
+      says: 'Never on this host. Remove the tool.',
+    },
   ])(
-    'a chat whose agent this host never runs says why and offers nothing that starts it (COR-3660): %s',
-    async (message) => {
+    'a chat whose agent this host never runs says why and offers nothing that starts it (COR-3660): $agentUses',
+    async ({ issues, says }) => {
       const served = bureau(
         {
           'bureau.contexts.get': () => ({ ...CONTEXT, endReason: 'host-stopped' }),
@@ -805,7 +809,7 @@ describe('an existing session', () => {
           'bureau.agents.definitions.get': () => ({
             ...readyAgent({ id: 'assistant' }),
             state: 'invalid',
-            problem: { code: 'unavailable-on-host', message, issues: null },
+            problem: { code: 'unavailable-on-host', message: 'Never on this host.', issues },
           }),
         },
         (url) => {
@@ -833,7 +837,8 @@ describe('an existing session', () => {
         agentName: 'assistant',
       });
       await findByText('First answer');
-      await findByText(message);
+      await findByText(says);
+      expect(container.querySelector('.chat-input-blocked svg.lucide-info')).not.toBeNull();
 
       expect(getByRole('link', { name: CHAT_COPY.composer.newChat })).not.toBeNull();
       expect(container.querySelector('.chat-message-regenerate-button')).toBeNull();

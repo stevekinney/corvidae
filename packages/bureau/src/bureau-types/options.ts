@@ -545,12 +545,13 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
   /** Local hosts can resolve the Codex configuration in an agent file. */
   codexFileAgent?: CodexFileAgentResolver;
   /**
-   * COR-3660: the tools (`plugin:name`) this kind of host never offers, each with the sentence that
-   * tells a person why and what to do. A file agent that lists one is `invalid` with
-   * `unavailable-on-host` and that sentence, and a write that lists one is refused with it. A tool
-   * the deployment does offer is never refused, whatever this names.
+   * COR-3660: the tools (`plugin:name`) this kind of host never offers, each with why (`reason`) and
+   * what a person can do about it (`remedy`). A file agent that lists one is `invalid` with
+   * `unavailable-on-host`, the reason as its message and the remedy as the issue on `tools`, and a
+   * write that lists one is refused the same way. A tool the deployment does offer is never refused,
+   * whatever this names.
    */
-  unsupportedTools?: Readonly<Record<string, string>>;
+  unsupportedTools?: Readonly<Record<string, { readonly reason: string; readonly remedy: string }>>;
   /**
    * Proves this Bureau starts while an external, crash-released lock owns all
    * managed agent-source and schedule writers. It permits saved-agent ID

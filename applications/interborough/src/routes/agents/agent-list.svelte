@@ -109,6 +109,10 @@
   const refused = $derived(
     unusable.filter((entry) => unavailableHere(entry.problem) !== undefined),
   );
+  // The reason is the host's, not the agent's, so the group says it once and a row only its remedy.
+  const refusedReason = $derived(
+    [...new Set(refused.map((entry) => unavailableHere(entry.problem)?.reason))].join(' '),
+  );
   const invalid = $derived(
     unusable.filter((entry) => unavailableHere(entry.problem) === undefined),
   );
@@ -185,7 +189,9 @@
     needle === '' ? invalid : invalid.filter((entry) => entry.id.toLowerCase().includes(needle)),
   );
   const matchedRefused = $derived(
-    refused.filter((entry) => `${entry.name}\n${entry.id}`.toLowerCase().includes(needle)),
+    refused.filter((entry) =>
+      `${entry.name}\n${entry.id}\n${entry.description ?? ''}`.toLowerCase().includes(needle),
+    ),
   );
   const shownHeld = $derived(segment === 'all' ? matchedHeld : []);
   const shownInvalid = $derived(segment === 'all' ? matchedInvalid : []);
@@ -593,31 +599,34 @@
             aria-label={AGENTS_COPY.unavailableHereLabel}
           >
             {#snippet children(entry: AgentListing)}
+              {@const remedy = unavailableHere(entry.problem)?.remedy}
+              {#snippet description()}{entry.description}{/snippet}
+              {#snippet detail()}{remedy}{/snippet}
+              <!-- Two lines, as the rows of the other groups, and below them what makes it work again. -->
               <StackedListItem
+                lines
                 href={router.href(agentEditPath(entry.id))}
                 data-agent={entry.id}
                 data-state="refused"
+                {...entry.description === null ? {} : { description }}
+                {...remedy === undefined ? {} : { detail }}
               >
                 {#snippet title()}
                   <span class="ib-agent-name">{entry.name}</span>
-                {/snippet}
-                {#snippet description()}
-                  <span class="ib-agent-row__description" data-testid="agent-unavailable-here">
-                    {unavailableHere(entry.problem)}
-                  </span>
                 {/snippet}
               </StackedListItem>
             {/snippet}
           </DataList>
         {/snippet}
 
-        {#snippet fileGroup(label: string, rows: Snippet)}
+        {#snippet fileGroup(label: string, rows: Snippet, note?: string)}
           {#if phone}
             <!-- As the Available list is on a phone: a caption on the page's edge over rows that
                  run edge to edge, so no card title sits a border and padding in from the rows. -->
             <section class="ib-agents__flat">
               <div class="ib-agents__caption">
                 <h2 class="ib-agents__caption-title">{label}</h2>
+                {#if note !== undefined}<p class="ib-agents__caption-note">{note}</p>{/if}
               </div>
               <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
                 {@render rows()}
@@ -628,6 +637,7 @@
               class="ib-agents__group"
               title={label}
               headingLevel={2}
+              {...note === undefined ? {} : { description: note }}
               variant="card"
               edge="border"
               padding="none"
@@ -638,7 +648,7 @@
         {/snippet}
 
         {#if shownRefused.length > 0}
-          {@render fileGroup(AGENTS_COPY.unavailableHereLabel, refusedRows)}
+          {@render fileGroup(AGENTS_COPY.unavailableHereLabel, refusedRows, refusedReason)}
         {/if}
         {#if shownInvalid.length > 0}
           {@render fileGroup(AGENTS_COPY.invalidListLabel, invalidRows)}

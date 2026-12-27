@@ -211,8 +211,14 @@ describe('a file that names the tools of a disabled plugin (COR-2236)', () => {
 });
 
 describe('what this kind of host never offers (COR-3660)', () => {
-  const unsupportedTools = { 'demo:lookup': 'Not on this host. Remove the tool.' };
-  const refusal = { code: 'unavailable-on-host', message: unsupportedTools['demo:lookup'] };
+  const unsupportedTools = {
+    'demo:lookup': { reason: 'Not on this host.', remedy: 'Remove the tool.' },
+  };
+  const refusal = {
+    code: 'unavailable-on-host',
+    message: 'Not on this host.',
+    issues: [{ path: 'tools', message: 'Remove the tool.' }],
+  };
 
   it('says so for a file that lists the tool, before anything else that is wrong with it', async () => {
     const { catalog, put } = await start({
@@ -239,7 +245,7 @@ describe('what this kind of host never offers (COR-3660)', () => {
       () => undefined,
       (error: unknown) => error,
     );
-    expect(refused).toMatchObject(refusal);
+    expect(refused).toMatchObject({ code: refusal.code, problem: refusal });
     expect(await readdir(directory)).toEqual([]);
 
     const offered = await start({
