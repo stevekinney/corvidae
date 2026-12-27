@@ -130,7 +130,8 @@ for (const javaScriptEnabled of [false, true]) {
             await page.keyboard.press('ArrowRight');
           }
           await expect.poll(() => scrollLeftOf(row)).toBeGreaterThan(before);
-          await expect(slide(page, 'single', index)).toBeInViewport({ ratio: 0.5 });
+          // Its words, not its box: a collapsed slide has a box in view and draws nothing.
+          await expect(slide(page, 'single', index).getByText('Slide')).toBeInViewport();
         }
       });
     }
