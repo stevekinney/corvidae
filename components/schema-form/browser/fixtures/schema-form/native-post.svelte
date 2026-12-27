@@ -13,6 +13,7 @@
   let listened = $state<string[]>([]);
   let called = $state<unknown[]>([]);
   let calledWithAction = $state<unknown[]>([]);
+  let warmed = $state(false);
 
   function listen(form: HTMLElement) {
     const handle = (event: Event) => {
@@ -24,6 +25,12 @@
     return () => form.removeEventListener('submit', handle);
   }
 </script>
+
+<!-- Submitted first by each case, so the validator's library is loaded before the one measured. -->
+<section id="native-warm">
+  <SchemaForm {schema} {value} name="payload" onSubmit={() => (warmed = true)} />
+  <output>{warmed ? 'ready' : ''}</output>
+</section>
 
 <section id="native-both">
   <SchemaForm {schema} {value} name="payload" action="/native-post/both" method="post" />

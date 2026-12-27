@@ -77,6 +77,12 @@ async function openNativePost(componentPage: ComponentPageFixture) {
     await route.fulfill({ status: 204 });
   });
   const sectionOf = (id: string) => page.locator(`#native-${id}`);
+
+  // The validator loads its library on first use, and that load gives the first submit event time
+  // to finish, which hides COR-3666. A person's later submits, and any bundle that holds the
+  // library already, have no such wait.
+  await sectionOf('warm').getByRole('button', { name: 'Submit' }).click();
+  await expect(sectionOf('warm').locator('output')).toHaveText('ready');
   return { page, sent, sectionOf };
 }
 
