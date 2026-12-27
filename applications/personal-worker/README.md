@@ -11,6 +11,23 @@ From the corvidae root, after `bun install --frozen-lockfile`:
 
 Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`. That line also stops Bun reading `.env` and `bunfig.toml` from the directory the command is run in; `bun <path>` reads both, so a directory you did not write could redirect the command or run code in it. Connections to an HTTPS controller and a `wss` engine verify the certificate even when `NODE_TLS_REJECT_UNAUTHORIZED=0` is set.
 
+## Installing a candidate
+
+A candidate is an installable npm package of this Worker, built from a checkout into one file and not published anywhere. From `applications/personal-worker`:
+
+```sh
+bun run package:candidate --version 0.1.0-candidate.1 --out <empty-folder>
+```
+
+The folder then holds the package and `candidate.json`, which records the source commit, whether the checkout was clean, each packed file's SHA-256 and the packages bundled into it. Install the file on the machine that will run it:
+
+```sh
+npm install --global --offline --ignore-scripts ./lostgradient-personal-worker-0.1.0-candidate.1.tgz
+corvidae-worker version
+```
+
+It needs [Bun](https://bun.sh) on `PATH`, at least the version its `engines.bun` names, and macOS or Linux. Without that Bun the command exits 3, says which version it needs and creates nothing. Nothing else from this repository is needed. A model account is not permitted in a container, so `connect` and `run` are refused there. Windows is not supported.
+
 ## Commands
 
 | Command          | What it does                                                  | Changes files |
