@@ -10,6 +10,8 @@
 - `--cinder-grouped-list-item-lead-font-variant-numeric` sets the figures of a `GroupedListItem`'s lead, time window and caption, `tabular-nums` by default. A typeface that widens the colon with its tabular figures can set `proportional-nums`.
 - `Footer`'s legal links are `--cinder-space-4` apart, and no item of the lists the footer draws itself carries a margin, so its columns, centred links and social icons are spaced by their gaps alone.
 - `DescriptionList variant="facts"` draws each value in the default text colour, under its muted term.
+- The `cinder-article` class styles a long article that is already HTML with the reading roles and their measure, from the stylesheet alone. Components inside it keep their own type and spacing. It shares its rules with `cinder-markdown-content`, which looks as it did.
+- The static markup reference covers `CodeBlock`, `Table`, `Link` and `Pagination` with links, and keeps the line breaks inside `<pre>`.
 - A `SegmentedControl` that scrolls fades each end that hides options, on any background. A focused option and the chosen one are scrolled clear of the fade, without scrolling the page.
 - On the `PageHeader` accent band the eyebrow and description are a translucent white. On the accent and night bands no `SegmentedControl` pill drops a shadow and radios are drawn for the band. The dot pattern ends above the actions row.
 - In forced colors every disabled `SegmentedControl` label is `GrayText`, and a disabled chosen option no longer takes the selection fill. A chosen tab keeps its bar there, enabled or disabled.

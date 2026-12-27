@@ -2,7 +2,7 @@ import type { TypedEventTarget } from '@lostgradient/lifecycle';
 import type { ToolContext } from 'armorer';
 import { createTool } from 'armorer';
 import { toolContent, type ToolContent } from 'armorer/protocol';
-import { isMediaContent, type MultiModalContent } from 'conversationalist';
+import { Conversation, isMediaContent, type MultiModalContent } from 'conversationalist';
 import type { ZodType } from 'zod';
 
 import type { SuccessfulRunResult } from './agent-run';
@@ -20,6 +20,7 @@ import type { OperativeEventMap } from './events';
 import type { DelegatedAuthority } from './providers/policy.ts';
 import { CHILD_EVENT_EMITTER_EXECUTION_KEY } from './run-scoped-execution-context';
 import type { AgentInput, RunnableAgent } from './runnable-agent';
+import type { RunResultBase, TokenUsage } from './types';
 
 /**
  * Roughly 4 characters per token — the same coarse estimate used by
@@ -169,7 +170,7 @@ interface CreateSubagentToolOptionsBase<
    *   multi-agent fan-out from blowing up the orchestrator's context window
    *   as sub-agents accumulate.
    * - `'full'`: the successful `RunResult` is passed to `toToolOutput`
-   *   unmodified, uncapped. Use this deliberately — e.g. when the parent
+   *   uncapped, without its `accounting` or any `billing`. Use this deliberately — e.g. when the parent
    *   genuinely needs the sub-agent's verbatim output (structured data
    *   extraction, a single close-coupled delegation) — not as the default
    *   posture for fan-out.
@@ -305,6 +306,54 @@ export type CreateSubagentToolOptions<
   TToolOutput = string,
 > = CreateSubagentToolOptionsBase<TInput, TOutput, THasOutput> &
   ToToolOutputOption<TOutput, THasOutput, TToolOutput>;
+
+function withoutBilling(usage: TokenUsage): TokenUsage {
+  if (usage.billing === undefined) return usage;
+  const { billing: _billing, ...rest } = usage;
+  return rest;
+}
+
+/** A streaming wrapper stores a response's usage, `billing` and all, on the row it writes. */
+function withoutRowBilling(conversation: Conversation): Conversation {
+  const history = conversation.current;
+  const rows = Object.entries(history?.messages ?? {});
+  if (!rows.some(([, row]) => row.tokenUsage?.billing !== undefined)) return conversation;
+  return new Conversation({
+    ...history,
+    messages: Object.fromEntries(
+      rows.map(([id, row]) => [
+        id,
+        row.tokenUsage === undefined ? row : { ...row, tokenUsage: withoutBilling(row.tokenUsage) },
+      ]),
+    ),
+  });
+}
+
+/**
+ * `result` with no `accounting`, and no `billing` on the run, any step or any message. What holds
+ * neither is passed on as it is, not copied.
+ */
+function withoutAccounting<Result extends RunResultBase>(result: Result): Result {
+  const conversation = withoutRowBilling(result.conversation);
+  const holdsBilling =
+    conversation !== result.conversation ||
+    result.steps.some((step) => step.usage?.billing !== undefined);
+  const copy = {
+    ...result,
+    conversation,
+    usage: withoutBilling(result.usage),
+    // Every step of a run holds the run's own conversation.
+    steps: holdsBilling
+      ? result.steps.map((step) => ({
+          ...step,
+          conversation,
+          ...(step.usage === undefined ? {} : { usage: withoutBilling(step.usage) }),
+        }))
+      : result.steps,
+  };
+  delete copy.accounting;
+  return copy;
+}
 
 /**
  * COR-792: the default projection returns the child's text, and so refuses a
@@ -487,8 +536,11 @@ export function createSubagentTool<
         throw new SubagentRunError(agentName, result);
       }
 
+      // COR-3642 — who the child's calls billed is not part of what the parent's tool returns to
+      // a model, so no projection is handed it.
+      const projected = withoutAccounting(result);
       if (returnMode === 'full') {
-        return toToolOutput(result);
+        return toToolOutput(projected);
       }
 
       // AB-64 — condense the sub-agent's context down to a capped summary
@@ -506,18 +558,18 @@ export function createSubagentTool<
       // lets a summarizer that DOES respect it (e.g. via `fetch`) cancel its
       // own in-flight work immediately.
       context.signal?.throwIfAborted();
-      const summarizedContent = await summarizer(result, {
+      const summarizedContent = await summarizer(projected, {
         agentName,
         maxTokens: summaryTokenCap,
         signal: context.signal,
       });
       context.signal?.throwIfAborted();
       const cappedContent = enforceTokenCap(summarizedContent, summaryTokenCap);
-      // `result` is already `SuccessfulRunResult<TOutput, THasOutput>` (the
+      // `projected` is still `SuccessfulRunResult<TOutput, THasOutput>` (the
       // `isSuccessfulRunResult` guard above narrowed it); this spread only
       // reassigns `content`, a `string` field present on both sides.
       return toToolOutput({
-        ...result,
+        ...projected,
         content: cappedContent,
       });
     },

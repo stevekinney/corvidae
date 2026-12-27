@@ -726,6 +726,7 @@ export type {
   OperativeExecuteOptions,
   PrepareStepHook,
   RetryOptions,
+  RunAccounting,
   RunOptions,
   RunOptionsBase,
   RunOutcome,

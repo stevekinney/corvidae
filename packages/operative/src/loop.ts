@@ -104,6 +104,7 @@ export function createRunState(initialAppliedConfigVersion = 0): RunState {
   return {
     steps: [],
     totalUsage: { prompt: 0, completion: 0, total: 0 },
+    billing: [],
     lastContent: '',
     lastParts: [],
     finalRowIsReplacement: false,

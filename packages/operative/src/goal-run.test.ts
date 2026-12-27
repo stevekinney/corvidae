@@ -85,7 +85,7 @@ function createFixture(
     maximumSteps?: number;
     resolveFreshAttemptSource?: FreshAttemptSourceResolver;
     toolbox?: RunOptions['toolbox'];
-    costEstimation?: boolean;
+    costEstimation?: RunOptions['costEstimation'];
   } = {},
 ) {
   const runtime: ManualRuntimeServices = createManualRuntimeServices({
@@ -101,6 +101,7 @@ function createFixture(
       toolbox: options.toolbox ?? createToolbox([]),
       maximumSteps: options.maximumSteps ?? 5,
       stopWhen: noToolCalls(),
+      ...(options.costEstimation ? { costEstimation: options.costEstimation } : {}),
     },
     ...(options.resolveFreshAttemptSource
       ? { resolveFreshAttemptSource: options.resolveFreshAttemptSource }
@@ -1018,7 +1019,12 @@ describe('terminal reasons', () => {
     spyOn(fixture.session, 'run').mockImplementation((input) => {
       const agentRun = original(input);
       const result = agentRun.result.bind(agentRun);
-      agentRun.result = async () => ({ ...(await result()), costEstimate: attemptCost as never });
+      // The fixture's own run prices nothing, so the estimate brings its `accounting` with it.
+      agentRun.result = async () => ({
+        ...(await result()),
+        costEstimate: attemptCost as never,
+        accounting: { costBasis: 'estimated' },
+      });
       return agentRun;
     });
     const { result, run } = await runToEnd(
@@ -1044,6 +1050,76 @@ describe('terminal reasons', () => {
     expect(result).toMatchObject({ status: 'failed', terminalReason: 'attempt-run-failed' });
     expect(result.failureDetail).toContain('costEstimate');
     expect(validator.calls).toHaveLength(0);
+  });
+
+  /** The session's runs report a known cost that leaves part of the spend out. */
+  function reportIncompleteCost(fixture: ReturnType<typeof createFixture>) {
+    const original = fixture.session.run.bind(fixture.session);
+    return spyOn(fixture.session, 'run').mockImplementation((input) => {
+      const agentRun = original(input);
+      const result = agentRun.result.bind(agentRun);
+      agentRun.result = async () => ({
+        ...(await result()),
+        costEstimate: { totalCost: 0.01 } as never,
+        accounting: { costBasis: 'estimated', costIncomplete: true },
+      });
+      return agentRun;
+    });
+  }
+
+  it('fails the attempt when a cost bound is set and the reported cost is incomplete', async () => {
+    const fixture = createFixture();
+    const runSpy = reportIncompleteCost(fixture);
+    const validator = scriptedValidator([failing()]);
+    const { result, run } = await runToEnd(
+      goalOptions(fixture, validator, {
+        retryPolicy: RETRY_ON_FAIL,
+        budget: { maximumAttempts: 5, maximumTotalCostUsd: 1 },
+      }),
+    );
+    expect(result).toMatchObject({ status: 'failed', terminalReason: 'attempt-run-failed' });
+    expect(result.failureDetail).toContain('its cost cannot be accounted');
+    expect(runSpy).toHaveBeenCalledTimes(1);
+    expect(validator.calls).toHaveLength(0);
+    expect(run.usage().costUsd).toBeCloseTo(0.01);
+  });
+
+  it('stops a goal with a cost bound whose answer leaves out the completion count', async () => {
+    const fixture = createFixture({
+      generate: async () => ({
+        ...(await instantGenerate({} as GenerateContext)),
+        usage: { prompt: 1_000, completion: 0, total: 1_000, unstated: ['completion', 'total'] },
+      }),
+      costEstimation: {
+        model: 'priced',
+        pricing: {
+          customPricing: {
+            priced: { promptCostPerMillionTokens: 3, completionCostPerMillionTokens: 15 },
+          },
+        },
+      },
+    });
+    const { result, run } = await runToEnd(
+      goalOptions(fixture, scriptedValidator([failing()]), {
+        retryPolicy: RETRY_ON_FAIL,
+        budget: { maximumAttempts: 5, maximumTotalCostUsd: 1 },
+      }),
+    );
+    expect(result).toMatchObject({ status: 'failed', terminalReason: 'attempt-run-failed' });
+    expect(result.failureDetail).toContain('its cost cannot be accounted');
+    expect(run.attempts()).toHaveLength(1);
+    expect(run.usage().costUsd).toBeCloseTo(0.003, 10);
+  });
+
+  it('keeps running on an incomplete cost when no cost bound is set', async () => {
+    const fixture = createFixture();
+    reportIncompleteCost(fixture);
+    const { result } = await runToEnd(
+      goalOptions(fixture, scriptedValidator([PASS]), {
+        budget: { maximumAttempts: 2, maximumTotalSteps: 10 },
+      }),
+    );
+    expect(result).toMatchObject({ status: 'succeeded' });
   });
 
   it('exhausts on the aggregate duration bound mid-attempt', async () => {
