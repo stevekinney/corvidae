@@ -190,27 +190,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
         for (const edge of edges) {
           for (const control of underTheEdge) {
             const target = body.locator(control.selector).first();
-            // Put the control's middle on the body's edge, so half of it has scrolled under.
-            const { straddles, ...clip } = await target.evaluate((element, side) => {
-              const scroller = element.closest('.cinder-drawer__body, .cinder-modal__body')!;
-              const own = element.getBoundingClientRect();
-              const outer = scroller.getBoundingClientRect();
-              const line = side === 'start' ? outer.top : outer.bottom;
-              scroller.scrollTop += own.top + own.height / 2 - line;
-              const moved = element.getBoundingClientRect();
-              return {
-                straddles: moved.top < line - 1 && moved.bottom > line + 1,
-                x: moved.x,
-                y: side === 'start' ? line : line - 1,
-                width: moved.width,
-                height: 1,
-              };
-            }, edge);
-            expect(straddles, `${control.name} stands across the ${edge} edge`).toBe(true);
             await expect
-              .poll(() => strayFromSurface(page, clip, panel), {
-                message: `${control.name} at the ${edge} edge`,
-              })
+              .poll(
+                async () => {
+                  // Put the control's middle on the body's edge, so half of it has scrolled
+                  // under. Placed and read on every attempt, so the picture is where it is now.
+                  const { straddles, ...clip } = await target.evaluate((element, side) => {
+                    const scroller = element.closest('.cinder-drawer__body, .cinder-modal__body')!;
+                    const own = element.getBoundingClientRect();
+                    const outer = scroller.getBoundingClientRect();
+                    const line = side === 'start' ? outer.top : outer.bottom;
+                    scroller.scrollTop += own.top + own.height / 2 - line;
+                    const moved = element.getBoundingClientRect();
+                    return {
+                      straddles: moved.top < line - 1 && moved.bottom > line + 1,
+                      x: moved.x,
+                      y: side === 'start' ? line : line - 1,
+                      width: moved.width,
+                      height: 1,
+                    };
+                  }, edge);
+                  // A control that is not across the edge proves nothing about the fade there.
+                  return straddles ? strayFromSurface(page, clip, panel) : Number.POSITIVE_INFINITY;
+                },
+                { message: `${control.name} stands across the ${edge} edge, faded` },
+              )
               .toBeLessThanOrEqual(16);
           }
         }
@@ -260,16 +264,11 @@ for (const [kind, block, viewport] of [
       await expect(opened).toBeVisible();
       await expect
         .poll(async () => {
+          // Read on every attempt: a panel that moves leaves an earlier box over the fade.
           const box = (await opened.boundingBox())!;
-          return box.y < edge && box.y + box.height > edge;
-        }, `${name} lies across the fade`)
-        .toBe(true);
-      const box = (await opened.boundingBox())!;
-      await expect
-        .poll(
-          () => strayFrom(page, { x: box.x + 2, y: edge, width: 3, height: 1 }, opened),
-          `${name} is not faded`,
-        )
+          if (box.y >= edge || box.y + box.height <= edge) return Number.POSITIVE_INFINITY;
+          return strayFrom(page, { x: box.x + 2, y: edge, width: 3, height: 1 }, opened);
+        }, `${name} lies across the fade and is not faded`)
         .toBeLessThanOrEqual(16);
     }
   });
@@ -421,9 +420,13 @@ for (const [kind, block, viewport] of [
       element.scrollTop = element.scrollHeight / 2;
     });
     await expect(body).toBeFocused();
-    const box = (await body.boundingBox())!;
-    const clip = { x: box.x + box.width / 2, y: box.y, width: 8, height: 1 };
-    await expect.poll(() => strayFromSurface(page, clip, panel)).toBeGreaterThan(16);
+    await expect
+      .poll(async () => {
+        const box = (await body.boundingBox())!;
+        const clip = { x: box.x + box.width / 2, y: box.y, width: 8, height: 1 };
+        return strayFromSurface(page, clip, panel);
+      })
+      .toBeGreaterThan(16);
   });
 }
 
