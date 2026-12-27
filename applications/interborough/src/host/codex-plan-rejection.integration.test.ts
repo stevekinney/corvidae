@@ -89,11 +89,18 @@ async function setup() {
     const redirect = new URL(authorization.searchParams.get('redirect_uri') ?? '');
     const query = issuer.authorize(authorization);
     await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
-    await waitUntil(async () => (await signedIn(url)) === true, { message: 'the plan sign-in' });
+    // Completed, not only signed in: by then the host has applied the change.
+    await waitUntil(
+      async () => {
+        const status = await planStatus(url);
+        return status.signedIn && status.attempt?.outcome === 'completed';
+      },
+      { message: 'the plan sign-in' },
+    );
   }
-  async function signedIn(url: URL): Promise<unknown> {
+  async function planStatus(url: URL) {
     const status = await fetch(new URL('/host/chatgpt', url));
-    return ((await status.json()) as { signedIn: unknown }).signedIn;
+    return (await status.json()) as { signedIn: boolean; attempt?: { outcome: string } };
   }
   const host = await startCodexChatHost(NO_BUILD, false, {
     options: {
@@ -142,7 +149,8 @@ async function setup() {
     // The saved key is not moved to.
     expect(turn.lent).not.toContain('key');
     await expectChatStopped();
-    expect(await signedIn(host.url)).toBe(false);
+    const status = await planStatus(host.url);
+    expect(status.signedIn).toBe(false);
   }
 
   async function expectCodexRuns() {

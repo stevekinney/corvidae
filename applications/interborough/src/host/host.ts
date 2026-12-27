@@ -1718,7 +1718,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     held.providers = providers;
     // A change to the sign-in (completed, signed out, no longer usable) reaches the catalog.
-    chatgptPlan.attach(() => providers.reload());
+    chatgptPlan.attach(async () => {
+      // A sign-in brings Codex's models back first, so the agents the reload reads again find
+      // them, also where the host started while the earlier sign-in was rejected. A sign-out
+      // asks nothing: Codex accepts no connection until it has finished.
+      const { signedIn } = await chatgptPlan.status();
+      if (signedIn) await codex.restoreModels().catch(() => undefined);
+      return providers.reload();
+    });
     // An older record a newer one superseded is removed, finishing a removal that was interrupted.
     // It never keeps the host from starting: the next start and the next sign-out try again.
     await credentials.removeSupersededRecords().catch(() => {
