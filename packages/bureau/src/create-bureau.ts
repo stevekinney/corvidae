@@ -2900,8 +2900,10 @@ async function constructBureau<const D extends AgentDefinitions>(
     watchRunAttention,
     unwatchRunAttention,
     recordTaskSettlement,
+    recordChildBilling,
     forgetRunFigures,
   } = createRunBookkeeping<D>(core, peers);
+  childBilling.onChange(recordChildBilling);
   const { scanApprovedToolResult, scannedApprovedOutcome } = createApprovedToolScan<D>(core, peers);
   // COR-660 — the per-tick observation pair, forwarded the same way and for
   // the same reason: a scheduled tick is headless, so the bureau emitter is

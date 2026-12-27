@@ -2,6 +2,7 @@
  * COR-3643 — who a run billed and how its cost was worked out, as its task record keeps them. The
  * rows of the record table run through a real Bureau; a value a build cannot read is put in storage.
  */
+import { EventType } from '@ag-ui/core';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createAgent, createSubagentTool, type TokenUsage } from '@lostgradient/operative';
@@ -9,7 +10,10 @@ import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
-import { TASK_RECORD_KEY_PREFIX } from './task-registry.ts';
+import { runAgentInput, startRequest } from './http/ag-ui-fixtures.test-support.ts';
+import { bureauMetadata, readAgUiStream } from './http/ag-ui-stream.test-support.ts';
+import { createBureauHandler } from './http/create-bureau-handler.ts';
+import { TASK_RECORD_KEY_PREFIX, type TaskView } from './task-registry.ts';
 import type { TaskUsage } from './task-usage.ts';
 import { createTemporalBureauExecution } from './temporal/driver.ts';
 import { createFakeTemporal } from './temporal/fake-temporal.test-support.ts';
@@ -98,11 +102,20 @@ async function start(
   return harness;
 }
 
+/** The usage a task reads as now. */
+async function usageIn(
+  tasks: { readonly get: (id: string) => Promise<TaskView | undefined> },
+  taskId: string,
+) {
+  const view = await tasks.get(taskId);
+  return view?.usage;
+}
+
 /** What the task's record says once everything the Bureau wrote for its run has landed. */
 async function recorded(bureau: FileBureauHarness['bureau'], taskId: string) {
   await bureau.internals.whenTaskRecorded(taskId);
   await bureau.internals.taskRegistry.flush();
-  return (await bureau.tasks.get(taskId))?.usage;
+  return usageIn(bureau.tasks, taskId);
 }
 
 describe.each(['non-durable', 'durable'] as const)(
@@ -144,7 +157,7 @@ describe.each(['non-durable', 'durable'] as const)(
 
       await bureau.internals.taskRegistry.recordUsage(task.id, STEP_FIELDS);
 
-      expect(await recorded(bureau, task.id)).toEqual(settled!);
+      expect(await recorded(bureau, task.id)).toEqual(settled);
     });
 
     it('a run whose calls were made and none priced has no cost and says it is incomplete', async () => {
@@ -223,7 +236,7 @@ describe.each(['non-durable', 'durable'] as const)(
         billing: ['api-key', 'plan'] as const,
       };
       await bureau.internals.taskRegistry.flush();
-      expect((await bureau.tasks.get(task.id))?.usage).toEqual(withChild);
+      expect(await usageIn(bureau.tasks, task.id)).toEqual(withChild);
 
       parent.release();
       await task.result();
@@ -262,7 +275,7 @@ describe.each(['non-durable', 'durable'] as const)(
         parentRunId: task.id,
         childRunId: dispatched.child.childRunId,
       });
-      expect(await recorded(bureau, task.id)).toEqual(settled!);
+      expect(await recorded(bureau, task.id)).toEqual(settled);
     });
 
     it.each([
@@ -281,7 +294,7 @@ describe.each(['non-durable', 'durable'] as const)(
       await task.result();
 
       const usage = await recorded(bureau, task.id);
-      expect((await bureau.tasks.get(task.id))?.status).toBe(status);
+      expect(await bureau.tasks.get(task.id)).toMatchObject({ status });
       expect(usage).toMatchObject({ costBasis: 'reported', runtime: 'local' });
       expect(usage?.billing).toContain('api-key');
     });
@@ -354,11 +367,11 @@ it('a Temporal run states no runtime', async () => {
   });
   if (started.status !== 'admitted') throw new Error('expected an admitted run');
   // Temporal reports no usage at all, so there is nothing to say a runtime on.
-  expect((await driver.tasks!.get(started.reference.run.id))?.usage).toBeNull();
+  expect(await usageIn(driver.tasks!, started.reference.run.id)).toBeNull();
 });
 
-/** One finished run whose record holds all five fields, over a storage a second Bureau can open. */
-async function runWithEveryField() {
+/** A Bureau whose agent `parent` leaves a record with all five fields, and the storage it is in. */
+async function bureauOfEveryField() {
   const storage = new MemoryStorage();
   const harness = await start(
     'durable',
@@ -379,12 +392,51 @@ async function runWithEveryField() {
         'Done.',
       ]).script,
     },
-    { overrides: { durable: true, storage } },
+    { overrides: { id: 'accounting', durable: true, storage } },
   );
+  return { storage, harness };
+}
+
+/** One finished run whose record holds all five fields, over a storage a second Bureau can open. */
+async function runWithEveryField() {
+  const { storage, harness } = await bureauOfEveryField();
   const task = await harness.bureau.tasks.start('parent', 'Go.');
   await task.result();
   return { storage, harness, taskId: task.id };
 }
+
+it('serves every field where a task is listed, read, inspected and canceled, and on RUN_FINISHED', async () => {
+  const { harness } = await bureauOfEveryField();
+  const handler = createBureauHandler(harness.bureau, {
+    unauthenticatedAccess: 'allow',
+    agUi: {},
+  });
+  const frames = await readAgUiStream(await handler(startRequest(runAgentInput(), {}, 'parent')));
+  const { promptTokens, completionTokens, totalTokens, ...rest } = ALL_FIELDS;
+  const finished = frames.at(-1)!.event as { type: string; usage?: unknown };
+  expect(finished.type).toBe(EventType.RUN_FINISHED);
+  expect(finished.usage).toEqual([
+    { inputTokens: promptTokens, outputTokens: completionTokens, totalTokens, ...rest },
+  ]);
+
+  const taskId = String(bureauMetadata(frames[0]!.event)['runId']);
+  expect(await recorded(harness.bureau, taskId)).toEqual(ALL_FIELDS);
+  const answer = async (method: string, params: object) => {
+    const response = await handler(
+      new Request('http://localhost/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      }),
+    );
+    return ((await response.json()) as { result: unknown }).result;
+  };
+  const served = expect.objectContaining({ id: taskId, usage: ALL_FIELDS });
+  expect(await answer('bureau.tasks.list', {})).toMatchObject({ tasks: [served] });
+  expect(await answer('bureau.tasks.get', { taskId })).toEqual(served);
+  expect(await answer('bureau.tasks.inspect', { taskId })).toMatchObject({ task: served });
+  expect(await answer('bureau.tasks.cancel', { taskId })).toMatchObject({ task: served });
+});
 
 it('keeps every field after the settlement and after the Bureau is opened again', async () => {
   const { storage, harness, taskId } = await runWithEveryField();
@@ -394,7 +446,7 @@ it('keeps every field after the settlement and after the Bureau is opened again'
   const reopened = await startFileBureau({ overrides: { storage } });
   harnesses.push(reopened);
 
-  expect((await reopened.bureau.tasks.get(taskId))?.usage).toEqual(ALL_FIELDS);
+  expect(await usageIn(reopened.bureau.tasks, taskId)).toEqual(ALL_FIELDS);
 });
 
 it('stores a later write that changes only the new fields', async () => {
@@ -402,7 +454,7 @@ it('stores a later write that changes only the new fields', async () => {
   const { bureau } = await start('non-durable', { parent: model.script });
   const task = await bureau.tasks.start('parent', 'Go.');
   await model.reached;
-  await waitUntil(async () => (await bureau.tasks.get(task.id))?.usage !== null);
+  await waitUntil(async () => (await usageIn(bureau.tasks, task.id)) !== null);
   const registry = bureau.internals.taskRegistry;
   const { costBasis: _basis, ...unpriced } = STEP_FIELDS;
   for (const changed of [
@@ -415,7 +467,7 @@ it('stores a later write that changes only the new fields', async () => {
     unpriced,
   ]) {
     await registry.recordUsage(task.id, changed);
-    expect((await registry.get(task.id))?.usage).toEqual(changed);
+    expect(await usageIn(registry, task.id)).toEqual(changed);
   }
   model.release();
   await task.result();
@@ -435,7 +487,8 @@ describe('a stored usage', () => {
   }
 
   it('with no new field reads as it did', async () => {
-    expect((await readWith(COUNTS))?.usage).toEqual(COUNTS);
+    const view = await readWith(COUNTS);
+    expect(view?.usage).toEqual(COUNTS);
   });
 
   it.each([
@@ -458,6 +511,7 @@ describe('a stored usage', () => {
   });
 
   it('serves no field a newer version added', async () => {
-    expect((await readWith({ ...COUNTS, invoice: 'one' }))?.usage).toEqual(COUNTS);
+    const view = await readWith({ ...COUNTS, invoice: 'one' });
+    expect(view?.usage).toEqual(COUNTS);
   });
 });

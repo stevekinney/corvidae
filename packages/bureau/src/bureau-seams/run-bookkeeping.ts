@@ -137,10 +137,10 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
 
   /** COR-3643 — each live run's figures so far, so a child that starts or ends is recorded at once. */
   const latestFigures = new Map<string, RunFigures>();
-  peers.childBilling.onChange((parentRunId) => {
+  function recordChildBilling(parentRunId: string): void {
     const figures = latestFigures.get(parentRunId);
     if (figures !== undefined) writeTaskUsage(parentRunId, figures);
-  });
+  }
 
   function writeTaskUsage(runId: string, figures: RunFigures): TaskUsage | undefined {
     const usage = taskUsageOf(figures, peers.childBilling.billingOf(runId));
@@ -374,6 +374,7 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
     watchRunAttention,
     unwatchRunAttention,
     recordTaskSettlement,
+    recordChildBilling,
     forgetRunFigures,
   };
 }

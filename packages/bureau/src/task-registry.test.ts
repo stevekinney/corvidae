@@ -2087,11 +2087,8 @@ describe('usage and cost (COR-2524)', () => {
     const { registry } = build({}, { kv: before.kv });
     const own = { ...SECOND_STEP, billing: ['api-key'] as const, runtime: 'local' as const };
     await registry.recordUsage('run-1', { ...own, billing: ['api-key', 'unknown'] });
-    expect((await viewField(registry, 'run-1', 'usage'))?.billing).toEqual([
-      'api-key',
-      'plan',
-      'unknown',
-    ]);
+    const usage = await viewField(registry, 'run-1', 'usage');
+    expect(usage?.billing).toEqual(['api-key', 'plan', 'unknown']);
 
     await registry.recordSettled('run-1', { ...SETTLEMENT, usage: { ...TOTAL, ...own } });
     expect(await viewField(registry, 'run-1', 'usage')).toEqual({

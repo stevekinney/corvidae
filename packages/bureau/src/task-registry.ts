@@ -997,6 +997,13 @@ export interface TaskRegistry {
    * including any that begin while it waits. A shutdown awaits it before storage closes.
    */
   flush(): Promise<void>;
+  /**
+   * COR-3643 — resolves once a settlement this process is writing for the task has landed or failed,
+   * and at once when there is none. A run's end reaches its streams in the turn the write starts, so
+   * a stream that serves the record's usage waits here. Unlike {@link flush} it waits for no other
+   * task, and for nothing the settlement is announced to.
+   */
+  settlementWritten(taskId: string): Promise<void>;
   /** The records of tasks that have not been settled: the ones a crash may have left so. */
   unsettled(): Promise<readonly TaskRecord[]>;
   /**
@@ -1433,6 +1440,17 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     const finished = () => void inFlight.delete(write);
     write.then(finished, finished);
     return write;
+  }
+
+  /** The settlement being written for each task, for {@link TaskRegistry.settlementWritten}. */
+  const settlementWrites = new Map<string, Promise<unknown>>();
+  function trackSettlement<T>(taskId: string, write: Promise<T>): Promise<T> {
+    settlementWrites.set(taskId, write);
+    const finished = (): void => {
+      if (settlementWrites.get(taskId) === write) settlementWrites.delete(taskId);
+    };
+    write.then(finished, finished);
+    return track(write);
   }
 
   /**
@@ -2188,7 +2206,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       newlySettled: false,
       replacedInference: false,
     };
-    const recorded = await track(
+    const recorded = await trackSettlement(
+      taskId,
       update(
         taskId,
         (record) => {
@@ -2847,6 +2866,10 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     },
 
     settleAbandoned,
+
+    async settlementWritten(taskId) {
+      await settlementWrites.get(taskId)?.catch(() => undefined);
+    },
 
     async flush() {
       while (inFlight.size > 0) await Promise.allSettled(inFlight);

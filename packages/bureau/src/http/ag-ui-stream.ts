@@ -20,6 +20,7 @@
  * @module ag-ui-stream
  */
 
+import type { Principal } from '@lostgradient/backchannel';
 import type { RuntimeServices } from '@lostgradient/lifecycle';
 import { isFailureFinishReason } from '@lostgradient/operative';
 import { type Event, EventType, type Interrupt, type RunFinishedOutcome } from '@ag-ui/core';
@@ -44,7 +45,7 @@ import {
   errorOf,
   type NativeTerminal,
   RECORDED,
-  recordedCostUsd,
+  recordedRunUsage,
   RunProjector,
   stepName,
   usageOf,
@@ -81,7 +82,9 @@ export type AgUiStreamBureau = Pick<Bureau, 'frames' | 'children' | 'surfaces'> 
 } & {
   readonly contexts: Pick<BureauContexts, 'get' | 'inputsDeliveredBy' | 'subscribeEvents'>;
 } & {
-  readonly internals: Pick<BureauInternals, 'whenTaskRecorded' | 'reviewedRunState'>;
+  readonly internals: Pick<BureauInternals, 'whenTaskRecorded' | 'reviewedRunState'> & {
+    readonly taskRegistry: Pick<BureauInternals['taskRegistry'], 'settlementWritten'>;
+  };
 } & {
   /**
    * The clock each event is stamped on, and an approval's expiry read on, when the Bureau has one;
@@ -98,6 +101,8 @@ export type AgUiStreamEnvironment = {
   readonly maxStreamDurationMs: number;
   readonly liveBufferSize: number;
   readonly keepAliveMs: number;
+  /** COR-3643 — whether a caller may be told now that a run billed a plan. */
+  readonly readsPlan: (principal: Principal) => Promise<boolean>;
   readonly liveFeeds?: AgUiLiveFeedRegistry;
 };
 
@@ -119,6 +124,12 @@ export type OpenRunStream = {
    * carries none. `owner` above is the resource's owner and cannot tell the two apart.
    */
   readonly viewerIsOwner?: boolean | undefined;
+  /**
+   * COR-3643 — whether the caller may be told that the run billed a plan. Asked as the run's
+   * `RUN_FINISHED` is built, never when the stream opens: a grant can end while the run goes on.
+   * Absent, the stream names no plan.
+   */
+  readonly readsPlan?: (() => Promise<boolean>) | undefined;
   /** The parent's native id, on the stream of a child run. */
   readonly parentRunId?: string | undefined;
   /**
@@ -391,6 +402,7 @@ export function openRunStream(
   request: OpenRunStream,
 ): Response {
   const { bureau, runtime } = environment;
+  const readsPlan = request.readsPlan ?? (async () => false);
   const stampContext: EventStamp = {
     nativeRunId: request.nativeRunId,
     sessionId: request.threadId,
@@ -654,7 +666,7 @@ export function openRunStream(
       });
       const outcome: RunFinishedOutcome =
         interrupts.length > 0 ? { type: 'interrupt', interrupts } : { type: 'success' };
-      const recorded = await recordedCostUsd(bureau.tasks, request.nativeRunId);
+      const recorded = await recordedRunUsage(bureau, request.nativeRunId, readsPlan);
       if (ended) return;
       last = stamp(
         {
@@ -879,6 +891,7 @@ export function openRunStream(
     runId: request.runId,
     nativeRunId: request.nativeRunId,
     owner: request.owner,
+    readsPlan,
     answered: new Set(request.answered ?? []),
     answerRows: request.answerRows ?? [],
     preludeEvents: () => request.preludeEvents?.() ?? [],
