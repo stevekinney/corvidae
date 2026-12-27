@@ -64,15 +64,6 @@ async function signIn(home: Home, issuer: Awaited<ReturnType<typeof createFakeIs
   );
 }
 
-/** Has the agent's file name `payer`, or none. */
-async function name(home: Home, payer: Payer | undefined): Promise<void> {
-  const file = join(home.home, 'agents', `${DIRECT_AGENT}.md`);
-  const text = await readFile(file, 'utf8');
-  const without = text.replace(/^\s+billing: .*\n/mu, '');
-  const named = without.replace(/^codex:\n/mu, `$&  billing: ${payer}\n`);
-  await writeFile(file, payer === undefined ? without : named);
-}
-
 /** What the administrator is answered about the agent and its runs. */
 async function answersOf(home: Home): Promise<string> {
   const answers: unknown[] = [];
@@ -131,7 +122,7 @@ async function restarted({ started, after, named, edited }: Case) {
     await keep('plan');
 
     await use(started);
-    await name(home, named);
+    await home.namePayer(named);
     await home.start('one-person', extra);
     // This answer ends with its host.
     home.send('member', DIRECT_AGENT, THREAD, 'approve-command').catch(() => undefined);
@@ -140,7 +131,7 @@ async function restarted({ started, after, named, edited }: Case) {
     await home.stop();
 
     if (after !== started) await use(after);
-    await name(home, edited);
+    await home.namePayer(edited);
     await home.forget();
     await home.start('one-person', extra);
     let task: { status: string; statusMessage: string | null } | undefined;
