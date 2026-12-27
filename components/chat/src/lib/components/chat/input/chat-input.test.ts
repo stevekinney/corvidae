@@ -208,6 +208,27 @@ describe('ChatInput', () => {
     );
   });
 
+  test('keeps focus on Stop while the run is stopping and takes no message (COR-3265)', async () => {
+    const props = {
+      id: 'stopping-focus',
+      sending: true,
+      allowFollowUp: true,
+      value: 'ready',
+      onstop: () => undefined,
+    };
+    const rendered = render(ChatInput, props);
+    const stop = () =>
+      rendered.container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]')!;
+    const side = stop();
+    side.focus();
+
+    await rendered.rerender({ ...props, allowFollowUp: false, disabled: true });
+    await tick();
+
+    expect(stop()).not.toBe(side);
+    expect(document.activeElement).toBe(stop());
+  });
+
   test('falls back to the editor when Send is disabled as the Stop button unmounts', async () => {
     const props = {
       id: 'stop-focus-empty',

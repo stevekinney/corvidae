@@ -1001,7 +1001,7 @@ describe('an existing session', () => {
       restore = served.restore;
       landAt('/chats/session-1');
 
-      const { container, findByText, queryByText } = mount({
+      const { container, findByText } = mount({
         sessionId: 'session-1',
         title: 'Plan the week',
         agentName,

@@ -765,7 +765,8 @@ describe('a stop', () => {
     await wiring.attach(THREAD);
     const before = sent.length;
     const turn = frames(wiring, empty(), controller.signal).catch(() => undefined);
-    for (let turns = 0; turns < 3; turns += 1) await yieldEventLoopTurn();
+    // Both of the run's events are read, and nothing more comes.
+    await quietFor(10);
 
     controller.abort();
     await turn;

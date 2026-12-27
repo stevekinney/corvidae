@@ -936,18 +936,25 @@
   const showSideStopButton = $derived(stopOffered && !showStopButton);
   // When the run ends, Stop goes away: the side button unmounts, and the main button turns back into
   // a Send that is disabled while the box is empty. If either held focus, hand focus to Send (or
-  // the textarea while Send is disabled) before it goes, so focus is not dropped to the body.
+  // the textarea while Send is disabled) before it goes, so focus is not dropped to the body. While
+  // a run is stopping the box takes nothing, and the side button gives way to Stop in Send's place.
+  // The box is enabled again in the update that ends the run, so it is focused after that update.
+  async function handFocusToEditor(): Promise<void> {
+    await tick();
+    if (status === undefined || (status.kind !== 'blocked' && !isComposerNoticeStatus(status)))
+      focusEditor();
+  }
   $effect.pre(() => {
     const send = untrack(() => sendButtonRef);
     if (!showSideStopButton) {
       const stopButton = untrack(() => stopButtonRef);
       if (stopButton !== null && document.activeElement === stopButton) {
-        if (canSubmit && send !== null) send.focus();
-        else focusEditor();
+        if ((showStopButton || canSubmit) && send !== null) send.focus();
+        else void handFocusToEditor();
       }
     }
     if (!showStopButton && !canSubmit && send !== null && send.hasAttribute('data-stop')) {
-      if (document.activeElement === send) focusEditor();
+      if (document.activeElement === send) void handFocusToEditor();
     }
   });
 
@@ -987,13 +994,15 @@
   $effect.pre(() => {
     if (blocked === undefined) return;
     if (untrack(() => formElement)?.contains(document.activeElement) !== true) return;
-    void tick().then(() => {
-      const target =
-        blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-actions > :last-child') ??
-        blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-reason');
-      target?.focus();
-    });
+    void focusBlockedRow();
   });
+  async function focusBlockedRow(): Promise<void> {
+    await tick();
+    const target =
+      blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-actions > :last-child') ??
+      blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-reason');
+    target?.focus();
+  }
   let noticeLabelRef = $state<HTMLButtonElement | null>(null);
   // Whether the bar's actions took a row of their own under the words. CSS cannot see a flex wrap,
   // and the bar's ink insets differ by it: on one row the buttons set the height and the words are

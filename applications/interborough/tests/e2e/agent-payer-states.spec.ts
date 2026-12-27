@@ -292,7 +292,8 @@ for (const width of [390, 1280]) {
         await hold(payer);
         await page.goto(chat);
         await expect(stop).toBeVisible();
-        await composer.fill('And the invoices');
+        // With a draft, Stop is beside Send, and without one it is in Send's place.
+        if (payer === 'plan') await composer.fill('And the invoices');
         await expect(blocked).toHaveCount(0);
         await checkA11y(`a chat whose reply goes on at ${width}px`);
         await captureForDesignReview(page, {
