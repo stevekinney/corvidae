@@ -256,7 +256,7 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
-import { createApprovalGate, createBureauApprovals, gateReviews } from './approval-authority';
+import { approvalLifetimeOption, governReviews } from './approval-authority';
 import { type RunStarter, startedByField } from './run-starter';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import type { CodeAgentOverrides } from './code-agent-overrides';
@@ -1144,10 +1144,8 @@ async function constructBureau<const D extends AgentDefinitions>(
           }),
       decideToolFor: (owner, offered) => lateDecisions.toolWiringFor(true, owner, offered),
       permissionModeOfRun: (runId) => permissionModeOfRun(runId),
-      // The gate is assigned later in this function; a call asks only once a run runs.
-      ...(options.approvalAuthority === undefined
-        ? {}
-        : { approvalLifetimeOfRun: async (runId: string) => approvalGate?.lifetimeOf(runId) }),
+      // `approvals` is assigned later in this function; a call asks only once a run runs.
+      ...approvalLifetimeOption(options.approvalAuthority, () => approvals),
       // COR-3235: in a shared workspace a run recalls no one else's words. The record store is
       // assigned later in this function; a recall reads it only once a run runs.
       ...(workspace === undefined
@@ -5313,31 +5311,15 @@ async function constructBureau<const D extends AgentDefinitions>(
     displayClock,
     savedAsks,
   });
-  const approvalGate =
-    options.approvalAuthority === undefined
-      ? undefined
-      : createApprovalGate({
-          authority: options.approvalAuthority,
-          runOf: approvalRunOf,
-          closeRun: async (runId) => void (await closeRunApprovals(runId)),
-          notFound: (reviewId) =>
-            new BureauError(`No pending review with id "${reviewId}"`, 'NOT_FOUND'),
-          report: (message, cause) =>
-            diagnose({ level: 'error', scope: 'approvals', message: `[bureau] ${message}`, cause }),
-        });
-  const reviews =
-    approvalGate === undefined
-      ? displayedReviews
-      : gateReviews(displayedReviews, approvalGate, isKeyRun);
-  const approvals =
-    approvalGate === undefined
-      ? undefined
-      : createBureauApprovals(approvalGate, {
-          pending: () => reviews.listPending(),
-          closeRun: async (runId) => void (await closeRunApprovals(runId)),
-          isKeyRun,
-          isCanceled: async (runId) => (await tasks.record(runId))?.settled?.status === 'canceled',
-        });
+  const { reviews, approvals } = governReviews(options.approvalAuthority, displayedReviews, {
+    runOf: approvalRunOf,
+    closeRun: closeRunApprovals,
+    isKeyRun,
+    taskOf: (runId) => tasks.record(runId),
+    notFound: (reviewId) => new BureauError(`No pending review with id "${reviewId}"`, 'NOT_FOUND'),
+    report: (message, cause) =>
+      diagnose({ level: 'error', scope: 'approvals', message: `[bureau] ${message}`, cause }),
+  });
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
   // the emitter, and the transition outbox; `events` reads the `schedule` owner of the history the
@@ -5782,8 +5764,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     notifications: notificationsComposition.notifications,
     internals: {
       approvals,
-      runStarter: async (runId) =>
-        approvals === undefined ? await runStarter(runId) : (await approvalRunOf(runId)).startedBy,
+      runStarter: async (runId) => {
+        if (approvals === undefined) return runStarter(runId);
+        const { startedBy } = await approvalRunOf(runId);
+        return startedBy;
+      },
       reviewPolicy: options.reviewPolicy,
       // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
       // it reads as an ordinary one, which the review policy alone governs.

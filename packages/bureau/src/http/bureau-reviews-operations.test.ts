@@ -2069,9 +2069,8 @@ describe('the approvals of a run an API key began', () => {
     const child = await askForChild(bureau, run.id);
     const others = ['key', 'administrator-key', 'member', 'owner'] as const;
 
-    expect((await idsOf(served, 'administrator', 'pending')).toSorted()).toEqual(
-      [id, child.id].toSorted(),
-    );
+    const listed = await idsOf(served, 'administrator', 'pending');
+    expect(new Set(listed)).toEqual(new Set([id, child.id]));
     const read = await served.rpc('administrator', 'bureau.reviews.get', { id });
     expect(read.result).toMatchObject({ id, caller: {}, approval: { mayRemember: false } });
     for (const who of others) {
@@ -2116,7 +2115,7 @@ describe('the approvals of a run an API key began', () => {
     expect(await idsOf(served, 'administrator', 'resolved')).toEqual([id]);
     expect(await idsOf(served, 'owner', 'resolved')).toEqual([]);
     expect(await idsOf(served, 'key', 'resolved')).toEqual([]);
-    expect((await bureau.tasks.get(run.id))?.status).toBe('completed');
+    expect(await bureau.tasks.get(run.id)).toMatchObject({ status: 'completed' });
   });
 
   it('leave a person’s own approval with them, and out of a key’s reach', async () => {

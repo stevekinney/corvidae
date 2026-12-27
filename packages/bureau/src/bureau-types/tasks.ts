@@ -314,6 +314,11 @@ export interface TaskRespondRequest {
    * may answer. `createBureauHandler` sets it for a caller holding `bureau.tasks:write`.
    */
   readonly operator?: boolean | undefined;
+  /**
+   * Answer questions only: an approval, the task owner's own included, is not among the waits this
+   * command can address. A transport whose callers decide no approval sets it.
+   */
+  readonly questionsOnly?: boolean | undefined;
 }
 /** What {@link BureauTasks.respond} answered, and the receipt an exact retry returns. */
 export interface TaskRespondResult {

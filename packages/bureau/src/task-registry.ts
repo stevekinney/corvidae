@@ -781,6 +781,11 @@ export interface TaskListQuery<T = TaskView> {
   readonly limit: number;
   readonly pageToken?: string | undefined;
   /**
+   * COR-3664 — the caller's own view of a task that has a record, applied before the filters judge
+   * it, so a listing by status answers with the status its caller reads. A2A's listing sets it.
+   */
+  readonly viewAs?: ((view: TaskView) => TaskView) | undefined;
+  /**
    * What each entry is, computed once from the entry's view when the snapshot is built and
    * returned from the snapshot on every later page. It must return JSON-serializable data.
    * Omitted, an entry is its {@link TaskView}.
@@ -1726,7 +1731,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       | 'attention'
       | 'failedStep'
       | 'retrying'
-    >,
+    > &
+      Pick<TaskListQuery, 'viewAs'>,
     siblings: TaskListingSiblings | null,
   ): Promise<TaskView[]> {
     let records =
@@ -1769,7 +1775,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       records = records.filter((record) => isTopLevelTaskOrigin(record.origin));
     }
     const grouped = reviewsByRun(host.pendingReviews());
-    const views = records.map((record) => viewOf(record, grouped.get(record.taskId)));
+    const { viewAs = (view: TaskView) => view } = query;
+    const views = records.map((record) => viewAs(viewOf(record, grouped.get(record.taskId))));
     return views.filter(
       (view) =>
         (query.status === undefined || view.status === query.status) &&

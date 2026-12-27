@@ -1218,6 +1218,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       { runId, type: match.type, detail: match.detail, principal: match.principal ?? '' },
       match.timestampMs,
     );
+    const own = await core.resolvedReviewStore.get(id);
     return {
       ...reviewDetail,
       ...(reviewDetail.kind === 'tool-approval' ? { round: reviewDetail.round ?? 0 } : {}),
@@ -1231,7 +1232,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       ...(decision?.decisionSurface === undefined
         ? {}
         : { decisionSurface: decision.decisionSurface }),
-      ...startedByField((await core.resolvedReviewStore.get(id))?.startedBy),
+      ...startedByField(own?.startedBy),
     };
   }
 

@@ -2,6 +2,7 @@
  * `BureauOptions.approvalAuthority`: who answers a run's approvals, for how long each one waits, and
  * what closes it. A person answers for work an API key began; the key does not.
  */
+import { createAgent } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
@@ -16,6 +17,8 @@ import {
   type ApprovalWorld,
   type ApprovalWorldOptions,
   askForChild,
+  askingToolbox,
+  chargeTool,
   createApprovalWorld,
   dayForKeyRuns,
   decide,
@@ -131,7 +134,7 @@ describe('what the host answers', () => {
       const review = await approvalOf(bureau, await startAsKey(bureau));
 
       expect(await refusalOf(decide(bureau, review.id, person))).toBe('NOT_FOUND');
-      expect((await bureau.reviews.get(review.id))?.status).toBe('pending');
+      expect(await bureau.reviews.get(review.id)).toMatchObject({ status: 'pending' });
       expect(charges).toEqual([]);
     });
   }
@@ -178,7 +181,7 @@ describe('who answers an approval', () => {
         for (const decision of ['approve', 'deny'] as const) {
           expect(await refusalOf(decide(bureau, id, principal, { decision }))).toBe('NOT_FOUND');
         }
-        expect((await bureau.reviews.get(id))?.status).toBe('pending');
+        expect(await bureau.reviews.get(id)).toMatchObject({ status: 'pending' });
       }
       expect(charges).toEqual([]);
       expect(child.answers).toEqual([]);
@@ -227,7 +230,7 @@ describe('who answers an approval', () => {
     await rejectionOf(decide(bureau, review.id, person));
 
     expect(charges).toEqual([]);
-    expect((await bureau.reviews.get(review.id))?.status).toBe('pending');
+    expect(await bureau.reviews.get(review.id)).toMatchObject({ status: 'pending' });
   });
 });
 
@@ -258,24 +261,24 @@ describe('every path that carries a decision', () => {
     const child = await askForChild(bureau, run.id);
     const session = await bureau.contexts.get(run.contextId);
     const served = serveCallers(bureau, callers);
-    const resumeAsAgUi = async (who: string, interruptId: string) =>
-      (
-        await served.post(
-          who,
-          '/ag-ui/agents/payer/run',
-          {
-            threadId: session!.id,
-            runId: 'resume-1',
-            messages: [],
-            tools: [],
-            context: [],
-            state: {},
-            forwardedProps: {},
-            resume: [{ interruptId, status: 'resolved', payload: { decision: 'approve' } }],
-          },
-          { accept: 'text/event-stream' },
-        )
-      ).text();
+    const resumeAsAgUi = async (who: string, interruptId: string) => {
+      const response = await served.post(
+        who,
+        '/ag-ui/agents/payer/run',
+        {
+          threadId: session!.id,
+          runId: 'resume-1',
+          messages: [],
+          tools: [],
+          context: [],
+          state: {},
+          forwardedProps: {},
+          resume: [{ interruptId, status: 'resolved', payload: { decision: 'approve' } }],
+        },
+        { accept: 'text/event-stream' },
+      );
+      return response.text();
+    };
     return { bureau, charges, run, review, child, served, resumeAsAgUi };
   }
 
@@ -305,7 +308,7 @@ describe('every path that carries a decision', () => {
         expect(charges).toEqual([]);
         expect(child.answers).toEqual([]);
         for (const { id } of [review, child]) {
-          expect((await bureau.reviews.get(id))?.status).toBe('pending');
+          expect(await bureau.reviews.get(id)).toMatchObject({ status: 'pending' });
         }
         expect(await auditedDecisions(bureau, run.id)).toEqual([]);
       });
@@ -397,7 +400,7 @@ describe('every path that carries a decision', () => {
         );
       }
 
-      expect((await bureau.tasks.get(run.id))?.status, path).toBe('canceled');
+      expect(await bureau.tasks.get(run.id), path).toMatchObject({ status: 'canceled' });
       expect(bureau.reviews.list(), path).toEqual([]);
       expect(charges, path).toEqual([]);
     }
@@ -417,14 +420,18 @@ describe('a mode and a grant in a run a key began', () => {
     const { contextId } = await bureau.tasks.start('payer', 'Charge it', { principal: owner });
     const steer = (who: string, commandId: string, permissionMode: string) =>
       served.rpc(who, 'bureau.contexts.steer', { contextId, commandId, permissionMode });
+    const modeOf = async (id: string) => {
+      const steering = await bureau.contexts.steering(id);
+      return steering?.permissionMode ?? null;
+    };
+    const accepted = { result: { outcome: 'accepted' } };
 
-    expect((await steer('key', 'c-1', 'allow-all')).result).toMatchObject({
-      outcome: 'rejected',
-      failure: { reason: 'policy-denied' },
+    expect(await steer('key', 'c-1', 'allow-all')).toMatchObject({
+      result: { outcome: 'rejected', failure: { reason: 'policy-denied' } },
     });
-    expect((await bureau.contexts.steering(contextId))?.permissionMode ?? null).toBeNull();
-    expect((await steer('key', 'c-2', 'read-only')).result?.outcome).toBe('accepted');
-    expect((await steer('administrator', 'c-3', 'allow-all')).result?.outcome).toBe('accepted');
+    expect(await modeOf(contextId)).toBeNull();
+    expect(await steer('key', 'c-2', 'read-only')).toMatchObject(accepted);
+    expect(await steer('administrator', 'c-3', 'allow-all')).toMatchObject(accepted);
 
     // A branch a key makes of that chat asks as `on-changes`; one the person makes keeps the mode.
     const branch = async (who: string) => {
@@ -433,7 +440,7 @@ describe('a mode and a grant in a run a key began', () => {
         commandId: `fork-${who}`,
         throughMessageId: null,
       });
-      return (await bureau.contexts.steering(result.contextId))?.permissionMode ?? null;
+      return modeOf(result.contextId);
     };
     expect(await branch('key')).toBeNull();
     expect(await branch('administrator')).toBe('allow-all');
@@ -516,7 +523,7 @@ describe('how long an approval waits', () => {
 
       runtime.moveTo(23 * HOUR);
       const second = await open();
-      expect((await approvalOf(second, review.runId)).id).toBe(review.id);
+      expect(await approvalOf(second, review.runId)).toMatchObject({ id: review.id });
       await decide(second, review.id, person);
 
       expect(charges).toEqual([4242]);
@@ -591,7 +598,7 @@ describe('a run nobody may answer', () => {
     expect(await refusalOf(decide(bureau, review.id, person))).toBe('NOT_FOUND');
 
     expect(bureau.reviews.list()).toEqual([]);
-    expect((await bureau.tasks.get(review.runId))?.status).toBe('canceled');
+    expect(await bureau.tasks.get(review.runId)).toMatchObject({ status: 'canceled' });
     closed = false;
     await rejectionOf(decide(bureau, review.id, person));
     expect(charges).toEqual([]);
@@ -612,7 +619,71 @@ describe('a run nobody may answer', () => {
     );
 
     expect(charges).toEqual([4242]);
-    expect((await bureau.reviews.get(review.id))?.status).toBe('approved');
-    expect((await bureau.tasks.get(review.runId))?.status).toBe('completed');
+    expect(await bureau.reviews.get(review.id)).toMatchObject({ status: 'approved' });
+    expect(await bureau.tasks.get(review.runId)).toMatchObject({ status: 'completed' });
+  });
+
+  for (const restarted of [false, true]) {
+    it(`is closed by the host ${restarted ? 'once it starts again' : 'while it runs'}, and no other is`, async () => {
+      let closed: string | undefined;
+      const { charges, open } = await world({
+        authority: async (run) => (run.runId === closed ? 'closed' : dayForKeyRuns(run)),
+      });
+      const first = await open();
+      const refused = await approvalOf(first, await startAsKey(first));
+      const kept = await approvalOf(first, await startAsKey(first));
+      const theirs = await first.tasks.start('payer', 'Charge it');
+      const own = await approvalOf(first, theirs.id);
+      closed = refused.runId;
+      const bureau = restarted ? await open() : first;
+
+      await bureau.internals.approvals!.closeUnanswerable();
+
+      expect(await bureau.tasks.get(refused.runId)).toMatchObject({ status: 'canceled' });
+      expect(await bureau.reviews.get(refused.id)).toMatchObject({ status: 'canceled' });
+      const waiting = await bureau.reviews.listPending();
+      expect(new Set(waiting.map((review) => review.id))).toEqual(new Set([kept.id, own.id]));
+      expect(charges).toEqual([]);
+    });
+  }
+
+  it('is closed when its task is canceled already and its review still waits', async () => {
+    const { runtime, open } = await world();
+    const charges: number[] = [];
+    // It goes on past the call that asks, so the Bureau stops with its turn unfinished.
+    const goesOn = () =>
+      createAgent({
+        name: 'goes-on',
+        toolbox: askingToolbox(chargeTool(charges), runtime),
+        generate: async ({ step, signal }) => {
+          if (step === 0) {
+            return {
+              content: 'Asking first.',
+              toolCalls: [{ id: 'charge-1', name: 'charge-card', arguments: { cents: 4242 } }],
+            };
+          }
+          await new Promise((_resolve, reject) => {
+            signal?.addEventListener('abort', () => reject(new Error('stopped')));
+          });
+          return { content: '', toolCalls: [] };
+        },
+      });
+    const first = await open({ bureauOptions: { agents: { 'goes-on': goesOn() } } });
+    const review = await approvalOf(first, await startAsKey(first, 'goes-on'));
+    const bureau = await open({ bureauOptions: { agents: { 'goes-on': goesOn() } } });
+    await waitUntil(
+      async () => {
+        const task = await bureau.tasks.get(review.runId);
+        return task?.status === 'canceled';
+      },
+      { message: 'the interrupted task to be canceled' },
+    );
+    expect(await bureau.reviews.listPending()).toMatchObject([{ id: review.id }]);
+
+    await bureau.internals.approvals!.closeUnanswerable();
+
+    expect(await bureau.reviews.listPending()).toEqual([]);
+    expect(await refusalOf(decide(bureau, review.id, person))).toBe('NOT_FOUND');
+    expect(charges).toEqual([]);
   });
 });

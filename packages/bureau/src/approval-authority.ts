@@ -22,6 +22,7 @@ import type {
 } from './bureau-types/reviews';
 import { CHILD_APPROVAL_ID_PREFIX } from './child-approvals';
 import { recordedStarter, type RunStarter } from './run-starter';
+import type { TaskRecord } from './task-registry';
 import { withToolboxLayer } from './toolbox-additions';
 
 /** The run {@link ApprovalAuthority} is asked about. */
@@ -139,6 +140,8 @@ export interface ApprovalGate {
 export interface BureauApprovals extends ApprovalGate {
   /** Whether an API key began the run. */
   isKeyRun(runId: string): Promise<boolean>;
+  /** Closes the run's waiting approvals and cancels its task. Answers whether any waited. */
+  close(runId: string): Promise<boolean>;
   /**
    * Closes every waiting approval nobody may answer and cancels its task: those the authority says
    * are `'closed'`, and those of a run an API key began whose task is already canceled. A host calls
@@ -148,26 +151,45 @@ export interface BureauApprovals extends ApprovalGate {
   closeUnanswerable(): Promise<void>;
 }
 
-/** What {@link createBureauApprovals} reads and does through the Bureau around it. */
-export interface BureauApprovalsDependencies extends Pick<ApprovalGateDependencies, 'closeRun'> {
-  /** Every review waiting now, of every run. */
-  readonly pending: () => Promise<readonly PendingReview[]>;
+/** What {@link governReviews} reads and does through the Bureau around it. */
+export interface GovernedReviewsDependencies extends Omit<
+  ApprovalGateDependencies,
+  'authority' | 'closeRun'
+> {
+  /** {@link BureauApprovals.close}. */
+  readonly closeRun: (runId: string) => Promise<boolean>;
   readonly isKeyRun: (runId: string) => Promise<boolean>;
-  /** Whether the run's task ended as canceled. */
-  readonly isCanceled: (runId: string) => Promise<boolean>;
+  /** The run's task record, when it has one. */
+  readonly taskOf: (runId: string) => Promise<TaskRecord | undefined>;
 }
 
-/** Builds what a host asks of `gate`. */
-export function createBureauApprovals(
-  gate: ApprovalGate,
-  dependencies: BureauApprovalsDependencies,
-): BureauApprovals {
-  const { pending, closeRun, isKeyRun, isCanceled } = dependencies;
-  return {
+/**
+ * Puts `authority` in front of `reviews`, and answers what a host asks of the two together. Without
+ * an authority the reviews are as they were, and there is nothing to ask.
+ */
+export function governReviews(
+  authority: ApprovalAuthority | undefined,
+  reviews: BureauReviews,
+  dependencies: GovernedReviewsDependencies,
+): { readonly reviews: BureauReviews; readonly approvals: BureauApprovals | undefined } {
+  if (authority === undefined) return { reviews, approvals: undefined };
+  const { closeRun, isKeyRun, taskOf } = dependencies;
+  const gate = createApprovalGate({
+    ...dependencies,
+    authority,
+    closeRun: async (runId) => void (await closeRun(runId)),
+  });
+  const isCanceled = async (runId: string): Promise<boolean> => {
+    const task = await taskOf(runId);
+    return task?.settled?.status === 'canceled';
+  };
+  const approvals: BureauApprovals = {
     ...gate,
     isKeyRun,
+    close: closeRun,
     async closeUnanswerable() {
-      const waiting = new Set((await pending()).filter(isApproval).map(({ runId }) => runId));
+      const pending = await reviews.listPending();
+      const waiting = new Set(pending.filter(isApproval).map(({ runId }) => runId));
       const failures: unknown[] = [];
       for (const runId of waiting) {
         try {
@@ -186,6 +208,19 @@ export function createBureauApprovals(
       }
     },
   };
+  return { reviews: gateReviews(reviews, gate, isKeyRun), approvals };
+}
+
+/**
+ * What a run asks for a tool approval's lifetime, as an option of the runtime. A Bureau without an
+ * authority gives none, so its toolboxes are used as they are.
+ */
+export function approvalLifetimeOption(
+  authority: ApprovalAuthority | undefined,
+  approvals: () => Pick<ApprovalGate, 'lifetimeOf'> | undefined,
+): { readonly approvalLifetimeOfRun?: (runId: string) => Promise<number | undefined> } {
+  if (authority === undefined) return {};
+  return { approvalLifetimeOfRun: async (runId) => approvals()?.lifetimeOf(runId) };
 }
 
 /** The run an approval's id names, for one whose review is gone. */
@@ -195,7 +230,7 @@ function runIdOfApproval(reviewId: string): string | undefined {
 }
 
 /** Builds the gate over `dependencies.authority`. */
-export function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGate {
+function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGate {
   const { authority, runOf, closeRun, notFound, report } = dependencies;
 
   /** What the authority says of `runId` now; `refused` when it cannot be asked. */
@@ -235,7 +270,7 @@ export function createApprovalGate(dependencies: ApprovalGateDependencies): Appr
     }
     if (answer === undefined) return 'owner';
     try {
-      return (await answer.mayAnswer(principal)) === true ? 'accepted' : 'refused';
+      return  (await answer.mayAnswer(principal)) ? 'accepted' : 'refused';
     } catch (error) {
       report(`Whether a caller answers the approvals of run "${runId}" could not be read`, error);
       return 'refused';
@@ -281,7 +316,7 @@ export function createApprovalGate(dependencies: ApprovalGateDependencies): Appr
  * caller meets it. A question passes as it is. `forgetsGrants` says whether a run keeps no
  * remembered approval: a decision there that asks to remember is made without it.
  */
-export function gateReviews(
+function gateReviews(
   reviews: BureauReviews,
   gate: ApprovalGate,
   forgetsGrants: (runId: string) => Promise<boolean>,

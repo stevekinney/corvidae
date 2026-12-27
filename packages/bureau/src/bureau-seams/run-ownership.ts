@@ -160,9 +160,9 @@ export function createRunOwnership<D extends AgentDefinitions>(
   async function starterOfOrigin(origin: StoredTaskOrigin): Promise<RunStarter | undefined> {
     const parent = taskOriginParentOf(origin);
     if (parent === null) return undefined;
-    return origin.kind === 'goal'
-      ? (await core.goalsComposition.goals.get(parent))?.startedBy
-      : await runStarter(parent);
+    if (origin.kind !== 'goal') return runStarter(parent);
+    const goal = await core.goalsComposition.goals.get(parent);
+    return goal?.startedBy;
   }
 
   /** What `BureauOptions.approvalAuthority` is asked about: `runId` as its records describe it. */
@@ -183,7 +183,8 @@ export function createRunOwnership<D extends AgentDefinitions>(
    */
   async function isKeyRun(runId: string): Promise<boolean> {
     if (core.options.approvalAuthority === undefined) return false;
-    return (await approvalRunOf(runId)).startedBy === 'api-key';
+    const { startedBy } = await approvalRunOf(runId);
+    return startedBy === 'api-key';
   }
 
   /** The session a durable run's input names, as a session run's `createRun` recorded it. */

@@ -478,8 +478,17 @@ export function createRunOperations<D extends AgentDefinitions>(
       // Stop. Armorer's binding decides that race; this guards a durable
       // outcome from a preceding process as well.
       if (waiting?.toolResult?.outcome !== 'action_required') return undefined;
+      const resolved = session.metadata['resolvedReviewIds'];
       return {
         ...session,
+        // The saved chat is where a review by id is read once this process has closed it.
+        metadata: {
+          ...session.metadata,
+          resolvedReviewIds: [
+            ...(Array.isArray(resolved) ? resolved.filter((id) => id !== review.id) : []),
+            review.id,
+          ],
+        },
         conversationHistory: resolveToolResult(session.conversationHistory, callId, outcome),
       };
     });

@@ -102,6 +102,9 @@ export async function openPushBureau(
     bureauStorage?: Storage;
     push?: boolean;
     sweepIntervalMs?: number;
+    /** The agent's other options, such as a toolbox whose calls ask first. */
+    agent?: Partial<Parameters<typeof createAgent>[0]>;
+    bureauOptions?: NonNullable<Parameters<typeof openBureau>[0]>['bureauOptions'];
   } = {},
 ): Promise<PushFixture> {
   const storage = new MemoryStorage();
@@ -119,7 +122,8 @@ export async function openPushBureau(
   const outbox = new Outbox({ storage, namespace: 'bureau-push', ownerId: 'push', adapter });
   const sender = createOutboxPushNotificationSender({ outbox, pushStore });
   const opened = await openBureau({
-    agents: { asker: createAgent({ name: 'asker', generate }) },
+    agents: { asker: createAgent({ ...options.agent, name: 'asker', generate }) },
+    ...(options.bureauOptions === undefined ? {} : { bureauOptions: options.bureauOptions }),
     a2aAgents: ['asker'],
     durableHistory: options.durableHistory ?? true,
     ...(options.bureauStorage === undefined ? {} : { storage: options.bureauStorage }),

@@ -97,6 +97,7 @@ import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
 import { A2UI_EXTENSION_URI, supportedCatalogIdsOf } from '../a2ui/catalogs.ts';
+import type { HeldTasks } from './a2a-caller-view.ts';
 import { surfaceActionOf } from './a2a-surface-actions.ts';
 import { declaredExtensionsOf } from './a2a-agent-card.ts';
 import {
@@ -305,6 +306,8 @@ export type A2ABureau = Pick<
   Bureau,
   'ownerOf' | 'addEventListener' | 'removeEventListener' | 'assets' | 'surfaces'
 > & {
+  /** Present when the caller does not see its tasks' approvals (`forA2ACallers`). */
+  readonly heldTasks?: HeldTasks | undefined;
   readonly tasks: Pick<BureauTasks, 'detail' | 'receipt' | 'events' | 'subscribeEvents' | 'start'>;
 } & {
   readonly reviews: Pick<BureauReviews, 'get'>;
@@ -1396,6 +1399,16 @@ export function createBureauA2ARequestHandler(
         `Task '${view.id}' is ${view.status}, so it accepts no further message.`,
       );
     }
+    // A tool approval holds the run itself, so no input would reach it until someone decides. A
+    // child run's approval holds only the child: the task goes on taking messages.
+    if (view.status === 'working' && bureau.heldTasks !== undefined) {
+      const task = await bureau.heldTasks.view(view.id);
+      if (task?.openWaits.some((wait) => wait.kind === 'tool-approval') === true) {
+        throw new UnsupportedOperationError(
+          `Task '${view.id}' is still working and takes no message yet. A message without a taskId starts another task.`,
+        );
+      }
+    }
     return view;
   }
 
@@ -2241,10 +2254,15 @@ export function createBureauA2ARequestHandler(
       }
       // The registry is not asked to wait for the cleanup: the wait below, for the task's terminal
       // state, is what the answer needs.
-      const outcome = await bureau.internals.taskRegistry.cancel(view.id, 0);
-      if (outcome === undefined) throw taskNotFound(view.id);
-      if (outcome.reason === 'already-terminal') {
-        throw new TaskNotCancelableError(`Task '${view.id}' finished before it could be canceled.`);
+      // A task an approval holds is closed with that approval, which this answers `true` for.
+      if ((await bureau.heldTasks?.close(view.id)) !== true) {
+        const outcome = await bureau.internals.taskRegistry.cancel(view.id, 0);
+        if (outcome === undefined) throw taskNotFound(view.id);
+        if (outcome.reason === 'already-terminal') {
+          throw new TaskNotCancelableError(
+            `Task '${view.id}' finished before it could be canceled.`,
+          );
+        }
       }
       const current = await stoppedView(view.id, context);
       return respondWith(current, { includeArtifacts: true, activated });

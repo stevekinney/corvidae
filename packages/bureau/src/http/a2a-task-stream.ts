@@ -50,6 +50,7 @@ import { bearsSettlement } from '../task-resync.ts';
 import type { Bureau } from '../bureau-types/facade.ts';
 import type { BureauReviews } from '../bureau-types/reviews.ts';
 import type { BureauTasks } from '../bureau-types/tasks.ts';
+import { callerView, forCaller, type HeldTasks } from './a2a-caller-view.ts';
 import {
   type FormsAuditInternals,
   formsOf,
@@ -85,6 +86,8 @@ const FOLLOW_POLL_MS = 1_000;
 
 /** The part of a Bureau a stream reads. */
 export type A2AStreamBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'> & {
+  /** Present when the caller does not see its tasks' approvals ({@link forCaller}). */
+  readonly heldTasks?: HeldTasks | undefined;
   readonly tasks: Pick<BureauTasks, 'events' | 'subscribeEvents'>;
 } & { readonly reviews: Pick<BureauReviews, 'get'> } & {
   readonly internals: FormsAuditInternals & {
@@ -419,14 +422,17 @@ async function withOpenWaits(
  * The projector that folds a task's retained durable events to its status. Reviews are known
  * only from their durable events, so a review is never counted twice; the terminal state comes
  * from the history when its event survived, and from the task otherwise.
+ *
+ * `initial` is the task as {@link foldStart} read it, approvals included: a run that has finished
+ * its steps is not done while one is open, whatever the caller is shown of it.
  */
 export function createFoldProjector(
-  taskId: string,
+  bureau: A2AStreamBureau,
   initial: TaskView,
   retained: RetainedEvents | undefined,
 ) {
   const terminalRetained = retained?.events.some((event) => bearsSettlement(event)) ?? false;
-  return createTaskEventProjector(taskId, {
+  const projector = createTaskEventProjector(initial.id, {
     status: terminalRetained || !isTerminal(initial.status) ? 'working' : initial.status,
     finishReason: initial.finishReason,
     statusMessage: initial.statusMessage,
@@ -434,6 +440,17 @@ export function createFoldProjector(
     // open waits seed the fold, which is a set, so a retained event never counts one twice.
     openWaits: initial.openWaits,
   });
+  return bureau.heldTasks === undefined ? projector : forCaller(projector);
+}
+
+/** The task a fold starts from: every wait open on it, those the caller is not shown included. */
+export async function foldStart(
+  bureau: A2AStreamBureau,
+  taskId: string,
+): Promise<TaskView | undefined> {
+  return bureau.heldTasks === undefined
+    ? bureau.internals.taskRegistry.get(taskId)
+    : bureau.heldTasks.view(taskId);
 }
 
 /**
@@ -448,11 +465,12 @@ export async function* followTask(options: FollowTaskOptions): AsyncGenerator<St
     return options.a2ui === true ? withPreviousForms(bureau, view, forms) : forms;
   };
   const requested = requireCursor(options.lastEventId);
-  const initial = await bureau.internals.taskRegistry.get(taskId);
-  if (initial === undefined) return;
+  const start = await foldStart(bureau, taskId);
+  if (start === undefined) return;
+  const initial = bureau.heldTasks === undefined ? start : callerView(start);
   const retained = await readRetained(bureau, taskId, requested);
 
-  const projector = createFoldProjector(taskId, initial, retained);
+  const projector = createFoldProjector(bureau, start, retained);
   let folded: Extract<TaskEvent, { kind: 'task.status' }> | undefined;
   for (const event of retained?.events ?? []) {
     const element = statusElementOf(projector.project(event));

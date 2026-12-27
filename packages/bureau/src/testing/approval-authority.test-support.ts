@@ -71,7 +71,7 @@ export function memberOf(
   } = {},
 ): AuthenticatedPrincipal {
   return {
-    ...(principalFromApiKey({ subject: actorId, scopes: [] }) as AuthenticatedPrincipal),
+    ...principalFromApiKey({ subject: actorId, scopes: [] }),
     method: options.method ?? 'browser-session',
     workspace: {
       version: 1,
@@ -135,17 +135,24 @@ export function chargeTool(charges: number[], asksAgain = false) {
   });
 }
 
-function askingToolbox(tool: ReturnType<typeof chargeTool>, runtime: RuntimeServices): Toolbox {
+export function askingToolbox(
+  tool: ReturnType<typeof chargeTool>,
+  runtime: RuntimeServices,
+): Toolbox {
   return createToolbox([tool], {
     approvalSecret: APPROVAL_SECRET,
     runtime,
     policy: {
-      beforeExecute: () => ({
-        allow: false,
-        status: 'needs_approval',
-        reason: 'Operator approval required',
-        action: { message: 'Approve charge' },
-      }),
+      // The agent's own tool asks; what Bureau adds to a run, such as a question, does not.
+      beforeExecute: ({ toolName }) =>
+        toolName === tool.name
+          ? {
+              allow: false,
+              status: 'needs_approval',
+              reason: 'Operator approval required',
+              action: { message: 'Approve charge' },
+            }
+          : undefined,
     },
   }) as unknown as Toolbox;
 }
@@ -169,6 +176,8 @@ export interface ApprovalWorldOptions {
   readonly generate?: GenerateFunction;
   /** See {@link chargeTool}. */
   readonly asksAgain?: boolean;
+  /** A store the test opened and closes; one in memory, with no durable event history, without it. */
+  readonly storage?: Storage;
   readonly bureauOptions?: Partial<BureauOptions<AgentDefinitions>>;
 }
 
@@ -196,7 +205,7 @@ export async function createApprovalWorld(options: ApprovalWorldOptions): Promis
   }
   const charges: number[] = [];
   const runtime = movableRuntime();
-  const storage = new MemoryStorage();
+  const storage = options.storage ?? new MemoryStorage();
   const generate = options.generate ?? chargesOnce();
   const tool = chargeTool(charges, options.asksAgain);
   const payer = () =>
@@ -295,21 +304,23 @@ export function serveCallers(
   return {
     handler,
     post,
-    rpc: async (who: string, method: string, params: unknown = {}): Promise<Answer> =>
-      (await post(who, '/jsonrpc', { jsonrpc: '2.0', id: 1, method, params })).json() as never,
+    rpc: async (who: string, method: string, params: unknown = {}): Promise<Answer> => {
+      const response = await post(who, '/jsonrpc', { jsonrpc: '2.0', id: 1, method, params });
+      return (await response.json()) as Answer;
+    },
     /** The text of what an MCP client reads of a `tools/call`. */
-    mcp: async (who: string, name: string, input: unknown): Promise<string> =>
-      (
-        await post(
-          who,
-          '/mcp',
-          { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } },
-          {
-            accept: 'application/json, text/event-stream',
-            'mcp-protocol-version': MCP_LEGACY_PROTOCOL_VERSION,
-          },
-        )
-      ).text(),
+    mcp: async (who: string, name: string, input: unknown): Promise<string> => {
+      const response = await post(
+        who,
+        '/mcp',
+        { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } },
+        {
+          accept: 'application/json, text/event-stream',
+          'mcp-protocol-version': MCP_LEGACY_PROTOCOL_VERSION,
+        },
+      );
+      return response.text();
+    },
   };
 }
 

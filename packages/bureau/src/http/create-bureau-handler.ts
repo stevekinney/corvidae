@@ -91,6 +91,7 @@ import { isReservedOwnerSubject } from '../owner-of-record.ts';
 import { runFailureStateOf } from '../run-failure-read.ts';
 import { readRunVerdicts } from '../run-failure-verdicts.ts';
 import { type AgUiOptions, createAgUiMount } from './ag-ui-mount.ts';
+import { forA2ACallers } from './a2a-caller-view.ts';
 import { type BureauA2AMountOptions, createBureauA2AMount } from './a2a-mount.ts';
 import { type BureauMcpOptions, createBureauMcpMount } from './mcp-mount.ts';
 import {
@@ -1279,10 +1280,12 @@ function createA2AOptIn(
  * the mount deletes it when the run leaves the store (`run.removed`).
  */
 function createA2AMount(
-  bureau: BureauHandlerSource,
+  source: BureauHandlerSource,
   options: BureauHandlerOptions,
   host: BureauHandlerHost,
 ): OperationHandlerMount {
+  // Everything below reads tasks as an A2A caller sees them (COR-3664).
+  const bureau = forA2ACallers(source);
   const a2aAgents = options.a2aAgents ?? [];
   const kv = bureau.internals.kv ?? textValueStore(new MemoryStorage());
   const records = createA2ATaskRecords(kv);
@@ -1398,7 +1401,8 @@ function createA2AMount(
     records,
     ledger,
     push,
-    respond: (principal, input) => respondToTask(host, principal, input),
+    respond: (principal, input) =>
+      respondToTask(host, principal, input, bureau.heldTasks !== undefined),
     ...(options.maxRequestBodyBytes === undefined
       ? {}
       : { maxRequestBodyBytes: options.maxRequestBodyBytes }),

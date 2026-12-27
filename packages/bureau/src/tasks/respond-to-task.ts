@@ -294,12 +294,19 @@ export function createTaskResponder(dependencies: TaskResponderDependencies): Ta
 
   /**
    * The wait this command addresses, or the refusal that says why none is. A caller that is not
-   * the owner is offered the questions only, never an approval, a child run's included.
+   * the owner, or one that answers `questionsOnly`, is offered the questions only, never an
+   * approval, a child run's included.
    */
-  function selectWait(task: TaskView, input: TasksRespondInput, isOwner: boolean): OpenWait {
-    const offered = isOwner
-      ? task.openWaits
-      : task.openWaits.filter((wait) => !isApprovalId(wait.reviewId));
+  function selectWait(
+    task: TaskView,
+    input: TasksRespondInput,
+    isOwner: boolean,
+    questionsOnly: boolean,
+  ): OpenWait {
+    const offered =
+      isOwner && !questionsOnly
+        ? task.openWaits
+        : task.openWaits.filter((wait) => !isApprovalId(wait.reviewId));
     // An answer that names the question it answers (`signalName`) was sent while that question was
     // open: when no such question is open now, it was answered or stopped waiting first, and the
     // refusal carries the token `bureau.reviews.resolve` gives a review already resolved (COR-2426).
@@ -442,27 +449,37 @@ export function createTaskResponder(dependencies: TaskResponderDependencies): Ta
     readonly principal: string;
     readonly reviewer: TaskRespondRequest['reviewer'];
     readonly operator: boolean;
+    readonly questionsOnly: boolean;
   } {
     if (request === null || typeof request !== 'object' || Array.isArray(request)) {
       throw invalid('request', '"request" must be an object');
     }
-    const { principal, reviewer, operator, ...rest } = request;
+    const { principal, reviewer, operator, questionsOnly, ...rest } = request;
     if (typeof principal !== 'string' || principal.trim() === '') {
       throw invalid('principal', '"principal" must be a non-empty string');
     }
     if (operator !== undefined && typeof operator !== 'boolean') {
       throw invalid('operator', '"operator" must be a boolean');
     }
+    if (questionsOnly !== undefined && typeof questionsOnly !== 'boolean') {
+      throw invalid('questionsOnly', '"questionsOnly" must be a boolean');
+    }
     const parsed = tasksRespondInput.safeParse(rest);
     if (!parsed.success) {
       const [issue] = parsed.error.issues;
       throw invalid(issue?.path.join('.') ?? 'request', issue?.message ?? 'Invalid request');
     }
-    return { input: parsed.data, principal, reviewer, operator: operator === true };
+    return {
+      input: parsed.data,
+      principal,
+      reviewer,
+      operator: operator === true,
+      questionsOnly: questionsOnly === true,
+    };
   }
 
   async function respond(request: TaskRespondRequest): Promise<TaskRespondResult> {
-    const { input, principal: actor, reviewer, operator } = parseRequest(request);
+    const { input, principal: actor, reviewer, operator, questionsOnly } = parseRequest(request);
     const answerText =
       input.answer === undefined
         ? undefined
@@ -508,9 +525,13 @@ export function createTaskResponder(dependencies: TaskResponderDependencies): Ta
     let wait: OpenWait | undefined;
     let notAwaiting: unknown;
     try {
-      wait = selectWait(task, input, isOwner);
+      wait = selectWait(task, input, isOwner, questionsOnly);
     } catch (error) {
       notAwaiting = error;
+    }
+    // Nor does a command an earlier attempt claimed for an approval reach one.
+    if (questionsOnly && recordedReviewId !== undefined && isApprovalId(recordedReviewId)) {
+      throw conflict('The task is not awaiting input');
     }
     // An earlier attempt of this command names the review it meant to resolve; a fresh one, the
     // wait. A command that addresses neither is refused here, before the ledger holds any digest
