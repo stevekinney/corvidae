@@ -225,6 +225,10 @@ test('fully composed host captures its routes and its engine discovery catalog',
     for (const key of ['bureau.contexts.discardturn', 'bureau.contexts.resumeturn']) {
       expect(operations.find((entry) => entry.key === key)?.workspaceClass).toBe('private-owned');
     }
+    // What became of a pairing code is an administrator's to read, as the code is theirs to issue.
+    expect(
+      operations.find((entry) => entry.key === 'interborough.workers.pairing.get')?.workspaceClass,
+    ).toBe('administrator-shared');
     expect(bureauRoute?.children?.every((entry) => entry.workspaceClass !== undefined)).toBe(true);
     expect(bureauRoute?.children?.some((entry) => entry.key === '/ag-ui')).toBe(true);
     expect(host.routeInventory.find((entry) => entry.key === '* /bureau/*')?.transports).toContain(

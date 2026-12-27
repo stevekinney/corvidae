@@ -27,6 +27,7 @@ import {
   type HostEligibility,
   type HostWorkload,
   installationEnvironment,
+  NewerEligibilityRecordError,
   type SafeExplanation,
   workloadOfRun,
 } from './host-eligibility.ts';
@@ -511,6 +512,32 @@ describe('what the host confirms', () => {
 
     expect(await rejectionOf(eligibility.decide('plan', 'direct'))).toBeInstanceOf(Error);
     expect(host.reads).toEqual([]);
+  });
+
+  test('only a record of a newer version is refused as newer, and it is left as it is', async () => {
+    const errorOf = async (record: unknown) => {
+      const store = memoryStore();
+      await store.write('eligibility-state', record, undefined);
+      const before = await store.read('eligibility-state');
+      const { eligibility } = harness(
+        { ...INSTALLED, connection: planConnection, capability: planCapability },
+        store,
+      );
+      const errors = [
+        await rejectionOf(eligibility.decide('plan', 'direct')),
+        await rejectionOf(eligibility.select('plan')),
+      ];
+      expect(await store.read('eligibility-state')).toEqual(before);
+      return errors;
+    };
+
+    for (const error of await errorOf({ version: 2, selections: 'another shape' }))
+      expect(error).toBeInstanceOf(NewerEligibilityRecordError);
+    for (const version of [0, 1, 1.5, '2', null, Infinity])
+      for (const error of await errorOf({ version })) {
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(NewerEligibilityRecordError);
+      }
   });
 
   test('every malformed shape of the record denies, and the record that was written parses', async () => {

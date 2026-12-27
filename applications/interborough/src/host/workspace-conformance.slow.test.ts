@@ -248,6 +248,7 @@ const CONNECTION_OPERATIONS = [
 const WORKER_OPERATIONS = [
   ['interborough.workers.list', {}],
   ['interborough.workers.pairing.create', { label: 'guessed' }],
+  ['interborough.workers.pairing.get', { codeId: '00000000-0000-4000-8000-000000000000' }],
   ['interborough.workers.pairing.cancel', { codeId: '00000000-0000-4000-8000-000000000000' }],
   ['interborough.workers.revoke', { installationId: '00000000-0000-4000-8000-000000000000' }],
 ] as const;

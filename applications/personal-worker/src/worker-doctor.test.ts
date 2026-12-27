@@ -36,6 +36,7 @@ import { emptySealingKey } from './connection-installation.test-support.ts';
 import { accountDigest } from './connection-session.ts';
 import { createProviderWorld, secretsOf } from './connection.test-support.ts';
 import { controllerPaths } from './controller-client.ts';
+import { makeRecordNewer } from './home-fixture.test-support.ts';
 import type { HostProbes } from './host-profile.ts';
 import { createPairingController, ownerId, scopeId } from './pairing-controller.test-support.ts';
 import {
@@ -873,6 +874,22 @@ const localCases: readonly Case[] = [
       findings: ['connections_newer'],
       code: 3,
     },
+  },
+  ...(['eligibility', 'list'] as const).map((record) => ({
+    name: `a newer ${record} record inside a current envelope`,
+    damage: (world: World) => makeRecordNewer(world.home, record),
+    expected: {
+      ...healthy,
+      connections: 'newer',
+      entries: [],
+      findings: ['connections_newer'],
+      code: 3,
+    } as const,
+  })),
+  {
+    name: 'a newer API key inside a current envelope, which is not opened to find out',
+    damage: (world) => makeRecordNewer(world.home, 'apiKey'),
+    expected: { ...healthy, findings: [], code: 0 },
   },
   {
     name: 'an interrupted removal, left as it is with every other leftover',

@@ -127,6 +127,11 @@ type EnrolledWorker = {
   readonly responsibleActorId: string;
 };
 
+type CodeStanding =
+  | { readonly state: 'unused' | 'expired' }
+  /** Without an `installationId` when the code was spent before its row recorded one. */
+  | { readonly state: 'used'; readonly installationId?: string };
+
 type WorkerEnrollmentOptions = {
   readonly storage: Storage;
   readonly now: () => number;
@@ -148,6 +153,8 @@ const codeRow = z.strictObject({
   revocations: z.int(),
   expiresAt: z.int(),
   spent: z.boolean(),
+  /** Which installation spent it. A row spent before this was recorded has none. */
+  installationId: z.uuid().optional(),
 });
 /** How many revocations this storage has made. Only a revocation writes it. */
 const revocationsRow = z.strictObject({ version, count: z.int() });
@@ -397,6 +404,18 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     throw new EnrollmentUnavailableError();
   }
 
+  /** What became of a code, by its identifier. A spent one is `used` even past its expiry. */
+  async function codeStanding(codeId: string): Promise<CodeStanding> {
+    const codes = await readAll(codePrefix, codeRow);
+    const row = codes.find((entry) => entry.row.codeId === codeId)?.row;
+    if (row === undefined || forgotten(row)) throw new EnrollmentNotFoundError();
+    if (row.spent) {
+      const { installationId } = row;
+      return { state: 'used', ...(installationId === undefined ? {} : { installationId }) };
+    }
+    return { state: now() >= row.expiresAt ? 'expired' : 'unused' };
+  }
+
   async function list(): Promise<EnrolledWorker[]> {
     const at = now();
     const pairings = await readAll(pairingPrefix, pairingRow);
@@ -606,7 +625,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
           { key: principalName, expectedValue: principal?.bytes ?? null },
         ],
         [
-          put(issued.key, { ...issued.row, spent: true }),
+          put(issued.key, { ...issued.row, spent: true, installationId }),
           put(pairing, row),
           ...(principal === undefined ? [put(principalName, { version: 1, principalId })] : []),
         ],
@@ -703,7 +722,17 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     throw new EnrollmentUnavailableError();
   }
 
-  return { createCode, cancelCode, list, revoke, storedGeneration, observe, start, exchange };
+  return {
+    createCode,
+    codeStanding,
+    cancelCode,
+    list,
+    revoke,
+    storedGeneration,
+    observe,
+    start,
+    exchange,
+  };
 }
 
 /** See {@link createWorkerEnrollment}. */
