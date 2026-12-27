@@ -1,14 +1,14 @@
 {
   "issue": "COR-3643",
   "branch": "steve/cor-3643-run-accounting",
-  "checkedAt": "db4ba2580bde24cd6c542a15c11799e4834e5530",
+  "checkedAt": "07311c3abd9ea0d1ecbe23a0ca73fb4358592a3d",
   "briefVersion": "7b07b2c33dc8",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/task-run-accounting.test.ts, one case per row of the record table, durable and not; the row for a Temporal run states no usage at all. An older record that a child joins after an approval keeps unknown."
+      "evidence": "packages/bureau/src/task-run-accounting.test.ts, one case per row of the record table, durable and not; the row for a Temporal run states no usage at all. An older record that a child joins after an approval keeps unknown. An older record with zero counts does too, and a late child that made no call leaves the record as it was."
     },
     {
       "id": "AC2",
