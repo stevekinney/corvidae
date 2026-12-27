@@ -14,6 +14,7 @@ import {
   type createRecoveredRunEventSurface,
   isAgentRunWorkflowInput,
   isScheduledAgentRunInput,
+  RUN_ENGINE_WORKFLOW_TYPE,
 } from '@lostgradient/operative';
 import { BUREAU_AGENT_NAME } from '../bureau-construction-support';
 import type { BureauCore } from './core';
@@ -653,6 +654,24 @@ export function createDurableRecovery<D extends AgentDefinitions>(
         orphanCancellations.push({ runId, cancel });
         preparedCancellations.push(cancel.catch(() => undefined));
       };
+      // COR-3668 — whether a recovered run is a `model` workflow, by the type its record names. When
+      // the record cannot be read, a run whose input is not an agent run's may be one, and a cancel
+      // would lose its model call, so it is left to the engine, which has already resumed it.
+      const isOrMayBeModelWorkflow = async (runId: string, input: unknown): Promise<boolean> => {
+        try {
+          const record = await durable.engine.get(runId);
+          return record?.type === RUN_ENGINE_WORKFLOW_TYPE.model;
+        } catch (error) {
+          const isAgentRun = isAgentRunWorkflowInput(input) || isScheduledAgentRunInput(input);
+          diagnose({
+            level: 'error',
+            scope: 'recovery',
+            message: `[bureau] Could not read the workflow type of recovered run "${runId}"; ${isAgentRun ? 'classifying it by its input' : 'leaving it to resume'}: ${serializeUnknownError(error)}`,
+            cause: error,
+          });
+          return !isAgentRun;
+        }
+      };
       const sessionStore = runtime.sessionStore;
       for (const { handle, metadata, ...rest } of resolved) {
         // The awaited recovery hook already registered owned interactive runs
@@ -695,6 +714,15 @@ export function createDurableRecovery<D extends AgentDefinitions>(
         // COR-2009: a schedule tick carries what it records, and is the Bureau's own; the engine
         // resumes it too. Its id says what it is, so this costs no read.
         if (isScheduleTickRunId(handle.id)) continue;
+        // COR-3668: a `model` workflow carries a model request, so it would be cancelled as foreign
+        // too. The engine resumes it, and its Activity's task is still on the ledger for a Worker.
+        // Read only by a host that has the workflow: without it the type is not registered, and
+        // `recoverAll` left its runs alone.
+        if (
+          core.options.modelWorkflow !== undefined &&
+          (await isOrMayBeModelWorkflow(handle.id, metadata?.input))
+        )
+          continue;
         if (core.workflowRuntime !== undefined) {
           const instance = await durable.engine.get(handle.id);
           if (instance !== null && (await core.workflowRuntime.isWorkflowType(instance.type)))
