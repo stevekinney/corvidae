@@ -487,7 +487,7 @@ test.describe('Restarting after Enable and restart (frame i: 20f)', () => {
     await expect(card).toContainText(HELD_BY_PLUGIN_REASON);
     // Input remains an informational disclosure, but an unavailable approval has no decisions.
     await expect(card.getByRole('group', { name: 'Approval actions' })).toHaveCount(0);
-    await expect(card.locator('summary').filter({ hasText: /^Input$/ })).toBeVisible();
+    await expect(card.locator('summary').filter({ hasText: /^\s*Input\s*$/ })).toBeVisible();
     // Full contrast: neither the row nor the held approval is dimmed.
     expect(await opacityOf(row)).toBe(1);
     expect(await opacityOf(card)).toBe(1);
@@ -1259,7 +1259,7 @@ if (CAPTURING) {
       await expect(approval).not.toContainText('Can’t be undone');
       await expect(approval.getByText('Changes things', { exact: true })).toBeVisible();
       const why = approval.locator('summary', { hasText: 'Why the agent wants to do this' });
-      const whyDetails = approval.locator('details').filter({ has: why });
+      const whyDetails = why.locator('xpath=..');
       await expect(whyDetails).toHaveJSProperty('open', false);
       await why.click();
       await expect(whyDetails).toHaveJSProperty('open', true);

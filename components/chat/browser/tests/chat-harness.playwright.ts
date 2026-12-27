@@ -1008,7 +1008,7 @@ test.describe('chat harness — mounts cleanly', () => {
         ).toBeVisible();
         // Input starts closed; opening it reveals the same rows below the command.
         const inputToggle = card.locator('summary').filter({ hasText: /^\s*Input\s*$/ });
-        const inputDetails = card.locator('details').filter({ has: inputToggle });
+        const inputDetails = inputToggle.locator('xpath=..');
         await expect(inputDetails).toHaveJSProperty('open', false);
         await inputToggle.click();
         await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
