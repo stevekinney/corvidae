@@ -52,6 +52,18 @@ for (const direction of ['ltr', 'rtl'] as const) {
         expect.soft(await readsLeftToRight(page.locator(selector).first()), selector).toBe(true);
       }
 
+      // A note stands under the code column with its icon on the left; its words read their own way.
+      for (const note of await page
+        .getByTestId('code-notes')
+        .locator('.cinder-code-block__annotation')
+        .all()) {
+        const { icon, words } = await note.evaluate((element) => ({
+          icon: element.querySelector('svg')!.getBoundingClientRect().right,
+          words: element.querySelector('bdi')!.getBoundingClientRect().left,
+        }));
+        expect.soft(icon, 'note icon').toBeLessThanOrEqual(words);
+      }
+
       // A numbered line's number stands left of its code, clear of it.
       const gutter = await page.getByTestId('code-long').evaluate((host) => {
         const line = host.querySelector<HTMLElement>('.cinder-code-block__line')!;
@@ -69,7 +81,9 @@ for (const direction of ['ltr', 'rtl'] as const) {
         const frame = (await block.boundingBox())!;
         const copy = (await block.locator('.cinder-code-block__copy').boundingBox())!;
         const onLeft = copy.x + copy.width / 2 < frame.x + frame.width / 2;
-        expect.soft(onLeft, `${id}: Copy sits at the page's inline end`).toBe(direction === 'rtl');
+        // A header bar follows the page; floating Copy stays where the code never starts.
+        const floating = id === 'code-floating' || id === 'code-wrapped';
+        expect.soft(onLeft, `${id}: Copy's side`).toBe(direction === 'rtl' && !floating);
         // No character of the code runs under Copy.
         const covered = await block.locator('code').evaluate((element, button) => {
           // The text's own boxes: a line's wrapping element runs under Copy whatever its text does.

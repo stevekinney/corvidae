@@ -5,6 +5,9 @@
   const query = new URLSearchParams(globalThis.location.search);
   const direction = query.get('dir') === 'rtl' ? 'rtl' : 'ltr';
   const code = 'const total = sum(items) + 1;';
+  // Long enough to take two lines at every width here, and it ends in punctuation.
+  const note =
+    'هذا السطر يجمع كل القيم في القائمة ثم يضيف واحدا إلى المجموع، فراجعه جيدا قبل الإصدار القادم (هذا مهم).';
   const long = `${code}\nconst label = 'a line long enough to scroll sideways at every width this page is read at, and then some';`;
 
   let search = $state('workers');
@@ -33,6 +36,20 @@
   </div>
   <div data-testid="code-floating"><CodeBlock code={long} copyable copyFloating /></div>
   <div data-testid="code-wrapped"><CodeBlock code={long} copyable copyFloating wrap /></div>
+  <div data-testid="code-language">
+    <CodeBlock {code} language="typescript" copyable copyFloating />
+  </div>
+  <div data-testid="code-notes">
+    <CodeBlock
+      code={long}
+      lineNumbers
+      highlightedLines={[2]}
+      annotations={[
+        { line: 1, message: note, tone: 'warning' },
+        { line: 2, message: note, tone: 'info' },
+      ]}
+    />
+  </div>
   <p data-testid="inline">ثم شغّل <code>sum(items);</code> مرة.</p>
   <div data-testid="terminal"><TerminalOutput value={'$ bun test --watch;\n'} /></div>
 
@@ -51,10 +68,10 @@
   .small-fixes {
     display: flex;
     flex-direction: column;
-    max-inline-size: 32rem;
+    max-inline-size: var(--cinder-content-width-narrow);
   }
 
   .small-fixes-narrow {
-    max-inline-size: 12rem;
+    max-inline-size: var(--cinder-space-24);
   }
 </style>

@@ -3404,7 +3404,7 @@ Example `code-block/static-markup`:
     <span class="cinder-code-block__language">typescript</span>
     <span class="cinder-code-block__copy-slot" data-cinder-copy-label="Copy typescript code"></span>
   </div>
-  <div dir="ltr" class="cinder-code-block__viewport" tabindex="0">
+  <div class="cinder-code-block__viewport" tabindex="0">
     <div class="cinder-code-block__highlighted">
       <pre
         class="shiki shiki-themes github-light github-dark"

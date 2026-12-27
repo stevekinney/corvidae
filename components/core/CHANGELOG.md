@@ -5,7 +5,7 @@
 - One press of Escape closes one layer. A `Popover` inside a `Modal` or `Drawer` closes on the first press and the dialog on the second, where one press closed both. So does a focused toast.
 - A `Modal` or `Drawer` whose opener is gone when it closes, such as after a delete, leaves focus on the nearest element that was around the opener, not on the page's body. Point `triggerRef` at another element before closing to choose it.
 - A wrapped `StatusDot` label keeps its dot on the first line.
-- `CodeBlock`, `TerminalOutput`, the `Terminal` search excerpt and inline `code` read left to right on a right-to-left page. A code block's header and Copy still follow the page.
+- `CodeBlock`, `TerminalOutput`, the `Terminal` search excerpt and inline `code` read left to right on a right-to-left page. A code block's header bar still follows the page; floating Copy stays at the code's right edge.
 - `@lostgradient/cinder/icons` exports `LocateFixed`.
 - `--cinder-search-field-icon-size`, on a `SearchField` or an ancestor, sizes its magnifying glass and clear glyph. Unset, both stay `1rem`.
 - A `GroupedListItem` action accepts `variant: 'ghost-danger'` and an `icon`, drawn before its label and hidden from assistive technology. On a narrow row, a `ghost-danger` action that starts a line has its icon on the text edge; in forced colors, where it draws a border, the border is on the text edge.

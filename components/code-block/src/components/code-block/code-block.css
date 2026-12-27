@@ -127,6 +127,16 @@
     white-space: pre;
   }
 
+  /* The filename reads left to right, so on a right-to-left page its own margins are swapped to
+     keep it at the header's start, away from Copy. */
+  .cinder-code-block:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-code-block__meta
+    > .cinder-code-block__filename:first-child {
+    margin-inline: auto 0;
+  }
+
   .cinder-code-block__filename-directory,
   .cinder-code-block__filename-stem {
     min-inline-size: 0;
@@ -172,6 +182,11 @@
     border-radius: inherit;
     background: var(--cinder-code-block-background);
     user-select: text;
+    /* Code reads left to right on every page, so it also starts and scrolls from the left. Here
+       rather than in a `dir` attribute, so server HTML saved without one gets it too. */
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
   }
 
   .cinder-code-block__pre,
@@ -933,6 +948,9 @@
     );
 
     position: relative;
+    /* A floating block has no header bar: the button, label and status stand at the code's right
+     * edge on every page, where the code never starts. */
+    direction: ltr;
 
     /* The strip behind the copy button is the code's own surface, so no tinted column shows
      * where the button sits. */
@@ -964,22 +982,10 @@
    * Padding expands the scrollable content area; an end margin shrinks the scrollport itself, so
    * long lines and their scroll cue can never run underneath the opaque copy surface. Every row
    * scrolls, so every row gives up the rail. */
-  /* The viewport is left to right on every page and the button follows the page, so the rail's
-     side is the block's direction, written physically. */
-  .cinder-code-block--floating-meta:not(.cinder-code-block--wrap):has(
-      > .cinder-code-block__meta
-    ):where(:not([dir='rtl'], [dir='rtl'] *), [dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  .cinder-code-block--floating-meta:not(.cinder-code-block--wrap):has(> .cinder-code-block__meta)
     .cinder-code-block__viewport {
     scroll-padding-right: var(--_cinder-code-block-float-reserve);
     margin-right: var(--_cinder-code-block-float-reserve);
-  }
-
-  .cinder-code-block--floating-meta:not(.cinder-code-block--wrap):has(
-      > .cinder-code-block__meta
-    ):where(:is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *))
-    .cinder-code-block__viewport {
-    scroll-padding-left: var(--_cinder-code-block-float-reserve);
-    margin-left: var(--_cinder-code-block-float-reserve);
   }
 
   /* A wrapping block keeps the whole width for every row but the first. The button sits beside the
@@ -994,13 +1000,6 @@
     float: right;
     inline-size: var(--_cinder-code-block-float-reserve);
     block-size: var(--_cinder-code-block-first-line-centre);
-  }
-
-  .cinder-code-block--floating-meta.cinder-code-block--wrap:has(> .cinder-code-block__meta):where(
-      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    )
-    .cinder-code-block__viewport::before {
-    float: left;
   }
 
   /* A language label floats beside the buttons, and no length says how wide its text is. A box that
@@ -1043,8 +1042,8 @@
     )
     > .cinder-code-block__viewport {
     grid-area: 1 / 1;
-    scroll-padding-inline: 0;
-    margin-inline: 0;
+    scroll-padding-right: 0;
+    margin-right: 0;
   }
 
   /* The end cue. The shared fade is a sticky pseudo-element of the scroller with a width and no
@@ -1080,20 +1079,7 @@
      * past the shell, which intentionally leaves that interactive edge unclipped. */
     padding: 0 var(--_cinder-code-block-float-inset);
     transform: translateY(-50%);
-  }
-  .cinder-code-block--floating-meta
-    .cinder-code-block__meta:where(
-      :not([dir='rtl'], [dir='rtl'] *),
-      [dir='rtl'] [dir='ltr'],
-      [dir='rtl'] [dir='ltr'] *
-    ) {
     right: 0;
-  }
-  .cinder-code-block--floating-meta
-    .cinder-code-block__meta:where(
-      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    ) {
-    left: 0;
   }
 
   /* Copy is transparent at rest, like the message actions; only hover and focus paint it. */

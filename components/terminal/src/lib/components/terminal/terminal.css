@@ -151,6 +151,16 @@
     font-family: var(--cinder-font-mono);
   }
 
+  /* What a program wrote, and what a person types to find it or send it to one, reads left to right
+     on every page. The toolbar, the status lines and the dialogs follow the page. */
+  .cinder-terminal__viewport,
+  .cinder-terminal__program-text,
+  .cinder-terminal__search-excerpt,
+  .cinder-terminal__links button {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
   .cinder-terminal__links {
     display: flex;
     flex-direction: column;
