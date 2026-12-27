@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import type { HTMLAttributes } from 'svelte/elements';
 
@@ -43,7 +43,7 @@
       : undefined,
   );
 
-  const registerSegment: Attachment<HTMLButtonElement> = (node) => {
+  const registerSegment: Attachment<HTMLElement> = (node) => {
     // Attachments run inside a tracked effect. Wrap the call to register() in
     // `untrack` so the controller's mutation of its internal state does not
     // re-arm this attachment, which would otherwise unregister + re-register
@@ -82,6 +82,61 @@
         ? 'tab'
         : 'radio',
   );
+
+  /** False in the server HTML and until mount, where a tab link is followed, not managed. */
+  let mounted = $state(false);
+  /** A tab is a link to its panel, so a page with no script reaches it. */
+  const tabHref = $derived(
+    controls !== undefined && !effectiveDisabled ? `#${controls}` : undefined,
+  );
+
+  /** Whether the address names `id`, read as the browser reads a fragment. */
+  function isAddressed(id: string): boolean {
+    const fragment = window.location.hash.slice(1);
+    if (fragment === id) return true;
+    try {
+      return decodeURIComponent(fragment) === id;
+    } catch {
+      return false;
+    }
+  }
+
+  onMount(() => {
+    mounted = true;
+    // A person who followed a tab's link before this mounted stays on that tab.
+    if (role !== 'tab' || controls === undefined || !isAddressed(controls)) return;
+    if (!context.isSelected(buttonValue)) context.toggle(buttonValue);
+  });
+
+  function handleTabClick(event: MouseEvent): void {
+    // A modified click opens the link elsewhere.
+    const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    if (tabHref !== undefined && (modified || event.button !== 0)) return;
+    event.preventDefault();
+    context.toggle(buttonValue);
+  }
+
+  // A button answers Enter and Space itself. A link answers only Enter, and only with an `href`.
+  let spacePressed = false;
+
+  function handleTabKeydown(event: KeyboardEvent & { currentTarget: HTMLAnchorElement }): void {
+    (elementAttributes.onkeydown as ((event: KeyboardEvent) => void) | undefined)?.(event);
+    if (event.defaultPrevented) return;
+    if (event.key === ' ') {
+      event.preventDefault();
+      spacePressed = true;
+    } else if (event.key === 'Enter' && tabHref === undefined) {
+      event.preventDefault();
+      event.currentTarget.click();
+    }
+  }
+
+  function handleTabKeyup(event: KeyboardEvent & { currentTarget: HTMLAnchorElement }): void {
+    (elementAttributes.onkeyup as ((event: KeyboardEvent) => void) | undefined)?.(event);
+    if (event.key !== ' ' || !spacePressed) return;
+    spacePressed = false;
+    if (!event.defaultPrevented) event.currentTarget.click();
+  }
 
   function handleAnchorClick(event: MouseEvent): void {
     if (anchorDisabled) {
@@ -147,6 +202,27 @@
   >
     {@render content()}
   </a>
+{:else if role === 'tab'}
+  <a
+    {...elementAttributes}
+    href={tabHref}
+    {role}
+    draggable="false"
+    data-cinder-segment-value={buttonValue}
+    aria-selected={isSelected}
+    aria-controls={controls}
+    aria-disabled={effectiveDisabled ? 'true' : undefined}
+    title={reason ?? elementAttributes.title}
+    tabindex={mounted ? (isFocusable ? 0 : -1) : undefined}
+    class={classNames('cinder-segmented-control-option', customClassName)}
+    data-cinder-selected={isSelected ? '' : undefined}
+    onclick={handleTabClick}
+    onkeydown={handleTabKeydown}
+    onkeyup={handleTabKeyup}
+    {@attach registerSegment}
+  >
+    {@render content()}
+  </a>
 {:else}
   <button
     {...elementAttributes}
@@ -154,9 +230,7 @@
     {role}
     data-cinder-segment-value={buttonValue}
     aria-checked={role === 'radio' ? isSelected : undefined}
-    aria-selected={role === 'tab' ? isSelected : undefined}
     aria-pressed={context.selectionMode === 'multiple' ? isSelected : undefined}
-    aria-controls={role === 'tab' ? controls : undefined}
     aria-disabled={effectiveDisabled ? 'true' : undefined}
     title={reason ?? elementAttributes.title}
     disabled={context.selectionMode === 'multiple' ? effectiveDisabled : undefined}

@@ -1101,6 +1101,11 @@
       background: Canvas;
     }
 
+    /* A tab is a link to its panel, and reads as the control it is, not in the link colour. */
+    .cinder-segmented-control-option[role='tab']:where(:not([aria-disabled='true'])) {
+      color: ButtonText;
+    }
+
     /* A chosen tab keeps its bar, which the forced background would erase. */
     .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist']
       .cinder-segmented-control-option[data-cinder-selected]::after {

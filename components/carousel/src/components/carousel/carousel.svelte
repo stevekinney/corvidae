@@ -11,11 +11,12 @@
 <script lang="ts" generics="TSlide extends CarouselSlide = CarouselSlide">
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
 
   import { observeTextDirection } from '@lostgradient/foundation/_internal/text-direction.ts';
+  import { UNHYDRATED_ATTRIBUTE } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { useDragScroll } from '@lostgradient/foundation/utilities/use-drag-scroll.svelte.ts';
@@ -91,6 +92,8 @@
   // back once the gesture settles — see `handleSettle`.
   let visualIndex = $state(untrack(() => settledIndex));
   let viewportElement = $state<HTMLElement | null>(null);
+  /** False in the server HTML and until mount, where every slide is served to be scrolled to. */
+  let mounted = $state(false);
   const activePointerIds = new SvelteSet<number>();
   let nativeScrollEndTimer: ReturnType<typeof setTimeout> | null = null;
   let scrollFrame: number | null = null;
@@ -677,6 +680,36 @@
     }
   }
 
+  /**
+   * The server HTML is one row a person can scroll with no script, so by the time this mounts they
+   * may have moved it, or have focus in a slide that would turn inert. That slide becomes the
+   * current one, as a finished scroll does.
+   */
+  function adoptPositionBeforeMount(): void {
+    const viewport = viewportElement;
+    if (viewport === null || clampedLength < 2) return;
+    const focused = [...viewport.children].findIndex((child) =>
+      child.contains(document.activeElement),
+    );
+    let index =
+      Math.abs(viewport.scrollLeft) >= 1 ? nearestVisibleSlideIndex(viewport) : currentIndex;
+    if (focused >= 0 && !isInRangeOfAnchor(focused, index)) index = focused;
+    // Focus that arrived before the script paused nothing, and autoplay would rotate away from it.
+    if (focused >= 0 && autoplay) userPaused = true;
+    if (index === currentIndex) return;
+    settledIndex = index;
+    visualIndex = index;
+    activeIndex = index;
+    const slide = slides[index];
+    if (slide) onActiveIndexChange?.(index, slide);
+  }
+
+  // Declared before the effect that scrolls to the current slide, so it cannot scroll the row back.
+  onMount(() => {
+    adoptPositionBeforeMount();
+    mounted = true;
+  });
+
   $effect(() => {
     if (viewportElement === null || clampedLength < 1) return;
     if (motion.kind === 'user' || activePointerIds.size > 0) return;
@@ -768,6 +801,7 @@
       role="group"
       aria-label={`${label} slides`}
       tabindex="0"
+      {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
       bind:this={viewportElement}
       style:gap={isMultiView ? 'var(--cinder-carousel-gap, var(--cinder-space-3))' : undefined}
       {@attach observeViewport}
@@ -783,9 +817,12 @@
             role="group"
             aria-roledescription="slide"
             aria-label={`${index + 1} of ${slides.length}: ${slide.label}`}
-            aria-hidden={isSlideInRange(index) ? undefined : 'true'}
-            inert={!isSlideInRange(index)}
-            data-cinder-collapsed={!isInteractionLayoutSlide(index) ? '' : undefined}
+            aria-hidden={mounted && !isSlideInRange(index) ? 'true' : undefined}
+            inert={mounted && !isSlideInRange(index)}
+            data-cinder-collapsed={mounted && !isInteractionLayoutSlide(index) ? '' : undefined}
+            data-cinder-outside-view={!mounted && slidesPerView !== 'auto' && !isSlideInRange(index)
+              ? ''
+              : undefined}
             style:order={initialSlideOrder(index)}
           >
             {#if slideSnippet}

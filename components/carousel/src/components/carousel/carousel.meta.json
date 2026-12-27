@@ -22,11 +22,5 @@
       { "keys": "ArrowLeft / ArrowRight / Home / End", "action": "Moves between slides." }
     ],
     "notes": ["Auto-advance pauses on hover and focus, and is disabled under reduced motion."]
-  },
-  "unhydratedExemptions": [
-    {
-      "rule": "content-visible",
-      "reason": "The server HTML collapses the slides past the first layout, and only a script brings them back."
-    }
-  ]
+  }
 }

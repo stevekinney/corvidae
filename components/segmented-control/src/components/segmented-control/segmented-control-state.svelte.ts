@@ -19,8 +19,8 @@ export { inDocumentOrder };
  * only stores the live view that the child segment passes in.
  */
 export type SegmentRegistration = {
-  /** The button DOM node — used for DOM-order sorting and focus(). */
-  readonly node: HTMLButtonElement;
+  /** The option's DOM node, a button or a tab's link, used for DOM-order sorting and focus(). */
+  readonly node: HTMLElement;
   /** The value this segment represents (read live). */
   readonly value: string;
   /** Per-segment effective disabled flag (read live, includes control-level disabled). */

@@ -39,17 +39,21 @@
       {/each}
     </SegmentedControl>
 
-    {#each views as view (view.value)}
-      <div
-        id="segmented-tablist-{view.value}-panel"
-        role="tabpanel"
-        aria-labelledby="segmented-tablist-{view.value}-tab"
-        hidden={horizontalValue !== view.value}
-        style="color: var(--cinder-text-muted);"
-      >
-        {view.body}
-      </div>
-    {/each}
+    <!-- No grid around the panels: a closed `until-found` panel is still a grid item. -->
+    <div>
+      {#each views as view (view.value)}
+        <div
+          id="segmented-tablist-{view.value}-panel"
+          role="tabpanel"
+          aria-labelledby="segmented-tablist-{view.value}-tab"
+          hidden={horizontalValue === view.value ? undefined : 'until-found'}
+          onbeforematch={() => (horizontalValue = view.value)}
+          style="color: var(--cinder-text-muted);"
+        >
+          {view.body}
+        </div>
+      {/each}
+    </div>
   </div>
 
   <div style="display: grid; gap: 0.75rem; justify-items: start; width: 100%;">
@@ -72,16 +76,19 @@
       {/each}
     </SegmentedControl>
 
-    {#each views as view (view.value)}
-      <div
-        id="segmented-tablist-v-{view.value}-panel"
-        role="tabpanel"
-        aria-labelledby="segmented-tablist-v-{view.value}-tab"
-        hidden={verticalValue !== view.value}
-        style="color: var(--cinder-text-muted);"
-      >
-        {view.body}
-      </div>
-    {/each}
+    <div>
+      {#each views as view (view.value)}
+        <div
+          id="segmented-tablist-v-{view.value}-panel"
+          role="tabpanel"
+          aria-labelledby="segmented-tablist-v-{view.value}-tab"
+          hidden={verticalValue === view.value ? undefined : 'until-found'}
+          onbeforematch={() => (verticalValue = view.value)}
+          style="color: var(--cinder-text-muted);"
+        >
+          {view.body}
+        </div>
+      {/each}
+    </div>
   </div>
 </div>
