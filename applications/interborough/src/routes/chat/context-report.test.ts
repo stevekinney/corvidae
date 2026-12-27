@@ -4,13 +4,20 @@
  * part named in the page's words, and the words the meter prints. The page's own tests
  * (`chat-conversation-settings.test.ts`) pin the meter on the real route.
  */
-import { ChatContextMeter } from '@lostgradient/chat';
+import { ChatContextMeter, formatTokens } from '@lostgradient/chat';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import type { ContextWindow } from '~/src/lib/bureau-client.ts';
-import { CONTEXT_METER_LABELS, contextReportOf, contextTotalOf } from './context-report.ts';
+
+import {
+  CONTEXT_METER_LABELS,
+  contextMeterLabels,
+  contextReportOf,
+  contextTotalOf,
+  type ChatRunUsage,
+} from './context-report.ts';
 
 afterEach(cleanup);
 
@@ -86,6 +93,44 @@ describe('the context report', () => {
       tokens: 50,
       cost: null,
     });
+  });
+
+  const footer = (...usage: NonNullable<ChatRunUsage['usage']>[]): string => {
+    const total = contextTotalOf(usage.map((entry) => ({ usage: entry })));
+    if (total === undefined) throw new Error('No run recorded usage.');
+    return contextMeterLabels(total).total(formatTokens(total.tokens), total.cost);
+  };
+  const run = { totalTokens: 118_400, costUsd: 0.31 } as const;
+
+  test.each([
+    [{ ...run, costBasis: 'reported' }, 'Used in total: 118,400 tokens, $0.31'],
+    [{ ...run, costBasis: 'estimated' }, 'Used in total: 118,400 tokens, $0.31 (estimated)'],
+    [{ ...run, costIncomplete: true }, 'Used in total: 118,400 tokens, at least $0.31'],
+    [
+      { ...run, costBasis: 'mixed', costIncomplete: true },
+      'Used in total: 118,400 tokens, at least $0.31 (estimated)',
+    ],
+    [
+      { totalTokens: 50, costUsd: 0.001, costIncomplete: true },
+      'Used in total: 50 tokens, Known costs total less than $0.01',
+    ],
+    [
+      { totalTokens: 50, costUsd: null, costIncomplete: true },
+      'Used in total: 50 tokens, cost unknown because no price is known for this model',
+    ],
+    [{ ...run, tokensUnstated: true }, 'Used in total: at least 118,400 tokens, $0.31'],
+    [
+      { totalTokens: 0, costUsd: null, costIncomplete: true, tokensUnstated: true },
+      'Used in total: tokens unknown, cost unknown because no price is known for this model',
+    ],
+  ] as const)('AC3 and AC15: says %j as `%s`', (usage, words) => {
+    expect(footer(usage)).toBe(words);
+  });
+
+  test('AC16: marks a total that holds an estimate and a run whose cost is missing', () => {
+    expect(footer({ ...run, costBasis: 'estimated' }, { totalTokens: 0, costUsd: null })).toBe(
+      'Used in total: 118,400 tokens, at least $0.31 (estimated)',
+    );
   });
 
   test('keeps a window the model does not have, and a count the provider has not given, as null', () => {

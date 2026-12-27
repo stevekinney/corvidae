@@ -74,6 +74,7 @@ import {
 import { BUREAU_PATH, getThreadMessages, type Fetcher } from '~/src/lib/bureau-client.ts';
 import type { BureauClock } from '~/src/lib/bureau-clock.ts';
 import { getLastRun, getTask, listChildRuns, type TaskView } from '~/src/lib/bureau-tasks.ts';
+import { isBillingSource } from '~/src/lib/format/cost.ts';
 import { acknowledgeEvent, readEvents } from './ag-ui-events.ts';
 import {
   FOLLOW_UP_METADATA_KEY,
@@ -159,7 +160,18 @@ export type RunUsage = {
    * with no priced request sends `null`, which is no cost here, never `0`.
    */
   readonly costUsd?: number;
+  /**
+   * How the Bureau's record of the run worked that cost out, whether some of it is known to be
+   * missing, who the run billed, and whether a count was not stated (COR-3266). Each is present only
+   * when the event carried it.
+   */
+  readonly costBasis?: RecordedUsage['costBasis'];
+  readonly costIncomplete?: true;
+  readonly billing?: RecordedUsage['billing'];
+  readonly tokensUnstated?: true;
 };
+
+type RecordedUsage = NonNullable<TaskView['usage']>;
 
 /**
  * A tool approval the run waits on, and when it stops being answerable, as the Bureau's interrupt
@@ -435,7 +447,8 @@ function onRoundOf(interrupt: Interrupt, entry: ResumeEntry): ResumeEntry {
  * The token counts a `RUN_FINISHED` event carries, or `undefined` for any other event and for one
  * that carries none. Only a count that is a finite number is kept; the entries are merged in order.
  * A run that reported nothing arrives as counts of zero (the Bureau fills them in), and a run that
- * called a model used at least one token, so counts that are all zero are no usage, not "0" tokens.
+ * called a model used at least one token, so counts that are all zero are no usage, not "0" tokens,
+ * unless the event says a count was not stated (COR-3266): those are unknown, and kept.
  * The cost (`costUsd`, COR-2525) is kept when it is a finite, non-negative number and left out
  * when it is `null`, which is what a run with no priced request carries.
  */
@@ -445,6 +458,8 @@ export function usageOfTerminal(event: unknown): RunUsage | undefined {
   }
   const counts: { inputTokens?: number; outputTokens?: number; totalTokens?: number } = {};
   let costUsd: number | undefined;
+  let accounting: Pick<RunUsage, 'costBasis' | 'costIncomplete' | 'billing' | 'tokensUnstated'> =
+    {};
   for (const entry of event['usage'] as unknown[]) {
     if (!isRecord(entry)) continue;
     for (const key of ['inputTokens', 'outputTokens', 'totalTokens'] as const) {
@@ -453,10 +468,30 @@ export function usageOfTerminal(event: unknown): RunUsage | undefined {
     }
     const cost = entry['costUsd'];
     if (typeof cost === 'number' && Number.isFinite(cost) && cost >= 0) costUsd = cost;
+    accounting = { ...accounting, ...accountingOf(entry) };
   }
-  const used = Object.values(counts).some((count) => count > 0);
-  if (!used && costUsd === undefined) return undefined;
-  return { ...(used ? counts : {}), ...(costUsd === undefined ? {} : { costUsd }) };
+  const used =
+    accounting.tokensUnstated === true || Object.values(counts).some((count) => count > 0);
+  if (!used && costUsd === undefined && accounting.costIncomplete !== true) return undefined;
+  return {
+    ...(used ? counts : {}),
+    ...(costUsd === undefined ? {} : { costUsd }),
+    ...accounting,
+  };
+}
+
+const COST_BASES = ['reported', 'estimated', 'mixed'] as const;
+
+/** The fields of one usage entry that say how its cost was worked out and who it billed. */
+function accountingOf(entry: Record<string, unknown>) {
+  const basis = COST_BASES.find((known) => known === entry['costBasis']);
+  const billing = entry['billing'];
+  return {
+    ...(basis === undefined ? {} : { costBasis: basis }),
+    ...(entry['costIncomplete'] === true ? { costIncomplete: true as const } : {}),
+    ...(Array.isArray(billing) ? { billing: billing.filter(isBillingSource) } : {}),
+    ...(entry['tokensUnstated'] === true ? { tokensUnstated: true as const } : {}),
+  };
 }
 
 /** The Bureau's own identifier for the run an event belongs to, which the cancel route takes. */

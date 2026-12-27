@@ -143,6 +143,40 @@ describe('usageOfTerminal', () => {
     ).toEqual({ costUsd: 0.5 });
   });
 
+  test('reads how the cost was worked out and who the run billed (COR-3266)', () => {
+    expect(
+      usageOfTerminal({
+        type: 'RUN_FINISHED',
+        usage: [
+          {
+            totalTokens: 3,
+            costUsd: null,
+            costBasis: 'mixed',
+            costIncomplete: true,
+            billing: ['plan', 'a-source-this-page-does-not-know'],
+            runtime: 'local',
+          },
+        ],
+      }),
+    ).toEqual({ totalTokens: 3, costBasis: 'mixed', costIncomplete: true, billing: ['plan'] });
+    // A run whose price is unknown is something to say, with no count and no cost.
+    expect(
+      usageOfTerminal({
+        type: 'RUN_FINISHED',
+        usage: [{ totalTokens: 0, costUsd: null, costIncomplete: true, billing: ['plan'] }],
+      }),
+    ).toEqual({ costIncomplete: true, billing: ['plan'] });
+  });
+
+  test('keeps counts of zero that the model did not state (COR-3266)', () => {
+    expect(
+      usageOfTerminal({
+        type: 'RUN_FINISHED',
+        usage: [{ inputTokens: 0, outputTokens: 0, totalTokens: 0, tokensUnstated: true }],
+      }),
+    ).toEqual({ inputTokens: 0, outputTokens: 0, totalTokens: 0, tokensUnstated: true });
+  });
+
   test('merges the entries in order, the later count winning', () => {
     expect(
       usageOfTerminal({
