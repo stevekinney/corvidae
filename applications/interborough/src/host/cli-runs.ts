@@ -1,6 +1,13 @@
 import type { CatalogOperationTypes } from '@lostgradient/bureau-sdk';
 import { failureCategoryLabel } from '@lostgradient/interborough-plugin/failure-explanation';
-import { formatCost } from '~/src/lib/format/cost.ts';
+import { COST_COPY, USAGE_COPY } from '~/src/application/copy/cost.ts';
+import {
+  billingSourceWords,
+  formatCost,
+  reportedLocation,
+  runCostText,
+  tokenCountWords,
+} from '~/src/lib/format/cost.ts';
 import {
   catalogCall,
   faultRefusedBeforeAnyEffect,
@@ -11,6 +18,7 @@ import {
 import type { CliClientDependencies, CliCommandResult, Parsed } from './cli-client.ts';
 import { isDryRun } from './cli-destructive.ts';
 
+type TaskUsage = NonNullable<CatalogOperationTypes['bureau.tasks.get']['output']['usage']>;
 type RecordValue = Record<string, unknown>;
 type RunKind = 'task' | 'workflow';
 type TaskStatus = NonNullable<CatalogOperationTypes['bureau.tasks.list']['input']['status']>;
@@ -446,15 +454,17 @@ const TOKEN_COUNT = new Intl.NumberFormat('en-US');
 
 /**
  * A task as `runs get --kind task` prints it as text: its identifier, status, agent, times and why
- * it ended, then its tokens and its cost when the Bureau counted them. `--output json` is the task
- * whole, as the Bureau answered it. A task with no priced request has no cost line,
- * never `Cost: $0.00`.
+ * it ended, then its tokens, its cost, who it billed and where it was reported to run, in the words
+ * every surface uses (COR-3266). `--output json` is the task whole, as the Bureau answered it. A task
+ * with no cost, and none known to be missing, has no cost line, never `Cost: $0.00`.
  */
 function taskText(task: RecordValue): string {
-  const usage = record(task['usage']);
-  const totalTokens = usage?.['totalTokens'];
-  const costUsd = usage?.['costUsd'];
-  const cost = formatCost(typeof costUsd === 'number' ? costUsd : null);
+  // The Bureau's own answer: its fields are the ones the management operation's schema names.
+  const usage = record(task['usage']) as TaskUsage | undefined;
+  const totalTokens = usage?.totalTokens;
+  const unstated = usage?.tokensUnstated === true;
+  const cost = runCostText(usage);
+  const location = reportedLocation(usage?.runtime);
   const lines = [
     `Run: ${String(task['id'])}`,
     ...(typeof task['status'] === 'string' ? [`Status: ${task['status']}`] : []),
@@ -465,10 +475,14 @@ function taskText(task: RecordValue): string {
     ...(typeof task['statusMessage'] === 'string' && task['statusMessage'] !== ''
       ? [`Message: ${task['statusMessage']}`]
       : []),
-    ...(typeof totalTokens === 'number' && totalTokens > 0
-      ? [`Tokens: ${TOKEN_COUNT.format(totalTokens)}`]
+    ...(typeof totalTokens === 'number' && (totalTokens > 0 || unstated)
+      ? [
+          `Tokens: ${tokenCountWords(totalTokens, unstated, TOKEN_COUNT.format(totalTokens), 'sentence')}`,
+        ]
       : []),
-    ...(cost === undefined ? [] : [`Cost: ${cost}`]),
+    ...(cost === undefined ? [] : [`${COST_COPY.label}: ${cost}`]),
+    ...billingSourceWords(usage?.billing).map((source) => `${USAGE_COPY.billingSource}: ${source}`),
+    ...(location === undefined ? [] : [`${USAGE_COPY.reportedLocation}: ${location}`]),
   ];
   return lines.join('\n');
 }

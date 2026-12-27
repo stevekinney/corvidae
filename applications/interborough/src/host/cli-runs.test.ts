@@ -251,6 +251,93 @@ describe('CLI run control', () => {
     expect(JSON.parse(json.stdout).data.usage.costUsd).toBe(0.1234);
   });
 
+  /** `runs get --kind task` against a Bureau that answers this usage. */
+  const getTask = (usage: Record<string, unknown>, output: 'text' | 'json' = 'text') =>
+    executeCli(['runs', 'get', '--kind', 'task', 'run-1', '--output', output], {
+      fetch: async (_input, init) => {
+        const body = JSON.parse(typeof init?.body === 'string' ? init.body : '') as {
+          method: string;
+        };
+        return jsonRpc(body.method, { id: 'run-1', status: 'completed', usage });
+      },
+    });
+
+  const counts = { promptTokens: 1000, completionTokens: 234, totalTokens: 1234 };
+
+  // spawn-free: injected fetch replaces the management process for the task's usage.
+  test('AC12: prints the cost text and one billing source line for each value', async () => {
+    const usage = {
+      ...counts,
+      costUsd: 0.12,
+      costBasis: 'mixed',
+      costIncomplete: true,
+      billing: ['api-key', 'plan'],
+      runtime: 'local',
+    };
+
+    const text = await getTask(usage);
+    expect(text.stdout.split('\n').filter((line) => /^(Cost|Billing|Reported)/.test(line))).toEqual(
+      [
+        'Cost: At least $0.12 (estimated)',
+        'Billing source: Your API key',
+        'Billing source: Subscription plan',
+      ],
+    );
+
+    const json = await getTask(usage, 'json');
+    expect(JSON.parse(json.stdout).data.usage).toEqual(usage);
+  });
+
+  // spawn-free: injected fetch replaces the management process for the task's usage.
+  test('AC12: says a plan run’s price is unknown, and no source for only unknown', async () => {
+    const plan = await getTask({ ...counts, costUsd: null, costIncomplete: true });
+    expect(plan.stdout).toContain('Cost: Price unknown');
+
+    const unknown = await getTask({ ...counts, costUsd: 0.12, billing: ['unknown'] });
+    expect(unknown.stdout).toContain('Cost: $0.12');
+    expect(unknown.stdout).not.toContain('Billing source');
+  });
+
+  // spawn-free: injected fetch replaces the management process for the task's usage.
+  test.each([
+    ['customer-managed', 'Reported location: Customer-managed Worker'],
+    ['hosted', 'Reported location: Hosted service'],
+    ['local', undefined],
+  ])('AC13: a %s run’s location', async (runtime, line) => {
+    const result = await getTask({ ...counts, costUsd: 0.12, runtime });
+    const found = result.stdout.split('\n').find((entry) => entry.startsWith('Reported location'));
+    expect(found).toBe(line as string);
+  });
+
+  // spawn-free: injected fetch replaces the management process for the task's usage.
+  test('AC15: says a count that was not stated as unknown, or as a floor', async () => {
+    const floor = await getTask({ ...counts, costUsd: null, tokensUnstated: true });
+    expect(floor.stdout).toContain('Tokens: at least 1,234');
+
+    const none = await getTask({
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      costUsd: null,
+      tokensUnstated: true,
+    });
+    expect(none.stdout).toContain('Tokens: Unknown');
+  });
+
+  // spawn-free: injected fetch replaces the management process for the task's usage.
+  test('AC14: prints no connection or account a usage happens to carry', async () => {
+    const result = await getTask({
+      ...counts,
+      costUsd: 0.12,
+      billing: ['api-key'],
+      connectionId: 'connection-sentinel-4471',
+      account: 'account-sentinel@example.test',
+    });
+
+    expect(result.stdout).toContain('Billing source: Your API key');
+    expect(result.stdout).not.toContain('sentinel');
+  });
+
   // spawn-free: injected fetch replaces the management process for the task's usage.
   test('AC4: prints no cost line for a task with none, never `$0.00`', async () => {
     for (const usage of [
