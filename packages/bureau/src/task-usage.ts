@@ -13,7 +13,7 @@ import {
 } from '@lostgradient/operative';
 
 /** Where a run ran: in the Bureau's own process, on a service, or in a customer's infrastructure. */
-export type TaskRuntime = 'local' | 'hosted' | 'customer-managed';
+type TaskRuntime = 'local' | 'hosted' | 'customer-managed';
 
 export const TASK_COST_BASES = ['reported', 'estimated', 'mixed'] as const;
 export const TASK_RUNTIMES = ['local', 'hosted', 'customer-managed'] as const;
