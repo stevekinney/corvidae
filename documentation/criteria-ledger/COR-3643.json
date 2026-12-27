@@ -1,19 +1,19 @@
 {
   "issue": "COR-3643",
   "branch": "steve/cor-3643-run-accounting",
-  "checkedAt": "07311c3abd9ea0d1ecbe23a0ca73fb4358592a3d",
+  "checkedAt": "a4d0c2fc28fb4209749781a25756841bf0934ecb",
   "briefVersion": "7b07b2c33dc8",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/task-run-accounting.test.ts, one case per row of the record table, durable and not; the row for a Temporal run states no usage at all. An older record that a child joins after an approval keeps unknown. An older record with zero counts does too, and a late child that made no call leaves the record as it was."
+      "evidence": "packages/bureau/src/task-run-accounting.test.ts, one case per row of the record table, durable and not; the row for a Temporal run states no usage at all. An older record that a child joins after an approval keeps unknown. An older record with zero counts does too, and a late child that made no call leaves the record as it was. external-runner.test.ts: a runner that states no call records one at its first partial output."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "task-run-accounting.test.ts: 'serves every field where a task is listed, read, inspected and canceled, and on RUN_FINISHED' and 'keeps every field after the settlement and after the Bureau is opened again', exact equality. RUN_FINISHED waits for a settlement still being written."
+      "evidence": "task-run-accounting.test.ts: 'serves every field where a task is listed, read, inspected and canceled, and on RUN_FINISHED' and 'keeps every field after the settlement and after the Bureau is opened again', exact equality. RUN_FINISHED waits for a settlement still being written. A peer gives no accounting until the settlement is on the record (ag-ui-mount-peers.test.ts)."
     },
     {
       "id": "AC3",
