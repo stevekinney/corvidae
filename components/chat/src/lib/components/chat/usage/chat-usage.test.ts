@@ -323,6 +323,35 @@ describe('ChatReplyDetails', () => {
     expect(panel.querySelector('[data-testid="reply-cost"]')?.textContent).toBe('$0.12');
   });
 
+  test('prints one billing source line for each value the host gives, after the cost', async () => {
+    const { panel } = await openReplyDetails({
+      ...FULL,
+      billingSources: ['Your API key', 'Subscription plan'],
+    });
+
+    const list = panel.querySelector('[data-part="usage"] dl');
+    const lines = [...(list?.children ?? [])].map((element) => element.textContent);
+    expect(lines.slice(-5)).toEqual([
+      'Cost',
+      '$0.12',
+      'Billing source',
+      'Your API key',
+      'Subscription plan',
+    ]);
+  });
+
+  test('prints the billing source of a run with nothing else to say of its usage', async () => {
+    const { panel } = await openReplyDetails({
+      ...FULL,
+      usage: [],
+      cost: undefined,
+      billingSources: ['Your API key'],
+    });
+
+    expect(panel.querySelector('[data-part="usage"]')?.textContent).toContain('Your API key');
+    expect(panel.textContent).not.toContain('Cost');
+  });
+
   test('prints no cost line for a run with none, and never $0.00 (the cost is unknown, not free)', async () => {
     const { panel } = await openReplyDetails({ ...FULL, cost: undefined });
 

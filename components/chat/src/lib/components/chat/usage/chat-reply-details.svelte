@@ -120,7 +120,8 @@
           {/if}
         </section>
       {/if}
-      {#if content.usage.length > 0 || content.cost !== undefined}
+      {@const billingSources = content.billingSources ?? []}
+      {#if content.usage.length > 0 || content.cost !== undefined || billingSources.length > 0}
         <section class="cinder-chat-reply-details__part" data-part="usage">
           <h3 class="cinder-chat-reply-details__heading">{labels.usage}</h3>
           <dl class="cinder-chat-reply-details__usage">
@@ -131,6 +132,12 @@
             {#if content.cost !== undefined}
               <dt>{labels.cost}</dt>
               <dd data-testid="reply-cost">{content.cost}</dd>
+            {/if}
+            {#if billingSources.length > 0}
+              <dt>{labels.billingSource}</dt>
+              {#each billingSources as source (source)}
+                <dd>{source}</dd>
+              {/each}
             {/if}
           </dl>
           <p class="cinder-chat-reply-details__note">{labels.usageNote}</p>
