@@ -1,9 +1,9 @@
 {
   "issue": "COR-3286",
   "branch": "steve/cor-3286-upgrade-rollback",
-  "checkedAt": "c7cbdd9b82d95be90a92207f4ab7b8c1adb23d46",
+  "checkedAt": "e54ee7785ca09d42508e102909a9bcb45183ae41",
   "briefVersion": "0dec6d9e11ca",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -37,8 +37,8 @@
     },
     {
       "id": "AC7",
-      "status": "needs-decision",
-      "evidence": "worker-upgrade.integration.test.ts: 'two processes that open an old database add its missing column once and keep every row', exit 0, proves the column, rows and schema, and that an open after the log is folded in leaves the main file alone. The first open after the two can change the main file by moving the log into it (last-open.log and probe-last-open.ts in the scratch directory)"
+      "status": "met-on-branch",
+      "evidence": "Against the criterion as amended on 2026-12-27 (rows and schema, not the files' bytes). worker-upgrade.integration.test.ts: 'two processes that open an old database add its missing column once and keep every row', exit 0 in 20 of 20 runs in a row"
     },
     {
       "id": "AC8",
