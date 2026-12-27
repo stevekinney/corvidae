@@ -25,6 +25,7 @@ import type {
   OperativeHookMap,
   OnStepHook,
   BureauChildInvariants,
+  ChildBillingObserver,
   GuardrailsOptions,
   StopCondition,
 } from '@lostgradient/operative';
@@ -330,6 +331,8 @@ export type RuntimeCompositionDependencies = {
    * `createBureau` publishes `session.tainted` from it.
    */
   onSessionTainted?: (publication: SessionTaintPublication) => void;
+  /** COR-3643 — told who each child agent of a Bureau-owned run bills. */
+  readonly childBilling?: ChildBillingObserver | undefined;
   /**
    * COR-1482 — called once a schedule fire's run has ended, however it ended: completed, failed,
    * or canceled. `createBureau` settles the fire's task here.

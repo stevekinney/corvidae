@@ -7,6 +7,7 @@ import {
   type BackendDescriptor,
   type DecisionModel,
   type GenerateFunction,
+  type TokenUsage,
 } from '@lostgradient/operative';
 import { createMockGenerate } from '@lostgradient/operative/testing';
 import { afterEach, describe, expect, it } from 'bun:test';
@@ -41,9 +42,18 @@ async function open(
   options: {
     readonly withoutGenerate?: boolean;
     readonly modelPolicy?: BureauModelPolicyOptions;
+    /** What each call says it used. */
+    readonly usage?: TokenUsage;
   } = {},
 ): Promise<{ opened: OpenedBureau; generate: ReturnType<typeof createMockGenerate> }> {
-  const generate = createMockGenerate(replies.map((content) => ({ content, toolCalls: [] })));
+  const { usage } = options;
+  const generate = createMockGenerate(
+    replies.map((content) => ({
+      content,
+      toolCalls: [],
+      ...(usage === undefined ? {} : { usage }),
+    })),
+  );
   const opened = await openBureau({
     bureauOptions: {
       models:
@@ -92,6 +102,19 @@ describe('bureau.decisions.decide', () => {
       provider: 'anthropic',
       model: 'claude-haiku-5-5',
     });
+  });
+
+  it('answers the usage without who the call bills (COR-3643)', async () => {
+    const counts = { prompt: 3, completion: 2, total: 5 };
+    const { opened } = await open(['{"answer":true}'], { usage: { ...counts, billing: 'plan' } });
+
+    const answered = await decide(opened, 'decisions-writer-key', {
+      kind: 'boolean',
+      question: 'Is it?',
+    });
+
+    expect(answered.error).toBeUndefined();
+    expect(answered.result?.['usage']).toEqual(counts);
   });
 
   it('answers the typed kinds', async () => {

@@ -54,6 +54,9 @@ import {
   toolResultMessageIdentifier,
 } from '@lostgradient/operative';
 
+import type { TaskRegistry } from '../task-registry.ts';
+import { type TaskUsage, taskUsageView } from '../task-usage.ts';
+import { servedTaskUsage } from './served-task-usage.ts';
 import { assetPartsOf } from './ag-ui-asset-parts.ts';
 import { ProjectionCheckpoint } from './ag-ui-projection-checkpoint.ts';
 import {
@@ -724,39 +727,78 @@ export function stepName(step: number): string {
 }
 
 /**
- * The cost in US dollars a task's record holds for a run (COR-2524), or `null` when it holds none,
- * the run was not priced, or the record cannot be read. Read when the terminal record the stream
- * ended on carries no cost of its own: a run's state holds tokens only.
+ * What a task's record holds of a run's usage (COR-2524, COR-3643), or `null` when it holds none or
+ * cannot be read. A terminal record a stream ends on says nothing of who the run billed, and one
+ * read from the run's state carries tokens only. Waits for a settlement this process is still
+ * writing, which starts in the turn the run's end is announced. That of a run
+ * `heldElsewhere`, by another process, cannot be waited for, so a record that is not settled yet
+ * gives its cost and no accounting: a later call may have billed someone it does not name.
+ *
+ * `readsPlan` is the caller's right to be told of a plan, judged here, as the frame is built.
  */
-export async function recordedCostUsd(
-  tasks: {
-    readonly get: (
-      id: string,
-    ) => Promise<{ readonly usage: { readonly costUsd: number | null } | null } | undefined>;
+export async function recordedRunUsage(
+  bureau: {
+    readonly tasks: {
+      readonly get: (id: string) => Promise<{ readonly usage: TaskUsage | null } | undefined>;
+    };
+    readonly internals: {
+      readonly taskRegistry: Pick<TaskRegistry, 'settlementWritten' | 'record'>;
+    };
   },
   runId: string,
-): Promise<number | null> {
+  readsPlan: () => Promise<boolean>,
+  { heldElsewhere = false }: { readonly heldElsewhere?: boolean } = {},
+): Promise<TaskUsage | null> {
+  const { taskRegistry } = bureau.internals;
   try {
-    const task = await tasks.get(runId);
-    return task?.usage?.costUsd ?? null;
+    await taskRegistry.settlementWritten(runId);
+    const stored = heldElsewhere ? await taskRegistry.record(runId) : undefined;
+    const task = await bureau.tasks.get(runId);
+    if (!task?.usage) return null;
+    if (stored !== undefined && stored.settled === undefined) {
+      const { promptTokens, completionTokens, totalTokens, costUsd } = task.usage;
+      return { promptTokens, completionTokens, totalTokens, costUsd };
+    }
+    return await servedTaskUsage(task.usage, readsPlan);
   } catch {
     return null;
   }
 }
 
+/** The fields of a task's usage that say how its cost was worked out and who it billed. */
+type RunAccountingFields = Pick<
+  TaskUsage,
+  'costBasis' | 'costIncomplete' | 'billing' | 'tokensUnstated' | 'runtime'
+>;
+
+function accountingFieldsOf(recorded: TaskUsage | null | undefined): RunAccountingFields {
+  if (recorded === null || recorded === undefined) return {};
+  const {
+    promptTokens: _prompt,
+    completionTokens: _completion,
+    totalTokens: _total,
+    costUsd: _cost,
+    ...accounting
+  } = taskUsageView(recorded);
+  return accounting;
+}
+
 /**
  * What AG-UI's `TokenUsage` carries, with the run's cost in US dollars beside the token counts
- * (COR-2524). AG-UI's schema is open, so a reader that does not know the field ignores it.
+ * (COR-2524) and the accounting its task's record holds (COR-3643). AG-UI's schema is open, so a
+ * reader that does not know a field ignores it.
  */
-export type RunFinishedUsage = TokenUsage & { readonly costUsd: number | null };
+export type RunFinishedUsage = TokenUsage &
+  RunAccountingFields & { readonly costUsd: number | null };
 
 /**
  * The `usage` of a run's `RUN_FINISHED` event. `costUsd` is the run's priced cost in US dollars
- * (the terminal record's `costEstimate`), else `recorded` (what the task's record holds, for an end
- * the stream read from the run's state, which carries tokens only), else `null`: a run with no
- * priced request is unknown, never free.
+ * (the terminal record's `costEstimate`), else what `recorded` holds (for an end the stream read
+ * from the run's state, which carries tokens only), else `null`: a run with no priced request is
+ * unknown, never free. How it was worked out and who it billed come from `recorded` alone, already
+ * read as the caller may read it ({@link recordedRunUsage}).
  */
-export function usageOf(detail: unknown, recorded?: number | null): RunFinishedUsage[] {
+export function usageOf(detail: unknown, recorded?: TaskUsage | null): RunFinishedUsage[] {
   const read = detail as
     { usage?: Record<string, unknown>; costEstimate?: { totalCost?: unknown } | null } | undefined;
   const usage = read?.usage ?? {};
@@ -769,7 +811,8 @@ export function usageOf(detail: unknown, recorded?: number | null): RunFinishedU
     ...(prompt === undefined ? {} : { inputTokens: prompt }),
     ...(completion === undefined ? {} : { outputTokens: completion }),
     ...(total === undefined ? {} : { totalTokens: total }),
-    costUsd: count(read?.costEstimate?.totalCost) ?? recorded ?? null,
+    costUsd: count(read?.costEstimate?.totalCost) ?? recorded?.costUsd ?? null,
+    ...accountingFieldsOf(recorded),
   };
   return [entry];
 }

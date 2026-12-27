@@ -13,7 +13,9 @@
 import type { OperationFault } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
+import { BILLING_SOURCES } from '@lostgradient/operative';
 import { TASK_PERSON_SURFACES } from '../../task-origin.ts';
+import { TASK_COST_BASES, TASK_RUNTIMES } from '../../task-usage.ts';
 
 /** Unary management operations are served over JSON-RPC HTTP only. */
 export const unaryTransports = {
@@ -169,6 +171,14 @@ export const taskViewSchema = z.object({
    * task whose run has recorded none (it has not taken a step, or its record predates the field).
    * `costUsd` is in US dollars, priced from the model catalog, and `null`, never `0`, when no
    * request was priced: an unpriced model is unknown, not free.
+   *
+   * COR-3643: each of the other fields is left out when it is not known to hold. `costBasis` says
+   * whether `costUsd` is what the provider charged (`reported`), the catalog's price (`estimated`)
+   * or both (`mixed`). `costIncomplete` is `true` when some of the run's cost is known to be missing
+   * from `costUsd`: a call that could not be priced, or a child agent’s calls, which are not added
+   * to its parent. `billing` lists who the run’s model calls and its child agents’ bill; a caller who
+   * may not read a plan’s details reads `unknown` for `plan`. `tokensUnstated` is `true` when a count
+   * is a placeholder for one the model did not state. `runtime` is where the run ran.
    */
   usage: z
     .object({
@@ -176,6 +186,11 @@ export const taskViewSchema = z.object({
       completionTokens: z.number(),
       totalTokens: z.number(),
       costUsd: z.number().nullable(),
+      costBasis: z.enum(TASK_COST_BASES).optional(),
+      costIncomplete: z.literal(true).optional(),
+      billing: z.array(z.enum(BILLING_SOURCES)).min(1).optional(),
+      tokensUnstated: z.literal(true).optional(),
+      runtime: z.enum(TASK_RUNTIMES).optional(),
     })
     .nullable(),
   /**

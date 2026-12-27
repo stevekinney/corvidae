@@ -7,6 +7,7 @@ import {
   linkSync,
   openSync,
   readFileSync,
+  renameSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -55,6 +56,40 @@ function synchronize(path: string): void {
   } finally {
     closeSync(descriptor);
   }
+}
+
+/**
+ * Writes `contents` to `staged`, readable by its owner alone, and renames it over `path`, so a
+ * reader sees the old file or the new one and never part of either. A `durable` write is on disk
+ * when this returns.
+ */
+export function replacePrivateFile(
+  path: string,
+  contents: string,
+  { staged, durable }: { readonly staged: string; readonly durable: boolean },
+): void {
+  const { O_CREAT, O_NOFOLLOW, O_NONBLOCK, O_TRUNC, O_WRONLY } = constants;
+  // A link or a pipe left at the staged name is refused rather than followed or waited on.
+  const descriptor = openSync(
+    staged,
+    O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_NONBLOCK,
+    0o600,
+  );
+  try {
+    try {
+      // The mode given to `open` is narrowed by the umask, so set it exactly.
+      fchmodSync(descriptor, 0o600);
+      writeFileSync(descriptor, contents);
+      if (durable) fsyncSync(descriptor);
+    } finally {
+      closeSync(descriptor);
+    }
+    renameSync(staged, path);
+  } catch (error) {
+    unlinkSync(staged);
+    throw error;
+  }
+  if (durable) synchronize(dirname(path));
 }
 
 /**

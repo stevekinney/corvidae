@@ -42,6 +42,7 @@ import {
   SCHEDULER_RUN_ID_PREFIX,
   ScheduleSkippedEvent,
   bureauInvariantsField,
+  withChildBilling,
   WorkflowVersionMismatchEvent,
 } from '@lostgradient/operative';
 import {
@@ -721,10 +722,15 @@ async function buildRuntimeComposition(
    * (`bureauInvariantsField`): Bureau's identity and guardrail tier, and (COR-2127) the plugin tier,
    * fresh registries per child. The single seam through which both reach a child.
    */
-  const bureauChildInvariants: BureauChildInvariants = (request) => ({
+  const childTiers: BureauChildInvariants = (request) => ({
     bureau: createBureauInvariantHooks(undefined, request),
     plugin: pluginHookTier(options.agentContributions, request.agentTier),
   });
+  // COR-3643 — and the way each child's dispatcher says who the child billed.
+  const bureauChildInvariants =
+    dependencies.childBilling === undefined
+      ? childTiers
+      : withChildBilling(childTiers, dependencies.childBilling);
 
   /** {@link RuntimeComposition.composeRunHooks}. */
   const composeHooks = (tiers: RunHookTiers): HookRegistry<OperativeHookMap> =>
