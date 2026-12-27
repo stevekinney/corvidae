@@ -39,9 +39,15 @@ export type GuardRecord = {
 };
 
 export type GuardState =
-  { readonly state: 'stopped' } | { readonly state: 'running' | 'stale'; readonly pid: number };
+  | { readonly state: 'stopped' }
+  | {
+      readonly state: 'running' | 'stale';
+      readonly pid: number;
+      /** Names this one holder: a new one is made each time the guard is taken. */
+      readonly token: string;
+    };
 
-export type HeldGuard = { readonly release: () => Promise<void> };
+export type HeldGuard = { readonly token: string; readonly release: () => Promise<void> };
 
 /** Loaded only when a command needs it: the library binds native symbols as it loads. */
 function processLease() {
@@ -105,7 +111,8 @@ export async function inspectGuard(path: string, options: GuardOptions = {}): Pr
   if (text === undefined) return { state: 'stopped' };
   const record = parseGuard(path, text);
   const table = await processTableOf(options);
-  return { state: holderIsRunning(record, table) ? 'running' : 'stale', pid: record.pid };
+  const { pid, token } = record;
+  return { state: holderIsRunning(record, table) ? 'running' : 'stale', pid, token };
 }
 
 /**
@@ -162,7 +169,7 @@ export async function acquireGuard(path: string, options: GuardOptions = {}): Pr
   // removes the stale lock. A lock that is still there on the third belongs to someone.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     if (publishExclusively(path, contents))
-      return { release: () => removeIfUnchanged(path, contents, options) };
+      return { token, release: () => removeIfUnchanged(path, contents, options) };
     const existing = readPrivateFile(path);
     if (existing === undefined) continue;
     const holder = parseGuard(path, existing);

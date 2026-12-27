@@ -9,16 +9,14 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
-  renameSync,
   unlinkSync,
-  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 
 import type { WorkerSecretStore } from '@lostgradient/worker-host';
 
 import { CommandFailure, errorCode } from './failure.ts';
-import { readPrivateFile } from './private-file.ts';
+import { readPrivateFile, replacePrivateFile } from './private-file.ts';
 
 const secretsDirectoryName = 'secrets';
 
@@ -101,20 +99,7 @@ export function createSecretStore(home: string): WorkerSecretStore {
         synchronize(home);
       }
       const staged = `${path}.${crypto.randomUUID()}.tmp`;
-      const descriptor = openSync(staged, 'wx', 0o600);
-      try {
-        try {
-          writeFileSync(descriptor, secret);
-          fsyncSync(descriptor);
-        } finally {
-          closeSync(descriptor);
-        }
-        renameSync(staged, path);
-      } catch (error) {
-        unlinkSync(staged);
-        throw error;
-      }
-      synchronize(directory);
+      replacePrivateFile(path, secret, { staged, durable: true });
     },
     async get(reference) {
       const path = pathOf(reference);

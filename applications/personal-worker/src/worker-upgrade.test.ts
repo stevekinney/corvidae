@@ -6,7 +6,7 @@
  * An issue that adds a file or a record to the home adds its row here.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
@@ -25,7 +25,12 @@ import {
   type SealedRecordName,
 } from './home-fixture.test-support.ts';
 import { createPairingController, scopeId } from './pairing-controller.test-support.ts';
-import { expectUntouched, picture } from './worker-doctor.test-support.ts';
+import {
+  expectUntouched,
+  nothingLive,
+  picture,
+  reportSchema,
+} from './worker-doctor.test-support.ts';
 import {
   ANSWER,
   answered,
@@ -201,7 +206,28 @@ type Row = {
   /** What `connections` reports for a provider that is not `connected`. */
   readonly states?: Partial<Record<Provider, string>>;
   readonly findings?: readonly string[];
+  /** What else holds once `name` has ended. */
+  readonly holds?: (name: CommandName, home: string, output: string) => void;
 };
+
+/** A record only a newer program writes. */
+const newerLive = `{"version":2,"note":"written by a newer program"}\n`;
+const writeNewerLive = (home: string) =>
+  writeFileSync(join(home, 'live.json'), newerLive, { mode: 0o600 });
+
+/** `doctor` refused the newer record: it read nothing from it and left its bytes. */
+function expectLiveRefused(home: string, output: string): void {
+  expect(reportSchema.parse(JSON.parse(output)).live).toEqual(nothingLive);
+  expect(readFileSync(join(home, 'live.json'), 'utf8')).toBe(newerLive);
+}
+
+/** `run` replaced the newer record with its own, which it left saying it had stopped. */
+function expectLiveReplaced(home: string): void {
+  expect(JSON.parse(readFileSync(join(home, 'live.json'), 'utf8'))).toMatchObject({
+    version: 1,
+    state: 'stopped',
+  });
+}
 
 const refuse = (says: RegExp, ...names: CommandName[]) =>
   Object.fromEntries(names.map((name) => [name, says])) as Partial<Record<CommandName, RegExp>>;
@@ -323,6 +349,14 @@ const rows: readonly Row[] = [
     },
   ]),
   {
+    name: 'a newer live.json',
+    change: writeNewerLive,
+    holds: (name, home, output) => {
+      if (name === 'doctor') expectLiveRefused(home, output);
+      else if (name.startsWith('run ')) expectLiveReplaced(home);
+    },
+  },
+  {
     name: 'a newer line in receipts.jsonl',
     change: (home) => appendFileSync(join(home, 'receipts.jsonl'), '{"version":3}\n'),
   },
@@ -387,6 +421,7 @@ async function holds(row: Row, name: CommandName): Promise<void> {
     expectUntouched(before, picture(home.home));
     expect(home.calls).toEqual([]);
   }
+  row.holds?.(name, home.home, output);
 }
 
 describe('a home a newer program wrote to', () => {
@@ -398,6 +433,22 @@ describe('a home a newer program wrote to', () => {
         await holds(row, name).catch((error: Error) => wrong.push(`${name}: ${error.message}`));
       expect(wrong.join('\n\n')).toBe('');
     });
+
+  test('run replaces a newer live.json that doctor refused, and serves', async () => {
+    const home = await createHome();
+    writeNewerLive(home.home);
+    expectLiveRefused(home.home, (await home.run('doctor')).output);
+
+    let serving: unknown;
+    const stopped = await home.run('run openai', async (output) => {
+      await completesOne(home, 'openai')(output);
+      serving = JSON.parse(readFileSync(join(home.home, 'live.json'), 'utf8'));
+    });
+
+    expect(serving).toMatchObject({ version: 1, state: 'admitting', ready: true });
+    expect(stopped).toMatchObject({ code: 0, errors: '' });
+    expectLiveReplaced(home.home);
+  });
 
   // The row stands for a call that may have been made, so the task is never sent and never dropped.
   test.each([

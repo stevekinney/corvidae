@@ -41,7 +41,15 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 
 It contacts nobody unless `--check-controller` is given. Then, for a paired installation whose secret can be read, it asks the recorded controller once, read-only, whether the pairing still stands, authenticating with the machine key. In any other case `controller` is `not_checked` and a finding says why. `revoked` comes only from the controller's own answer about this generation; a controller that cannot be reached or gives no usable answer says nothing about revocation.
 
-`unknown` means a value applies and cannot be learned from here; `not_applicable` means it does not apply. Everything under `live` (whether a Worker is online, healthy or ready, its capabilities, last registration, provider session and quota) is `unknown`, because nothing stores it.
+`unknown` means a value applies and cannot be learned from here; `not_applicable` means it does not apply. `live` comes from the record a serving `run` keeps in [`live.json`](#livejson):
+
+| `live` value | When it is known |
+| --- | --- |
+| `state`, `healthy`, `ready`, `capabilities` | While a process holds the instance guard: it is alive, the record names it, and the record was written between 0 and 30 seconds ago. With the guard free: only when the record's `state` is `stopped`, and then `healthy` and `ready` are `false`, however old it is. |
+| `lastRegistration` | Whenever the record can be read and holds one, however old it is and whoever wrote it. It is when `run` last saw the engine accept a registration. |
+| `providerSession`, `quota` | Never. |
+
+Otherwise each is `unknown`. So a Worker that was killed, or whose record is missing, damaged or newer, is never reported healthy. The record adds no finding and changes no exit code. `ready` is what the Worker knew at its last look, not an answer from the controller or the engine.
 
 `pairing.installationId` is the identifier the controller knows, and the one to revoke there. `installation.installationId` is local to this computer.
 
@@ -170,6 +178,7 @@ A stop can also cut off a ChatGPT renewal. The task then fails as `unknown_outco
 | `Cannot register with the engine; retrying.` | The engine is unreachable or refused the key. Tasks stay queued. Check the address and the key; a new key needs a new start. |
 | `Connection blocked. Stop, run connect, then run again.` | The provider rejected the sign-in or the key. Later tasks are refused until you do as it says. |
 | `Cannot write receipts.jsonl; the next run writes the missing receipts.` | The file cannot be written, for example because the disk is full. Calls go on. Said once until a receipt is written again. |
+| `Cannot write live.json; doctor cannot report this Worker.` | The record cannot be written. The Worker goes on. Said once until the record is written again. |
 | A line that starts with `[weft]` | A warning from the engine's client. Characters a terminal would act on are written as `\u{…}`. |
 
 Used-up quota, a model refusal, a filter, an output limit or a provider error ends that task only, and the next one is sent. A failed call is never repeated.
@@ -338,6 +347,25 @@ The file is written once, with mode `0600`, and never rewritten:
 ```
 
 It holds no secret. A secret, or a reference to one, belongs in a file of its own. Unknown fields, malformed values and newer versions are refused, and the file is left as it is.
+
+## `live.json`
+
+`run` writes what it knows of itself, with mode `0600`, while it serves:
+
+```json
+{
+  "version": 1,
+  "holder": "9c1e4f7a-2b63-4d18-a5c0-8e7f31d9b246",
+  "state": "admitting",
+  "healthy": true,
+  "ready": true,
+  "capabilities": [],
+  "lastRegistration": "2026-12-27T18:30:00.000Z",
+  "writtenAt": "2026-12-27T18:45:10.000Z"
+}
+```
+
+`holder` is the token of the instance guard that `run` holds. The file is replaced whole when `state`, `healthy`, `ready` or `capabilities` changes, and otherwise every ten seconds; a last one says `stopped`. It holds no secret, prompt or answer. It describes one process, so `run` replaces whatever is there, a newer version's record included, while `doctor` reads nothing from a record with unknown fields, malformed values or a newer version. A process killed while writing can leave `live.json.tmp`, which the next write reuses.
 
 ## `status --json`
 

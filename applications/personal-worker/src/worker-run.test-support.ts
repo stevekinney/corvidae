@@ -3,6 +3,7 @@
  * over loopback. Importing this starts nothing and registers no test hooks.
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { dirname, join } from 'node:path';
 
 import {
@@ -112,6 +113,41 @@ export type Answer = (body: { stream?: boolean }) => Response | Promise<Response
 
 /** The input of one `model` task. */
 export type ModelInput = { model: string; tools: string[]; input: unknown };
+
+/** A link to the engine that can go silent: both ends stay open and nothing more passes. */
+export async function relayTo(address: string) {
+  const { port } = new URL(address);
+  let silent = false;
+  let opened = 0;
+  const pairs: [Socket, Socket][] = [];
+  const server = createServer((near) => {
+    opened += 1;
+    const far = connect(Number(port), '127.0.0.1');
+    pairs.push([near, far]);
+    near.on('data', (data) => void (silent || far.write(data)));
+    far.on('data', (data) => void (silent || near.write(data)));
+    for (const end of [near, far]) end.on('error', () => undefined);
+    near.on('close', () => void (silent || far.destroy()));
+    far.on('close', () => near.destroy());
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const loseEngine = () => {
+    for (const [, far] of pairs) far.destroy();
+  };
+  cleanups.push(() => {
+    loseEngine();
+    server.close();
+  });
+  return {
+    address: address.replace(`:${port}/`, `:${(server.address() as AddressInfo).port}/`),
+    opened: () => opened,
+    silence: () => {
+      silent = true;
+    },
+    /** What the engine sees once it gives the silent link up. */
+    loseEngine,
+  };
+}
 
 /** A real engine and server whose Activities run on remote Workers only. */
 export async function createEngine() {
@@ -367,7 +403,7 @@ export async function createWorld({ program = entry }: { program?: string } = {}
 
   /** Where each of these texts can be read, outside the credential stores. */
   function placesOf(texts: readonly string[]): string[] {
-    const files = ['receipts.jsonl', 'enrollment.sqlite', 'enrollment.sqlite-wal']
+    const files = ['receipts.jsonl', 'live.json', 'enrollment.sqlite', 'enrollment.sqlite-wal']
       .map((name) => join(home, name))
       .filter((path) => existsSync(path));
     const places: [string, string][] = [
@@ -446,6 +482,10 @@ export function runHere(
     /** Takes the drain deadline as already reached. */
     impatient?: boolean;
     engine?: string;
+    /** The clock this installation reads. */
+    now?: () => number;
+    /** Sends a heartbeat at once rather than ten seconds after the last. */
+    brisk?: boolean;
   } = {},
 ) {
   let listener: (() => void) | undefined;
@@ -457,12 +497,13 @@ export function runHere(
     ...real,
     setTimeout(callback, milliseconds) {
       const early = options.impatient === true && signalled && milliseconds === 30_000;
+      const beat = options.brisk === true && milliseconds === 10_000;
       return real.setTimeout(
         () => {
           if (looks !== undefined && milliseconds === 250) looks.push(callback);
           else callback();
         },
-        early ? 0 : milliseconds,
+        early ? 0 : beat ? 100 : milliseconds,
       );
     },
   };
@@ -477,6 +518,7 @@ export function runHere(
       },
       timers,
     },
+    ...(options.now === undefined ? {} : { pairing: { now: options.now } }),
     transport: (request) => fetch(request),
     input: {
       isTerminal: false,
