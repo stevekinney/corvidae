@@ -575,7 +575,8 @@ it('RUN_FINISHED waits for the settlement that is still being written', async ()
   const endedEarly = ended;
   gate.resolve();
 
-  const finished = (await reading).at(-1)!.event as { type: string; usage?: unknown };
+  const frames = await reading;
+  const finished = frames.at(-1)!.event as { type: string; usage?: unknown };
   expect(finished.type).toBe(EventType.RUN_FINISHED);
   expect(finished.usage).toMatchObject([{ billing: ['api-key'], costBasis: 'reported' }]);
   expect(endedEarly).toBe(false);
