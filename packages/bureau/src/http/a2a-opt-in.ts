@@ -111,7 +111,9 @@ export function servesOverA2A(
 
 /** What {@link isWithdrawnFromA2A} reads of a Bureau. */
 export interface A2ASharingSource {
+  /** Its settings, for the `a2a.agents` record. */
   readonly settings: Pick<BureauSettings, 'get'>;
+  /** Its agents, for each one's definition. */
   readonly agents: Pick<BureauAgentCatalog<AgentDefinitions>, 'list' | 'detail'>;
 }
 
@@ -139,7 +141,7 @@ export async function isWithdrawnFromA2A(
 }
 
 /** Why a setting that shares a Codex agent is refused. */
-export const CODEX_AGENT_NOT_SHARED = "Codex agents can't answer remote calls.";
+const CODEX_AGENT_NOT_SHARED = "Codex agents can't answer remote calls.";
 
 /**
  * The check `a2a.agents` gets at write: it shares no Codex agent it did not share already. One that

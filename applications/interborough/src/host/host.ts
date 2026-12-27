@@ -2541,7 +2541,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // call is answered and there is no push delivery to run (COR-2019).
     const a2aEnabled = bootedSettings['a2a.enabled'] !== false;
     // An agent, a key or the setting may have changed while the host was stopped, so the calls
-    // nobody may answer any more are canceled before a person can reach one.
+    // nobody may answer are canceled before a person can reach one.
     await approvals.close();
     // Nothing is awaited from here until Bureau’s handler and the engine’s server both exist, so
     // no request is served before them: `/bureau/*` never answers that it is not serving, and

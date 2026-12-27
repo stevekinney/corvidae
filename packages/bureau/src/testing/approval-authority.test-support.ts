@@ -43,7 +43,7 @@ import { createVendorCatalog } from './vendor-catalog.test-support.ts';
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
-export const APPROVAL_SECRET = 'approval-authority-secret';
+const APPROVAL_SECRET = 'approval-authority-secret';
 
 /** The owner of the runs the made-up key starts, and of nothing else. */
 export const KEY_OWNER = 'api-key:a2a';
@@ -87,7 +87,7 @@ export function memberOf(
 }
 
 /** Real services whose clock a test moves ahead at once: the timers stay the process's own. */
-export function movableRuntime(): RuntimeServices & { moveTo(milliseconds: number): void } {
+function movableRuntime(): RuntimeServices & { moveTo(milliseconds: number): void } {
   const runtime = createDefaultRuntimeServices();
   let ahead = 0;
   const now = () => runtime.clock.now() + ahead;

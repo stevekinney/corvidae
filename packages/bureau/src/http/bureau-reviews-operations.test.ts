@@ -2114,7 +2114,7 @@ describe('the approvals of a run an API key began', () => {
     }
   });
 
-  it('are found once decided by the person who decided, when nobody may answer any more', async () => {
+  it('are found once decided by the person who decided, when nobody may answer', async () => {
     let closed = false;
     const { bureau, served } = await openWorld(async (run) =>
       closed ? 'closed' : administrators(run),

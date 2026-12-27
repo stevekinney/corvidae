@@ -100,7 +100,7 @@ export function withApprovalLifetime(
 }
 
 /** What {@link createApprovalGate} reads and does through the Bureau around it. */
-export interface ApprovalGateDependencies {
+interface ApprovalGateDependencies {
   readonly authority: ApprovalAuthority;
   /** The run as its records describe it; rejects when they cannot be read. */
   readonly runOf: (runId: string) => Promise<ApprovalRun>;

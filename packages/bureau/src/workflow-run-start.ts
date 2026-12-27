@@ -50,7 +50,7 @@ export interface RunStart {
 }
 
 /** What begins the tag of {@link runStarterTag}. */
-export const RUN_STARTER_TAG_PREFIX = 'started-by:';
+const RUN_STARTER_TAG_PREFIX = 'started-by:';
 
 /** The Weft tag Bureau sets on an instance a person did not begin, in the write that starts it. */
 export function runStarterTag(startedBy: RunStarter): string {

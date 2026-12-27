@@ -20,10 +20,10 @@ import {
 import { A2A_SUBJECT } from './a2a-authentication.ts';
 
 /** How long a call waits for a person when an API key began its run. */
-export const KEY_RUN_APPROVAL_LIFETIME_MILLISECONDS = 24 * 60 * 60 * 1000;
+const KEY_RUN_APPROVAL_LIFETIME_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 /** The owner of a run an A2A key began. */
-export const A2A_OWNER = `api-key:${encodeURIComponent(A2A_SUBJECT)}`;
+const A2A_OWNER = `api-key:${encodeURIComponent(A2A_SUBJECT)}`;
 
 type HostApprovalsDependencies = {
   /** The Bureau once it is open. Its authority is asked while it is still opening. */
@@ -40,7 +40,7 @@ export type HostApprovals = {
   /** The Bureau's `approvalAuthority`. */
   readonly authority: ApprovalAuthority;
   /**
-   * Closes what nobody may answer any more. Resolves once every such call was tried, one asked for
+   * Closes what nobody may answer. Resolves once every such call was tried, one asked for
    * while another is closing included, and never rejects: a call left open is closed when a person
    * next answers it.
    */
@@ -80,7 +80,7 @@ export function createHostApprovals(dependencies: HostApprovalsDependencies): Ho
     ) {
       return false;
     }
-    // The directory is read again, so a member who has stopped managing the workspace is refused.
+    // The directory is read each time, so only a member who manages the workspace as they answer may.
     const member = await workspace.resolveMembership({
       method: principal.method,
       subject: principal.subject,
@@ -95,7 +95,7 @@ export function createHostApprovals(dependencies: HostApprovalsDependencies): Ho
     );
   }
 
-  /** Whether the A2A caller behind `run` can no longer be answered. */
+  /** Whether the A2A caller behind `run` is cut off: its agent isn't shared, or no A2A key works. */
   async function isCutOff(bureau: Bureau<AgentDefinitions>, run: ApprovalRun): Promise<boolean> {
     // `running` is what this start applied: A2A turned off takes effect at the next one.
     const { running } = await bureau.settings.get();

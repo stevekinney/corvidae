@@ -665,7 +665,7 @@ describe('on a host with an administrator and a member', () => {
     expect(charges).toEqual([4242]);
   });
 
-  test('an administrator who loses the role no longer answers it', async () => {
+  test('an administrator answers it only while holding the role', async () => {
     const { host, key, charges, directory, member, signIn } = await membersHome();
     const { reviewId } = await askOverA2A(host, key.secret);
     const admin = await signIn('admin');
