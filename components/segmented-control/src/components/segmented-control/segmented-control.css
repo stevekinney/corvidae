@@ -694,8 +694,14 @@
     --_cinder-segmented-control-pill: color-mix(in oklch, var(--cinder-surface-raised), white 13%);
   }
 
+  /* A named choice before mount reads the choice from its native input. */
   .cinder-segmented-control-option[data-cinder-selected],
-  .cinder-segmented-control-option[data-cinder-current] {
+  .cinder-segmented-control-option[data-cinder-current],
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-variant]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > input:checked
+    ) {
     background: var(--_cinder-segmented-control-pill);
     color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
     box-shadow: 0 0 0 var(--cinder-border-width)
@@ -730,7 +736,17 @@
     .cinder-segmented-control-option[data-cinder-selected],
   .cinder-segmented-control[data-cinder-detached]
     .cinder-segmented-control-option[data-cinder-current],
-  .cinder-segmented-control-option[data-cinder-pressed] {
+  .cinder-segmented-control-option[data-cinder-pressed],
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-detached]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > input:checked
+    ),
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-selection-mode='multiple']
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > input:checked
+    ) {
     background: var(--_cinder-segmented-control-pill);
     color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
     box-shadow:
@@ -1131,33 +1147,6 @@
 
   .cinder-segmented-control-option:is(label) {
     user-select: none;
-  }
-
-  .cinder-segmented-control-container
-    .cinder-segmented-control[data-cinder-variant]
-    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
-      > input:checked
-    ) {
-    background: var(--_cinder-segmented-control-pill);
-    color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
-    box-shadow: 0 0 0 var(--cinder-border-width)
-      var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));
-  }
-
-  .cinder-segmented-control-container
-    .cinder-segmented-control[data-cinder-detached]
-    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
-      > input:checked
-    ),
-  .cinder-segmented-control-container
-    .cinder-segmented-control[data-cinder-selection-mode='multiple']
-    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
-      > input:checked
-    ) {
-    box-shadow:
-      var(--_cinder-segmented-control-pill-shadow, var(--cinder-shadow-sm)),
-      inset 0 0 0 var(--cinder-border-width)
-        var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));
   }
 
   .cinder-segmented-control-container
