@@ -39,12 +39,15 @@
   import DeploymentVersionsView from './deployment-versions-view.svelte';
   import { versionRole } from './deployments-presentation.ts';
   import DrainDialog, { type DrainTarget } from './drain-dialog.svelte';
+  import type { EnrolledWorker } from './paired-workers-data.ts';
   import RoutingDialog, { type RoutingDialogRequest } from './routing-dialog.svelte';
   import type { WorkerSummary } from './worker-catalog-types.ts';
 
   interface DeploymentsPanelProps {
     /** The fleet list, so each build can show the workers connected to it. */
     readonly workers: readonly WorkerSummary[];
+    /** The pairing records, to say whose a deployment is, or `undefined` until they are read. */
+    readonly pairedWorkers?: readonly EnrolledWorker[] | undefined;
     /** Shows only this deployment, when given. */
     readonly deploymentName?: string;
     /** Reference instant for relative times; defaults to render time. */
@@ -53,6 +56,7 @@
 
   let {
     workers,
+    pairedWorkers,
     deploymentName: onlyDeployment,
     now = Date.now(),
   }: DeploymentsPanelProps = $props();
@@ -178,6 +182,7 @@
     <DeploymentVersionsView
       {overviews}
       {workers}
+      {pairedWorkers}
       {adminGate}
       {now}
       onSetRouting={(deploymentName) => openRouting({ kind: 'setrouting', deploymentName })}

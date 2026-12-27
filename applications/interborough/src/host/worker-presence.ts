@@ -23,11 +23,24 @@ import type { TaskQueueAuthorizer, WeftServer, WorkerAdmissionPolicy } from '@lo
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
-import { installationOfQueue, personalQueue } from '~/src/lib/personal-queue.ts';
+import {
+  installationOfDeployment,
+  installationOfQueue,
+  personalDeployment,
+  personalQueue,
+} from '~/src/lib/personal-queue.ts';
 import type { WorkerStreamWatch } from './engine-proxy.ts';
 
+/** The most of one announcement this host takes, as the UTF-8 bytes of its JSON. */
+const ANNOUNCEMENT_BYTES = 16_384;
+/** What changes how the words around it read: controls, marks of text direction, line separators. */
+const UNPRINTED = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
 /** The most of a Worker's own words this host keeps. */
-const text = z.string().min(1).max(256);
+const text = z
+  .string()
+  .min(1)
+  .max(256)
+  .refine((words) => !UNPRINTED.test(words));
 const connectionShape = {
   id: text,
   provider: text,
@@ -40,10 +53,12 @@ const announcedConnection = z.strictObject({
   ...connectionShape,
 });
 /** What a Worker says it may call, under `interborough` in its Weft manifest's `capabilities`. */
-const announcement = z.strictObject({
-  version: z.literal(1),
-  connections: z.array(announcedConnection).max(16),
-});
+const announcement = z
+  .strictObject({
+    version: z.literal(1),
+    connections: z.array(announcedConnection).max(16),
+  })
+  .refine((whole) => Buffer.byteLength(JSON.stringify(whole)) <= ANNOUNCEMENT_BYTES);
 const presenceRow = z.strictObject({
   version: z.literal(1),
   lastSeenAt: z.int(),
@@ -90,7 +105,7 @@ const owns = (principal: Principal, queue: string): boolean =>
 
 /** Whether `principal` is any paired Worker. */
 const isPairedWorker = (principal: Principal): boolean =>
-  principal.method === 'api-key' && installationOfQueue(principal.subject ?? '') !== undefined;
+  'subject' in principal && installationOfQueue(principal.subject ?? '') !== undefined;
 
 /** The live sessions of paired Workers, and the rows that remember them. */
 export function createWorkerPresence(options: WorkerPresenceOptions) {
@@ -235,21 +250,29 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
       ? !isPairedWorker(principal)
       : transport === 'websocket' && owns(principal, queue);
 
+  /**
+   * On its own queue a paired Worker is itself, in its own deployment. Everyone else has neither its
+   * identifier nor any deployment name of that form.
+   */
   const workerAdmissionPolicy: WorkerAdmissionPolicy = ({
     principal,
     queue,
     workerId,
+    manifest,
     transport,
   }) => {
     const installationId = installationOfQueue(queue);
+    const deployment = manifest.deployment.name;
     const admitted =
       installationId === undefined
         ? !known.has(workerId.toLowerCase()) &&
+          installationOfDeployment(deployment) === undefined &&
           (principal === undefined || !isPairedWorker(principal))
         : transport === 'websocket' &&
           principal !== undefined &&
           owns(principal, queue) &&
-          workerId === installationId;
+          workerId === installationId &&
+          deployment === personalDeployment(installationId);
     return admitted
       ? { status: 'accepted' }
       : { status: 'rejected', reason: 'This Worker cannot register here.' };

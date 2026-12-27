@@ -14,7 +14,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { createWorld, loseStanding, pluck, proof } from './worker-enrollment.test-support.ts';
-import { queueOf, upgradeAnswer } from './worker-presence.test-support.ts';
+import {
+  deploymentOf,
+  itself,
+  pairedPeer,
+  program,
+  queueOf,
+  upgradeAnswer,
+} from './worker-presence.test-support.ts';
 
 /** The command as shipped, with only its provider and its machine check pointed at this test. */
 const entry = join(import.meta.dir, '../../../personal-worker/src/run-entry.test-support.ts');
@@ -98,8 +105,8 @@ const presence = await outcomeOf(async () => {
     start(argumentList, input).finished;
 
   const listed = async () => {
-    const [only] = await world.list();
-    return only!;
+    const workers = await world.list();
+    return workers.find(({ label }) => label === 'laptop')!;
   };
   const presenceNow = () => pluck(listed(), 'presence');
   const state = () => pluck(presenceNow(), 'state');
@@ -132,8 +139,23 @@ const presence = await outcomeOf(async () => {
       ],
     });
     expect(world.host().server.registry.getAll()).toMatchObject([
-      { id: installationId, queue: queueOf(installationId) },
+      {
+        id: installationId,
+        queue: queueOf(installationId),
+        // A name of its own, and a build that says what it can do (AC15).
+        manifest: {
+          deployment: {
+            name: deploymentOf(installationId),
+            buildId: expect.stringMatching(/^0\.0\.0-[\da-f]{12}$/),
+          },
+        },
+      },
     ]);
+    // Another paired Worker, which can do something else, connects beside it.
+    const other = await pairedPeer(world, 'admin', 'another');
+    using neighbor = program(world, itself(other));
+    await neighbor.connect();
+    expect(await state()).toBe('connected');
     await waitUntil(() => running.seen.output.includes('\nReady.\n'), { message: 'readiness' });
 
     // The pairing key, as the Worker keeps it. Its home forgets it when its access is removed.
@@ -195,6 +217,17 @@ const presence = await outcomeOf(async () => {
     expect(await running.finished).toMatchObject({ exit: 0 });
     await becomes('offline');
     expect(await live()).toMatchObject({ state: 'stopped', lastRegistration: expect.any(String) });
+
+    // The same home once had a program that could do something else, and starts as it is now.
+    {
+      using changed = program(world, {
+        queue: queueOf(installationId),
+        workerId: installationId,
+        headers: proof({ keyId, secret: secrets[0]! }),
+      });
+      await changed.connect();
+    }
+    await becomes('offline');
 
     // Its access is removed while it runs.
     const again = start(run);

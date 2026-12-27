@@ -20,6 +20,7 @@ import { format } from 'node:util';
 
 import type { SemanticEventV2 } from '@lostgradient/backchannel/semantic-events-v2';
 import { ChatgptAccountError } from '@lostgradient/chatgpt-sign-in';
+import { sha256HexSync } from '@lostgradient/cryptography';
 import { createDefaultRuntimeServices, type RuntimeTimers } from '@lostgradient/lifecycle';
 import {
   createWorkerConnectionActivities,
@@ -69,7 +70,26 @@ import { modelActivity, modelActivityName, withPromptInput } from './run-model-a
 import { createSecretStore } from './secret-store.ts';
 import { inputFailureText, protectedSource, timeoutSeconds } from './secure-input.ts';
 
+/** The Activities this Worker hosts. */
+const activityNames = [modelActivityName];
+
 const deploymentName = 'corvidae-personal-worker';
+
+/**
+ * How the Worker names itself to the Interborough it is paired with. An engine holds every Worker of
+ * one deployment and build to the same Activities for good, so each installation has a deployment of
+ * its own, and a build that hosts other Activities has another name.
+ */
+function ownDeployment(installationId: string) {
+  const shape = sha256HexSync(activityNames.toSorted().join(','));
+  return {
+    deploymentName: `${deploymentName}.${installationId}`,
+    buildId: `${manifest.version}-${shape.slice(0, 12)}`,
+    // The engine's tag for a digest of what a Worker hosts, and not of its files.
+    artifactDigest: `declared-shape:${shape}`,
+  };
+}
+
 const receiptsFileName = 'receipts.jsonl';
 
 /** How often the host is asked whether it is ready: it announces no change of its own. */
@@ -509,12 +529,13 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
         client: {
           serverUrl: server.serverUrl,
           headers: server.headers,
-          deploymentName,
-          buildId: manifest.version,
-          // Interborough's Workers page shows it. Any other engine is told what it always was.
-          ...(settings.engine === undefined ? { capabilities: announced(provider, grant) } : {}),
+          // Interborough's Workers page shows the capabilities. Any other engine is told what it
+          // always was.
+          ...(settings.engine === undefined
+            ? { ...ownDeployment(installationId), capabilities: announced(provider, grant) }
+            : { deploymentName, buildId: manifest.version }),
         },
-        host: { slots: 1, activities: [modelActivityName] },
+        host: { slots: 1, activities: activityNames },
         activities: {},
         connections: {
           activities: withPromptInput(activities, (completed) => {
@@ -537,7 +558,7 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
       });
       const requests = followed(binding);
       const host = createWorkerHost(
-        { slots: 1, activities: [modelActivityName] },
+        { slots: 1, activities: activityNames },
         { binding: requests.binding, adapter: worker.adapter, link: worker.link, timers },
       );
       worker.attach(host);

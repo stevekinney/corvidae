@@ -46,6 +46,7 @@ import {
   type World,
   type WorldOptions,
 } from './worker-enrollment.test-support.ts';
+import { pairedPeer, queueOf, upgradeAnswer } from './worker-presence.test-support.ts';
 import { provisionA2aKey } from './workspace-home.test-support.ts';
 
 const FIVE_MINUTES = 5 * 60 * 1000;
@@ -1719,6 +1720,14 @@ describe('AC12 the machine routes have their own admission', () => {
       'POST /worker-pairing/v1/generation',
       'POST /worker-pairing/v1/observe',
     ]);
+    // Nor is a paired Worker's own key asked about at the browser's address (COR-3273).
+    const own = await pairedPeer(world, 'admin');
+    const stream = `/v1/tasks/${queueOf(own.installationId)}/stream`;
+    const elsewhere = { host: 'settings.example', origin: 'https://settings.example' };
+    const answer = await upgradeAnswer(world, stream, { ...proof(own.key), ...elsewhere });
+    expect([401, 403]).toContain(answer.status!);
+    expect(answer.body).not.toBe('This Worker cannot connect.');
+    expect(await upgradeAnswer(world, stream, proof(own.key))).toMatchObject({ status: 101 });
   });
 
   test('Hosted mode', async () => {

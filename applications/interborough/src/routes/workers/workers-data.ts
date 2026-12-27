@@ -33,7 +33,7 @@ import {
 } from '@tanstack/svelte-query';
 
 import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
-import { installationOfQueue } from '~/src/lib/personal-queue.ts';
+import { installationOfDeployment, installationOfQueue } from '~/src/lib/personal-queue.ts';
 import { queryKeys } from '~/src/lib/query.ts';
 import type { RegistrySnapshotSource } from '~/src/routes/system/registry-view.ts';
 import {
@@ -184,35 +184,22 @@ export function runConformanceMutation(
 const onPersonalQueue = ({ queue }: { readonly queue: string }) =>
   installationOfQueue(queue) !== undefined;
 
-/**
- * The fleet without the sessions of paired Workers, which "Paired Workers" draws from their
- * pairings (COR-3273), and without a deployment that only such sessions reported.
- */
-function withoutPairedWorkers(fleet: WorkersListOutput): WorkersListOutput {
-  const items = fleet.items.filter((worker) => !onPersonalQueue(worker));
-  if (items.length === fleet.items.length) return fleet;
-  const named = (workers: WorkersListOutput['items']) =>
-    new Set(workers.map((worker) => worker.deploymentName ?? null));
-  const [paired, others] = [named(fleet.items.filter(onPersonalQueue)), named(items)];
-  return {
-    ...fleet,
-    items,
-    deployments: fleet.deployments.filter(
-      ({ deploymentName }) => !paired.has(deploymentName) || others.has(deploymentName),
-    ),
-  };
-}
-
-/**
- * What the page draws of the fleet, with `everyWorker` for what goes by who is really connected:
- * the builds of a deployment, and whether one can be removed or drained as it was shown.
- */
+/** What the page draws of the fleet. */
 type WorkersPageFleet = WorkersListOutput & {
+  /** Paired Workers too, for what goes by who is really connected: whether a build is in use. */
   readonly everyWorker: WorkersListOutput['items'];
 };
 
+/**
+ * The fleet without the sessions of paired Workers and the deployment each has of its own, because
+ * "Paired Workers" draws them from their pairings (COR-3273).
+ */
 const fleetOfPage = (fleet: WorkersListOutput): WorkersPageFleet => ({
-  ...withoutPairedWorkers(fleet),
+  ...fleet,
+  items: fleet.items.filter((worker) => !onPersonalQueue(worker)),
+  deployments: fleet.deployments.filter(
+    ({ deploymentName }) => installationOfDeployment(deploymentName ?? '') === undefined,
+  ),
   everyWorker: fleet.items,
 });
 

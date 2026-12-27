@@ -214,9 +214,6 @@ export const MODEL_BLANK = '<model-id>';
  */
 export const START_COMMAND = `${WORKER_COMMAND} run --provider openai --model ${MODEL_BLANK}`;
 
-/** The deployment every paired Worker registers, as `corvidae-worker run` names it. */
-export const PAIRED_WORKER_DEPLOYMENT = 'corvidae-personal-worker';
-
 /**
  * What the "Paired Workers" section says (COR-3264). The words are the outcome tables' of that
  * issue, so a change here is a change to them.
@@ -225,8 +222,12 @@ export const PAIRED_WORKER_COPY = {
   title: 'Paired Workers',
   description:
     "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
-  /** Under the heading of the deployment every one of them registers. */
-  deployment: 'Paired Workers run this program. See each one in Paired Workers, above.',
+  /** Under the heading of a deployment that is one Worker's own, by whether it is still paired. */
+  deployment: {
+    paired: (name: string): string => `${name} runs this. See it in Paired Workers, above.`,
+    removed: (name: string): string => `${name} ran this. No longer paired.`,
+    unknown: 'No longer paired.',
+  },
   pair: 'Pair a Worker',
   removeAccess: 'Remove access',
   tryAgain: 'Try again',

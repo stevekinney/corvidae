@@ -64,9 +64,16 @@
     readonly above?: 'loading' | 'empty' | 'other';
     /** Set by the section, for the page to know which of the two draws what. */
     standing?: PairedStanding;
+    /** Set by the section, to what it last read. The section never reads it back. */
+    records?: readonly EnrolledWorker[] | undefined;
   }
 
-  let { clock = browserClock, above = 'other', standing = $bindable('reading') }: Props = $props();
+  let {
+    clock = browserClock,
+    above = 'other',
+    standing = $bindable('reading'),
+    records = $bindable(),
+  }: Props = $props();
 
   const copy = PAIRED_WORKER_COPY;
 
@@ -119,6 +126,7 @@
   // Before the page is drawn, so it never draws the layout of the answer before.
   $effect.pre(() => {
     standing = shows;
+    records = workers;
   });
 
   const rows = $derived(

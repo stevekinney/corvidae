@@ -15,6 +15,7 @@ import { HttpClientError } from '@lostgradient/weft/client';
 import { z } from 'zod';
 
 import { postBureauCall } from '~/src/lib/bureau-transport.ts';
+import { installationOfDeployment } from '~/src/lib/personal-queue.ts';
 import { PAIRED_WORKER_COPY, WORKER_COMMAND } from './worker-copy.ts';
 
 /** The time the section goes by, which a test stands in for. */
@@ -259,6 +260,22 @@ export function anyOffline(workers: readonly EnrolledWorker[]): boolean {
     ({ state, presence }) =>
       state === 'active' && (presence === undefined || presence.state === 'offline'),
   );
+}
+
+/**
+ * Whose deployment this is, in the words of the pairing records, or `undefined` for one that is no
+ * paired Worker's own, and until the records are read.
+ */
+export function deploymentOwner(
+  deploymentName: string,
+  workers: readonly EnrolledWorker[] | undefined,
+): string | undefined {
+  const installationId = installationOfDeployment(deploymentName);
+  if (installationId === undefined || workers === undefined) return undefined;
+  const words = PAIRED_WORKER_COPY.deployment;
+  const owner = workers.find((worker) => worker.installationId === installationId);
+  if (owner === undefined || owner.label === '') return words.unknown;
+  return owner.state === 'revoked' ? words.removed(owner.label) : words.paired(owner.label);
 }
 
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });

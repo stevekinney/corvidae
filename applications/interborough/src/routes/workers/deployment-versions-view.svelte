@@ -29,13 +29,15 @@
     versionRole,
     versionStatePresentation,
   } from './deployments-presentation.ts';
+  import { deploymentOwner, type EnrolledWorker } from './paired-workers-data.ts';
   import type { WorkerSummary } from './worker-catalog-types.ts';
-  import { PAIRED_WORKER_COPY, PAIRED_WORKER_DEPLOYMENT } from './worker-copy.ts';
   import WorkflowBucketExplainer from './workflow-bucket-explainer.svelte';
 
   interface DeploymentVersionsViewProps {
     readonly overviews: readonly DeploymentOverview[];
     readonly workers: readonly WorkerSummary[];
+    /** The pairing records, to say whose a deployment is, or `undefined` until they are read. */
+    readonly pairedWorkers?: readonly EnrolledWorker[] | undefined;
     readonly adminGate: ScopeGate;
     readonly now: number;
     readonly onSetRouting: (deploymentName: string) => void;
@@ -52,6 +54,7 @@
   let {
     overviews,
     workers,
+    pairedWorkers,
     adminGate,
     now,
     onSetRouting,
@@ -77,14 +80,13 @@
       {@const routing = overview.routing}
       {@const visible = overview.versions.filter((version) => version.state !== 'removed')}
       {@const removed = overview.versions.length - visible.length}
+      {const owner = $derived(deploymentOwner(overview.deploymentName, pairedWorkers))}
       <section class="weft-workers-panel weft-deployment" aria-label={overview.deploymentName}>
         <div class="weft-deployment__bar">
           <SectionHeading
             level={3}
             title={overview.deploymentName}
-            {...overview.deploymentName === PAIRED_WORKER_DEPLOYMENT
-              ? { description: PAIRED_WORKER_COPY.deployment }
-              : {}}
+            {...owner === undefined ? {} : { description: owner }}
           >
             {#snippet actions()}
               {#if adminGate.disabled}

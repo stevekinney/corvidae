@@ -3,7 +3,7 @@
  * Every caller is Weft's own `RemoteWorker`, so what a test refuses is what a real program sends.
  */
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
-import { RemoteWorker, type RemoteWorkerOptions } from '@lostgradient/weft';
+import { RemoteWorker, type RemoteWorkerOptions, type WorkerManifest } from '@lostgradient/weft';
 import { expect } from 'bun:test';
 import { request as httpRequest } from 'node:http';
 
@@ -50,19 +50,39 @@ export type Claim = {
   /** Through `/api/v1` rather than `/v1`. */
   readonly api?: boolean;
   readonly capabilities?: unknown;
+  /** The name it announces. Without one, the name its queue asks for. */
+  readonly deploymentName?: string;
+  /** What it can do. */
+  readonly activities?: readonly string[];
+  /** Sent as it is, in place of what the rest of the claim describes. */
+  readonly manifest?: WorkerManifest;
 };
 
+/** The one deployment name an installation may use. */
+export const deploymentOf = (installationId: string): string =>
+  `corvidae-personal-worker.${installationId}`;
+
 /**
- * A Worker program that has not connected. Every one has the same name, build and Activities, so
- * nothing but its credential, its identifier and its queue can tell two apart.
+ * A Worker program that has not connected. Unless told otherwise it has the name its queue asks for,
+ * and every one has the same build and Activities, so a refusal is about what the test changed.
  */
 export function program(world: World, claim: Claim): RemoteWorker {
+  const activities = claim.activities ?? ['noop'];
+  const ownDeployment = claim.queue.startsWith('worker-')
+    ? deploymentOf(claim.queue.slice('worker-'.length))
+    : 'corvidae-personal-worker';
   return new RemoteWorker({
     serverUrl: `ws://127.0.0.1:${world.port()}${claim.api === true ? '/api' : ''}/v1/tasks/${claim.queue}/stream`,
     workerId: claim.workerId,
-    deploymentName: 'corvidae-personal-worker',
-    buildId: 'one-build',
-    workflows: { probe: { name: 'probe', activities: { noop: async () => 1 } } },
+    deploymentName: claim.deploymentName ?? ownDeployment,
+    buildId: `0.0.0-${activities.join('-')}`,
+    workflows: {
+      probe: {
+        name: 'probe',
+        activities: Object.fromEntries(activities.map((activity) => [activity, async () => 1])),
+      },
+    },
+    ...(claim.manifest === undefined ? {} : { manifest: claim.manifest }),
     ...(claim.headers === undefined ? {} : { headers: claim.headers }),
     ...(claim.capabilities === undefined
       ? {}
@@ -107,7 +127,7 @@ export async function presenceOf(world: World, machine: Peer, actor = 'local') {
 
 /** The status and body an upgrade is refused with, which a WebSocket client never shows. */
 export function upgradeAnswer(
-  world: World,
+  world: Pick<World, 'port'>,
   path: string,
   headers: Record<string, string>,
 ): Promise<{ status: number | undefined; body: string }> {

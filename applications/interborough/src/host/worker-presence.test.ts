@@ -3,6 +3,7 @@
  * section is the issue's table "Who can reach a Worker's queue", one test per row, on both kinds of
  * install.
  */
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 
@@ -20,6 +21,7 @@ import {
 } from './worker-enrollment.test-support.ts';
 import {
   announcement,
+  deploymentOf,
   INSTALLS,
   itself,
   pairAgain,
@@ -30,6 +32,7 @@ import {
   refused,
   upgradeAnswer,
 } from './worker-presence.test-support.ts';
+import { provisionA2aKey } from './workspace-home.test-support.ts';
 
 /** Dispatches one task to an installation's queue, as a workflow would. */
 async function waitingTask(world: World, queue: string): Promise<string> {
@@ -44,10 +47,77 @@ async function waitingTask(world: World, queue: string): Promise<string> {
   return operationId;
 }
 
+/** Every long-poll route, asked as a Worker of `machine`’s queue would. Each has to refuse. */
+async function longPollRefused(
+  world: World,
+  machine: Peer,
+  headers: Record<string, string>,
+  api: boolean,
+): Promise<void> {
+  const queue = queueOf(machine.installationId);
+  const operationId = await waitingTask(world, queue);
+  const attempt = {
+    operationId,
+    workerId: machine.installationId,
+    attemptToken: crypto.randomUUID(),
+    status: 'completed',
+    value: 'forged',
+  };
+  const session = { queue, manifest: manifestNamed(deploymentOf(machine.installationId)) };
+  for (const [path, body] of [
+    [`tasks/${queue}?activity=probe.noop&timeout=0`, undefined],
+    [`tasks/${queue}/heartbeat`, attempt],
+    [`tasks/${queue}/result`, attempt],
+    ['worker-sessions', session],
+  ] as const) {
+    const { status, text } = await callEngine(world, path, { headers, body, api });
+    expect([401, 403], path).toContain(status);
+    expect(text).not.toContain('private');
+  }
+  const record = await world.host().server.getTaskResult(operationId);
+  expect(JSON.stringify(record)).not.toContain('forged');
+}
+
+/** What a long-poll Worker of this deployment registers with. */
+const manifestNamed = (name: string) => ({
+  manifestVersion: 1,
+  protocolVersion: 8,
+  sdkVersion: '1',
+  runtime: { name: 'bun', version: '1' },
+  deployment: { name, buildId: 'one-build', artifactDigest: 'x' },
+  workflows: {},
+  capabilities: {},
+});
+
+async function callEngine(
+  world: World,
+  path: string,
+  sent: { headers: Record<string, string>; body: object | undefined; api: boolean },
+): Promise<{ status: number; text: string }> {
+  const response = await fetch(`${world.origin()}${sent.api ? '/api' : ''}/v1/${path}`, {
+    method: sent.body === undefined ? 'GET' : 'POST',
+    headers: { ...sent.headers, 'content-type': 'application/json' },
+    ...(sent.body === undefined ? {} : { body: JSON.stringify(sent.body) }),
+  });
+  const text = await response.text();
+  return { status: response.status, text };
+}
+
 describe.each(INSTALLS)('who can reach a Worker’s queue, on $install', ({ options, actor }) => {
   let world: World;
+  /** The A2A key of the install with members. */
+  let a2aKey = '';
   beforeAll(async () => {
-    world = await createWorld(options);
+    world = await createWorld({
+      ...options,
+      ...(actor === 'admin'
+        ? {
+            prepare: async (home) => {
+              a2aKey = await provisionA2aKey(home);
+            },
+          }
+        : {}),
+    });
   });
   afterAll(async () => {
     await world.close();
@@ -119,48 +189,55 @@ describe.each(INSTALLS)('who can reach a Worker’s queue, on $install', ({ opti
 
     test('long-poll, on the session, the poll, the heartbeat and the result: refused', async () => {
       const own = await pairedPeer(world, actor);
-      const queue = queueOf(own.installationId);
-      const operationId = await waitingTask(world, queue);
-      const manifest = {
-        manifestVersion: 1,
-        protocolVersion: 8,
-        sdkVersion: '1',
-        runtime: { name: 'bun', version: '1' },
-        deployment: { name: 'corvidae-personal-worker', buildId: 'one-build', artifactDigest: 'x' },
-        workflows: {},
-        capabilities: {},
-      };
-      const attempt = {
-        operationId,
-        workerId: own.installationId,
-        attemptToken: crypto.randomUUID(),
-        status: 'completed',
-        value: 'forged',
-      };
-      const call = async (path: string, headers: Record<string, string>, body?: object) => {
-        const response = await fetch(`${world.origin()}${api ? '/api' : ''}/v1/${path}`, {
-          method: body === undefined ? 'GET' : 'POST',
-          headers: { ...headers, 'content-type': 'application/json' },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        });
-        const text = await response.text();
-        return { status: response.status, text };
-      };
-      for (const headers of [{}, proof(own.key)] as Record<string, string>[]) {
-        for (const [path, body] of [
-          [`tasks/${queue}?activity=probe.noop&timeout=0`, undefined],
-          [`tasks/${queue}/heartbeat`, attempt],
-          [`tasks/${queue}/result`, attempt],
-          ['worker-sessions', { queue, manifest }],
-        ] as const) {
-          const { status, text } = await call(path, headers, body);
-          expect([401, 403], path).toContain(status);
-          expect(text).not.toContain('private');
-        }
-      }
-      const record = await world.host().server.getTaskResult(operationId);
-      expect(JSON.stringify(record)).not.toContain('forged');
+      await longPollRefused(world, own, {}, api);
+      await longPollRefused(world, own, proof(own.key), api);
     });
+
+    test('a Worker’s deployment name on `default`, by either transport: refused', async () => {
+      const own = await pairedPeer(world, actor);
+      const register = async (deploymentName: string): Promise<number> => {
+        const body = { queue: 'default', manifest: manifestNamed(deploymentName) };
+        return pluck(callEngine(world, 'worker-sessions', { headers: {}, body, api }), 'status');
+      };
+      const named = deploymentOf(own.installationId);
+      const nobodys = deploymentOf(crypto.randomUUID());
+      for (const deploymentName of [named, named.toUpperCase(), nobodys]) {
+        const workerId = crypto.randomUUID();
+        await refused(world, { queue: 'default', workerId, deploymentName, api });
+        expect([401, 403]).toContain(await register(deploymentName));
+      }
+      // The one person of a one-person install is its operator, and may use any other name.
+      if (actor === 'local') expect(await register('corvidae-personal-worker')).toBe(200);
+    });
+
+    test('the Worker’s ID and queue in another letter case: refused', async () => {
+      const own = await pairedPeer(world, actor);
+      const shouted = own.installationId.toUpperCase();
+      await refused(world, { queue: 'default', workerId: shouted, api });
+      // With the name an ordinary queue takes, so only the queue can be why.
+      const ordinary = { workerId: crypto.randomUUID(), deploymentName: 'anything', api };
+      await refused(world, { ...ordinary, queue: queueOf(shouted) });
+      await refused(world, { ...itself(own), queue: queueOf(shouted), workerId: shouted, api });
+    });
+
+    // On a one-person install the operator is the caller with no credential, which every row above
+    // has. An install with members has no operator, and drops a member recorded as one.
+    if (actor === 'admin')
+      test.each([
+        ['a deployment operator', () => 'operator', 'Workspace membership required'],
+        ['an A2A key', () => a2aKey, 'Trusted deployment operation required'],
+      ])('%s: refused as the Worker, and as any Worker', async (_who, key, reason) => {
+        const own = await pairedPeer(world, actor);
+        const headers = { 'x-api-key': key() };
+        const workerId = own.installationId;
+        // The host knows who it is, and that is why.
+        const answer = await callEngine(world, 'workers', { headers, body: undefined, api });
+        expect(answer).toEqual({ status: 403, text: reason });
+        await refused(world, { queue: queueOf(workerId), workerId, headers, api });
+        await refused(world, { queue: 'default', workerId, headers, api });
+        await refused(world, { queue: 'default', workerId: crypto.randomUUID(), headers, api });
+        await longPollRefused(world, own, headers, api);
+      });
 
     test('a revoked key, on a new connection: refused', async () => {
       const own = await pairedPeer(world, actor);
@@ -299,6 +376,18 @@ describe('which pairing connects', () => {
     expect(await upgradeAnswer(world, streamOf(own), headers)).toMatchObject({ status: 101 });
   });
 
+  test('the right key at an address the Worker did not pin does not', async () => {
+    const own = await pairedPeer(world, 'admin');
+    const headers = proof(own.key);
+    // `localhost` is this listener too, and the pairing is with 127.0.0.1.
+    const elsewhere = { ...headers, host: `localhost:${world.port()}` };
+    expect(await upgradeAnswer(world, streamOf(own), elsewhere)).toEqual({
+      status: 403,
+      body: 'This Worker cannot connect.',
+    });
+    expect(await upgradeAnswer(world, streamOf(own), headers)).toMatchObject({ status: 101 });
+  });
+
   test('a restarted host takes the Worker back with the key it has', async () => {
     const own = await pairedPeer(world, 'admin');
     using worker = program(world, itself(own));
@@ -357,6 +446,23 @@ describe('a change to a pairing closes its socket before the answer', () => {
     await world.revoke(own.installationId, 'local');
     gate.release();
     await connecting;
+  });
+
+  test('access that something else already removed: removing it again closes the socket', async () => {
+    const own = await pairedPeer(world, 'local');
+    using worker = program(world, itself(own));
+    await worker.connect();
+    const row = (await world.record(own.installationId))!;
+    const removed = { ...row, record: { ...row.record, state: 'revoked' } };
+    await world
+      .storage()
+      .put(
+        `${ROWS}pairing:${own.installationId}`,
+        new TextEncoder().encode(JSON.stringify(removed)),
+      );
+    expect(worker.connected).toBe(true);
+    expect(await pluck(world.revoke(own.installationId, 'local'), 'fault')).toBeUndefined();
+    await waitUntil(() => !worker.connected, { message: 'the socket to close' });
   });
 
   test('a revocation whose write had an unknown end closes the socket too', async () => {
@@ -462,12 +568,67 @@ describe('what the list says of a Worker', () => {
       { ...good, connections: [entry, { ...entry, email: 'someone@example.com' }] },
       { ...good, connections: [{ ...entry, models: ['x'.repeat(257)] }] },
       { ...good, connections: Array.from({ length: 17 }, () => entry) },
+      // A line break, a NUL, a direction override, an isolate, an invisible mark, half a character.
+      ...['a\nb', 'a\u0000b', 'a\u202Eb', 'a\u2066b', 'a\u200Fb', 'a\u2028b', 'a\uD800b'].map(
+        (model) => ({ ...good, connections: [{ ...entry, models: ['test-model', model] }] }),
+      ),
+      { ...good, connections: [{ ...entry, provider: 'open\u202Eai' }] },
     ]) {
       using worker = program(world, { ...itself(own), capabilities: { interborough } });
       await worker.connect();
       expect(await presenceOf(world, own)).toMatchObject({ state: 'connected', connections: [] });
       await worker.disconnect();
       await waitUntil(async () => (await pluck(presenceOf(world, own), 'state')) === 'offline');
+    }
+  });
+});
+
+describe('the most a Worker may announce', () => {
+  /** An announcement of exactly `bytes`, none of whose parts is too long by itself. */
+  function announcedIn(scope: string, bytes: number) {
+    const models = Array.from({ length: 63 }, (_, index) => `${index}-${'m'.repeat(250)}`);
+    const size = (each: readonly string[]) =>
+      Buffer.byteLength(JSON.stringify(announcement(scope, each).interborough));
+    while (size([...models, 'é']) > bytes) models.pop();
+    // Two bytes to a character here, so a count of characters would pass what is too long.
+    const left = bytes - size([...models, 'é']);
+    const last = `é${'é'.repeat(Math.floor(left / 2))}${'x'.repeat(left % 2)}`;
+    expect(size([...models, last])).toBe(bytes);
+    return { capabilities: announcement(scope, [...models, last]), count: models.length + 1 };
+  }
+
+  test('16,384 bytes in all, and not one more', async () => {
+    await using world = await createWorld({ solo: true });
+    const own = await pairedPeer(world, 'local');
+    const { scopeId } = own.destination();
+    const [most, over] = [announcedIn(scopeId, 16_384), announcedIn(scopeId, 16_385)];
+    {
+      using worker = program(world, { ...itself(own), capabilities: most.capabilities });
+      await worker.connect();
+      const { connections } = (await presenceOf(world, own))!;
+      expect(connections[0]?.models).toHaveLength(most.count);
+    }
+    using worker = program(world, { ...itself(own), capabilities: over.capabilities });
+    await worker.connect();
+    expect(await presenceOf(world, own)).toMatchObject({ state: 'connected', connections: [] });
+  });
+
+  test('an Activity name with a control or direction character is refused', async () => {
+    await using world = await createWorld({ solo: true });
+    const own = await pairedPeer(world, 'local');
+    using good = program(world, itself(own));
+    await good.connect();
+    const { manifest } = world.host().server.registry.getWorker(own.installationId)!;
+    await good.disconnect();
+    for (const name of ['no\nop', 'no\u202Eop']) {
+      const [noop] = Object.values(manifest.workflows['probe']!.activities);
+      const activities = { [name]: noop! };
+      const probe = { ...manifest.workflows['probe']!, activities };
+      using bad = program(world, {
+        ...itself(own),
+        manifest: { ...manifest, workflows: { probe } },
+      });
+      expect(String(await rejectionOf(bad.connect()))).toContain('activity name');
     }
   });
 });
@@ -540,45 +701,48 @@ describe('what a restart keeps', () => {
   });
 });
 
-test('the pairing key is in no log, event, audit entry, list answer, address or stored value', async () => {
-  const said: string[] = [];
-  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
-    spyOn(console, level).mockImplementation((...words) => {
-      said.push(Bun.inspect(words));
-    }),
-  );
-  try {
-    await using world = await createWorld({ solo: true });
-    const { engine, server } = world.host();
-    const dispatch = spyOn(engine, 'dispatchEvent');
-    const own = await pairedPeer(world, 'local');
-    using worker = program(world, {
-      ...itself(own),
-      capabilities: announcement(own.destination().scopeId),
-    });
-    await worker.connect();
-    await refused(world, { ...itself(own), queue: 'default' });
-    await refused(world, { ...itself(own), workerId: 'someone-else' });
-    const registered = Bun.inspect(server.registry.getWorker(own.installationId), { depth: 12 });
-    const listed = JSON.stringify(await world.list('local'));
-    const replacement = newKey();
-    await own.rotate(replacement);
-    await world.revoke(own.installationId, 'local');
-    await refused(world, itself(own, replacement));
-    const events = dispatch.mock.calls.map(([event]) => Bun.inspect(event, { depth: 8 }));
-    dispatch.mockRestore();
+test.each(INSTALLS)(
+  'on $install the pairing key is in no log, event, audit entry, list answer, address or stored value',
+  async ({ options, actor }) => {
+    const said: string[] = [];
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+      spyOn(console, level).mockImplementation((...words) => {
+        said.push(Bun.inspect(words));
+      }),
+    );
+    try {
+      await using world = await createWorld(options);
+      const { engine, server } = world.host();
+      const dispatch = spyOn(engine, 'dispatchEvent');
+      const own = await pairedPeer(world, actor);
+      using worker = program(world, {
+        ...itself(own),
+        capabilities: announcement(own.destination().scopeId),
+      });
+      await worker.connect();
+      await refused(world, { ...itself(own), queue: 'default' });
+      await refused(world, { ...itself(own), workerId: 'someone-else' });
+      const registered = Bun.inspect(server.registry.getWorker(own.installationId), { depth: 12 });
+      const listed = JSON.stringify(await world.list(actor));
+      const replacement = newKey();
+      await own.rotate(replacement);
+      await world.revoke(own.installationId, actor);
+      await refused(world, itself(own, replacement));
+      const events = dispatch.mock.calls.map(([event]) => Bun.inspect(event, { depth: 8 }));
+      dispatch.mockRestore();
 
-    const stored: string[] = [];
-    for await (const [key, value] of world.storage().scan(''))
-      stored.push(key, Buffer.from(value).toString('latin1'));
-    const everything = { said, logged: world.logged, events, registered, listed, stored };
-    const text = JSON.stringify({ ...everything, audit: await world.audit() });
-    // The scan reads what it should: each part of it is there.
-    expect(events.length).toBeGreaterThan(0);
-    for (const part of [registered, listed, stored.join()])
-      expect(part).toContain(own.installationId);
-    expect(text.includes(SECRET_MARKER)).toBe(false);
-  } finally {
-    for (const spy of spies) spy.mockRestore();
-  }
-});
+      const stored: string[] = [];
+      for await (const [key, value] of world.storage().scan(''))
+        stored.push(key, Buffer.from(value).toString('latin1'));
+      const everything = { said, logged: world.logged, events, registered, listed, stored };
+      const text = JSON.stringify({ ...everything, audit: await world.audit() });
+      // The scan reads what it should: each part of it is there.
+      expect(events.length).toBeGreaterThan(0);
+      for (const part of [registered, listed, stored.join()])
+        expect(part).toContain(own.installationId);
+      expect(text.includes(SECRET_MARKER)).toBe(false);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  },
+);

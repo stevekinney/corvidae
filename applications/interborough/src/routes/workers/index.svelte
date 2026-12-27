@@ -96,7 +96,7 @@
   import type { WorkerManifestDiagnostics } from './worker-manifest-diagnostics.ts';
   import WorkerDiagnosticsSection from './worker-diagnostics-section.svelte';
   import WorkersEmpty from './workers-empty.svelte';
-  import type { PairedStanding } from './paired-workers-data.ts';
+  import type { EnrolledWorker, PairedStanding } from './paired-workers-data.ts';
   import PairedWorkersSection from './paired-workers-section.svelte';
   import WorkersLiveStatus from './workers-live-status.svelte';
   import {
@@ -284,14 +284,14 @@
 
   function openDrainDialog(target: DrainTarget): void {
     drainRefusal = null;
-    drainObserved = drainFingerprint(workersQuery.data?.everyWorker ?? [], target);
+    drainObserved = drainFingerprint(workersQuery.data?.items ?? [], target);
     drainTarget = target;
     drainDialogOpen = true;
   }
 
   function handleDrainConfirm(reason: string | undefined): void {
     if (!drainTarget) return;
-    if (drainFingerprint(workersQuery.data?.everyWorker ?? [], drainTarget) !== drainObserved) {
+    if (drainFingerprint(workersQuery.data?.items ?? [], drainTarget) !== drainObserved) {
       drainDialogOpen = false;
       drainRefusal = `${drainTarget.kind === 'deployment' ? 'That deployment' : 'That worker'} changed while the dialog was open, so nothing was drained. Check how it is now, then drain it again if you still mean to.`;
       return;
@@ -661,6 +661,8 @@
   }
   /** What the paired Workers' section has to show, which it says itself. */
   let paired = $state<PairedStanding>('reading');
+  /** What that section last read, for the Deployments tab to say whose a deployment is. */
+  let pairedWorkers = $state.raw<readonly EnrolledWorker[]>();
   // A page that may turn out to have no Workers of either kind stays a skeleton until both lists
   // have answered, so it never draws one layout and then the other. "Cancel" ends the wait.
   const settling = $derived(
@@ -768,6 +770,7 @@
       <PairedWorkersSection
         above={settling ? 'loading' : inProcessOnly && !locked ? 'empty' : 'other'}
         bind:standing={paired}
+        bind:records={pairedWorkers}
       />
     {/key}
 
@@ -945,7 +948,7 @@
               </TabPanel>
 
               <TabPanel lazy value="deployments">
-                <DeploymentsPanel workers={workersQuery.data?.everyWorker ?? []} />
+                <DeploymentsPanel workers={workersQuery.data?.everyWorker ?? []} {pairedWorkers} />
               </TabPanel>
 
               <TabPanel lazy value="conformance">

@@ -312,6 +312,7 @@ test.describe('personal worker enrollment', () => {
       await dialog(page).getByRole('button', { name: 'Done' }).click();
       const row = pairedSection(page).locator('[data-worker]', { hasText: E2E_FLEET_WORKER_ID });
       await expect(row).toHaveCount(1);
+      const installationId = (await row.getAttribute('data-worker'))!;
 
       // It runs, and shows once: in its own section, and not among the connected ones (COR-3273).
       running = await worker.start();
@@ -324,12 +325,14 @@ test.describe('personal worker enrollment', () => {
 
       // Its build counts it, because a build in use must not look like one that can be removed.
       await page.goto('/health/workers?tab=deployments');
-      const build = page
-        .getByRole('region', { name: 'corvidae-personal-worker', exact: true })
-        .getByRole('row')
-        .last();
-      // Another journey's Worker may be on the same build.
-      await expect(build).toContainText(/[1-9]\d* workers?, \d+\/\d+ in flight/);
+      const deployment = page.getByRole('region', {
+        name: `corvidae-personal-worker.${installationId}`,
+        exact: true,
+      });
+      await expect(deployment).toContainText(
+        `${E2E_FLEET_WORKER_ID} runs this. See it in Paired Workers, above.`,
+      );
+      await expect(deployment.getByRole('row').last()).toContainText('1 worker, 0/1 in flight');
 
       await running.stop();
       await page.goto('/health/workers');

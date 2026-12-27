@@ -141,6 +141,7 @@ const MEMBERS = [
   ['other-admin', 'user', ['workspace:use', 'workspace:manage']],
   ['bob', 'user', ['workspace:use']],
   ['robot', 'service', ['workspace:use', 'workspace:manage']],
+  ['operator', 'user', ['workspace:use', 'workspace:manage', 'deployment:operate']],
 ] as const;
 
 function members(workspaceId: string): Map<string, WorkspaceMembership> {
@@ -231,8 +232,12 @@ export async function createWorld(options: WorldOptions = {}) {
   let running: Host | undefined;
   const workspaceAuthentication = {
     authentication: {
+      // A member's key is the member's own name. Any other key is a stranger's, and is not repeated.
       resolveApiKeyPrincipal: async (key: string) =>
-        principalFromApiKey({ subject: key, scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES] }),
+        principalFromApiKey({
+          subject: MEMBERS.some(([actorId]) => actorId === key) ? key : 'a-stranger',
+          scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES],
+        }),
     },
     workspace: {
       workspaceId,

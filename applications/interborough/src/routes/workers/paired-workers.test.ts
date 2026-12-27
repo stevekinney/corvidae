@@ -6,7 +6,6 @@ import { cleanup, fireEvent, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { queryKeys } from '~/src/lib/query.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { openAdvanced, ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
 import { diagnosticsBody, version } from './deployments-test-support.test-support.ts';
@@ -343,12 +342,13 @@ describe('how to start an offline Worker', () => {
 
 /** COR-3273, AC12. */
 describe('a paired Worker that is running', () => {
+  const ITS_DEPLOYMENT = `corvidae-personal-worker.${FIRST}`;
   const session = worker({
     id: FIRST,
     queue: `worker-${FIRST}`,
-    deploymentName: 'corvidae-personal-worker',
+    deploymentName: ITS_DEPLOYMENT,
   });
-  const reported = deployment({ deploymentName: 'corvidae-personal-worker' });
+  const reported = deployment({ deploymentName: ITS_DEPLOYMENT });
   const itsQueue = queue({ queue: `worker-${FIRST}` });
   const presence = { state: 'connected', connections: [] } as {
     state: 'connected';
@@ -387,62 +387,72 @@ describe('a paired Worker that is running', () => {
     expect(page.section.querySelectorAll('[data-worker]')).toHaveLength(1);
   });
 
-  // `other` is an ordinary worker on the same program, whose own detail shows the deployment too.
-  test.each([
-    ['the Deployments tab', '/health/workers?tab=deployments', []],
-    [
-      'the detail of another worker on the same program',
-      '/health/workers?worker=other',
-      [worker({ id: 'other', deploymentName: 'corvidae-personal-worker', buildId: 'theirs' })],
-    ],
-  ])('counts on its build in %s, which cannot be removed under it', async (_, path, others) => {
-    router.navigate(path, { replace: true });
-    host.workers = [enrolled({ presence })];
+  /** The Deployments tab, where each of `deployments` has one draining build of its own. */
+  async function deploymentsTab(deployments: readonly string[]) {
+    router.navigate('/health/workers?tab=deployments', { replace: true });
     routeHappyPaths(fleet, {
-      workers: [...others, { ...session, buildId: 'its-build', inFlight: 0 }],
+      workers: [{ ...session, buildId: 'its-build', inFlight: 0 }],
       deployments: [reported],
       queues: [queue()],
     });
-    const builds = [
-      version('its-build', { deploymentName: 'corvidae-personal-worker', state: 'draining' }),
-    ];
-    fleet.routeJsonRpcMethodBy('weft.worker.deployments.diagnostics', () =>
-      diagnosticsBody(builds, null),
+    const builds = deployments.map((deploymentName) =>
+      version('its-build', { deploymentName, state: 'draining' }),
+    );
+    fleet.routeJsonRpcMethodBy('weft.worker.deployments.diagnostics', ({ deploymentName: one }) =>
+      diagnosticsBody(
+        builds.filter(({ deploymentName }) => one === undefined || deploymentName === one),
+        null,
+      ),
     );
     const page = new Page(clock, WorkersRoute);
     await settle();
     await openAdvanced(page.view);
     await settle();
-    const deployed = page.view.getByRole('region', { name: 'corvidae-personal-worker' });
-    const row = within(deployed).getByRole('row', { name: /its-build/ });
+    return { page, region: (name: string) => page.view.getByRole('region', { name }) };
+  }
+
+  test('counts on its build in the Deployments tab, which cannot be removed under it', async () => {
+    host.workers = [enrolled({ presence })];
+    const { page, region } = await deploymentsTab([ITS_DEPLOYMENT]);
+    const row = within(region(ITS_DEPLOYMENT)).getByRole('row', { name: /its-build/ });
     expect(page.text(row)).toContain('1 worker, 0/4 in flight');
     expect(page.text(row)).toContain('Cannot remove: 1 connected worker still reports build');
     expect(within(row).getByRole<HTMLButtonElement>('button', { name: 'Remove' }).disabled).toBe(
       true,
     );
-    expect(page.text(deployed)).toContain(
-      'Paired Workers run this program. See each one in Paired Workers, above.',
+  });
+
+  test('is named under its deployment by its pairing, and never by what it announced', async () => {
+    const [unknown, ordinary] = [
+      `corvidae-personal-worker.${crypto.randomUUID()}`,
+      'corvidae-personal-worker',
+    ];
+    const other = `corvidae-personal-worker.${SECOND}`;
+    host.workers = [
+      enrolled({ presence }),
+      enrolled({ installationId: SECOND, label: 'Old desktop', state: 'revoked' }),
+    ];
+    const { page, region } = await deploymentsTab([ITS_DEPLOYMENT, other, unknown, ordinary]);
+    const heading = (name: string) => page.text(region(name));
+    expect(heading(ITS_DEPLOYMENT)).toContain(
+      'Studio laptop runs this. See it in Paired Workers, above.',
     );
+    expect(heading(other)).toContain('Old desktop ran this. No longer paired.');
+    expect(heading(unknown)).toContain('No longer paired.');
+    expect(heading(ordinary)).not.toContain('paired.');
+    // Its access goes while the tab is open.
+    await page.openRemoval(FIRST);
+    await page.confirmRemoval(FIRST);
+    expect(heading(ITS_DEPLOYMENT)).toContain('Studio laptop ran this. No longer paired.');
   });
 
-  test('that connects while its deployment is being drained stops the drain', async () => {
-    router.navigate('/health/workers?worker=other', { replace: true });
-    const other = worker({ id: 'other', deploymentName: 'corvidae-personal-worker' });
-    routeHappyPaths(fleet, { workers: [other] });
-    fleet.routeJsonRpcMethod('weft.worker.deployments.diagnostics', diagnosticsBody([], null));
-    fleet.routeJsonRpcMethod('weft.deployments.drain', { ok: true });
-    const page = new Page(clock, WorkersRoute);
-    await settle();
-    await openAdvanced(page.view);
-    await settle();
-    await page.press('Drain deployment', document.body);
-    routeHappyPaths(fleet, { workers: [other, session] });
-    await page.queryClient.invalidateQueries({ queryKey: queryKeys.workers.list() });
-    await page.press('Drain deployment');
-    expect(page.text(document.body)).toContain('That deployment changed while the dialog was open');
+  test('is not called unpaired while nobody can say', async () => {
+    host.refuse('list', 403);
+    const { page, region } = await deploymentsTab([ITS_DEPLOYMENT]);
+    expect(page.text(region(ITS_DEPLOYMENT))).not.toContain('paired.');
   });
 
-  test('keeps in the lists what is not only its own', async () => {
+  test('keeps in the lists what is not its own', async () => {
     router.navigate('/health/workers?tab=queues', { replace: true });
     routeHappyPaths(fleet, {
       workers: [session, worker({ id: 'other', deploymentName: 'corvidae-personal-worker' })],

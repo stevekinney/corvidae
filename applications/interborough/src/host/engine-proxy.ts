@@ -186,7 +186,7 @@ export type WebSocketRelayData = {
   upstreamOpen: boolean;
   /** Told what a Worker's socket does (COR-3273). Every relayed engine socket may be a Worker's. */
   watch?: WorkerStreamWatch;
-  /** The host closed the socket itself, so nothing more is relayed. */
+  /** The host closed the socket itself, so Weft's side isn't opened. If it was, it is closed too. */
   terminated?: boolean;
 };
 
@@ -294,16 +294,15 @@ export const webSocketRelayHandlers: Bun.WebSocketHandler<WebSocketRelayData> = 
       const registered = data.watch === undefined ? undefined : registeredWorker(event.data);
       // Before the Worker hears of it, so what it reads next already counts it.
       if (registered !== undefined) data.watch?.registered(registered);
-      if (data.terminated !== true) client.send(event.data);
+      client.send(event.data);
     });
     upstreamSocket.addEventListener('close', (event) => {
       data.watch?.closed();
-      if (data.terminated !== true) client.close(event.code, event.reason);
+      client.close(event.code, event.reason);
     });
     upstreamSocket.addEventListener('error', () => client.close(1011, 'Upstream WebSocket error'));
   },
   message(client, message) {
-    if (client.data.terminated === true) return;
     const relayed = normalizeMessage(message);
     if (client.data.upstreamOpen) client.data.socket?.send(relayed);
     else client.data.pending.push(relayed);
