@@ -1791,7 +1791,15 @@
       aria-label={labels.composerUnavailable}
     >
       <div class="chat-input-blocked-message">
-        <TriangleAlert class="chat-input-blocked-glyph cinder-icon-sm" aria-hidden="true" />
+        {#if blocked.tone === 'info'}
+          <Info
+            class="chat-input-blocked-glyph cinder-icon-sm"
+            data-tone="info"
+            aria-hidden="true"
+          />
+        {:else}
+          <TriangleAlert class="chat-input-blocked-glyph cinder-icon-sm" aria-hidden="true" />
+        {/if}
         <p class="chat-input-blocked-reason">{blocked.reason}</p>
       </div>
       {#if blocked.action !== undefined || blocked.link !== undefined}
@@ -2936,6 +2944,10 @@
     flex: none;
     margin-block-start: calc((1lh - 1rem) / 2);
     color: var(--cinder-status-warning-text);
+  }
+
+  .chat-input-blocked :global(.chat-input-blocked-glyph[data-tone='info']) {
+    color: var(--cinder-status-info-text);
   }
 
   .chat-input-blocked-reason {

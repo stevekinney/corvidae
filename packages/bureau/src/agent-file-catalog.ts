@@ -582,6 +582,9 @@ export interface AgentFileCatalogOptions {
    * {@link AgentFileCatalogOptions.tools}. A name in neither is `unknown-tool`.
    */
   readonly unavailableTools?: ReadonlySet<string> | undefined;
+  /** The tools this kind of host never offers, as {@link BureauOptions.unsupportedTools} says (COR-3660). */
+  readonly unsupportedTools?:
+    Readonly<Record<string, { readonly reason: string; readonly remedy: string }>> | undefined;
   readonly models: Pick<Models, 'catalog' | 'summarizer'>;
   /** Turns a catalog model into the function a run calls. The host holds the credentials. */
   readonly resolveGenerate: (descriptor: BackendDescriptor) => GenerateFunction;
@@ -1131,7 +1134,30 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     };
   }
 
+  /**
+   * COR-3660 — the first tool of `definition` that this kind of host never offers, as a problem. It
+   * is asked before anything else, because no other change to the file or the setup helps, and a
+   * write is refused for it too.
+   */
+  function checkUnsupportedTools(definition: AgentFileDefinition): AgentFileProblem | undefined {
+    const unsupported = options.unsupportedTools ?? {};
+    for (const name of definition.tools) {
+      const refusal = Object.hasOwn(unsupported, name) ? unsupported[name] : undefined;
+      if (refusal === undefined || Object.hasOwn(options.tools, name)) continue;
+      return {
+        code: 'unavailable-on-host',
+        message: refusal.reason,
+        issues: [{ path: 'tools', message: refusal.remedy, reference: name }],
+      };
+    }
+    return undefined;
+  }
+
   function resolveCodex(definition: AgentFileDefinition) {
+    const resolved = options.codexFileAgent?.(definition);
+    // A host that never runs Codex says so whatever else the file holds.
+    if (resolved !== undefined && 'code' in resolved && resolved.code === 'unavailable-on-host')
+      return resolved;
     if (
       definition.tools.length > 0 ||
       definition.models !== undefined ||
@@ -1152,7 +1178,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       } satisfies AgentFileProblem;
     }
     return (
-      options.codexFileAgent?.(definition) ??
+      resolved ??
       ({
         code: 'needs-setup',
         message: 'Codex is unavailable on this host.',
@@ -1173,6 +1199,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
      */
     guardrails?: readonly OwnerGuardrailCopy[],
   ): { readonly descriptor: BackendDescriptor } | { readonly problem: AgentFileProblem } {
+    const unsupported = checkUnsupportedTools(definition);
+    if (unsupported !== undefined) return { problem: unsupported };
     if (definition.codex !== undefined) {
       const resolved = resolveCodex(definition);
       return 'code' in resolved ? { problem: resolved } : { descriptor: resolved.descriptor };

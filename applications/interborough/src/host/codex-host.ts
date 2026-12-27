@@ -16,7 +16,7 @@ import {
 } from '@lostgradient/operative-codex';
 import { openAIResponsesRows } from '@lostgradient/operative-openai';
 import { statSync } from 'node:fs';
-import { access, mkdir } from 'node:fs/promises';
+import { access, mkdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 
 import {
@@ -27,10 +27,18 @@ import {
 } from './codex-connections.ts';
 import { processEnvironment } from './environment-configuration.ts';
 
+/** Why a host with members never runs Codex, wherever a person meets it (COR-3660). */
+export const CODEX_ONE_PERSON_ONLY = 'Codex runs only on a one-person install of Interborough.';
+
 /** Host services and credentials used to run Codex. */
 export interface CodexHostOptions {
   /** Home directory for the managed installation. */
   readonly home: string | undefined;
+  /**
+   * Why this host never runs Codex, as a person reads it (COR-3660). While it is set no part of
+   * Codex starts, whatever the home holds and whatever is configured.
+   */
+  readonly unavailable?: string | undefined;
   /** The ChatGPT plan as it is lent to Codex. */
   readonly plan: CodexPlan;
   /** Whether Codex is enabled now. */
@@ -72,9 +80,12 @@ function translated(runner: ExternalRunner, billing: CodexBilling): ExternalRunn
 
 /** The local installation and credential choices shared by the plugin and its settings. */
 export function createCodexHost(options: CodexHostOptions) {
-  const directory = options.home === undefined ? undefined : join(options.home, 'codex');
+  // What the home may hold from when it ran Codex. Only `stopLeftoverServer` uses it on a host that
+  // never runs Codex; everything else asks for `directory`, which such a host does not have.
+  const homeDirectory = options.home === undefined ? undefined : join(options.home, 'codex');
+  const directory = options.unavailable === undefined ? homeDirectory : undefined;
   const installDirectory =
-    directory === undefined ? undefined : join(directory, PINNED_CODEX_VERSION);
+    homeDirectory === undefined ? undefined : join(homeDirectory, PINNED_CODEX_VERSION);
   const installed =
     installDirectory === undefined
       ? undefined
@@ -154,6 +165,9 @@ export function createCodexHost(options: CodexHostOptions) {
   }
 
   const resolveFileAgent: NonNullable<BureauOptions['codexFileAgent']> = (definition) => {
+    if (options.unavailable !== undefined) {
+      return { code: 'unavailable-on-host', message: options.unavailable };
+    }
     if (directory === undefined || !options.enabled() || baseDescriptor === undefined) {
       return { code: 'needs-setup', message: 'Codex is unavailable on this host.' };
     }
@@ -234,6 +248,47 @@ export function createCodexHost(options: CodexHostOptions) {
     await installPinnedCodex(directory, installDirectory);
   }
 
+  /**
+   * Ends the Codex server this home left running before it had members (COR-3660), for the plan and
+   * for a key. The server outlives the host that started it. Nothing here fails: what could not be
+   * ended is said through `warn`.
+   */
+  async function stopLeftoverServer(warn: (message: string) => void): Promise<void> {
+    if (options.unavailable === undefined || homeDirectory === undefined) return;
+    const sessions = join(homeDirectory, 'sessions');
+    const mayStillRun = (cause: string) =>
+      warn(
+        `A Codex server may still be running for this home. ${cause} To end it, run: CODEX_HOME='${sessions}' codex app-server daemon stop (Codex ${PINNED_CODEX_VERSION}).`,
+      );
+    try {
+      // No folder means Codex never ran here; one that cannot be looked at may hold a server's record.
+      const found = await realpath(sessions).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+      });
+      if (found === undefined) return;
+      // A folder that leads out of this home belongs to something else, so it is left alone.
+      if (found !== join(await realpath(homeDirectory), 'sessions')) {
+        mayStillRun('Its sessions folder is a link to another folder.');
+        return;
+      }
+      const program = await locate();
+      if (program.status !== 'ready') {
+        mayStillRun(`Codex ${PINNED_CODEX_VERSION} was not found.`);
+        return;
+      }
+      const { stopManagedCodex } = await import('@lostgradient/codex-app-server');
+      const stops = await Promise.allSettled(
+        (['plan-token', 'api-key'] as const).map((kind) =>
+          stopManagedCodex(program.executable, sessions, kind),
+        ),
+      );
+      if (stops.some(({ status }) => status === 'rejected')) mayStillRun('It did not stop.');
+    } catch {
+      mayStillRun('It could not be checked.');
+    }
+  }
+
   const plugin: BureauPluginEntry = {
     source: 'package',
     location: '@lostgradient/interborough/codex',
@@ -279,10 +334,22 @@ export function createCodexHost(options: CodexHostOptions) {
 
   return {
     plugin,
+    /** The Codex tools this host never offers, each with why and what a person can do about it. */
+    unsupportedTools:
+      options.unavailable === undefined
+        ? {}
+        : {
+            'codex:delegate': {
+              reason: options.unavailable,
+              remedy:
+                'An administrator can remove the Codex tool from this agent’s file to use it again.',
+            },
+          },
     resolveFileAgent,
     restoreModels,
     disconnectPlan: connections.disconnectPlan,
     keyChanged: connections.keyChanged,
+    stopLeftoverServer,
     close: connections.close,
     async modelChoices() {
       await refreshModels();
@@ -300,7 +367,13 @@ export function createCodexHost(options: CodexHostOptions) {
       return found.status === 'ready';
     },
     async status() {
-      if (directory === undefined) return { available: false, release: PINNED_CODEX_VERSION };
+      if (directory === undefined) {
+        return {
+          available: false,
+          release: PINNED_CODEX_VERSION,
+          ...(options.unavailable === undefined ? {} : { reason: options.unavailable }),
+        };
+      }
       const [found, account] = await Promise.all([locate(), connections.account()]);
       return {
         available: true,

@@ -2,7 +2,7 @@
   "name": "@lostgradient/personal-worker",
   "version": "0.0.0",
   "private": true,
-  "description": "The personal Worker command: an isolated installation home, its status, pairing with one controller, model connections and an exclusive instance guard.",
+  "description": "The personal Worker command: an isolated installation home, its status, pairing with one controller, model connections, its foreground Worker and an exclusive instance guard.",
   "type": "module",
   "bin": {
     "corvidae-worker": "src/main.ts"
@@ -20,12 +20,17 @@
     "@lostgradient/chatgpt-sign-in": "workspace:*",
     "@lostgradient/cryptography": "workspace:*",
     "@lostgradient/host-eligibility": "workspace:*",
+    "@lostgradient/lifecycle": "workspace:*",
     "@lostgradient/model-connections": "workspace:*",
     "@lostgradient/operative-openai": "workspace:*",
     "@lostgradient/process-lease": "workspace:*",
     "@lostgradient/storage": "workspace:*",
     "@lostgradient/storage-bun-sqlite": "workspace:*",
-    "@lostgradient/worker-host": "workspace:*"
+    "@lostgradient/weft": "workspace:*",
+    "@lostgradient/worker-host": "workspace:*",
+    "armorer": "workspace:*",
+    "conversationalist": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@lostgradient/testing": "workspace:*",
@@ -33,7 +38,6 @@
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "oxlint": "catalog:",
-    "typescript": "catalog:",
-    "zod": "catalog:"
+    "typescript": "catalog:"
   }
 }

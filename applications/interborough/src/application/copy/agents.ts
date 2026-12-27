@@ -499,6 +499,8 @@ export const AGENT_EDITOR_COPY = {
       'Its file was edited or replaced after this page loaded, so nothing was saved or deleted. Reloading shows what is on disk and discards your unsaved edits.',
     action: 'Reload from disk',
   },
+  /** Over the host's own reason, for an agent this kind of host never runs (COR-3660). */
+  unavailableHereTitle: 'This agent is unavailable on this install',
   invalid: {
     title: 'This agent’s file is invalid',
     description: 'Interborough cannot run it until the file is fixed. Edit the file, then reload.',
@@ -594,6 +596,8 @@ export const AGENTS_COPY = {
   stillLoading: 'Still loading agents. This is taking longer than usual.',
   /** The accessible name of the list of agent files the Bureau cannot use. */
   invalidListLabel: 'Agent files with a problem',
+  /** The heading and accessible name of the agents this kind of host never runs (COR-3660). */
+  unavailableHereLabel: 'Unavailable on this install',
   /** The Memory tab with the agent's memory count; `more` is true when pages of it are unread. */
   memoryWithCount: (shown: number, more: boolean): string => `Memory ${shown}${more ? '+' : ''}`,
   fileVersion: 'File version',

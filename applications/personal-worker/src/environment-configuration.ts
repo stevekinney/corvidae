@@ -18,6 +18,14 @@ export function readContainerEnvironment(): HostProbes['environment'] {
 }
 
 /**
+ * Has Bun verify every certificate. A `fetch` says so for each request, but the WebSocket to the
+ * engine carries the engine key and reads this variable instead.
+ */
+export function requireVerifiedCertificates(): void {
+  delete process.env['NODE_TLS_REJECT_UNAUTHORIZED'];
+}
+
+/**
  * Keeps a loopback controller off the host's proxy. Plain HTTP is allowed only there, and a proxy
  * would read the code and proof. HTTPS through a proxy is a tunnel it cannot read.
  */

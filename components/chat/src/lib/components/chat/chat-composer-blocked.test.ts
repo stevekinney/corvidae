@@ -93,6 +93,18 @@ describe('a blocked composer', () => {
     expect(row.querySelector('button, a')).toBeNull();
   });
 
+  test('an informational reason has the info icon and no warning', () => {
+    const { container } = render(ChatInput, {
+      id: 'blocked-info',
+      status: { kind: 'blocked', reason: BLOCKED_REASON, tone: 'info' },
+    });
+
+    const row = container.querySelector('[data-chat-composer-status="blocked"]')!;
+    expect(row.textContent).toContain(BLOCKED_REASON);
+    expect(row.querySelector('svg.lucide-info')).not.toBeNull();
+    expect(row.querySelector('svg.lucide-triangle-alert')).toBeNull();
+  });
+
   test('the action is a secondary button that calls onclick; the link is a quiet ghost beside it', async () => {
     const calls: string[] = [];
     const { container } = render(ChatInput, {

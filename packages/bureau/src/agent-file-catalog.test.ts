@@ -209,3 +209,71 @@ describe('a file that names the tools of a disabled plugin (COR-2236)', () => {
     expect(await readdir(directory)).toEqual([]);
   });
 });
+
+describe('what this kind of host never offers (COR-3660)', () => {
+  const unsupportedTools = {
+    'demo:lookup': { reason: 'Not on this host.', remedy: 'Remove the tool.' },
+  };
+  const refusal = {
+    code: 'unavailable-on-host',
+    message: 'Not on this host.',
+    issues: [{ path: 'tools', message: 'Remove the tool.' }],
+  };
+
+  it('says so for a file that lists the tool, before anything else that is wrong with it', async () => {
+    const { catalog, put } = await start({
+      watch: false,
+      unsupportedTools,
+      unavailableTools: new Set(['demo:lookup']),
+    });
+    for (const model of [KNOWN_MODEL, 'nobody/knows'])
+      await put(
+        `${model === KNOWN_MODEL ? 'known' : 'unknown'}.md`,
+        ['---', `model: ${model}`, "tools: ['demo:lookup']", '---', 'Look it up.', ''].join('\n'),
+      );
+    await catalog.refresh();
+    expect(catalog.list()).toMatchObject([
+      { id: 'known', state: 'invalid', problem: refusal },
+      { id: 'unknown', state: 'invalid', problem: refusal },
+    ]);
+  });
+
+  it('refuses to write the tool, and leaves it alone where the host offers it', async () => {
+    const definition = { model: KNOWN_MODEL, tools: ['demo:lookup'], instructions: 'Look it up.' };
+    const { catalog, directory } = await start({ watch: false, unsupportedTools });
+    const refused = await catalog.create('helper', definition).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refused).toMatchObject({ code: refusal.code, problem: refusal });
+    expect(await readdir(directory)).toEqual([]);
+
+    const offered = await start({
+      watch: false,
+      unsupportedTools,
+      tools: { 'demo:lookup': lookupTool },
+    });
+    await offered.catalog.create('helper', definition);
+    expect(offered.catalog.find('helper')).toBeDefined();
+  });
+
+  it('gives the host’s refusal of a Codex agent, whatever else the file holds', async () => {
+    const problem = { code: 'unavailable-on-host', message: 'Not on this host.' } as const;
+    const { catalog, put } = await start({ watch: false, codexFileAgent: () => problem });
+    await put(
+      'direct.md',
+      [
+        '---',
+        'model: codex/gpt-5',
+        'codex:',
+        '  workingDirectory: /tmp',
+        "tools: ['lookup-order']",
+        '---',
+        'Work.',
+        '',
+      ].join('\n'),
+    );
+    await catalog.refresh();
+    expect(catalog.list()).toMatchObject([{ id: 'direct', state: 'invalid', problem }]);
+  });
+});

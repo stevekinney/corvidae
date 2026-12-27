@@ -298,6 +298,8 @@ export async function stopManagedCodex(
     await execute(executable, ['app-server', 'daemon', 'stop'], {
       env: { ...defaultChildEnvironment(), CODEX_HOME: home },
       timeout: 30_000,
+      // A command that ignores the end signal would outlive the limit, and its caller would wait on.
+      killSignal: 'SIGKILL',
       maxBuffer: 1024 * 1024,
     });
   } catch {

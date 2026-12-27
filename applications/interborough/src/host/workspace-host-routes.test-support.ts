@@ -7,6 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CODEX_ONE_PERSON_ONLY } from './codex-host.ts';
 import { startHost, type Host } from './host.ts';
 import {
   petsDocument,
@@ -101,6 +102,8 @@ export async function exerciseAdministratorRoutes(
       body?: Record<string, unknown>;
       /** What the administrator is answered; 200 when left out. */
       administrator?: 403;
+      /** What the administrator's answer holds, where that is part of the contract. */
+      says?: string;
     }> = [
       { key: 'GET /host/providers', path: '/host/providers' },
       {
@@ -121,9 +124,15 @@ export async function exerciseAdministratorRoutes(
       { key: 'POST /host/chatgpt/sign-in', path: '/host/chatgpt/sign-in' },
       { key: 'DELETE /host/chatgpt', path: '/host/chatgpt' },
       { key: 'DELETE /host/providers/:name', path: '/host/providers/anthropic', body: {} },
-      { key: 'GET /host/codex/models', path: '/host/codex/models' },
-      { key: 'GET /host/codex', path: '/host/codex' },
-      { key: 'POST /host/codex/install', path: '/host/codex/install' },
+      // A host with members never runs Codex (COR-3660): it lists no model, and says why.
+      { key: 'GET /host/codex/models', path: '/host/codex/models', says: '"enabled":false' },
+      { key: 'GET /host/codex', path: '/host/codex', says: CODEX_ONE_PERSON_ONLY },
+      {
+        key: 'POST /host/codex/install',
+        path: '/host/codex/install',
+        administrator: 403,
+        says: CODEX_ONE_PERSON_ONLY,
+      },
       { key: 'GET /host/plugins', path: '/host/plugins' },
       {
         key: 'PUT /host/plugins/:name',
@@ -233,9 +242,10 @@ export async function exerciseAdministratorRoutes(
         if (actor === 'foreign' || actor === 'removed') {
           expect(response.status, `${entry.key} ${actor}`).toBe(403);
           expect(text).toBe('Workspace membership required');
-        } else if (actor === 'admin')
+        } else if (actor === 'admin') {
           expect(response.status, `${entry.key} administrator`).toBe(entry.administrator ?? 200);
-        else expect(response.status, `${entry.key} ${actor}`).toBe(403);
+          expect(text, `${entry.key} administrator`).toContain(entry.says ?? '');
+        } else expect(response.status, `${entry.key} ${actor}`).toBe(403);
         expect(text.includes('route-provider-secret')).toBe(false);
         expect(text.includes('route-fixture-token')).toBe(false);
         expect(text.includes('route-integration-secret')).toBe(false);

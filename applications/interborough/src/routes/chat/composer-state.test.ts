@@ -69,6 +69,21 @@ describe('a blocked composer', () => {
     expect(enabled).toBe(1);
   });
 
+  test('says why this host never runs the agent, before any other cause (COR-3660)', () => {
+    const others = { ended: true, noProvider: true };
+    expect(
+      composerStatusOf(facts({ ...others, refused: { reason: 'Not here.', newChat: true } })),
+    ).toEqual({
+      kind: 'blocked',
+      reason: 'Not here.',
+      tone: 'info',
+      action: { label: 'New chat', href: '/chats/new' },
+    });
+    expect(
+      composerStatusOf(facts({ ...others, refused: { reason: 'Not here.', newChat: false } })),
+    ).toEqual({ kind: 'blocked', reason: 'Not here.', tone: 'info' });
+  });
+
   test('says no agent can create workflows once, with a link to Agents', () => {
     expect(
       composerStatusOf(facts({ noWorkflowAgent: true, agentsHref: '/agents', noProvider: true })),

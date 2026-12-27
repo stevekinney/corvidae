@@ -95,6 +95,8 @@ export type AgentFileProblemCode =
   | 'unknown-model'
   | 'unknown-tool'
   | 'needs-setup'
+  // This kind of host never offers what the file uses, whatever is set up; the message says why.
+  | 'unavailable-on-host'
   | 'unknown-approval-tool'
   | 'missing-reference'
   | 'reference-unresolved'

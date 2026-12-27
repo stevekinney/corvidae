@@ -167,7 +167,7 @@ function isEmptyDatabase(path: string): boolean {
 }
 
 /** The stored record, read without changing it and without creating the database. */
-async function readEnrollment(
+export async function readEnrollment(
   home: string,
   ports: PairingPorts,
 ): Promise<EnrollmentRecord | undefined> {
@@ -193,7 +193,7 @@ function newCredential(): Promise<WorkerCredential> {
 }
 
 /** Runs one operation of the host binding over this home's storage and secrets. */
-async function withBinding<Value>(
+export async function withBinding<Value>(
   home: string,
   ports: PairingPorts,
   controlPlane: { origin: string; scopeId: string },
@@ -201,6 +201,8 @@ async function withBinding<Value>(
   work: (
     binding: ReturnType<typeof createWorkerBinding>,
     report: ControllerReport,
+    /** The storage the binding lives in, open until the work ends. */
+    storage: Storage,
   ) => Promise<Value>,
   claimMayHaveBeenSent?: boolean,
 ): Promise<Value> {
@@ -219,7 +221,7 @@ async function withBinding<Value>(
     createCredential: ports.createCredential ?? newCredential,
     now: ports.now ?? Date.now,
   });
-  return await work(binding, report);
+  return await work(binding, report, storage);
 }
 
 const controllerRefusals: Record<ControllerRefusal, string> = {
@@ -233,7 +235,7 @@ const controllerRefusals: Record<ControllerRefusal, string> = {
   refused: 'The controller refused the request.',
 };
 
-const bindingRefusals: Record<WorkerBindingCode, string> = {
+export const bindingRefusals: Record<WorkerBindingCode, string> = {
   already_bound: 'This installation is already paired.',
   awaiting_confirmation:
     'The controller is waiting for the owner to confirm. Confirm there, then run pair again.',
@@ -449,7 +451,7 @@ export async function reportPairing(
   return unconfirmed ? exitCodes.revocationUnconfirmed : exitCodes.ok;
 }
 
-const pairingStates: Record<PairingStatusReport['state'], string> = {
+export const pairingStates: Record<PairingStatusReport['state'], string> = {
   unpaired: 'not paired',
   pairing: 'started, not confirmed (run pair again)',
   confirmed: 'confirmed, not finished (run pair again)',

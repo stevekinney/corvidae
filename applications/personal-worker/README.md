@@ -1,6 +1,6 @@
 # Personal Worker
 
-`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, and connects a model account the provider permits on a person's own machine. It does not start a Worker or install a service. `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; nothing else uses the network. It runs on macOS and Linux.
+`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, connects a model account the provider permits on a person's own machine, and runs the paired Worker in the foreground for one approved model. It does not install a service. `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; `run` reaches the controller, the engine it is given, the provider and the issuer; nothing else uses the network. It runs on macOS and Linux.
 
 From the corvidae root, after `bun install --frozen-lockfile`:
 
@@ -9,7 +9,7 @@ From the corvidae root, after `bun install --frozen-lockfile`:
 ./applications/personal-worker/src/main.ts status --json
 ```
 
-Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`. That line also stops Bun reading `.env` and `bunfig.toml` from the directory the command is run in; `bun <path>` reads both, so a directory you did not write could redirect the command or run code in it. Requests to an HTTPS controller verify its certificate even when `NODE_TLS_REJECT_UNAUTHORIZED=0` is set.
+Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`. That line also stops Bun reading `.env` and `bunfig.toml` from the directory the command is run in; `bun <path>` reads both, so a directory you did not write could redirect the command or run code in it. Connections to an HTTPS controller and a `wss` engine verify the certificate even when `NODE_TLS_REJECT_UNAUTHORIZED=0` is set.
 
 ## Commands
 
@@ -29,8 +29,9 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 | `refresh`        | Renews the ChatGPT credential now.                            | Yes           |
 | `disconnect`     | Removes a connection and its credential.                      | Yes           |
 | `capability`     | Prints the capability summary, once the owner has opted in.   | With a flag   |
+| `run`            | Starts the paired Worker here and serves one approved model.  | Yes           |
 
-`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `doctor`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair` and `connect` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
+`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `doctor`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair`, `connect` and `run` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
 
 ## Diagnosing
 
@@ -123,7 +124,76 @@ At a terminal, echo stays off from the first prompt until the command ends, and 
 
 `unpair` stops admission, asks the controller to revoke, and deletes the local credentials whether or not the controller answers. Only the owner may revoke, so when it is about to ask the controller it asks you for an owner revocation code (press Enter if you have none, or supply it with `--code-stdin` or `--code-fd`). By then admission has stopped and `unpair` finishes: a prompt that times out, or Ctrl-C there, removes the pairing without the code. It also confirms a revocation the owner already made on the controller. When neither applies, it says that revocation is not confirmed and exits 4. Revoke the installation on the controller before pairing with that controller again, which refuses while it holds the old pairing. `pairing status` keeps reporting the unconfirmed revocation until the installation pairs again.
 
-`pair` and `unpair` hold the instance guard, so they are refused while a Worker runs, and `status` reports them as running. That means `unpair` cannot stop the admissions of a running Worker: stop it first. No shipped command starts one yet.
+`pair` and `unpair` hold the instance guard, so they are refused while a Worker runs, and `status` reports them as running. That means `unpair` cannot stop the admissions of a running Worker: stop it first.
+
+## Running the Worker
+
+`run` keeps the paired installation online as a Weft Worker until it is stopped. It hosts one Activity, `model.generate`, which sends one text prompt to one model over this machine's own connection and returns the text. The installation has to be paired, and the provider connected, first.
+
+```sh
+corvidae-worker run --engine wss://<engine-host>/v1/tasks/<queue>/stream --provider chatgpt --model <model-id>
+corvidae-worker run --engine wss://<engine-host>/v1/tasks/<queue>/stream --provider openai --model <model-id> --key-stdin < engine-key-file
+```
+
+It asks for the engine key without echoing it, or reads it from `--key-stdin` or `--key-fd <n>`; `--timeout <seconds>` bounds that wait (default 120, at most 600). The key is held in memory for this run only. `--provider` and `--model` are your approval, also for this run only: a task that names another connection, payer, model or any tool makes no provider request. `--engine` takes `wss:`, or `ws:` for `localhost`, `127.0.0.1` and `[::1]`, with a `/v1/tasks/<queue>/stream` path and no credentials, query or fragment.
+
+Standard output first names what a controller has to claim for a task, then says when the Worker starts and stops taking work, then has one line for each call:
+
+```text
+Installation: <pairing-installation-id>
+Owner: <principal-id>
+Scope: <scope-id>
+Generation: 1
+Connection: <scope-id>/openai
+Revision: 1
+Billing: api-key
+Model: <model-id>
+Not ready.
+Ready.
+Receipt <operation-id>: succeeded, openai, <model-id>, billed to api-key
+```
+
+A task's input is `{ "model": "<model-id>", "tools": [], "input": { "prompt": "…" } }`, and its result has a `status` and says whether the call was `dispatched`. Weft names an Activity on the wire after its workflow, so `model.generate` is the Activity `generate` of a workflow of type `model`.
+
+Each call also appends one event to `receipts.jsonl` in the home (mode `0600`): the outcome, the token counts the provider reported and who was billed. It holds no prompt, answer, key or charge.
+
+### Stopping and restarting
+
+Ctrl-C or `SIGTERM` stops the Worker with exit 0. The first one takes no more work and gives a running call 30 seconds to finish and the engine to take its result; the second ends both waits. From the second stop, or the end of the 30 seconds, `run` waits for no other computer: not the engine, the provider, the controller or the sign-in service. When a call was ended, or the process was killed, nobody can say whether the provider completed it: its task ends `ambiguous`, its receipt says `started`, and no later start sends it again. The same holds for a workflow's retry of that step. A result the engine did not take before the stop is lost too, so its task also ends `ambiguous` once it is delivered again, though its receipt says `succeeded`. If the controller revokes the pairing, `run` stops by itself with exit 3.
+
+A stop can also cut off a ChatGPT renewal. The task then fails as `unknown_outcome`, with no request to the provider. The stored sign-in stays as it was, with a note that a token may still be live, so a later `disconnect` reports `unconfirmed`. If the sign-in service had not renewed it, the next `run` does. If it had, the stored token is spent: the next task ends `reauthentication`, and `run` asks for `connect`.
+
+### Messages while it runs
+
+| Message on standard error | Meaning |
+| --- | --- |
+| `Cannot register with the engine; retrying.` | The engine is unreachable or refused the key. Tasks stay queued. Check the address and the key; a new key needs a new start. |
+| `Connection blocked. Stop, run connect, then run again.` | The provider rejected the sign-in or the key. Later tasks are refused until you do as it says. |
+| `Cannot write receipts.jsonl; the next run writes the missing receipts.` | The file cannot be written, for example because the disk is full. Calls go on. Said once until a receipt is written again. |
+| A line that starts with `[weft]` | A warning from the engine's client. Characters a terminal would act on are written as `\u{…}`. |
+
+Used-up quota, a model refusal, a filter, an output limit or a provider error ends that task only, and the next one is sent. A failed call is never repeated.
+
+### Limits
+
+- After a 401 or 403, `run` keeps taking tasks and refusing them, which uses up the queue, and both providers are blocked: run `connect` for each one you use.
+- A 403 counts as a rejected sign-in or key here, though it can have another cause, such as a region block.
+- The run identity in a receipt is the operation's own identifier: a task names no agent run.
+- A revoked engine key and an unreachable engine look alike, so `run` keeps retrying both.
+- A workflow identifier used again reads as a retry of the earlier workflow, so its call is never sent.
+- Nothing reads `receipts.jsonl` yet. It grows without bound, and can hold the same `eventId` twice.
+- After a restart, the engine hands over the old session's task at once, even if its lease has not ended. If the old connection went silent, the engine refuses the new one until it gives the old one up.
+- A power cut can lose the newest record of a call, though the call was sent, so a retry could call the provider again. A process that dies loses none.
+- The connection revision in a task's claim is not compared with the one `run` prints, so a task queued before a new `connect` runs over the new connection.
+
+### Trying it on this machine
+
+This runs the real command as its own process against a loopback engine, a throwaway controller and a fake provider. It needs no account and no network:
+
+```sh
+cd applications/personal-worker
+bun ../../scripts/bun-test.ts ./src/worker-start.integration.test.ts
+```
 
 ## Model connections
 
@@ -140,7 +210,7 @@ corvidae-worker disconnect --provider chatgpt
 
 `connect --provider openai` takes an API key from a prompt without echo, from `--key-stdin` or from `--key-fd <n>`, never from an argument. It does not call the provider; `models` is what proves the key.
 
-`connections` reports each provider on its own, from what is stored here; it does not ask the provider. `models` is the only command that calls the provider, once, on the connection named. A failure is never answered by trying the other one.
+`connections` reports each provider on its own, from what is stored here; it does not ask the provider. `models` calls the provider once, on the connection named; the only other command that calls a model provider is `run`. A failure is never answered by trying the other one.
 
 | State | Meaning | What to do |
 | --- | --- | --- |
@@ -224,7 +294,7 @@ They are in `model-connections/` in the home, a Bungalow home of its own. The re
 | 0 | Success. For `status`, installed with the Worker stopped or running. |
 | 1 | No installation: any command that needs one. |
 | 2 | `status` found a stale instance guard: the process it names is gone. |
-| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, a pairing or sign-in that did not complete, or a `disconnect` whose report could not be written or whose emptied directory could not be removed. |
+| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, a pairing or sign-in that did not complete, a `run` that is not paired, was interrupted at its key prompt or was stopped by a revocation, or a `disconnect` whose report could not be written or whose emptied directory could not be removed. |
 | 4 | Removed here, but revocation was not confirmed: `unpair`, `pairing status` after it, or `disconnect`. |
 | 5 | `not_connected`: the provider has no connection here. |
 | 6 | `reauthorize_required`: the credential expired, was rejected or was half saved. |
@@ -279,7 +349,7 @@ The pairing is one record in `enrollment.sqlite`, in the format `@lostgradient/w
 
 `pairing status` writes no record, but reading the database marks its `-shm` file, a known limit. An empty `enrollment.sqlite` is reported and left as it is.
 
-The command calls three `POST` paths under the origin, `/worker-pairing/v1/generation`, `observe` and `command`, carrying the [version 1 pairing contract](../../packages/backchannel/documentation/worker-contracts.md). The machine credential travels as a bearer token with `x-corvidae-key-id`, and the owner's one-use code as `x-corvidae-owner-code` on `start` and `revoke`. These paths and headers are provisional: no production controller implements them yet, and the tests use a throwaway one.
+The command calls three `POST` paths under the origin, `/worker-pairing/v1/generation`, `observe` and `command`, carrying the [version 1 pairing contract](../../packages/backchannel/documentation/worker-contracts.md). The machine credential travels as a bearer token with `x-corvidae-key-id`, and the owner's one-use code as `x-corvidae-owner-code` on `start` and `revoke`. Interborough serves these paths; the tests use a throwaway controller.
 
 ## Instance guard
 
@@ -287,4 +357,4 @@ The command calls three `POST` paths under the origin, `/worker-pairing/v1/gener
 
 ## Adding a command
 
-`runCommandLine` takes `extensions`, the place for foreground start. `doctor` is built in, because an extension runs only where there is an installation and takes no flags. A command marked `mutate` holds the instance guard while it runs, and each receives the installation and the injected transport. The shipped binary registers none.
+`runCommandLine` takes `extensions`. An extension runs only where there is an installation and takes no flags, so `doctor` and `run` are built in. A command marked `mutate` holds the instance guard while it runs, and each receives the installation and the injected transport. The shipped binary registers none.
