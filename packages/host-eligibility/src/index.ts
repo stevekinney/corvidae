@@ -4,6 +4,7 @@ export {
   type ChatgptEligibilityFacts,
 } from './chatgpt-eligibility.ts';
 export {
+  NewerEligibilityRecordError,
   createCredentialEligibilityStore,
   createHostEligibility,
   explain,

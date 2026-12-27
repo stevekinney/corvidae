@@ -114,7 +114,7 @@ export type Answer = (body: { stream?: boolean }) => Response | Promise<Response
 export type ModelInput = { model: string; tools: string[]; input: unknown };
 
 /** A real engine and server whose Activities run on remote Workers only. */
-async function createEngine() {
+export async function createEngine() {
   const engine = await Engine.create({
     recover: false,
     startScheduler: true,
@@ -191,6 +191,21 @@ async function createEngine() {
       );
       return ((await response.json()) as { state: string }).state;
     },
+  };
+}
+
+/** The facts a controller reads from what `run` printed, as COR-3273 will. */
+export function claimOf(output: string) {
+  const fact = (label: string) => new RegExp(`^${label}: (.+)$`, 'm').exec(output)![1]!;
+  const [scope, id] = fact('Connection').split('/');
+  return {
+    version: 1,
+    principal: fact('Owner'),
+    scope: fact('Scope'),
+    installationId: fact('Installation'),
+    expectedGeneration: Number(fact('Generation')),
+    connection: { reference: { scope, id }, revision: Number(fact('Revision')) },
+    billingIntent: fact('Billing'),
   };
 }
 
@@ -339,21 +354,6 @@ export async function createWorld({ program = entry }: { program?: string } = {}
       `${controller.issue('pair')}\n`,
     );
     expect(paired).toMatchObject({ code: 0 });
-  }
-
-  /** The facts a controller reads from what `run` printed, as COR-3273 will. */
-  function claimOf(output: string) {
-    const fact = (label: string) => new RegExp(`^${label}: (.+)$`, 'm').exec(output)![1]!;
-    const [scope, id] = fact('Connection').split('/');
-    return {
-      version: 1,
-      principal: fact('Owner'),
-      scope: fact('Scope'),
-      installationId: fact('Installation'),
-      expectedGeneration: Number(fact('Generation')),
-      connection: { reference: { scope, id }, revision: Number(fact('Revision')) },
-      billingIntent: fact('Billing'),
-    };
   }
 
   const receiptsPath = join(home, 'receipts.jsonl');
