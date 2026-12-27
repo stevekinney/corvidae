@@ -1,5 +1,16 @@
 <script lang="ts">
-  import { Button, Drawer, Dropdown, Input, Modal, Popover } from '@lostgradient/cinder';
+  import {
+    Button,
+    Drawer,
+    Dropdown,
+    Input,
+    Modal,
+    Popover,
+    trackInputModality,
+  } from '@lostgradient/cinder';
+
+  // As an application does once, so focus the page moves shows its ring only after the keyboard.
+  $effect(() => trackInputModality());
 
   // COR-3639: one Escape closes one layer. `host` is the dialog around the layers, and `focus` is
   // the Popover's focusManagement.

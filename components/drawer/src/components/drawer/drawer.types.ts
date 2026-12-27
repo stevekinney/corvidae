@@ -81,7 +81,8 @@ type DrawerComponentProps = {
    * the element that held focus before the drawer opened. If neither is still in the page at close
    * (a deleted row), focus goes to the nearest element that was around the opener, such as the row's
    * list. To choose the place yourself, point this at it before closing.
-   * An element that is not focusable of its own needs `tabindex="-1"`.
+   * An element that is not focusable of its own needs `tabindex="-1"`. In a long list, point it at
+   * the next row, so a person carries on where they were.
    */
   triggerRef?: HTMLElement | null;
   /**

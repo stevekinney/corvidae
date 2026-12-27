@@ -86,7 +86,9 @@ export function focusReturnPath(opener: HTMLElement | null): HTMLElement[] {
  * Focus the nearest element of a {@link focusReturnPath} that is still in the page, so a person is
  * left where they were working rather than on `document.body` (a deleted row leaves them on its
  * list). Does nothing when focus has already gone somewhere outside `leaving`, the surface that is
- * going away. A surviving element is focusable only until focus leaves it.
+ * going away. An element with no visible size, such as an emptied list, is passed over. A surviving
+ * element is focusable only until focus leaves it, and until then carries
+ * `data-cinder-focus-return`, which draws its focus ring inside it.
  */
 export function restoreFocusNear(
   path: readonly HTMLElement[],
@@ -97,6 +99,9 @@ export function restoreFocusNear(
   if (active !== null && active !== document.body && !leaving?.contains(active)) return false;
   for (const element of path) {
     if (!element.isConnected) continue;
+    // A ring round nothing is never seen.
+    const box = element.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) continue;
     const added = !element.hasAttribute('tabindex');
     if (added) element.setAttribute('tabindex', '-1');
     // Never scroll: what survives can be far taller than the screen. A tap asks for no ring.
@@ -104,9 +109,15 @@ export function restoreFocusNear(
     element.focus({ preventScroll: true, ...(tapped && { focusVisible: false }) });
     // Hidden and inert elements refuse focus, so only `activeElement` says whether it took.
     if (document.activeElement === element) {
-      if (added) {
-        element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
-      }
+      element.setAttribute('data-cinder-focus-return', '');
+      element.addEventListener(
+        'blur',
+        () => {
+          element.removeAttribute('data-cinder-focus-return');
+          if (added) element.removeAttribute('tabindex');
+        },
+        { once: true },
+      );
       return true;
     }
     if (added) element.removeAttribute('tabindex');

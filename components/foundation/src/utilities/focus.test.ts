@@ -19,22 +19,44 @@ afterEach(() => {
   }
 });
 
+/** This DOM lays nothing out, so every element is given a size. */
+function giveSize(...selectors: string[]): void {
+  for (const element of document.querySelectorAll<HTMLElement>(selectors.join())) {
+    element.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+  }
+}
+
 describe('restoreFocusNear', () => {
+  test('passes over an element with no visible size, such as an emptied list', () => {
+    document.body.innerHTML = '<main><ul><li><button>Delete</button></li></ul></main>';
+    giveSize('main');
+    const path = focusReturnPath(document.querySelector('button'));
+    document.querySelector('li')!.remove();
+
+    expect(restoreFocusNear(path)).toBe(true);
+    expect(document.activeElement).toBe(document.querySelector('main'));
+    document.body.innerHTML = '';
+  });
+
   test('focuses the nearest survivor of a removed opener, only until focus leaves it', () => {
     document.body.innerHTML = '<main><ul><li><button>Delete</button></li></ul></main>';
+    giveSize('ul', 'main');
     const path = focusReturnPath(document.querySelector('button'));
     const list = document.querySelector('ul')!;
     document.querySelector('li')!.remove();
 
     expect(restoreFocusNear(path)).toBe(true);
     expect(document.activeElement).toBe(list);
+    expect(list.hasAttribute('data-cinder-focus-return')).toBe(true);
     list.blur();
     expect(list.hasAttribute('tabindex')).toBe(false);
+    expect(list.hasAttribute('data-cinder-focus-return')).toBe(false);
     document.body.innerHTML = '';
   });
 
   test('falls back to the main region, and leaves focus that has gone elsewhere', () => {
     document.body.innerHTML = '<div><button id="gone">Delete</button></div><main></main>';
+    giveSize('main');
     const path = focusReturnPath(document.querySelector('#gone'));
     document.querySelector('div')!.remove();
 
