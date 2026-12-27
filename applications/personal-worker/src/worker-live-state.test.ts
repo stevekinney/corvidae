@@ -271,6 +271,8 @@ describe('doctor with a record it cannot use', () => {
       errors: '',
     });
     expect(output).not.toContain('CANARY');
+    const text = await invoke(['doctor', '--home', home.home]);
+    expect(text.output + text.errors).not.toContain('CANARY');
     expect(picture(home.home)).toEqual(before);
   });
 });

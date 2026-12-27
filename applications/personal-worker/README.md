@@ -35,7 +35,7 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 
 ## Diagnosing
 
-`doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. `doctor --json` is the redacted report to share: every value in it is a fixed word, a version or an installation identifier, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
+`doctor [--json] [--check-controller] [--home <path>]` reports what is known about this installation from this computer, and one repair sentence for each problem found. `doctor --json` is the redacted report to share: every value in it is a fixed word, a version, an installation identifier, `true`, `false` or a registration time, so it carries no path, origin, scope, owner, account, key or token. The text form is built from the same report.
 
 `doctor` takes no guard and changes no record. Reading the pairing database marks its `-shm` file and can create an empty `-wal`; after a `pair` that was killed, the read also moves the `-wal` into the database, which changes the files and not the record. SQLite also gives an empty `-wal` the database's mode and deletes a stray `-journal` file. It opens no credential: a machine secret and a saved connection are judged by whether their files exist, so `present` can still be refused, expired or signed out (`connections` judges a connection). To list saved connections it unseals the connection state, and to recognize a newer version it unseals the eligibility record and the connection list. The first two hold account identifiers, which are never printed, and none of the three holds a token or a key. A newer API key or ChatGPT record inside a current envelope is therefore not reported here; `connections` reports it.
 
@@ -213,7 +213,7 @@ A home belongs to no one version, so a newer or an older `corvidae-worker` can t
 
 Neither needs a new pairing or a new `connect`, and queued tasks wait for whichever version starts next. A call that was cut off ends `ambiguous` and is never sent again, by either version, as after any other restart. While one version runs, the other exits 3 and names the process that holds the home.
 
-An older version refuses a record it is too old to read: the command exits 3, says that a newer version wrote it and leaves it as it is, so use the newer version again. A newer API key or ChatGPT record stops its own provider and every `disconnect`. A newer sealing key, connection state, eligibility record or connection list stops both providers, and `run` with them.
+An older version refuses a record it is too old to read: the command exits 3, says that a newer version wrote it and leaves it as it is, so use the newer version again. A newer API key or ChatGPT record stops its own provider and every `disconnect`. A newer sealing key, connection state, eligibility record or connection list stops both providers, and `run` with them. A newer [`live.json`](#livejson) stops nothing: it describes a process that has ended, so `run` replaces it.
 
 Restoring an old copy of a home isn't supported yet. The copy has forgotten every call made since it was taken, so a task that is delivered again can be paid for twice. This program never makes a copy. One you make yourself holds the pairing secret and the provider keys in readable form: the pairing secret is plain text, and the key that opens the sealed records lies beside them.
 

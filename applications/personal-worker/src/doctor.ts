@@ -4,7 +4,8 @@
  * be known is `unknown`, never inferred.
  *
  * The report is the redacted thing to share, so every string in it is one of a closed set, an
- * identifier or a version. No caught error's message is ever read: each failure becomes a code here.
+ * identifier, a version or an instant. No caught error's message is ever read: each failure becomes a
+ * code here.
  */
 import { constants, Database } from 'bun:sqlite';
 import { lstatSync, readdirSync } from 'node:fs';
