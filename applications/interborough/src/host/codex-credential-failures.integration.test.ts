@@ -13,8 +13,6 @@ import {
   type CodexHarness,
 } from './codex-processes.test-support.ts';
 
-/** A workspace with members: chats use the plan and Codex uses the key. */
-const keyHome = { shared: true, key: true } as const;
 /** One person's machine with a key saved before the plan was signed in. */
 const bothHome = { plan: false, key: true } as const;
 
@@ -68,12 +66,12 @@ async function failedTurn(
   await ended;
 }
 
-describe('a failed turn on the saved key, with plan chats beside it', () => {
+describe('a failed turn on the saved key', () => {
   for (const when of MOMENTS) {
     for (const failure of FAILURES) {
       test(
-        `${failure.name}, key replaced ${when}: the key, the child agent and the chat`,
-        scenario(keyHome, async (harness) => {
+        `${failure.name}, key replaced ${when}: the key and the child agent`,
+        scenario(bothHome, async (harness) => {
           const replace = async () => {
             await harness.saveKey(`${API_KEY}-new`);
             await harness.host.modelChoices();
@@ -82,12 +80,10 @@ describe('a failed turn on the saved key, with plan chats beside it', () => {
           const rejected = failure.name === 'rejected';
           if (when === 'after') {
             expect(await codexRuns(harness)).toEqual(rejected ? BLOCKED : RUNS);
-            expect(await harness.chatsRun()).toBe(true);
             await replace();
           }
           // Only the key that was rejected, and is still the saved one, is blocked.
           expect(await codexRuns(harness)).toEqual(rejected && when === 'before' ? BLOCKED : RUNS);
-          expect(await harness.chatsRun()).toBe(true);
         }),
       );
     }
@@ -148,11 +144,14 @@ async function rejectedChat(harness: CodexHarness) {
 
 describe('a failed chat beside Codex', () => {
   test(
-    'a passing failure stops the chats and not the key',
-    scenario(keyHome, async (harness) => {
+    'a passing failure stops the chats, and not the key a sign-out chooses',
+    scenario(bothHome, async (harness) => {
+      await harness.signIn();
       await failedChat(harness, 'transient');
-      expect(await codexRuns(harness)).toEqual(RUNS);
       expect(await harness.chatsRun()).toBe(false);
+      await harness.signOut();
+      await harness.host.modelChoices();
+      expect(await codexRuns(harness)).toEqual(RUNS);
     }),
   );
 
@@ -166,10 +165,13 @@ describe('a failed chat beside Codex', () => {
   );
 
   test(
-    'a rejected sign-in blocks the chats and leaves the key alone',
-    scenario(keyHome, async (harness) => {
+    'a rejected sign-in blocks the chats, and not the key a sign-out chooses',
+    scenario(bothHome, async (harness) => {
+      await harness.signIn();
       await rejectedChat(harness);
       expect(await harness.chatsRun()).toBe(false);
+      await harness.signOut();
+      await harness.host.modelChoices();
       expect(await codexRuns(harness)).toEqual(RUNS);
     }),
   );
@@ -237,6 +239,27 @@ describe('a rejected key, then a plan sign-in', () => {
       await harness.signOut();
       await harness.host.modelChoices();
       expect(keyGeneration(harness)).toBeGreaterThan(rejected!);
+      expect(await codexRuns(harness)).toEqual(RUNS);
+    }),
+  );
+});
+
+describe('a plan sign-in during a turn whose key is then rejected', () => {
+  test(
+    'runs the plan and the chats, and leaves the key blocked until the sign-out chooses it',
+    scenario(bothHome, async (harness) => {
+      const chosen = keyGeneration(harness);
+      await failedTurn(harness, 'during', 'unauthorized', async () => {
+        await harness.signIn();
+        await harness.host.modelChoices();
+      });
+      expect(await codexRuns(harness)).toEqual(RUNS);
+      expect(await harness.chatsRun()).toBe(true);
+      expect(keyGeneration(harness)).toBe(chosen);
+      await harness.signOut();
+      await harness.host.modelChoices();
+      // Only a key that was blocked is chosen again.
+      expect(keyGeneration(harness)).toBeGreaterThan(chosen!);
       expect(await codexRuns(harness)).toEqual(RUNS);
     }),
   );

@@ -490,7 +490,7 @@ describe('an upgraded home (AC4)', () => {
   }
 
   test(
-    'a key on a home that confirms no single person, as with members, keeps working',
+    'a key on a home that confirms no single person keeps working',
     scenario({ ...keyHome, personal: false }, async (harness) => {
       const selection = eligibility(harness)?.selections[KEY_ID];
       expect(selection).toBeDefined();

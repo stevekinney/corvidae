@@ -130,6 +130,10 @@ export interface AgentFileFixtureOptions {
   readonly tools?: AgentFileCatalogOptions['tools'];
   /** The tools (`plugin:name`) that disabled plugins contribute (COR-2236); none by default. */
   readonly unavailableTools?: AgentFileCatalogOptions['unavailableTools'];
+  /** The tools this kind of host never offers, each with its sentence (COR-3660); none by default. */
+  readonly unsupportedTools?: AgentFileCatalogOptions['unsupportedTools'];
+  /** The host's answer for an agent file with a Codex section; a host with none by default. */
+  readonly codexFileAgent?: AgentFileCatalogOptions['codexFileAgent'];
   readonly operations?: AgentFileOperations;
   /** A source to run over instead of the fixture's directory; the directory options then do nothing. */
   readonly source?: AgentSource;
@@ -197,6 +201,8 @@ export async function createAgentFileFixture(
     ...(options.unavailableTools === undefined
       ? {}
       : { unavailableTools: options.unavailableTools }),
+    unsupportedTools: options.unsupportedTools,
+    codexFileAgent: options.codexFileAgent,
     models,
     resolveGenerate: options.resolveGenerate ?? resolveGenerate,
     runtime,
