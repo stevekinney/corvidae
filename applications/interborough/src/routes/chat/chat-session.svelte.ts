@@ -226,6 +226,8 @@ export class ChatSessionState {
   /** Approval keys retained with parked identities across hidden attach/resume reconciliation. */
   parkedApprovalKeys = $state.raw<ReadonlyMap<string, string>>(new Map());
   streaming = $state(false);
+  /** When `streaming` last ended, on the page's own clock: a reading of the chat from before then may be of the time before the run. */
+  streamEndedAt = $state(0);
   /**
    * What the last failed turn said, for a person who needs to know why a row is marked failed. It
    * is cleared when the next turn begins or when the person dismisses it, so the same failure
@@ -497,6 +499,7 @@ export class ChatSessionState {
           if (this.#controllerTransport === runToken) this.#controllerTransport = undefined;
         },
         onStreamingChange: (streaming) => {
+          if (!streaming) this.streamEndedAt = Date.now();
           this.streaming = streaming;
           // A new turn is a new attempt, and what failed before it is not what it will say. The
           // turn that reads a run the page joins is nobody's attempt: it is how the page finds out

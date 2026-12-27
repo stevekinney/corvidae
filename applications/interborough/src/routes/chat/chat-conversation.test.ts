@@ -960,6 +960,8 @@ describe('an existing session', () => {
     { chat: 'agent was deleted', definition: notFound, blocked: true },
     { chat: 'run waits on the person', activity: 'awaiting-input', definition: notFound },
     { chat: 'run is going elsewhere', activity: 'running', definition: () => hiddenModel },
+    { chat: 'payer changed mid-run', activity: 'running', definition: () => payerNotUsed },
+    { chat: 'payer changed in a wait', activity: 'awaiting-input', definition: () => payerNotUsed },
     { chat: 'agent is being tried', agentName: 'try:4d1f', definition: notFound },
     { chat: 'agent is not read yet', definition: never },
     { chat: 'agent could not be read', definition: offline },
@@ -1016,8 +1018,117 @@ describe('an existing session', () => {
         expect(asked()).toContain(listed ? 'bureau.agents.definitions.get' : 'bureau.agents.list'),
       );
       await quietFor(50);
-      expect(queryByText('This agent isn’t available to you.')).toBeNull();
+      expect(container.querySelector('.chat-input-blocked')).toBeNull();
       expect(container.querySelector('form.chat-input')).not.toBeNull();
+      // Nothing here offers to start a run that the Bureau would refuse.
+      if (activity !== 'idle')
+        expect(container.querySelector('.chat-message-regenerate-button')).toBeNull();
+    },
+  );
+
+  // The person signs in to ChatGPT while the agent answers on the key, and comes back to the chat.
+  test.each(['by itself', 'by Stop'])(
+    'a reply whose agent can start no other keeps Stop and the draft until it ends, %s, and then the bar takes the focus, without showing before that (COR-3265)',
+    async (ends) => {
+      const cancels: string[] = [];
+      let push!: (frame: unknown) => void;
+      let close!: () => void;
+      let over = false;
+      const joined = Promise.withResolvers<void>();
+      const afterwards = Promise.withResolvers<void>();
+      const codex = { ...payerNotUsed.definition!, codex: { workingDirectory: '/work' } };
+      restore = bureau(
+        {
+          // The first reading is from before the run was recorded, and the one after it is slow.
+          'bureau.contexts.get': async () => {
+            if (over) await afterwards.promise;
+            return CONTEXT;
+          },
+          'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
+          'bureau.agents.list': () => ({ agents: [] }),
+          'bureau.agents.definitions.get': () => ({ ...payerNotUsed, definition: codex }),
+        },
+        (url, init) => {
+          if (url.endsWith('/messages'))
+            return Response.json({
+              threadId: 'session-1',
+              messages: [{ id: 'u1', role: 'user', content: 'First question' }],
+            });
+          if (url.endsWith('/cancel')) {
+            cancels.push(url);
+            return Response.json({ runId: 'native-1', status: 'aborting' });
+          }
+          if (!url.includes('/threads/')) return undefined;
+          if (over) return sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }]);
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              push = (frame) =>
+                controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`));
+              close = () => controller.close();
+              // As a real request does: Stop lets go of the stream, then cancels the run.
+              init?.signal?.addEventListener('abort', () => {
+                over = true;
+                controller.error(init.signal?.reason);
+              });
+              push({
+                type: 'RUN_STARTED',
+                threadId: 'session-1',
+                runId: 'run-1',
+                metadata: { '@lostgradient/bureau': { runId: 'native-1' } },
+              });
+              push({
+                type: 'MESSAGES_SNAPSHOT',
+                messages: [{ id: 'u1', role: 'user', content: 'First question' }],
+              });
+            },
+          });
+          return joined.promise.then(
+            () => new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+          );
+        },
+      ).restore;
+      landAt('/chats/session-1');
+      // The bar is seen however briefly it shows.
+      let shown = false;
+      const watch = new MutationObserver(() => {
+        shown ||= document.querySelector('.chat-input-blocked') !== null;
+      });
+      watch.observe(document.body, { childList: true, subtree: true });
+
+      const { container, findByText } = mount({
+        sessionId: 'session-1',
+        title: 'Plan the week',
+        agentName: 'assistant',
+      });
+      const stop = () =>
+        container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]');
+      // The chat's record and its agent are read before the page has joined the run.
+      await quietFor(50);
+      joined.resolve();
+      await waitFor(() => expect(stop()).not.toBeNull());
+      const editor = await typeInComposer(container, 'And the invoices');
+      editor.focus();
+      if (ends === 'by Stop') {
+        await fireEvent.click(stop()!);
+        await waitFor(() => expect(cancels).toHaveLength(1));
+        expect(cancels[0]).toContain('/runs/native-1/cancel');
+      } else {
+        over = true;
+        push({ type: 'RUN_FINISHED', threadId: 'session-1', runId: 'run-1' });
+        close();
+      }
+      await waitFor(() => expect(stop()).toBeNull());
+      await quietFor(50);
+      expect(shown).toBe(false);
+      expect(composerTextOf(container)).toBe('And the invoices');
+
+      afterwards.resolve();
+      await findByText(PLAN_NOT_USED);
+      watch.disconnect();
+      expect(container.querySelector('form.chat-input')).toBeNull();
+      await waitFor(() =>
+        expect(document.activeElement?.textContent?.trim()).toBe('Open model settings'),
+      );
     },
   );
 

@@ -84,6 +84,25 @@ export async function withEmptyHome<Result>(body: () => Promise<Result>): Promis
   }
 }
 
+/** Signs the running host in with ChatGPT, through the issuer's fake, and waits until Codex uses it. */
+export async function signInToPlan(
+  home: Awaited<ReturnType<typeof createCodexHome>>,
+  issuer: { authorize(url: URL): string | URLSearchParams },
+): Promise<void> {
+  const begun = await home.request('administrator', 'POST', '/host/chatgpt/sign-in');
+  const { authorizationUrl } = JSON.parse(begun.text) as { authorizationUrl: string };
+  const url = new URL(authorizationUrl);
+  const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
+  await fetch(`${redirect.origin}${redirect.pathname}?${String(issuer.authorize(url))}`);
+  await waitUntil(
+    async () => {
+      const { text } = await home.request('administrator', 'GET', '/host/codex');
+      return text.includes('"billing":"plan-token"');
+    },
+    { message: 'Codex to use the plan' },
+  );
+}
+
 /** The delegate agent's model: it hands each message to Codex once, then answers. */
 const handsToCodex = (() => async (context: GenerateContext) => {
   const messages = context.conversation.getMessages();

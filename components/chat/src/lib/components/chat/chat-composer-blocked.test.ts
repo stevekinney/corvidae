@@ -6,7 +6,7 @@
 
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -156,6 +156,34 @@ describe('a blocked composer', () => {
     await view.rerender({ status: undefined });
     expect(await composerText(view.container)).toBe('half a thought');
   });
+
+  const ACTION = { label: 'Open model settings', href: '/settings/models' };
+  const LINK = { label: 'New chat', href: '/chats/new' };
+
+  test.each([
+    { to: 'its action', status: { action: ACTION, link: LINK }, lands: ACTION.label },
+    { to: 'its reason, with no action', status: {}, lands: BLOCKED_REASON },
+  ])(
+    'takes the focus the text box held to $to, and leaves focus held elsewhere',
+    async ({ status, lands }) => {
+      const view = render(ChatInput, { id: 'blocked-focus' });
+      const blocked = { kind: 'blocked' as const, reason: BLOCKED_REASON, ...status };
+      const editor = await composerEditor(view.container);
+      editor.focus();
+      expect(document.activeElement).toBe(editor);
+      await view.rerender({ status: blocked });
+      await tick();
+      expect(document.activeElement?.textContent?.trim()).toBe(lands);
+
+      await view.rerender({ status: undefined });
+      await composerEditor(view.container);
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.focus();
+      await view.rerender({ status: blocked });
+      await tick();
+      expect(document.activeElement).toBe(elsewhere);
+    },
+  );
 });
 
 describe('the live composer', () => {

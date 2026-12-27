@@ -740,6 +740,41 @@ describe('a stop', () => {
     ]);
   });
 
+  test('cancels a run the page joined at once, though the run says nothing more (COR-3265)', async () => {
+    const controller = new AbortController();
+    const joined = (init?: RequestInit) =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(stream) {
+            init?.signal?.addEventListener('abort', () => stream.error(new Error('aborted')));
+            for (const event of [started(), { type: 'MESSAGES_SNAPSHOT', messages: [] }])
+              stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    const { wiring, sent } = wiringOver(
+      [
+        joined,
+        new Response('', { status: 404 }),
+        new Response('{"runId":"native-1","status":"aborting"}'),
+        stream([{ type: 'RUN_ERROR', message: 'over', code: 'RUN_NOT_FOUND' }]),
+      ],
+      empty,
+    );
+    await wiring.attach(THREAD);
+    const before = sent.length;
+    const turn = frames(wiring, empty(), controller.signal).catch(() => undefined);
+    for (let turns = 0; turns < 3; turns += 1) await yieldEventLoopTurn();
+
+    controller.abort();
+    await turn;
+
+    expect(sent.slice(before).map((entry) => `${entry.method} ${entry.url}`)).toContain(
+      `POST ${AG_UI_PATH}/runs/native-1/cancel`,
+    );
+  });
+
   test('still waits for the run to end when the cancel request cannot be made', async () => {
     const conversation = appendUserMessage(empty(), 'Hello');
     const controller = new AbortController();

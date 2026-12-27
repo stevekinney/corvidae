@@ -268,6 +268,52 @@ for (const width of [390, 1280]) {
         await close();
       }
     });
+
+    // The reply that was going when the payer changed may finish on the one it started with.
+    test(`/chats/:chat keeps Stop until the reply ends, for an agent on the ${payer} at ${width} pixels`, async ({
+      page,
+      request,
+      checkA11y,
+    }) => {
+      const id = `going-${payer}-${width}`;
+      const { origin, hold, close } = await prepare(request, host, id);
+      try {
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.goto(`${origin}/chats/new?agent=${id}`);
+        const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+        const stop = page.getByRole('button', { name: 'Stop generating' });
+        const blocked = page.locator('[data-chat-composer-status="blocked"]');
+        await composer.fill('hold');
+        await composer.press('Enter');
+        await expect(stop).toBeVisible();
+        const chat = `${origin}/chats/${encodeURIComponent(await openChatOf(page))}`;
+
+        await page.goto(`${origin}/settings/models`);
+        await hold(payer);
+        await page.goto(chat);
+        await expect(stop).toBeVisible();
+        await composer.fill('And the invoices');
+        await expect(blocked).toHaveCount(0);
+        await checkA11y(`a chat whose reply goes on at ${width}px`);
+        await captureForDesignReview(page, {
+          route: '/chats/:chat',
+          state: `reply going on, ${payer}`,
+          source: SOURCE,
+        });
+
+        await stop.click();
+        await expect(blocked).toContainText(message);
+        await expect(composer).toHaveCount(0);
+        await expect(blocked.getByRole('link', { name: SETUP.action })).toBeFocused();
+        await captureForDesignReview(page, {
+          route: '/chats/:chat',
+          state: `reply stopped, ${payer}`,
+          source: SOURCE,
+        });
+      } finally {
+        await close();
+      }
+    });
   }
 
   // No Codex chat can be branched, so the fork that can't run is of an agent on a model of its own.

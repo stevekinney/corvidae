@@ -981,6 +981,19 @@
   const blocked = $derived(status?.kind === 'blocked' ? status : undefined);
   /** The neutral bar that replaces the composer for an archived or a read-only chat. */
   const notice = $derived(isComposerNoticeStatus(status) ? status : undefined);
+  let blockedElement = $state<HTMLDivElement | null>(null);
+  // The blocked row replaces the form, and with it whatever in it held focus. Focus goes to the
+  // row's action, or to its reason when there is none, so that it is not dropped to the body.
+  $effect.pre(() => {
+    if (blocked === undefined) return;
+    if (untrack(() => formElement)?.contains(document.activeElement) !== true) return;
+    void tick().then(() => {
+      const target =
+        blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-actions > :last-child') ??
+        blockedElement?.querySelector<HTMLElement>('.chat-input-blocked-reason');
+      target?.focus();
+    });
+  });
   let noticeLabelRef = $state<HTMLButtonElement | null>(null);
   // Whether the bar's actions took a row of their own under the words. CSS cannot see a flex wrap,
   // and the bar's ink insets differ by it: on one row the buttons set the height and the words are
@@ -1785,6 +1798,7 @@
 <div class="chat-input-shell">
   {#if blocked !== undefined}
     <div
+      bind:this={blockedElement}
       class={classNames('chat-input', 'chat-input-blocked', className)}
       data-chat-composer-status="blocked"
       role="group"
@@ -1800,7 +1814,7 @@
         {:else}
           <TriangleAlert class="chat-input-blocked-glyph cinder-icon-sm" aria-hidden="true" />
         {/if}
-        <p class="chat-input-blocked-reason">{blocked.reason}</p>
+        <p class="chat-input-blocked-reason" tabindex="-1">{blocked.reason}</p>
       </div>
       {#if blocked.action !== undefined || blocked.link !== undefined}
         <div class="chat-input-blocked-actions">

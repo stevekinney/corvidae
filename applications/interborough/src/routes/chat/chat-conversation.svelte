@@ -650,23 +650,37 @@
   const codexSetup = $derived(codexSetupNeeded(refusal?.problem));
   // COR-3265: any other agent the Bureau lists for nobody to start, or will not show this person. The
   // Bureau answers a person who may not use the agent's model as if there were no such model, and says
-  // no more, so neither does the chat: every one of them reads the same. Only a new run asks whether
-  // the agent can be started: a message sent while a run is going, or waits on the person, joins that
-  // run, so the composer stays. So it does for an agent that is being tried (`try:`), which no list
-  // holds and which the Bureau starts.
+  // no more, so neither does the chat: every one of them reads the same. An agent that is being tried
+  // (`try:`) is in no list, and the Bureau starts it.
   const agentNotAvailable = $derived(
     agent !== '' &&
       !agent.startsWith('try:') &&
-      (choosing || (!session.streaming && context.data?.activity === 'idle')) &&
       agents.data !== undefined &&
       agentSummary === undefined &&
       (refusal?.state === 'invalid' ||
         (!choosing && definition.isError && wireCodeOf(definition.error) === 'NotFound')),
   );
+  const cannotStart = $derived(
+    codexSetup ?? (agentNotAvailable ? CHAT_COPY.composer.agentNotAvailable : undefined),
+  );
+  // Only a new run asks whether the agent can be started. A message sent while a run is going, or
+  // waits on the person, joins that run, and Stop is in the composer, so the composer stays until
+  // the next message would start a run. That takes a reading of the chat from after the run stopped
+  // streaming, and from after the page opened: an older one may still say idle, of the time before
+  // the run. While the page is still joining the chat's run, none is taken for an answer.
+  const openedAt = Date.now();
+  const nextMessageStartsRun = $derived(
+    choosing ||
+      (!session.streaming &&
+        !session.attaching &&
+        context.data?.activity === 'idle' &&
+        context.dataUpdatedAt >= Math.max(openedAt, session.streamEndedAt)),
+  );
+  /** Why nothing here may start the agent, whether or not a run is going: no Retry, no Regenerate. */
+  const noNewRun = $derived(unavailableHereText(refusal?.problem) ?? cannotStart);
+  /** Why the composer is replaced. */
   const refusedHere = $derived(
-    unavailableHereText(refusal?.problem) ??
-      codexSetup ??
-      (agentNotAvailable ? CHAT_COPY.composer.agentNotAvailable : undefined),
+    unavailableHereText(refusal?.problem) ?? (nextMessageStartsRun ? cannotStart : undefined),
   );
   const codexAgent = $derived(
     refusedHere === undefined && definition.data?.definition?.codex != null,
@@ -820,9 +834,9 @@
       archivedAt === null &&
       !agentDisabled &&
       !agentUnavailable &&
-      refusedHere === undefined,
+      noNewRun === undefined,
   );
-  const canRetryTurn = $derived(session.canRetryTurn && refusedHere === undefined);
+  const canRetryTurn = $derived(session.canRetryTurn && noNewRun === undefined);
   let archiving = $state(false);
   /**
    * Archives the chat or unarchives it (`chat-archive.ts`). Unarchived from the bar, the composer
@@ -1440,7 +1454,7 @@
     canInspectChatgptFailure = true;
   });
   const latestPlanFailure = $derived.by(() => {
-    if (refusedHere !== undefined) return undefined;
+    if (noNewRun !== undefined) return undefined;
     if (lastStop?.state.kind === 'failed') return chatgptRunFailure(lastStop.state.cause);
     if (retryNoteId === undefined) return undefined;
     for (const id of shown.ids.slice(lastTurnStart(shown))) {
@@ -1494,7 +1508,7 @@
   });
   function planRecovery(cause: string): Extract<ChatTurnState, { kind: 'failed' }>['recovery'] {
     const failure = chatgptRunFailure(cause);
-    if (failure === undefined || readOnly || refusedHere !== undefined) return undefined;
+    if (failure === undefined || readOnly || noNewRun !== undefined) return undefined;
     const failureTitle = CHATGPT_RUN_FAILURE[failure];
     // Nothing is wrong with the account: the plain Retry is the whole recovery.
     if (failure === 'try-again') return { title: failureTitle };
@@ -1560,7 +1574,7 @@
     if (state?.kind !== 'failed') return state;
     // Nothing can be retried while the agent can't run, and a cause that says to send the message
     // again has said what to do, so neither turn adds what Retry keeps.
-    if (refusedHere !== undefined || state.cause?.includes('Send the message again')) {
+    if (noNewRun !== undefined || state.cause?.includes('Send the message again')) {
       const explained = failedTurnExplanation && { explanationLink: failedTurnExplanation };
       return { ...state, ...explained, keeps: '' };
     }
@@ -3467,7 +3481,7 @@
           {toolCallHost}
           currentPrincipal={context.data?.owner ?? undefined}
           approvalReceiptHref={reviewHrefOf}
-          {...readOnly || refusedHere !== undefined ? {} : { onApprovalRequestAgain: askAgainOf }}
+          {...readOnly || noNewRun !== undefined ? {} : { onApprovalRequestAgain: askAgainOf }}
           {...readOnly ? {} : { onRetryStep: retryStepOf }}
           surfaceMode="transparent"
           scrollFadeVisible
@@ -3504,7 +3518,7 @@
             ? { onDiscardTurn: discardTurn }
             : {}}
           {...!readOnly &&
-          refusedHere === undefined &&
+          noNewRun === undefined &&
           (discardableRun !== undefined || (codexAgent && lastStop?.state.kind === 'stopped'))
             ? { onContinueTurn: resumeTurn }
             : {}}
@@ -3634,7 +3648,7 @@
                     </Link>
                   {/if}
                 {/if}
-                {#if note.id === retryNoteId && refusedHere === undefined}
+                {#if note.id === retryNoteId && noNewRun === undefined}
                   <Button
                     data-changes
                     type="button"

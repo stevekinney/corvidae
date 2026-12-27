@@ -17,7 +17,12 @@ import { cp, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { filesOf } from './agent-payer.test-support.ts';
-import { createCodexHome, DIRECT_AGENT, withEmptyHome } from './codex-one-person.test-support.ts';
+import {
+  createCodexHome,
+  DIRECT_AGENT,
+  signInToPlan,
+  withEmptyHome,
+} from './codex-one-person.test-support.ts';
 
 type Payer = 'plan' | 'api-key';
 type Home = Awaited<ReturnType<typeof createCodexHome>>;
@@ -47,22 +52,6 @@ const casesFrom = (started: Payer) =>
     changedAndEdited: { started, after: other(started), named: started, edited: other(started) },
     changedUnnamed: { started, after: other(started), named: undefined, edited: undefined },
   }) satisfies Record<string, Case>;
-
-/** Signs the running host in with ChatGPT, through the issuer's fake. */
-async function signIn(home: Home, issuer: Awaited<ReturnType<typeof createFakeIssuer>>) {
-  const begun = await home.request('administrator', 'POST', '/host/chatgpt/sign-in');
-  const { authorizationUrl } = JSON.parse(begun.text) as { authorizationUrl: string };
-  const url = new URL(authorizationUrl);
-  const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
-  await fetch(`${redirect.origin}${redirect.pathname}?${issuer.authorize(url)}`);
-  await waitUntil(
-    async () => {
-      const { text } = await home.request('administrator', 'GET', '/host/codex');
-      return text.includes('"billing":"plan-token"');
-    },
-    { message: 'Codex to use the plan' },
-  );
-}
 
 /** What the administrator is answered about the agent and its runs. */
 async function answersOf(home: Home): Promise<string> {
@@ -118,7 +107,7 @@ async function restarted({ started, after, named, edited }: Case) {
     await home.setUp('one-person');
     await keep('api-key');
     await home.start('one-person', extra);
-    await signIn(home, issuer);
+    await signInToPlan(home, issuer);
     await keep('plan');
 
     await use(started);
