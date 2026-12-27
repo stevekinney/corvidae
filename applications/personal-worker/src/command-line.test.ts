@@ -111,6 +111,75 @@ describe('usage errors', () => {
   });
 });
 
+describe('the arguments of run', () => {
+  const engine = 'wss://engine.example.test/v1/tasks/default/stream';
+  const model = ['--model', 'model-one'];
+  const provider = ['--provider', 'openai'];
+  const complete = ['run', '--engine', engine, ...provider, ...model];
+
+  test.each([
+    [['run'], '--engine'],
+    [['run', '--engine', engine, ...model, '--key-stdin'], 'run needs --provider'],
+    [
+      ['run', '--engine', engine, '--provider', 'SECRET', ...model, '--key-stdin'],
+      'run needs --provider',
+    ],
+    [['run', '--engine', engine, ...provider, '--key-stdin'], '--model'],
+    [
+      ['run', '--engine', engine, ...provider, '--model', 'SECRET\n', '--key-stdin'],
+      'one model identifier',
+    ],
+    [[...complete, '--timeout', '0', '--key-stdin'], '--timeout'],
+    [[...complete, '--key-fd', '0'], '--key-fd'],
+    [[...complete, '--key-stdin', '--key-fd', '3'], 'Use one of'],
+    [[...complete, '--key', 'SECRET'], 'never taken from an argument'],
+    [complete, 'no terminal'],
+  ])('%j exits 64 and repeats no value', async (argumentList, message) => {
+    const result = await invoke(argumentList);
+
+    expect(result).toMatchObject({ code: 64, output: '' });
+    expect(result.errors).toContain(message);
+    expect(result.errors).not.toContain('SECRET');
+  });
+
+  test.each([
+    'SECRET',
+    'https://SECRET.example.test/v1/tasks/default/stream',
+    'ws://SECRET.example.test/v1/tasks/default/stream',
+    'ws://127.0.0.2/v1/tasks/SECRET/stream',
+    'ws://localhost.SECRET.test/v1/tasks/default/stream',
+    'wss://SECRET@engine.example.test/v1/tasks/default/stream',
+    'wss://user:SECRET@engine.example.test/v1/tasks/default/stream',
+    'wss://@engine.example.test/v1/tasks/SECRET/stream',
+    'wss://engine.example.test/v1/tasks/default/stream?key=SECRET',
+    'wss://engine.example.test/v1/tasks/SECRET/stream?',
+    'wss://engine.example.test/v1/tasks/default/stream#SECRET',
+    'wss://engine.example.test/v1/tasks/SECRET/stream#',
+    'wss://engine.example.test/SECRET',
+    'wss://engine.example.test/v1/tasks/SECRET/stream/',
+    'wss://engine.example.test/v1/tasks/SECRET%2Fother/stream',
+    'wss://engine.example.test/api/v1/tasks/SECRET/stream',
+  ])('--engine %s exits 64 without repeating it', async (address) => {
+    const result = await invoke(['run', '--engine', address, ...provider, ...model, '--key-stdin']);
+
+    expect(result).toMatchObject({ code: 64, output: '' });
+    expect(result.errors).toContain('--engine must be a worker stream address');
+    expect(result.errors).not.toContain('SECRET');
+  });
+
+  // Accepted, so the command goes on to look for an installation and finds none.
+  test.each([
+    engine,
+    'ws://localhost:7000/v1/tasks/default/stream',
+    'ws://127.0.0.1:7000/v1/tasks/my-queue_1/stream',
+    'ws://[::1]:7000/v1/tasks/default/stream',
+  ])('--engine %s is accepted', async (address) => {
+    const result = await invoke(['run', '--engine', address, ...provider, ...model, '--key-stdin']);
+
+    expect(result).toMatchObject({ code: 1, output: '' });
+  });
+});
+
 describe('status', () => {
   test('exits 1 and prints no object when nothing is installed', async () => {
     const userHome = freshDirectory('absent');

@@ -167,7 +167,11 @@ async function createEngine() {
       return yield* next(interception);
     },
   });
-  for (const name of ['model.generate', 'other.activity']) {
+  // On the wire an Activity is its workflow's type, a full stop and its own name.
+  for (const [type, name] of [
+    ['model', 'generate'],
+    ['other', 'activity'],
+  ] as const) {
     const remote = activity({
       name,
       execute: async (_input: unknown): Promise<unknown> => {
@@ -175,7 +179,7 @@ async function createEngine() {
       },
     });
     engine.register(
-      workflow({ name })
+      workflow({ name: type })
         .activities({ [name]: remote })
         .execute(async function* (context: WorkflowContext, input: unknown) {
           return yield* context.run(remote, input);
@@ -192,11 +196,11 @@ async function createEngine() {
     address: `ws://127.0.0.1:${new URL(server.url).port}/v1/tasks/default/stream`,
     workers: () => server.registry.getAll(),
     /** Starts one workflow and returns once its task is in the ledger. */
-    async ask(name: 'model.generate' | 'other.activity', input: unknown, claim: unknown) {
+    async ask(type: 'model' | 'other', input: unknown, claim: unknown) {
       started += 1;
       const workflowId = `question-${started}`;
       claims.set(workflowId, JSON.stringify(claim));
-      const handle = await engine.start(name, input, { id: workflowId });
+      const handle = await engine.start(type, input, { id: workflowId });
       const operationId = `async-act:v1:${workflowId}:0:1`;
       await waitUntil(
         async () =>
@@ -420,7 +424,7 @@ async function createWorld() {
     locked: () => existsSync(join(home, 'instance.lock')),
     ask(provider: Provider, claim: unknown, changes: Partial<ModelInput> = {}) {
       return engine.ask(
-        'model.generate',
+        'model',
         { model: modelOf[provider], tools: [], input: { prompt: PROMPT }, ...changes },
         claim,
       );
@@ -447,30 +451,23 @@ async function stop(worker: Worker, signal: NodeJS.Signals = 'SIGTERM'): Promise
 
 const completed = { status: 'completed', dispatched: true, output: { text: ANSWER } };
 const denied = { status: 'denied', dispatched: false };
+const spent = { status: 'quota', dispatched: true };
+const ambiguous = { status: 'ambiguous', dispatched: true };
 
 // AC1 to AC4, AC7, AC8, the idle and in-flight stops of AC10, and AC16.
-const failures: readonly [string, Answer, unknown, string][] = [
-  [
-    'quota',
-    refusedWith(429, 'insufficient_quota'),
-    { status: 'quota', dispatched: true },
-    'failed',
-  ],
-  ['a refusal', (body) => answered(body, { refusal: 'No.' }), undefined, ''],
+const failures: readonly [string, Answer][] = [
+  ['quota', refusedWith(429, 'insufficient_quota')],
+  ['a refusal', (body) => answered(body, { refusal: 'No.' })],
   [
     'a content filter',
     (body) => answered(body, { status: 'incomplete', reason: 'content_filter' }),
-    undefined,
-    '',
   ],
   [
     'an output limit',
     (body) => answered(body, { status: 'incomplete', reason: 'max_output_tokens' }),
-    undefined,
-    '',
   ],
-  ['a dropped response', dropped, { status: 'ambiguous', dispatched: true }, 'started'],
-  ['a 503', refusedWith(503, 'server_error'), undefined, ''],
+  ['a dropped response', dropped],
+  ['a 503', refusedWith(503, 'server_error')],
 ];
 
 const serving = new Map<Provider, unknown>();
@@ -514,7 +511,7 @@ for (const provider of providers)
       expect(world.requests[0]!.body.model).toBe(modelOf[provider]);
       expect(JSON.stringify(world.requests[0]!.body)).toContain(PROMPT);
       await worker.shows(
-        `Receipt ${first.operationId}: completed, openai, ${modelOf[provider]}, billed to ${billingOf[provider]}\n`,
+        `Receipt ${first.operationId}: succeeded, ${provider}, ${modelOf[provider]}, billed to ${billingOf[provider]}\n`,
       );
       expect(statSync(world.receiptsPath).mode & 0o777).toBe(0o600);
       const [event] = world.receipts();
@@ -523,13 +520,13 @@ for (const provider of providers)
         observationId: first.operationId,
         identity: { run: { kind: 'agent-run', scope: scopeId, id: first.operationId } },
         observation: {
-          outcome: 'completed',
+          outcome: 'succeeded',
           billing: billingOf[provider],
           purpose: 'model-inference',
           usage: {
-            inputTokens: { status: 'measured', value: 11 },
-            outputTokens: { status: 'measured', value: 7 },
-            cachedInputTokens: { status: 'measured', value: 4 },
+            inputTokens: { source: 'provider-reported', tokens: 11 },
+            outputTokens: { source: 'provider-reported', tokens: 7 },
+            cachedInputTokens: { source: 'provider-reported', tokens: 4 },
           },
         },
       });
@@ -540,7 +537,7 @@ for (const provider of providers)
         expect(await refused.result).toEqual(denied);
       }
       const { connection } = claim;
-      const other = await world.engine.ask('other.activity', { value: 1 }, claim);
+      const other = await world.engine.ask('other', { value: 1 }, claim);
       const strangers: [unknown, Partial<ModelInput>][] = [
         [{ ...claim, scope: 'another-scope' }, {}],
         [{ ...claim, principal: 'another-principal' }, {}],
@@ -557,21 +554,19 @@ for (const provider of providers)
         const refused = await world.ask(provider, stranger, changes);
         // Refused as a value or as a failed task, and never with an answer.
         const ending = await refused.result.catch((error: Error) => error.message);
-        expect(ending).not.toEqual(completed);
-        expect(ending).not.toMatchObject({ dispatched: true });
+        expect(JSON.stringify(ending)).not.toMatch(/completed|"dispatched":true/);
       }
       expect(world.requests).toHaveLength(1);
       expect(world.receipts()).toHaveLength(1);
 
       // None of those blocked anything, and neither does any of these.
-      for (const [name, answer, result, outcome] of failures) {
+      for (const [name, answer] of failures) {
         const before = world.requests.length;
         world.state.answer = answer;
         const failed = await world.ask(provider, claim);
-        const ending = await failed.result.catch((error: Error) => error.message);
-        expect([name, ending]).toEqual([name, result ?? expect.objectContaining({})]);
-        expect([name, ending]).not.toEqual([name, completed]);
-        await worker.shows(`Receipt ${failed.operationId}: ${outcome}`);
+        const quota = name === 'quota';
+        expect([name, await failed.result]).toEqual([name, quota ? spent : ambiguous]);
+        await worker.shows(`Receipt ${failed.operationId}: ${quota ? 'failed' : 'started'}, `);
         world.state.answer = answered;
         const next = await world.ask(provider, claim);
         expect([name, await next.result]).toEqual([name, completed]);
@@ -609,7 +604,7 @@ for (const provider of providers)
         const claim = world.claimOf(worker.seen.output);
         world.state.answer = refusedWith(status, status === 401 ? 'unauthorized' : 'forbidden');
         const first = await world.ask(provider, claim);
-        await first.result.catch(() => undefined);
+        expect(await first.result).toEqual({ status: 'reauthentication', dispatched: true });
         await worker.shows(BLOCKED, 'errors');
         world.state.answer = answered;
         for (let later = 0; later < 2; later += 1) {
@@ -743,7 +738,26 @@ const unregistered = await scenario(async () => {
   expect(await stop(known)).toMatchObject({ code: 0 });
   const queued = await world.ask('openai', claim);
 
-  // The wrong key: refused again and again, and said once.
+  // An engine that refuses the key again and again: said once.
+  let refusals = 0;
+  const refusing = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () => {
+      refusals += 1;
+      return new Response(null, { status: 401 });
+    },
+  });
+  cleanups.push(() => refusing.stop(true));
+  const retrying = world.run('openai', {
+    engine: `ws://127.0.0.1:${refusing.port}/v1/tasks/default/stream`,
+  });
+  await waitUntil(() => refusals >= 3 || retrying.child.exitCode !== null, {
+    message: 'the third attempt',
+  });
+  expect(await stop(retrying)).toMatchObject({ code: 0, errors: UNREGISTERED });
+
+  // The wrong key, against the real one.
   const wrong = world.run('openai', { key: 'MARKER-wrong-key' });
   await wrong.shows(UNREGISTERED, 'errors');
   expect(await world.engine.state(queued.operationId)).toBe('queued');
@@ -773,10 +787,10 @@ const unregistered = await scenario(async () => {
   await world.controller.ownerRevokes(claim.installationId);
   const ended = await revoked.finished;
   expect(ended.code).toBe(3);
-  expect(ended.errors).toStartWith('The Worker stopped.');
+  expect(ended.errors).toContain('The Worker stopped. The controller revoked');
   expect(world.locked()).toBe(false);
   expect(world.requests).toHaveLength(1);
-  // A stop asked for after that changes nothing, and the next start is refused by the record.
+  // The next start is refused by the record.
   expect(await world.run('openai').finished).toMatchObject({ code: 3, output: '' });
   expect(world.leaked()).toEqual([]);
 });
@@ -791,7 +805,6 @@ for (const provider of providers)
       const worker = await world.ready(provider);
       const claim = world.claimOf(worker.seen.output);
       const before = await world.pairing();
-      const ambiguous = { status: 'ambiguous', dispatched: true };
 
       const held = gate();
       world.state.answer = async (body) => {
@@ -829,7 +842,7 @@ for (const provider of providers)
       await third.shows(`Receipt ${cut.operationId}: started, `);
       const next = await world.ask(provider, claim);
       expect(await next.result).toEqual(completed);
-      await third.shows(`Receipt ${next.operationId}: completed, `);
+      await third.shows(`Receipt ${next.operationId}: succeeded,`);
       expect(await stop(third)).toMatchObject({ code: 0, errors: '' });
       expect(world.requests).toHaveLength(requests + 1);
       expect(
@@ -1027,7 +1040,7 @@ const inProcess = await scenario(async () => {
   const task = await world.ask('openai', world.claimOf(slow.seen.output));
   await held.entered;
   slow.signal();
-  expect(await task.result).toEqual({ status: 'ambiguous', dispatched: true });
+  expect(await task.result).toEqual(ambiguous);
   expect(await slow.finished).toMatchObject({ code: 0, errors: '' });
   expect(world.receipts()).toMatchObject([{ observationId: task.operationId }]);
   expect(world.requests).toHaveLength(1);
