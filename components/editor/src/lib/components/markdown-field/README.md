@@ -72,6 +72,8 @@ Pass `name` and the Markdown submits with a native form under that name, through
 - Before the field hydrates, the server's markup submits the rendered `value`.
 - A form reset returns the value and the surface to the value the field mounted with.
 
+On a page that is never hydrated there is no editing surface, because the editor exists only once a script draws it, and a form submits the `value` the field was given. Use `Textarea` on such a page.
+
 A `required` field that is empty blocks its form: `checkValidity()` returns `false`, a submit does not go through, a message appears under the editor and focus moves to the editing surface. Empty means the submitted value is the empty string, which is what an untouched `''` or a surface with nothing in it gives; as with a `textarea`, a `value` of whitespace only is not empty. A `disabled` or `readonly` field does not block, and `novalidate` and `formnovalidate` skip the check. A reset clears the message.
 
 Inside a `FormField` the field reads its label, description, error, `required` and `disabled` state from the surrounding field, the same way `Textarea` does. Clicking the label focuses the surface.

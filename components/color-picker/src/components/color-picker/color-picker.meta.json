@@ -17,7 +17,7 @@
   "unhydratedExemptions": [
     {
       "rule": "field-submits",
-      "reason": "Submits its value through a hidden input that only the script changes, so without one a person cannot pick another color."
+      "reason": "Its value can be empty, partly transparent or in another color format, and a native color input can hold none of these, so an untouched form would submit a different color. Use `ColorField` on a page without a script."
     }
   ]
 }

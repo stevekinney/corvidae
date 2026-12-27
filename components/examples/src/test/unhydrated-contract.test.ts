@@ -93,6 +93,32 @@ describe('what an example passes', () => {
   });
 });
 
+describe('a SegmentedControl', () => {
+  const segmented = new Map([component('segmented-control', { takesFieldName: true })]);
+  const named = (attributes: string) =>
+    instrumentExample(
+      `<script lang="ts">
+  import { SegmentedControl } from '@lostgradient/cinder';
+</script>
+
+<SegmentedControl id="view" label="View" ${attributes}></SegmentedControl>`,
+      segmented,
+    ).fields.length;
+
+  test('is given no name as a single-choice navigation or tablist, which would ignore it', () => {
+    expect(named('variant="navigation"')).toBe(0);
+    expect(named('variant="tablist"')).toBe(0);
+    expect(named('selectionMode="single" variant="tablist"')).toBe(0);
+  });
+
+  test('is given a name when it holds a choice, as a multiple selection always does', () => {
+    expect(named('')).toBe(1);
+    expect(named('variant="radiogroup"')).toBe(1);
+    expect(named('selectionMode="multiple" variant="navigation"')).toBe(1);
+    expect(named('selectionMode="multiple" variant="tablist"')).toBe(1);
+  });
+});
+
 describe('the server rules', () => {
   test('pass when the text is there and an operable control submits the field', () => {
     expect(judge(`<p>${passed}First answer.</p>${CONTROL}`)).toEqual([]);

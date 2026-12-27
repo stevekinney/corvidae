@@ -37,6 +37,8 @@
 - A `SchemaForm` with `action` or `method` sends the validated value on the first submit. A click, or Enter in Chromium and WebKit, sent nothing, and the next submit sent an empty value. A submit listener on the form no longer sees the unvalidated submit.
 - On a page with no script, every `Carousel` slide can be scrolled to, with the row's scrollbar showing until mount, and a slide scrolled to before hydration stays current.
 - Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.
+- A named `SegmentedControl` works with no script: its options are native radio buttons and checkboxes until mount, so a form submits what a person chose, and a choice made before hydration is kept. A named option is a `<label>`, no longer a `button` element.
+- Breaking: `name` has no effect on a single-choice `SegmentedControl` whose `variant` is `navigation` or `tablist`. A named `tablist` no longer renders a hidden input or submits.
 
 ## 0.43.0
 

@@ -1120,4 +1120,102 @@
       background: GrayText;
     }
   }
+
+  /* ── A named choice before mount ────────────────────────────────────────── */
+
+  /* A named choice is a label over a native input. Until mount the input holds the choice and takes
+     the focus, so the selected and focused looks are read from it; a mounted label carries the
+     attributes every rule above reads. The extra classes and attributes outrank the hover rules. */
+
+  .cinder-segmented-control-option:is(label) {
+    user-select: none;
+  }
+
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-variant]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > input:checked
+    ) {
+    background: var(--_cinder-segmented-control-pill);
+    color: var(--_cinder-segmented-control-pill-label, var(--cinder-text-default));
+    box-shadow: 0 0 0 var(--cinder-border-width)
+      var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));
+  }
+
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-detached]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > input:checked
+    ),
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-selection-mode='multiple']
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > input:checked
+    ) {
+    box-shadow:
+      var(--_cinder-segmented-control-pill-shadow, var(--cinder-shadow-sm)),
+      inset 0 0 0 var(--cinder-border-width)
+        var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));
+  }
+
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-variant]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][aria-disabled='true']:has(
+      > input:checked
+    ) {
+    background: var(--_cinder-segmented-control-disabled-pill, var(--cinder-fill-disabled));
+    color: var(--_cinder-segmented-control-disabled-pill-label, var(--cinder-text-disabled));
+    box-shadow: var(--_cinder-segmented-control-disabled-edge);
+  }
+
+  .cinder-segmented-control-container
+    .cinder-segmented-control[data-cinder-variant]
+    .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+      > input:focus-visible
+    ) {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--_cinder-segmented-control-ring, var(--cinder-ring-color));
+    z-index: 1;
+  }
+
+  .cinder-segmented-control:not([data-cinder-detached])
+    .cinder-segmented-control-option[data-cinder-unhydrated]:has(> input:checked)::before,
+  .cinder-segmented-control:not([data-cinder-detached])
+    .cinder-segmented-control-option[data-cinder-unhydrated]:has(> input:checked)
+    + .cinder-segmented-control-option::before {
+    opacity: 0;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-segmented-control-container
+      .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:not(
+        [aria-disabled='true']
+      ):has(> input:checked) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .cinder-segmented-control-container
+      .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated][aria-disabled='true']:has(
+        > input:checked
+      ) {
+      outline: var(--cinder-ring-width) solid GrayText;
+      outline-offset: -2px;
+    }
+
+    .cinder-segmented-control-container
+      .cinder-segmented-control[data-cinder-variant]
+      .cinder-segmented-control-option[data-cinder-segment-value][data-cinder-unhydrated]:has(
+        > input:focus-visible
+      ) {
+      outline: var(--cinder-ring-width) solid Highlight;
+      outline-offset: 1px;
+    }
+  }
 }

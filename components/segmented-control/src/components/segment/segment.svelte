@@ -83,8 +83,7 @@
         : 'radio',
   );
 
-  /** False in the server HTML and until mount, where a tab link is followed, not managed. */
-  let mounted = $state(false);
+  const multiple = $derived(context.selectionMode === 'multiple');
   /** A tab is a link to its panel, so a page with no script reaches it. */
   const tabHref = $derived(
     controls !== undefined && !effectiveDisabled ? `#${controls}` : undefined,
@@ -102,7 +101,6 @@
   }
 
   onMount(() => {
-    mounted = true;
     // A person who followed a tab's link before this mounted stays on that tab.
     if (role !== 'tab' || controls === undefined || !isAddressed(controls)) return;
     if (!context.isSelected(buttonValue)) context.toggle(buttonValue);
@@ -116,22 +114,31 @@
     context.toggle(buttonValue);
   }
 
-  // A button answers Enter and Space itself. A link answers only Enter, and only with an `href`.
+  /** A named choice is a `<label>` over a native input, which a page with no script can change. */
+  function handleChoiceClick(event: MouseEvent): void {
+    // The label forwards its click to its input, which would bubble back and toggle again.
+    if (event.target instanceof HTMLInputElement) return;
+    event.preventDefault();
+    context.toggle(buttonValue);
+  }
+
+  // A button answers Enter and Space itself. A link answers only Enter, and only with an `href`,
+  // and a label answers neither.
   let spacePressed = false;
 
-  function handleTabKeydown(event: KeyboardEvent & { currentTarget: HTMLAnchorElement }): void {
+  function handleKeydown(event: KeyboardEvent & { currentTarget: HTMLElement }): void {
     (elementAttributes.onkeydown as ((event: KeyboardEvent) => void) | undefined)?.(event);
     if (event.defaultPrevented) return;
     if (event.key === ' ') {
       event.preventDefault();
       spacePressed = true;
-    } else if (event.key === 'Enter' && tabHref === undefined) {
+    } else if (event.key === 'Enter' && (role !== 'tab' || tabHref === undefined)) {
       event.preventDefault();
       event.currentTarget.click();
     }
   }
 
-  function handleTabKeyup(event: KeyboardEvent & { currentTarget: HTMLAnchorElement }): void {
+  function handleKeyup(event: KeyboardEvent & { currentTarget: HTMLElement }): void {
     (elementAttributes.onkeyup as ((event: KeyboardEvent) => void) | undefined)?.(event);
     if (event.key !== ' ' || !spacePressed) return;
     spacePressed = false;
@@ -213,16 +220,51 @@
     aria-controls={controls}
     aria-disabled={effectiveDisabled ? 'true' : undefined}
     title={reason ?? elementAttributes.title}
-    tabindex={mounted ? (isFocusable ? 0 : -1) : undefined}
+    tabindex={context.mounted ? (isFocusable ? 0 : -1) : undefined}
     class={classNames('cinder-segmented-control-option', customClassName)}
     data-cinder-selected={isSelected ? '' : undefined}
     onclick={handleTabClick}
-    onkeydown={handleTabKeydown}
-    onkeyup={handleTabKeyup}
+    onkeydown={handleKeydown}
+    onkeyup={handleKeyup}
     {@attach registerSegment}
   >
     {@render content()}
   </a>
+{:else if context.choiceName !== undefined}
+  <!-- Until mount the native input is the control. After it the label takes the role and states,
+       and the input is inert. Its selected looks are drawn from the input until then. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+  <label
+    {...elementAttributes}
+    role={context.mounted ? (multiple ? 'button' : 'radio') : undefined}
+    data-cinder-segment-value={buttonValue}
+    aria-checked={context.mounted && !multiple ? isSelected : undefined}
+    aria-pressed={context.mounted && multiple ? isSelected : undefined}
+    aria-disabled={effectiveDisabled ? 'true' : undefined}
+    title={reason ?? elementAttributes.title}
+    tabindex={context.mounted ? (isFocusable ? 0 : -1) : undefined}
+    class={classNames('cinder-segmented-control-option', customClassName)}
+    data-cinder-unhydrated={context.mounted ? undefined : ''}
+    data-cinder-selected={context.mounted && isSelected ? '' : undefined}
+    data-cinder-pressed={context.mounted && multiple && isSelected ? '' : undefined}
+    onclick={handleChoiceClick}
+    onkeydown={handleKeydown}
+    onkeyup={handleKeyup}
+    {@attach registerSegment}
+  >
+    <input
+      type={multiple ? 'checkbox' : 'radio'}
+      class="cinder-segmented-control-native cinder-sr-only"
+      name={context.mounted ? undefined : context.choiceName}
+      value={buttonValue}
+      checked={isSelected}
+      disabled={effectiveDisabled}
+      inert={context.mounted}
+      aria-hidden={context.mounted ? 'true' : undefined}
+      tabindex={context.mounted ? -1 : undefined}
+    />
+    {@render content()}
+  </label>
 {:else}
   <button
     {...elementAttributes}

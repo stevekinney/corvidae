@@ -83,6 +83,12 @@ In attached and detached horizontal controls, an idle disabled option pairs disa
 </SegmentedControl>
 ```
 
+## In a form
+
+`name` puts the choice in the surrounding form: `name=<value>` for one choice, and one entry per chosen value with `selectionMode="multiple"`. It has no effect on a single-choice `navigation` or `tablist`, which pick a place or a panel and not a value.
+
+A named option is a `<label>` over a native radio button or checkbox, so a page that never hydrates lets a person change it and submit the change, by pointer, by the arrow keys between radios and by Space on checkboxes. A choice made before the script arrives is kept, and `onValueChange` is called once for a single choice. After mount the label has the role and states an unnamed option's button has.
+
 ## Tabs without a script
 
 A tab `Segment` (`variant="tablist"`) is a link to the panel its `controls` names. A click selects the tab and leaves the address alone, a click with a modifier key follows the link, and a tab without `controls`, or a disabled one, is not a link. On a page that never hydrates, following the link shows that panel, if you wrote it as below; the panel shown at first stays, and the selected style does not move. A panel the address names when the control mounts selects its tab, and `onValueChange` is called once.

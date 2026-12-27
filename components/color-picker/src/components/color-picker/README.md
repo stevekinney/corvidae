@@ -12,7 +12,7 @@ Full-featured input for selecting a color via hue, saturation, lightness, and al
 <ColorPicker />
 ```
 
-The picker needs the script. In server HTML that is never hydrated, use `ColorField`, whose native input submits a form on its own.
+The picker needs the script. In server HTML that is never hydrated it shows the value it was given, nothing on it changes that color, and a form submits it unchanged. A native color input can't carry an empty, partly transparent or other-format value, so use `ColorField` on such a page: its native input submits a form on its own.
 
 ## Props
 

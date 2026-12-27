@@ -434,6 +434,23 @@ export function instrumentExample(
     return key;
   }
 
+  /**
+   * Whether `name` has no effect on this use: a single-choice `SegmentedControl` used as navigation
+   * or as tabs picks a place or a panel, not a value. One the example names is still judged.
+   */
+  function picksAPlace(id: string, node: Node): boolean {
+    if (id !== 'segmented-control' || attribute(node, 'name') !== undefined) return false;
+    const written = (name: string) => {
+      const found = attribute(node, name);
+      return found === undefined ? undefined : attributeExpression(source, found);
+    };
+    const variant = written('variant');
+    return (
+      (variant === '"navigation"' || variant === '"tablist"') &&
+      written('selectionMode') !== '"multiple"'
+    );
+  }
+
   type Context = {
     chain: readonly string[];
     passed: boolean;
@@ -473,7 +490,7 @@ export function instrumentExample(
         const disabled = context.disabled || attribute(node, 'disabled') !== undefined;
         if (found !== undefined) tags.add(found.id);
         // Inside something disabled, a field submits nothing by design.
-        if (facts?.takesFieldName && !context.disabled) {
+        if (facts?.takesFieldName && !context.disabled && !picksAPlace(facts.id, node)) {
           const nameKey = probe(node, 'name', `'unhydrated-field-${probes}'`)!;
           // An example's `disabled` can be false; the render says which it was.
           const reported = (names: string[]) => names.flatMap((name) => probe(node, name) ?? []);

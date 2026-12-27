@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts" generics="T extends string = string">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
 
@@ -14,6 +14,10 @@
     errorId as buildErrorId,
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
+  import {
+    UNHYDRATED_ATTRIBUTE,
+    unhydratedElement,
+  } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { scrollEdgeFade } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import NativeSelect from '@lostgradient/select/components/select/native-select.svelte';
@@ -66,6 +70,21 @@
     selectionMode === 'multiple' && variant !== 'radiogroup' ? 'radiogroup' : variant,
   );
   const rendersNavigation = $derived(effectiveVariant === 'navigation');
+  // A tab list picks a panel and a navigation a place, so neither has a value to submit.
+  const choiceName = $derived(effectiveVariant === 'radiogroup' ? name || undefined : undefined);
+
+  /** False in the server HTML and until mount. */
+  let mounted = $state(false);
+  // What a person chose before the script arrived, read before the template writes its own state
+  // over the native inputs. `undefined` when there is no server HTML to read.
+  const servedChoices = untrack(() => {
+    const strip = unhydratedElement(id, 'div');
+    if (strip === null) return undefined;
+    const inputs = strip.querySelectorAll<HTMLInputElement>('.cinder-segmented-control-native');
+    return Array.from(inputs)
+      .filter((input) => input.checked)
+      .map((input) => input.value);
+  });
 
   // `overflow="select"` applies to a single-choice radio group: a tab list and a navigation are
   // places, and a multiple selection is many values, which a Select does not hold. Such a control
@@ -271,6 +290,12 @@
     get stacked() {
       return stacked;
     },
+    get choiceName() {
+      return choiceName;
+    },
+    get mounted() {
+      return mounted;
+    },
     register: (registration) => controller.register(registration),
     isSelected: (segmentValue) => controller.isSelected(segmentValue),
     isFocusable: (segmentValue) => controller.isFocusable(segmentValue),
@@ -278,6 +303,24 @@
   };
 
   setSegmentedControlContext(contextValue);
+
+  // Runs after every segment has registered.
+  onMount(() => {
+    mounted = true;
+    if (servedChoices === undefined) return;
+    if (selectionMode !== 'multiple') {
+      const [chosen] = servedChoices;
+      if (chosen !== undefined && !controller.isSelected(chosen)) controller.toggle(chosen);
+      return;
+    }
+    if (!(value instanceof SvelteSet)) {
+      if (servedChoices.length > 0) value = new SvelteSet(servedChoices as T[]);
+      return;
+    }
+    const chosen = new Set(servedChoices);
+    for (const entry of Array.from(value)) if (!chosen.has(entry)) value.delete(entry);
+    for (const entry of chosen) value.add(entry as T);
+  });
 
   // What the Select shows when the segments do not fit: the same options, read from the segments.
   const selectOptions = $derived(
@@ -418,6 +461,7 @@
         data-cinder-measuring={overflowing ? '' : undefined}
         aria-labelledby={`${id}-label`}
         aria-disabled={disabled ? 'true' : undefined}
+        {...{ [UNHYDRATED_ATTRIBUTE]: mounted || choiceName === undefined ? undefined : '' }}
         {...describedBy === undefined ? {} : { 'aria-describedby': describedBy }}
         {...error ? { 'aria-invalid': ariaInvalid(true) } : {}}
         aria-orientation={selectionMode === 'single' ? effectiveOrientation : undefined}
@@ -436,10 +480,11 @@
         {@render children()}
       </div>
     {/if}
-    {#if name && !rendersNavigation}
+    <!-- Until mount each option's native input submits; these take over from them. -->
+    {#if choiceName !== undefined && mounted}
       <input bind:this={resetInputElement} type="hidden" disabled />
       {#each selectedValues as selectedValue (selectedValue)}
-        <input type="hidden" {name} value={selectedValue} {disabled} />
+        <input type="hidden" name={choiceName} value={selectedValue} {disabled} />
       {/each}
     {/if}
   </div>

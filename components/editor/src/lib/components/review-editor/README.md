@@ -49,6 +49,10 @@ Markdown editor extended with inline review threads, anchored comments, and coll
 
 <!-- generated:props:end -->
 
+## Without a script
+
+A page that is never hydrated shows no editor, because it exists only once a script draws it: nothing can be edited or commented on, and a form submits the document it was given, from hidden inputs named with `name` as a prefix. Use `Textarea` on such a page.
+
 ## Persisting and restoring
 
 `getState()` returns a serializable `ReviewState`. Its `threads` are `PersistedThread[]`, which deliberately drop the ProseMirror `from`/`to` positions — those only mean something against a live document, and a document can move on between save and restore.

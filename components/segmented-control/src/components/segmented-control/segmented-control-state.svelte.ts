@@ -39,6 +39,13 @@ export type SegmentedControlContextValue = {
   readonly controlDisabled: boolean;
   /** True while the options do not fit and are drawn one per row, as a radio list. */
   readonly stacked: boolean;
+  /**
+   * The field name each option's native input holds, so a choice can be made with no script; set
+   * only on a named control that holds a choice.
+   */
+  readonly choiceName: string | undefined;
+  /** False in the server HTML and until mount, where the native inputs are the control. */
+  readonly mounted: boolean;
   /** Register a segment when its DOM node mounts. Returns an unregister fn. */
   register(registration: SegmentRegistration): () => void;
   /** True when a given value is currently selected. */
