@@ -103,7 +103,9 @@ describe('metaCompact', () => {
     // The time and the disclosure stay on line one.
     const time = row.querySelector('.cinder-stacked-list-item__time');
     expect(time?.textContent).toContain('Oct 30');
-    expect(time?.querySelector('button')?.textContent).toContain('Show');
+    expect(time?.querySelector('.cinder-stacked-list-item__disclosure')?.textContent).toContain(
+      'Show',
+    );
     // The whole line is still the row's tooltip.
     expect(row.querySelector('[title*="every day at 3:00 AM"]')).not.toBeNull();
   });

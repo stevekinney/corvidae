@@ -27,6 +27,11 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { getDataListContext } from '../../_internal/data-list-context.ts';
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
+  import {
+    hydratedExpandedAttribute,
+    nativeDisclosure,
+    servedDisclosureAttributes,
+  } from '@lostgradient/foundation/_internal/native-disclosure.svelte.ts';
   import type { StackedListItemProps } from './stacked-list-item.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
@@ -86,10 +91,30 @@
     ...rest
   }: StackedListItemProps = $props();
 
-  function toggleExpanded(): void {
-    const nextExpanded = !expanded;
+  function setExpanded(nextExpanded: boolean): void {
     expanded = nextExpanded;
     onExpandedChange?.(nextExpanded);
+  }
+
+  const disclosure = nativeDisclosure({
+    open: () => expanded,
+    onBrowserToggle: setExpanded,
+  });
+
+  /**
+   * Hydrated, the state drives the `<details>`, so the browser's own toggle never runs. A link or
+   * control a caller draws inside the summary keeps its own click.
+   */
+  function handleSummaryClick(event: MouseEvent): void {
+    const clicked = event.target;
+    if (
+      clicked instanceof Element &&
+      clicked.closest('a, button, input, select, textarea, label')
+    ) {
+      return;
+    }
+    event.preventDefault();
+    setExpanded(!expanded);
   }
 
   // Density resolution: an explicit per-row `density` prop wins; otherwise the
@@ -204,7 +229,6 @@
   // Actions drawn as buttons beside the text (the default off a phone, and a phone's one action).
   // In a narrow row they take a line of their own under the text (`--action-buttons`, below).
   const actionsAsButtons = $derived(hasActions && !actionsAsMenu && !actionsAsPhoneButtons);
-  const detailsId = $derived(`${generatedId}-details`);
   const errorId = $derived(`${generatedId}-error`);
   const keyedActions = $derived(keyActions(actions ?? []));
   let row: HTMLLIElement | undefined;
@@ -256,6 +280,14 @@
     return [...tokens].join(' ');
   });
 </script>
+
+{#snippet timeContent()}
+  {#if timeParts !== undefined}<span class="cinder-stacked-list-item__time-text"
+      >{#each timeParts as part, index (index)}{#if index > 0}{' '}{/if}<span
+          class="cinder-stacked-list-item__time-part">{part}</span
+        >{/each}</span
+    >{:else if typeof time === 'function'}{@render time()}{/if}
+{/snippet}
 
 {#snippet titleRegion()}
   {#if badge}
@@ -330,7 +362,7 @@
   data-cinder-viewport-phone={statusPlacement === 'line-two' && phoneViewport.current
     ? ''
     : undefined}
-  data-cinder-expanded={details !== undefined && expanded ? '' : undefined}
+  data-cinder-expanded={details !== undefined ? hydratedExpandedAttribute(expanded) : undefined}
   data-cinder-selected={selected ? '' : undefined}
   aria-current={selected && linkHref === undefined ? 'true' : undefined}
   title={rowTooltip}
@@ -342,34 +374,37 @@
       {#if status}
         <div class="cinder-stacked-list-item__band-status">{@render status()}</div>
       {/if}
-      <div class="cinder-stacked-list-item__band-surface">
-        <button
-          type="button"
-          class="cinder-stacked-list-item__band-toggle"
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          onclick={toggleExpanded}
-        >
-          {#if expanded}
-            <ChevronDown size={14} aria-hidden="true" />
-          {:else}
-            <ChevronRight size={14} aria-hidden="true" />
-          {/if}
-          <span class="cinder-stacked-list-item__band-title" title={tooltip}>{@render title()}</span
-          >
-          {#if meta}
-            <span class="cinder-stacked-list-item__band-meta" title={metaTooltip}
-              >{@render meta()}</span
+      <details
+        class="cinder-stacked-list-item__disclosure-details"
+        {...servedDisclosureAttributes(expanded)}
+        {@attach disclosure}
+      >
+        <summary class="cinder-stacked-list-item__band-surface" onclickcapture={handleSummaryClick}>
+          <span class="cinder-stacked-list-item__band-toggle">
+            <span class="cinder-stacked-list-item__when-closed">
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
+            <span class="cinder-stacked-list-item__when-open">
+              <ChevronDown size={14} aria-hidden="true" />
+            </span>
+            <span class="cinder-stacked-list-item__band-title" title={tooltip}
+              >{@render title()}</span
             >
-          {/if}
-          <span class="cinder-stacked-list-item__band-label">
-            {expanded ? collapseLabel : expandLabel}
+            {#if meta}
+              <span class="cinder-stacked-list-item__band-meta" title={metaTooltip}
+                >{@render meta()}</span
+              >
+            {/if}
+            <span class="cinder-stacked-list-item__band-label">
+              <span class="cinder-stacked-list-item__when-closed">{expandLabel}</span>
+              <span class="cinder-stacked-list-item__when-open">{collapseLabel}</span>
+            </span>
           </span>
-        </button>
-      </div>
-    </div>
-    <div id={detailsId} class="cinder-stacked-list-item__details" hidden={!expanded}>
-      {#if details}{@render details()}{/if}
+        </summary>
+        <div class="cinder-stacked-list-item__details">
+          {#if details}{@render details()}{/if}
+        </div>
+      </details>
     </div>
   {:else}
     <div class="cinder-stacked-list-item__layout">
@@ -396,30 +431,35 @@
       <div class="cinder-stacked-list-item__body">
         {@render titleRegion()}
         {#if isLines}
-          {#if time || details}
-            <div class="cinder-stacked-list-item__time">
-              {#if timeParts !== undefined}<span class="cinder-stacked-list-item__time-text"
-                  >{#each timeParts as part, index (index)}{#if index > 0}{' '}{/if}<span
-                      class="cinder-stacked-list-item__time-part">{part}</span
-                    >{/each}</span
-                >{:else if typeof time === 'function'}{@render time()}{/if}
-              {#if details}
-                <button
-                  type="button"
-                  class="cinder-stacked-list-item__disclosure"
-                  aria-expanded={expanded}
-                  aria-controls={detailsId}
-                  onclick={toggleExpanded}
-                >
-                  {expanded ? collapseLabel : expandLabel}
-                  {#if expanded}
-                    <ChevronUp size={14} aria-hidden="true" />
-                  {:else}
+          {#if details}
+            <!-- The whole time cell is the summary; the details take their own grid area. -->
+            <details
+              class="cinder-stacked-list-item__disclosure-details"
+              {...servedDisclosureAttributes(expanded)}
+              {@attach disclosure}
+            >
+              <summary
+                class="cinder-stacked-list-item__time cinder-stacked-list-item__disclosure-summary"
+                onclickcapture={handleSummaryClick}
+              >
+                {@render timeContent()}
+                <span class="cinder-stacked-list-item__disclosure">
+                  <span class="cinder-stacked-list-item__when-closed">
+                    {expandLabel}
                     <ChevronDown size={14} aria-hidden="true" />
-                  {/if}
-                </button>
-              {/if}
-            </div>
+                  </span>
+                  <span class="cinder-stacked-list-item__when-open">
+                    {collapseLabel}
+                    <ChevronUp size={14} aria-hidden="true" />
+                  </span>
+                </span>
+              </summary>
+              <div class="cinder-stacked-list-item__details">
+                {@render details()}
+              </div>
+            </details>
+          {:else if time}
+            <div class="cinder-stacked-list-item__time">{@render timeContent()}</div>
           {/if}
           {#if error !== undefined}
             <div class="cinder-stacked-list-item__line-two cinder-stacked-list-item__error">
@@ -464,11 +504,7 @@
               {/if}
             </div>
           {/if}
-          {#if details}
-            <div id={detailsId} class="cinder-stacked-list-item__details" hidden={!expanded}>
-              {@render details()}
-            </div>
-          {:else if detail && error === undefined}
+          {#if !details && detail && error === undefined}
             <div class="cinder-stacked-list-item__detail">{@render detail()}</div>
           {/if}
         {:else}

@@ -22,8 +22,15 @@
 
   let open = $state(false);
   let showAll = $state(false);
+  // Folding the rows past the summary needs a script, so it starts at mount, and only while the
+  // input is closed: every row is in the server HTML, and one opened before mount stays unfolded.
+  let folding = $state(false);
   const restId = $derived(`${id}-rest`);
   let previousRequestKey = untrack(() => requestKey);
+
+  $effect(() => {
+    if (!open) folding = true;
+  });
 
   // A replacement approval is a fresh decision: its input starts closed rather than inheriting an
   // earlier request's disclosure or expanded long-input rows.
@@ -56,33 +63,36 @@
      facts. The disclosure contains the same labelled grid: short facts stay legible once opened,
      and longer input can still reveal its remaining rows in place. -->
 <div class="cinder-approval-card__input">
-  <DisclosureTrigger
-    class="cinder-approval-card__input-toggle"
-    {open}
-    controls={id}
-    onclick={() => (open = !open)}
-  >
+  <DisclosureTrigger class="cinder-approval-card__input-toggle" bind:open>
     <span class="cinder-approval-card__input-word">{label}</span>
+    {#snippet region()}
+      <div {id} class="cinder-approval-card__input-list" role="group" aria-label={label}>
+        <DescriptionList
+          items={summaryItems}
+          variant="grid"
+          class="cinder-approval-card__input-rows"
+        />
+        {#if restItems.length > 0}
+          <DescriptionList
+            id={restId}
+            items={restItems}
+            variant="grid"
+            class="cinder-approval-card__input-rows"
+            hidden={folding && !showAll}
+          />
+          {#if folding}
+            <button
+              type="button"
+              class="cinder-approval-card__show-all"
+              aria-expanded={showAll}
+              aria-controls={restId}
+              onclick={() => (showAll = !showAll)}
+            >
+              {showAll ? 'Show less' : `Show all ${rows.length}`}
+            </button>
+          {/if}
+        {/if}
+      </div>
+    {/snippet}
   </DisclosureTrigger>
-  <div {id} class="cinder-approval-card__input-list" role="group" aria-label={label} hidden={!open}>
-    <DescriptionList items={summaryItems} variant="grid" class="cinder-approval-card__input-rows" />
-    {#if restItems.length > 0}
-      <DescriptionList
-        id={restId}
-        items={restItems}
-        variant="grid"
-        class="cinder-approval-card__input-rows"
-        hidden={!showAll}
-      />
-      <button
-        type="button"
-        class="cinder-approval-card__show-all"
-        aria-expanded={showAll}
-        aria-controls={restId}
-        onclick={() => (showAll = !showAll)}
-      >
-        {showAll ? 'Show less' : `Show all ${rows.length}`}
-      </button>
-    {/if}
-  </div>
 </div>

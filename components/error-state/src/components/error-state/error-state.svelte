@@ -66,9 +66,21 @@
   const flat = $derived(variant === 'flat');
   const row = $derived(variant === 'row');
   const compact = $derived(size === 'compact' && !flat && !row);
-  const detailId = `${titleId}-details`;
   let detailOpen = $state(false);
 </script>
+
+{#snippet detailDisclosure()}
+  {#if detail}
+    <div class="cinder-error-state-details">
+      <DisclosureTrigger bind:open={detailOpen} class="cinder-error-state-details-summary">
+        {detailsLabel}
+        {#snippet region()}
+          <p class="cinder-error-state-detail">{detail}</p>
+        {/snippet}
+      </DisclosureTrigger>
+    </div>
+  {/if}
+{/snippet}
 
 <div
   {...rest}
@@ -126,17 +138,7 @@
           {/if}
         </div>
       {/if}
-      {#if detail}
-        <div class="cinder-error-state-details">
-          <DisclosureTrigger
-            open={detailOpen}
-            controls={detailId}
-            class="cinder-error-state-details-summary"
-            onclick={() => (detailOpen = !detailOpen)}>{detailsLabel}</DisclosureTrigger
-          >
-          <p id={detailId} class="cinder-error-state-detail" hidden={!detailOpen}>{detail}</p>
-        </div>
-      {/if}
+      {@render detailDisclosure()}
     {:else}
       {#if !flat}
         <span class="cinder-error-state-icon" aria-hidden="true">
@@ -196,17 +198,7 @@
           {/if}
         </div>
       {/if}
-      {#if detail}
-        <div class="cinder-error-state-details">
-          <DisclosureTrigger
-            open={detailOpen}
-            controls={detailId}
-            class="cinder-error-state-details-summary"
-            onclick={() => (detailOpen = !detailOpen)}>{detailsLabel}</DisclosureTrigger
-          >
-          <p id={detailId} class="cinder-error-state-detail" hidden={!detailOpen}>{detail}</p>
-        </div>
-      {/if}
+      {@render detailDisclosure()}
     {/if}
   </div>
 </div>

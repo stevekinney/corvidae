@@ -48,12 +48,8 @@ describe('ErrorState rendering', () => {
     );
     const details = withDetail.container.querySelector('.cinder-error-state-details');
     expect(details).not.toBeNull();
-    expect(details?.querySelector('.cinder-error-state-detail')?.hasAttribute('hidden')).toBe(true);
-    expect(
-      withDetail
-        .getByRole('button', { name: 'Show the error details' })
-        .getAttribute('aria-expanded'),
-    ).toBe('false');
+    expect(details?.querySelector('details')?.open).toBe(false);
+    expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Show the error details');
     cleanup();
 
     const withoutDetail = render(ErrorState, { props: { title: 'Failed', description: 'Nope.' } });
@@ -449,16 +445,15 @@ describe('ErrorState details disclosure', () => {
   });
 
   test('detailsLabel overrides the disclosure text and the disclosure opens by activation', async () => {
-    const { container, getByRole } = render(ErrorState, {
+    const { container } = render(ErrorState, {
       props: { title: 'Failed', description: 'Nope.', detail: 'HTTP 500', detailsLabel: 'Details' },
     });
-    const trigger = getByRole('button', { name: 'Details' });
+    const trigger = container.querySelector<HTMLElement>('summary')!;
+    expect(trigger.textContent?.trim()).toBe('Details');
     const detail = container.querySelector<HTMLElement>('.cinder-error-state-detail');
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(detail?.hidden).toBe(true);
+    expect(trigger.closest('details')?.open).toBe(false);
     await fireEvent.click(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(detail?.hidden).toBe(false);
+    expect(trigger.closest('details')?.open).toBe(true);
     expect(detail?.textContent).toBe('HTTP 500');
   });
 });

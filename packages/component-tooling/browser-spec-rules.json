@@ -47,6 +47,7 @@
     "unhydrated-image.playwright.ts": "@lostgradient/cinder",
     "unhydrated-list-links.playwright.ts": "@lostgradient/cinder",
     "unhydrated-navigation.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-region-disclosures.playwright.ts": "@lostgradient/cinder",
     "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
     "unhydrated-side-navigation.playwright.ts": "@lostgradient/cinder",
     "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder",

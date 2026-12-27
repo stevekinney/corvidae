@@ -2,6 +2,7 @@
 
 ## 0.44.0
 
+- `ErrorState`'s detail, `ApprovalCard`'s disclosures and a `StackedListItem`'s details are `<details>` elements, so a page that never hydrates opens them. `DisclosureTrigger` takes a `region` snippet that does the same. A `StackedListItem` `row` opens from its whole time cell, and its trigger's name includes the time. A band `StackedListItem` puts its label under the title where large text leaves no room beside it. Unhydrated, `ApprovalCard` shows every input row and no "Show all".
 - A `GroupedListItem` action accepts `variant: 'ghost-danger'` and an `icon`, drawn before its label and hidden from assistive technology. On a narrow row, a `ghost-danger` action that starts a line has its icon on the text edge; in forced colors, where it draws a border, the border is on the text edge.
 - A `WorkerList` action accepts `destructive`, which draws it as ghost-danger, and `icon`. A Worker accepts `standing: { label, tone }`, the host's words and dot tone in place of the status's. It is display only.
 - `Skeleton`'s `grouped` rows draw the leading slot with `timed` too, so the bars start where the loaded text does. It accepts `leadingKind`, as `GroupedListItem` does.

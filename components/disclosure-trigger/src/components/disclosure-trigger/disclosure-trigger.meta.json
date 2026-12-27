@@ -14,11 +14,5 @@
   ],
   "related": ["collapsible", "accordion"],
   "rationale": "Nearest alternative: Collapsible. DisclosureTrigger owns only the accessible compact trigger so hosts can preserve their existing detail layout and state.",
-  "exampleOrder": ["details", "basic"],
-  "unhydratedExemptions": [
-    {
-      "rule": "content-visible",
-      "reason": "It is a button over a region the caller hides, so without a script nothing opens the region."
-    }
-  ]
+  "exampleOrder": ["details", "basic"]
 }

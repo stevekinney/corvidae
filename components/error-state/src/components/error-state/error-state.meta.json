@@ -29,11 +29,5 @@
     "not-found",
     "under-header",
     "compact"
-  ],
-  "unhydratedExemptions": [
-    {
-      "rule": "content-visible",
-      "reason": "The detail text stays hidden until its button, which needs a script, opens it."
-    }
   ]
 }
