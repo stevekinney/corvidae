@@ -1,7 +1,7 @@
 {
   "issue": "COR-3265",
   "branch": "steve/cor-3265-agent-payer",
-  "checkedAt": "9f1986103eaa4e10f8c4fa3fd6bf2ba3cc015265",
+  "checkedAt": "75c1599b49867d9f68199b49bff7b57530ecd209",
   "briefVersion": "fb8853514476",
   "status": "READY",
   "criteria": [
@@ -23,12 +23,12 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/host/codex-host.test.ts, exit 0: both directions, exact message, no Codex process, and a change after the agent is built"
+      "evidence": "applications/interborough/src/host/codex-host.test.ts, exit 0: both directions, the amended messages, no Codex process, a change after the agent is built, and an account nobody can read"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "agent-file-codex-billing.test.ts restart table, exit 0; codex-payer-switch.integration.test.ts on a real host, exit 0"
+      "evidence": "agent-file-codex-billing.test.ts restart table, exit 0; codex-payer-switch.integration.test.ts on a real host, from the plan and from the key, exit 0"
     },
     {
       "id": "AC6",
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "agent-payer.slow.test.ts, exit 0: key, tokens and account email absent from every file outside the secrets folders and from definition, version, audit and task answers, with positive controls"
+      "evidence": "agent-payer.slow.test.ts, exit 0: key, tokens and account email absent from every file outside the secrets folders and from definition, version, audit and task answers, with positive controls; codex-payer-switch.integration.test.ts, exit 0: the same for a Codex agent that ran, on each payer"
     },
     {
       "id": "AC12",
