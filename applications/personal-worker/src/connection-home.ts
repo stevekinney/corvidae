@@ -14,6 +14,10 @@ import {
   type EncryptionKey,
 } from '@lostgradient/cryptography';
 import {
+  createCredentialEligibilityStore,
+  NewerEligibilityRecordError,
+} from '@lostgradient/host-eligibility';
+import {
   createBungalowRecordStore,
   createSealedCredentialStore,
   createWriteSerializer,
@@ -21,16 +25,19 @@ import {
   credentialSecretName,
   SEALED_CREDENTIAL_FORMAT,
   SEALED_CREDENTIAL_VERSION,
+  type CredentialBinding,
   type SealedCredentialStore,
   type SealedRecordStore,
 } from '@lostgradient/model-connections/credential-store';
 import {
+  CONNECTION_REGISTRY_PROVIDER,
   createConnectionRegistry,
   createSignInCredentialStore,
   signInBindingOf,
   withoutRenewalClaims,
   type ConnectionRegistry,
   type ConnectionSource,
+  type SIGN_IN_FIXED_SLOTS,
 } from '@lostgradient/model-connections/sign-in-store';
 
 import {
@@ -49,6 +56,8 @@ import type { Installation } from './installation.ts';
 
 const directoryName = 'model-connections';
 const sealingKeyName = 'worker-connection-key';
+/** The store key `@lostgradient/host-eligibility` keeps its record under. */
+const eligibilityKey = 'eligibility-state' satisfies keyof typeof SIGN_IN_FIXED_SLOTS;
 
 /** What each provider's connection is made from, for the registry's stable identifier. */
 export const connectionSources: Readonly<Record<ProviderName, ConnectionSource>> = {
@@ -70,6 +79,33 @@ export class UnreadableConnections extends CommandFailure {
 }
 
 /**
+ * The eligibility record or the connection list belongs to a newer version. Both providers use
+ * both, so neither provider can be used.
+ */
+export class NewerSharedRecord extends NewerRecord {
+  constructor(what: 'eligibility record' | 'connection list') {
+    super(what);
+    this.name = 'NewerSharedRecord';
+  }
+}
+
+/** Whether a sealed file's text says it is a newer version than this one writes. It needs no key. */
+function isNewerEnvelope(text: string): boolean {
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const { format, version } = (envelope ?? {}) as { format?: unknown; version?: unknown };
+  return (
+    format === SEALED_CREDENTIAL_FORMAT &&
+    typeof version === 'number' &&
+    version > SEALED_CREDENTIAL_VERSION
+  );
+}
+
+/**
  * Whether any sealed file in the home says it is a newer version than this one writes. Read from the
  * files themselves, so it needs no key and no name for a record.
  */
@@ -77,18 +113,11 @@ export function holdsNewerEnvelope(installation: Installation): boolean {
   const secrets = join(installation.home, directoryName, 'secrets');
   if (!exists(secrets)) return false;
   return readdirSync(secrets).some((name) => {
-    let envelope: unknown;
     try {
-      envelope = JSON.parse(readFileSync(join(secrets, name), 'utf8'));
+      return isNewerEnvelope(readFileSync(join(secrets, name), 'utf8'));
     } catch {
       return false;
     }
-    const { format, version } = (envelope ?? {}) as { format?: unknown; version?: unknown };
-    return (
-      format === SEALED_CREDENTIAL_FORMAT &&
-      typeof version === 'number' &&
-      version > SEALED_CREDENTIAL_VERSION
-    );
   });
 }
 
@@ -155,33 +184,8 @@ export const removedRecord = { version: 1, removed: true } as const;
 /** Whether a stored record can be read, was removed, is damaged or belongs to a newer version. */
 export type RecordCondition = 'absent' | 'readable' | 'damaged' | 'newer';
 
-type RecordStore = Pick<SealedCredentialStore, 'read' | 'write'>;
-
-/** `isValid` judges a version 1 value that opened. */
-export async function conditionOf(
-  store: RecordStore,
-  key: string,
-  isValid: (value: unknown) => boolean | Promise<boolean> = () => true,
-): Promise<RecordCondition> {
-  const stored = await store.read(key);
-  if (stored === undefined) return 'absent';
-  const { value } = stored;
-  if (typeof value !== 'object' || value === null) {
-    try {
-      // A revision no record has: the store refuses a newer envelope first, and writes nothing.
-      await store.write(key, removedRecord, 'probe');
-    } catch (error) {
-      const code = (error as { code?: unknown }).code;
-      if (code === 'unsupported-version') return 'newer';
-      // A reader cannot ask, so it takes the record for damaged; a writer asks before removing.
-      if (code !== 'read-only') throw error;
-    }
-    return 'damaged';
-  }
-  if (isNewerVersion(value)) return 'newer';
-  if ((value as { removed?: unknown }).removed === true) return 'absent';
-  return (await isValid(value)) ? 'readable' : 'damaged';
-}
+/** Judges a version 1 value that opened. */
+type Validity = (value: unknown) => boolean | Promise<boolean>;
 
 export type ConnectionHome = {
   readonly bungalow: Bungalow;
@@ -196,6 +200,8 @@ export type ConnectionHome = {
   writeApiKey(apiKey: string | null, confirm?: () => void): Promise<void>;
   /** Whether the API key record can be read. */
   apiKeyCondition(): Promise<RecordCondition>;
+  /** Whether the sign-in record under `key` can be read. */
+  signInCondition(key: string, isValid?: Validity): Promise<RecordCondition>;
   /** The revisions of the sealed records that hold the credential: they change with every renewal. */
   credentialRevision(provider: ProviderName): Promise<string>;
   /** The state as last read or written here. The instance guard keeps every other writer out. */
@@ -286,7 +292,8 @@ export type SavedConnections =
 
 /**
  * Lists the saved connections without writing and without decrypting a credential: only the
- * connection state is unsealed, and a provider's records are looked up by name.
+ * connection state, the connection list and the eligibility record are unsealed, which hold no key
+ * and no token, and a provider's records are looked up by name.
  */
 export async function readSavedConnections(installation: Installation): Promise<SavedConnections> {
   let home: ConnectionHome | undefined;
@@ -367,14 +374,56 @@ async function composeHome(
     ownerId: owner,
     audience: owner,
   });
-  const keyOf = (provider: string, connectionId: string) =>
-    credentialKeyOf({ ownerId: owner, workspaceId, provider, connectionId });
-  const stateKey = keyOf('personal-worker', 'state');
-  const apiKeyKey = keyOf('openai', 'api-key');
+  const bindingOf = (provider: string, connectionId: string): CredentialBinding => ({
+    ownerId: owner,
+    workspaceId,
+    provider,
+    connectionId,
+  });
+  const stateBinding = bindingOf('personal-worker', 'state');
+  const stateKey = credentialKeyOf(stateBinding);
+  const apiKeyBinding = bindingOf('openai', 'api-key');
+  const apiKeyKey = credentialKeyOf(apiKeyBinding);
 
-  const condition = await conditionOf(sealed, stateKey);
+  /** Read outside the seal, so a command that only reads sees it as one that writes does. */
+  async function hasNewerEnvelope(binding: CredentialBinding): Promise<boolean> {
+    const record = await records.read(credentialSecretName(binding));
+    return record !== undefined && isNewerEnvelope(record.text);
+  }
+
+  async function conditionOf(
+    binding: CredentialBinding,
+    isValid: Validity = () => true,
+  ): Promise<RecordCondition> {
+    if (await hasNewerEnvelope(binding)) return 'newer';
+    const stored = await sealed.read(credentialKeyOf(binding));
+    if (stored === undefined) return 'absent';
+    const { value } = stored;
+    if (typeof value !== 'object' || value === null) return 'damaged';
+    if (isNewerVersion(value)) return 'newer';
+    if ((value as { removed?: unknown }).removed === true) return 'absent';
+    return (await isValid(value)) ? 'readable' : 'damaged';
+  }
+
+  /** Refuses a newer record that both providers use, before anything here is written. */
+  async function requireSharedRecords(): Promise<void> {
+    if ((await conditionOf(bindingOf(CONNECTION_REGISTRY_PROVIDER, 'registry'))) === 'newer')
+      throw new NewerSharedRecord('connection list');
+    if (await hasNewerEnvelope(signInBindingOf(owner, workspaceId, eligibilityKey)))
+      throw new NewerSharedRecord('eligibility record');
+    try {
+      await createCredentialEligibilityStore(signInStore).read();
+    } catch (error) {
+      if (error instanceof NewerEligibilityRecordError)
+        throw new NewerSharedRecord('eligibility record');
+      // Any other failure is said where the record is used.
+    }
+  }
+
+  const condition = await conditionOf(stateBinding);
   if (condition === 'newer') throw new NewerRecord('connection state');
   if (condition === 'damaged') throw new UnreadableConnections();
+  await requireSharedRecords();
   const stored = await sealed.read(stateKey);
   let state: ConnectionsState = emptyConnectionsState;
   if (stored !== undefined) {
@@ -412,14 +461,13 @@ async function composeHome(
     },
     async writeApiKey(apiKey, confirm) {
       // A newer version's record is refused here, before it could be replaced. A damaged one is not.
-      if ((await conditionOf(sealed, apiKeyKey)) === 'newer')
-        throw new NewerRecord('API key record');
+      if ((await conditionOf(apiKeyBinding)) === 'newer') throw new NewerRecord('API key record');
       const current = await sealed.read(apiKeyKey);
       confirm?.();
       await replace(apiKeyKey, { version: 1, apiKey }, current?.revision);
     },
     apiKeyCondition: () =>
-      conditionOf(sealed, apiKeyKey, (value) => {
+      conditionOf(apiKeyBinding, (value) => {
         try {
           parseApiKeyRecord(value);
           return true;
@@ -427,6 +475,8 @@ async function composeHome(
           return false;
         }
       }),
+    signInCondition: (recordKey, isValid) =>
+      conditionOf(signInBindingOf(owner, workspaceId, recordKey), isValid),
     async credentialRevision(provider) {
       const reads =
         provider === 'openai'
