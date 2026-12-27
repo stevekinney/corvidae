@@ -643,6 +643,25 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'alias',
     },
   ],
+  // The article and Markdown rules hand three border shorthands to a `border` declaration, and
+  // the last is the 1px inset shadow under a `kbd`.
+  'components/foundation/src/styles/utilities.css': [
+    {
+      declaration: '--_cinder-prose-rule-border: 0.375rem dotted var(--cinder-border-strong);',
+      category: 'alias',
+    },
+    {
+      declaration:
+        '--_cinder-prose-box-border: var(--cinder-border-width) solid var(--cinder-border);',
+      category: 'alias',
+    },
+    {
+      declaration:
+        '--_cinder-prose-key-border: var(--cinder-border-width) solid var(--cinder-border);',
+      category: 'alias',
+    },
+    { declaration: 'var(--cinder-border-muted);', category: 'hairline' },
+  ],
   'components/editor/src/lib/components/markdown-editor/editor-toolbar/toolbar-separator.svelte': [
     { declaration: 'background: var(--cinder-border);', category: 'hairline' },
   ],

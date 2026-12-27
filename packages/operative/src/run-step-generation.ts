@@ -132,11 +132,14 @@ export async function executeGeneration(
   // LOOP-1: the usage of the response `generate` returned in this attempt, until the step hands it
   // on to be counted; a throw in between discards the response, and it is counted in the catch.
   let receivedUsage: GenerateResponse['usage'];
+  // Whether `generate` returned in this attempt: a response with no usage is still a call.
+  let answered = false;
   // The last error whose usage `callGenerateWithRetry` already counted.
   let billedError: unknown;
   do {
     shouldRetryStep = false;
     receivedUsage = undefined;
+    answered = false;
     generateDurationMilliseconds = undefined;
     streamedRowId = undefined;
     // COR-1810: a reply a hook supplies after a failed attempt was not produced by that attempt, so
@@ -432,6 +435,7 @@ export async function executeGeneration(
                   countFailedAttempt,
                 );
           receivedUsage = response.usage;
+          answered = true;
           durationMilliseconds = deps.runtime.monotonic.now() - generateStart;
         } catch (generateError) {
           durationMilliseconds = deps.runtime.monotonic.now() - generateStart;
@@ -526,7 +530,7 @@ export async function executeGeneration(
       // returned response's usage to be counted.
       const billedUsage =
         error === billedError ? undefined : (billedUsageOf(error) ?? receivedUsage);
-      if (billedUsage !== undefined) {
+      if (billedUsage !== undefined || (error !== billedError && answered)) {
         accumulateUsage(
           runState,
           emitter,

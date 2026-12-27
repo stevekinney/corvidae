@@ -818,7 +818,9 @@ export function startGoal(options: StartGoalOptions): GoalRun {
     const finish = decideRunFinish(decisionContext(), {
       finishReason: result.finishReason,
       operatorAborted: operatorAborted.has(attemptId),
-      costEstimateReported: result.costEstimate !== undefined,
+      // A cost that leaves part of the run out cannot be held to a bound.
+      costEstimateReported:
+        result.costEstimate !== undefined && result.accounting?.costIncomplete !== true,
       feedback,
     });
     if (finish.kind === 'decision') {

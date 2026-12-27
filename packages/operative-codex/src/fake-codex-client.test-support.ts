@@ -91,6 +91,8 @@ export interface FakeClient extends CodexClientPort {
   readonly calls: string[];
   readonly threadParameters: ThreadStartParams[];
   readonly turnInputs: string[];
+  /** The parameters each turn was started with. */
+  readonly turnParameters: unknown[];
   /** Resolves with the turn once the tool has started it. */
   readonly turnStarted: Promise<FakeTurn>;
   /** Resolves once the tool has started the thread, before it records it or starts the turn. */
@@ -138,6 +140,7 @@ export function createFakeCodex(fakeOptions: FakeCodexOptions = {}): FakeCodex {
     const calls: string[] = [];
     const threadParameters: ThreadStartParams[] = [];
     const turnInputs: string[] = [];
+    const turnParameters: unknown[] = [];
     const queue = new EventQueue();
     const turnStarted = deferred<FakeTurn>();
     const threadStarted = deferred<CodexThreadPort>();
@@ -204,9 +207,10 @@ export function createFakeCodex(fakeOptions: FakeCodexOptions = {}): FakeCodex {
 
     const thread: CodexThreadPort = {
       id: threadId,
-      async startTurn(input) {
+      async startTurn(input, parameters) {
         calls.push('turn/start');
         turnInputs.push(input);
+        turnParameters.push(parameters);
         if (closed) throw new CodexClientClosedError();
         turnStarted.resolve(turn);
         return turn;
@@ -219,6 +223,7 @@ export function createFakeCodex(fakeOptions: FakeCodexOptions = {}): FakeCodex {
       calls,
       threadParameters,
       turnInputs,
+      turnParameters,
       turnStarted: turnStarted.promise,
       threadStarted: threadStarted.promise,
       interruptBehavior: fakeOptions.interruptBehavior ?? 'accept',

@@ -305,6 +305,8 @@ export function createCodexHost(options: CodexHostOptions) {
           connectDirectTurn(codexHome, configuration, billedTo, true),
         async start(configuration) {
           await mkdir(codexHome, { recursive: true, mode: 0o700 });
+          const { removeManagedCodexProjects } = await import('@lostgradient/codex-app-server');
+          await removeManagedCodexProjects(codexHome);
           const { client } = await startClient(configuration, billedTo);
           return client;
         },

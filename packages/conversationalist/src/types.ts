@@ -104,6 +104,11 @@ export interface TokenUsage {
    * needs to know a count was reported treats a named one as unknown. Absent when none is.
    */
   unstated?: Array<'prompt' | 'completion' | 'total'> | undefined;
+  /**
+   * Who this request bills, stated by the code that holds the connection it ran on. Absent when
+   * nothing stated it.
+   */
+  billing?: 'api-key' | 'plan' | 'platform' | 'none' | 'unknown' | undefined;
 }
 
 /**

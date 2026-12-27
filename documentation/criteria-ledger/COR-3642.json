@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3642",
+  "branch": "steve/cor-3642-run-cost",
+  "checkedAt": "0e0ad07e936be69bb69035b357082b133ff25783",
+  "briefVersion": "1e8093f672c4",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "run-accounting.test.ts: combining calls, one case per table row"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "run-accounting.test.ts: a priced step in a run whose default model has no price, both orders"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "run-accounting.test.ts: every call with no price"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "run-accounting.test.ts: a durable run"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "run-accounting.test.ts: TokenUsage.billing"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "run-accounting.test.ts: a custom sub-agent toToolOutput, both modes"
+    }
+  ]
+}
