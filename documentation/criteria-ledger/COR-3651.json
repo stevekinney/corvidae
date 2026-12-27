@@ -1,9 +1,9 @@
 {
   "issue": "COR-3651",
   "branch": "steve/cor-3651-codex-turn-policy",
-  "checkedAt": "86748267b3ff6413c4394147a2dc2f25a32433aa",
+  "checkedAt": "eaa8120d1c027a7ba0219efa3f33bc6d0994cf93",
   "briefVersion": "75f88d22f1db",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -22,8 +22,8 @@
     },
     {
       "id": "AC4",
-      "status": "needs-decision",
-      "evidence": "recorded run on macOS and Linux; see COR-3651"
+      "status": "met-on-branch",
+      "evidence": "recorded run on macOS and Linux, judged against the clause as the coordinator amended it; see COR-3651"
     },
     {
       "id": "AC5",
