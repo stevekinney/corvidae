@@ -197,7 +197,8 @@ describe('a rejected ChatGPT sign-in', () => {
   test('in Codex stops chats and Codex until the person signs in again, restart included', async () => {
     const home = await setup();
     await home.chat();
-    expect((await home.codex('unauthorized')).ended).toBe('RUN_ERROR');
+    const rejected = await home.codex('unauthorized');
+    expect(rejected.ended).toBe('RUN_ERROR');
 
     await home.expectBothStopped();
     await home.host.restart();
@@ -211,7 +212,8 @@ describe('a rejected ChatGPT sign-in', () => {
   test('after a failure that had already stopped the chats, still stops Codex', async () => {
     const home = await setup();
     await rejectionOf(home.chat(400));
-    expect((await home.codex('unauthorized')).ended).toBe('RUN_ERROR');
+    const rejected = await home.codex('unauthorized');
+    expect(rejected.ended).toBe('RUN_ERROR');
 
     await home.expectBothStopped();
   });
