@@ -140,6 +140,24 @@ describe('a host restart (AC8)', () => {
 
 describe('a cancelled delegated child (AC11)', () => {
   test(
+    'interrupts a turn whose start has not answered yet',
+    scenario({}, async (harness) => {
+      const held = Promise.withResolvers<void>();
+      // The check made once the turn exists waits, so the caller has no turn while the child
+      // already asks for a command.
+      harness.plan.identityHold = () =>
+        received(harness, 'turn/start') > 0 ? held.promise : undefined;
+      const call = await waitingCall(harness);
+      call.cancel.abort();
+      held.resolve();
+      const outcome = await call.result;
+      expect(outcome.error?.name).toBe('AbortError');
+      expect(received(harness, 'turn/interrupt')).toBe(1);
+      expect(spent(harness)).toBe(false);
+    }),
+  );
+
+  test(
     'one interrupt, one aborted settlement, and nothing left behind',
     scenario({}, async (harness) => {
       const call = await waitingCall(harness);
