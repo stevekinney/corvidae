@@ -11,7 +11,6 @@
 import type { ConditionalBatchCondition, Storage } from '@lostgradient/storage';
 import { KEYS } from '../../storage/keys.ts';
 import { bytesEqual } from '../application-primitive-commit.ts';
-import { decode } from '../codec.ts';
 import { decodeWorkflowState, isTerminalWorkflowStatus } from '../engine/validation.ts';
 import type { RemoteTaskRecord } from './task-ledger.ts';
 
@@ -39,7 +38,7 @@ export async function awaitedTaskConditions(
   if (!operationId.startsWith(asyncActivityTokenPrefix(workflowId))) return [];
   const key = KEYS.asyncActivity(workflowId, operationId);
   const token = await storage.get(key);
-  if (token === null || !belongsToRun(token, next.workflowExecutionToken)) return undefined;
+  if (token === null) return undefined;
   // The token outlives the run for a moment: a cancel stores the run's end first and removes the
   // token later. A purge in between has already looked for tasks, so an ended run gets no new one.
   const live = await liveRunCondition(storage, workflowId, next.workflowExecutionToken);
@@ -60,8 +59,15 @@ export async function liveRunCondition(
   const key = KEYS.workflow(workflowId);
   const bytes = await storage.get(key);
   if (bytes === null) return undefined;
-  if (isTerminalWorkflowStatus(decodeWorkflowState(bytes).status)) return undefined;
-  return belongsToRun(bytes, workflowExecutionToken) ? { key, expectedValue: bytes } : undefined;
+  const run = decodeWorkflowState(bytes);
+  if (isTerminalWorkflowStatus(run.status)) return undefined;
+  // A run started again under the same ID mints the same operation IDs, and its execution token
+  // tells the two apart. A record or a caller without one leaves only the ID to go by.
+  const isAnotherRun =
+    run.workflowExecutionToken !== undefined &&
+    workflowExecutionToken !== undefined &&
+    run.workflowExecutionToken !== workflowExecutionToken;
+  return isAnotherRun ? undefined : { key, expectedValue: bytes };
 }
 
 /** Whether any of `conditions` no longer holds. */
@@ -76,14 +82,4 @@ export async function conditionsMoved(
     } else if (!bytesEqual(current, expectedValue)) return true;
   }
   return false;
-}
-
-/** A run started again under the same ID mints the same tokens; the execution token tells them apart. */
-function belongsToRun(record: Uint8Array, workflowExecutionToken: string | undefined): boolean {
-  const stored = decode(record) as { workflowExecutionToken?: unknown } | null;
-  return (
-    stored?.workflowExecutionToken === undefined ||
-    workflowExecutionToken === undefined ||
-    stored.workflowExecutionToken === workflowExecutionToken
-  );
 }

@@ -16,6 +16,7 @@ export type TaggedStartCondition = {
     | 'start-precondition'
     | 'duplicate-id'
     | 'duplicate-id-generation'
+    | 'displaced-task'
     | 'worker-start-override'
     | 'catalog-entry'
     | 'worker-build-tombstone';
@@ -53,6 +54,12 @@ function tagWorkflowConcurrencyConditions(
   }));
 }
 
+function tagDisplacedTaskConditions(
+  conditions: ConditionalBatchCondition[] | undefined,
+): TaggedStartCondition[] {
+  return (conditions ?? []).map((condition) => ({ source: 'displaced-task', condition }));
+}
+
 function tagWorkerStartOverrideConditions(
   conditions: ConditionalBatchCondition[] | undefined,
 ): TaggedStartCondition[] {
@@ -64,6 +71,7 @@ export function tagStartConditions(conditions: {
   idempotency: ConditionalBatchCondition[] | undefined;
   duplicateId: ConditionalBatchCondition | undefined;
   duplicateIdGeneration: ConditionalBatchCondition | undefined;
+  displacedTasks: ConditionalBatchCondition[] | undefined;
   workflowConcurrency: ConditionalBatchCondition[] | undefined;
   workerStartOverride: ConditionalBatchCondition[] | undefined;
   catalogEntry: TaggedStartCondition | undefined;
@@ -72,6 +80,7 @@ export function tagStartConditions(conditions: {
   return [
     ...tagStartPreconditions(conditions.idempotency),
     ...tagDuplicateIdConditions(conditions.duplicateId, conditions.duplicateIdGeneration),
+    ...tagDisplacedTaskConditions(conditions.displacedTasks),
     ...tagWorkflowConcurrencyConditions(conditions.workflowConcurrency ?? []),
     ...tagWorkerStartOverrideConditions(conditions.workerStartOverride),
     ...(conditions.catalogEntry === undefined ? [] : [conditions.catalogEntry]),

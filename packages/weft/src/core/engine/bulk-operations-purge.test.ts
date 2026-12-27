@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import {
   MemoryStorage,
@@ -402,14 +402,16 @@ describe("a purged workflow's tasks", () => {
     });
     engines.push(engine);
     const ask = activity({ name: 'ask', execute: async (input: string) => input });
-    engine.register(
-      workflow({ name: 'asking' })
-        .activities({ ask })
-        .execute(async function* (context, input: string) {
-          yield* context.run(ask, input);
-          return 'done';
-        }),
-    );
+    for (const options of [{ name: 'asking' }, { name: 'asking-alone', concurrency: { max: 1 } }]) {
+      engine.register(
+        workflow(options)
+          .activities({ ask })
+          .execute(async function* (context, input: string) {
+            yield* context.run(ask, input);
+            return 'done';
+          }),
+      );
+    }
     return engine;
   }
 
@@ -748,16 +750,11 @@ describe("a purged workflow's tasks", () => {
     const storage = new MemoryStorage();
     const engine = open(storage);
     await run(engine, 'asked', 'queued');
-    let refused: unknown;
-    const claiming = afterListing(storage, asyncActivityWorkflowPrefix('asked'), async () => {
-      refused = await claim(storage, taskOf('asked')).then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-    });
+    const claiming = afterListing(storage, asyncActivityWorkflowPrefix('asked'), () =>
+      claim(storage, taskOf('asked')),
+    );
     await engine.start('asking', 'fresh', { id: 'asked', onTerminalConflict: 'start-new' });
     expect(claiming.ran()).toBe(true);
-    expect(refused).toBeInstanceOf(Error);
     const entries = await contents(storage);
     expect(entries.filter(([key]) => key.startsWith('task-attempt:'))).toEqual([]);
   });
@@ -887,9 +884,19 @@ describe("a purged workflow's tasks", () => {
         await purging.purgeById('asked');
       },
     );
-    await open(storage).start('asking', inputOf('asked'), { id: 'asked' });
+    const asked: string[] = [];
+    const engine = open(storage, {
+      enqueue: async ({ workflowId }) => {
+        asked.push(workflowId);
+      },
+    });
+    await engine.start('asking', inputOf('asked'), { id: 'asked' });
     await waitUntil(() => registering.settled(), { message: 'the token write to settle' });
     expect(await traces(storage, 'asked')).toEqual([]);
+    // Nothing is enqueued for the ended run either: a run started after it reaches the broker first.
+    await engine.start('asking', inputOf('later'), { id: 'later' });
+    await waitUntil(() => asked.includes('later'), { message: 'the later run to enqueue' });
+    expect(asked).toEqual(['later']);
   });
 
   it("are not followed by an answer that the run's engine stores after the purge", async () => {
@@ -927,6 +934,18 @@ describe("a purged workflow's tasks", () => {
     expect(creating.ran()).toBe(true);
   });
 
+  it('are not written when their pending token goes while the enqueue is under way', async () => {
+    const storage = new MemoryStorage();
+    // The token goes when an answer is taken, and that leaves the workflow's record as it was.
+    const token = KEYS.asyncActivity('asked', taskOf('asked'));
+    const creating = interrupt(storage, creates('asked'), () => storage.delete(token));
+    const asking = openHeld(storage);
+    await asking.engine.start('asking', inputOf('asked'), { id: 'asked' });
+    await waitUntil(() => creating.settled(), { message: 'the enqueue to reach its commit' });
+    await asking.enqueued();
+    expect(await storage.get(taskLedgerKey(taskOf('asked')))).toBeNull();
+  });
+
   it('go once when two engines on one store purge the same workflow', async () => {
     const storage = new MemoryStorage();
     const engine = open(storage);
@@ -937,6 +956,85 @@ describe("a purged workflow's tasks", () => {
     expect(purged.filter(Boolean)).toHaveLength(1);
     expect(await traces(storage, 'asked')).toEqual([]);
   });
+
+  const restart = { id: 'asked', onTerminalConflict: 'start-new' } as const;
+  const refusals: [string, (engine: Engine, storage: MemoryStorage) => Promise<unknown>][] = [
+    [
+      'the concurrency limit',
+      async (engine) => {
+        await engine.start('asking-alone', 'other', { id: 'other' });
+        return engine.start('asking-alone', 'fresh', restart);
+      },
+    ],
+    [
+      'the concurrency limit, with a signal',
+      async (engine) => {
+        await engine.start('asking-alone', 'other', { id: 'other' });
+        const signal = { name: 'go', signalId: 'go-1' };
+        return engine.startOrSignal('asking-alone', 'fresh', signal, restart);
+      },
+    ],
+    [
+      'an input that cannot be encoded',
+      (engine) => engine.start('asking', { [Symbol.toPrimitive]: 1, call: () => {} }, restart),
+    ],
+    [
+      'a lost race',
+      (engine, storage) => {
+        interrupt(storage, puts(KEYS.workflow('asked')), () =>
+          storage.put(KEYS.workflowGeneration('asked'), encodeGeneration(9)),
+        );
+        return engine.start('asking', 'fresh', restart);
+      },
+    ],
+  ];
+  for (const [reason, refuse] of refusals) {
+    it(`stay as they were when a start under the same ID is refused for ${reason}`, async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      await run(engine, 'asked', 'leased');
+      const stored = async () => {
+        const entries = await contents(storage);
+        const kept = new Set([KEYS.workflow('asked'), ...(await traces(storage, 'asked'))]);
+        return entries.filter(([key]) => kept.has(key));
+      };
+      const before = await stored();
+      expect(before.map(([key]) => key)).toContain(taskLedgerKey(taskOf('asked')));
+
+      expect(await rejectionOf(refuse(engine, storage))).toBeInstanceOf(Error);
+      expect(await stored()).toEqual(before);
+    });
+  }
+
+  for (const way of ['purge', 'purgeById', 'start-new'] as const) {
+    it(`that cannot be read stay, and stop neither ${way} nor a run whose ID starts the same`, async () => {
+      const storage = new MemoryStorage();
+      const engine = open(storage);
+      for (const id of ['a:1', 'a:1:2']) await run(engine, id, 'completed');
+      // Belongs to neither run as far as anyone can tell, and both runs' scans meet it.
+      const unreadable = taskLedgerKey('async-act:v1:a:1:2:7:1');
+      const task = await storage.get(taskLedgerKey(taskOf('a:1:2')));
+      await storage.put(unreadable, task!.slice(0, 20));
+      const reported = spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        for (const id of ['a:1', 'a:1:2']) {
+          if (way === 'purgeById') expect(await engine.purgeById(id)).toBe(true);
+          if (way === 'start-new') {
+            await engine.start('asking', 'fresh', { id, onTerminalConflict: 'start-new' });
+          }
+        }
+        if (way === 'purge') expect(await engine.purge()).toMatchObject({ deleted: 2 });
+        const reports = reported.mock.calls.filter(([text]) => String(text).includes(unreadable));
+        expect(reports).toHaveLength(1);
+      } finally {
+        reported.mockRestore();
+      }
+      expect(await storage.get(unreadable)).toEqual(task!.slice(0, 20));
+      const entries = await contents(storage);
+      const planted = entries.filter(([, value]) => value.includes('planted-output'));
+      expect(planted).toEqual([]);
+    });
+  }
 
   it('do not answer for a new run started under the same ID', async () => {
     const storage = new MemoryStorage();

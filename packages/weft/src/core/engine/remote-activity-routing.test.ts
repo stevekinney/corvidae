@@ -25,7 +25,10 @@ import {
   type ActivityContext,
   type ActivityExecutionOptions,
 } from '../types.ts';
-import { Engine } from './index.ts';
+import { Engine, type WorkflowHandle } from './index.ts';
+import type { EngineInternals } from './internals.ts';
+import { runsActivitiesRemotely } from './remote-activity-routing.ts';
+import { decodeWorkflowState, isTerminalWorkflowStatus } from './validation.ts';
 
 const engines: Engine[] = [];
 afterEach(() => {
@@ -81,16 +84,54 @@ async function countKeys(storage: MemoryStorage, prefix: string): Promise<number
   return count;
 }
 
+/** Whether a stored run can still enqueue a task. */
+async function hasLiveRun(storage: MemoryStorage): Promise<boolean> {
+  for await (const [key, value] of storage.scan('wf:')) {
+    const isRunRecord = key.split(':').length === 2;
+    if (isRunRecord && !isTerminalWorkflowStatus(decodeWorkflowState(value).status)) return true;
+  }
+  return false;
+}
+
+/** Waits for `count` tasks, and fails as soon as every run has ended without them. */
 async function waitForTasks(storage: MemoryStorage, count: number): Promise<RemoteTaskRecord[]> {
   let records: RemoteTaskRecord[] = [];
   await waitUntil(
     async () => {
+      const isLive = await hasLiveRun(storage);
       records = await tasks(storage);
+      if (records.length > count || (records.length < count && !isLive)) {
+        throw new Error(
+          `Expected ${count} task(s) for a Worker and found ${records.length}: ` +
+            (isLive
+              ? 'an Activity was enqueued that should not be'
+              : 'the Activity ran on the host'),
+        );
+      }
       return records.length === count;
     },
     { message: `${count} task(s) in the ledger` },
   );
   return records;
+}
+
+/** A run's result, for one whose Activities run on this host. Fails as soon as one is enqueued. */
+async function hostResult(storage: MemoryStorage, handle: WorkflowHandle): Promise<unknown> {
+  let ended = false;
+  const result = handle.result().finally(() => {
+    ended = true;
+  });
+  await waitUntil(
+    async () => {
+      const records = await tasks(storage);
+      if (records.some((record) => record.workflowId === handle.id)) {
+        throw new Error(`"${handle.id}" sent its Activity to a Worker instead of running it here`);
+      }
+      return ended;
+    },
+    { message: `"${handle.id}" to end` },
+  );
+  return result;
 }
 
 /** Claims the task as a Worker does and hands its answer to the server's own result path. */
@@ -126,7 +167,7 @@ describe('activityExecution.workflowTypes', () => {
     const engine = host.open(storage, { workflowTypes: ['model'] });
 
     const digest = await engine.start('digest', 'digest-input', { id: 'digest-1' });
-    expect(await digest.result()).toBe('host:digest-input');
+    expect(await hostResult(storage, digest)).toBe('host:digest-input');
     expect(await tasks(storage)).toEqual([]);
 
     const model = await engine.start('model', 'model-input', { id: 'model-1' });
@@ -160,7 +201,7 @@ describe('activityExecution.workflowTypes', () => {
     workflowTypes.shift();
 
     const digest = await engine.start('digest', 'one');
-    expect(await digest.result()).toBe('host:one');
+    expect(await hostResult(storage, digest)).toBe('host:one');
     await engine.start('model', 'two', { id: 'model-1' });
     const [task] = await waitForTasks(storage, 1);
     expect(task?.workflowType).toBe('model');
@@ -190,8 +231,9 @@ describe('activityExecution.workflowTypes', () => {
         return promise;
       },
     });
+    const storage = new MemoryStorage();
     const engine = new Engine({
-      storage: new MemoryStorage(),
+      storage,
       activityExecution: { mode: 'remote', workflowTypes: ['model'] },
     });
     engines.push(engine);
@@ -208,7 +250,17 @@ describe('activityExecution.workflowTypes', () => {
         }),
     );
     const handle = await engine.start('bounded', null);
-    expect(await handle.result()).toBe('ActivityPerAttemptTimeoutError');
+    expect(await hostResult(storage, handle)).toBe('ActivityPerAttemptTimeoutError');
+  });
+
+  it('counts a run whose type this process has not recorded as remote', () => {
+    const internals = {
+      remoteActivityBroker: { enqueue: async () => {} },
+      remoteActivityWorkflowTypes: new Set(['model']),
+      workflowTypeByWorkflowId: new Map([['digest-1', { type: 'digest' }]]),
+    } as unknown as EngineInternals;
+    expect(runsActivitiesRemotely(internals, 'digest-1')).toBe(false);
+    expect(runsActivitiesRemotely(internals, 'unrecorded')).toBe(true);
   });
 
   it('still reports a completed Activity of a type that is not named', async () => {
@@ -219,7 +271,7 @@ describe('activityExecution.workflowTypes', () => {
       completed.push(`${event.workflowId}:${event.activityName}`);
     });
     const digest = await engine.start('digest', 'one', { id: 'digest-1' });
-    await digest.result();
+    await hostResult(storage, digest);
     await waitUntil(() => completed.length > 0, { message: 'the completion event' });
     expect(completed).toEqual(['digest-1:answer']);
   });
@@ -307,7 +359,7 @@ describe('a restart over the same storage', () => {
     await after.recoverAll();
     await after.signal('digest-1', 'go', null);
     await after.signal('model-1', 'go', null);
-    expect(await after.getHandle('digest-1').result()).toBe('digest-input');
+    expect(await hostResult(storage, after.getHandle('digest-1'))).toBe('digest-input');
     const [task] = await waitForTasks(storage, 1);
     expect(task).toMatchObject({ state: 'queued', workflowType: 'model', workflowId: 'model-1' });
     expect(host.ranOnHost).toEqual(['digest-input']);
@@ -326,7 +378,15 @@ describe('a restart over the same storage', () => {
     };
     const before = host.open(storage, { ...remote, broker: stopped });
     await before.start('model', 'one', { id: 'model-1' });
-    await waitUntil(() => asked, { message: 'the first engine to reach its enqueue' });
+    await waitUntil(
+      () => {
+        if (host.ranOnHost.length > 0) {
+          throw new Error('The Activity ran on the host instead of being enqueued');
+        }
+        return asked;
+      },
+      { message: 'the first engine to reach its enqueue' },
+    );
     expect(await countKeys(storage, 'async-act:v1:model-1:')).toBe(1);
     expect(await tasks(storage)).toEqual([]);
     before[Symbol.dispose]();

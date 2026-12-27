@@ -106,17 +106,47 @@ async function tasksIn(storage: Storage): Promise<QueuedTask[]> {
   return tasks;
 }
 
-async function taskOf(storage: Storage, workflowId: string): Promise<QueuedTask> {
+/**
+ * Waits for a run's task. `ranOnHost` lists the Activities that ran here instead: with one there
+ * the task never comes, so the wait fails and says why.
+ */
+async function taskOf(
+  storage: Storage,
+  workflowId: string,
+  ranOnHost: readonly string[],
+): Promise<QueuedTask> {
   let task: QueuedTask | undefined;
   await waitUntil(
     async () => {
       const tasks = await tasksIn(storage);
       task = tasks.find((candidate) => candidate.workflowId === workflowId);
+      if (task === undefined && ranOnHost.length > 0) {
+        throw new Error(`"${ranOnHost.join('", "')}" ran on this host instead of on a Worker`);
+      }
       return task !== undefined;
     },
     { message: `a task of "${workflowId}" on the ledger` },
   );
   return task!;
+}
+
+/** Waits for an agent run to end, and fails at once when one of its Activities waits for a Worker. */
+async function finished(bureau: Bureau<AgentDefinitions>, storage: Storage, runId: string) {
+  let ended = false;
+  const waiting = bureau.tasks.wait(runId).finally(() => {
+    ended = true;
+  });
+  await waitUntil(
+    async () => {
+      const tasks = await tasksIn(storage);
+      if (tasks.some((task) => task.workflowId === runId)) {
+        throw new Error(`An Activity of agent run "${runId}" waits for a Worker`);
+      }
+      return ended;
+    },
+    { message: `agent run "${runId}" to end` },
+  );
+  return waiting;
 }
 
 /** Waits for a run's stored status, and returns its record. */
@@ -143,6 +173,16 @@ const rejectionOf = (promise: Promise<unknown>): Promise<unknown> =>
     (error: unknown) => error,
   );
 
+/** Makes every engine's read of one run fail, until the returned spy is restored. */
+function failReadsOf(unreadable: string) {
+  const read = Engine.prototype.get;
+  return spyOn(Engine.prototype, 'get').mockImplementation(function (this: Engine, runId: string) {
+    return runId === unreadable
+      ? Promise.reject(new Error('the read failed'))
+      : read.call(this, runId);
+  });
+}
+
 const statusOf = async (bureau: Bureau<AgentDefinitions>, runId: string) => {
   const record = await bureau.durableEngine()!.get(runId);
   return record?.status;
@@ -161,14 +201,16 @@ describe('a Bureau given a model workflow', () => {
       { prompt: 'hello', wait: false },
       { id: 'model-run' },
     );
-    const task = await taskOf(database.storage, 'model-run');
+    const task = await taskOf(database.storage, 'model-run', model.ranOnHost);
     expect(task.state).toBe('queued');
     expect(model.intercepted).toContain('model-run');
     expect(model.ranOnHost).toEqual([]);
 
     // An agent run's Activities save its transcript, and still run on this host.
     const agentRun = await bureau.tasks.start('default', 'Say done');
-    expect(await bureau.tasks.wait(agentRun.id)).toMatchObject({ status: 'completed' });
+    expect(await finished(bureau, database.storage, agentRun.id)).toMatchObject({
+      status: 'completed',
+    });
     expect(await tasksIn(database.storage)).toMatchObject([{ workflowId: 'model-run' }]);
 
     await engine.completeAsyncActivity(task.operationId, 'worker answer');
@@ -188,9 +230,9 @@ describe('a Bureau given a model workflow', () => {
     await bureau
       .durableEngine()!
       .start('model', { prompt: 'hello', wait: false }, { id: 'model-run' });
-    await taskOf(database.storage, 'model-run');
+    await taskOf(database.storage, 'model-run', model.ranOnHost);
     const agentRun = await bureau.tasks.start('default', 'Say done');
-    await bureau.tasks.wait(agentRun.id);
+    await finished(bureau, database.storage, agentRun.id);
 
     expect(await bureau.tasks.get(agentRun.id)).toBeDefined();
     expect(await bureau.tasks.get('model-run')).toBeUndefined();
@@ -218,14 +260,14 @@ describe('a Bureau given a model workflow', () => {
     await engine.start('digest', null, { id: 'digest-one' });
     await engine.start('digest', null, { id: 'digest-two' });
 
-    // Both model runs reached their task beside the one run the cap allows.
-    await taskOf(database.storage, 'model-one');
-    await taskOf(database.storage, 'model-two');
     expect(engine.runConcurrency()).toEqual({
       max: 1,
       running: ['digest-one'],
       waiting: ['digest-two'],
     });
+    // Both model runs reach their task beside the one run the cap allows.
+    await taskOf(database.storage, 'model-one', model.ranOnHost);
+    await taskOf(database.storage, 'model-two', model.ranOnHost);
   });
 
   it('cannot be started or scheduled through Bureau', async () => {
@@ -277,7 +319,7 @@ describe('a Bureau restarted with model workflows in flight', () => {
         const firstEngine = first.durableEngine()!;
         await firstEngine.start('model', { prompt: 'parked', wait: true }, { id: 'waiting' });
         await firstEngine.start('model', { prompt: 'sent', wait: false }, { id: 'running' });
-        const sent = await taskOf(database.storage, 'running');
+        const sent = await taskOf(database.storage, 'running', before.ranOnHost);
         await runWith(firstEngine, 'waiting', 'running');
         if (stop === 'is shut down') await first.dispose();
 
@@ -314,7 +356,7 @@ describe('a Bureau restarted with model workflows in flight', () => {
         // goes to a Worker as it would have before the restart.
         const engine = second.durableEngine()!;
         await engine.signal('waiting', 'go', null);
-        const parked = await taskOf(storage, 'waiting');
+        const parked = await taskOf(storage, 'waiting', after.ranOnHost);
         expect(after.intercepted).toEqual(expect.arrayContaining(['running', 'waiting']));
         expect(after.ranOnHost).toEqual([]);
 
@@ -346,15 +388,7 @@ describe('a Bureau restarted with model workflows in flight', () => {
     await firstEngine.start('model', { prompt: 'parked', wait: true }, { id: 'waiting' });
     await runWith(firstEngine, 'waiting', 'running');
 
-    const read = Engine.prototype.get;
-    const failing = spyOn(Engine.prototype, 'get').mockImplementation(function (
-      this: Engine,
-      runId: string,
-    ) {
-      return runId === 'waiting'
-        ? Promise.reject(new Error('the read failed'))
-        : read.call(this, runId);
-    });
+    const failing = failReadsOf('waiting');
     const second = await openBureau(database.open(), {
       modelWorkflow: createModelWorkflow().modelWorkflow,
     });
@@ -366,6 +400,41 @@ describe('a Bureau restarted with model workflows in flight', () => {
       diagnosticsOf.get(second)!.filter((diagnostic) => diagnostic.scope === 'recovery'),
     ).toMatchObject([{ level: 'error', message: expect.stringContaining('leaving it to resume') }]);
   });
+
+  for (const [kind, input] of [
+    ['an agent run', { runId: 'unread', sessionId: 'gone', agentName: 'default' }],
+    ['a scheduled agent run', { agentName: 'default', input: 'hourly' }],
+  ] as const) {
+    it(`still classifies ${kind} by its input when it cannot read its type`, async () => {
+      const database = await createStore();
+      // One recovered run whose session is gone, as the engine hands it over.
+      const handle = { id: 'unread', getLaunchMetadata: async () => ({ input }) };
+      const recovering = spyOn(Engine.prototype, 'recoverAll').mockResolvedValue([handle] as never);
+      cleanups.push(() => Promise.resolve(recovering.mockRestore()));
+
+      // What the same run gets from a Bureau without the option, which reads no type.
+      const cancel = spyOn(Engine.prototype, 'cancel').mockResolvedValue(undefined as never);
+      cleanups.push(() => Promise.resolve(cancel.mockRestore()));
+      const without = await openBureau(database.open());
+      const expected = await without.recovery();
+      expect(expected).toMatchObject({ perRunFailures: [{ runId: 'unread' }], skippedRuns: [] });
+      const cancelled = cancel.mock.calls.map(([runId]) => runId);
+      expect(cancelled).toContain('unread');
+      await without.dispose();
+      cancel.mockClear();
+
+      const failing = failReadsOf('unread');
+      const bureau = await openBureau(database.open(), {
+        modelWorkflow: createModelWorkflow().modelWorkflow,
+      });
+      const report = await bureau.recovery().finally(() => failing.mockRestore());
+      expect(report?.perRunFailures).toEqual(expected!.perRunFailures);
+      expect(cancel.mock.calls.map(([runId]) => runId)).toEqual(cancelled);
+      expect(diagnosticsOf.get(bureau)!.map((diagnostic) => diagnostic.message)).toContainEqual(
+        expect.stringContaining('classifying it by its input'),
+      );
+    });
+  }
 
   it('runs one whose start was stored and whose first turn never came', async () => {
     const database = await createStore();
@@ -381,7 +450,7 @@ describe('a Bureau restarted with model workflows in flight', () => {
 
     const bureau = await openBureau(database.open(), { modelWorkflow: model.modelWorkflow });
     expect(await bureau.recovery()).toMatchObject({ outcome: 'clean', perRunFailures: [] });
-    const task = await taskOf(database.storage, 'pending');
+    const task = await taskOf(database.storage, 'pending', model.ranOnHost);
     const engine = bureau.durableEngine()!;
     await engine.completeAsyncActivity(task.operationId, 'late answer');
     expect(await runWith(engine, 'pending', 'completed')).toMatchObject({ result: 'late answer' });

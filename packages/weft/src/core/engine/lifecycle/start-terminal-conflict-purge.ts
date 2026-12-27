@@ -13,7 +13,6 @@ import {
 } from '../bulk-operations-purge.ts';
 import { WorkflowAlreadyExistsError, WorkflowTeardownPendingError } from '../errors.ts';
 import type { EngineInternals } from '../internals.ts';
-import { removeTaskRecords } from '../purge-task-records.ts';
 import { cleanupWaiters } from '../termination/cleanup.ts';
 import { decodeWorkflowState, isTerminalWorkflowStatus } from '../validation.ts';
 import { buildWorkflowGenerationBumpOperation } from '../workflow-generation-fence.ts';
@@ -239,10 +238,22 @@ export function enforceReplayOnlyIdFence(
   }
 }
 
+/** What the create batch of a `'start-new'` restart does to the run it displaces. */
+export type TerminalRunPurge = {
+  /** The displaced run's deletes and its generation bump, prepended to the create batch. */
+  operations: BatchOperation[];
+  /**
+   * What must still hold of the run's remote tasks when that batch commits (COR-3668): a task that
+   * a Worker claimed or answered since has a row `operations` misses.
+   */
+  taskConditions: ConditionalBatchCondition[];
+  /** Collect both again, after one of `taskConditions` was lost. */
+  collectAgain: () => Promise<TerminalRunPurge>;
+};
+
 /**
  * Prepare a prior terminal run for displacement by a `'start-new'` restart WITHOUT
- * committing the destructive delete, except that the run's remote task rows go first
- * ({@link removeTaskRecords}). Returns the storage delete operations (for the
+ * committing the destructive delete. Returns the storage delete operations (for the
  * caller to fold into the atomic create batch so purge-and-recreate land as one
  * unit) and clears the OLD run's in-memory caches up front — before the new run
  * writes its own caches under the reused id, so the clear cannot wipe fresh
@@ -264,14 +275,18 @@ export async function prepareTerminalRunPurge(
   state: WorkflowState,
   callbacks: LifecycleCallbacks,
   observedGenerationBytes: Uint8Array | null,
-): Promise<BatchOperation[]> {
+): Promise<TerminalRunPurge> {
   const cleanupWaitersForStart: CleanupWaiters = (id) =>
     cleanupWaiters(internals, id, {
       swallowPromiseRejection: callbacks.swallowPromiseRejection,
     });
-  await removeTaskRecords(internals, state);
-  const deleteOperations = await collectWorkflowPurgeDeleteOperations(internals, state);
-  deleteOperations.push(buildWorkflowGenerationBumpOperation(state.id, observedGenerationBytes));
+  const collect = async (): Promise<TerminalRunPurge> => {
+    const taskConditions: ConditionalBatchCondition[] = [];
+    const operations = await collectWorkflowPurgeDeleteOperations(internals, state, taskConditions);
+    operations.push(buildWorkflowGenerationBumpOperation(state.id, observedGenerationBytes));
+    return { operations, taskConditions, collectAgain: collect };
+  };
+  const purge = await collect();
   clearPurgedWorkflowInMemoryState(internals, state, cleanupWaitersForStart);
-  return deleteOperations;
+  return purge;
 }

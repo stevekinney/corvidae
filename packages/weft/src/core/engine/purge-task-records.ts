@@ -3,16 +3,14 @@ import {
   type ConditionalBatchCondition,
   type Storage as WeftStorage,
 } from '@lostgradient/storage';
-import { KEYS } from '../../storage/keys.ts';
 import { asyncActivityTokenPrefix } from '../task-ledger/awaited-task.ts';
 import { taskAttemptPrefix } from '../task-ledger/task-attempt-keys.ts';
-import { decodeRemoteTaskRecord, taskLedgerKey } from '../task-ledger/task-ledger.ts';
+import {
+  decodeRemoteTaskRecord,
+  taskLedgerKey,
+  type RemoteTaskRecord,
+} from '../task-ledger/task-ledger.ts';
 import { taskResultDeliveryKey } from '../task-ledger/task-result-delivery.ts';
-import type { WorkflowState } from '../types.ts';
-import { commitFencedEngineWriteAllowingPreconditionFailure } from './fenced-write.ts';
-import type { EngineInternals } from './internals.ts';
-import { isScannedRun } from './purge-supersession.ts';
-import { trackPurgeWrite } from './purge-write-tracking.ts';
 
 /**
  * Every row a purge removes for the tasks `workflowId` enqueued (COR-3668), added to `deleteKeys`:
@@ -35,7 +33,7 @@ export async function addTaskRecordDeleteKeys(
   const conditions: ConditionalBatchCondition[] = [];
   const prefix = taskLedgerKey(asyncActivityTokenPrefix(workflowId));
   for await (const [key, value] of storage.scan(prefix)) {
-    const record = decodeRemoteTaskRecord(value);
+    const record = readTaskRecord(storage, key, value);
     if (record === null || record.workflowId !== workflowId) continue;
     deleteKeys.add(key);
     deleteKeys.add(taskResultDeliveryKey(record.operationId));
@@ -47,31 +45,32 @@ export async function addTaskRecordDeleteKeys(
   return conditions;
 }
 
-/**
- * Remove the task rows of a finished run on their own, before the run itself is replaced
- * (COR-3668). A start that replaces a finished run commits once and does not collect again when a
- * task moves, so its tasks go first: with no task left, no Worker can claim one or store its
- * answer while the rest is collected. Does nothing once `state` is no longer the stored run.
- */
-export async function removeTaskRecords(
-  internals: EngineInternals,
-  state: WorkflowState,
-): Promise<void> {
-  const workflowKey = KEYS.workflow(state.id);
-  for (;;) {
-    const taskKeys = new Set<string>();
-    const conditions = await addTaskRecordDeleteKeys(internals.storage, taskKeys, state.id);
-    if (taskKeys.size === 0) return;
-    const workflowBytes = await internals.storage.get(workflowKey);
-    if (!isScannedRun(workflowBytes, state)) return;
-    const removed = await commitFencedEngineWriteAllowingPreconditionFailure(
-      internals,
-      null,
-      [...taskKeys].map((key) => ({ type: 'delete', key })),
-      [...conditions, { key: workflowKey, expectedValue: workflowBytes }],
-      (write) => trackPurgeWrite(internals, write),
-    );
-    // A loss means a task or the run moved on. A finished run gets no new task, so this ends.
-    if (removed) return;
+/** The unreadable records already reported, by store: every purge that shares a prefix meets them. */
+const reportedUnreadable = new WeakMap<WeftStorage, Set<string>>();
+
+/** The task stored at `key`, or `null` for bytes that hold none, reported once. */
+function readTaskRecord(
+  storage: WeftStorage,
+  key: string,
+  value: Uint8Array,
+): RemoteTaskRecord | null {
+  let record: RemoteTaskRecord | null = null;
+  let cause: unknown;
+  try {
+    record = decodeRemoteTaskRecord(value);
+  } catch (error) {
+    // Bytes that are not MessagePack at all, where a decoded value of the wrong shape gives `null`.
+    cause = error;
   }
+  if (record !== null) return record;
+  const reported = reportedUnreadable.get(storage) ?? new Set<string>();
+  reportedUnreadable.set(storage, reported);
+  if (!reported.has(key)) {
+    reported.add(key);
+    console.error(
+      `[weft] A purge left the task ledger record at "${key}": it cannot be read, so nothing says which workflow it belongs to.`,
+      ...(cause === undefined ? [] : [cause]),
+    );
+  }
+  return null;
 }
