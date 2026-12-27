@@ -625,6 +625,14 @@ describe('a run rebuilt after a restart', () => {
       says: UNRECORDED_ACCOUNT_MESSAGE,
       unrecorded: true,
     },
+    // Its record names the agent's snapshot, but not the model it ran on.
+    {
+      billing: 'plan',
+      file: 'as it was',
+      after: 'plan',
+      says: UNRECORDED_ACCOUNT_MESSAGE,
+      modelUnrecorded: true,
+    },
     // What it started with is gone from the store.
     {
       billing: 'plan',
@@ -698,6 +706,12 @@ describe('a run rebuilt after a restart', () => {
       const referenceKey = `${AGENT_RUN_REFERENCE_KEY_PREFIX}${task.id}`;
       expect(await store.get(referenceKey)).toContain('"resolvedModel":"chatgpt/gpt-5"');
       if ('unrecorded' in rest) await store.delete(referenceKey);
+      if ('modelUnrecorded' in rest) {
+        const { resolvedModel: _, ...older } = JSON.parse((await store.get(referenceKey))!) as {
+          resolvedModel: string;
+        };
+        await store.set(referenceKey, JSON.stringify(older));
+      }
       if ('snapshotLost' in rest) {
         const { hash } = JSON.parse((await store.get(referenceKey))!) as { hash: string };
         const snapshotKey = `${AGENT_SNAPSHOT_KEY_PREFIX}helper:${hash}`;
@@ -747,7 +761,10 @@ describe('a run rebuilt after a restart', () => {
     // Another Bureau on the same store, past the time a start that failed is given.
     const peer = await over(elsewhere);
     await peer.bureau.maintain();
-    expect(await reference()).toMatchObject({ resolvedModel: 'chatgpt/gpt-5' });
+    const waiting = await reference();
+    expect(waiting).toMatchObject({ resolvedModel: 'chatgpt/gpt-5' });
+    // One marked as ended is deleted once its retention has passed, with someone still waiting on it.
+    expect(waiting).not.toHaveProperty('settledAt');
 
     turn.finish();
     await task.result();

@@ -410,6 +410,8 @@ interface Accounts {
   plan: boolean;
   key: boolean;
   expired?: boolean;
+  /** Nobody can read which account is signed in. */
+  unreadable?: boolean;
 }
 
 /**
@@ -442,6 +444,7 @@ async function payerHost(accounts: Accounts) {
         available: true,
         signedIn: accounts.plan,
         ...(accounts.expired === true ? { expired: true } : {}),
+        ...(accounts.unreadable === true ? { accountUnknown: true } : {}),
         pending: false,
         models: [],
       }),
@@ -539,16 +542,21 @@ test.each([
       Object.assign(accounts, after);
       codex.start.mockClear();
       // The agent was built before the change, and is asked for a turn after it.
-      expect(await rejectionOf(drain(built.runner))).toMatchObject({
+      const refusal = {
         message:
           after.plan || named === 'plan'
             ? 'The Codex credential changed. Reload Codex models before continuing.'
             : 'Install Codex and add a credential before using it.',
-      });
+      };
+      expect(await rejectionOf(drain(built.runner))).toMatchObject(refusal);
       expect(codex.start).not.toHaveBeenCalled();
       expect(codex.served()).toBe(false);
 
       await codex.host.refreshAccount();
+      // The host holds the new payer now, and the agent built on the earlier one still does not use it.
+      codex.start.mockClear();
+      expect(await rejectionOf(drain(built.runner))).toMatchObject(refusal);
+      expect(codex.start).not.toHaveBeenCalled();
       const refused = codex.resolve(named);
       expect(refused).toMatchObject({
         code: 'needs-setup',
@@ -575,6 +583,55 @@ test('an agent on the key says to add one once a sign-in that needed attention i
     accounts.expired = false;
     await codex.host.refreshAccount();
     expect(codex.resolve('api-key')).toMatchObject({ message: expect.stringContaining('Add one') });
+  } finally {
+    await codex.dispose();
+  }
+});
+
+test('an account nobody can read changes no payer, and is never one that has none (COR-3265)', async () => {
+  const accounts: Accounts = { plan: true, key: true };
+  const codex = await payerHost(accounts);
+  try {
+    Object.assign(accounts, { plan: false, unreadable: true });
+    codex.start.mockClear();
+    await codex.host.refreshAccount();
+    expect(codex.payer()).toBe('chatgpt');
+    expect(codex.resolve('plan')).toMatchObject({ billing: 'plan' });
+    expect(codex.resolve('api-key')).toMatchObject({ code: 'needs-setup' });
+    expect(codex.start).not.toHaveBeenCalled();
+
+    // Once it can be read, what it says holds.
+    accounts.unreadable = false;
+    await codex.host.refreshAccount();
+    expect(codex.payer()).toBe('openai');
+  } finally {
+    await codex.dispose();
+  }
+
+  const unread = await payerHost({ plan: false, key: true, unreadable: true });
+  try {
+    expect(unread.resolve()).toMatchObject({
+      code: 'needs-setup',
+      message: 'Choose a model that is available in Codex.',
+    });
+  } finally {
+    await unread.dispose();
+  }
+});
+
+test('an agent that names no payer says how to give Codex one, once it has none (COR-3265)', async () => {
+  const accounts = { plan: true, key: false };
+  const codex = await payerHost(accounts);
+  try {
+    accounts.plan = false;
+    await codex.host.refreshAccount();
+    const says =
+      'This agent runs on Codex, but Codex has no account to use now. Sign in with ChatGPT or add an OpenAI API key to run it.';
+    expect(codex.resolve()).toEqual({
+      code: 'needs-setup',
+      message: says,
+      issues: [{ path: 'codex.billing', message: says }],
+    });
   } finally {
     await codex.dispose();
   }

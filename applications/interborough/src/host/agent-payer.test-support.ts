@@ -13,9 +13,9 @@ import { BUREAU_SCOPES, type WorkspaceMembership } from '@lostgradient/bureau';
 import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import { startHost, type Host, type HostOptions } from './host.ts';
 
@@ -26,6 +26,17 @@ export const API_KEY = 'sk-test-made-up-shared-key';
 
 export type Payer = 'plan' | 'key';
 type Json = Record<string, unknown>;
+
+/** The home's files outside the folders that hold its secrets, by relative path. */
+export async function filesOf(home: string): Promise<Map<string, Buffer>> {
+  const files = new Map<string, Buffer>();
+  for (const entry of await readdir(home, { recursive: true, withFileTypes: true })) {
+    const path = relative(home, join(entry.parentPath, entry.name));
+    if (entry.isFile() && !/^(?:\.managed-)?secrets\//u.test(path))
+      files.set(path, await readFile(join(home, path)));
+  }
+  return files;
+}
 
 /** What a provider does with the next request for an answer. */
 interface Behavior {

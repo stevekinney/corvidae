@@ -7,13 +7,12 @@
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { readdir, readFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
 
 import {
   API_KEY,
   createPayerWorld,
   definitionOn,
+  filesOf,
   MODEL,
   type Payer,
   type Person,
@@ -69,17 +68,6 @@ async function reviewOf(world: World, contextId: string): Promise<string> {
     { message: `a review of ${contextId}` },
   );
   return id!;
-}
-
-/** The home's files outside the folders that hold its secrets, by relative path. */
-async function filesOf(home: string): Promise<Map<string, Buffer>> {
-  const files = new Map<string, Buffer>();
-  for (const entry of await readdir(home, { recursive: true, withFileTypes: true })) {
-    const path = relative(home, join(entry.parentPath, entry.name));
-    if (entry.isFile() && !/^(?:\.managed-)?secrets\//u.test(path))
-      files.set(path, await readFile(join(home, path)));
-  }
-  return files;
 }
 
 describe('an agent on the plan and one on the key, for the same model', () => {

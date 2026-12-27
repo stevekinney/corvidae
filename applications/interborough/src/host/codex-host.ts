@@ -43,6 +43,8 @@ const UNUSED_PAYER = {
   /** For a person who isn't signed in to ChatGPT and only lacks the key. */
   'no-api-key':
     'This agent is set to use your OpenAI API key, but no key is saved. Add one to run it.',
+  /** For an agent whose file names no payer, while Codex has none. */
+  none: 'This agent runs on Codex, but Codex has no account to use now. Sign in with ChatGPT or add an OpenAI API key to run it.',
 } as const;
 
 /** Host services and credentials used to run Codex. */
@@ -109,6 +111,8 @@ export function createCodexHost(options: CodexHostOptions) {
   let billing: CodexBilling | undefined;
   /** Whether a saved key is all that Codex lacks: no sign-in is in its way. */
   let onlyLacksKey = false;
+  /** Whether the account was read and nobody pays, which is not the same as not having read it. */
+  let nobodyPays = false;
   let models: readonly CodexModelChoice[] = [];
   const baseDescriptor = openAIResponsesRows().find((row) => row.model === 'gpt-4o');
 
@@ -174,6 +178,7 @@ export function createCodexHost(options: CodexHostOptions) {
   /** Holds who pays for Codex, and what is missing when nobody does. */
   function holdPayer(account: Awaited<ReturnType<typeof connections.account>>): void {
     billing = account.billing;
+    nobodyPays = billing === undefined;
     onlyLacksKey = account.key === undefined && !account.planNeedsAttention;
   }
 
@@ -286,6 +291,10 @@ export function createCodexHost(options: CodexHostOptions) {
           },
         };
       }
+    }
+    if (billing === undefined && nobodyPays) {
+      const message = UNUSED_PAYER.none;
+      return { code: 'needs-setup', message, issues: [{ path: 'codex.billing', message }] };
     }
     if (model === undefined || billing === undefined) {
       return { code: 'needs-setup', message: 'Choose a model that is available in Codex.' };
