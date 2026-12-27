@@ -565,9 +565,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       return exclusive(async () => {
         checkIdentifier(id);
         const bytes = serializeNewAgentFile(withPayer(id, definition));
-        const source = copyOf === undefined ? undefined : await payerInFile(copyOf);
+        const copied = copyOf === undefined ? undefined : await payerInFile(copyOf);
         await checkWritable(id, bytes, undefined, {
-          kept: source === undefined ? undefined : { ...source, hides },
+          kept: copied === undefined ? undefined : { ...copied, hides },
         });
         return replace(id, bytes, null, savedBy);
       });

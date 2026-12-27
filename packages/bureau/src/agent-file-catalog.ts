@@ -556,7 +556,7 @@ export interface AgentFileSkills {
 }
 
 /** What a host answers for an agent file that Codex can run now. */
-export interface ResolvedCodexFileAgent {
+interface ResolvedCodexFileAgent {
   readonly runner: ExternalRunner;
   readonly descriptor: BackendDescriptor;
   /** COR-3265 — who pays for its runs, which a new agent's file is written with. */
@@ -568,7 +568,7 @@ export interface ResolvedCodexFileAgent {
  * `unusedPayer` is for the writer, which saves a change that leaves the payer as it was, and is
  * never part of the problem a listing or a fault carries.
  */
-export interface CodexPayerRefusal extends AgentFileProblem {
+interface CodexPayerRefusal extends AgentFileProblem {
   readonly unusedPayer: {
     /** The row the agent would run on, billed as its file says. */
     readonly descriptor: BackendDescriptor;

@@ -205,7 +205,7 @@ export function createCodexHost(options: CodexHostOptions) {
 
   async function restoreSavedModels(
     saves: NonNullable<typeof catalog>,
-    directory: string,
+    codexDirectory: string,
   ): Promise<void> {
     await connections.recordUpgradeSelection();
     if (!options.enabled()) return;
@@ -214,7 +214,7 @@ export function createCodexHost(options: CodexHostOptions) {
     if (!(await hold(restored, asked))) return;
     if (restored.status !== 'unavailable') return;
     // A list this release cannot read is rebuilt here, so an agent resolves with no new step.
-    const saved = await access(join(directory, 'models.json')).then(
+    const saved = await access(join(codexDirectory, 'models.json')).then(
       () => true,
       () => false,
     );

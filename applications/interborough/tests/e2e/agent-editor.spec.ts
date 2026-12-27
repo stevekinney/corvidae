@@ -1379,6 +1379,48 @@ test.describe('Codex agent editor', () => {
       });
     });
 
+    test(`/agents/new copies a Codex agent while Codex lists no models at ${width} pixels`, async ({
+      page,
+      request,
+    }) => {
+      const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+      expect(prepared.ok()).toBe(true);
+      const { origin, workspace } = (await prepared.json()) as {
+        origin: string;
+        workspace: string;
+      };
+      const hostApi = await playwrightRequest.newContext({ baseURL: origin });
+      const id = `codex-copied-${width}`;
+      try {
+        await createAgentFile(hostApi, id, {
+          name: 'Notes helper',
+          model: 'codex/gpt-5',
+          tools: [],
+          codex: { workingDirectory: workspace },
+        });
+        await page.route('**/host/codex/models', (route) =>
+          route.fulfill({ json: { enabled: true, models: [] } }),
+        );
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.goto(`${origin}${agentDuplicatePath(id)}`);
+        const model = page.getByRole('combobox', { name: 'Model', exact: true });
+        await expect(model).toHaveValue('codex/gpt-5');
+        await expect(model).toBeEnabled();
+        await expect(page.getByText('Codex needs setup')).toHaveCount(0);
+        await expect(
+          page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }),
+        ).toBeEnabled();
+        await captureForDesignReview(page, {
+          route: '/agents/new',
+          state: 'codex-copy-without-models',
+          source: 'agent-editor.spec.ts',
+        });
+      } finally {
+        await removeAgent(hostApi, id);
+        await hostApi.dispose();
+      }
+    });
+
     test(`saves a Codex agent and opens its chat from Available at ${width} pixels`, async ({
       page,
       request,
