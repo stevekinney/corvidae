@@ -119,17 +119,18 @@ for (const javaScriptEnabled of [false, true]) {
     for (const gesture of ['the wheel', 'the arrow keys'] as const) {
       test(`${gesture} brings every slide into view`, async ({ page }) => {
         const row = viewport(page, 'single');
+        const width = await row.evaluate((element) => element.clientWidth);
         await expect(slide(page, 'single', 0)).toBeInViewport({ ratio: 0.9 });
         for (let index = 1; index < SLIDES.length; index += 1) {
-          const before = await scrollLeftOf(row);
           if (gesture === 'the wheel') {
             await row.hover();
-            await page.mouse.wheel(await row.evaluate((element) => element.clientWidth), 0);
+            await page.mouse.wheel(width, 0);
           } else {
             await row.focus();
             await page.keyboard.press('ArrowRight');
           }
-          await expect.poll(() => scrollLeftOf(row)).toBeGreaterThan(before);
+          // The row snaps to the slide before the next gesture, or the two would be one.
+          await expect.poll(() => scrollLeftOf(row)).toBeCloseTo(index * width, -1);
           // Its words, not its box: a collapsed slide has a box in view and draws nothing.
           await expect(slide(page, 'single', index).getByText('Slide')).toBeInViewport();
         }
@@ -246,13 +247,15 @@ test.describe('hydration', () => {
     page,
   }) => {
     const hydrate = await openHydratable(page);
-    const link = carousel(page, 'multiple').getByRole('link', { name: 'Open Three' });
+    const link = carousel(page, 'single').getByRole('link', { name: 'Open Two' });
     await link.focus();
 
     await hydrate();
 
     await expect(link).toBeFocused();
-    await expect(carousel(page, 'multiple').getByTestId('index')).not.toHaveText('0');
+    await expect(carousel(page, 'single').getByTestId('index')).toHaveText('1');
+    await expect(carousel(page, 'single').getByTestId('changes')).toHaveText('[1]');
+    await expect(slide(page, 'single', 1)).not.toHaveAttribute('inert');
   });
 
   test('the tab whose panel the address names is selected and reported once', async ({ page }) => {
