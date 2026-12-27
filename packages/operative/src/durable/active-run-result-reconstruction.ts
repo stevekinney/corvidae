@@ -19,6 +19,7 @@ import {
 import { type OperativeEventEmitter, RunErrorEvent } from '../events';
 import { FAILURE_BY_FINISH_REASON } from '../finish-reason';
 import { createRunState } from '../loop';
+import { restoredBilling, runAccounting } from '../run-accounting';
 import { makeAbortResult, makeCompletedResult, makeErrorResult } from '../run-lifecycle';
 import type { EventDispatcher, RunState } from '../run-step';
 import { type FinishReason, type RunOptions, type RunResult } from '../types';
@@ -55,6 +56,8 @@ export async function readRunStateFromCheckpoint(
     const runState = createRunState();
     runState.totalUsage = { ...checkpoint.cursor.totalUsage };
     runState.cost = checkpoint.cursor.cost ? { ...checkpoint.cursor.cost } : undefined;
+    runState.billing = restoredBilling(checkpoint.cursor);
+    if (checkpoint.cursor.callWithoutUsage) runState.callWithoutUsage = true;
     runState.lastContent = checkpoint.cursor.lastContent;
     runState.lastParts = checkpoint.cursor.lastParts;
     runState.finalRowIsReplacement = checkpoint.cursor.finalRowIsReplacement;
@@ -136,12 +139,15 @@ export async function reconstructRunResult(
   });
   const schemaValidation = reconstructSchemaValidation(summary.schemaValidation, terminalError);
 
+  const accounting = runAccounting(runState);
+
   const result: RunResult = {
     conversation,
     steps: runState.steps,
     content: summary.content,
     parts: summary.parts,
     usage: runState.totalUsage,
+    ...(accounting ? { accounting } : {}),
     finishReason: summary.finishReason,
     ...(terminalError ? { error: terminalError } : {}),
     ...(schemaValidation ? { schemaValidation } : {}),

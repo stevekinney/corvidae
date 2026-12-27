@@ -5,6 +5,7 @@ import type {
   MediaContent,
   MultiModalContent,
   TextContent,
+  TokenUsage,
 } from 'conversationalist';
 import type { HumanInputSchema } from '../human-input-schema';
 
@@ -49,6 +50,13 @@ export interface RunCursor {
    * `costEstimation` and for a cursor persisted before costs were accumulated.
    */
   cost?: AccumulatedCost | undefined;
+  /**
+   * Who the calls so far bill, sorted and unique. Absent on a cursor persisted before billing was
+   * recorded.
+   */
+  billing?: Array<NonNullable<TokenUsage['billing']>> | undefined;
+  /** A call so far answered with no usage. */
+  callWithoutUsage?: true | undefined;
   /** Content of the most recent assistant turn. */
   lastContent: string;
   /**

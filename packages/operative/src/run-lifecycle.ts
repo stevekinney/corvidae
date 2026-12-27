@@ -27,6 +27,7 @@ import {
 import { finishReasonOfError } from './finish-reason';
 import { observeHookPlan } from './hook-plan-events';
 import { runWideParts } from './response-parts';
+import { runAccounting } from './run-accounting';
 import {
   DEFAULT_MAXIMUM_STEPS,
   type EventDispatcher,
@@ -47,17 +48,11 @@ export function computeCostEstimate(
   accumulatedCost?: AccumulatedCost,
 ): RunResult['costEstimate'] {
   if (!costEstimation) return undefined;
-  // A run on a model with no price still has a known cost when its requests reported one.
-  if (
-    !getModelPricing(costEstimation.model, costEstimation.pricing) &&
-    accumulatedCost?.reportedCost === undefined
-  ) {
-    return undefined;
-  }
-  // A run whose every request was on a model with no price has no known cost, which is not the
-  // run total priced at its own model.
-  if (accumulatedCost && reportedAccumulatedCost(accumulatedCost) === undefined) return undefined;
   if (accumulatedCost) {
+    // A run whose every request was on a model with no price has no known cost, which is not the
+    // run total priced at its own model. Any priced or reported request is kept, whatever the
+    // run's own model.
+    if (reportedAccumulatedCost(accumulatedCost) === undefined) return undefined;
     // The sum of every request priced on its own usage (`accumulateUsage`), so a long-prompt tier
     // applies to exactly the requests that crossed it and the estimate matches what the cost
     // budget monitor saw per step.
@@ -76,6 +71,7 @@ export function computeCostEstimate(
   }
   // No per-request cost was recorded: a run with no priced usage, or a checkpoint written before
   // costs were accumulated. Only the run total is known, so price it at the base tier.
+  if (!getModelPricing(costEstimation.model, costEstimation.pricing)) return undefined;
   return estimateCost(usage, costEstimation.model, costEstimation.pricing, 'aggregate');
 }
 
@@ -164,6 +160,7 @@ export function makeAbortResult(
   hookTracker?: (promise: Promise<unknown>) => void,
 ): RunResult {
   const costEstimate = computeCostEstimate(runState.totalUsage, costEstimation, runState.cost);
+  const accounting = runAccounting(runState, costEstimation);
   const explicitReason = typeof reason === 'string' ? reason : undefined;
   const error = terminalError ?? new AbortAgentRunError(explicitReason);
   emitter?.dispatch(
@@ -193,6 +190,7 @@ export function makeAbortResult(
     parts: runWideParts(runState),
     usage: runState.totalUsage,
     ...(costEstimate ? { costEstimate } : {}),
+    ...(accounting ? { accounting } : {}),
     finishReason: 'aborted',
     error,
   };
@@ -231,6 +229,7 @@ export function makeErrorResult(
   const finishReason: FinishReason = finishReasonOfError(runError);
 
   const costEstimate = computeCostEstimate(runState.totalUsage, costEstimation, runState.cost);
+  const accounting = runAccounting(runState, costEstimation);
   const result: RunResult = {
     conversation,
     steps: runState.steps,
@@ -238,6 +237,7 @@ export function makeErrorResult(
     parts: runWideParts(runState),
     usage: runState.totalUsage,
     ...(costEstimate ? { costEstimate } : {}),
+    ...(accounting ? { accounting } : {}),
     finishReason,
     error: runError,
   };
@@ -282,6 +282,7 @@ export function makeCompletedResult(
   runtime?: RuntimeServices,
 ): RunResult {
   const costEstimate = computeCostEstimate(runState.totalUsage, costEstimation, runState.cost);
+  const accounting = runAccounting(runState, costEstimation);
   const maximumStepsError =
     finishReason === 'maximum-steps'
       ? (terminalError ?? new MaximumStepsExceededError(runState.steps.length))
@@ -293,6 +294,7 @@ export function makeCompletedResult(
     parts: runWideParts(runState),
     usage: runState.totalUsage,
     ...(costEstimate ? { costEstimate } : {}),
+    ...(accounting ? { accounting } : {}),
     finishReason,
     ...(maximumStepsError ? { error: maximumStepsError } : {}),
     ...(schemaValidation ? { schemaValidation } : {}),

@@ -311,6 +311,16 @@ describe('createGoalWorkflow', () => {
       expect(result).toMatchObject({ status: 'failed', terminalReason: 'attempt-run-failed' });
     });
 
+    it('fails as attempt-run-failed when maximumTotalCostUsd is set and the reported cost is incomplete', async () => {
+      const harness = createHarness({ bounds: { maximumAttempts: 2, maximumTotalCostUsd: 5 } });
+      const result = await runGoal(harness, async (run) => {
+        await pollUntil(attemptRunning(harness, 0));
+        await finishAttempt(run, 0, { costUsd: 0.01, costIncomplete: true });
+      });
+      expect(result).toMatchObject({ status: 'failed', terminalReason: 'attempt-run-failed' });
+      expect(harness.world.record().attempts[0]?.usage.costUsd).toBe(0.01);
+    });
+
     it('fails as attempt-run-failed, with no attempt recorded, when the run cannot be started', async () => {
       const harness = createHarness();
       harness.world.failNextStart('Starting the inner run failed: no capacity');

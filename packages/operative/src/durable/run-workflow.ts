@@ -10,6 +10,7 @@ import { countHumanWaitParks } from '../human-wait-parks';
 import { buildStepDeps } from '../loop';
 import { appendFinalAssistantMessage, inputMessageIdentifier } from '../message-identifiers';
 import { deriveParts, runWideParts } from '../response-parts';
+import { addBilling } from '../run-accounting';
 import { DEFAULT_MAXIMUM_STEPS } from '../run-step';
 import { createStepMediaAdmission } from '../run-step-media';
 import { toolNeedingApproval } from '../tool-needing-approval';
@@ -327,6 +328,8 @@ export function createRunWorkflow(
             const carriedAccumulators = {
               totalUsage: cursor.totalUsage,
               cost: cursor.cost,
+              billing: cursor.billing,
+              ...(cursor.callWithoutUsage ? { callWithoutUsage: true as const } : {}),
               lastContent: cursor.lastContent,
               lastParts: cursor.lastParts,
               finalRowIsReplacement: cursor.finalRowIsReplacement,
@@ -435,6 +438,8 @@ export function createRunWorkflow(
               ...cursor,
               step: aborted ? cursor.step : cursor.step + 1,
               ...stepResult.nextAccumulators,
+              // A step memo recorded before billing was kept says nothing about who it billed.
+              billing: stepResult.nextAccumulators.billing ?? addBilling(cursor.billing, 'unknown'),
             };
             yield* ctx.run('saveCursor', { runId, cursor });
 

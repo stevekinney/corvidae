@@ -6,6 +6,7 @@
  * The ports are structural, so nothing here depends on `@lostgradient/model-connections`: its
  * `ProviderAdmission`, `ModelConnection` and `AdmissionRequest` satisfy them.
  */
+import { BILLING_SOURCES } from '../run-accounting.ts';
 import { ProviderContractError, ProviderError, ToolCallParseError } from './errors.ts';
 import { classifyProviderError } from './fallover/classify-error.ts';
 import type { ErrorClassification } from './fallover/types.ts';
@@ -253,7 +254,7 @@ function wholeNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
-/** The token counts of a usage record, and nothing else from it. */
+/** The token counts of a usage record, its cost and who it bills, and nothing else from it. */
 function countsOf(value: unknown): GenerateResponse['usage'] {
   if (typeof value !== 'object' || value === null) return undefined;
   const usage = value as Record<string, unknown>;
@@ -270,6 +271,7 @@ function countsOf(value: unknown): GenerateResponse['usage'] {
   const cost = usage['reportedCost'];
   const reportedCost =
     typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : undefined;
+  const billing = BILLING_SOURCES.find((source) => source === usage['billing']);
   return {
     prompt,
     completion,
@@ -278,6 +280,7 @@ function countsOf(value: unknown): GenerateResponse['usage'] {
     ...(cacheCreationTokens === undefined ? {} : { cacheCreationTokens }),
     ...(reportedCost === undefined ? {} : { reportedCost }),
     ...(unstated.length === 0 ? {} : { unstated }),
+    ...(billing === undefined ? {} : { billing }),
   };
 }
 

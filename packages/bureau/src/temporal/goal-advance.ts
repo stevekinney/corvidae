@@ -206,7 +206,7 @@ async function judged(
   const finish = decideRunFinish(decisionContextFor(state, now), {
     finishReason: finished.finishReason,
     operatorAborted: false,
-    costEstimateReported: cost !== undefined,
+    costEstimateReported: cost !== undefined && result.accounting?.costIncomplete !== true,
     feedback,
   });
   if (finish.kind === 'decision') {
