@@ -108,7 +108,8 @@ test('nested dialogs closing together hand focus to the outer opener’s list', 
 });
 
 // The list holds the first delete's focus through a temporary tabindex, so it must not be taken
-// for the next dialog's opener.
+// for the next dialog's opener. Keep in a mounted dialog passes without that too: its `triggerRef`
+// survives, and it guards that focus still goes back there.
 for (const query of [
   'dialog=modal',
   'dialog=confirm',
@@ -130,7 +131,9 @@ for (const query of [
           if (button?.textContent?.trim().startsWith('Delete ')) event.preventDefault();
         });
       });
-      const asked = page.getByRole('dialog', { name: 'Delete row' });
+      // A non-modal drawer is a complementary region, not a dialog.
+      const role = query === 'dialog=drawer-nonmodal' ? 'complementary' : 'dialog';
+      const asked = page.getByRole(role, { name: 'Delete row' });
       const rows = page.getByTestId('rows');
       await page.getByRole('button', { name: 'Delete Beta' }).click();
       await page.getByRole('button', { name: 'Confirm delete' }).click();
@@ -142,10 +145,8 @@ for (const query of [
       await asked.getByRole('button', { name: answer }).click();
       await expect(asked).toBeHidden();
 
-      // A kept row hands focus back to its button. A non-modal drawer leaves the list focused, which
-      // the press never took focus from.
-      const kept = answer === 'Keep' && query !== 'dialog=drawer-nonmodal';
-      await expect(kept ? second : rows).toBeFocused();
+      // A kept row hands focus back to its button.
+      await expect(answer === 'Keep' ? second : rows).toBeFocused();
     });
   }
 }
