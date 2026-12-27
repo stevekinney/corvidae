@@ -427,7 +427,10 @@ export async function openCodexHome(root: string, workspaceId: string) {
         await pendingReview(asking),
       ];
     },
-    /** Starts the home on the earlier release, saves a key, loads the models and writes both agents. */
+    /**
+     * Starts the home on the earlier release, saves a key, loads the models, and writes both agents
+     * with a schedule of each.
+     */
     async setUp(as: HostKind): Promise<void> {
       await startEarlier(as);
       await host!.plugins.saveSecret('openai', 'openai-api-key', 'made-up-key');
@@ -455,6 +458,13 @@ export async function openCodexHome(root: string, workspaceId: string) {
         });
         if (created.error !== undefined)
           throw new Error(`${id} was not created: ${JSON.stringify(created.error)}`);
+        const scheduled = await operation('administrator', 'bureau.schedules.create', {
+          agentName: id,
+          input: 'hello',
+          spec: '0 0 1 1 *',
+        });
+        if (scheduled.error !== undefined)
+          throw new Error(`${id} was not scheduled: ${JSON.stringify(scheduled.error)}`);
       }
     },
     /** Every command the stand-in was started with, and the `CODEX_HOME` it was given. */

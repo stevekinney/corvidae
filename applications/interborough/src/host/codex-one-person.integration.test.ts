@@ -133,7 +133,7 @@ async function offeredTools(home: Home): Promise<string[]> {
   return result!.tools.map(({ name }) => name).filter((name) => name.startsWith('codex:'));
 }
 
-/** Sends a message to both agents, in a new chat and in a saved one; then runs each on a schedule. */
+/** Sends both agents a message in a new chat and a saved one, then runs each as a task and on a schedule. */
 async function startEverything(home: Home) {
   const chats: string[] = [];
   for (const agent of [DIRECT_AGENT, DELEGATE_AGENT]) {
@@ -157,7 +157,31 @@ async function startEverything(home: Home) {
       );
     started.push(ended);
   }
-  return { chats, started };
+  return { chats, started, scheduled: await runSchedules(home) };
+}
+
+/** Runs each agent's schedule now, and says how each run ended. */
+async function runSchedules(home: Home) {
+  const { schedules } = home.host().bureau;
+  const ended: string[] = [];
+  const listed = await schedules.list();
+  for (const { id } of listed!.items) {
+    const run = await schedules.runNow(id);
+    if (run?.outcome !== 'started') throw new Error(`The schedule run was ${run?.outcome}`);
+    let status = 'working';
+    await waitUntil(
+      async () => {
+        const { result } = await home.operation<Task>('administrator', 'bureau.tasks.get', {
+          taskId: run.workflowId,
+        });
+        status = result?.status ?? status;
+        return status !== 'working';
+      },
+      { message: 'the scheduled run to end' },
+    );
+    ended.push(status);
+  }
+  return ended;
 }
 
 async function waitForReview(home: Home, threadId: string): Promise<string> {
@@ -180,6 +204,11 @@ async function upgraded(kind: HostKind) {
     await home.forget();
 
     await home.start(kind);
+    const stopped = [
+      await lastTask(home, `waiting-${DIRECT_AGENT}`),
+      await lastTask(home, `waiting-${DELEGATE_AGENT}`),
+      await lastTask(home, `asking-${DELEGATE_AGENT}`),
+    ].map((task) => `${task?.status}: ${task?.statusMessage}`);
     const answers = await answersOf(home);
     const offered = await offeredTools(home);
     const resolved = await refusalsOf(home, reviews);
@@ -202,6 +231,7 @@ async function upgraded(kind: HostKind) {
 
     return {
       sessions: home.sessions,
+      stopped,
       answers,
       offered,
       resolved,
@@ -300,12 +330,21 @@ for (const kind of ['members', 'hosted'] as const) {
     expect(found.offered).toEqual([]);
   });
 
-  test(`${kind}: no agent starts Codex, in a new chat, a saved one or a task`, () => {
+  test(`${kind}: no agent starts Codex, in a new chat, a saved one, a task or a schedule`, () => {
     expect(found.first.methods).toEqual([]);
     expect(found.first.runs).toEqual([stop]);
     expect(found.work.chats).toHaveLength(4);
     for (const answer of found.work.chats) expect(answer).not.toContain('waiting for a review');
     expect(found.work.started).not.toContain('started');
+    expect(found.work.scheduled).toEqual(['failed', 'failed']);
+  });
+
+  test(`${kind}: the turns a clean stop interrupted have ended`, () => {
+    const [direct, delegated, asking] = found.stopped;
+    expect(direct).toBe(`failed: ${STOPPED}`);
+    expect(delegated).toStartWith('failed: ');
+    // This turn had ended when its call asked for approval.
+    expect(asking).toStartWith('completed: ');
   });
 
   test(`${kind}: each Codex agent keeps its file and says why it is unavailable`, () => {

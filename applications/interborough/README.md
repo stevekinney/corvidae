@@ -347,7 +347,7 @@ A member shares the plan with `interborough.connections.grants.create`. A new gr
 
 ### Where Codex runs
 
-Codex runs only on a one-person install of Interborough. Codex keeps one sign-in and one set of sessions for the whole home, so it belongs to a home that is one person's. A host with a workspace directory (`workspaceAuthentication`) counts as a host with members, also while one person is in it, and never runs Codex, with or without `--hosted`, on the plan or on an API key. No setting turns it back on.
+Codex runs only on a one-person install of Interborough. Codex is a tool for one person's own computer, used with that person's sign-in, so a home that other people use does not offer it. A host with a workspace directory (`workspaceAuthentication`) counts as a host with members, also while one person is in it, and never runs Codex, with or without `--hosted`, on the plan or on an API key. No setting turns it back on.
 
 When a home that used Codex becomes a host with members:
 
