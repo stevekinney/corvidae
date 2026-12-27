@@ -93,39 +93,42 @@
   </Drawer>
 {/if}
 
-<section aria-label="Rows">
-  <ul data-testid="rows">
-    {#each rows as row (row)}
-      <li>
-        {row}
-        <Button
-          label={`Delete ${row}`}
-          variant="danger"
-          disabled={row === disabledRow}
-          onclick={() => {
-            deleting = row;
-            deleteOpen = true;
-          }}
-        />
-        <Button
-          label={`Archive ${row}`}
-          onclick={() => {
-            deleting = row;
-            removeRow();
-            deleteOpen = true;
-          }}
-        />
-      </li>
-    {/each}
-  </ul>
-  <!-- A menu item that opens a dialog, and is put away with its menu before the dialog closes. -->
-  <Dropdown id="rows-menu">
-    <Dropdown.Trigger>Row actions</Dropdown.Trigger>
-    <Dropdown.Menu>
-      <Dropdown.Item onclick={() => (deleteOpen = true)}>Review rows</Dropdown.Item>
-    </Dropdown.Menu>
-  </Dropdown>
-</section>
+<!-- `main` is the last resort for focus, so a nearer place has to win over it. -->
+<main>
+  <section aria-label="Rows">
+    <ul data-testid="rows">
+      {#each rows as row (row)}
+        <li>
+          {row}
+          <Button
+            label={`Delete ${row}`}
+            variant="danger"
+            disabled={row === disabledRow}
+            onclick={() => {
+              deleting = row;
+              deleteOpen = true;
+            }}
+          />
+          <Button
+            label={`Archive ${row}`}
+            onclick={() => {
+              deleting = row;
+              removeRow();
+              deleteOpen = true;
+            }}
+          />
+        </li>
+      {/each}
+    </ul>
+    <!-- A menu item that opens a dialog, and is put away with its menu before the dialog closes. -->
+    <Dropdown id="rows-menu">
+      <Dropdown.Trigger>Row actions</Dropdown.Trigger>
+      <Dropdown.Menu>
+        <Dropdown.Item onclick={() => (deleteOpen = true)}>Review rows</Dropdown.Item>
+      </Dropdown.Menu>
+    </Dropdown>
+  </section>
+</main>
 
 {#snippet question()}
   <Button label="Confirm delete" variant="danger" onclick={remove} />
