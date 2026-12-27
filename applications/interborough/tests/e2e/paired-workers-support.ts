@@ -10,8 +10,11 @@ import { expect } from './fixtures.ts';
 const FIRST = '3f1c9a52-7d40-4b8e-9c11-5a2e6b7d8f90';
 const SECOND = 'b7e20d14-1a6f-4c3b-8d95-0e4f7a9c2b61';
 
-/** Stands for a pairing code, and is as long as one. It pairs nothing: no host issued it. */
-export const STAND_IN_CODE = 'STANDIN-not-a-code_STANDIN-not-a-code_STAND';
+/**
+ * Stands for a pairing code: as long as one, and with nowhere to break, as most have not. It pairs
+ * nothing: no host issued it.
+ */
+export const STAND_IN_CODE = 'STANDINnotacodeSTANDINnotacodeSTANDINnotaco';
 
 type Worker = {
   installationId: string;
