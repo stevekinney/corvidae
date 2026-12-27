@@ -260,11 +260,18 @@ test('rows with a chevron, its column or an action, and rows not time-led, keep 
     action: 8,
   });
   expect(await endInsets(page, 'edge-action-720')).toMatchObject({ trailing: 64, action: 8 });
+  // COR-3637: a narrow row's text actions end it 16px from the edge, with a gap above them.
   expect(await endInsets(page, 'edge-actions-358')).toMatchObject({
-    content: 8,
-    trailing: 8,
-    actions: 8,
+    content: 16,
+    trailing: 16,
+    actions: 16,
   });
+  const actionsGap = await page.getByTestId('edge-actions-358').evaluate((row) => {
+    const box = (name: string) =>
+      row.querySelector(`.cinder-grouped-list-item__${name}`)!.getBoundingClientRect();
+    return box('actions').top - box('subtitle').bottom;
+  });
+  expect(actionsGap).toBeCloseTo(8, 0);
   expect(await endInsets(page, 'edge-actions-720')).toMatchObject({ content: 8, actions: 8 });
   expect(await endInsets(page, 'edge-plain-358')).toMatchObject({ content: 8, trailing: 8 });
   expect(await endInsets(page, 'edge-plain-720')).toMatchObject({ content: 8, trailing: 8 });
