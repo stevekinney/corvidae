@@ -161,7 +161,9 @@ A task this host must not take but a later one may gets no result: the client re
 
 A refusal of a model call that has a record is never reported: the delivery gets the recorded outcome instead. A model call delivered at `attempt` above 1 to an installation its claim does not name completes as `ambiguous` without a call, whatever the host would refuse it for, another person's or another scope's included, and also when that delivery arrives while an earlier attempt is still waiting there. At `attempt` 1 the host's refusal stands.
 
-A drain waits for running results and their acknowledgements, then closes the client. It reconnects that client if the connection drops meanwhile, waiting longer after each refusal, up to about a second, until the drain deadline. A held task delays the close by the client's `disconnectTimeoutMs`, 30 seconds by default. If the server cannot be reached, a long-polling drain keeps resending until the process ends.
+A drain waits for running results and their acknowledgements, then closes the client. It reconnects that client if the connection drops meanwhile, waiting longer after each refusal, up to about a second, until the drain deadline. Once the host has stopped, at that deadline, by `stop()` or by a revocation, the drain waits for nothing from the server, because a connection that went silent looks the same as a good one: it sends what it has and closes. A result the server did not get is lost, and the server delivers the operation again, which for a model call ends as `ambiguous`. A held task delays a long-polling close by the client's `disconnectTimeoutMs`, 30 seconds by default, unless the host stops first.
+
+Closing a WebSocket whose other end is silent keeps a Bun process alive for about half a minute, so a process that has to end exits by itself after the drain.
 
 ### Limits
 

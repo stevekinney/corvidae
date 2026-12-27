@@ -8,7 +8,7 @@
  */
 import { homedir } from 'node:os';
 
-import { runCommandLine } from './command-line.ts';
+import { endProcess, runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
 import { bypassProxyForLoopback } from './environment-configuration.ts';
 import { personalMachine } from './worker.test-support.ts';
@@ -17,7 +17,7 @@ const [server, ...argumentList] = Bun.argv.slice(2);
 
 bypassProxyForLoopback();
 
-process.exitCode = await runCommandLine(argumentList, {
+const exitCode = await runCommandLine(argumentList, {
   environment: {},
   currentDirectory: process.cwd(),
   userHomeDirectory: homedir,
@@ -48,3 +48,4 @@ process.exitCode = await runCommandLine(argumentList, {
   writeOutput: (text) => void process.stdout.write(text),
   writeError: (text) => process.stderr.write(text),
 });
+await endProcess(exitCode);

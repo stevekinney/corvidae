@@ -159,7 +159,9 @@ Each call also appends one event to `receipts.jsonl` in the home (mode `0600`): 
 
 ### Stopping and restarting
 
-Ctrl-C or `SIGTERM` stops the Worker with exit 0. The first one takes no more work and gives a running call 30 seconds to finish; the second ends that call. When a call was ended, or the process was killed, nobody can say whether the provider completed it: its task ends `ambiguous`, its receipt says `started`, and no later start sends it again. The same holds for a workflow's retry of that step. If the controller revokes the pairing, `run` stops by itself with exit 3.
+Ctrl-C or `SIGTERM` stops the Worker with exit 0. The first one takes no more work and gives a running call 30 seconds to finish and the engine to take its result; the second ends both waits. From the second stop, or the end of the 30 seconds, `run` waits for no other computer: not the engine, the provider, the controller or the sign-in service. When a call was ended, or the process was killed, nobody can say whether the provider completed it: its task ends `ambiguous`, its receipt says `started`, and no later start sends it again. The same holds for a workflow's retry of that step. A result the engine did not take before the stop is lost too, so its task also ends `ambiguous` once it is delivered again, though its receipt says `succeeded`. If the controller revokes the pairing, `run` stops by itself with exit 3.
+
+A stop can also cut off a ChatGPT renewal. The task then fails as `unknown_outcome`, with no request to the provider. The stored sign-in stays as it was, with a note that a token may still be live, so a later `disconnect` reports `unconfirmed`. If the sign-in service had not renewed it, the next `run` does. If it had, the stored token is spent: the next task ends `reauthentication`, and `run` asks for `connect`.
 
 ### Messages while it runs
 
@@ -167,6 +169,8 @@ Ctrl-C or `SIGTERM` stops the Worker with exit 0. The first one takes no more wo
 | --- | --- |
 | `Cannot register with the engine; retrying.` | The engine is unreachable or refused the key. Tasks stay queued. Check the address and the key; a new key needs a new start. |
 | `Connection blocked. Stop, run connect, then run again.` | The provider rejected the sign-in or the key. Later tasks are refused until you do as it says. |
+| `Cannot write receipts.jsonl; the next run writes the missing receipts.` | The file cannot be written, for example because the disk is full. Calls go on. Said once until a receipt is written again. |
+| A line that starts with `[weft]` | A warning from the engine's client. Characters a terminal would act on are written as `\u{…}`. |
 
 Used-up quota, a model refusal, a filter, an output limit or a provider error ends that task only, and the next one is sent. A failed call is never repeated.
 
@@ -178,7 +182,9 @@ Used-up quota, a model refusal, a filter, an output limit or a provider error en
 - A revoked engine key and an unreachable engine look alike, so `run` keeps retrying both.
 - A workflow identifier used again reads as a retry of the earlier workflow, so its call is never sent.
 - Nothing reads `receipts.jsonl` yet. It grows without bound, and can hold the same `eventId` twice.
-- After a restart, the engine hands over the old session's task at once, even if its lease has not ended.
+- After a restart, the engine hands over the old session's task at once, even if its lease has not ended. If the old connection went silent, the engine refuses the new one until it gives the old one up.
+- A power cut can lose the newest record of a call, though the call was sent, so a retry could call the provider again. A process that dies loses none.
+- The connection revision in a task's claim is not compared with the one `run` prints, so a task queued before a new `connect` runs over the new connection.
 
 ### Trying it on this machine
 

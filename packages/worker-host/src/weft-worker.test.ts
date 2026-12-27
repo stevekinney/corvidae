@@ -667,6 +667,23 @@ describe('a drain with a result still to send', () => {
       expect(host.calls).toHaveLength(1);
     });
 
+    test(`${transport}: a stopped host waits for no acknowledgement and no server`, async () => {
+      const { rig, machine } = await world();
+      const host = await connected(transport, rig, machine);
+      const activity = held();
+      host.behaviour.echo = activity.ignoring;
+      const { handle } = await startEcho(rig, machine);
+      handle.result().catch(() => {});
+      await activity.entered;
+
+      void host.host.drain(60_000);
+      // The connection stays open, and the answer it should have brought never comes.
+      tap.state.dropAcknowledgement = true;
+      activity.release();
+      await waitUntil(() => tap.state.dropped === 1);
+      await host.stop();
+    });
+
     test(`${transport}: a drain waits for the acknowledgement of a result`, async () => {
       const { rig, machine } = await world();
       const host = await connected(transport, rig, machine);

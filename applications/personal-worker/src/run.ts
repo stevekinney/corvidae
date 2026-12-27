@@ -15,6 +15,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { format } from 'node:util';
 
 import type { SemanticEventV2 } from '@lostgradient/backchannel/semantic-events-v2';
 import { ChatgptAccountError } from '@lostgradient/chatgpt-sign-in';
@@ -171,6 +172,23 @@ function printable(text: string): string {
   });
 }
 
+/**
+ * Runs `work` with the process's warnings written through {@link printable}. Weft's client puts the
+ * engine's own text in them and takes no logger.
+ */
+async function withPrintableWarnings<Value>(
+  writeError: (text: string) => void,
+  work: () => Promise<Value>,
+): Promise<Value> {
+  const { warn } = console;
+  console.warn = (...parts: unknown[]) => writeError(`${printable(format(...parts))}\n`);
+  try {
+    return await work();
+  } finally {
+    console.warn = warn;
+  }
+}
+
 /** Appends one event as one line, on disk when this returns. */
 function appendReceipt(path: string, event: SemanticEventV2): void {
   const { O_APPEND, O_CREAT, O_NOFOLLOW, O_RDWR } = constants;
@@ -286,7 +304,9 @@ export async function startWorker(context: WorkerContext): Promise<ExitCode> {
     if (stops.requested) return exitCodes.ok;
     const key = await readEngineKey(context);
     if (stops.requested) return exitCodes.ok;
-    return await serve(context, { record, opened, entry, key });
+    return await withPrintableWarnings(pairing.writeError, () =>
+      serve(context, { record, opened, entry, key }),
+    );
   } finally {
     opened.close();
   }
@@ -332,9 +352,13 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
   );
   const unregistered = onceUntilChanged(writeError, 'Cannot register with the engine; retrying.\n');
 
-  const account = chatgptAccount(opened, connections, {
-    exchanges: createIssuerExchanges(opened),
-  });
+  const unwritten = onceUntilChanged(
+    writeError,
+    `Cannot write ${receiptsFileName}; the next run writes the missing receipts.\n`,
+  );
+
+  const exchanges = createIssuerExchanges(opened);
+  const account = chatgptAccount(opened, connections, { exchanges });
   const eligibility = () =>
     eligibilityOf(opened, provider, {
       permitted: isPermitted(connections),
@@ -388,7 +412,14 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
             run: { kind: 'agent-run', scope: controlPlane.scopeId, id: operationId },
           }),
           publish(event) {
-            appendReceipt(join(home, receiptsFileName), event);
+            try {
+              appendReceipt(join(home, receiptsFileName), event);
+            } catch (error) {
+              unwritten.say();
+              // Thrown on, so the call's record keeps the event for the next process.
+              throw error;
+            }
+            unwritten.changed();
             writeOutput(receiptLine(event));
           },
         },
@@ -416,7 +447,10 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
           workerId: installationId,
         },
         // Its message is the transport's own and names the address, so it is not repeated.
-        onRegistrationFailed: () => unregistered.say(),
+        // A stop ends a registration too, and nothing is retried after one.
+        onRegistrationFailed: () => {
+          if (!stops.requested) unregistered.say();
+        },
         timers,
       });
       const requests = followed(binding);
@@ -444,6 +478,11 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
         if (isReady) unregistered.changed();
         writeOutput(isReady ? 'Ready.\n' : 'Not ready.\n');
       });
+      // The host has stopped, so nothing from here waits for another computer: a renewal and a
+      // question to the controller end here, a call was ended by the host, and the client closes
+      // without an answer. A renewal cut off leaves the note that its token may still be live.
+      exchanges.abandon();
+      closing.abort();
       // The host can stop before a result is sent, a call has returned or its receipt is written,
       // and all three need what is closed next.
       await worker.adapter.drain({
@@ -455,7 +494,6 @@ async function serve(context: WorkerContext, ready: Ready): Promise<ExitCode> {
         }),
       });
       await activities.settled();
-      closing.abort();
       await requests.settled();
       if (ending === 'requested') return exitCodes.ok;
       throw new CommandFailure(await whyStopped(binding));

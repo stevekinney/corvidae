@@ -387,3 +387,16 @@ export async function runCommandLine(
     return exitCodes.failure;
   }
 }
+
+/**
+ * Ends the process with a finished command's exit code once all it printed has been taken. It is
+ * not left to end by itself: closing a WebSocket waits for the other end, which holds the process
+ * for half a minute when the engine went silent.
+ */
+export async function endProcess(exitCode: number): Promise<never> {
+  // Ended and not only written to: a write is called back before a slow reader has taken it.
+  const taken = (stream: NodeJS.WriteStream) =>
+    new Promise<void>((resolve) => void stream.end(() => resolve()));
+  await Promise.all([taken(process.stdout), taken(process.stderr)]);
+  process.exit(exitCode);
+}

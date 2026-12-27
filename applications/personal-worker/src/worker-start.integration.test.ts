@@ -2,7 +2,8 @@
  * COR-3268: `run` as a process of its own, against a real Weft server on loopback, a throwaway
  * controller and a counting fake provider. No test reaches a real account or the network.
  */
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { dirname, join } from 'node:path';
 
 import {
@@ -233,6 +234,8 @@ async function createWorld() {
     answer: answered as Answer,
     /** Takes over the controller's answers. */
     controller: undefined as ((request: Request) => Response | Promise<Response>) | undefined,
+    /** Takes over the answer to a renewal the issuer has made. */
+    renewed: undefined as (() => Response) | undefined,
   };
   const outside = Bun.serve({
     hostname: '127.0.0.1',
@@ -248,8 +251,11 @@ async function createWorld() {
       const target = headers.get('x-target')!;
       headers.delete('x-target');
       const text = await request.text();
-      if (target !== responsesAddress)
-        return world.fetch(target, { method: request.method, headers, body: text });
+      if (target !== responsesAddress) {
+        const answer = await world.fetch(target, { method: request.method, headers, body: text });
+        const renews = new URLSearchParams(text).get('grant_type') === 'refresh_token';
+        return (renews ? state.renewed?.() : undefined) ?? answer;
+      }
       const body = JSON.parse(text) as { model: string; stream?: boolean };
       requests.push({
         credential: headers.get('authorization')?.replace('Bearer ', '') ?? '',
@@ -964,6 +970,7 @@ function runHere(
     onKeyRead?: () => void;
     /** Takes the drain deadline as already reached. */
     impatient?: boolean;
+    engine?: string;
   } = {},
 ) {
   let listener: (() => void) | undefined;
@@ -985,7 +992,8 @@ function runHere(
     },
   };
   const seen = { output: '' };
-  const finished = invoke([...world.runArguments('openai'), '--key-stdin', '--home', world.home], {
+  const argumentList = [...world.runArguments('openai', options.engine), '--key-stdin'];
+  const finished = invoke([...argumentList, '--home', world.home], {
     foreground: {
       signalSource: {
         on: (_name, next) => {
@@ -1170,6 +1178,277 @@ const certificate = await scenario(async () => {
   expect(asked).toBe(0);
 });
 
+/** Stops `worker` twice, which must end it whatever the computers it talks to do. */
+async function stopTwice(world: World, worker: Worker): Promise<Finished> {
+  worker.child.kill('SIGTERM');
+  worker.child.kill('SIGINT');
+  const ended = await worker.finished;
+  expect(world.locked()).toBe(false);
+  return ended;
+}
+
+/** A link to the engine that can go silent: both ends stay open and nothing more passes. */
+async function relayTo(address: string) {
+  const { port } = new URL(address);
+  let silent = false;
+  let opened = 0;
+  const pairs: [Socket, Socket][] = [];
+  const server = createServer((near) => {
+    opened += 1;
+    const far = connect(Number(port), '127.0.0.1');
+    pairs.push([near, far]);
+    near.on('data', (data) => void (silent || far.write(data)));
+    far.on('data', (data) => void (silent || near.write(data)));
+    for (const end of [near, far]) end.on('error', () => undefined);
+    near.on('close', () => void (silent || far.destroy()));
+    far.on('close', () => near.destroy());
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const loseEngine = () => {
+    for (const [, far] of pairs) far.destroy();
+  };
+  cleanups.push(() => {
+    loseEngine();
+    server.close();
+  });
+  return {
+    address: address.replace(`:${port}/`, `:${(server.address() as AddressInfo).port}/`),
+    opened: () => opened,
+    silence: () => {
+      silent = true;
+    },
+    /** What the engine sees once it gives the silent link up. */
+    loseEngine,
+  };
+}
+
+// AC11 and AC13 over a link that went silent, which looks the same as a good one from here.
+const silentLink = await scenario(async () => {
+  const world = await readyWorld('openai');
+  // The provider has answered by the time of the first stop, or has not by the second.
+  for (const answers of [true, false]) {
+    const link = await relayTo(world.engine.address);
+    const worker = world.run('openai', { engine: link.address });
+    await worker.shows('\nReady.\n');
+    const held = gate();
+    world.state.answer = async (body) => {
+      await held.pass();
+      return answered(body);
+    };
+    const before = world.requests.length;
+    const task = await world.ask('openai', world.claimOf(worker.seen.output));
+    await held.entered;
+    link.silence();
+    const outcome = answers ? 'succeeded' : 'started';
+    if (answers) {
+      held.release();
+      await worker.shows(`Receipt ${task.operationId}: succeeded, `);
+    }
+    expect(await stopTwice(world, worker)).toMatchObject({ code: 0, errors: '' });
+    expect(worker.seen.output).toContain(`Receipt ${task.operationId}: ${outcome}, `);
+    held.release();
+
+    // The engine never heard the result, so it asks again and is told what the record says.
+    link.loseEngine();
+    world.state.answer = answered;
+    const next = await world.ready('openai');
+    expect(await task.result).toEqual(ambiguous);
+    expect(await stop(next)).toMatchObject({ code: 0 });
+    expect(world.requests).toHaveLength(before + 1);
+  }
+
+  // The end of the drain stops waiting as a second stop does.
+  const link = await relayTo(world.engine.address);
+  const slow = runHere(world, { impatient: true, engine: link.address });
+  await slow.ready();
+  const held = gate();
+  world.state.answer = async (body) => {
+    await held.pass();
+    return answered(body);
+  };
+  await world.ask('openai', world.claimOf(slow.seen.output));
+  await held.entered;
+  link.silence();
+  held.release();
+  await waitUntil(() => slow.seen.output.includes('Receipt '), { message: 'the receipt' });
+  slow.signal();
+  expect(await slow.finished).toMatchObject({ code: 0, errors: '' });
+  expect(world.locked()).toBe(false);
+
+  // An engine that takes the connection and never says anything.
+  const mute = await relayTo(world.engine.address);
+  mute.silence();
+  const unanswered = world.run('openai', { engine: mute.address });
+  await waitUntil(() => mute.opened() > 0 || unanswered.child.exitCode !== null, {
+    message: 'the connection',
+  });
+  expect(await stopTwice(world, unanswered)).toMatchObject({ code: 0, errors: '' });
+});
+
+/** Answers with headers and first bytes and nothing after them. `sent` settles once they left. */
+function stall(type = 'application/json', start = '{') {
+  const { promise: sent, resolve } = Promise.withResolvers<void>();
+  const answer = () =>
+    new Response(
+      new ReadableStream(
+        {
+          start: (controller) => controller.enqueue(new TextEncoder().encode(start)),
+          // Asked for more only once the first bytes were taken.
+          pull: () => resolve(),
+        },
+        { highWaterMark: 1 },
+      ),
+      { headers: { 'content-type': type } },
+    );
+  return { sent, answer };
+}
+
+// A renewal the issuer never answers, before it renewed anything and after.
+const unansweredRenewal = await scenario(async () => {
+  const world = await createWorld();
+  await world.pair();
+  const { issuer } = world.world;
+  issuer.state.onExchanged = (body) => ({
+    ...body,
+    expires_in: 1,
+    earliest_refresh_at: undefined,
+  });
+  expect(await world.connect('chatgpt')).toMatchObject({ code: 0 });
+  /** Runs one task, whose renewal `reached` says is out, and stops there. */
+  const cutOff = async (reached: Promise<void>) => {
+    const worker = await world.ready('chatgpt');
+    const task = await world.ask('chatgpt', world.claimOf(worker.seen.output));
+    await reached;
+    expect(await stopTwice(world, worker)).toMatchObject({ code: 0, errors: '' });
+    // Nothing was sent to the provider, so the task has failed and is not ambiguous.
+    expect(await task.result.catch((error: Error) => error.message)).toContain('unknown_outcome');
+    expect(world.requests).toEqual([]);
+    expect(world.receipts()).toEqual([]);
+  };
+
+  // The issuer has the request and has renewed nothing.
+  const held = gate();
+  issuer.state.onToken = async () => {
+    await held.pass();
+    return new Response(null, { status: 503 });
+  };
+  await cutOff(held.entered);
+  held.release();
+  issuer.state.onToken = undefined;
+
+  // The stored token still works. The issuer rotates it, and the body of its answer never comes.
+  const rotated = stall();
+  world.state.renewed = rotated.answer;
+  await cutOff(rotated.sent);
+  world.state.renewed = undefined;
+
+  // Now it is the one the issuer retired: the next task needs a new sign-in, and a removal says
+  // that a token may still be live.
+  const next = await world.ready('chatgpt');
+  const refused = await world.ask('chatgpt', world.claimOf(next.seen.output));
+  expect(await refused.result).toEqual({ status: 'reauthentication', dispatched: false });
+  expect(await stop(next)).toMatchObject({ code: 0, errors: BLOCKED });
+  expect(world.requests).toEqual([]);
+  const removed = await world.command(['disconnect', '--provider', 'chatgpt', '--json']);
+  expect(JSON.parse(removed.output)).toMatchObject({ remoteRevocation: 'unconfirmed' });
+  expect(world.leaked()).toEqual([]);
+});
+
+// The body of a provider's or a controller's answer that never ends.
+const stalledBodies = await scenario(async () => {
+  const world = await readyWorld(...providers);
+  for (const provider of providers) {
+    const worker = await world.ready(provider);
+    // The plan streams and the key does not.
+    const body =
+      provider === 'chatgpt' ? stall('text/event-stream', 'event: response.cre') : stall();
+    world.state.answer = body.answer;
+    const task = await world.ask(provider, world.claimOf(worker.seen.output));
+    await body.sent;
+    expect(await stopTwice(world, worker)).toMatchObject({ code: 0, errors: '' });
+    expect(await task.result).toEqual(ambiguous);
+    expect(worker.seen.output).toContain(`Receipt ${task.operationId}: started, `);
+  }
+
+  // Asked for the pairing before a call, the controller goes quiet: the call is never made.
+  world.state.answer = answered;
+  const worker = await world.ready('openai');
+  const before = world.requests.length;
+  const quiet = stall();
+  world.state.controller = quiet.answer;
+  const task = await world.ask('openai', world.claimOf(worker.seen.output));
+  await quiet.sent;
+  expect(await stopTwice(world, worker)).toMatchObject({ code: 0, errors: '' });
+  expect(world.requests).toHaveLength(before);
+  world.state.controller = undefined;
+  const next = await world.ready('openai');
+  expect(await task.result).toEqual(completed);
+  expect(await stop(next)).toMatchObject({ code: 0 });
+});
+
+// What an operator reads on standard error.
+const messages = await scenario(async () => {
+  const world = await readyWorld('openai');
+  const hostile = '\u001b]0;title\u0007\u001b[2J\r\nReady.';
+  const engine = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: (request, server) =>
+      server.upgrade(request) ? undefined : new Response(null, { status: 400 }),
+    websocket: {
+      message(socket, data) {
+        const { type, protocolVersion, workerId, queue } = JSON.parse(String(data));
+        if (type !== 'register') return;
+        for (const frame of [
+          {
+            type: 'registerAck',
+            protocolVersion,
+            workerId,
+            queue: queue ?? 'default',
+            concurrency: 1,
+            acceptedManifestDigest: 'sha256:synthetic',
+            serverCapabilities: [],
+            sessionGeneration: 1,
+          },
+          { type: 'protocolError', code: 'invalid_message', message: hostile },
+        ])
+          socket.send(JSON.stringify(frame));
+      },
+    },
+  });
+  cleanups.push(() => engine.stop(true));
+  const told = world.run('openai', {
+    engine: `ws://127.0.0.1:${engine.port}/v1/tasks/default/stream`,
+  });
+  await told.shows('title', 'errors');
+  const { code, errors } = await stop(told);
+  expect(code).toBe(0);
+  expect(errors).toMatch(/^[\u0020-\u007e]+\n$/);
+  expect(errors).toEndWith('\\u{1b}]0;title\\u{7}\\u{1b}[2J\\u{d}\\u{a}Ready.\n');
+
+  // Receipts that cannot be written: said once, and written by the next run.
+  mkdirSync(world.receiptsPath);
+  const worker = await world.ready('openai');
+  const tasks = [];
+  for (let count = 0; count < 2; count += 1) {
+    const task = await world.ask('openai', world.claimOf(worker.seen.output));
+    expect(await task.result).toEqual(completed);
+    tasks.push(task);
+  }
+  const unwritten = await stop(worker);
+  expect(unwritten).toMatchObject({
+    code: 0,
+    errors: 'Cannot write receipts.jsonl; the next run writes the missing receipts.\n',
+  });
+  expect(unwritten.output).not.toContain('Receipt ');
+  rmdirSync(world.receiptsPath);
+  const next = await world.ready('openai');
+  for (const task of tasks) await next.shows(`Receipt ${task.operationId}: succeeded, `);
+  expect(await stop(next)).toMatchObject({ code: 0, errors: '' });
+  expect(world.receipts()).toHaveLength(2);
+  expect(world.requests).toHaveLength(2);
+});
+
 describe('one approved model call over Weft', () => {
   for (const provider of providers) {
     test(`${provider}: serves queued and later tasks, refuses what is not approved and goes on after a failure`, () => {
@@ -1214,5 +1493,21 @@ describe('starting and stopping', () => {
 
   test('a certificate nobody vouches for is refused whatever the environment says', () => {
     rethrow(certificate);
+  });
+
+  test('a link to the engine that went silent holds up no second stop and no drain deadline', () => {
+    rethrow(silentLink);
+  });
+
+  test('a renewal that is never answered holds up no second stop, and the note of it stays', () => {
+    rethrow(unansweredRenewal);
+  });
+
+  test('an answer that never ends, from a provider or the controller, holds up no second stop', () => {
+    rethrow(stalledBodies);
+  });
+
+  test('text from the engine is escaped, and receipts that cannot be written are reported once', () => {
+    rethrow(messages);
   });
 });
