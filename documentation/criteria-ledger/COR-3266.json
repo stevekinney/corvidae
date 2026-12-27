@@ -1,0 +1,94 @@
+{
+  "issue": "COR-3266",
+  "branch": "steve/cor-3266-run-billing-display",
+  "checkedAt": "d58c8dde4b3a10490b140c8a212878930280105b",
+  "briefVersion": "621db0e5cb2f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/lib/format/cost.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "src/routes/chat/reply-details-cost.test.ts; components/chat chat-usage.test.ts; e2e run-usage-source.spec.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "src/routes/chat/context-report.test.ts"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "src/routes/workflows/runs/run-detail-usage.test.ts"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "run-detail-usage.test.ts, live second record"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "run-detail-usage.test.ts"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "run-detail-usage.test.ts"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "run-detail-usage.test.ts"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "run-detail-usage.test.ts"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "run-detail-usage.test.ts"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "src/routes/workflows/runs/run-list-cost.test.ts"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "src/host/cli-runs.test.ts"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "run-detail-usage.test.ts; cli-runs.test.ts"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "sentinel cases in run-detail-usage, reply-details-cost and cli-runs tests; no response changes on this branch"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "cost, context-report, reply-details-cost, run-detail-usage and cli-runs tests"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "cost, context-report, goal-list-row, goal-list and run-list-cost tests"
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "tests/e2e/run-usage-source.spec.ts passed on a Sprite at 40ffcd3a70"
+    }
+  ]
+}
