@@ -18,10 +18,12 @@ import {
   createTestEmbedders,
 } from '@lostgradient/memory/testing';
 import { type InputDetector, stopWhen, type Toolbox } from '@lostgradient/operative';
-import { MemoryStorage } from '@lostgradient/storage';
+import { type BatchOperation, MemoryStorage } from '@lostgradient/storage';
 import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it, spyOn } from 'bun:test';
 import { z } from 'zod';
+
+import { TASK_RECORD_KEY_PREFIX } from '../task-registry.ts';
 
 import {
   bufferedSignals,
@@ -273,6 +275,46 @@ describe('attach and stream on a peer', () => {
         expect(typesOf(rest)).toEqual([EventType.MESSAGES_SNAPSHOT, EventType.RUN_FINISHED]);
         expect(messageTexts(rest[0])).toContain('A replied.');
         expect(rest[1]!.event).toMatchObject({ outcome: { type: 'success' } });
+      });
+    });
+  });
+
+  it('ends a peer’s stream with no accounting while its holder is still writing it (COR-3643)', async () => {
+    const options = {
+      script: [hold('a-generating'), say('A replied.')],
+      seamStorage: true,
+    } as const;
+    await withPeers(options, async (harness) => {
+      await withPeer(harness, async (peer) => {
+        const recordsUsage = (operations: readonly BatchOperation[], settled: boolean) =>
+          operations.some(
+            (operation) =>
+              operation.key.startsWith(TASK_RECORD_KEY_PREFIX) &&
+              textOf(operation).includes('"usage"') &&
+              textOf(operation).includes('"settled"') === settled,
+          );
+        // The step's figures are on the record, and the run's own are not when its end is announced.
+        const step = harness.seam!.awaitWriteCommitted((written) => recordsUsage(written, false));
+        const settlement = harness.seam!.holdWrite((written) => recordsUsage(written, true));
+        const started = await startOn(harness.handler);
+        await harness.generate.reached('a-generating');
+        const attached = new FrameReader(await peer.handler(attachThreadRequest(THREAD)));
+        await opening(attached);
+
+        harness.generate.release('a-generating');
+        await step;
+        await settlement.reached;
+        const rest = await attached.rest();
+        const stepUsage = (await peer.bureau.tasks.get(started.nativeRunId))?.usage;
+        settlement.release();
+        await started.reader.rest();
+
+        expect(stepUsage).toMatchObject({ billing: ['unknown'] });
+        const finished = rest.at(-1)!.event as { type: string; usage?: unknown };
+        expect(finished.type).toBe(EventType.RUN_FINISHED);
+        expect(finished.usage).toEqual([
+          { inputTokens: 0, outputTokens: 0, totalTokens: 0, costUsd: null },
+        ]);
       });
     });
   });

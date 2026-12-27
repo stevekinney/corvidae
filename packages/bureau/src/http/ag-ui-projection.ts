@@ -730,7 +730,9 @@ export function stepName(step: number): string {
  * What a task's record holds of a run's usage (COR-2524, COR-3643), or `null` when it holds none or
  * cannot be read. A terminal record a stream ends on says nothing of who the run billed, and one
  * read from the run's state carries tokens only. Waits for a settlement this process is still
- * writing, which starts in the turn the run's end is announced.
+ * writing, which starts in the turn the run's end is announced. That of a run
+ * `heldElsewhere`, by another process, cannot be waited for, so a record that is not settled yet
+ * gives its cost and no accounting: a later call may have billed someone it does not name.
  *
  * `readsPlan` is the caller's right to be told of a plan, judged here, as the frame is built.
  */
@@ -739,15 +741,25 @@ export async function recordedRunUsage(
     readonly tasks: {
       readonly get: (id: string) => Promise<{ readonly usage: TaskUsage | null } | undefined>;
     };
-    readonly internals: { readonly taskRegistry: Pick<TaskRegistry, 'settlementWritten'> };
+    readonly internals: {
+      readonly taskRegistry: Pick<TaskRegistry, 'settlementWritten' | 'record'>;
+    };
   },
   runId: string,
   readsPlan: () => Promise<boolean>,
+  { heldElsewhere = false }: { readonly heldElsewhere?: boolean } = {},
 ): Promise<TaskUsage | null> {
+  const { taskRegistry } = bureau.internals;
   try {
-    await bureau.internals.taskRegistry.settlementWritten(runId);
+    await taskRegistry.settlementWritten(runId);
+    const record = heldElsewhere ? await taskRegistry.record(runId) : undefined;
     const task = await bureau.tasks.get(runId);
-    return task?.usage ? await servedTaskUsage(task.usage, readsPlan) : null;
+    if (!task?.usage) return null;
+    if (record !== undefined && record.settled === undefined) {
+      const { promptTokens, completionTokens, totalTokens, costUsd } = task.usage;
+      return { promptTokens, completionTokens, totalTokens, costUsd };
+    }
+    return await servedTaskUsage(task.usage, readsPlan);
   } catch {
     return null;
   }

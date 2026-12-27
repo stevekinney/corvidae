@@ -83,7 +83,7 @@ export type AgUiStreamBureau = Pick<Bureau, 'frames' | 'children' | 'surfaces'> 
   readonly contexts: Pick<BureauContexts, 'get' | 'inputsDeliveredBy' | 'subscribeEvents'>;
 } & {
   readonly internals: Pick<BureauInternals, 'whenTaskRecorded' | 'reviewedRunState'> & {
-    readonly taskRegistry: Pick<BureauInternals['taskRegistry'], 'settlementWritten'>;
+    readonly taskRegistry: Pick<BureauInternals['taskRegistry'], 'settlementWritten' | 'record'>;
   };
 } & {
   /**

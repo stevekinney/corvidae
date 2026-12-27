@@ -636,6 +636,7 @@ async function finishPeer(
     context.bureau,
     context.nativeRunId,
     context.readsPlan,
+    { heldElsewhere: true },
   );
   if (context.isEnded()) return;
   context.finish(terminalEvent(context, terminal, session, label, recordedUsage), terminal.cursor);
