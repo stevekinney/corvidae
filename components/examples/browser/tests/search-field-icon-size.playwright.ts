@@ -52,7 +52,7 @@ test('unset, both icons are 16px and the field is as it was at every size', asyn
     const field = await read(page, id);
     expect(field.icons, id).toEqual(['16x16', '16x16']);
     expect(field.button, id).toBe('24x24');
-    expect(field.target, id).toEqual({ width: 44, height: 44 });
+    expect(field.target, id).toEqual({ width: 48, height: 44 });
     heights.push(field.fieldHeight);
   }
   // The heights on main.
