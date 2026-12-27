@@ -298,6 +298,57 @@ describe('anchored overlay coordinate mode', () => {
     };
   };
 
+  // happy-dom lays nothing out, and only a laid-out panel is measured: the fixture's panel takes
+  // the width each test gives it.
+  let widthOf = (_panel: HTMLElement) => 186;
+  beforeEach(() => {
+    widthOf = () => 186;
+    Object.defineProperty(HTMLDivElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return widthOf(this);
+      },
+    });
+  });
+  afterEach(() => {
+    delete (HTMLDivElement.prototype as { offsetWidth?: number }).offsetWidth;
+  });
+
+  test('computes again until the panel is as wide as where it was put leaves it', async () => {
+    // Past 700px there is only room for 160px, and a centred panel's `left` follows its width.
+    widthOf = (panel) => (Number.parseFloat(panel.style.left) > 700 ? 160 : 200);
+    const answer = async (_anchor: Element, panel: HTMLElement) => ({
+      x: 838 - panel.offsetWidth / 2,
+      y: 18,
+      placement: 'bottom-start',
+      middlewareData: {},
+    });
+    computePositionSpy.mockImplementationOnce(answer).mockImplementationOnce(answer);
+    render(AnchoredOverlayBoundaryFixture, { size: false });
+    const panel = screen.getByTestId('panel');
+
+    await waitFor(() => expect(panel.style.left).not.toBe(''));
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(panel.style.left).toBe('758px'));
+  });
+
+  test('puts back exactly the style of a panel whose template ignores the position', async () => {
+    const found = 'position: absolute !important; left: 0px; top: 0px; color: red;';
+    let measured = '';
+    computePositionSpy.mockImplementationOnce(async (_anchor, panel) => {
+      measured = panel.getAttribute('style') ?? '';
+      throw new Error('no layout');
+    });
+    const view = render(AnchoredOverlayBoundaryFixture, { open: false, size: false });
+    const panel = screen.getByTestId('panel');
+    panel.setAttribute('style', found);
+
+    await view.rerender({ open: true });
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    await waitFor(() => expect(panel.getAttribute('style')).toBe(found));
+    expect(measured).not.toBe(found);
+  });
+
   test('writes a first position in the mode the panel is in, inside a dialog', async () => {
     computePositionSpy.mockImplementationOnce(async (_anchor, panel, options) =>
       answerInTheModeOf(panel, options),

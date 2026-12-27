@@ -170,46 +170,72 @@ function cacheFloatingUiModule(
   return floatingUiModulePromise;
 }
 
-const measuring = new WeakMap<HTMLElement, { count: number; restore?: () => void }>();
+/** A panel's `style` attribute as the measurements found it, and as they last left it. */
+type Measuring = { count: number; found: string | null; left: string | null | undefined };
+
+const measuring = new WeakMap<HTMLElement, Measuring>();
+
+/** Changes a measured panel's style, noting first whatever anyone else wrote there. */
+function writeWhileMeasuring(panel: HTMLElement, change: () => void): void {
+  const state = measuring.get(panel);
+  if (!state) return change();
+  const current = panel.getAttribute('style');
+  if (current !== state.left) state.found = current;
+  change();
+  state.left = panel.getAttribute('style');
+}
+
+/** How many times a panel may change size under its new coordinates before `autoUpdate` takes over. */
+const SETTLING_ROUNDS = 12;
 
 /**
- * A panel is measured as it will be written. Floating UI answers in the coordinates of the mode the
- * panel is in, whatever `strategy` it is asked for, and a stylesheet may hold it in the other one;
- * a width that goes on afterwards moves an edge the position was computed from. A panel not yet
- * positioned also goes to the origin, where the whole containing block is its room. A panel whose
- * template ignores the position (a docked sheet) gets its own style back after the last measurement.
+ * A panel is measured as it will be written, so the first position painted is the settled one.
+ *
+ * Floating UI answers in the coordinates of the mode the panel is in, whatever `strategy` it is
+ * asked for, and a stylesheet may hold it in the other one. A panel's width also depends on where
+ * it is: it shrinks to the room between its `left` and its containing block's end, its text wraps
+ * to that width, and its position is computed from the size that leaves. So the panel goes to each
+ * computed position, and the position is computed again until its size there is the size it was
+ * computed from. It all happens between two paints.
+ *
+ * The panel's own `style` is put back exactly afterwards, since a template may ignore the position
+ * (a docked sheet). A panel that is not laid out has no size to settle, so it is left alone.
  */
-async function measureAsWritten<T>(
+async function measureAsWritten<T extends { x: number; y: number }>(
   panel: HTMLElement,
   strategy: 'fixed' | 'absolute',
   widthStyle: string,
-  measure: () => Promise<T>,
+  compute: () => Promise<T>,
+  isCurrent: () => boolean,
 ): Promise<T> {
-  const state = measuring.get(panel) ?? { count: 0 };
+  if (panel.offsetWidth === 0 && panel.offsetHeight === 0) return compute();
+  const state = measuring.get(panel) ?? { count: 0, found: null, left: undefined };
   measuring.set(panel, state);
   state.count += 1;
-  const { position, left, top, minInlineSize, inlineSize, maxInlineSize } = panel.style;
-  const unpositioned = left === '';
-  panel.style.cssText += `; position: ${strategy}; ${unpositioned ? 'left: 0px; top: 0px; ' : ''}${widthStyle}`;
-  if (unpositioned) {
-    state.restore ??= () =>
-      Object.assign(panel.style, {
-        position,
-        left,
-        top,
-        minInlineSize,
-        inlineSize,
-        maxInlineSize,
-      });
-  }
   try {
-    return await measure();
+    writeWhileMeasuring(panel, () => {
+      const origin = panel.style.left === '' ? 'left: 0px; top: 0px;' : '';
+      panel.style.cssText += `; position: ${strategy}; ${origin} ${widthStyle}`;
+    });
+    let result = await compute();
+    for (let round = 0; round < SETTLING_ROUNDS && isCurrent(); round += 1) {
+      const { offsetWidth, offsetHeight } = panel;
+      writeWhileMeasuring(panel, () => {
+        Object.assign(panel.style, { left: `${result.x}px`, top: `${result.y}px` });
+      });
+      if (panel.offsetWidth === offsetWidth && panel.offsetHeight === offsetHeight) break;
+      result = await compute();
+    }
+    return result;
   } finally {
     state.count -= 1;
     if (state.count === 0) {
-      // A position written while this measured stays.
-      if (panel.style.left === '0px' && panel.style.top === '0px') state.restore?.();
-      delete state.restore;
+      // Anything written since the last measuring change stays.
+      if (panel.getAttribute('style') === state.left) {
+        if (state.found === null) panel.removeAttribute('style');
+        else panel.setAttribute('style', state.found);
+      }
+      state.left = undefined;
     }
   }
 }
@@ -318,11 +344,13 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
               apply({ availableHeight }) {
                 if (!isAnchoredOverlayWriteCurrent(currentGeneration, generation, cancelled))
                   return;
-                availableHeightStyle = applyAnchoredOverlayMaxBlockSize(
-                  panel,
-                  availableHeight,
-                  sizeMaxBlockSize,
-                );
+                writeWhileMeasuring(panel, () => {
+                  availableHeightStyle = applyAnchoredOverlayMaxBlockSize(
+                    panel,
+                    availableHeight,
+                    sizeMaxBlockSize,
+                  );
+                });
               },
             }),
           );
@@ -338,13 +366,15 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         }
         let result: Awaited<ReturnType<typeof computePosition>>;
         const strategy = strategyOverride ?? (panel.closest('dialog') ? 'absolute' : 'fixed');
+        const widthStyle = getAnchoredOverlayWidthStyle(widthMode, anchor.getBoundingClientRect());
         try {
           result = await measureAsWritten(
             panel,
             strategy,
-            getAnchoredOverlayWidthStyle(widthMode, anchor.getBoundingClientRect()),
+            widthStyle,
             () =>
               computePosition(anchor, panel, { placement: activePlacement, middleware, strategy }),
+            () => isAnchoredOverlayWriteCurrent(currentGeneration, generation, cancelled),
           );
         } catch {
           if (cancelled || currentGeneration !== generation) return;
@@ -356,7 +386,6 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         }
         if (cancelled || currentGeneration !== generation) return;
 
-        const widthStyle = getAnchoredOverlayWidthStyle(widthMode, anchor.getBoundingClientRect());
         positionStyle = [
           `position: ${strategy};`,
           `left: ${result.x}px;`,
