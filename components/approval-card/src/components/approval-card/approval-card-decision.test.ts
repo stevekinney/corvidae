@@ -1268,8 +1268,9 @@ describe('ApprovalCard decision layout stylesheet', () => {
       /\s+/g,
       ' ',
     );
-    // A coarse pointer raises --cinder-button-height-sm to 44px; a toggle that read it would be the
-    // tallest item in the row and the stretching Deny and primary would follow it.
+    // A page or a theme may set --cinder-button-height-sm to 44px or more, with a finger too; a
+    // toggle that read it would be the tallest item in the row and the stretching Deny and primary
+    // would follow it.
     const toggleRules = [...css.matchAll(/[^{}]*__note-toggle \{[^}]*\}/g)].map(
       (match) => match[0],
     );
