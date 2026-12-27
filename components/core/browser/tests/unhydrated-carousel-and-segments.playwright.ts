@@ -311,7 +311,8 @@ test.describe('hydration', () => {
     const opened = context.waitForEvent('page');
     await tab(page, 'Diff').click({ modifiers: ['ControlOrMeta'] });
     const popup = await opened;
-    expect(popup.url()).toContain('#panel-diff');
+    // A new page opens blank and takes its address when the navigation commits.
+    await expect.poll(() => popup.url()).toContain('#panel-diff');
     await expect(tab(page, 'Editor')).toHaveAttribute('aria-selected', 'true');
   });
 });
