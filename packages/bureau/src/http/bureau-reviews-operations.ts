@@ -1234,7 +1234,7 @@ export const reviewsListOperation = defineOperation<
             }))
           : held;
       // COR-2426: each workflow's name, and how it began, read once per workflow; a workflow the
-      // engine no longer holds, or that cannot be read, is listed without them.
+      // engine does not hold, or that cannot be read, is listed without them.
       const workflows = new Map<string, Parameters<typeof projectEngineReview>[2]>();
       for (const entry of listed) {
         if (workflows.has(entry.workflowId)) continue;

@@ -132,7 +132,7 @@ export interface ApprovalGate {
     input: Pick<ResolveReviewInput, 'id' | 'reviewer'>,
     review: { readonly runId: string; readonly status: ReviewStatus } | undefined,
   ): Promise<void>;
-  /** How long an approval `runId` asks for now waits, or `undefined` for the toolbox's own time. */
+  /** How long an approval `runId` asks for waits, or `undefined` for the toolbox's own time. */
   lifetimeOf(runId: string): Promise<number | undefined>;
 }
 
@@ -233,7 +233,7 @@ function runIdOfApproval(reviewId: string): string | undefined {
 function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGate {
   const { authority, runOf, closeRun, notFound, report } = dependencies;
 
-  /** What the authority says of `runId` now; `refused` when it cannot be asked. */
+  /** What the authority says of `runId`;`refused` when it cannot be asked. */
   async function answerFor(
     runId: string,
     recorded?: Omit<ApprovalRun, 'runId'>,
