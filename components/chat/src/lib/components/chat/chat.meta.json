@@ -25,6 +25,10 @@
     {
       "rule": "form-submits",
       "reason": "The field for a question you answer in your own words sits in a form with no method or action, so it cannot be sent without a script."
+    },
+    {
+      "rule": "content-visible",
+      "reason": "A run of tool calls is folded behind a button that needs a script, so the calls inside, their names and results among them, cannot be opened."
     }
   ]
 }
