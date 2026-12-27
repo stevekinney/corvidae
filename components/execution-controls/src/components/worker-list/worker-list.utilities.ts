@@ -1,5 +1,6 @@
 import type { StatusDotStatus } from '@lostgradient/cinder';
 
+import { plainText } from '../../utilities/display-values.ts';
 import type { WorkerListCopy, WorkerPresentation, WorkerStatus } from './worker-list.types.ts';
 
 const statuses: ReadonlySet<unknown> = new Set<WorkerStatus>([
@@ -26,7 +27,7 @@ export function acceptsChanges(worker: WorkerPresentation): boolean {
   return worker.readOnly !== true && statusOf(worker) !== 'revoked';
 }
 
-export function statusTone(status: WorkerStatus): StatusDotStatus {
+function statusTone(status: WorkerStatus): StatusDotStatus {
   switch (status) {
     case 'connected':
       return 'success';
@@ -39,6 +40,33 @@ export function statusTone(status: WorkerStatus): StatusDotStatus {
     default:
       return 'warning';
   }
+}
+
+const tones: Record<StatusDotStatus, true> = {
+  online: true,
+  offline: true,
+  warning: true,
+  danger: true,
+  info: true,
+  pending: true,
+  neutral: true,
+  success: true,
+  accent: true,
+};
+
+/**
+ * The word and dot tone a row shows: the host's `standing` when both can be drawn, otherwise what
+ * the status says. Nothing the list does reads this.
+ */
+export function standingOf(
+  worker: WorkerPresentation,
+  statusLabel: WorkerListCopy['statusLabel'],
+): { label: string; tone: StatusDotStatus } {
+  const label = plainText(worker.standing?.label);
+  const tone = worker.standing?.tone;
+  if (label !== '' && tone !== undefined && Object.hasOwn(tones, tone)) return { label, tone };
+  const status = statusOf(worker);
+  return { label: statusLabel(status), tone: statusTone(status) };
 }
 
 export const defaultWorkerListCopy: WorkerListCopy = {
