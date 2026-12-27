@@ -107,6 +107,8 @@ const pluginsSchema = z.object({
   plugins: z.array(pluginSchema),
   unloaded: z.array(unloadedSchema),
   lockReason: z.enum(SETTING_LOCK_REASONS).optional(),
+  /** Present for a caller who may not change plugin configuration; secrets are not affected. */
+  configurationLockReason: z.literal('operator').optional(),
 });
 
 /** The plugins the host loaded, the folders it could not load, and why writes are refused, if they are. */
@@ -182,6 +184,8 @@ const changeSchema = z.object({
 export type HostPluginFaultKind =
   /** The host refuses the write: it keeps its plugin choices and secrets in its deployment. */
   | 'locked'
+  /** The caller may not make this change. */
+  | 'forbidden'
   /** The host refused a value; `field` names it. */
   | 'invalid'
   /** The host has no plugin of that name. */
@@ -244,6 +248,7 @@ async function faultOf(response: Response, secret?: string): Promise<HostPluginE
       ? rawMessage
       : '';
   if (error === 'locked') return new HostPluginError('locked', message);
+  if (error === 'forbidden') return new HostPluginError('forbidden', message);
   if (error === 'not-found') return new HostPluginError('not-found', message);
   if (error === 'invalid') {
     return new HostPluginError('invalid', message, typeof field === 'string' ? field : undefined);

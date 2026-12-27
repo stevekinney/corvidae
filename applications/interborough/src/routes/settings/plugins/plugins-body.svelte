@@ -44,6 +44,7 @@
   } from '~/src/lib/bureau-settings.ts';
   import {
     didNotLoadCount,
+    HostPluginError,
     PluginsReadError,
     type PluginProblem,
     type PluginsSnapshot,
@@ -222,6 +223,19 @@
   );
   const loading = $derived(snapshot === undefined && !plugins.isError && !canceled);
   const locked = $derived(snapshot?.lockReason !== undefined);
+  // Apart from `locked`: a secret is still saved and removed by a caller who may not configure.
+  const configurationLocked = $derived(snapshot?.configurationLockReason !== undefined);
+  // The open plugin's configuration section says it beside the form, so the page does not repeat it.
+  let noticeBesideForm = $state(false);
+  // A switch held from before the permission went is one the host would refuse.
+  $effect(() => {
+    if (!configurationLocked) return;
+    untrack(() => {
+      drafts.discard();
+      disabling = null;
+      enabling = null;
+    });
+  });
   /** The plugins that wait for a restart: the switches the page holds and the choices the host stores. */
   const waiting = $derived(snapshot === undefined ? [] : drafts.changed(snapshot));
 
@@ -262,7 +276,10 @@
   // A write that failed part way left some plugins written; the page reads them again.
   $effect(() => {
     if (flow.refusal !== undefined) {
-      untrack(() => void queryClient.invalidateQueries({ queryKey: queryKeys.hostPlugins() }));
+      untrack(() => {
+        if (flow.forbidden) drafts.discard();
+        void queryClient.invalidateQueries({ queryKey: queryKeys.hostPlugins() });
+      });
     }
   });
 
@@ -313,8 +330,13 @@
     flow.rejection = undefined;
     try {
       await revertPlugins(stored);
-    } catch {
-      showToast(SETTINGS_COPY.general.reverted.revertFailed, { variant: 'danger' });
+    } catch (error) {
+      showToast(
+        error instanceof HostPluginError && error.kind === 'forbidden'
+          ? copy.operatorOnly
+          : SETTINGS_COPY.general.reverted.revertFailed,
+        { variant: 'danger' },
+      );
     } finally {
       reverting = false;
       await queryClient.invalidateQueries({ queryKey: queryKeys.hostPlugins() });
@@ -398,9 +420,14 @@
   const saveFailedWords = $derived(
     flow.refusal !== 'save-failed'
       ? ''
-      : flow.rejection === undefined
-        ? copy.banner.failed
-        : copy.banner.rejected(flow.rejection.plugin),
+      : flow.forbidden
+        ? // Once the plugins are read again, the page's own notice says it.
+          configurationLocked
+          ? ''
+          : copy.operatorOnly
+        : flow.rejection === undefined
+          ? copy.banner.failed
+          : copy.banner.rejected(flow.rejection.plugin),
   );
 
   const failureStatus = $derived(
@@ -426,7 +453,7 @@
   restartVariant="primary"
   extra={{
     labels: waiting.map((plugin) => plugin.descriptor.title),
-    revert: revertWaiting,
+    revert: configurationLocked ? undefined : revertWaiting,
     busy: reverting,
   }}
   onRestart={() => restart()}
@@ -437,6 +464,10 @@
   {#if locked}
     <Alert variant="info" data-testid="plugins-locked">
       <p class="ib-plugins__alert">{copy.locked}</p>
+    </Alert>
+  {:else if configurationLocked && !noticeBesideForm}
+    <Alert variant="info" data-testid="plugins-operator-only">
+      <p class="ib-plugins__alert">{copy.operatorOnly}</p>
     </Alert>
   {/if}
 
@@ -459,7 +490,7 @@
           owner={entry.plugin.descriptor.title}
           locked={locked || isShadowed(snapshot, entry.plugin)}
           onSecret={(key) => addSecret(entry.plugin, key)}
-          onFixSetting={() => void fixSetting(entry.plugin)}
+          {...configurationLocked ? {} : { onFixSetting: () => void fixSetting(entry.plugin) }}
           onShowBoth={showBoth(entry.plugin, entry.problem)}
         />
       {/each}
@@ -564,6 +595,8 @@
               codexInstallFailed={codexInstall.isError}
               {drafts}
               locked={locked || isShadowed(snapshot, plugin)}
+              configurationLocked={configurationLocked && !locked}
+              onNotice={(shown) => (noticeBesideForm = shown)}
               onDisable={(target) => void askDisable(target)}
               checking={checking === plugin.descriptor.name}
               onEnable={(target) => (enabling = target)}

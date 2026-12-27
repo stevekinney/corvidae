@@ -40,8 +40,11 @@ function fieldReason(message: string, key: string): string {
 export type ProviderConfigurationOptions = {
   /** The provider's configuration source now, or `undefined` while the dialog has none. */
   readonly source: () => ProviderConfigurationSource | undefined;
-  /** Called once the host has stored the configuration, so the page reads the plugins again. */
-  readonly onSaved: () => Promise<void>;
+  /**
+   * Reads the plugins again: once the host has stored the configuration, or has refused it because
+   * the caller may not change it.
+   */
+  readonly reload: () => Promise<void>;
   /**
    * Whether the draft draws only the fields the schema lists under `required` (Connect), leaving
    * the optional ones to Manage. The stored optional fields are kept as they are on a save.
@@ -59,6 +62,8 @@ export class ProviderConfigurationDraft {
   failure = $state('');
   /** Whether the host is storing the configuration. */
   saving = $state(false);
+  /** Whether a save was refused because the caller may not change the settings. */
+  refused = $state(false);
 
   readonly #options: ProviderConfigurationOptions;
   #generation = 0;
@@ -117,9 +122,19 @@ export class ProviderConfigurationDraft {
     return configurationWithoutEmpty(configurationObject(shown ?? this.stored));
   }
 
+  /** Whether the caller may only read the settings. */
+  get operatorOnly(): boolean {
+    return this.source?.operatorOnly === true;
+  }
+
+  /** What the form shows: what is stored, or for a refused caller what they typed, to copy. */
+  get shown(): Record<string, unknown> {
+    return this.operatorOnly && this.refused && this.draft !== undefined ? this.draft : this.stored;
+  }
+
   /** Whether the draft differs from what the form shows for the stored configuration. */
   get dirty(): boolean {
-    if (this.draft === undefined || !this.hasFields) return false;
+    if (this.draft === undefined || !this.hasFields || this.operatorOnly) return false;
     return !isSameJson(configurationWithoutEmpty(this.draft), this.#baseline);
   }
 
@@ -153,11 +168,14 @@ export class ProviderConfigurationDraft {
     try {
       const stored = await updatePlugin(source.plugin, { configuration });
       showToast(stored.restartRequired ? copy.saved : copy.savedNow, { variant: 'success' });
-      await this.#options.onSaved();
+      await this.#options.reload();
       if (generation === this.#generation && this.draft === draft) this.draft = undefined;
       return true;
     } catch (error) {
       if (generation === this.#generation) this.#fail(error);
+      if (error instanceof HostPluginError && error.kind === 'forbidden') {
+        await this.#options.reload();
+      }
       return false;
     } finally {
       if (generation === this.#generation) this.saving = false;
@@ -181,6 +199,8 @@ export class ProviderConfigurationDraft {
       this.failure = copy.rejected(error.message);
     } else if (error instanceof HostPluginError && error.kind === 'locked') {
       this.failure = copy.locked;
+    } else if (error instanceof HostPluginError && error.kind === 'forbidden') {
+      this.refused = true;
     } else {
       this.failure = copy.failed;
     }
@@ -192,6 +212,7 @@ export class ProviderConfigurationDraft {
     this.draft = undefined;
     this.issues = [];
     this.failure = '';
+    this.refused = false;
     this.saving = false;
   }
 }

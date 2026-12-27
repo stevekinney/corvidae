@@ -25,8 +25,11 @@ export interface UnavailableAgent {
   readonly agent: string;
   /** The plugin's title, such as `Demo`. */
   readonly plugin: string;
-  /** Opens the confirmation that enables the plugin and restarts the host. */
-  readonly enable: () => void;
+  /**
+   * Opens the confirmation that enables the plugin and restarts the host; `undefined` for a caller
+   * who may not change plugin settings.
+   */
+  readonly enable: (() => void) | undefined;
 }
 
 /** An archived chat: when it was archived, and the way back. */
@@ -132,7 +135,9 @@ export function composerStatusOf(facts: ComposerFacts): ChatComposerStatus | und
     return {
       kind: 'blocked',
       reason: COPY.pluginDisabled(facts.unavailable.agent, facts.unavailable.plugin),
-      action: { label: COPY.enableAndRestart, onclick: facts.unavailable.enable },
+      ...(facts.unavailable.enable === undefined
+        ? {}
+        : { action: { label: COPY.enableAndRestart, onclick: facts.unavailable.enable } }),
     };
   }
   if (facts.disabledAgent !== undefined) {
