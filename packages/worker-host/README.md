@@ -55,13 +55,13 @@ The request (`version: 1`) claims an Activity, owner (`principal`, `scope`), `en
 
 An approval names the pairing it was made under (the control plane's `origin` and `scope`, and the `principal`) and admits nothing under any other. An origin is compared exactly, in the canonical form the pairing contract accepts, and a grant or enrollment with a part missing or malformed matches nothing. The approval counts again if the machine is paired back with the same control plane, workspace and person, because the user approved it for them and has not withdrawn it; the request must still name the new enrollment generation. A host that means unpairing to end approvals removes them. An approval also pins a connection revision, so pin only a revision the host keeps across restarts, never one from a counter that restarts.
 
-A connection whose authentication mode is `none` runs without a credential. Any other connection with no credential answers `reauthentication` before the provider is asked. An Activity's `send` must start its request at once, because a withdrawal while it waits is not seen. `enrollment()`, `grants()`, an Activity's `available()` and `context.currentAuthority()` answer at once. They are read again after the last admission, and the credential goes to `send` in the same turn. The connection record and billing selection are read asynchronously by the shared eligibility, whose last read compares the revision and selection, so a host must raise a connection's revision with every change to it.
+A connection whose authentication mode is `none` runs without a credential. Any other connection with no credential answers `reauthentication` before the provider is asked. An Activity's `send` must start its request at once, because a withdrawal while it waits is not seen. It also gets the `admission` and `request` it was admitted by, for a provider client that dispatches through an admission itself. `enrollment()`, `grants()`, an Activity's `available()` and `context.currentAuthority()` answer at once. They are read again after the last admission, and the credential goes to `send` in the same turn. The connection record and billing selection are read asynchronously by the shared eligibility, whose last read compares the revision and selection, so a host must raise a connection's revision with every change to it.
 
-`run` never throws, retries or uses another connection. It answers `completed`, `denied`, `disconnected`, `reauthentication`, `quota` or `ambiguous`, and `dispatched` says whether the provider may have the request. A sent request is never `denied`. A failure the provider answered, or a lost answer, spends every billing selection that existed, so the person selects again before the next call. A revocation that lands after the send does not change what the provider did: the answer is still reported.
+`run` never throws, retries or uses another connection. It answers `completed`, `denied`, `disconnected`, `reauthentication`, `quota` or `ambiguous`, and `dispatched` says whether the provider may have the request. A sent request is never `denied`. A failure the provider answered, or a lost answer, spends every billing selection that existed, so the person selects again before the next call; a host whose eligibility names `spendingFailures` keeps the selection after any other failure. A revocation that lands after the send does not change what the provider did: the answer is still reported.
 
 ### One call for each operation
 
-This machine makes a model call at most once for each engine `operationId`, even if it restarts, loses its connection or another installation takes the task. This is not exactly once: see [the limits](#model-call-limits). It keeps one local record per call, written before the send, through the `calls` port:
+This machine makes a model call at most once for each step of a workflow, whichever attempt asks (Weft's `operationId` names the workflow, the step and the attempt), even if it restarts, loses its connection or another installation takes the task. This is not exactly once: see [the limits](#model-call-limits). It keeps one local record per call, written before the send, through the `calls` port:
 
 | Port | What it must do |
 | --- | --- |
@@ -69,7 +69,7 @@ This machine makes a model call at most once for each engine `operationId`, even
 | `identity(operationId)` | The agent Run or execution the operation belongs to, which a Weft task does not say. |
 | `publish(event)` | Accepts the one `SemanticEventV2` model event of a call. Resolving means it is kept. |
 
-`run`'s request carries the `operationId` and the `installationId` the controller addressed. Make one instance of the connection Activities per process. A record is live while its `run` is unsettled in that instance.
+`run`'s request carries the `operationId` and the `installationId` the controller addressed. Make one instance of the connection Activities per process. A record is live while its `run` is unsettled in that instance. Before a process closes the storage it waits for `settled()`: every run has ended and every event is published and marked.
 
 - `identity` is asked and a `sending` record durably written before `send`. If `identity` throws, the event schema refuses the `started` event built from its answer and the request (a model name over 128 characters, for example), or the write throws, there is no call and the result has `dispatched: false`. A refusal, cancellation or revocation during or after the write, before `send`, gives no call and removes the record. Nothing is awaited between the last authority check and `send`.
 - A redelivery or restart that finds a `sending` record that is not live makes no call and answers `ambiguous`.
@@ -96,15 +96,15 @@ Each call that reached `send` publishes one model event once `send` settles, eve
 
 ### Model-call limits
 
-- This is not exactly once. It stops this Worker from repeating a call for one `operationId`.
+- This is not exactly once. It stops this Worker from repeating a call for one step of one workflow.
 - A process that dies before `send` settles loses any usage already reported, so its event says `unknown`.
-- A new `operationId` is a new call: a person running the step again, or a workflow retry of a failure from before the send.
+- A new step is a new call: a person running the workflow again under a new ID, or a loop that reaches the Activity again. A workflow retry is a new `operationId` of the same step: it runs only when no earlier attempt may have been sent, and is otherwise `ambiguous`, even when the earlier attempt's own answer was `quota` or `completed`.
 - Nothing prunes the records. An answered one takes about 750 bytes before the adapter's own overhead, so 100,000 calls take about 75 MB.
-- Weft's `Task cancelled` (a server shutdown longer than `disconnectTimeoutMs`) is still the client's own report. A retry policy must list it.
+- Weft's `Task cancelled` (a server shutdown longer than `disconnectTimeoutMs`) is still the client's own report. A retry of it sends nothing here and answers `ambiguous`, so a policy that lists it only saves the attempt.
 - `attempt` also rises when a held or waiting task is requeued, so another installation can answer `ambiguous` for a call that was never sent.
 - A machine that sends, dies and never returns leaves the task `queued`, and nobody is told.
 - Restoring the Worker's storage from an older copy loses marks. When the records share the binding's storage, losing it loses the enrollment too, so the claim no longer matches.
-- A workflow ID reused after a purge repeats an `operationId` and is answered from the old record without a call.
+- A workflow ID reused after a purge repeats its steps, so it reads as a redelivery or a retry and is answered without a call.
 - Records grow without bound.
 - A storage adapter that survives process death need not survive power loss: the Bun SQLite adapter's default journal settings can lose its newest writes then.
 - A sink that never settles holds back the other records of the same `publishUnpublished()`.
@@ -179,5 +179,7 @@ A drain waits for running results and their acknowledgements, then closes the cl
 One record, under `worker-host:enrollment`, is a persisted format with `version: 1`. It holds no secret, only opaque references. A record from a newer version, or one that is not the canonical encoding, is refused by every operation and never overwritten. Every write is conditional on the exact bytes that were read, and a reference is written before its secret, so an interrupted operation leaves its secret named. A writer whose put or following write fails deletes the secret unless the record still names it. A reference leaves the record only in a later operation than the one that discarded it; if another host sweeps a reference while its put is still running and that writer then stops before it can clean up, the secret is left unnamed.
 
 A model call has its own record, under `worker-host:model-call:<operationId>`, also a persisted format with `version: 1`, canonically encoded. It holds `operationId`, `activity`, `principal`, `scope`, `installationId`, the connection reference, `provider`, `model`, `billing`, `purpose`, the event identity, `sentAt`, `published` (set after the sink accepts the event) and `state` (`sending` or `answered`), and once answered `status` (`completed`, `reauthentication`, `quota` or `ambiguous`), `endedAt`, and any reported usage and provider reference. It never holds input, output, tool arguments, a credential or an amount. A newer version, or a value that is not the canonical encoding, is left as it is and answers `ambiguous`. Every write is conditional on the exact bytes that were read, and records are kept.
+
+Beside it is the step's marker, under `worker-host:model-step:<step>`, where the step is Weft's `operationId` without its attempt and any other identifier is a step of its own. It is a persisted format too: `{"version":1,"operationId":"…"}`, naming the attempt that holds the step. The record and the marker are written in one conditional batch that requires both to be absent, and a call refused before its send removes both in one batch or neither. Whatever is stored under the key holds the step, so another attempt sends nothing and answers `ambiguous`.
 
 `unpairedRevocation` holds what the last completed unpair learned (`confirmed` or `unconfirmed`), so a retry reports it. It is removed when a new binding becomes active, and when an attempt starts with another control plane, so it is never read as being about that one. A host that must keep it refuses to enroll elsewhere first.

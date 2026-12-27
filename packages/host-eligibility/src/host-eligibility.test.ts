@@ -19,6 +19,7 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, test } from 'bun:test';
 
+import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import { callBound } from './host-eligibility.test-support.ts';
 import {
   createCredentialEligibilityStore,
@@ -681,6 +682,43 @@ describe('the durable record', () => {
     expect(await eligibility.decide('plan', 'direct')).toMatchObject({
       reason: 'selection-blocked',
     });
+  });
+
+  test('chatgptEligibility passes spendingFailures on', async () => {
+    const plan = (spendingFailures?: readonly ProviderFailureCode[]) =>
+      chatgptEligibility(
+        {
+          ...INSTALLED,
+          principal: PRINCIPAL,
+          workspace: WORKSPACE,
+          deployment: AUDIENCE,
+          state: createCredentialEligibilityStore(memoryStore()),
+          ...(spendingFailures ? { spendingFailures } : {}),
+        },
+        {
+          account: () => 'account-7',
+          revision: () => 0,
+          readCredential: async () => 'throwaway-credential',
+        },
+        'plan',
+      );
+    const fail = (eligibility: HostEligibility, code: ProviderFailureCode) =>
+      callBound(eligibility, 'plan', 'direct', async () => {
+        throw new ProviderFailure(code);
+      });
+
+    const named = plan(['reauthorize']);
+    await named.select('plan');
+    await fail(named, 'transient');
+    expect(await named.decide('plan', 'direct')).toMatchObject({ eligible: true });
+    await fail(named, 'reauthorize');
+    expect(await named.decide('plan', 'direct')).toMatchObject({ reason: 'selection-blocked' });
+
+    // Without the option every failure spends the selection, as before.
+    const every = plan();
+    await every.select('plan');
+    await fail(every, 'transient');
+    expect(await every.decide('plan', 'direct')).toMatchObject({ reason: 'selection-blocked' });
   });
 
   test('where codes are named, a failure of a replaced selection spends nothing (COR-3257)', async () => {
