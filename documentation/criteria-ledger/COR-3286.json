@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3286",
+  "branch": "steve/cor-3286-upgrade-rollback",
+  "checkedAt": "c7cbdd9b82d95be90a92207f4ab7b8c1adb23d46",
+  "briefVersion": "0dec6d9e11ca",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "src/fixtures/home.v1.json and home-fixture.test-support.ts; pairing-controller.test-support.ts adopt(); used by worker-upgrade.test.ts and worker-upgrade.integration.test.ts, exit 0; gitleaks finds nothing"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-upgrade.integration.test.ts: 'a frozen home resumes as the same installation and never repeats its interrupted call', exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-upgrade.integration.test.ts: 'an upgrade and the return from it repeat no call, and serve what was queued', exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-upgrade.test.ts: one row per record, 24 tests, exit 0; 9 of them fail on the unchanged source"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-upgrade.test.ts: the newer eligibility record and newer connection list rows; host-eligibility.test.ts: 'only a record of a newer version is refused as newer, and it is left as it is', exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-upgrade.test.ts: the newer envelope rows, with doctor in each; worker-doctor.test.ts: newer eligibility, list and API key cases, exit 0; README Diagnosing"
+    },
+    {
+      "id": "AC7",
+      "status": "needs-decision",
+      "evidence": "worker-upgrade.integration.test.ts: 'two processes that open an old database add its missing column once and keep every row', exit 0, proves the column, rows and schema, and that an open after the log is folded in leaves the main file alone. The first open after the two can change the main file by moving the log into it (last-open.log and probe-last-open.ts in the scratch directory)"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "README 'Moving between versions', just before 'Model connections'; its steps run in the AC3 test"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "README 'Moving between versions', last paragraph"
+    }
+  ]
+}
