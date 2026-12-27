@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 
 import { MemoryStorage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createMemoryAssetStorage } from '../../assets/storage';
 import { createBureau } from '../../create-bureau.ts';
 import { runTask } from '../../test';
@@ -762,6 +763,42 @@ describe('the A2A opt-in', () => {
     expect(await start('thread-file', 'researcher')).toContain(EventType.RUN_FINISHED);
     expect(await start('thread-code', 'alpha')).toContain(EventType.RUN_FINISHED);
     expect(await start('thread-missing', 'nobody')).toEqual([EventType.RUN_ERROR]);
+  });
+
+  // Chat keeps its composer on this answer (COR-3265): only a new run asks for the agent.
+  it('takes a message for a run that is going after its agent was deleted, and starts no new one', async () => {
+    const step = Promise.withResolvers<string>();
+    const served = await serve({ scripts: { [KNOWN_MODEL.split('/')[1]!]: () => step.promise } });
+    await served.put('researcher.md', agentFileText({ name: 'Researcher', model: KNOWN_MODEL }));
+    await served.bureau.agents.refresh();
+    const handler = createBureauHandler(served.bureau, {
+      unauthenticatedAccess: 'allow',
+      agUi: {},
+    });
+    const running = await handler(
+      startRequest(runAgentInput({ threadId: 'thread-file' }), {}, 'researcher'),
+    );
+    await waitUntil(() => served.observed.length === 1, { message: 'the first step is under way' });
+    const deleted = await callAs(served.local, 'bureau.agents.definitions.delete', {
+      id: 'researcher',
+      expectedHash: served.hashOf('researcher'),
+    });
+    expect(deleted.error).toBeUndefined();
+
+    const sent = await callAs(handler, 'bureau.contexts.input', {
+      contextId: 'thread-file',
+      input: { id: 'input-1', payload: 'and one more thing' },
+    });
+    expect(sent.result).toMatchObject({ outcome: 'admitted' });
+    step.resolve('done');
+    expect(typesOf(await readAgUiStream(running))).toContain(EventType.RUN_FINISHED);
+    // The run took another step to answer it.
+    expect(served.observed).toHaveLength(2);
+
+    const next = await handler(
+      startRequest(runAgentInput({ threadId: 'thread-file' }), {}, 'researcher'),
+    );
+    expect(await next.text()).toContain('THREAD_NOT_FOUND');
   });
 });
 
