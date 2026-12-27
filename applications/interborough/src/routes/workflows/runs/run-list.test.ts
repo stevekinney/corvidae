@@ -804,7 +804,7 @@ describe('the runs a schedule missed', () => {
     expect(row.classList.contains('cinder-stacked-list-item--wrap-meta')).toBe(true);
     expect(row.querySelector('[title*="Every day at 9:00\u00a0AM"]')).not.toBeNull();
 
-    await fireEvent.click(within(row).getByRole('button', { name: /Show/ }));
+    await fireEvent.click(row.querySelector('summary')!);
     const occurrences = within(row).getByRole('list', {
       name: TASK_COPY.list.missed.occurrencesLabel,
     });
