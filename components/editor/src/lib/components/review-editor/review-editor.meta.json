@@ -20,7 +20,7 @@
   "unhydratedExemptions": [
     {
       "rule": "field-submits",
-      "reason": "Without a script nothing can be edited or commented on: hidden inputs, named with `name` as a prefix, submit only the starting document."
+      "reason": "Without a script nothing can be edited or commented on: hidden inputs, named with `name` as a prefix, submit only the starting document (COR-3655)."
     }
   ]
 }

@@ -38,7 +38,8 @@ const { unexpected, stale } = compareExemptions(violations, components, SERVER_R
 // Read from each run's renders, never from a list someone keeps.
 const untraced = untracedComponents(components, rendered);
 process.stdout.write(
-  `No example passes these ${untraced.length} components text the server rules check: ${untraced.join(', ')}\n`,
+  `No example passes these ${untraced.length} components text the server rules check: ${untraced.join(', ')}\n` +
+    'The server rules never check text inside {#if} or {#await} blocks, or in named snippets.\n',
 );
 
 describe('the server HTML of every Cinder example', () => {

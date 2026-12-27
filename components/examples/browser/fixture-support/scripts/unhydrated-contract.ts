@@ -54,6 +54,8 @@ export type ContractComponent = {
   takesFormAttributes: boolean;
   /** Whether it takes children, whose text the rules ask to see in the HTML. */
   takesChildren: boolean;
+  /** Whether it is Chat's, Editor's or Terminal's, which class their elements bare. */
+  otherPackage: boolean;
   exemptions: readonly UnhydratedExemption[];
 };
 
@@ -162,6 +164,7 @@ export function discoverContractComponents(): {
       takesFormAttributes: FORM_ATTRIBUTES.test(types),
       takesChildren:
         Object.hasOwn(schema.properties ?? {}, 'children') || /\bchildren\??:/u.test(types),
+      otherPackage: !cinder,
       exemptions: read.metadata.unhydratedExemptions ?? [],
     });
   }
@@ -509,6 +512,8 @@ export type JudgeInput = {
   records: [number, unknown][];
   /** Every component id, to read an element's component from its class. */
   ids: string[];
+  /** The ids of them that bare classes name. */
+  others: string[];
   /** The component to blame where no class says which. */
   fallback: string;
   callerForm: string;
@@ -532,9 +537,21 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
   const scope = root.querySelector('#app') ?? root.body;
   const quoted = (text: string) =>
     JSON.stringify(text.length > 80 ? `${text.slice(0, 79)}…` : text);
+  // Chat, Editor and Terminal class their elements bare, `diff-viewer__line` or
+  // `chat-tool-call-list`, so the longest of their ids such a class opens with names it. Plain
+  // `chat-` is a prefix anyone might write, so it counts in Chat's own examples alone. One on a
+  // Cinder element, as Chat puts on the list it folds, outranks that element's own class.
+  const opens = (name: string, id: string) =>
+    name.startsWith(id) && /^(?:$|-|__)/u.test(name.slice(id.length));
+  const bare = input.others
+    .filter((id) => id !== 'chat' || input.fallback === 'chat')
+    .toSorted((left, right) => right.length - left.length);
   const componentOf = (element: Element | null): string | undefined => {
     for (let current = element; current !== null; current = current.parentElement) {
-      for (const name of current.classList) {
+      const classes = [...current.classList];
+      const named = bare.find((id) => classes.some((name) => opens(name, id)));
+      if (named !== undefined) return named;
+      for (const name of classes) {
         const id = /^cinder-(.+?)(?:__|--|$)/u.exec(name)?.[1];
         if (id !== undefined && ids.has(id)) return id;
       }
@@ -592,17 +609,20 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     }
   }
 
-  // Chat hands Cinder's elements its own classes, and puts Cinder's forms inside its own markup, so
-  // what those hide or leave unsendable is Chat's doing.
-  const insideChat = (element: Element) =>
-    ids.has('chat') && element.closest('[class*="chat-"]') !== null;
+  // A form that is a whole Cinder component is submitted by whoever placed it: inside Chat's
+  // markup, that is Chat.
+  const formOwner = (form: Element) => {
+    const own = componentOf(form) ?? input.fallback;
+    const whole = form.classList.contains(`cinder-${own}`);
+    return whole && componentOf(form.parentElement) === 'chat' ? 'chat' : own;
+  };
 
   for (const form of scope.querySelectorAll(`form:not([${input.callerForm}])`)) {
     if (form.getAttribute('method')?.toLowerCase() === 'post' || form.hasAttribute('action')) {
       continue;
     }
     report(
-      insideChat(form) ? 'chat' : (componentOf(form) ?? input.fallback),
+      formOwner(form),
       'form-submits',
       `its <form class=${quoted(form.getAttribute('class') ?? '')}> has no method="post" or action`,
     );
@@ -691,7 +711,7 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     else if (!reachable(item.element)) hidden.push({ ...item, hider });
   }
   for (const { element, hider, key, what } of hidden) {
-    const component = insideChat(hider) ? 'chat' : (componentOf(hider) ?? input.fallback);
+    const component = componentOf(hider) ?? input.fallback;
     // A component that draws the same words twice, and lets CSS show one, hides nothing.
     const whole = element.closest(`.cinder-${component}`);
     if (seen.some((other) => other.key === key && whole?.contains(other.element))) continue;
@@ -721,6 +741,7 @@ export function judgeInput(
     fields,
     records,
     ids: [...components.keys()],
+    others: [...components.values()].filter(({ otherPackage }) => otherPackage).map(({ id }) => id),
     fallback: component,
     callerForm: CALLER_FORM,
     visibility,

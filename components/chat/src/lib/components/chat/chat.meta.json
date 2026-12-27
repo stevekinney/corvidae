@@ -24,11 +24,11 @@
   "unhydratedExemptions": [
     {
       "rule": "form-submits",
-      "reason": "The forms that answer a question, in your own words or in structured fields, have no method or action, so neither can be sent without a script."
+      "reason": "The forms that answer a question, in your own words or in structured fields, have no method or action, so neither can be sent without a script (COR-3655)."
     },
     {
       "rule": "content-visible",
-      "reason": "A run of tool calls is folded behind a button that needs a script, so the calls inside, their names and results among them, cannot be opened."
+      "reason": "A run of tool calls is folded behind a button that needs a script, so the calls inside, their names and results among them, cannot be opened (COR-3656)."
     }
   ]
 }

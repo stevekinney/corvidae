@@ -27,6 +27,7 @@ function component(
       takesFieldName: false,
       takesFormAttributes: false,
       takesChildren: false,
+      otherPackage: false,
       exemptions: [],
       ...facts,
     },
@@ -189,6 +190,7 @@ describe('what the styles hide', () => {
           fields: [],
           records: [],
           ids: ['accordion'],
+          others: [],
           fallback: 'accordion',
           callerForm: 'data-caller-form',
           source: '<Accordion label="Seats left" empty=\'Nothing yet\' />',
@@ -203,6 +205,53 @@ describe('what the styles hide', () => {
     expect(
       hidden('<p style="overflow: hidden; white-space: nowrap; height: 0">Nothing yet</p>'),
     ).toEqual([]);
+  });
+});
+
+describe('which component is blamed', () => {
+  const blamed = (content: string, fallback = 'chat') =>
+    judgeDocument(
+      {
+        texts: [],
+        fields: [],
+        records: [],
+        ids: ['chat', 'chat-conversation-list', 'diff-viewer', 'popover', 'schema-form', 'tree'],
+        others: ['chat', 'chat-conversation-list', 'diff-viewer'],
+        fallback,
+        callerForm: 'data-caller-form',
+        source: '<List title="Release notes" />',
+        visibility: true,
+      },
+      new DOMParser().parseFromString(`<!doctype html><body>${content}</body>`, 'text/html'),
+    ).map(({ component: id, rule }) => `${id}: ${rule}`);
+  const unseen = (name: string) => `<span class="${name}" style="opacity: 0">Release notes</span>`;
+
+  test("is the nearest one a class names, whatever Chat's own exemptions cover", () => {
+    const list = (content: string) => `<div class="cinder-chat-conversation-list">${content}</div>`;
+    expect(blamed(list(unseen('cinder-chat-conversation-list__title')))).toEqual([
+      'chat-conversation-list: content-visible',
+    ]);
+    expect(blamed(list('<form></form>'))).toEqual(['chat-conversation-list: form-submits']);
+  });
+
+  test('is Chat for what it classes as its own, in its own examples alone', () => {
+    const folded = unseen('cinder-tree chat-tool-call-list');
+    expect(blamed(folded)).toEqual(['chat: content-visible']);
+    expect(blamed(folded, 'tree')).toEqual(['tree: content-visible']);
+    const asked = '<div class="chat-question"><form class="cinder-schema-form"></form></div>';
+    expect(blamed(asked)).toEqual(['chat: form-submits']);
+  });
+
+  test('is the longest name a bare class opens with, or the exact name of a Cinder class', () => {
+    expect(blamed(unseen('cinder-popover chat-conversation-list-header'))).toEqual([
+      'chat-conversation-list: content-visible',
+    ]);
+    expect(blamed(unseen('diff-viewer__line'), 'popover')).toEqual([
+      'diff-viewer: content-visible',
+    ]);
+    expect(blamed(`<div class="cinder-popover">${unseen('cinder-tree-item')}</div>`)).toEqual([
+      'popover: content-visible',
+    ]);
   });
 });
 
