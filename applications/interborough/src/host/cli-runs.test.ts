@@ -252,15 +252,18 @@ describe('CLI run control', () => {
   });
 
   /** `runs get --kind task` against a Bureau that answers this usage. */
-  const getTask = (usage: Record<string, unknown>, output: 'text' | 'json' = 'text') =>
-    executeCli(['runs', 'get', '--kind', 'task', 'run-1', '--output', output], {
-      fetch: async (_input, init) => {
-        const body = JSON.parse(typeof init?.body === 'string' ? init.body : '') as {
-          method: string;
-        };
-        return jsonRpc(body.method, { id: 'run-1', status: 'completed', usage });
+  const runsGet = (usage: Record<string, unknown>, output: 'text' | 'json' = 'text') =>
+    [
+      ['runs', 'get', '--kind', 'task', 'run-1', '--output', output],
+      {
+        fetch: async (_input: unknown, init?: RequestInit) => {
+          const body = JSON.parse(typeof init?.body === 'string' ? init.body : '') as {
+            method: string;
+          };
+          return jsonRpc(body.method, { id: 'run-1', status: 'completed', usage });
+        },
       },
-    });
+    ] as const;
 
   const counts = { promptTokens: 1000, completionTokens: 234, totalTokens: 1234 };
 
@@ -275,7 +278,7 @@ describe('CLI run control', () => {
       runtime: 'local',
     };
 
-    const text = await getTask(usage);
+    const text = await executeCli(...runsGet(usage));
     expect(text.stdout.split('\n').filter((line) => /^(Cost|Billing|Reported)/.test(line))).toEqual(
       [
         'Cost: At least $0.12 (estimated)',
@@ -284,16 +287,18 @@ describe('CLI run control', () => {
       ],
     );
 
-    const json = await getTask(usage, 'json');
+    const json = await executeCli(...runsGet(usage, 'json'));
     expect(JSON.parse(json.stdout).data.usage).toEqual(usage);
   });
 
   // spawn-free: injected fetch replaces the management process for the task's usage.
   test('AC12: says a plan run’s price is unknown, and no source for only unknown', async () => {
-    const plan = await getTask({ ...counts, costUsd: null, costIncomplete: true });
+    const plan = await executeCli(...runsGet({ ...counts, costUsd: null, costIncomplete: true }));
     expect(plan.stdout).toContain('Cost: Price unknown');
 
-    const unknown = await getTask({ ...counts, costUsd: 0.12, billing: ['unknown'] });
+    const unknown = await executeCli(
+      ...runsGet({ ...counts, costUsd: 0.12, billing: ['unknown'] }),
+    );
     expect(unknown.stdout).toContain('Cost: $0.12');
     expect(unknown.stdout).not.toContain('Billing source');
   });
@@ -304,35 +309,39 @@ describe('CLI run control', () => {
     ['hosted', 'Reported location: Hosted service'],
     ['local', undefined],
   ])('AC13: a %s run’s location', async (runtime, line) => {
-    const result = await getTask({ ...counts, costUsd: 0.12, runtime });
+    const result = await executeCli(...runsGet({ ...counts, costUsd: 0.12, runtime }));
     const found = result.stdout.split('\n').find((entry) => entry.startsWith('Reported location'));
     expect(found).toBe(line as string);
   });
 
   // spawn-free: injected fetch replaces the management process for the task's usage.
   test('AC15: says a count that was not stated as unknown, or as a floor', async () => {
-    const floor = await getTask({ ...counts, costUsd: null, tokensUnstated: true });
+    const floor = await executeCli(...runsGet({ ...counts, costUsd: null, tokensUnstated: true }));
     expect(floor.stdout).toContain('Tokens: at least 1,234');
 
-    const none = await getTask({
-      promptTokens: 0,
-      completionTokens: 0,
-      totalTokens: 0,
-      costUsd: null,
-      tokensUnstated: true,
-    });
+    const none = await executeCli(
+      ...runsGet({
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        costUsd: null,
+        tokensUnstated: true,
+      }),
+    );
     expect(none.stdout).toContain('Tokens: Unknown');
   });
 
   // spawn-free: injected fetch replaces the management process for the task's usage.
   test('AC14: prints no connection or account a usage happens to carry', async () => {
-    const result = await getTask({
-      ...counts,
-      costUsd: 0.12,
-      billing: ['api-key'],
-      connectionId: 'connection-sentinel-4471',
-      account: 'account-sentinel@example.test',
-    });
+    const result = await executeCli(
+      ...runsGet({
+        ...counts,
+        costUsd: 0.12,
+        billing: ['api-key'],
+        connectionId: 'connection-sentinel-4471',
+        account: 'account-sentinel@example.test',
+      }),
+    );
 
     expect(result.stdout).toContain('Billing source: Your API key');
     expect(result.stdout).not.toContain('sentinel');
