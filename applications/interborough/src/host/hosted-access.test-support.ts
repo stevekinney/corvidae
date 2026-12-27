@@ -196,8 +196,13 @@ export async function statusOf(response: Promise<Response>): Promise<number> {
  * A running hosted host with a member and an administrator, a signing key of its own, a clock the
  * test sets, and an agent, `waiting`, that answers once `release` is called.
  */
-export async function startHostedHost(options: Partial<HostOptions> = {}) {
+export async function startHostedHost(
+  options: Partial<HostOptions> = {},
+  /** Writes what the home holds before the host reads it, such as a plugin folder. */
+  prepareHome: (home: string) => Promise<void> = async () => {},
+) {
   const { home, workspaceId } = await fixtureHome();
+  await prepareHome(home);
   const members = hostedMembers(workspaceId);
   const key = await signingKey('current');
   const keys = keyServer([key]);
