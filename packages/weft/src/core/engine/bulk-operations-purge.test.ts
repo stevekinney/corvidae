@@ -518,7 +518,8 @@ describe("a purged workflow's tasks", () => {
   async function traces(storage: MemoryStorage, workflowId: string): Promise<string[]> {
     const operationId = taskOf(workflowId);
     const planted = [inputOf(workflowId), outputOf(workflowId)];
-    return (await contents(storage))
+    const entries = await contents(storage);
+    return entries
       .filter(
         ([key, value]) =>
           key.includes(operationId) ||
@@ -530,7 +531,8 @@ describe("a purged workflow's tasks", () => {
 
   async function taskRows(storage: MemoryStorage, workflowId: string): Promise<string[]> {
     const id = encodeURIComponent(taskOf(workflowId));
-    return (await contents(storage))
+    const entries = await contents(storage);
+    return entries
       .map(([key]) => key)
       .filter(
         (key) =>
@@ -563,7 +565,7 @@ describe("a purged workflow's tasks", () => {
     await run(engine, 'one', 'completed');
     await run(engine, 'two', 'leased');
 
-    expect((await engine.purge()).deleted).toBe(2);
+    expect(await engine.purge()).toMatchObject({ deleted: 2 });
     expect(await traces(storage, 'one')).toEqual([]);
     expect(await traces(storage, 'two')).toEqual([]);
   });
@@ -572,12 +574,14 @@ describe("a purged workflow's tasks", () => {
     const storage = new MemoryStorage();
     const engine = open(storage);
     for (const id of ['a:1', 'a:1:2', 'a:10']) await run(engine, id, 'completed');
-    const others = async () =>
-      (await contents(storage)).filter(
+    const others = async () => {
+      const entries = await contents(storage);
+      return entries.filter(
         ([key]) =>
           key.includes(encodeURIComponent(taskOf('a:1:2'))) ||
           key.includes(encodeURIComponent(taskOf('a:10'))),
       );
+    };
     const before = await others();
 
     await engine.purgeById('a:1');
@@ -594,7 +598,7 @@ describe("a purged workflow's tasks", () => {
     await run(engine, 'two', 'leased');
     const before = await contents(storage);
 
-    expect((await engine.purge(undefined, { dryRun: true })).matched).toBe(2);
+    expect(await engine.purge(undefined, { dryRun: true })).toMatchObject({ matched: 2 });
     expect(await contents(storage)).toEqual(before);
   });
 
@@ -602,9 +606,13 @@ describe("a purged workflow's tasks", () => {
     const storage = new MemoryStorage();
     const engine = open(storage);
     await engine.start('asking', inputOf('running'), { id: 'running' });
-    await waitUntil(async () => (await taskRows(storage, 'running')).length === 1, {
-      message: 'the task',
-    });
+    await waitUntil(
+      async () => {
+        const rows = await taskRows(storage, 'running');
+        return rows.length === 1;
+      },
+      { message: 'the task' },
+    );
     expect(await engine.purgeById('running')).toBe(false);
     expect(await taskRows(storage, 'running')).toEqual(['task-ledger']);
   });

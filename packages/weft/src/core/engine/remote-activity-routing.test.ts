@@ -82,10 +82,15 @@ async function countKeys(storage: MemoryStorage, prefix: string): Promise<number
 }
 
 async function waitForTasks(storage: MemoryStorage, count: number): Promise<RemoteTaskRecord[]> {
-  await waitUntil(async () => (await tasks(storage)).length === count, {
-    message: `${count} task(s) in the ledger`,
-  });
-  return tasks(storage);
+  let records: RemoteTaskRecord[] = [];
+  await waitUntil(
+    async () => {
+      records = await tasks(storage);
+      return records.length === count;
+    },
+    { message: `${count} task(s) in the ledger` },
+  );
+  return records;
 }
 
 /** Claims the task as a Worker does and hands its answer to the server's own result path. */
@@ -154,9 +159,11 @@ describe('activityExecution.workflowTypes', () => {
     workflowTypes.push('digest');
     workflowTypes.shift();
 
-    expect(await (await engine.start('digest', 'one')).result()).toBe('host:one');
+    const digest = await engine.start('digest', 'one');
+    expect(await digest.result()).toBe('host:one');
     await engine.start('model', 'two', { id: 'model-1' });
-    expect((await waitForTasks(storage, 1))[0]?.workflowType).toBe('model');
+    const [task] = await waitForTasks(storage, 1);
+    expect(task?.workflowType).toBe('model');
   });
 
   it('refuses an empty list and an empty name, with a broker of its own or not', () => {
@@ -211,7 +218,8 @@ describe('activityExecution.workflowTypes', () => {
     engine.addEventListener(ActivityCompletedEvent.type, (event) => {
       completed.push(`${event.workflowId}:${event.activityName}`);
     });
-    await (await engine.start('digest', 'one', { id: 'digest-1' })).result();
+    const digest = await engine.start('digest', 'one', { id: 'digest-1' });
+    await digest.result();
     await waitUntil(() => completed.length > 0, { message: 'the completion event' });
     expect(completed).toEqual(['digest-1:answer']);
   });
@@ -246,7 +254,8 @@ describe('the queue of a remote task', () => {
     const storage = new MemoryStorage();
     const engine = createHost().open(storage, { queue: 'engine-queue' }, { queue: 'call-queue' });
     await engine.start('model', 'one');
-    expect((await waitForTasks(storage, 1))[0]).toMatchObject({ queue: 'call-queue' });
+    const [task] = await waitForTasks(storage, 1);
+    expect(task).toMatchObject({ queue: 'call-queue' });
   });
 
   it("is the engine's without one, then default", async () => {
@@ -254,7 +263,8 @@ describe('the queue of a remote task', () => {
     for (const remote of [{ queue: 'engine-queue' }, {}]) {
       const storage = new MemoryStorage();
       await createHost().open(storage, remote).start('model', 'one');
-      queues.push((await waitForTasks(storage, 1))[0]?.queue);
+      const [task] = await waitForTasks(storage, 1);
+      queues.push(task?.queue);
     }
     expect(queues).toEqual(['engine-queue', 'default']);
   });

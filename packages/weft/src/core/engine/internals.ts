@@ -227,10 +227,8 @@ export interface EngineInternals {
   /**
    * Non-`null` exactly when `activityExecution.mode === 'remote'`
    * (COR-152) — mutually exclusive with `activityWorkerDispatcher` by
-   * construction, never both set. Read it to enqueue; to ask whether one
-   * workflow's Activities are remote, call `runsActivitiesRemotely`
-   * (`remote-activity-routing.ts`), which also reads
-   * {@link EngineInternals.remoteActivityWorkflowTypes}.
+   * construction, never both set. Whether one workflow's Activities are
+   * remote is `runsActivitiesRemotely`'s to answer, not this slot's.
    */
   remoteActivityBroker: RemoteActivityBroker | null;
   /** The types `activityExecution.workflowTypes` names, or `undefined` for every type (COR-3668). */

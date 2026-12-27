@@ -41,7 +41,8 @@ async function engineOptions(
 async function registeredTypes(
   given: Pick<CreateRunEngineOptions, 'goalWorkflow' | 'modelWorkflow'>,
 ): Promise<string[]> {
-  return Object.keys((await engineOptions(given))['workflows'] ?? {}).toSorted();
+  const { workflows } = await engineOptions(given);
+  return Object.keys(workflows ?? {}).toSorted();
 }
 
 const goalWorkflow = named('goalRun');
