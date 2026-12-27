@@ -1216,8 +1216,10 @@
       border: 1px solid CanvasText;
     }
 
-    /* A `<summary>` is painted as a link here; these read as the buttons they were. */
-    .cinder-stacked-list-item__disclosure-details > summary {
+    /* A `<summary>`'s words are painted as a link's here; they read as the button's they were.
+       The doubled class outranks each word's own token color. */
+    .cinder-stacked-list-item.cinder-stacked-list-item details > summary,
+    .cinder-stacked-list-item.cinder-stacked-list-item details > summary * {
       color: ButtonText;
     }
 

@@ -2136,8 +2136,10 @@
       color: CanvasText;
     }
 
-    /* A `<summary>` is painted as a link here; these read as the buttons they were. */
-    .cinder-approval-card__disclosure > summary {
+    /* A `<summary>`'s words are painted as a link's here; they read as the button's they were.
+       The doubled class outranks each word's own token color. */
+    .cinder-approval-card.cinder-approval-card details > summary,
+    .cinder-approval-card.cinder-approval-card details > summary * {
       color: ButtonText;
     }
 
