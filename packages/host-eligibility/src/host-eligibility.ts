@@ -19,6 +19,8 @@
  *   generation to the host's current generation. Only a new explicit {@link HostEligibility.select}
  *   re-arms a connection, and nothing here selects, retries or moves to another billing source. A
  *   host may name the codes that spend (`spendingFailures`); any other failure then records nothing.
+ *   A policy that names `rejections` also records a `reauthorize` under a second scope, which a
+ *   policy may be judged by alone: `blocked` gains a key, and the record stays version 1.
  * - **A denial is a safe code.** {@link SafeExplanation} names a class of cause; no credential,
  *   account detail or provider message is ever part of it.
  *
