@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { COST_COPY } from '~/src/application/copy/cost.ts';
 import { goalAttemptFixture, goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { formatAttemptsCost } from '~/src/lib/format/cost.ts';
 import GoalListRow from './goal-list-row.svelte';
 import { goalRow } from './goal-rows.ts';
 
@@ -116,6 +117,21 @@ describe('a goal’s cost on its row (COR-2525)', () => {
     const cell = costOf([0.5, null]);
     expect(cell?.textContent).toBe(COST_COPY.atLeast('$0.50'));
     expect(cell?.getAttribute('title')).toBe(COST_COPY.partialNote);
+  });
+
+  test('AC16: marks the total from what each attempt’s task records (COR-3266)', () => {
+    const goal = goalFixture('goal-1', { attempts: [attempt(0, 0.5), attempt(1, 0.25)] });
+    const marked = goalRow(
+      goal,
+      new Map([['goal-1-a1', { costUsd: 0.25, costBasis: 'estimated' as const }]]),
+    );
+    const unpriced = goalRow(
+      goalFixture('goal-2', { attempts: [attempt(0, null)] }),
+      new Map([['goal-1-a0', { costUsd: null, costIncomplete: true }]]),
+    );
+
+    expect(formatAttemptsCost(marked.cost)).toBe('$0.75 (estimated)');
+    expect(formatAttemptsCost(unpriced.cost)).toBe('Price unknown');
   });
 
   test('AC4: says nothing when no attempt has a cost, never `$0.00`', () => {

@@ -56,6 +56,7 @@
   import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
   import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
   import { goalHasEnded, listAllGoals, type Goal } from '~/src/lib/bureau-goals.ts';
+  import { listAllTasks } from '~/src/lib/bureau-tasks.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import { viewerTimeZone } from '~/src/lib/format/clock.ts';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
@@ -122,6 +123,20 @@
         polling && (query.state.data ?? []).some((goal) => !goalHasEnded(goal.status))
           ? POLL_MS
           : false,
+    };
+  }, undefined);
+
+  // What each attempt's run cost, and how exactly, is on its task (COR-3266): the goal holds the
+  // amount only. The list is whole without it, so a read that fails leaves the goal's own figures.
+  const recorded = createQuery(() => {
+    const polling = !bureauLive();
+    return {
+      queryKey: queryKeys.bureauTasks.goalCosts(),
+      queryFn: ({ signal }: { signal: AbortSignal }) => listAllTasks({}, { signal }),
+      retry: false,
+      // poll-reason: fallback
+      refetchInterval:
+        polling && (goals.data ?? []).some((goal) => !goalHasEnded(goal.status)) ? POLL_MS : false,
     };
   }, undefined);
 
@@ -201,7 +216,16 @@
   });
 
   /** One row of each goal, newest first. */
-  const allRows = $derived(sortGoalRows((goals.data ?? []).map(goalRow)));
+  const recordedByRun = $derived(
+    new Map(
+      (recorded.data ?? []).flatMap((task) =>
+        task.usage == null ? [] : [[task.id, task.usage] as const],
+      ),
+    ),
+  );
+  const allRows = $derived(
+    sortGoalRows((goals.data ?? []).map((goal) => goalRow(goal, recordedByRun))),
+  );
   const facetRows = $derived(narrowByAgent(allRows, filters.agent));
   const counts = $derived(countGoalRows(facetRows));
   const visibleRows = $derived(narrowBySegment(facetRows, filters.status));

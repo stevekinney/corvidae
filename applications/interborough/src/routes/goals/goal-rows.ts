@@ -13,7 +13,7 @@ import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 import { goalHasEnded, type Goal, type GoalStatus } from '~/src/lib/bureau-goals.ts';
 import { checkText } from '~/src/lib/check-text.ts';
 import { calendarDay, dateLine, zoneLabel } from '~/src/lib/format/clock.ts';
-import { attemptsCost, type AttemptsCost } from '~/src/lib/format/cost.ts';
+import { attemptsCost, type AttemptsCost, type CostPart } from '~/src/lib/format/cost.ts';
 import { goalName } from '~/src/routes/workflows/runs/run-rows.ts';
 
 /** The segments of the filter bar. `all` holds every goal. */
@@ -103,16 +103,20 @@ export type GoalRow = {
   /** Attempts allowed. */
   readonly allowed: number;
   /**
-   * What the goal's attempts cost together (COR-2525): the sum of the attempts that have a cost,
-   * partial when an attempt has none, and `null` when none has one.
+   * What the goal's attempts cost together (COR-2525, COR-3266): the sum of the attempts that have a
+   * cost, partial when some of it is missing, and `null` when there is nothing to say.
    */
   readonly cost: AttemptsCost | null;
   /** Epoch milliseconds the goal began, or `null` when the Bureau's time is unreadable. */
   readonly startedAt: number | null;
 };
 
-/** One goal as a row. */
-export function goalRow(goal: Goal): GoalRow {
+/**
+ * One goal as a row. `recorded` is what the Bureau's task for each attempt says of its run, by run:
+ * only that says whether a cost was estimated or is incomplete. An attempt with no record there
+ * counts the figure the goal itself holds.
+ */
+export function goalRow(goal: Goal, recorded: ReadonlyMap<string, CostPart> = new Map()): GoalRow {
   const started = Date.parse(goal.createdAt);
   return {
     id: goal.goalRunId,
@@ -125,7 +129,9 @@ export function goalRow(goal: Goal): GoalRow {
     check: checkText(goal.validator.name, goal.validatorConfiguration),
     made: goal.usage.attempts,
     allowed: goal.bounds.maximumAttempts,
-    cost: attemptsCost(goal.attempts),
+    cost: attemptsCost(
+      goal.attempts.map((attempt) => ({ usage: recorded.get(attempt.runId) ?? attempt.usage })),
+    ),
     startedAt: Number.isNaN(started) ? null : started,
   };
 }
