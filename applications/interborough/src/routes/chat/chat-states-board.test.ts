@@ -541,6 +541,8 @@ describe('an approval of an agent a disabled plugin holds back (19k)', () => {
     await fireEvent.click(inputDisclosure);
     expect(inputDisclosure.closest('details')?.open).toBe(true);
     const input = controls.getByRole('group', { name: 'Input' });
+    // Inside the `<details>`, so the closed state above is what kept it from view.
+    expect(inputDisclosure.closest('details')?.contains(input)).toBe(true);
     expect(input.textContent).toContain('Version 2.4');
     expect(input.textContent).toContain('Changes 12');
     await openToolCalls(view.container);
