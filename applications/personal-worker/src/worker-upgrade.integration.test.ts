@@ -245,6 +245,9 @@ Database.prototype.exec = function (sql, ...rest) {
   expect(added.columns).toEqual(['key', 'value', 'updated_at']);
   expect(added.rows).toEqual(old.rows);
 
+  // When both processes end together, the new column can still be in the write-ahead log, and the next
+  // open moves it into the main file. `contents` has done that already, so this shows that an open
+  // writes nothing of its own, and not that the first open after the two leaves the file alone.
   const main = readFileSync(databaseOf(world.home));
   preload(world, 'hold', undefined);
   expect(await world.pairing()).toEqual(first!);
