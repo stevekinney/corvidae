@@ -42,6 +42,7 @@
     type PairingClock,
     type PairingCode,
   } from './paired-workers-data.ts';
+  import ShownCommand from './shown-command.svelte';
   import { PAIRED_WORKER_COPY, UNPAIR_COMMAND, WORKER_COMMAND } from './worker-copy.ts';
 
   interface Props {
@@ -401,7 +402,11 @@
 >
   <div class="ib-pair-worker__body" data-testid="pair-worker" data-step={step.kind}>
     <!-- Always here, so a step that is reached while the person is in the terminal is announced. -->
-    <div role="status" class="ib-pair-worker__sentence">
+    <div
+      role="status"
+      class="ib-pair-worker__sentence"
+      data-silent={sentence === undefined ? '' : undefined}
+    >
       {#if held}
         <!-- The sentence says it, so the spinner, a status of its own, says nothing. -->
         <span class="ib-pair-worker__spinner" aria-hidden="true"><Spinner size="sm" /></span>
@@ -436,7 +441,6 @@
       {/if}
     {:else if step.kind === 'code' && code !== undefined && issued !== undefined}
       <Text>{copy.where}</Text>
-      <Text>{copy.fromFolder}</Text>
       <div class="ib-pair-worker__step">
         {@render copyable(
           'set-up',
@@ -463,8 +467,8 @@
       </div>
       <Text class="ib-pair-worker__note">
         If the command stops with an error, do what it says. If it says to run unpair first, run
-        <Text variant="code" dir="ltr" class="ib-pair-worker__command">{UNPAIR_COMMAND}</Text>,
-        press Enter if it asks for a revocation code, then run step 2 again.
+        <ShownCommand command={UNPAIR_COMMAND} />, press Enter if it asks for a revocation code,
+        then run step 2 again.
       </Text>
     {:else if step.kind === 'paired'}
       <div dir="ltr"><CodeBlock code={step.worker.installationId} wrap /></div>
@@ -568,10 +572,6 @@
     min-block-size: var(--cinder-control-height-md);
   }
 
-  .ib-pair-worker__body :global(.ib-pair-worker__command) {
-    overflow-wrap: anywhere;
-  }
-
   .ib-pair-worker__body :global(.ib-pair-worker__note) {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
@@ -581,8 +581,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* An empty announcement region takes back the column's gap, and stays where a reader hears it. */
-  .ib-pair-worker__sentence:empty {
+  /* An empty announcement region takes back the column's gap, and stays where a reader hears it.
+     Not by `:empty`: the space between its two blocks is text. */
+  .ib-pair-worker__sentence[data-silent] {
     margin-block-end: calc(var(--cinder-space-4) * -1);
   }
 

@@ -39,16 +39,27 @@
     revokeWorker,
     withinLimit,
     type EnrolledWorker,
+    type PairedStanding,
     type PairingClock,
   } from './paired-workers-data.ts';
+  import ShownCommand from './shown-command.svelte';
   import { PAIRED_WORKER_COPY, UNPAIR_COMMAND } from './worker-copy.ts';
+  import WorkersEmpty from './workers-empty.svelte';
 
   interface Props {
     /** The time to go by; a test hands in its own. */
     readonly clock?: PairingClock;
+    /**
+     * What the page shows above: its loading state, no worker connected, or anything else. Under
+     * `loading` the section waits with the page unless it has something to show. Under `empty`,
+     * with nobody paired either, it draws the one state that says both in place of the two.
+     */
+    readonly above?: 'loading' | 'empty' | 'other';
+    /** Set by the section, for the page to know which of the two draws what. */
+    standing?: PairedStanding;
   }
 
-  let { clock = browserClock }: Props = $props();
+  let { clock = browserClock, above = 'other', standing = $bindable('reading') }: Props = $props();
 
   const copy = PAIRED_WORKER_COPY;
 
@@ -61,7 +72,7 @@
         readonly text: string;
       };
 
-  let section: HTMLElement | undefined;
+  let section = $state<HTMLElement>();
   /** What was last read; `undefined` until something was. */
   let workers = $state.raw<readonly EnrolledWorker[]>();
   let trouble = $state<'failed' | 'forbidden'>();
@@ -92,6 +103,16 @@
   const canWrite = $derived(
     session.data === undefined || session.data.scopes.includes('settings:write'),
   );
+
+  const shows = $derived.by((): PairedStanding => {
+    if (trouble !== undefined || notice !== undefined) return 'something';
+    if (workers === undefined) return 'reading';
+    return workers.length === 0 ? 'none' : 'something';
+  });
+  // Before the page is drawn, so it never draws the layout of the answer before.
+  $effect.pre(() => {
+    standing = shows;
+  });
 
   const rows = $derived(
     pairedWorkerRows(
@@ -152,12 +173,17 @@
     );
   }
 
-  /** Focus goes back to what opened a dialog; when that is gone, to the heading of the section. */
+  /**
+   * Focus goes back to what opened a dialog; when that is gone, to the heading of the section, or of
+   * the one empty state when that is what the page is.
+   */
   async function keepFocus(): Promise<void> {
     await tick();
     const focused = document.activeElement;
     if (gone || (focused !== null && focused !== document.body)) return;
-    const heading = section?.querySelector<HTMLElement>('h2');
+    const heading = (
+      section ?? document.querySelector('[data-list-empty="workers"]')
+    )?.querySelector<HTMLElement>('h2');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus();
   }
@@ -259,63 +285,75 @@
   <Button leadingIcon={plus} onclick={openPairing}>{copy.pair}</Button>
 {/snippet}
 {#snippet again()}
-  <Button variant="secondary" size="sm" onclick={refresh}>{copy.tryAgain}</Button>
+  <Button
+    variant="secondary"
+    size="sm"
+    onclick={() => {
+      // The answer takes this button away.
+      readList().then(keepFocus, () => {});
+    }}>{copy.tryAgain}</Button
+  >
 {/snippet}
 
-<section bind:this={section} class="ib-paired-workers" aria-label={copy.title}>
-  <SectionHeading
-    title={copy.title}
-    description={copy.description}
-    {...canWrite && workers !== undefined && workers.length > 0 ? { actions: pairButton } : {}}
-  />
+<!-- The dialogs are after this and not in it, so one that is open stays open when the first row
+  arrives and the page changes from one layout to the other behind it. -->
+{#if above === 'empty' && shows === 'none'}
+  <WorkersEmpty whole {...canWrite ? { onPair: openPairing } : {}} />
+{:else if above !== 'loading' || shows === 'something'}
+  <section bind:this={section} class="ib-paired-workers" aria-label={copy.title}>
+    <SectionHeading
+      title={copy.title}
+      description={above === 'empty' ? copy.descriptionUnderEmpty : copy.description}
+      {...canWrite && workers !== undefined && workers.length > 0 ? { actions: pairButton } : {}}
+    />
 
-  {#if notice !== undefined}
-    <Alert
-      variant={notice.kind === 'removed' ? 'success' : notice.variant}
-      dismissible
-      onDismiss={() => {
-        notice = undefined;
-        void keepFocus();
-      }}
-    >
-      {#if notice.kind === 'removed'}
-        Access removed. On its computer, from your Corvidae folder, run
-        <Text variant="code" dir="ltr" class="ib-paired-workers__command">{UNPAIR_COMMAND}</Text> and
-        press Enter if it asks for a revocation code.
-      {:else}
-        {notice.text}
-      {/if}
-    </Alert>
-  {/if}
-
-  {#if trouble === 'forbidden'}
-    <Text>{copy.forbidden}</Text>
-  {:else}
-    {#if trouble === 'failed'}
-      <Alert variant="warning" actions={again}>
-        {workers === undefined ? copy.readFailed : copy.refreshFailed}
+    {#if notice !== undefined}
+      <Alert
+        variant={notice.kind === 'removed' ? 'success' : notice.variant}
+        dismissible
+        onDismiss={() => {
+          notice = undefined;
+          void keepFocus();
+        }}
+      >
+        {#if notice.kind === 'removed'}
+          Access removed. On its computer, from your Corvidae folder, run
+          <ShownCommand command={UNPAIR_COMMAND} /> and press Enter if it asks for a revocation code.
+        {:else}
+          {notice.text}
+        {/if}
       </Alert>
     {/if}
-    {#if workers !== undefined}
-      <WorkerList
-        label={copy.title}
-        workers={rows}
-        copy={pairedListCopy}
-        unreportedVisible={false}
-        onAction={(installationId) => openRemoval(installationId)}
-        {...canWrite
-          ? {
-              emptyDescription: copy.emptyDescription,
-              emptyAction: { key: 'pair', label: copy.pair, icon: plus, onclick: openPairing },
-            }
-          : {}}
-      />
-    {:else if trouble === undefined}
-      <Skeleton variant="grouped" rows={2} delay={300} label={copy.loading} />
+
+    {#if trouble === 'forbidden'}
+      <Text>{copy.forbidden}</Text>
+    {:else}
+      {#if trouble === 'failed'}
+        <Alert variant="warning" actions={again}>
+          {workers === undefined ? copy.readFailed : copy.refreshFailed}
+        </Alert>
+      {/if}
+      {#if workers !== undefined}
+        <WorkerList
+          label={copy.title}
+          workers={rows}
+          copy={pairedListCopy}
+          unreportedVisible={false}
+          onAction={(installationId) => openRemoval(installationId)}
+          {...canWrite
+            ? {
+                emptyDescription: copy.emptyDescription,
+                emptyAction: { key: 'pair', label: copy.pair, icon: plus, onclick: openPairing },
+              }
+            : {}}
+        />
+      {:else if trouble === undefined}
+        <Skeleton variant="grouped" rows={2} delay={300} label={copy.loading} />
+      {/if}
+      {#if !canWrite}<Text class="ib-paired-workers__note">{copy.readOnly}</Text>{/if}
     {/if}
-    {#if !canWrite}<Text class="ib-paired-workers__note">{copy.readOnly}</Text>{/if}
-  {/if}
-</section>
+  </section>
+{/if}
 
 {#if pairing !== undefined}
   <PairWorkerDialog
@@ -373,7 +411,6 @@
     font-size: var(--cinder-text-sm);
   }
 
-  .ib-paired-workers :global(.ib-paired-workers__command),
   :global(.ib-paired-workers__identifier) {
     overflow-wrap: anywhere;
   }

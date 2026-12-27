@@ -1,14 +1,11 @@
 <script lang="ts">
   /**
-   * What the Workers page is while it has no worker to list: being read (rows 78x and 78y), read
-   * and empty because work runs inside Interborough (rows 78c to 78e), or not read at all (row
-   * 78z). Loading and failed keep the page's own heading (`workers-heading.svelte`); the empty
-   * state is Cinder's `empty-state` alone, since a heading over it would say the same thing.
-   * The bodies are Cinder: `skeleton`, `empty-state` and `error-state`.
+   * What the Workers page is while its workers are not read: being read (rows 78x and 78y), or not
+   * read at all (row 78z). Both keep the page's own heading (`workers-heading.svelte`), and their
+   * bodies are Cinder: `skeleton` and `error-state`. Read and empty is `workers-empty.svelte`.
    * None of them draws a worker row, a status word, or a banner.
    */
-  import { EmptyState, ErrorState, Skeleton } from '@lostgradient/cinder';
-  import { Cpu } from '@lucide/svelte';
+  import { ErrorState, Skeleton } from '@lostgradient/cinder';
 
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import { WORKER_COPY } from './worker-copy.ts';
@@ -50,26 +47,6 @@
       stillLoadingAfter={copy.stillLoadingMilliseconds}
       {onCancel}
     />
-  {:else if kind === 'empty'}
-    <!-- The state alone: no "Workers" heading whose line says the same thing (owner report,
-    2026-11-19), in Cinder's one empty-state layout, never in a box. -->
-    <EmptyState
-      kind="first-use"
-      headingLevel={2}
-      data-list-empty="workers"
-      title={copy.empty.title}
-      description={copy.empty.description}
-      actions={[
-        {
-          label: copy.empty.howToConnect,
-          href: copy.empty.guideAddress,
-          external: true,
-          variant: 'secondary',
-        },
-      ]}
-    >
-      {#snippet icon()}<Cpu />{/snippet}
-    </EmptyState>
   {:else}
     <WorkersHeading />
     <ErrorState

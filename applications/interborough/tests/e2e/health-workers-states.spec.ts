@@ -871,7 +871,7 @@ for (const width of STATE_WIDTHS) {
     await expect(region).toHaveAttribute('data-state', 'empty');
     await expect(region.getByRole('heading', { name: 'Workers', exact: true })).toHaveCount(0);
     await expect(page.getByTestId('workers-summary')).toHaveCount(0);
-    // 78d: Cinder's one empty state, never in a box, with one button that opens the guide.
+    // 78d: Cinder's one empty state, never in a box, whose first button opens the guide.
     const card = region.locator('.cinder-empty-state');
     expect(
       await card.evaluate(
@@ -887,7 +887,9 @@ for (const width of STATE_WIDTHS) {
     const guide = card.getByRole('link', { name: 'How to connect a worker' });
     await expect(guide).toHaveClass(/cinder-button/);
     await expect(guide).toHaveAttribute('target', '_blank');
-    await expect(card.getByRole('button')).toHaveCount(0);
+    // Beside it, the other way to get a Worker (COR-3264).
+    await expect(card.getByRole('button')).toHaveCount(1);
+    await expect(card.getByRole('button', { name: 'Pair a Worker' })).toBeVisible();
     // 78e: no worker row, no status word, no amber or red tone.
     await expect(page.locator('[data-worker-row], [data-status-word]')).toHaveCount(0);
     await expect(region.locator('[role="alert"], .cinder-banner')).toHaveCount(0);

@@ -29,9 +29,22 @@ type Answer = 'held' | { readonly result: unknown } | { readonly status: number;
 export class PairingHost {
   workers: Worker[] = [];
   scopes: readonly string[] | undefined;
+  /** A scope the server says this person lacks. */
+  withheld: string | undefined;
   readonly answers = new Map<string, Answer>();
 
+  /** Answers who the person is as the server does, but for the scope withheld from them. */
+  async #principal(route: Route): Promise<void> {
+    if (this.withheld === undefined) return route.fallback();
+    const response = await route.fetch();
+    const answer = (await response.json()) as { scopes?: string[]; result?: { scopes: string[] } };
+    const person = answer.result ?? answer;
+    person.scopes = (person.scopes ?? []).filter((scope) => scope !== this.withheld);
+    await route.fulfill({ response, json: answer });
+  }
+
   async stand(page: Page): Promise<void> {
+    await page.route('**/api/v1/principal', (route) => this.#principal(route));
     await page.route('**/host/session', async (route) => {
       if (this.scopes === undefined) await route.fallback();
       else await route.fulfill({ json: { subject: 'anonymous:local', scopes: this.scopes } });
@@ -44,6 +57,7 @@ export class PairingHost {
       id?: unknown;
       method?: string;
     };
+    if (body.method === 'weft.system.principal') return this.#principal(route);
     const operation = /^interborough\.workers\.(.+)$/.exec(body.method ?? '')?.[1];
     if (operation === undefined) return route.fallback();
     const answer = this.answers.get(operation) ?? {
@@ -131,7 +145,8 @@ const press = (page: Page, name: string) =>
   dialog(page).getByRole('button', { name, exact: true }).click();
 
 async function named(page: Page, name = 'Studio laptop'): Promise<void> {
-  await pairedSection(page).getByRole('button', { name: 'Pair a Worker' }).click();
+  // In the section, or in the one empty state of a page with no Workers.
+  await page.getByRole('button', { name: 'Pair a Worker' }).click();
   await dialog(page).getByLabel('Name').fill(name);
 }
 
@@ -212,13 +227,31 @@ export type PairingState = {
 
 const sectionStates: readonly PairingState[] = [
   {
-    name: 'section-reading',
+    // Nothing of either kind is known yet, so the whole page waits.
+    name: 'page-loading',
     before: (host) => host.answers.set('list', 'held'),
     // Past the wait that keeps a quick read from flashing its placeholder.
     reach: (page) => page.clock.runFor(400),
-    shows: 'Paired Workers',
+    shows: 'Loading workers…',
   },
-  { name: 'section-empty', shows: 'No Worker paired' },
+  { name: 'page-empty', shows: 'You can also pair one' },
+  {
+    name: 'page-first-paired',
+    async reach(page, host) {
+      await usedBy(page, host, 'active');
+      await press(page, 'Done');
+      await expect(dialog(page)).toHaveCount(0);
+    },
+    shows: "Interborough doesn't send them work yet; to run work elsewhere",
+  },
+  {
+    name: 'section-no-system-read',
+    before: (host) => {
+      host.workers = everyRow;
+      host.withheld = 'system:read';
+    },
+    shows: 'to read the workers.',
+  },
   {
     name: 'section-list',
     before: (host) => (host.workers = everyRow),
@@ -524,7 +557,7 @@ export async function openPairingState(page: Page, state: PairingState): Promise
   await host.stand(page);
   await page.clock.install();
   await page.goto('/health/workers');
-  await expect(pairedSection(page)).toBeVisible();
+  await expect(pairedSection(page).or(page.getByTestId('workers-state')).first()).toBeVisible();
   await state.reach?.(page, host);
   await expect(page.getByText(state.shows).first()).toBeVisible();
   return host;

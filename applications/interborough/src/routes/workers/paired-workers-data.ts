@@ -39,6 +39,9 @@ export const browserClock: PairingClock = {
 export const PAIRING_POLL_MILLISECONDS = 2_000;
 /** How often the list is read while nothing else asks for it. */
 export const LIST_POLL_MILLISECONDS = 30_000;
+/** What the section has to show: nothing yet, nobody paired and nothing to say of it, or something. */
+export type PairedStanding = 'reading' | 'none' | 'something';
+
 /** How long a call may take before it counts as no answer. */
 const ANSWER_LIMIT_MILLISECONDS = 10_000;
 /** When a code starts to say that it is about to expire. */

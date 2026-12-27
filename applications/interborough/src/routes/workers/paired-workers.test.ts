@@ -77,8 +77,9 @@ describe('AC1: the section', () => {
     const page = await open();
     const said = page.text(page.section);
     expect(said).toContain(
-      "Programs you paired on Interborough's computer. They can't run work yet; to run work elsewhere, connect a worker above.",
+      "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
     );
+    expect(said).not.toContain('connect a worker above');
     expect(said).toContain('No Worker paired');
     expect(said).toContain('Pair one to see it here.');
     expect(page.buttonsIn(page.section)).toEqual(['Pair a Worker']);
@@ -299,8 +300,7 @@ describe('AC4: the pairing dialog', () => {
     const said = page.text();
     for (const words of [
       'Pair Studio laptop',
-      'Run these in a terminal on the computer running Interborough.',
-      'From your Corvidae folder, run:',
+      "In a terminal on Interborough's computer, from your Corvidae folder, run:",
       '1. Set up the Worker',
       './applications/personal-worker/src/main.ts init',
       '2. Start pairing',
@@ -1213,17 +1213,177 @@ describe('AC13: the Weft workers', () => {
     expect(page.section.contains(summary)).toBe(false);
   });
 
-  test('with none, the empty state offers one secondary button', async () => {
-    routeHappyPaths(fleet, { workers: [], deployments: [], queues: [] });
+  test('with none but one paired, the empty state offers one secondary button', async () => {
+    routeHappyPaths(fleet, noFleet);
+    host.workers = [enrolled()];
     const page = new Page(clock, WorkersRoute);
     await settle();
-    const empty = page.view.getByTestId('workers-state');
-    expect(page.text(empty)).toContain('No workers connected');
-    const buttons = [...empty.querySelectorAll('.cinder-button')];
-    expect(buttons.map((button) => page.text(button as HTMLElement))).toEqual([
+    const empty = emptyState(page);
+    expect(page.text(empty)).toContain(
+      'Work runs inside Interborough. Connect a worker to run it elsewhere.',
+    );
+    expect(page.text(empty)).not.toContain('You can also pair one');
+    expect(secondaryButtons(page, empty)).toEqual([
       expect.stringContaining('How to connect a worker'),
     ]);
-    expect(buttons[0]!.classList.contains('button-variant-secondary')).toBe(true);
+    expect(empty.querySelector('[data-list-empty]')).toBeNull();
+    expect(page.text(page.section)).toContain(
+      "Interborough doesn't send them work yet; to run work elsewhere, connect a worker above.",
+    );
+  });
+});
+
+const noFleet = { workers: [], deployments: [], queues: [] };
+const emptyState = (page: Page): HTMLElement => page.view.getByTestId('workers-state');
+const noSection = (page: Page): boolean =>
+  page.view.queryByRole('region', { name: 'Paired Workers' }) === null;
+
+/** What the buttons in `root` say, all of which have to be secondary. */
+function secondaryButtons(page: Page, root: HTMLElement): string[] {
+  const buttons = [...root.querySelectorAll<HTMLElement>('.cinder-button')];
+  for (const button of buttons) {
+    expect(button.classList.contains('button-variant-secondary')).toBe(true);
+  }
+  return buttons.map((button) => page.text(button));
+}
+
+describe('a page with no Workers at all', () => {
+  test('is one empty state with both ways to get one', async () => {
+    routeHappyPaths(fleet, noFleet);
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(noSection(page)).toBe(true);
+    const empty = emptyState(page);
+    expect(empty.dataset['state']).toBe('empty');
+    expect(page.text(empty)).toContain(
+      "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, but Interborough doesn't send it work yet.",
+    );
+    expect(secondaryButtons(page, empty)).toEqual([
+      expect.stringContaining('How to connect a worker'),
+      'Pair a Worker',
+    ]);
+    expect(empty.querySelector('[data-list-empty="workers"]')).not.toBeNull();
+  });
+
+  test('without `settings:write` it offers no pairing', async () => {
+    host.scopes = [];
+    routeHappyPaths(fleet, noFleet);
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(page.text(emptyState(page))).toContain('You can also pair one');
+    expect(secondaryButtons(page, emptyState(page))).toEqual([
+      expect.stringContaining('How to connect a worker'),
+    ]);
+  });
+
+  test('is loading until both lists have answered, whichever is first', async () => {
+    routeHappyPaths(fleet, noFleet);
+    const answer = Promise.withResolvers<unknown>();
+    host.on('list', () => answer.promise);
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(emptyState(page).dataset['state']).toBe('loading');
+    expect(noSection(page)).toBe(true);
+    answer.resolve({ workers: [] });
+    await settle();
+    expect(emptyState(page).dataset['state']).toBe('empty');
+    expect(noSection(page)).toBe(true);
+  });
+
+  test('while the Weft reads are awaited, an empty paired list says nothing yet', async () => {
+    for (const method of ['weft.workers.list', 'weft.task.queues.list', 'weft.tasks.diagnostics']) {
+      fleet.deferJsonRpcMethod(method);
+    }
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(emptyState(page).dataset['state']).toBe('loading');
+    expect(noSection(page)).toBe(true);
+  });
+
+  test('a paired list that fails keeps the two parts, until it answers', async () => {
+    routeHappyPaths(fleet, noFleet);
+    host.refuse('list', 500);
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(page.view.getAllByRole('heading', { name: 'No workers connected' })).toHaveLength(1);
+    expect(emptyState(page).querySelector('[data-list-empty]')).toBeNull();
+    expect(page.text(page.section)).toContain("Couldn't load paired Workers.");
+    host.usual('list');
+    const again = within(page.section).getByRole('button', { name: 'Try again' });
+    again.focus();
+    await page.press('Try again', page.section);
+    expect(noSection(page)).toBe(true);
+    expect(secondaryButtons(page, emptyState(page))).toHaveLength(2);
+    expect(document.activeElement).toBe(
+      page.view.getByRole('heading', { name: 'No workers connected' }),
+    );
+  });
+
+  test('not an administrator: the two parts', async () => {
+    routeHappyPaths(fleet, noFleet);
+    host.refuse('list', 403);
+    const page = new Page(clock, WorkersRoute);
+    await settle();
+    expect(emptyState(page).dataset['state']).toBe('empty');
+    expect(page.text(page.section)).toContain(
+      'Only a workspace administrator can see or pair Workers.',
+    );
+  });
+
+  test('the first Worker is paired over the change of layout, and focus goes to the heading', async () => {
+    const page = new Page(clock, undefined, 'empty');
+    await settle();
+    const opener = within(emptyState(page)).getByRole('button', { name: 'Pair a Worker' });
+    opener.focus();
+    await page.press('Pair a Worker', emptyState(page));
+    const dialog = page.dialog;
+    await fireEvent.input(within(dialog!).getByLabelText('Name'), {
+      target: { value: 'Studio laptop' },
+    });
+    await page.press('Create code');
+    expect(noSection(page)).toBe(true);
+    host.workers = [enrolled({ state: 'confirmed' })];
+    host.on('pairing.get', used(FIRST));
+    await clock.pass(2_000);
+    // The row is behind the dialog, which is the same one and still waiting.
+    expect(page.section.querySelectorAll('[data-worker]')).toHaveLength(1);
+    expect(page.dialog).toBe(dialog);
+    expect(page.text()).toContain('A Worker used your code. Waiting for the command to finish…');
+    host.workers = [enrolled()];
+    await clock.pass(2_000);
+    expect(page.dialog).toBe(dialog);
+    expect(page.text()).toContain('Worker paired');
+    expect(page.text()).toContain(FIRST);
+    await page.press('Done');
+    await page.closed();
+    expect(document.activeElement).toBe(
+      within(page.section).getByRole('heading', { name: 'Paired Workers' }),
+    );
+  });
+
+  test('a dialog that is cancelled gives focus back to the button in the state', async () => {
+    const page = new Page(clock, undefined, 'empty');
+    await settle();
+    const opener = within(emptyState(page)).getByRole('button', { name: 'Pair a Worker' });
+    opener.focus();
+    await page.press('Pair a Worker', emptyState(page));
+    await page.press('Cancel');
+    await page.closed();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  test('the last Worker going while a notice is up keeps the notice', async () => {
+    host.workers = [enrolled()];
+    const page = new Page(clock, undefined, 'empty');
+    await settle();
+    await page.openRemoval(FIRST);
+    host.workers = [];
+    await page.confirmRemoval(FIRST);
+    await page.closed();
+    expect(page.text(page.section)).toContain('Interborough no longer lists this Worker.');
+    await page.press(/dismiss|close/i, page.section);
+    expect(noSection(page)).toBe(true);
+    expect(emptyState(page).dataset['state']).toBe('empty');
   });
 });
 

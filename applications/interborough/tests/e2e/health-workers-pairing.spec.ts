@@ -98,7 +98,7 @@ async function takePairing(page: Page) {
 }
 
 async function showCode(page: Page, name: string) {
-  await pairedSection(page).getByRole('button', { name: 'Pair a Worker' }).click();
+  await page.getByRole('button', { name: 'Pair a Worker' }).click();
   await dialog(page).getByLabel('Name').fill(name);
   await dialog(page).getByRole('button', { name: 'Create code' }).click();
   return takePairing(page);
@@ -301,18 +301,33 @@ test.describe('personal worker enrollment, in every state', () => {
     });
   }
 
-  test('the section stays where it is while its list is read', async ({ page, context }) => {
-    const empty = await context.newPage();
-    await openPairingState(page, pairingState('section-reading'));
-    await openPairingState(empty, pairingState('section-empty'));
-    const top = async (of: Page) => {
-      const box = await pairedSection(of)
-        .getByRole('heading', { name: 'Paired Workers' })
-        .boundingBox();
-      return box?.y;
-    };
-    expect(await top(page)).toBe(await top(empty));
+  test('the first Worker is paired from the empty page, whose layout changes behind the dialog', async ({
+    page,
+  }) => {
+    await openPairingState(page, pairingState('dialog-paired'));
+    // The row is there already, and the dialog still has its check to make.
+    await expect(pairedSection(page).locator('[data-worker]')).toHaveCount(1);
+    await expect(dialog(page).getByText('Worker paired')).toBeVisible();
+    await dialog(page).getByRole('button', { name: 'Done' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(
+      pairedSection(page).getByRole('heading', { name: 'Paired Workers' }),
+    ).toBeFocused();
   });
+
+  for (const [name, first] of [
+    ['dialog-name', 'The Worker must be on the same computer as Interborough.'],
+    ['dialog-code', "In a terminal on Interborough's computer"],
+  ] as const) {
+    test(`${name} has nothing to announce, and leaves no gap for it`, async ({ page }) => {
+      await openPairingState(page, pairingState(name));
+      const { body, words } = await readBoxes(page, {
+        body: dialog(page).getByTestId('pair-worker'),
+        words: dialog(page).getByText(first),
+      });
+      expect(Math.abs(words.y - body.y)).toBeLessThan(1);
+    });
+  }
 
   test('a copy that fails says so where the button is, on a short phone', async ({ page }) => {
     await resizeAndSettle(page, { width: 320, height: 568 });

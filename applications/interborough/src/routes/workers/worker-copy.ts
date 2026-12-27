@@ -63,6 +63,9 @@ export const WORKER_COPY = {
     empty: {
       title: 'No workers connected',
       description: 'Work runs inside Interborough. Connect a worker to run it elsewhere.',
+      /** When no Worker is paired either, so the page has nothing else to say it. */
+      wholeDescription:
+        "Work runs inside Interborough. Connect a worker to run it elsewhere. You can also pair one on Interborough's computer, but Interborough doesn't send it work yet.",
       howToConnect: 'How to connect a worker',
       /** The guide that says how: Weft's remote workers guide, in the public repository. */
       guideAddress:
@@ -207,7 +210,10 @@ export const UNPAIR_COMMAND = `${WORKER_COMMAND} unpair`;
 export const PAIRED_WORKER_COPY = {
   title: 'Paired Workers',
   description:
-    "Programs you paired on Interborough's computer. They can't run work yet; to run work elsewhere, connect a worker above.",
+    "Programs you paired on Interborough's computer. Interborough doesn't send them work yet.",
+  /** While the state that says how to connect a worker is above it. */
+  descriptionUnderEmpty:
+    "Programs you paired on Interborough's computer. Interborough doesn't send them work yet; to run work elsewhere, connect a worker above.",
   pair: 'Pair a Worker',
   removeAccess: 'Remove access',
   tryAgain: 'Try again',
@@ -242,8 +248,7 @@ export const PAIRED_WORKER_COPY = {
     cancelled: 'This code was cancelled.',
     cancelling: 'Cancelling the code…',
     checking: 'Checking whether the code was used…',
-    where: 'Run these in a terminal on the computer running Interborough.',
-    fromFolder: 'From your Corvidae folder, run:',
+    where: "In a terminal on Interborough's computer, from your Corvidae folder, run:",
     setUp: '1. Set up the Worker',
     start: '2. Start pairing',
     paste: '3. When it asks "Pairing code:", paste this code. Nothing shows as you paste.',

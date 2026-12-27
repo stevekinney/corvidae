@@ -150,9 +150,7 @@
 
 /* A Health tab showing its first use passes the frame's spare height down to its state, so it
  * centres in the room under the tab strip as a Capabilities tab's does (owner, 2026-12-15). Each
- * box between the panel and the state is a flex column already; it only has to grow. The Workers
- * tab is not one of these: "Paired Workers" follows its state, and would move each time its own
- * content changed the height left over. */
+ * box between the panel and the state is a flex column already; it only has to grow. */
 .ib-health-frame__tabs:has([data-list-empty]) {
   flex-grow: 1;
 }
@@ -162,8 +160,8 @@
   flex-direction: column;
 }
 
-.ib-health-frame__panel:not(:has(.ib-paired-workers)) :has(> [data-list-empty]),
-.ib-health-frame__panel:not(:has(.ib-paired-workers)) :has(> * > [data-list-empty]) {
+.ib-health-frame__panel:has([data-list-empty]) :has(> [data-list-empty]),
+.ib-health-frame__panel:has([data-list-empty]) :has(> * > [data-list-empty]) {
   flex-grow: 1;
 }
 

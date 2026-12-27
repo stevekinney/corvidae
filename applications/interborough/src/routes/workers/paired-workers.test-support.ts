@@ -219,14 +219,19 @@ export class Page {
   readonly queryClient = createQueryClient();
   store!: PrincipalStore;
 
-  constructor(clock: PairingClock, component: Component<any> = PairedWorkersSection) {
+  constructor(
+    clock: PairingClock,
+    component: Component<any> = PairedWorkersSection,
+    /** What the page shows above the section, which the page itself says when it is the one drawn. */
+    above: 'loading' | 'empty' | 'other' = 'other',
+  ) {
     // The page's own reads fail at once, not after the retries a test would wait for.
     this.queryClient.setDefaultOptions({
       queries: { ...this.queryClient.getDefaultOptions().queries, retry: false },
     });
     this.view = renderPage(component, {
       queryClient: this.queryClient,
-      componentProps: component === PairedWorkersSection ? { clock } : {},
+      componentProps: component === PairedWorkersSection ? { clock, above } : {},
       onPrincipalStore: (store: PrincipalStore) => (this.store = store),
     });
   }
