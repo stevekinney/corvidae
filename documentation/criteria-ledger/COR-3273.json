@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3273",
+  "branch": "steve/cor-3273-worker-connection",
+  "checkedAt": "7ab01cef5400f1b38777312ff631c5c386d92db7",
+  "briefVersion": "1b3a75222a64",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.integration.test.ts, exit 0; command-line.test.ts; worker-start.integration.test.ts pins --engine"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0 (49 of 49 cases)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/server/authorize-task-queue.test.ts, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/server/worker-admission-policy.test.ts, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0; applications/interborough/src/host/worker-presence.integration.test.ts, exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/workers/paired-workers.test.ts, exit 0"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/workers/paired-workers.test.ts, exit 0; health-workers-pairing.spec.ts on a Sprite, exit 0. The Deployments tab still lists the build."
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/worker-presence.test.ts, exit 0; applications/interborough/src/host/worker-presence.integration.test.ts, exit 0"
+    }
+  ]
+}
