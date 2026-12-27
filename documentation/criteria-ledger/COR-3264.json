@@ -1,7 +1,7 @@
 {
   "issue": "COR-3264",
   "branch": "steve/cor-3264-worker-pairing",
-  "checkedAt": "2fbe0b6b8324f3f00dd27c5cc50feb40b2833da1",
+  "checkedAt": "e588b22c1eca5d8c58643087e4488e25ba6f6620",
   "briefVersion": "ee0a1f060f3a",
   "status": "READY",
   "criteria": [
@@ -63,12 +63,12 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "health-workers-pairing.spec.ts: 'a paired Worker with the name of a connected one changes nothing about the connected ones'; health-workers*, 05, 06 and 19 specs unchanged and passing"
+      "evidence": "health-workers-pairing.spec.ts: 'a paired Worker with the name of a connected one changes nothing about the connected ones'; health-workers* specs passing; one line of health-workers-states.spec.ts changed for amendment 2"
     },
     {
       "id": "AC13",
       "status": "met-on-branch",
-      "evidence": "paired-workers.test.ts: 'with none, the empty state offers one secondary button'; existing component and health-workers-states tests pass unchanged; the round-2 design review is the coordinator's"
+      "evidence": "paired-workers.test.ts: describe 'a page with no Workers at all' and 'with none but one paired, the empty state offers one secondary button'; 15-view-states.spec.ts unchanged and passing; index-states.test.ts and health-workers-states.spec.ts now expect the second button, as amendment 2 says"
     },
     {
       "id": "AC14",
