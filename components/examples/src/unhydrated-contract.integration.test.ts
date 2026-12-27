@@ -15,9 +15,12 @@ import {
   compareExemptions,
   describeViolations,
   discoverContractComponents,
+  judgeDocument,
+  judgeInput,
   judgeServerRender,
   renderContractExamples,
   SERVER_RULES,
+  unjudgedComponents,
   unrenderedComponents,
   untracedComponents,
 } from '../browser/fixture-support/scripts/unhydrated-contract.ts';
@@ -41,6 +44,10 @@ process.stdout.write(
   `No example passes these ${untraced.length} components text the server rules check: ${untraced.join(', ')}\n` +
     'The server rules never check text inside {#if} or {#await} blocks, or in named snippets.\n',
 );
+const unjudged = unjudgedComponents(components);
+process.stdout.write(
+  `No class names these ${unjudged.length} components, so what each draws is judged as what surrounds it: ${unjudged.map(({ id }) => id).join(', ')}\n`,
+);
 
 describe('the server HTML of every Cinder example', () => {
   test("reads every component's metadata, exemptions and their reasons included", () => {
@@ -58,5 +65,31 @@ describe('the server HTML of every Cinder example', () => {
 
   test('keeps no exemption a component no longer needs', () => {
     expect(stale).toEqual([]);
+  });
+
+  test('judges no component it cannot tell apart under an exemption of another', () => {
+    expect(unjudged.filter(({ coveredBy }) => coveredBy.length > 0)).toEqual([]);
+  });
+
+  // `Segment` draws only classes named after the control around it, which is exempted.
+  test('judges a hidden Segment as a Segment, not as the control that holds it', () => {
+    const rendered = {
+      component: 'segmented-control',
+      path: '',
+      sourcePath: '',
+      source: '<Segment>Weekly</Segment>',
+      tags: new Set<string>(),
+      texts: [],
+      fields: [],
+      records: [],
+      messages: [],
+    };
+    const page = parseHtml(
+      '<div class="cinder-segmented-control" style="overflow-x: visible; overflow-y: visible"><button class="cinder-segmented-control-option" style="opacity: 0">Weekly</button></div>',
+    );
+    const findings = judgeDocument(judgeInput(rendered, components, true), page);
+    expect(findings.map(({ component, rule }) => `${component}: ${rule}`)).toEqual([
+      'segment: content-visible',
+    ]);
   });
 });

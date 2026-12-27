@@ -56,6 +56,8 @@ export type ContractComponent = {
   takesChildren: boolean;
   /** Whether it is Chat's, Editor's or Terminal's, which class their elements bare. */
   otherPackage: boolean;
+  /** The classes its markup writes, without element or modifier. */
+  drawnClasses: readonly string[];
   exemptions: readonly UnhydratedExemption[];
 };
 
@@ -133,6 +135,100 @@ export function declaredExemptions(): { component: string; rules: UnhydratedRule
   });
 }
 
+/** A class without its element or modifier: `cinder-table` of `cinder-table__cell--selection`. */
+const baseOf = (name: string) => name.replace(/(?:__|--).*$/u, '');
+
+const WHOLE_CLASSES = /^(?:\s*cinder-[a-z0-9_-]+)+\s*$/u;
+
+/** The classes a component's own source writes, on its elements and on what it hands a class. */
+function drawnClasses(directory: string): string[] {
+  const classes = new Set<string>();
+  const files = new Bun.Glob('**/*.svelte').scanSync({ cwd: directory, absolute: true });
+  for (const path of files) {
+    if (/\/(?:examples|tests?)\/|\/_|\.(?:test|fixture)\./u.test(path.slice(directory.length))) {
+      continue;
+    }
+    const source = readFileSync(path, 'utf8');
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) return value.forEach(visit);
+      if (typeof value !== 'object' || value === null) return;
+      const node = value as Node;
+      if (node.type === 'Attribute' && (node as Attribute).name === 'class') {
+        const written = source.slice(node.start, node.end);
+        for (const [name] of written.matchAll(/[a-z][a-z0-9_]*-[a-z0-9_-]+/gu)) {
+          classes.add(baseOf(name));
+        }
+      }
+      // A class a script builds up is a whole string of them; a selector, which opens with a dot,
+      // is someone else's class being looked for.
+      const literal = (node as { value?: unknown }).value;
+      if (node.type === 'Literal' && typeof literal === 'string' && WHOLE_CLASSES.test(literal)) {
+        for (const name of literal.trim().split(/\s+/u)) classes.add(baseOf(name));
+      }
+      Object.values(node).forEach(visit);
+    };
+    const { module, instance, fragment } = parse(source, { modern: true }) as unknown as Node;
+    visit([module, instance, fragment]);
+  }
+  return [...classes];
+}
+
+/** Whether a class names the component by the rule its package follows. */
+const namedBy = ({ id, otherPackage }: ContractComponent, name: string) =>
+  name === `cinder-${id}` || (otherPackage && (name === id || name.startsWith(`${id}-`)));
+
+/**
+ * The classes that name no component, of a component none of whose classes name it: `Segment`
+ * draws `cinder-segmented-control-option`, which would otherwise be judged as the control around
+ * it. A class more than one component writes belongs to none of them.
+ */
+function classOwners(components: ReadonlyMap<string, ContractComponent>): Record<string, string> {
+  const all = [...components.values()];
+  const writers = new Map<string, number>();
+  for (const name of all.flatMap(({ drawnClasses: drawn }) => drawn)) {
+    writers.set(name, (writers.get(name) ?? 0) + 1);
+  }
+  const owners: Record<string, string> = {};
+  for (const component of all) {
+    if (component.drawnClasses.some((name) => namedBy(component, name))) continue;
+    for (const name of component.drawnClasses) {
+      const named = all.some((other) => namedBy(other, name));
+      if (name.startsWith('cinder-') && !named && writers.get(name) === 1) {
+        owners[name] = component.id;
+      }
+    }
+  }
+  return owners;
+}
+
+/**
+ * The components the judge knows no element of, so what they draw is judged as whatever surrounds
+ * it, and, for each, the other components whose exemptions would cover its classed elements.
+ */
+export function unjudgedComponents(
+  components: ReadonlyMap<string, ContractComponent>,
+): { id: string; coveredBy: string[] }[] {
+  const owning = new Set(Object.values(classOwners(components)));
+  const all = [...components.values()];
+  return all
+    .filter(
+      (component) =>
+        !owning.has(component.id) &&
+        !component.drawnClasses.some((name) => namedBy(component, name)),
+    )
+    .map((component) => ({
+      id: component.id,
+      coveredBy: all
+        .filter(
+          (other) =>
+            other.exemptions.length > 0 &&
+            component.drawnClasses.some((name) => namedBy(other, name)),
+        )
+        .map(({ id }) => id),
+    }))
+    .toSorted((left, right) => left.id.localeCompare(right.id));
+}
+
 /** Every component the rules bind, from its metadata, and the metadata that does not read. */
 export function discoverContractComponents(): {
   components: Map<string, ContractComponent>;
@@ -165,6 +261,7 @@ export function discoverContractComponents(): {
       takesChildren:
         Object.hasOwn(schema.properties ?? {}, 'children') || /\bchildren\??:/u.test(types),
       otherPackage: !cinder,
+      drawnClasses: drawnClasses(directory),
       exemptions: read.metadata.unhydratedExemptions ?? [],
     });
   }
@@ -514,6 +611,8 @@ export type JudgeInput = {
   ids: string[];
   /** The ids of them that bare classes name. */
   others: string[];
+  /** Classes that name no component, and the one that draws each: {@link classOwners}. */
+  owners: Record<string, string>;
   /** The component to blame where no class says which. */
   fallback: string;
   callerForm: string;
@@ -554,6 +653,8 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
       for (const name of classes) {
         const id = /^cinder-(.+?)(?:__|--|$)/u.exec(name)?.[1];
         if (id !== undefined && ids.has(id)) return id;
+        const owner = input.owners[name.replace(/(?:__|--).*$/u, '')];
+        if (owner !== undefined) return owner;
       }
     }
     return undefined;
@@ -742,6 +843,7 @@ export function judgeInput(
     records,
     ids: [...components.keys()],
     others: [...components.values()].filter(({ otherPackage }) => otherPackage).map(({ id }) => id),
+    owners: classOwners(components),
     fallback: component,
     callerForm: CALLER_FORM,
     visibility,
