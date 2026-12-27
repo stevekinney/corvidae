@@ -437,7 +437,8 @@ describe('a home a newer program wrote to', () => {
   test('run replaces a newer live.json that doctor refused, and serves', async () => {
     const home = await createHome();
     writeNewerLive(home.home);
-    expectLiveRefused(home.home, (await home.run('doctor')).output);
+    const { output } = await home.run('doctor');
+    expectLiveRefused(home.home, output);
 
     let serving: unknown;
     const stopped = await home.run('run openai', async (output) => {

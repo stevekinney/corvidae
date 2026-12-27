@@ -36,6 +36,11 @@ async function doctor(world: World) {
   return { code, report: reportSchema.parse(JSON.parse(output)) };
 }
 
+async function liveOf(world: World) {
+  const { report } = await doctor(world);
+  return report.live;
+}
+
 const stoppedLive = (lastRegistration: unknown): Report['live'] => ({
   ...nothingLive,
   state: 'stopped',
@@ -100,7 +105,7 @@ const served = await scenario(async () => {
   // A requested stop.
   expect(await stop(worker)).toMatchObject({ code: 0, errors: '' });
   expect(recordOf(world)).toMatchObject({ state: 'stopped', healthy: false, ready: false });
-  expect((await doctor(world)).report.live).toEqual(stoppedLive(record['lastRegistration']));
+  expect(await liveOf(world)).toEqual(stoppedLive(record['lastRegistration']));
 
   // A second stop during a call.
   const second = await world.ready('openai');
@@ -112,7 +117,7 @@ const served = await scenario(async () => {
   expect(await second.finished).toMatchObject({ code: 0, errors: '' });
   held.release();
   expect(recordOf(world)).toMatchObject({ state: 'stopped' });
-  expect((await doctor(world)).report.live.state).toBe('stopped');
+  expect(await liveOf(world)).toMatchObject({ state: 'stopped' });
 
   // A kill leaves the record as it last was, which nothing believes.
   world.state.answer = answered;
@@ -132,11 +137,10 @@ const served = await scenario(async () => {
   // A revocation.
   const fourth = await world.ready('openai');
   await world.controller.ownerRevokes(claim.installationId);
-  expect((await fourth.finished).code).toBe(3);
+  const revoked = await fourth.finished;
+  expect(revoked.code).toBe(3);
   expect(recordOf(world)).toMatchObject({ state: 'stopped' });
-  expect((await doctor(world)).report.live).toEqual(
-    stoppedLive(recordOf(world)['lastRegistration']),
-  );
+  expect(await liveOf(world)).toEqual(stoppedLive(recordOf(world)['lastRegistration']));
 
   expect(readFileSync(livePath(world), 'utf8')).not.toMatch(/MARKER|sk-synthetic/);
   expect(world.leaked()).toEqual([]);
@@ -153,7 +157,7 @@ const unwritten = await scenario(async () => {
   expect(await stop(worker)).toMatchObject({ code: 0, errors: unwritable });
   expect(world.receipts()).toMatchObject([{ observationId: task.operationId }]);
   expect(existsSync(join(world.home, 'live.json.tmp'))).toBe(false);
-  expect((await doctor(world)).report.live).toEqual(nothingLive);
+  expect(await liveOf(world)).toEqual(nothingLive);
 });
 
 // AC2.

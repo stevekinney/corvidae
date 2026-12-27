@@ -79,7 +79,11 @@ async function createHome() {
     const report = reportSchema.parse(JSON.parse(result.output));
     return { ...result, report };
   }
-  return { home, path, write, hold, doctor };
+  async function live(now?: number) {
+    const { report } = await doctor(now);
+    return report.live;
+  }
+  return { home, path, write, hold, doctor, live };
 }
 
 describe('doctor with the guard held', () => {
@@ -99,21 +103,21 @@ describe('doctor with the guard held', () => {
     const home = await createHome();
     home.hold();
     home.write(record);
-    expect((await home.doctor(epoch + 30_001)).report.live).toEqual(silent);
+    expect(await home.live(epoch + 30_001)).toEqual(silent);
   });
 
   test('does not believe a record written in the future', async () => {
     const home = await createHome();
     home.hold();
     home.write(record);
-    expect((await home.doctor(epoch - 1)).report.live).toEqual(silent);
+    expect(await home.live(epoch - 1)).toEqual(silent);
   });
 
   test('does not believe the record of another holder', async () => {
     const home = await createHome();
     home.hold();
     home.write({ ...record, holder: 'token-of-an-earlier-run' });
-    expect((await home.doctor()).report.live).toEqual(silent);
+    expect(await home.live()).toEqual(silent);
   });
 
   test.each([
@@ -178,7 +182,8 @@ describe('doctor with the guard held', () => {
     expect(report.guard).toBe('held');
     expect(report.live).toEqual(silent);
     answered.reject(new Error('No code.'));
-    expect((await pairing).code).not.toBe(0);
+    const { code } = await pairing;
+    expect(code).not.toBe(0);
   });
 });
 
@@ -202,14 +207,14 @@ describe('doctor with the guard free', () => {
     async (state) => {
       const home = await createHome();
       home.write({ ...record, state });
-      expect((await home.doctor()).report.live).toEqual(silent);
+      expect(await home.live()).toEqual(silent);
     },
   );
 
   test('has no registration time to report when none was recorded', async () => {
     const home = await createHome();
     home.write({ ...record, state: 'stopped', lastRegistration: null });
-    expect((await home.doctor()).report.live.lastRegistration).toBe('unknown');
+    expect(await home.live()).toMatchObject({ lastRegistration: 'unknown' });
   });
 
   test('prints an empty list of capabilities as none', async () => {
