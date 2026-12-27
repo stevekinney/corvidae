@@ -1,0 +1,94 @@
+{
+  "issue": "COR-3664",
+  "branch": "steve/cor-3664-approval-owner",
+  "checkedAt": "ce78952e19b852d82b2607c8c218c1cf819c5ad1",
+  "briefVersion": "2cf455a624d3",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-authority.test.ts exit 0: each answer, a rejection, and the refusal with execution"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-authority.test.ts exit 0: a key and a missing principal are refused as NOT_FOUND on every path"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/bureau-reviews-operations.test.ts exit 0: only an accepted principal lists, gets and finds an approval"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-authority.test.ts exit 0: allow-all and remembered approvals in a run a key began"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/approval-authority.test.ts and packages/armorer/src/approval-lifetime.test.ts exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-approval-authority.test.ts exit 0"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: what cancels a waiting call and what does not"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: a person who manages the workspace answers, for 24 hours"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/host-a2a-approvals.test.ts exit 0: a run whose record does not say how it began"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/a2a-opt-in.test.ts exit 0; applications/interborough/tests/e2e/settings-a2a.spec.ts passed"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "packages/bureau/src/http/bureau-reviews-operations.test.ts exit 0; applications/interborough/tests/e2e/31-reviews.spec.ts passed at 375, 390, 1280 and 1920 px"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-panes.test.ts and applications/interborough/src/application/notification-items.test.ts exit 0"
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/reviews/reviews-page.test.ts and applications/interborough/src/routes/home/home-rows.test.ts exit 0"
+    }
+  ]
+}
