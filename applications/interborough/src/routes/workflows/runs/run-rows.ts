@@ -30,7 +30,7 @@ import {
 } from '~/src/lib/bureau-tasks.ts';
 import { chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
 import { calendarDay, clockTime, dateLine, waitingFor, zoneLabel } from '~/src/lib/format/clock.ts';
-import { attemptsCost, type AttemptsCost } from '~/src/lib/format/cost.ts';
+import { attemptsCost, costPartOf, type AttemptsCost } from '~/src/lib/format/cost.ts';
 import { chatSessionPath, goalPath } from '~/src/lib/identifier-paths.ts';
 import { oneLine } from '~/src/lib/one-line.ts';
 import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
@@ -569,7 +569,7 @@ function taskRow(
     startedAt,
     updatedAt,
     durationMs: isTerminalState(task.status) ? Math.max(0, updatedAt - startedAt) : null,
-    cost: attemptsCost([{ usage: { costUsd: task.usage?.costUsd ?? null } }]),
+    cost: task.usage == null ? null : attemptsCost([{ usage: task.usage }]),
     attempt: null,
     checkNotMet: false,
     workflowType: workflow?.type ?? null,
@@ -656,7 +656,7 @@ const INSTANCE_STATUS_ORDER: readonly TaskState[] = [
  * cost, partial when a step has none, and `null` when none has one.
  */
 function stepsCost(steps: readonly RunRow[]): AttemptsCost | null {
-  return attemptsCost(steps.map((step) => ({ usage: { costUsd: step.cost?.costUsd ?? null } })));
+  return attemptsCost(steps.map((step) => ({ usage: costPartOf(step.cost) })));
 }
 
 /** One instance of a workflow file, from the rows of its steps: the run a person started. */

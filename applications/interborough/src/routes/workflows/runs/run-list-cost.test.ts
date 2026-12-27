@@ -137,6 +137,75 @@ describe('the cost of an instance of a workflow file', () => {
   });
 });
 
+describe('the cost text in the Cost column (COR-3266)', () => {
+  const recorded = (
+    costUsd: number | null,
+    extra: Partial<NonNullable<TaskView['usage']>>,
+  ): NonNullable<TaskView['usage']> => ({ ...usage(costUsd), ...extra });
+  const textOf = (rows: readonly RunRow[]): (string | undefined)[] =>
+    rows.map((row) => {
+      cleanup();
+      return cellOf(row);
+    });
+
+  test.each([
+    ['$0.12', recorded(0.12, { costBasis: 'reported' })],
+    ['$0.12 (estimated)', recorded(0.12, { costBasis: 'mixed' })],
+    ['At least $0.12', recorded(0.12, { costBasis: 'reported', costIncomplete: true })],
+    [
+      'At least $0.12 (estimated)',
+      recorded(0.12, { costBasis: 'estimated', costIncomplete: true }),
+    ],
+    ['Price unknown', recorded(null, { costIncomplete: true, billing: ['plan'] })],
+  ] as const)('AC11: a run’s row says `%s`', (words, reported) => {
+    const rows = rowsOf(taskFixture({ id: 'run-a', status: 'completed', usage: reported }));
+
+    expect(textOf(rows)).toEqual([words]);
+  });
+
+  test('AC11: a goal’s attempt says its task’s cost text', () => {
+    const goal = goalFixture('goal-1', {
+      attempts: [goalAttemptFixture('goal-1-a0', { usage: { steps: 1, tokens: 1, costUsd: 0.5 } })],
+    });
+    const rows = runListRows(
+      buildRunRows({
+        tasks: [
+          taskFixture({
+            id: 'goal-1-a0',
+            status: 'completed',
+            usage: recorded(0.5, { costBasis: 'estimated' }),
+          }),
+        ],
+        goals: [goal],
+        chats: [],
+      }),
+    );
+
+    expect(textOf(rows)).toEqual(['$0.50 (estimated)']);
+  });
+
+  test('AC16: a workflow instance’s row carries its steps’ marks', () => {
+    const step = (id: string, reported: NonNullable<TaskView['usage']>) =>
+      taskFixture({
+        id,
+        status: 'completed',
+        origin: { kind: 'parent', parentRunId: 'instance-1' },
+        usage: reported,
+      });
+
+    const rows = rowsOf(
+      step('s1', recorded(0.25, { costBasis: 'estimated' })),
+      step('s2', recorded(null, { costIncomplete: true })),
+    );
+
+    expect(textOf(rows)).toEqual(['At least $0.25 (estimated)']);
+    cleanup();
+    expect(textOf(rowsOf(step('s1', recorded(null, { costIncomplete: true }))))).toEqual([
+      'Price unknown',
+    ]);
+  });
+});
+
 describe('the Cost column of a row', () => {
   test('AC4: shows a cost as an amount, and shows no cell for a run with none', () => {
     const [priced, unpriced] = rowsOf(
