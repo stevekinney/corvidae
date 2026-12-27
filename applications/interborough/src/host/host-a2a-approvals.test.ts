@@ -1,0 +1,699 @@
+/**
+ * COR-3664 — a tool call an A2A caller's task waits on, on the real host: a person who manages the
+ * workspace answers it, for 24 hours; it is canceled once its agent is not shared or no A2A key
+ * works. Every home is a fresh directory, every key is issued in it, and only the model is a stub.
+ */
+import { principalFromApiKey } from '@lostgradient/backchannel';
+import { resolveProviderGenerate, type WorkspaceMembership } from '@lostgradient/bureau';
+import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { createTool, type Tool } from 'armorer';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as client from 'openid-client';
+import { z } from 'zod';
+
+import { startHost, type Host, type HostOptions } from './host.ts';
+import { createSyntheticIssuer } from './server-integration/synthetic-issuer.test-support.ts';
+import { writeProviderHome } from './stub-provider.ts';
+
+const HOUR = 60 * 60 * 1000;
+
+// A JSON-RPC body read back from the wire: each test asserts the shape it needs.
+type Json = any;
+
+const directories: string[] = [];
+const hosts = new Set<Host>();
+const issuers: { stop(force: boolean): unknown }[] = [];
+
+/** The origin people sign in at on a host with members. */
+const SHARED_ORIGIN = 'https://settings.example';
+
+afterEach(async () => {
+  for (const host of hosts) await host.close();
+  hosts.clear();
+  for (const issuer of issuers.splice(0)) await issuer.stop(true);
+  for (const directory of directories.splice(0)) {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+/** Real services whose clock a test moves ahead at once: the timers stay the process's own. */
+function movableRuntime() {
+  const runtime = createDefaultRuntimeServices();
+  let ahead = 0;
+  const now = () => runtime.clock.now() + ahead;
+  return {
+    ...runtime,
+    clock: { now, nowISO: () => new Date(now()).toISOString() },
+    moveTo: (milliseconds: number) => {
+      ahead = milliseconds;
+    },
+  };
+}
+
+/** A model that asks for `charge-card` when a person spoke last, and says it is done after a tool. */
+const modelClient = {
+  messages: {
+    create: async (body: { messages: { content: unknown }[] }) => {
+      const blocks: unknown = body.messages.at(-1)?.content;
+      const last: unknown = Array.isArray(blocks) ? blocks.at(-1) : undefined;
+      const afterTool = (last as { type?: string } | undefined)?.type === 'tool_result';
+      return {
+        id: 'message-1',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-sonnet-5',
+        content: afterTool
+          ? [{ type: 'text', text: 'Done.' }]
+          : [
+              {
+                type: 'tool_use',
+                id: `toolu_${crypto.randomUUID()}`,
+                name: 'charge-card',
+                input: { cents: 4242 },
+              },
+            ],
+        stop_reason: afterTool ? 'end_turn' : 'tool_use',
+        stop_sequence: null,
+        usage: { input_tokens: 1, output_tokens: 1 },
+      };
+    },
+  },
+};
+
+const resolveProvider: NonNullable<HostOptions['resolveProviderGenerate']> = (
+  definitions,
+  provider,
+  streamEventTarget,
+  streaming,
+) =>
+  resolveProviderGenerate(
+    definitions,
+    Object.assign({}, provider, { client: modelClient }),
+    streamEventTarget,
+    streaming,
+  );
+
+const agentFile = (a2a: boolean) =>
+  [
+    '---',
+    'name: Payer',
+    'model: anthropic/sonnet',
+    'tools: [charge-card]',
+    `a2a: ${a2a}`,
+    '---',
+    'Charge the card.',
+    '',
+  ].join('\n');
+
+function chargeTool(charges: number[]): Tool {
+  return createTool({
+    name: 'charge-card',
+    version: '1.0.0',
+    description: 'Charge a payment card',
+    input: z.object({ cents: z.number() }),
+    metadata: { mutates: true },
+    async execute({ cents }) {
+      charges.push(cents);
+      return { charged: cents };
+    },
+  });
+}
+
+/** One home the host opens as often as a test likes, over one clock. */
+async function createHome(options: Partial<HostOptions> = {}) {
+  const home = await mkdtemp(join(tmpdir(), 'interborough-a2a-approvals-'));
+  directories.push(home);
+  await writeProviderHome(home);
+  await mkdir(join(home, 'agents'), { recursive: true });
+  const agentPath = join(home, 'agents', 'payer.md');
+  await writeFile(agentPath, agentFile(true));
+  const charges: number[] = [];
+  const runtime = movableRuntime();
+  const start = async (more: Partial<HostOptions> = {}): Promise<Host> => {
+    const host = await startHost({
+      environment: { INTERBOROUGH_HOME: home },
+      port: 0,
+      runtime,
+      resolveProviderGenerate: resolveProvider,
+      extraTools: { 'charge-card': chargeTool(charges) },
+      ...options,
+      ...more,
+    });
+    hosts.add(host);
+    return host;
+  };
+  const stop = async (host: Host): Promise<void> => {
+    hosts.delete(host);
+    await host.close();
+  };
+  return { home, agentPath, charges, runtime, start, stop };
+}
+
+/** An API key, or the session of a person who signed in. Without either, a page of the host's own. */
+type Caller = string | { readonly cookie: string } | undefined;
+
+function headersOf(host: Host, caller: Caller): Record<string, string> {
+  if (caller === undefined) return { origin: host.url.origin };
+  if (typeof caller === 'string') return { 'x-api-key': caller };
+  return { cookie: caller.cookie, host: new URL(SHARED_ORIGIN).host, origin: SHARED_ORIGIN };
+}
+
+async function post(host: Host, path: string, body: unknown, caller?: Caller): Promise<Json> {
+  const response = await fetch(new URL(path, host.url), {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'A2A-Version': '1.0',
+      ...headersOf(host, caller),
+    },
+    body: JSON.stringify(body),
+  });
+  return response.json().catch(() => ({ status: response.status }));
+}
+
+const rpc = (host: Host, path: string, method: string, params: unknown, caller?: Caller) =>
+  post(host, path, { jsonrpc: '2.0', id: 1, method, params }, caller);
+
+async function issueKey(host: Host, more: { expiresAt?: number } = {}) {
+  const issued = await rpc(host, '/host/api-keys/jsonrpc', 'api.keys.issue', {
+    subject: 'a2a',
+    label: 'A client',
+    scopes: ['bureau.assets:read', 'bureau.assets:write'],
+    ...more,
+  });
+  return issued.result as { id: string; secret: string };
+}
+
+const revokeKey = (host: Host, id: string) =>
+  rpc(host, '/host/api-keys/jsonrpc', 'api.keys.revoke', { id });
+
+/** Approves as `caller`, or as the local owner without one: what was decided, or how it was refused. */
+async function decide(host: Host, id: string, caller?: Caller): Promise<string | undefined> {
+  const answered = await rpc(
+    host,
+    '/bureau/jsonrpc',
+    'bureau.reviews.resolve',
+    { id, decision: 'approve' },
+    caller,
+  );
+  if (answered.error?.data?.httpStatus === 404) return 'NOT_FOUND';
+  return answered.result?.decision ?? answered.error?.message ?? answered.error;
+}
+
+const pendingIds = async (host: Host): Promise<string[]> => {
+  const pending = await host.bureau.reviews.listPending();
+  return pending.map(({ id }) => id);
+};
+
+async function stateOf(host: Host, taskId: string): Promise<string | undefined> {
+  const task = await host.bureau.tasks.get(taskId);
+  return task?.status;
+}
+
+/** Rewrites what the host's store holds, as another version of it would have left it. */
+async function rewriteRecords(
+  host: Host,
+  rewrite: (record: string, at: string) => string,
+): Promise<void> {
+  const store = host.bureau.internals.kv!;
+  let rewritten = 0;
+  for (const at of await store.list('')) {
+    // The engine keeps its own records beside these, and they are not text.
+    const record = await store.get(at).catch(() => null);
+    if (record === null) continue;
+    const next = rewrite(record, at);
+    if (next === record) continue;
+    await store.set(at, next);
+    rewritten += 1;
+  }
+  expect(rewritten).toBeGreaterThan(0);
+}
+
+/** A task a caller with `key` began, once its call waits. */
+async function askOverA2A(host: Host, key: string | undefined, agent = 'payer') {
+  const sent = await rpc(
+    host,
+    `/bureau/a2a/${agent}`,
+    'SendMessage',
+    {
+      message: {
+        messageId: crypto.randomUUID(),
+        role: 'ROLE_USER',
+        parts: [{ text: 'Charge it' }],
+      },
+      configuration: { returnImmediately: true },
+    },
+    key,
+  );
+  const taskId = sent.result.task.id as string;
+  let reviewId = '';
+  await waitUntil(
+    async () => {
+      const pending = await host.bureau.reviews.listPending();
+      reviewId = pending.find((review) => review.runId === taskId)?.id ?? '';
+      return reviewId !== '';
+    },
+    { message: 'the call to wait for a person' },
+  );
+  return { taskId, reviewId };
+}
+
+async function shareSetting(host: Host, record: Record<string, boolean> | null): Promise<void> {
+  const { revision } = await host.bureau.settings.get();
+  const changed = await host.bureau.settings.update(
+    { 'a2a.agents': record },
+    { expectedRevision: revision },
+  );
+  expect(changed.outcome).toBe('applied');
+}
+
+describe('a call an A2A caller’s task waits on', () => {
+  test('is the owner’s to answer in Reviews, for 24 hours and over a restart', async () => {
+    const { charges, runtime, start, stop } = await createHome();
+    const first = await start();
+    const key = await issueKey(first);
+    const asked = await askOverA2A(first, key.secret);
+    const later = await askOverA2A(first, key.secret);
+    expect(await stateOf(first, asked.taskId)).toBe('input-required');
+    const seen = await rpc(first, '/bureau/a2a/payer', 'GetTask', { id: asked.taskId }, key.secret);
+    expect(seen.result.status.state).toBe('TASK_STATE_WORKING');
+
+    expect(await decide(first, asked.reviewId, key.secret)).toBe('NOT_FOUND');
+    expect(charges).toEqual([]);
+
+    await stop(first);
+    runtime.moveTo(23 * HOUR);
+    const second = await start();
+    const listed = await rpc(second, '/bureau/jsonrpc', 'bureau.reviews.list', {
+      status: 'pending',
+    });
+    expect(listed.result.reviews.map((review: Json) => [review.id, review.caller])).toEqual(
+      expect.arrayContaining([[asked.reviewId, {}]]),
+    );
+    expect(await decide(second, asked.reviewId)).toBe('approve');
+    await waitUntil(async () => (await stateOf(second, asked.taskId)) === 'completed', {
+      message: 'the approved call to end its task',
+    });
+    expect(charges).toEqual([4242]);
+
+    runtime.moveTo(25 * HOUR);
+    expect(await decide(second, later.reviewId)).not.toBe('approve');
+    expect(charges).toEqual([4242]);
+  });
+
+  test('is decided over the API as the local owner', async () => {
+    const { charges, start } = await createHome();
+    const host = await start();
+    const key = await issueKey(host);
+    const { reviewId } = await askOverA2A(host, key.secret);
+
+    const decided = await post(host, `/api/reviews/${encodeURIComponent(reviewId)}/decision`, {
+      decision: 'approve',
+    });
+
+    expect(decided.decision).toBe('approve');
+    await waitUntil(() => charges.length > 0, { message: 'the approved call to run' });
+  });
+
+  test('is the owner’s for the agent’s usual time when they called it without a key', async () => {
+    const { charges, runtime, start } = await createHome();
+    const host = await start();
+    const kept = await askOverA2A(host, undefined);
+    const late = await askOverA2A(host, undefined);
+    expect(await decide(host, kept.reviewId)).toBe('approve');
+    await waitUntil(() => charges.length > 0, { message: 'the approved call to run' });
+    runtime.moveTo(HOUR);
+    expect(await decide(host, late.reviewId)).not.toBe('approve');
+    expect(charges).toEqual([4242]);
+  });
+});
+
+type Home = Awaited<ReturnType<typeof createHome>>;
+
+/** Each way a waiting call loses its caller: what a person does to the host or its home. */
+const WITHDRAWALS: readonly {
+  readonly what: string;
+  /** Applied to the running host. */
+  readonly running: (home: Home, host: Host, keyId: string) => Promise<unknown>;
+  /** Applied while the host is stopped, where that can happen; otherwise just before it stops. */
+  readonly stopped?: (home: Home) => Promise<unknown>;
+}[] = [
+  {
+    what: 'its agent is unshared in Settings',
+    running: (_home, host) => shareSetting(host, { payer: false }),
+  },
+  {
+    what: 'its agent’s file stops sharing it',
+    running: async ({ agentPath }, host) => {
+      await writeFile(agentPath, agentFile(false));
+      await host.bureau.agents.refresh();
+    },
+    stopped: ({ agentPath }) => writeFile(agentPath, agentFile(false)),
+  },
+  {
+    what: 'its agent is deleted',
+    running: async ({ agentPath }, host) => {
+      await rm(agentPath);
+      await host.bureau.agents.refresh();
+    },
+    stopped: ({ agentPath }) => rm(agentPath),
+  },
+  { what: 'the last A2A key is revoked', running: (_home, host, id) => revokeKey(host, id) },
+];
+
+describe('a waiting call is canceled', () => {
+  for (const { what, running, stopped } of WITHDRAWALS) {
+    test(`with its task when ${what} while the host runs`, async () => {
+      const home = await createHome();
+      const host = await home.start();
+      const key = await issueKey(host);
+      const { taskId, reviewId } = await askOverA2A(host, key.secret);
+
+      await running(home, host, key.id);
+
+      await waitUntil(async () => (await stateOf(host, taskId)) === 'canceled', {
+        message: 'the task to be canceled',
+      });
+      expect(await pendingIds(host)).toEqual([]);
+      expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+      expect(home.charges).toEqual([]);
+    });
+
+    if (stopped === undefined) continue;
+    test(`at the next start when ${what} while the host is stopped`, async () => {
+      const home = await createHome();
+      const first = await home.start();
+      const key = await issueKey(first);
+      const { taskId, reviewId } = await askOverA2A(first, key.secret);
+      await home.stop(first);
+
+      await stopped(home);
+      const host = await home.start();
+
+      expect(await stateOf(host, taskId)).toBe('canceled');
+      expect(await pendingIds(host)).toEqual([]);
+      expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+      expect(home.charges).toEqual([]);
+    });
+  }
+
+  test('when the last A2A key has expired and a person answers it', async () => {
+    const { charges, runtime, start } = await createHome();
+    const host = await start();
+    const key = await issueKey(host, { expiresAt: runtime.clock.now() + HOUR });
+    const { taskId, reviewId } = await askOverA2A(host, key.secret);
+    runtime.moveTo(2 * HOUR);
+
+    expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+
+    expect(await stateOf(host, taskId)).toBe('canceled');
+    expect(await pendingIds(host)).toEqual([]);
+    expect(charges).toEqual([]);
+  });
+
+  test('at the next start when the last A2A key expired while the host was stopped', async () => {
+    const { charges, runtime, start, stop } = await createHome();
+    const first = await start();
+    const key = await issueKey(first, { expiresAt: runtime.clock.now() + HOUR });
+    const { taskId } = await askOverA2A(first, key.secret);
+    await stop(first);
+    runtime.moveTo(2 * HOUR);
+
+    const host = await start();
+
+    expect(await stateOf(host, taskId)).toBe('canceled');
+    expect(await pendingIds(host)).toEqual([]);
+    expect(charges).toEqual([]);
+  });
+
+  test('at the next start once Accept A2A calls is off', async () => {
+    const { start, stop } = await createHome();
+    const first = await start();
+    const key = await issueKey(first);
+    const { taskId } = await askOverA2A(first, key.secret);
+    const { revision } = await first.bureau.settings.get();
+    await first.bureau.settings.update({ 'a2a.enabled': false }, { expectedRevision: revision });
+    expect(await stateOf(first, taskId)).toBe('input-required');
+    await stop(first);
+
+    const host = await start();
+
+    expect(await stateOf(host, taskId)).toBe('canceled');
+    expect(await pendingIds(host)).toEqual([]);
+  });
+
+  test('and stays canceled when its agent is shared again', async () => {
+    const { charges, start } = await createHome();
+    const host = await start();
+    const key = await issueKey(host);
+    const { taskId, reviewId } = await askOverA2A(host, key.secret);
+    await shareSetting(host, { payer: false });
+    await waitUntil(async () => (await stateOf(host, taskId)) === 'canceled', {
+      message: 'the task to be canceled',
+    });
+
+    await shareSetting(host, { payer: true });
+
+    expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+    expect(await stateOf(host, taskId)).toBe('canceled');
+    expect(charges).toEqual([]);
+  });
+
+  test('at the next start when its task ended as canceled before the call was closed', async () => {
+    const { charges, start, stop } = await createHome();
+    const first = await start();
+    const key = await issueKey(first);
+    const { taskId, reviewId } = await askOverA2A(first, key.secret);
+    const ended = {
+      at: new Date().toISOString(),
+      status: 'canceled',
+      finishReason: 'aborted',
+      message: null,
+    };
+    await rewriteRecords(first, (record, at) =>
+      at === `bureau-task:v1:${taskId}`
+        ? JSON.stringify({ ...JSON.parse(record), settled: ended })
+        : record,
+    );
+    await stop(first);
+
+    const host = await start();
+
+    expect(await stateOf(host, taskId)).toBe('canceled');
+    expect(await pendingIds(host)).toEqual([]);
+    expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+    expect(charges).toEqual([]);
+  });
+});
+
+describe('a waiting call stays', () => {
+  test('when one of two A2A keys is revoked, whichever began it', async () => {
+    const { charges, start } = await createHome();
+    const host = await start();
+    const kept = await issueKey(host);
+    const revoked = await issueKey(host);
+    const ofKept = await askOverA2A(host, kept.secret);
+    const ofRevoked = await askOverA2A(host, revoked.secret);
+
+    await revokeKey(host, revoked.id);
+    await host.bureau.internals.approvals!.closeUnanswerable();
+
+    expect(new Set(await pendingIds(host))).toEqual(new Set([ofKept.reviewId, ofRevoked.reviewId]));
+    expect(await decide(host, ofRevoked.reviewId)).toBe('approve');
+    await waitUntil(() => charges.length > 0, { message: 'the approved call to run' });
+  });
+
+  test('while its agent is disabled, and when another agent is unshared', async () => {
+    const { home, start } = await createHome();
+    await writeFile(
+      join(home, 'agents', 'other.md'),
+      await readFile(join(home, 'agents', 'payer.md')),
+    );
+    const host = await start();
+    const key = await issueKey(host);
+    const { reviewId } = await askOverA2A(host, key.secret);
+    await host.bureau.agents.disable('payer', { disabledBy: 'anonymous:local' });
+    await shareSetting(host, { other: false });
+    await host.bureau.internals.approvals!.closeUnanswerable();
+    expect(await pendingIds(host)).toEqual([reviewId]);
+  });
+
+  test('decided, when its agent is unshared after the decision', async () => {
+    const { charges, start } = await createHome();
+    const host = await start();
+    const key = await issueKey(host);
+    const { taskId, reviewId } = await askOverA2A(host, key.secret);
+    expect(await decide(host, reviewId)).toBe('approve');
+    await waitUntil(async () => (await stateOf(host, taskId)) === 'completed', {
+      message: 'the approved call to end its task',
+    });
+
+    await shareSetting(host, { payer: false });
+    await host.bureau.internals.approvals!.closeUnanswerable();
+
+    expect(await stateOf(host, taskId)).toBe('completed');
+    expect(charges).toEqual([4242]);
+  });
+});
+
+/** A host whose workspace has an administrator and a member, and one A2A key issued before. */
+async function membersHome() {
+  const { issuer, provider, setSubject } = await createSyntheticIssuer();
+  issuers.push(provider);
+  const home = await createHome();
+  const alone = await home.start();
+  const key = await issueKey(alone);
+  const { workspaceId } = alone;
+  await home.stop(alone);
+  const member = (actorId: string, manages: boolean): WorkspaceMembership => ({
+    version: 1,
+    workspaceId,
+    actorId,
+    actorKind: 'user',
+    owner: `owner:${actorId}`,
+    membershipRevision: 'revision-1',
+    capabilities: manages ? ['workspace:use', 'workspace:manage'] : ['workspace:use'],
+  });
+  const directory = new Map([
+    ['admin', member('admin', true)],
+    ['member', member('member', false)],
+    // A service that has the administrator's own owner.
+    [
+      'service',
+      { ...member('service', false), actorKind: 'service', owner: 'owner:admin' } as const,
+    ],
+  ]);
+  const host = await home.start({
+    workspaceId,
+    workspaceAuthentication: {
+      authentication: {
+        // `<member>-key` is a key issued to that member.
+        resolveApiKeyPrincipal: async (presented) => {
+          const subject = presented.replace(/-key$/, '');
+          return presented !== subject && directory.has(subject)
+            ? principalFromApiKey({
+                subject,
+                scopes: ['bureau.assets:read', 'bureau.assets:write'],
+              })
+            : null;
+        },
+      },
+      workspace: {
+        workspaceId,
+        resolveMembership: async ({ subject }) => directory.get(subject ?? '') ?? null,
+        resolveOwnerMembership: async (owner) =>
+          [...directory.values()].find((entry) => entry.owner === owner) ?? null,
+      },
+    },
+    sharedBrowserSignIn: {
+      origin: SHARED_ORIGIN,
+      provider: client.discovery(
+        new URL(issuer),
+        'interborough',
+        { client_secret: 'secret' },
+        undefined,
+        { execute: [client.allowInsecureRequests, client.enableNonRepudiationChecks] },
+      ),
+      resolveAccount: async (identity) => (identity.issuer === issuer ? identity.subject : null),
+      scopes: async () => ['system:read', 'reviews:read'],
+      oauth: {
+        resourcePath: '/bureau/mcp',
+        scopes: ['reviews:read'],
+        startingScopes: ['reviews:read'],
+        scopeDescriptions: { 'reviews:read': 'Read reviews' },
+        delegableScopes: async () => ['reviews:read'],
+        operationScopes: { 'bureau.tasks.get': 'reviews:read' },
+      },
+    },
+  });
+  /** The session of `actorId`, through the issuer's own sign-in. */
+  const signIn = async (actorId: string): Promise<Caller> => {
+    setSubject(actorId);
+    const send = (path: string, headers: Record<string, string> = {}) =>
+      fetch(new URL(path, host.url), {
+        redirect: 'manual',
+        headers: { ...headers, host: new URL(SHARED_ORIGIN).host },
+      });
+    const cookieOf = (response: Response) => response.headers.getSetCookie()[0]!.split(';')[0]!;
+    const started = await send('/auth/sign-in');
+    const authorized = await fetch(started.headers.get('location')!, { redirect: 'manual' });
+    const callback = new URL(authorized.headers.get('location')!);
+    const finished = await send(callback.pathname + callback.search, { cookie: cookieOf(started) });
+    expect(finished.status).toBe(303);
+    return { cookie: cookieOf(finished) };
+  };
+  return { ...home, host, key, directory, member, signIn };
+}
+
+describe('on a host with an administrator and a member', () => {
+  test('only the administrator, signed in, answers it', async () => {
+    const { host, key, charges, signIn } = await membersHome();
+    const { taskId, reviewId } = await askOverA2A(host, key.secret);
+    const listed = async (who: Caller) => {
+      const answered = await rpc(
+        host,
+        '/bureau/jsonrpc',
+        'bureau.reviews.list',
+        { status: 'pending' },
+        who,
+      );
+      return (answered.result?.reviews ?? []).map((review: Json) => review.id);
+    };
+
+    const member = await signIn('member');
+    for (const who of [member, 'member-key', 'admin-key', 'service-key', key.secret]) {
+      expect([who, await listed(who)]).toEqual([who, []]);
+      expect([who, await decide(host, reviewId, who)]).toEqual([who, 'NOT_FOUND']);
+    }
+    expect(await decide(host, reviewId)).toBe('No valid credentials provided');
+    const signedOut = await post(host, `/api/reviews/${encodeURIComponent(reviewId)}/decision`, {
+      decision: 'approve',
+    });
+    expect(signedOut.decision).toBeUndefined();
+    expect(charges).toEqual([]);
+
+    const admin = await signIn('admin');
+    expect(await listed(admin)).toEqual([reviewId]);
+    expect(await decide(host, reviewId, admin)).toBe('approve');
+    await waitUntil(async () => (await stateOf(host, taskId)) === 'completed', {
+      message: 'the approved call to end its task',
+    });
+    expect(charges).toEqual([4242]);
+  });
+
+  test('an administrator who loses the role no longer answers it', async () => {
+    const { host, key, charges, directory, member, signIn } = await membersHome();
+    const { reviewId } = await askOverA2A(host, key.secret);
+    const admin = await signIn('admin');
+    directory.set('admin', member('admin', false));
+
+    expect(await decide(host, reviewId, admin)).toBe('NOT_FOUND');
+
+    expect(await pendingIds(host)).toEqual([reviewId]);
+    expect(charges).toEqual([]);
+  });
+});
+
+test('a waiting call whose record does not say how it began is the owner’s until it expires', async () => {
+  const { charges, start, stop, runtime } = await createHome();
+  const first = await start();
+  const key = await issueKey(first);
+  const { taskId, reviewId } = await askOverA2A(first, key.secret);
+  const { reviewId: other } = await askOverA2A(first, key.secret);
+  // The records as a home holds them when none says who began a run.
+  await rewriteRecords(first, (record) => record.replaceAll(/,"startedBy":"api-key"/g, ''));
+  await stop(first);
+
+  const host = await start();
+  expect(await host.bureau.internals.runStarter(taskId)).toBe('api-key');
+  expect(await decide(host, reviewId, key.secret)).toBe('NOT_FOUND');
+  expect(await decide(host, reviewId)).toBe('approve');
+  await waitUntil(() => charges.length > 0, { message: 'the approved call to run' });
+  runtime.moveTo(25 * HOUR);
+  expect(await decide(host, other)).not.toBe('approve');
+  expect(charges).toEqual([4242]);
+});
