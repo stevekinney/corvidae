@@ -193,7 +193,12 @@ test.beforeAll(async () => {
   hostPage = host;
   styles = componentStyles;
   rendered = serverRenderedPage(hostPage, body, `<style>${styles}</style>`);
-  bandExample = serverRenderedPage(hostPage, band, `<style>${styles}</style>`);
+  // The large text is served with the page: a page with script off never settles an added style tag.
+  bandExample = serverRenderedPage(
+    hostPage,
+    band,
+    `<style>${styles}</style><style>html { font-size: 200%; }</style>`,
+  );
   clientOutputs = await buildHydration();
 });
 
@@ -457,7 +462,6 @@ test.describe('the band with large text', () => {
       await openServerRenderedPage(page, bandExample, {
         path: '/server-rendered/band-group-row',
       });
-      await page.addStyleTag({ content: 'html { font-size: 200%; }' });
       const surface = await page.locator('.cinder-stacked-list-item__band-surface').boundingBox();
       const title = await page.locator('.cinder-stacked-list-item__band-title').boundingBox();
       expect(title!.width).toBeGreaterThanOrEqual(surface!.width / 2);
