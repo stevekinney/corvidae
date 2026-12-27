@@ -20,7 +20,17 @@ function component(
   id: string,
   facts: Partial<ContractComponent> = {},
 ): [string, ContractComponent] {
-  return [id, { id, takesFieldName: false, takesFormAttributes: false, exemptions: [], ...facts }];
+  return [
+    id,
+    {
+      id,
+      takesFieldName: false,
+      takesFormAttributes: false,
+      takesChildren: false,
+      exemptions: [],
+      ...facts,
+    },
+  ];
 }
 
 const components = new Map([
@@ -103,6 +113,72 @@ describe('the server rules', () => {
     ]);
     const native = '<form method="post"></form><form action="/subscribe"></form>';
     expect(judge(`<p>${passed}</p>${CONTROL}${native}`)).toEqual([]);
+  });
+});
+
+describe('what an example passes through an expression', () => {
+  const written = instrumentExample(
+    `<script lang="ts">
+  import { Accordion } from '@lostgradient/cinder';
+  const answer = 'An answer.';
+  const none: string[] = [];
+</script>
+
+<Accordion>
+  <Accordion.Item id="a" title="One">{answer}</Accordion.Item>
+  {#each none as entry}<Accordion.Item id={entry} title="Two">{entry}</Accordion.Item>{/each}
+</Accordion>`,
+    components,
+  );
+  const empty = written.texts[1]!.lists[0]!;
+
+  function missing(html: string, length: number) {
+    const rendered: RenderedExample = {
+      component: 'accordion',
+      path: '/repository/accordion/examples/basic.example.svelte',
+      sourcePath: '/repository/accordion/examples/basic.example.svelte',
+      ...written,
+      html,
+      records: [[empty, length]],
+      messages: [],
+    };
+    return judgeServerRender(rendered, components, (body) =>
+      new DOMParser().parseFromString(`<!doctype html><body>${body}</body>`, 'text/html'),
+    ).map(({ detail }) => detail);
+  }
+
+  test('is reported when the component drops it, and not over an empty list', () => {
+    expect(missing('', 0)).toEqual(['"{answer}" is not in the server HTML']);
+    expect(missing(`${written.texts[0]!.marker}An answer.`, 0)).toEqual([]);
+    expect(missing(`${written.texts[0]!.marker}`, 1)).toEqual([
+      '"{entry}" is not in the server HTML',
+    ]);
+  });
+});
+
+describe('an example that fails to render', () => {
+  const exempted = new Map([
+    component('accordion', {
+      exemptions: [{ rule: 'content-in-html', reason: 'Closed content is not drawn.' }],
+    }),
+  ]);
+
+  test('fails though its component is exempted, and keeps no exemption needed', () => {
+    const rendered: RenderedExample = {
+      component: 'accordion',
+      path: '/repository/accordion/examples/basic.example.svelte',
+      sourcePath: '/repository/accordion/examples/basic.example.svelte',
+      ...instrumented,
+      error: 'TypeError: thrown',
+      records: [],
+      messages: [],
+    };
+    const violations = judgeServerRender(rendered, exempted, () => document);
+    const { unexpected, stale } = compareExemptions(violations, exempted, ['content-in-html']);
+    expect(unexpected.map(({ rule, detail }) => [rule, detail])).toEqual([
+      ['server-render', 'did not server-render: TypeError: thrown'],
+    ]);
+    expect(stale).toEqual(['accordion: content-in-html is exempted but no example breaks it']);
   });
 });
 

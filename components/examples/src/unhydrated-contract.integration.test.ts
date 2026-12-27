@@ -34,6 +34,12 @@ function parseHtml(html: string): Document {
 const violations = rendered.flatMap((example) => judgeServerRender(example, components, parseHtml));
 const { unexpected, stale } = compareExemptions(violations, components, SERVER_RULES);
 
+// Read from each run's renders, never from a list someone keeps.
+const untraced = untracedComponents(components, rendered);
+process.stdout.write(
+  `No example passes these ${untraced.length} components text the server rules check: ${untraced.join(', ')}\n`,
+);
+
 describe('the server HTML of every Cinder example', () => {
   test("reads every component's metadata, exemptions and their reasons included", () => {
     expect(errors).toEqual([]);

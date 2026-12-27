@@ -52,12 +52,15 @@ export type ContractComponent = {
   takesFieldName: boolean;
   /** Whether its props are a form's attributes, so the form it draws is the caller's. */
   takesFormAttributes: boolean;
+  /** Whether it takes children, whose text the rules ask to see in the HTML. */
+  takesChildren: boolean;
   exemptions: readonly UnhydratedExemption[];
 };
 
 export type Violation = {
   component: string;
-  rule: UnhydratedRule;
+  /** `server-render` is an example that threw, which no exemption covers. */
+  rule: UnhydratedRule | 'server-render';
   /** The example's path from the repository root. */
   example: string;
   detail: string;
@@ -65,8 +68,12 @@ export type Violation = {
 
 export type Example = { component: string; path: string };
 
-/** A literal text an example passes as children, and the components around it, outermost first. */
-type PassedText = { marker: string; text: string; chain: readonly string[] };
+/**
+ * A text or expression an example passes as children, and the components around it, outermost
+ * first. `lists` reports the length of each `{#each}` around it: over an empty list, nothing is
+ * passed.
+ */
+type PassedText = { marker: string; text: string; chain: readonly string[]; lists: number[] };
 
 type FieldProbe = {
   component: string;
@@ -130,20 +137,28 @@ export function discoverContractComponents(): {
         read.metadata.category === 'form' &&
         (Object.hasOwn(schema.properties ?? {}, 'name') || FIELD_ATTRIBUTES.test(types)),
       takesFormAttributes: FORM_ATTRIBUTES.test(types),
+      takesChildren:
+        Object.hasOwn(schema.properties ?? {}, 'children') || /\bchildren\??:/u.test(types),
       exemptions: read.metadata.unhydratedExemptions ?? [],
     });
   }
   return { components, errors };
 }
 
-/** Every example of every component, by the directory it sits in. */
+/**
+ * Pages only this contract renders, for content no public example shows, laid out as the examples
+ * are: `<component>/examples/<name>.fixture.svelte`.
+ */
+const CONTRACT_FIXTURES = join(import.meta.dirname, '..', 'unhydrated-contract');
+
+/** Every example and contract fixture of every component, by the directory it sits in. */
 export function contractExamples(): Example[] {
-  return cinderExampleRoots(CORE_ROOT).flatMap((root) =>
+  return [...cinderExampleRoots(CORE_ROOT), CONTRACT_FIXTURES].flatMap((root) =>
     readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'examples')))
       .flatMap((entry) =>
         readdirSync(join(root, entry.name, 'examples'))
-          .filter((file) => file.endsWith('.example.svelte'))
+          .filter((file) => /\.(?:example|fixture)\.svelte$/u.test(file))
           .toSorted()
           .map((file) => ({
             component: entry.name,
@@ -165,7 +180,8 @@ export async function allComponentStyles(): Promise<string> {
 
 /** A short, stable name for an example: `accordion/basic`. */
 export function exampleName(path: string): string {
-  return `${basename(dirname(dirname(path)))}/${basename(path, '.example.svelte')}`;
+  const name = basename(path).replace(/\.(?:example|fixture)\.svelte$/u, '');
+  return `${basename(dirname(dirname(path)))}/${name}`;
 }
 
 type Node = Record<string, unknown> & { type: string; start: number; end: number };
@@ -274,16 +290,36 @@ export function instrumentExample(
     return key;
   }
 
-  type Context = { chain: readonly string[]; passed: boolean; disabled: boolean };
+  type Context = {
+    chain: readonly string[];
+    passed: boolean;
+    disabled: boolean;
+    lists: number[];
+  };
+
+  /** Marks the place, so whether it is drawn shows in the HTML whatever it evaluates to. */
+  function mark(at: number, text: string, { chain, lists }: Context): void {
+    const marker = `\uE000${texts.length}\uE001`;
+    insert(at, marker);
+    texts.push({ marker, text, chain, lists });
+  }
 
   function walk(node: Node, context: Context): void {
     switch (node.type) {
       case 'Text': {
         const data = String(node['data']).replaceAll(/\s+/gu, ' ').trim();
         if (!context.passed || context.chain.length === 0 || data === '') return;
-        const marker = `\uE000${texts.length}\uE001`;
-        insert(node.start + Math.max(0, source.slice(node.start, node.end).search(/\S/u)), marker);
-        texts.push({ marker, text: data, chain: context.chain });
+        mark(
+          node.start + Math.max(0, source.slice(node.start, node.end).search(/\S/u)),
+          data,
+          context,
+        );
+        return;
+      }
+      case 'ExpressionTag':
+      case 'HtmlTag': {
+        if (!context.passed || context.chain.length === 0) return;
+        mark(node.start, source.slice(node.start, node.end), context);
         return;
       }
       case 'Component': {
@@ -342,19 +378,30 @@ export function instrumentExample(
           for (const child of childrenOf(branch)) walk(child, { ...context, passed: false });
         }
         return;
-      case 'EachBlock':
-        for (const branch of [node['body'], node['fallback']]) {
-          const passed = context.passed && branch === node['body'];
-          for (const child of childrenOf(branch)) walk(child, { ...context, passed });
+      case 'EachBlock': {
+        const list = node['expression'] as Node;
+        const key = probes++;
+        const written = source.slice(list.start, list.end);
+        const report = `globalThis.__serverProbe(${key}, (list)?.length ?? (list)?.size)`;
+        edits.push({
+          start: list.start,
+          end: list.end,
+          text: `((list) => (${report}, list))(${written})`,
+        });
+        const lists = [...context.lists, key];
+        for (const child of childrenOf(node['body'])) walk(child, { ...context, lists });
+        for (const child of childrenOf(node['fallback'])) {
+          walk(child, { ...context, passed: false });
         }
         return;
+      }
       default:
         for (const child of childrenOf(node['fragment'])) walk(child, context);
     }
   }
 
   for (const node of childrenOf(root['fragment'])) {
-    walk(node, { chain: [], passed: true, disabled: false });
+    walk(node, { chain: [], passed: true, disabled: false, lists: [] });
   }
 
   const instrumented = edits
@@ -393,6 +440,22 @@ export function unrenderedComponents(
     for (const [, id] of html.matchAll(/cinder-([a-z0-9-]+?)(?:__|--|[\s"])/gu)) seen.add(id!);
   }
   return [...components.keys()].filter((id) => !seen.has(id));
+}
+
+/**
+ * The components that take children and that no example gives any text the server rules can trace:
+ * what is in an `{#if}`, an `{#await}` or a named snippet, or nothing at all. They are reported, so
+ * a component with no checked text does not look covered.
+ */
+export function untracedComponents(
+  components: ReadonlyMap<string, ContractComponent>,
+  rendered: readonly RenderedExample[],
+): string[] {
+  const traced = new Set(rendered.flatMap(({ texts }) => texts.flatMap(({ chain }) => chain)));
+  return [...components.values()]
+    .filter(({ id, takesChildren }) => takesChildren && !traced.has(id))
+    .map(({ id }) => id)
+    .toSorted();
 }
 
 /** What {@link judgeDocument} needs to know of an example: plain data, so a page can be sent it. */
@@ -440,8 +503,13 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
   // innermost did.
   const written = scope.textContent ?? '';
   const present = input.texts.filter(({ marker }) => written.includes(marker));
+  const lengths = (key: number) => input.records.filter(([each]) => each === key);
+  const empty = (key: number) => {
+    const reported = lengths(key);
+    return reported.length > 0 && reported.every(([, length]) => length === 0);
+  };
   for (const lost of input.texts) {
-    if (present.includes(lost)) continue;
+    if (present.includes(lost) || lost.lists.some(empty)) continue;
     const drawsSomething = (depth: number) =>
       present.some((other) =>
         lost.chain.slice(0, depth + 1).every((component, at) => other.chain[at] === component),
@@ -614,7 +682,7 @@ export function violationsOf(rendered: RenderedExample, findings: Finding[]): Vi
   const example = relative(REPOSITORY_ROOT, rendered.path);
   if (rendered.html === undefined) {
     const detail = `did not server-render: ${rendered.error}`;
-    return [{ component: rendered.component, rule: 'content-in-html', example, detail }];
+    return [{ component: rendered.component, rule: 'server-render', example, detail }];
   }
   return findings.map((finding) => ({ ...finding, example }));
 }
