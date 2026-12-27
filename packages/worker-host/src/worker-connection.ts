@@ -13,8 +13,9 @@
  *   authority are read synchronously and the credential is handed over in the same turn.
  * - **A sent request is never `denied`.** It is `completed`, a failure the provider stated
  *   (`reauthentication`, `quota`) or `ambiguous`. Nothing is retried and nothing falls back.
- * - **One record per operation.** A `sending` record is on disk before `send`, so no later run of
- *   the operation asks the provider again, in this process or another.
+ * - **One record per operation, one call per step.** A `sending` record and its step's marker are on
+ *   disk before `send`, so neither a later run of the operation nor a workflow retry, which is a new
+ *   operation of the same step, asks the provider again, in this process or another.
  *
  * @module worker-connection
  */
@@ -28,9 +29,11 @@ import {
   classifyProviderFailure,
   ProviderFailure,
   type AdmissionReason,
+  type AdmissionRequest,
   type ConnectionBilling,
   type ConnectionPurpose,
   type ModelConnection,
+  type ProviderAdmission,
 } from '@lostgradient/model-connections';
 import type { RegisteredConnection } from '@lostgradient/model-connections/sign-in-store';
 import type { Storage } from '@lostgradient/storage';
@@ -46,6 +49,7 @@ import {
   type ModelCallRecord,
   type ModelCallUsage,
 } from './model-call-record.ts';
+import { encodeModelStep, modelStepKey } from './operation-step.ts';
 import { samePairing, type WorkerPairingIdentity } from './pairing-identity.ts';
 
 /** One request of the controller, version 1. Every field is a claim this machine checks. */
@@ -106,6 +110,12 @@ export type WorkerProviderCall = Readonly<{
   /** Absent only for a connection that needs none. */
   credential?: string;
   connection: ModelConnection;
+  /**
+   * The admission and the request this call was admitted by, for a provider client that dispatches
+   * through an admission of its own. The approval and authority are asked again when it does.
+   */
+  admission: Pick<ProviderAdmission, 'admit' | 'dispatch'>;
+  request: AdmissionRequest;
   model: string;
   tools: readonly string[];
   /** The Activity's arguments, copied when `run` was called. */
@@ -342,6 +352,13 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
   /** The newest completed outputs, as JSON text. None is ever stored. */
   const outputs = new Map<string, string>();
   let swept: Promise<void> | undefined;
+  /** Everything that may still write a record or publish an event. None of it rejects. */
+  const underWay = new Set<Promise<unknown>>();
+  function follow<Work extends Promise<unknown>>(work: Work): Work {
+    underWay.add(work);
+    void work.then(() => underWay.delete(work));
+    return work;
+  }
   const activities = new Map<string, WorkerModelActivity>(
     ports.activities.map((activity) => [
       activity.name,
@@ -422,11 +439,11 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
     return { activity: last.activity, credential };
   }
 
-  /** Replaces `expected` with `value`, or removes it, only if nothing else changed it. */
-  function write(key: string, expected: Uint8Array | null, value: Uint8Array | null) {
+  /** Replaces `expected` with `value`, only if nothing else changed it. */
+  function write(key: string, expected: Uint8Array, value: Uint8Array) {
     return storage.conditionalBatch!(
       [{ key, expectedValue: expected }],
-      [value === null ? { type: 'delete', key } : { type: 'put', key, value }],
+      [{ type: 'put', key, value }],
     );
   }
 
@@ -480,13 +497,21 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
     return { status: 'completed', dispatched: true, output: JSON.parse(output) as unknown };
   }
 
-  /** The recorded outcome of the request's operation, or `undefined` when it has no record. */
+  /**
+   * The recorded outcome of the request's operation, `ambiguous` when another operation holds its
+   * step, or `undefined` when neither has a record.
+   */
   async function lookup(
     request: WorkerConnectionRequest,
   ): Promise<WorkerConnectionResult | undefined> {
+    const key = modelCallKey(request.operationId);
     try {
-      const bytes = await storage.get(modelCallKey(request.operationId));
-      return bytes === null ? undefined : await repeat(request, bytes);
+      const bytes = await storage.get(key);
+      if (bytes !== null) return await repeat(request, bytes);
+      if ((await storage.get(modelStepKey(request.operationId))) === null) return undefined;
+      // Both are written at once, so a record of this operation's own may be there by now.
+      const own = await storage.get(key);
+      return own === null ? ambiguous : await repeat(request, own);
     } catch {
       return ambiguous;
     }
@@ -537,8 +562,9 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
   }
 
   /**
-   * Makes this run the live one of its operation and writes its record. Answers instead with what
-   * an earlier or concurrent run has, or `disconnected` when the write failed.
+   * Makes this run the live one of its operation and writes its record and its step's marker, both
+   * or neither. Answers instead with what an earlier or concurrent run has, `ambiguous` when another
+   * operation holds the step, or `disconnected` when the write failed.
    */
   async function claimOperation(
     request: WorkerConnectionRequest,
@@ -554,9 +580,20 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
     progress.owns = true;
     ours.add(operationId);
     const bytes = encodeModelCallRecord(sending);
+    const key = modelCallKey(operationId);
+    const stepKey = modelStepKey(operationId);
     let written: boolean;
     try {
-      written = await write(modelCallKey(operationId), null, bytes);
+      written = await storage.conditionalBatch!(
+        [
+          { key, expectedValue: null },
+          { key: stepKey, expectedValue: null },
+        ],
+        [
+          { type: 'put', key, value: bytes },
+          { type: 'put', key: stepKey, value: encodeModelStep(operationId) },
+        ],
+      );
     } catch {
       return disconnected;
     }
@@ -564,20 +601,34 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
       progress.sending = { record: sending, bytes };
       return undefined;
     }
-    // Another process wrote first, so this run is not the live one and the record is not its own.
+    // Another process or attempt wrote first, so this run is not the live one and has no record.
     ours.delete(operationId);
     live.delete(operationId);
     progress.owns = false;
     return (await lookup(request)) ?? ambiguous;
   }
 
-  /** Removes the record of a call that was not sent. One that stays reads as ambiguous. */
+  /**
+   * Removes the record of a call that was not sent and its step's marker, both or neither. Those
+   * that stay read as ambiguous.
+   */
   async function forget(progress: Progress): Promise<void> {
     // A record another process has published stays: a later call under its `eventId` could not
     // publish what it did.
     const { record, bytes } = progress.sending!;
+    const key = modelCallKey(record.operationId);
+    const stepKey = modelStepKey(record.operationId);
     try {
-      await write(modelCallKey(record.operationId), bytes, null);
+      await storage.conditionalBatch!(
+        [
+          { key, expectedValue: bytes },
+          { key: stepKey, expectedValue: encodeModelStep(record.operationId) },
+        ],
+        [
+          { type: 'delete', key },
+          { type: 'delete', key: stepKey },
+        ],
+      );
     } catch {
       // The next delivery finds `sending` and calls nothing.
     }
@@ -614,7 +665,7 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
           ...progress.report,
         }),
       );
-      if (answered) void publish(modelCallKey(operationId), answered);
+      if (answered) void follow(publish(modelCallKey(operationId), answered));
     } catch {
       // The record stays `sending`, and a later process publishes it as that.
     }
@@ -679,6 +730,8 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
           answer = await activity.send({
             ...(credential === undefined ? {} : { credential }),
             connection,
+            admission,
+            request: bound.request,
             model: request.model,
             tools: request.tools,
             input,
@@ -721,46 +774,62 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
     }
   }
 
+  async function run(
+    requested: WorkerConnectionRequest,
+    argument: unknown,
+    context: WorkerAdapterContext,
+  ): Promise<WorkerConnectionResult> {
+    let request: WorkerConnectionRequest;
+    let input: unknown;
+    try {
+      // Copied before the first await: the caller may change either while this runs.
+      request = requestSchema.parse(structuredClone(requested));
+      input = structuredClone(argument);
+    } catch {
+      return denied;
+    }
+    const found = await lookup(request);
+    if (found) return found;
+    const progress: Progress = { owns: false, sent: false, answered: false, report: {} };
+    let result: WorkerConnectionResult;
+    try {
+      result = await authorizeAndSend(request, input, context, progress);
+    } catch {
+      result = progress.sent ? ambiguous : disconnected;
+    }
+    const { operationId, owner } = request;
+    if (progress.sent) await settle(request, result, progress);
+    if (progress.owns) live.delete(operationId);
+    if (progress.end) {
+      // A run that lost its write is no longer the live one, but may have been joined.
+      progress.end(result);
+      return result;
+    }
+    // Refused while another run of the operation is under way: that run speaks for it.
+    const running = live.get(operationId);
+    if (!running) return result;
+    return sameOwner(running, owner) ? running.result : ambiguous;
+  }
+
   return {
     /** The Activity names this installation hosts, fixed when it was made. */
     activities: Object.freeze([...activities.keys()]),
 
     /** Makes at most one provider request. It never throws and never retries. */
-    async run(
+    run: (
       requested: WorkerConnectionRequest,
       argument: unknown,
       context: WorkerAdapterContext,
-    ): Promise<WorkerConnectionResult> {
-      let request: WorkerConnectionRequest;
-      let input: unknown;
-      try {
-        // Copied before the first await: the caller may change either while this runs.
-        request = requestSchema.parse(structuredClone(requested));
-        input = structuredClone(argument);
-      } catch {
-        return denied;
-      }
-      const found = await lookup(request);
-      if (found) return found;
-      const progress: Progress = { owns: false, sent: false, answered: false, report: {} };
-      let result: WorkerConnectionResult;
-      try {
-        result = await authorizeAndSend(request, input, context, progress);
-      } catch {
-        result = progress.sent ? ambiguous : disconnected;
-      }
-      const { operationId, owner } = request;
-      if (progress.sent) await settle(request, result, progress);
-      if (progress.owns) live.delete(operationId);
-      if (progress.end) {
-        // A run that lost its write is no longer the live one, but may have been joined.
-        progress.end(result);
-        return result;
-      }
-      // Refused while another run of the operation is under way: that run speaks for it.
-      const running = live.get(operationId);
-      if (!running) return result;
-      return sameOwner(running, owner) ? running.result : ambiguous;
+    ): Promise<WorkerConnectionResult> => follow(run(requested, argument, context)),
+
+    /**
+     * Resolves once every run has ended and every event has been published and marked so, as far as
+     * it can be. A process waits for this before it closes the storage: an event published and not
+     * marked is published again by the next process. It has no deadline of its own, so abort a call
+     * that must not be waited for first.
+     */
+    async settled(): Promise<void> {
+      while (underWay.size > 0) await Promise.all(underWay);
     },
 
     /**
@@ -789,19 +858,21 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
      * unpublished, as the record reads now.
      */
     publishUnpublished(): Promise<void> {
-      swept ??= (async () => {
-        try {
-          const left: (readonly [string, Uint8Array])[] = [];
-          for await (const entry of storage.scan(MODEL_CALL_KEY_PREFIX)) left.push(entry);
-          for (const [key, bytes] of left) {
-            const record = decodeModelCallRecord(bytes);
-            if (!record || modelCallKey(record.operationId) !== key) continue;
-            if (!ours.has(record.operationId)) await publish(key, bytes);
+      swept ??= follow(
+        (async () => {
+          try {
+            const left: (readonly [string, Uint8Array])[] = [];
+            for await (const entry of storage.scan(MODEL_CALL_KEY_PREFIX)) left.push(entry);
+            for (const [key, bytes] of left) {
+              const record = decodeModelCallRecord(bytes);
+              if (!record || modelCallKey(record.operationId) !== key) continue;
+              if (!ours.has(record.operationId)) await publish(key, bytes);
+            }
+          } catch {
+            // Storage that cannot be listed leaves every record for a later process.
           }
-        } catch {
-          // Storage that cannot be listed leaves every record for a later process.
-        }
-      })();
+        })(),
+      );
       return swept;
     },
 

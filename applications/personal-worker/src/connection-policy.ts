@@ -38,6 +38,12 @@ export type PolicyFacts = {
   readonly readCredential: () => Promise<string>;
 };
 
+/**
+ * The failures that block every connection until `connect` is run: the provider refused the
+ * credential, or it now belongs to another account. Any other failure says nothing of the credential.
+ */
+const spendingFailures = ['reauthorize', 'account-changed'] as const;
+
 /** Built per operation, so it holds no fact older than the operation. */
 export function eligibilityOf(
   home: ConnectionHome,
@@ -60,6 +66,7 @@ export function eligibilityOf(
         workspace,
         deployment: home.owner,
         state,
+        spendingFailures,
       },
       {
         account: () => facts.account,
@@ -80,6 +87,7 @@ export function eligibilityOf(
     workspace,
     deployment: home.owner,
     state,
+    spendingFailures,
     connection: async (id) =>
       id === connectionId
         ? { connection, capability: openaiApiKeyCapability, accountId: facts.account }
