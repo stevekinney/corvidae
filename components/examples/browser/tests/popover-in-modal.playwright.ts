@@ -17,7 +17,7 @@ const record = (page: Page) =>
     const painted: Box[] = [];
     Object.assign(window, { painted });
     const sample = new MessageChannel();
-    sample.port1.onmessage = () => {
+    const onSample = () => {
       const popover = document.querySelector<HTMLElement>('.cinder-popover');
       if (popover && getComputedStyle(popover).visibility === 'visible') {
         const box = popover.getBoundingClientRect();
@@ -30,6 +30,8 @@ const record = (page: Page) =>
       }
       requestAnimationFrame(tick);
     };
+    sample.port1.addEventListener('message', onSample);
+    sample.port1.start();
     // A task posted from a frame's callback runs after that frame is painted.
     const tick = () => sample.port2.postMessage(null);
     requestAnimationFrame(tick);
