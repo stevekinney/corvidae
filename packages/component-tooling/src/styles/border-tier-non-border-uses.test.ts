@@ -559,11 +559,12 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/segmented-control/src/components/segmented-control/segmented-control.css': [
-    // Selected and pressed pills draw this as their edge unless a host turns it off.
+    // Selected and pressed pills draw this as their edge unless a host turns it off, and so does
+    // a named choice before mount, which reads it from its native input (COR-3655).
     {
       declaration: 'var(--_cinder-segmented-control-pill-edge, var(--cinder-border-contrast));',
       category: 'hairline',
-      occurrences: 2,
+      occurrences: 4,
     },
     // Keyboard focus moves the selection edge inside the focus ring.
     {
