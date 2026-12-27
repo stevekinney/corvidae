@@ -12,6 +12,7 @@
    * host did not answer) shows under the button, and Save is the retry.
    */
   import {
+    Alert,
     Button,
     FormActions,
     SectionHeading,
@@ -40,11 +41,15 @@
 
   interface Props {
     plugin: PluginStanding;
-    /** Whether the host keeps its plugin choices in its deployment, so nothing can be saved. */
+    /** Whether nothing can be saved here: the host or the caller's permission says so. */
     locked: boolean;
+    /** Whether only the host's operator can change these, so they are shown read only. */
+    operatorOnly: boolean;
+    /** Told when this section says who may change them, so the page does not say it again. */
+    onNotice: (shown: boolean) => void;
   }
 
-  let { plugin, locked }: Props = $props();
+  let { plugin, locked, operatorOnly, onNotice }: Props = $props();
 
   const copy = PLUGINS_COPY.configuration;
   const queryClient = useQueryClient();
@@ -66,17 +71,27 @@
   let issues = $state<{ path: string[]; message: string }[] | undefined>();
   let failure = $state('');
   let saving = $state(false);
+  /** Whether a save was refused because the caller may not change the settings. */
+  let refused = $state(false);
 
   /** A number is being typed and is not yet one: the form is no longer as it opened, though no draft is reported. */
   let pending = $state(false);
 
   const changed = $derived(pending || Object.keys(changes).length > 0);
 
+  const noticing = $derived(hasFields && (operatorOnly || refused));
+  $effect(() => {
+    if (!noticing) return;
+    untrack(() => onNotice(true));
+    return () => untrack(() => onNotice(false));
+  });
+
   function reported(draft: Record<string, unknown>): void {
     pending = false;
     changes = configurationChanges(initial, draft);
     issues = undefined;
     failure = '';
+    refused = false;
   }
 
   async function save(event: SubmitEvent): Promise<void> {
@@ -101,6 +116,10 @@
         failure = copy.rejected(error.message);
       } else if (error instanceof HostPluginError && error.kind === 'locked') {
         failure = copy.locked;
+      } else if (error instanceof HostPluginError && error.kind === 'forbidden') {
+        refused = true;
+        pending = false;
+        await queryClient.invalidateQueries({ queryKey: queryKeys.hostPlugins() });
       } else {
         failure = copy.failed;
       }
@@ -117,32 +136,47 @@
       title={PLUGINS_COPY.sections.configuration}
       description={copy.description}
     />
+    {#if refused}
+      <Alert variant="danger" data-testid="plugin-configuration-refused">
+        <p class="ib-plugin-configuration__notice">{PLUGINS_COPY.operatorRefused}</p>
+      </Alert>
+    {:else if operatorOnly}
+      <Alert variant="info" data-testid="plugins-operator-only">
+        <p class="ib-plugin-configuration__notice">{PLUGINS_COPY.operatorOnly}</p>
+      </Alert>
+    {/if}
     <form onsubmit={(event) => void save(event)} novalidate>
-      <ContributedConfigurationForm
-        kindId={name}
-        schema={plugin.configurationSchema}
-        value={stored}
-        variant="setting-rows"
-        disabled={locked}
-        hosted
-        reportInitialDraft={false}
-        {issues}
-        onPending={() => (pending = true)}
-        onChange={reported}
-      />
-      <FormActions error={failure} errorTitle={copy.failureLead}>
-        {#snippet summary()}
-          <span class="ib-plugin-configuration__note">
-            <RotateCw size={14} aria-hidden="true" />
-            {copy.note}
-          </span>
-        {/snippet}
-        {#snippet end()}
-          <Button type="submit" variant="primary" disabled={locked || saving || !changed}>
-            {saving ? copy.saving : phoneViewport.current ? 'Save' : copy.save}
-          </Button>
-        {/snippet}
-      </FormActions>
+      <!-- The form takes its value once, so it is made again when it turns read only. -->
+      {#key operatorOnly}
+        <ContributedConfigurationForm
+          kindId={name}
+          schema={plugin.configurationSchema}
+          value={operatorOnly && refused ? { ...stored, ...changes } : stored}
+          variant="setting-rows"
+          disabled={locked && !operatorOnly}
+          readOnly={operatorOnly}
+          hosted
+          reportInitialDraft={false}
+          {issues}
+          onPending={() => (pending = true)}
+          onChange={reported}
+        />
+      {/key}
+      {#if !operatorOnly}
+        <FormActions error={failure} errorTitle={copy.failureLead}>
+          {#snippet summary()}
+            <span class="ib-plugin-configuration__note">
+              <RotateCw size={14} aria-hidden="true" />
+              {copy.note}
+            </span>
+          {/snippet}
+          {#snippet end()}
+            <Button type="submit" variant="primary" disabled={locked || saving || !changed}>
+              {saving ? copy.saving : phoneViewport.current ? 'Save' : copy.save}
+            </Button>
+          {/snippet}
+        </FormActions>
+      {/if}
     </form>
   </section>
 {/if}
@@ -160,6 +194,10 @@
     flex-direction: column;
     gap: var(--cinder-space-3);
     min-width: 0;
+  }
+
+  .ib-plugin-configuration__notice {
+    margin: 0;
   }
 
   .ib-plugin-configuration__note {

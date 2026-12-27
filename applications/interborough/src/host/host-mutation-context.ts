@@ -9,15 +9,27 @@ export class HostMutationError extends Error {
   constructor(
     /** Stable transport refusal category. */
     readonly code: 'invalid' | 'forbidden' | 'conflict',
+    /** What the caller is told, when the category's own words name the wrong requirement. */
+    message?: string,
   ) {
     super(
-      code === 'invalid'
-        ? 'A bounded operation ID and configuration revision are required.'
-        : code === 'forbidden'
-          ? 'Current workspace administration is required.'
-          : 'The configuration changed. Reload before starting a new operation.',
+      message ??
+        (code === 'invalid'
+          ? 'A bounded operation ID and configuration revision are required.'
+          : code === 'forbidden'
+            ? 'Current workspace administration is required.'
+            : 'The configuration changed. Reload before starting a new operation.'),
     );
   }
+}
+
+/** Refuses a change to plugin settings from a caller without `deployment:operate`. */
+export function requireOperator(identity: WorkspaceIdentity): void {
+  if (!identity.capabilities.includes('deployment:operate'))
+    throw new HostMutationError(
+      'forbidden',
+      'Only the host’s operator can change plugin settings.',
+    );
 }
 
 /** The caller's retry identity and the configuration version it edited. */

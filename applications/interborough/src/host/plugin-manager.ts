@@ -1,6 +1,7 @@
 import {
   createLocalHostMutationContext,
   HostMutationError,
+  requireOperator,
   type HostMutationContext,
 } from './host-mutation-context.ts';
 import { secretPublicationDigest } from './secret-publication-digest.ts';
@@ -862,21 +863,11 @@ export async function createPluginManager(options: PluginManagerOptions): Promis
       const entry = entryNamed(name);
       if (entry === undefined) throw new PluginNotFoundError(name);
       const enabled = request.enabled;
-      if (enabled !== undefined && typeof enabled !== 'boolean') {
-        throw new PluginInputError('enabled', 'expected true or false.');
-      }
-      if (enabled === false && entry.descriptor.required === true) {
-        throw new PluginInputError('enabled', 'this plugin is required and cannot be turned off.');
-      }
       const clearsConfiguration = request.configuration === null;
       const configuration: unknown =
         request.configuration === undefined || clearsConfiguration
           ? undefined
           : structuredClone(request.configuration);
-      if (configuration !== undefined) {
-        const problem = configurationProblem(entry, configuration);
-        if (problem !== undefined) throw new PluginInputError(problem.field, problem.message);
-      }
       const live = options.appliesConfigurationLive?.(name) === true;
       let changedKeys: string[] = [];
       let committedText = '';
@@ -887,9 +878,22 @@ export async function createPluginManager(options: PluginManagerOptions): Promis
         const authority = mutation ?? (await createLocalHostMutationContext(bungalow));
         if (authority.workspaceId !== bungalow.workspaceId)
           throw new HostMutationError('forbidden');
-        const identity = await authority.revalidate();
-        if (enabled !== undefined && !identity.capabilities.includes('deployment:operate'))
-          throw new HostMutationError('forbidden');
+        // Every choice of a plugin's is the operator's, whatever the plugin declares (COR-3652).
+        requireOperator(await authority.revalidate());
+        // Judged only for a caller who may change it, so everyone else is told that first.
+        if (enabled !== undefined && typeof enabled !== 'boolean') {
+          throw new PluginInputError('enabled', 'expected true or false.');
+        }
+        if (enabled === false && entry.descriptor.required === true) {
+          throw new PluginInputError(
+            'enabled',
+            'this plugin is required and cannot be turned off.',
+          );
+        }
+        if (configuration !== undefined) {
+          const problem = configurationProblem(entry, configuration);
+          if (problem !== undefined) throw new PluginInputError(problem.field, problem.message);
+        }
         mutationOwner = authority.owner;
         // The standings the write is compared with are taken before it changes them (COR-2098).
         await seedStandings();
@@ -919,9 +923,7 @@ export async function createPluginManager(options: PluginManagerOptions): Promis
         const applied = parsePluginSettings(nextDocument, location);
         if (live && configuration !== undefined) options.checkDocument?.(nextDocument);
         try {
-          const currentIdentity = await authority.revalidate();
-          if (enabled !== undefined && !currentIdentity.capabilities.includes('deployment:operate'))
-            throw new HostMutationError('forbidden');
+          requireOperator(await authority.revalidate());
           const result = await bungalow.writeConfiguration(
             `${JSON.stringify(nextDocument, null, 2)}\n`,
             { expectedRevision: authority.expectedRevision },
