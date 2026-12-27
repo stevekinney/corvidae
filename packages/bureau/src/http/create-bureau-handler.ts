@@ -105,7 +105,7 @@ import { createA2APushProjector } from './a2a-push-projector.ts';
 import { type A2ATaskRecords, createA2ATaskRecords } from './a2a-task-record.ts';
 import { mediaInputModesOf, mediaOutputModesOf } from './a2a-agent-card.ts';
 import { createTaskReader } from './a2a-task-reader.ts';
-import { a2aOptInOverridesOf, isOptedIntoA2A } from './a2a-opt-in.ts';
+import { a2aOptInOverridesOf, isOptedIntoA2A, servesOverA2A } from './a2a-opt-in.ts';
 import type { Bureau, BureauInternals } from '../bureau-types/facade.ts';
 import type { BureauAgents, BureauTasks } from '../bureau-types/tasks.ts';
 import type { BureauAudit } from '../bureau-types/audit.ts';
@@ -1183,7 +1183,7 @@ function listedAgentsOf(
           (agent.name === '' || agent.name === '(agent)' ? listing.id : agent.name),
         description: agent.description ?? null,
         definitionRevision: readGenerationProfile(agent as never).revision,
-        a2a: isOptedIntoA2A(overrides, listing.id, a2aAgents.includes(listing.id)),
+        a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
         media: mediaCapabilitiesOf(readGenerationProfile(agent as never).descriptors),
         ...toolsOf(readCodeToolNames(agent)),
         ...examplesOf(readCodeExamples(agent)),
@@ -1202,7 +1202,7 @@ function listedAgentsOf(
         displayName: listing.name,
         description: listing.description,
         definitionRevision: readGenerationProfile(agent as never).revision,
-        a2a: isOptedIntoA2A(overrides, listing.id, listing.a2a),
+        a2a: isOptedIntoA2A(overrides, listing, a2aAgents),
         media: mediaCapabilitiesOf(readGenerationProfile(agent as never).descriptors),
         ...toolsOf(readFileAgentBinding(agent)?.definition.tools),
         ...examplesOf(readFileAgentBinding(agent)?.definition.examples),
@@ -1261,17 +1261,7 @@ function createA2AOptIn(
   const overrides = a2aOptInOverridesOf(bureau.settings);
   return {
     ready: overrides.ready,
-    includes: (agentName) =>
-      isOptedIntoA2A(
-        overrides,
-        agentName,
-        a2aAgents.includes(agentName) ||
-          bureau.agents
-            .list()
-            .some(
-              (listing) => listing.source === 'file' && listing.id === agentName && listing.a2a,
-            ),
-      ),
+    includes: (agentName) => servesOverA2A(overrides, agentName, bureau.agents.list(), a2aAgents),
   };
 }
 
@@ -1606,8 +1596,8 @@ export function buildBureauHandlerHost(
     },
     agentDefinitions: {
       agents: bureau.agents,
-      optsCodeAgentIntoA2A: (id) => a2aAgents.includes(id),
-      a2aOverride: (id) => a2aOptInOverridesOf(bureau.settings).of(id),
+      optsIntoA2A: (listing) =>
+        isOptedIntoA2A(a2aOptInOverridesOf(bureau.settings), listing, a2aAgents),
       // The rows an agent can choose from: a row that only decides is not one (COR-2156). A retired
       // row stays listed, so the agent editor can say why a file's model cannot be chosen.
       models: () =>

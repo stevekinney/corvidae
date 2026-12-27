@@ -257,6 +257,7 @@ import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
 import { approvalLifetimeOption, governReviews } from './approval-authority';
+import { sharedAgentFailures } from './http/a2a-opt-in';
 import { type RunStarter, startedByField } from './run-starter';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import type { CodeAgentOverrides } from './code-agent-overrides';
@@ -3204,7 +3205,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       decisionModels: decisionModelNames(options.decisions),
       // A summarizer must name a row of the catalog as it is at the write (COR-1899), and an
       // embedder one memory can switch to now (COR-1898).
-      checkPatch: async (values, hides) => [
+      checkPatch: async (values, hides, current) => [
+        ...sharedAgentFailures(values, current, agentCatalog.list()),
         ...summarizerFailures(values, rowsSeenBy(hides, models.catalog().descriptors)),
         ...decisionModelFailures(
           values,
