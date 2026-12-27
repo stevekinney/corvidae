@@ -1,19 +1,19 @@
 {
   "issue": "COR-3266",
   "branch": "steve/cor-3266-run-billing-display",
-  "checkedAt": "d58c8dde4b3a10490b140c8a212878930280105b",
+  "checkedAt": "26e600150e6cf84e17f6ecfa5d844fc0ab4d7025",
   "briefVersion": "621db0e5cb2f",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/lib/format/cost.test.ts"
+      "evidence": "applications/interborough/src/lib/format/cost.test.ts with no-key-cases.test-support.ts"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "src/routes/chat/reply-details-cost.test.ts; components/chat chat-usage.test.ts; e2e run-usage-source.spec.ts"
+      "evidence": "src/routes/chat/reply-details-cost.test.ts; components/chat chat-usage.test.ts"
     },
     {
       "id": "AC3",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "run-detail-usage.test.ts, live second record"
+      "evidence": "run-detail-usage.test.ts; run-detail-workflow-usage.test.ts"
     },
     {
       "id": "AC6",
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "run-detail-usage.test.ts"
+      "evidence": "run-detail-usage.test.ts; run-detail-workflow-usage.test.ts"
     },
     {
       "id": "AC8",
@@ -83,7 +83,7 @@
     {
       "id": "AC16",
       "status": "met-on-branch",
-      "evidence": "cost, context-report, goal-list-row, goal-list and run-list-cost tests"
+      "evidence": "cost, goal-list-row, goal-list and run-list-cost tests"
     },
     {
       "id": "AC17",
