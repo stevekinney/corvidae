@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3657",
+  "branch": "steve/cinder-submit-and-segments",
+  "checkedAt": "80d36a365e2fd93ceb6c6fb2999ef691d29600db",
+  "briefVersion": "5e6ac84c536f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-carousel-and-segments.playwright.ts in Chromium and WebKit; red on main. In Firefox a link in a later slide needs a second Tab because the scrollable slide takes focus first."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec: native scrollbar unhydrated, hidden once hydrated (headless Firefox reports none even on a blank page)."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec: bounding box holds on hydration at one and 2.5 slides per view; auto takes the tallest slide until mount."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec: tab links open the until-found panel by pointer and Enter; red on main."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Same spec: scroll position and hash-selected tab survive hydration with one callback each."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Same spec plus segmented-control browser suite (87) and editor segmented specs (18)."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "examples segmented-control/tablist uses until-found and beforematch; both READMEs describe the unhydrated page."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Both content-visible exemptions removed; unhydrated-contract passes."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "Existing tests pass with no existing assertion edited."
+    }
+  ]
+}

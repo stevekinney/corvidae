@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3672",
+  "branch": "steve/cinder-submit-and-segments",
+  "checkedAt": "80d36a365e2fd93ceb6c6fb2999ef691d29600db",
+  "briefVersion": "1653e1923111",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-schema-form.playwright.ts with JavaScript off: neither click nor Enter sends a request. Red on main."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec, script held then released: boxes unchanged, no hydration warning, Submit enabled."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "schema-form.hydration.integration.test.ts: caller-disabled and submitting forms stay disabled."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec as AC2: text and a number typed first are kept and posted. Checkbox and select choices are outside the criterion and not covered."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "schema-form.hydration.integration.test.ts: a form mounted with no server HTML never shows a disabled Submit."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "SchemaForm README \"Without a script\" and a core CHANGELOG line under 0.44.0."
+    }
+  ]
+}
