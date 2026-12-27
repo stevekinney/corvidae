@@ -724,6 +724,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--cinder-space-2);
+  padding: var(--cinder-density-pad-block) var(--cinder-density-pad-inline) 0;
 }
 
 .weft-deployment__body {
