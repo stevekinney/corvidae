@@ -1,7 +1,7 @@
 {
   "issue": "COR-3257",
   "branch": "steve/cor-3257-codex-lifecycle",
-  "checkedAt": "f2c3fbb9c6b33afa3e9dac14d1962cc1519b9f67",
+  "checkedAt": "5db229501eb589ef55f6f11ccafbde333797bf06",
   "briefVersion": "1377886df3c7",
   "status": "READY",
   "criteria": [
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "codex-direct and codex-delegated rejected sign-in and key cases; codex-credential-failures.integration.test.ts: key and sign-in apart, late rejection ignored"
+      "evidence": "codex-direct and codex-delegated rejected sign-in and key cases; codex-credential-failures.integration.test.ts: key and sign-in apart, late rejection ignored; codex-plan-rejection.integration.test.ts over the real host: only a rejected sign-in stops the next Codex turn, restart included"
     },
     {
       "id": "AC8",
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "codex-delegated cancelled child case"
+      "evidence": "codex-delegated cancelled child case; codex-delegation.test.ts interrupts a turn cancelled while its start is still on its way"
     },
     {
       "id": "AC12",
