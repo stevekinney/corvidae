@@ -27,7 +27,7 @@
 {#snippet plus()}<Plus size={16} aria-hidden="true" />{/snippet}
 
 <section
-  class="ib-workers-empty"
+  class="ib-workers-state"
   data-testid="workers-state"
   data-state="empty"
   aria-label={copy.regionLabel}
@@ -64,7 +64,7 @@
 </section>
 
 <style>
-  .ib-workers-empty {
+  .ib-workers-state {
     display: flex;
     flex-direction: column;
     min-width: 0;
