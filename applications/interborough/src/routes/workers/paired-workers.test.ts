@@ -25,8 +25,7 @@ const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';
 const SECOND = 'bbbbbbbb-2222-4222-8222-222222222222';
 const REMOVED =
   'Access removed. On its computer, from your Corvidae folder, run ./applications/personal-worker/src/main.ts unpair and press Enter if it asks for a revocation code.';
-const CHECK_LIST =
-  'The code was used. Check the list of paired Workers. Compare its identifier with the "Installation:" line printed after you pasted the code.';
+const CHECK_LIST = 'The code was used. Check the list of paired Workers.';
 const COPY_BUTTONS = ['Copy setup command', 'Copy pair command', 'Copy code'];
 
 let clock: TestClock;
@@ -491,7 +490,8 @@ describe('AC4: the pairing dialog', () => {
     await page.showCode();
     host.on('pairing.get', used());
     await clock.pass(2_000);
-    expect(page.text()).toContain(CHECK_LIST);
+    // The whole of what it says, not the start of it.
+    expect(page.text(page.dialog!.querySelector<HTMLElement>('[role="status"]'))).toBe(CHECK_LIST);
     expect(page.controls).toEqual(['Close']);
   });
 });
@@ -515,18 +515,21 @@ describe('AC5: "Paired" is only what `get` named', () => {
   test('a `list` asked for before the answer does not count', async () => {
     const page = await open();
     await page.showCode();
-    await clock.pass(27_000);
-    const stale = Promise.withResolvers<unknown>();
-    host.on('list', () => stale.promise);
-    host.on('pairing.get', () => new Promise(() => {}));
-    await clock.pass(3_000);
+    await clock.pass(29_000);
+    const early = Promise.withResolvers<unknown>();
+    host.on('list', () => early.promise);
+    // The page's own read falls due, and two seconds later `get` says that the code was used.
+    await clock.pass(1_000);
+    expect(host.count('list')).toBe(3);
     const answer = Promise.withResolvers<unknown>();
     host.on('list', () => answer.promise);
     host.on('pairing.get', used(FIRST));
-    // The `get` in flight holds the next one back until its limit.
-    await clock.pass(11_000);
-    stale.resolve({ workers: [enrolled()] });
+    await clock.pass(2_000);
+    expect(host.count('list')).toBe(4);
+    early.resolve({ workers: [enrolled()] });
     await settle();
+    // It arrived: its row is on the page. The dialog waits for its own read all the same.
+    expect(page.section.querySelector(`[data-worker="${FIRST}"]`)).not.toBeNull();
     expect(page.text()).toContain('A Worker used your code. Waiting for the command to finish…');
     answer.resolve({ workers: [enrolled()] });
     await settle();
@@ -677,6 +680,72 @@ describe('AC6: when the host is asked', () => {
     late.resolve({ state: 'used', installationId: FIRST });
     await settle();
     expect(page.text()).toContain("Couldn't cancel the code.");
+  });
+
+  test('nor does one that fails', async () => {
+    const page = await open();
+    await page.showCode();
+    const late = Promise.withResolvers<unknown>();
+    host.on('pairing.get', () => late.promise);
+    await clock.pass(2_000);
+    host.refuse('pairing.cancel', 500);
+    await page.press('Cancel code');
+    late.reject(new Fault(404));
+    await settle();
+    expect(page.text()).toContain("Couldn't cancel the code.");
+  });
+
+  test('a `get` that answers after the dialog closed starts no reads of the list', async () => {
+    const page = await open();
+    await page.showCode();
+    const late = Promise.withResolvers<unknown>();
+    host.on('pairing.get', () => late.promise);
+    await clock.pass(2_000);
+    await page.press('Cancel code');
+    await page.closed();
+    host.calls.length = 0;
+    late.resolve({ state: 'used', installationId: FIRST });
+    await clock.pass(6_000);
+    expect(host.calls).toEqual([]);
+  });
+
+  test('a `cancel` for a new code that answers after `pagehide` creates none', async () => {
+    const page = await open();
+    await page.showCode();
+    await clock.pass(250_000);
+    const late = Promise.withResolvers<unknown>();
+    host.on('pairing.cancel', () => late.promise);
+    await page.press('New code');
+    window.dispatchEvent(new window.Event('pagehide'));
+    late.resolve({ cancelled: true });
+    await settle();
+    expect(host.count('pairing.cancel')).toBe(1);
+    expect(host.count('pairing.create')).toBe(1);
+  });
+
+  test('the `get` after `code-used` that answers after `pagehide` starts no reads of the list', async () => {
+    const page = await open();
+    await page.showCode();
+    host.refuse('pairing.cancel', 409, 'code-used');
+    const late = Promise.withResolvers<unknown>();
+    host.on('pairing.get', () => late.promise);
+    await page.press('Cancel code');
+    expect(host.count('pairing.get')).toBe(1);
+    window.dispatchEvent(new window.Event('pagehide'));
+    host.calls.length = 0;
+    late.resolve({ state: 'used', installationId: FIRST });
+    await clock.pass(6_000);
+    expect(host.calls).toEqual([]);
+  });
+
+  test('`list` when the server is reachable again, and not when it is lost', async () => {
+    const page = await open();
+    await page.reach('lost');
+    expect(host.count('list')).toBe(1);
+    host.workers = [enrolled()];
+    await page.reach('found');
+    expect(host.count('list')).toBe(2);
+    expect(page.section.querySelector(`[data-worker="${FIRST}"]`)).not.toBeNull();
   });
 });
 
@@ -1154,25 +1223,64 @@ describe('AC9: removing access', () => {
 });
 
 describe('AC10: late answers and another person', () => {
-  test('a `list` asked for before a `revoke` never brings its Worker back', async () => {
+  function expectRemoved(page: Page): void {
+    const row = page.section.querySelector<HTMLElement>(`[data-worker="${FIRST}"]`);
+    expect(page.text(row)).toContain('Access removed');
+    expect(row!.querySelector('button')).toBeNull();
+  }
+
+  test('a `list` asked for before the removal never brings its Worker back', async () => {
     const page = await open([enrolled()]);
     const late = Promise.withResolvers<unknown>();
+    host.on('list', () => late.promise);
+    // The page's own read, which the reads of the removal then overtake.
+    await clock.pass(30_000);
+    expect(host.count('list')).toBe(2);
+    host.usual('list');
+    await page.openRemoval(FIRST);
+    await page.confirmRemoval(FIRST);
+    await page.closed();
+    expect(host.count('list')).toBe(4);
+    expectRemoved(page);
+    late.resolve({ workers: [enrolled()] });
+    await settle();
+    expectRemoved(page);
+  });
+
+  test('nor does one asked for while the `revoke` was on its way', async () => {
+    const page = await open([enrolled()]);
     const removed = Promise.withResolvers<unknown>();
     host.on('revoke', () => removed.promise);
     await page.openRemoval(FIRST);
     await page.confirmRemoval(FIRST);
-    // The page's own read falls due while the removal is on its way.
+    expect(host.count('list')).toBe(2);
+    const late = Promise.withResolvers<unknown>();
     host.on('list', () => late.promise);
-    await clock.pass(9_000);
-    host.on('list', () => new Promise(() => {}));
+    await page.reach('lost');
+    await page.reach('found');
+    expect(host.count('list')).toBe(3);
+    // The read after the removal is not answered, so nothing newer is drawn before the late one.
+    host.ignore('list');
     removed.resolve({ revoked: true });
     await page.closed();
-    const row = () => page.text(page.section.querySelector<HTMLElement>('[data-worker]'));
-    expect(row()).toContain('Access removed');
+    expect(host.count('list')).toBe(4);
+    expectRemoved(page);
     late.resolve({ workers: [enrolled()] });
     await settle();
-    expect(row()).toContain('Access removed');
-    expect(page.section.querySelector('[data-worker] button')).toBeNull();
+    expectRemoved(page);
+  });
+
+  test('a page left while the removal reads the list again removes nothing', async () => {
+    const page = await open([enrolled()]);
+    await page.openRemoval(FIRST);
+    const late = Promise.withResolvers<unknown>();
+    host.on('list', () => late.promise);
+    await page.confirmRemoval(FIRST);
+    expect(host.count('list')).toBe(2);
+    page.view.unmount();
+    late.resolve({ workers: [enrolled()] });
+    await settle();
+    expect(host.changes).toEqual([]);
   });
 
   test('another person starts over: no rows, no dialog, no code, then a new read', async () => {

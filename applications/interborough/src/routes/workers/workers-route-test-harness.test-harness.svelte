@@ -13,6 +13,10 @@
   import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack, type Component } from 'svelte';
 
+  import {
+    provideConnection,
+    type ConnectionMonitor,
+  } from '~/src/application/connection.svelte.ts';
   import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
   import ToastHost from '~/src/application/toast-host.svelte';
   import { provideClient } from '~/src/lib/client.ts';
@@ -33,6 +37,8 @@
     principalScopes?: readonly AuthorizationScope[];
     /** Hands the store over, for a test that changes who is signed in. */
     onPrincipalStore?: (store: PrincipalStore) => void;
+    /** The shell's monitor, for a test that loses the server and finds it again. */
+    connection?: ConnectionMonitor;
   }
 
   let {
@@ -42,9 +48,11 @@
     componentProps = {},
     principalScopes,
     onPrincipalStore,
+    connection,
   }: Props = $props();
 
   provideClient(untrack(() => client));
+  untrack(() => connection !== undefined && provideConnection(connection));
 
   const principalStore = providePrincipalStore();
   principalStore.setPrincipal({

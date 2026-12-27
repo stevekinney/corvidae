@@ -5,6 +5,7 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { flushSync, type Component, type ComponentProps } from 'svelte';
 
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { createQueryClient } from '~/src/lib/query.ts';
 import type { PrincipalStore } from '~/src/lib/scopes.svelte.ts';
@@ -217,6 +218,7 @@ export function enrolled(overrides: Partial<EnrolledWorker> = {}): EnrolledWorke
 export class Page {
   readonly view: ReturnType<typeof renderPage>;
   readonly queryClient = createQueryClient();
+  readonly #connection = new ConnectionMonitor({ probe: () => new Promise(() => {}) });
   store!: PrincipalStore;
 
   constructor(
@@ -233,7 +235,14 @@ export class Page {
       queryClient: this.queryClient,
       componentProps: component === PairedWorkersSection ? { clock, above } : {},
       onPrincipalStore: (store: PrincipalStore) => (this.store = store),
+      connection: this.#connection,
     });
+  }
+
+  /** Loses the server or finds it again, as the shell's own probe would say. */
+  async reach(server: 'lost' | 'found'): Promise<void> {
+    this.#connection.unreachable = server === 'lost';
+    await settle();
   }
 
   get section(): HTMLElement {

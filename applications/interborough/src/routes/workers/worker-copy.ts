@@ -268,8 +268,7 @@ export const PAIRED_WORKER_COPY = {
     unfinished:
       "A Worker used your code but didn't finish. Create a new code and run the pair command again.",
     removed: "That Worker's access was removed.",
-    usedUnknown:
-      'The code was used. Check the list of paired Workers. Compare its identifier with the "Installation:" line printed after you pasted the code.',
+    usedUnknown: 'The code was used. Check the list of paired Workers.',
     cancelFailed: (time: string): string =>
       `Couldn't cancel the code. It still works until ${time}.`,
     copySetUp: 'Copy setup command',
