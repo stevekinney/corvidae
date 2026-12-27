@@ -530,11 +530,10 @@ export const CHAT_COPY = {
       percent === 0 && tokens > 0 ? '<1%' : `${String(percent)}%`,
     /** The footer; `cost` is `null` when no run of the chat was priced, never "$0.00". */
     total: (tokens: string, cost: string | null) =>
-      cost === null
-        ? `Used in total: ${tokens} tokens, cost unknown because no price is known for this model`
-        : `Used in total: ${tokens} tokens, ${cost}`,
-    /** A cost that counts only the runs that were priced, said as a floor. */
-    costAtLeast: (amount: string) => `at least ${amount}`,
+      `Used in total: ${tokens} tokens, ${cost ?? 'cost unknown because no price is known for this model'}`,
+    /** The footer of a chat whose runs stated no token count at all (COR-3266). */
+    totalTokensUnknown: (cost: string | null) =>
+      `Used in total: tokens unknown, ${cost ?? 'cost unknown because no price is known for this model'}`,
     unavailable: 'Context window unavailable',
   },
   /**

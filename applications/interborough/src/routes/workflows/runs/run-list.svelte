@@ -307,8 +307,9 @@
   let now = $state(Date.now());
   const going = $derived(rows.some((row) => isRunRowRunning(row, now)));
   // The Cost column (COR-2525): above a phone the trailing track is one width in every row, with a
-  // cost or without, as wide as the widest figure ("At least $1,204.50"), so the times before it end
-  // at one edge, and a cost sits on the first line's baseline. A phone's row has no column: its cost
+  // cost or without, as wide as the widest bare figure ("At least $1,204.50"), so the times before it
+  // end at one edge, and a cost sits on the first line's baseline. Longer words ("(estimated)", a
+  // total under one cent) wrap under the figure rather than take width from every row's title. A phone's row has no column: its cost
   // is the line under line two (`run-list-row.svelte`).
   const costColumn = $derived(
     phoneViewport.current ? {} : { trailingTrack: '9rem', trailingAlign: 'baseline' as const },
