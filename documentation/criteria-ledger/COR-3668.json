@@ -1,7 +1,7 @@
 {
   "issue": "COR-3668",
   "branch": "steve/cor-3668-remote-routing",
-  "checkedAt": "f1390e0b92d7eef508e32a8343c103e81285a0c1",
+  "checkedAt": "55cb0505232a648e2328ec5db81168f086bad68d",
   "briefVersion": "82232d6b9d9f",
   "status": "BLOCKED",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "bulk-operations-purge.test.ts: leave nothing in the store after purgeById (four task states); leave nothing in the store after a bulk purge"
+      "evidence": "bulk-operations-purge.test.ts: leave nothing in the store after purgeById (four task states); leave nothing in the store after a bulk purge; the enqueue, pending-record, answer and claim races against a purge"
     },
     {
       "id": "AC6",
