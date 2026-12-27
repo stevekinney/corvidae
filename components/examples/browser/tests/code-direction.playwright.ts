@@ -82,7 +82,8 @@ for (const direction of ['ltr', 'rtl'] as const) {
         const copy = (await block.locator('.cinder-code-block__copy').boundingBox())!;
         const onLeft = copy.x + copy.width / 2 < frame.x + frame.width / 2;
         // A header bar follows the page; floating Copy stays where the code never starts.
-        const floating = id === 'code-floating' || id === 'code-wrapped';
+        // A block with no filename or language has no header, so its Copy floats too.
+        const floating = id !== 'code-long';
         expect.soft(onLeft, `${id}: Copy's side`).toBe(direction === 'rtl' && !floating);
         // No character of the code runs under Copy.
         const covered = await block.locator('code').evaluate((element, button) => {
