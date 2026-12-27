@@ -256,6 +256,8 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
     /** Held by a test to park a connection on its token. */
     hold: undefined as Promise<void> | undefined,
     asked: undefined as (() => void) | undefined,
+    /** Holds one of the reads of who is signed in, which every authorization check makes. */
+    identityHold: undefined as (() => Promise<void> | undefined) | undefined,
   };
   const key = { value: harness.key === true ? API_KEY : undefined, reads: 0 };
   const environment = harness.personal === false ? undefined : ('user-installation' as const);
@@ -342,10 +344,12 @@ async function createCodexHarness(harness: CodexHarnessOptions = {}) {
         return plan.token;
       },
       revision: () => plan.revision,
-      lentIdentity: async () =>
-        plan.signedIn && !plan.unknown
+      lentIdentity: async () => {
+        await plan.identityHold?.();
+        return plan.signedIn && !plan.unknown
           ? { accountId: plan.accountId, label: plan.label }
-          : undefined,
+          : undefined;
+      },
     },
     readOpenAIKey: async () => {
       key.reads += 1;
