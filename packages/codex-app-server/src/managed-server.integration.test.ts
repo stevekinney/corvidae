@@ -115,7 +115,7 @@ await scenario('a restart that fails is still owed', async (host) => {
   expect(host.owed()).toBe(false);
 });
 
-await scenario('an active thread is never restarted under', async (host) => {
+await scenario('a running thread is never restarted under', async (host) => {
   // The server lists one thread a page: the active one is on the second.
   host.daemon.threads.set('quiet', 'idle');
   host.daemon.threads.set('busy', 'active');

@@ -270,7 +270,7 @@ async function connectInQueue(
       const wait =
         activity === 'running'
           ? 'Wait for the running turn to finish.'
-          : 'An earlier turn is waiting for an approval. Answer it in its chat. If you can’t, sign out of ChatGPT or change the OpenAI API key.';
+          : 'An earlier turn is waiting for an approval. Answer it in its chat. If you can’t, sign out of ChatGPT or save a different OpenAI API key.';
       throw new CodexStartError(`Codex has to restart before it can continue. ${wait}`);
     }
   }
