@@ -1,0 +1,99 @@
+{
+  "issue": "COR-3265",
+  "branch": "steve/cor-3265-agent-payer",
+  "checkedAt": "ed78f3df04a2135351451d328ca163034ac90c80",
+  "briefVersion": "fb8853514476",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "needs-decision",
+      "evidence": "billing test passes for parse, save, get, versions, restore and update; the run-snapshot case fails because no snapshot is recorded"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "agent-file-codex-billing.test.ts, five refused values"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "agent-file-codex-billing.test.ts, the payer a new Codex agent is written with"
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "implemented in codex-host.ts; no test written"
+    },
+    {
+      "id": "AC5",
+      "status": "needs-decision",
+      "evidence": "refused when the file still names the old payer; a turn started on plan is handed to the api-key runner when the file was edited to api-key before the restart"
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "payer test not written"
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "payer test not written"
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "evidence": "payer test not written"
+    },
+    {
+      "id": "AC9",
+      "status": "not-met",
+      "evidence": "payer test not written"
+    },
+    {
+      "id": "AC10",
+      "status": "not-met",
+      "evidence": "pre-upgrade-home test not extended"
+    },
+    {
+      "id": "AC11",
+      "status": "not-met",
+      "evidence": "payer test not written"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "agent-file-codex-billing.test.ts, restoring a version"
+    },
+    {
+      "id": "AC13",
+      "status": "not-met",
+      "evidence": "no test written"
+    },
+    {
+      "id": "AC14",
+      "status": "not-met",
+      "evidence": "refreshAccount implemented and awaited by onApplied; no test written"
+    },
+    {
+      "id": "AC15",
+      "status": "not-met",
+      "evidence": "Bureau half passes in agent-file-codex-billing.test.ts; the editor is changed but has no test and no captures"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "chatgpt-plan.test.ts exit 0"
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "agent-file-codex-billing.test.ts, a write while Codex uses another payer; duplicate and copy have their own cases"
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-branch",
+      "evidence": "agent-file-codex-billing.test.ts, is refused when it chooses the payer Codex does not use"
+    }
+  ]
+}
