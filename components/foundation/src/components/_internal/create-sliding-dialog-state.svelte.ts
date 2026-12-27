@@ -506,6 +506,10 @@ export class SlidingDialogState {
     const dialogElement = this.#options.getDialogElement();
     if (dialogElement?.open) {
       this.#pendingNativeCloseGenerations.push(generation);
+      // The one part of cleanup that can't wait for the event: an Escape in between would be left
+      // to the browser, which has nothing to close, and never reach a non-modal overlay beneath.
+      this.#releaseEscape?.();
+      this.#releaseEscape = null;
       dialogElement.close();
       return;
     }

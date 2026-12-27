@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
+import { pushEscapeHandler, resetEscapeStack } from '../../_internal/overlay.ts';
 import {
   createSlidingDialogState,
   focusDialogBodyUnlessAutofocused,
@@ -97,6 +98,40 @@ describe('createSlidingDialogState', () => {
     expect(dialogState.renderPanel).toBe(true);
     expect(dialogState.isClosing).toBe(false);
     expect(closedCount).toBe(0);
+  });
+
+  // COR-3639: `close()` puts the dialog away at once, and its `close` event is a task later.
+  test('gives up its place among the layers as the dialog closes, before the close event', () => {
+    resetEscapeStack();
+    let open = true;
+    let beneath = 0;
+    const releaseBeneath = pushEscapeHandler(() => {
+      beneath += 1;
+    });
+    const dialogElement = createDialogElement();
+    const dialogState = createSlidingDialogState({
+      getOpen: () => open,
+      setOpen: (next) => {
+        open = next;
+      },
+      getDialogElement: () => dialogElement,
+      // No panel, so no exit transition: the dialog closes in the same turn.
+      getPanelElement: () => undefined,
+      getReducedMotion: () => true,
+      getTriggerRef: () => null,
+    });
+    try {
+      dialogState.syncOpenState();
+      open = false;
+      dialogState.syncOpenState();
+      expect(dialogElement.open).toBe(false);
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(beneath).toBe(1);
+    } finally {
+      releaseBeneath();
+      dialogState.destroy();
+    }
   });
 
   test('calls onClosed once per close cycle, not while already closed', async () => {
