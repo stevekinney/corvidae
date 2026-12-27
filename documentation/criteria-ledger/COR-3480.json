@@ -1,7 +1,7 @@
 {
   "issue": "COR-3480",
   "branch": "steve/cor-3480-unhydrated-contract",
-  "checkedAt": "342f38b857a8fcb52685d94d2a1fd2ad57c25677",
+  "checkedAt": "501ff369068e7d78d9cb2c689d15e32c56ba73f2",
   "briefVersion": "5b46c62dfb02",
   "status": "READY",
   "criteria": [
@@ -18,17 +18,17 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "unhydrated-contract.integration.test.ts passed at 342f38b857; literal and expression children text, named fields and own forms; a failed render is its own failure"
+      "evidence": "unhydrated-contract.integration.test.ts passed at 501ff36906; literal and expression children text, named fields and own forms; a failed render is its own failure"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "unhydrated-contract.playwright.ts passed at 342f38b857; each exception has its reason beside the code and in the policy"
+      "evidence": "unhydrated-contract.playwright.ts passed at 501ff36906; each exception has its reason beside the code and in the policy"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "parseUnhydratedExemptions rejects a missing reason (component-meta.test.ts); both suites fail a stale exemption; test/unhydrated-contract.test.ts fails an exempted component whose example throws"
+      "evidence": "parseUnhydratedExemptions rejects a missing reason (component-meta.test.ts); both suites fail a stale exemption; test/unhydrated-contract.test.ts fails an exempted component whose example throws; a finding is blamed on the nearest component a class names, and test/unhydrated-contract.test.ts fails the two hidden-title and form cases"
     },
     {
       "id": "AC6",
