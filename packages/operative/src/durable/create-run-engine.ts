@@ -6,6 +6,7 @@ import {
   type AnyWorkflowDefinition,
   type CheckpointSizeWarningEvent,
   type HistoryPolicy,
+  type Interceptor,
   type MetricsCollector,
   type ObservabilityOptions,
   type PayloadSizePolicy,
@@ -68,6 +69,22 @@ export interface CreateRunEngineOptions {
    * {@link resolveWorkflowServices} when it recovers.
    */
   goalWorkflow?: AnyWorkflowDefinition | undefined;
+
+  /**
+   * The workflow whose Activities Workers run, when the host has one (COR-3668). Its definition is
+   * registered under `model`, its interceptor is added when the engine is constructed, before
+   * recovery begins, and its Activities, and no other type's, are enqueued for a Worker. Left out,
+   * `model` is reserved and not registered, and every Activity runs on this host. Like the goal, it
+   * is started without `services`.
+   */
+  modelWorkflow?:
+    | {
+        /** Registered as `model`. */
+        readonly definition: AnyWorkflowDefinition;
+        /** Added to the engine at construction. */
+        readonly interceptor: Interceptor;
+      }
+    | undefined;
 
   /**
    * Recover in-flight workflows on boot. Defaults to `true` (Weft's default):
@@ -450,11 +467,12 @@ export async function createRunEngine(options: CreateRunEngineOptions): Promise<
     };
   }
   // Keyed from `RUN_ENGINE_WORKFLOW_TYPE`, so a type added there is a type this record must hold, and
-  // the types a host reserves are exactly the ones registered here.
+  // no type is registered here that a host does not reserve.
   const definitions: Record<RunEngineWorkflowType, AnyWorkflowDefinition | undefined> = {
     [RUN_ENGINE_WORKFLOW_TYPE.agentRun]: options.runWorkflow,
     [RUN_ENGINE_WORKFLOW_TYPE.durableHeartbeatTick]: createDurableHeartbeatTickWorkflow(),
     [RUN_ENGINE_WORKFLOW_TYPE.goalRun]: options.goalWorkflow,
+    [RUN_ENGINE_WORKFLOW_TYPE.model]: options.modelWorkflow?.definition,
     [RUN_ENGINE_WORKFLOW_TYPE.scheduleTick]: createScheduleTickWorkflow(),
   };
   const workflows: Record<string, AnyWorkflowDefinition> = {};
@@ -515,6 +533,17 @@ export async function createRunEngine(options: CreateRunEngineOptions): Promise<
         }
       : {}),
     ...(options.payloadSize ? { payloadSize: options.payloadSize } : {}),
+    // Given at construction, not added afterward: recovery runs inside `Engine.create` by default,
+    // and a workflow it resumes must already find its interceptor and its routing.
+    ...(options.modelWorkflow !== undefined
+      ? {
+          activityExecution: {
+            mode: 'remote' as const,
+            workflowTypes: [RUN_ENGINE_WORKFLOW_TYPE.model],
+          },
+          interceptors: [options.modelWorkflow.interceptor],
+        }
+      : {}),
     workflows,
     activities: {
       saveCursor: storageActivities.saveCursor,

@@ -1,12 +1,12 @@
 /**
- * The workflow types `createRunEngine` registers are the types a host that schedules by type
+ * The workflow types `createRunEngine` can register are the types a host that schedules by type
  * reserves, and the module that lists them is safe for a browser to read.
  */
 import { MemoryStorage } from '@lostgradient/storage';
 import { Engine, workflow } from '@lostgradient/weft';
 import { describe, expect, it, spyOn } from 'bun:test';
 
-import { createRunEngine } from './create-run-engine';
+import { createRunEngine, type CreateRunEngineOptions } from './create-run-engine';
 import {
   isRunEngineWorkflowType,
   RUN_ENGINE_WORKFLOW_TYPE,
@@ -18,23 +18,34 @@ const named = (name: string) =>
     return yield* ctx.run(() => Promise.resolve('idle'));
   });
 
-/** The types `createRunEngine` handed to `Engine.create`, which is the engine's whole registry. */
-async function registeredTypes(withGoal: boolean): Promise<string[]> {
+/** What `createRunEngine` handed to `Engine.create` for the workflows a host may leave out. */
+async function engineOptions(
+  given: Pick<CreateRunEngineOptions, 'goalWorkflow' | 'modelWorkflow'>,
+): Promise<Record<string, unknown>> {
   const create = spyOn(Engine, 'create');
   try {
     const { engine } = await createRunEngine({
       storage: new MemoryStorage(),
       runWorkflow: named('agentRun'),
-      ...(withGoal ? { goalWorkflow: named('goalRun') } : {}),
+      ...given,
       recover: false,
     });
     engine[Symbol.dispose]();
-    const registry = create.mock.calls[0]?.[0]?.workflows;
-    return Object.keys(registry ?? {}).toSorted();
+    return { ...create.mock.calls[0]?.[0] };
   } finally {
     create.mockRestore();
   }
 }
+
+/** The types handed to `Engine.create`, which is the engine's whole registry. */
+async function registeredTypes(
+  given: Pick<CreateRunEngineOptions, 'goalWorkflow' | 'modelWorkflow'>,
+): Promise<string[]> {
+  return Object.keys((await engineOptions(given))['workflows'] ?? {}).toSorted();
+}
+
+const goalWorkflow = named('goalRun');
+const modelWorkflow = { definition: named('model'), interceptor: {} };
 
 /** One way a module can reach another, and the pattern that finds it. */
 const IMPORT_FORMS: readonly { readonly form: string; readonly pattern: RegExp }[] = [
@@ -52,27 +63,41 @@ function importFormsIn(source: string): string[] {
   return IMPORT_FORMS.filter(({ pattern }) => pattern.test(source)).map(({ form }) => form);
 }
 
-describe('the types a Bureau’s run engine registers', () => {
-  it('are the agent run, the heartbeat tick, the goal, and the schedule tick', () => {
+describe('the types a Bureau’s run engine reserves', () => {
+  it('are the agent run, the heartbeat tick, the goal, the model call, and the schedule tick', () => {
     expect([...RUN_ENGINE_WORKFLOW_TYPES].toSorted()).toEqual([
       'agentRun',
       'durableHeartbeatTick',
       'goalRun',
+      'model',
       'scheduleTick',
     ]);
     expect(RUN_ENGINE_WORKFLOW_TYPE.agentRun).toBe('agentRun');
   });
 
-  it('are exactly the types the engine registers when it runs durable goals', async () => {
-    expect(await registeredTypes(true)).toEqual([...RUN_ENGINE_WORKFLOW_TYPES].toSorted());
+  it('are exactly the types the engine registers when the host gives every workflow', async () => {
+    expect(await registeredTypes({ goalWorkflow, modelWorkflow })).toEqual(
+      [...RUN_ENGINE_WORKFLOW_TYPES].toSorted(),
+    );
   });
 
-  it('leave out the goal only when the host runs none', async () => {
-    expect(await registeredTypes(false)).toEqual([
-      'agentRun',
-      'durableHeartbeatTick',
-      'scheduleTick',
-    ]);
+  it('are registered without the goal and the model call when the host gives neither', async () => {
+    expect(await registeredTypes({})).toEqual(['agentRun', 'durableHeartbeatTick', 'scheduleTick']);
+    expect(await registeredTypes({ goalWorkflow })).not.toContain('model');
+  });
+
+  it('give the engine the model call’s interceptor, and send only its Activities to Workers', async () => {
+    const options = await engineOptions({ modelWorkflow });
+    expect(options['activityExecution']).toEqual({ mode: 'remote', workflowTypes: ['model'] });
+    const interceptors = options['interceptors'] as readonly unknown[];
+    expect(interceptors).toHaveLength(1);
+    expect(interceptors[0]).toBe(modelWorkflow.interceptor);
+  });
+
+  it('leave the engine’s options as they were when the host gives no model call', async () => {
+    const options = await engineOptions({ goalWorkflow });
+    expect(options).not.toContainKey('activityExecution');
+    expect(options).not.toContainKey('interceptors');
   });
 
   it('are listed by a module that imports nothing, so a browser can read them alone', async () => {
@@ -105,7 +130,7 @@ describe('the check that a module imports nothing', () => {
 });
 
 describe('isRunEngineWorkflowType', () => {
-  it('names every type createRunEngine registers and no other', () => {
+  it('names every type createRunEngine reserves and no other', () => {
     for (const type of RUN_ENGINE_WORKFLOW_TYPES) expect(isRunEngineWorkflowType(type)).toBe(true);
     expect(isRunEngineWorkflowType('nightly-report')).toBe(false);
   });
