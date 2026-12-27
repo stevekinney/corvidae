@@ -423,9 +423,9 @@ it.each([
     });
     await reached.promise;
     const meanwhile = await recorded(bureau, task.id);
-    expect(meanwhile?.billing).toEqual([...whileRunning]);
     gate.resolve();
     await approved;
+    expect(meanwhile?.billing).toEqual([...whileRunning]);
 
     expect(await recorded(bureau, task.id)).toEqual({
       ...before!,

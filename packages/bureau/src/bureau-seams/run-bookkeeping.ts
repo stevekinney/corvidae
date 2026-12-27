@@ -144,15 +144,22 @@ export function createRunBookkeeping<D extends AgentDefinitions>(
       return;
     }
     // A run that waited for an approval has ended by the time the approved call runs, so a child
-    // that call dispatches is added to the record its run settled with.
-    core.tasks.recordLateChildBilling(parentRunId, childRunId, billed).catch((error: unknown) => {
-      diagnose({
-        level: 'error',
-        scope: 'task-registry',
-        message: `[bureau] Could not record who a child of task "${parentRunId}" bills: ${serializeUnknownError(error)}`,
-        cause: error,
+    // that call dispatches is added to the record its run settled with. A live run with no figure
+    // yet writes nothing here: its next figure counts the child.
+    core.tasks
+      .recordLateChildBilling(parentRunId, childRunId, billed)
+      .then((settled) => {
+        if (settled) peers.childBilling.forgetWhenIdle(parentRunId);
+        return settled;
+      })
+      .catch((error: unknown) => {
+        diagnose({
+          level: 'error',
+          scope: 'task-registry',
+          message: `[bureau] Could not record who a child of task "${parentRunId}" bills: ${serializeUnknownError(error)}`,
+          cause: error,
+        });
       });
-    });
   };
 
   function writeTaskUsage(runId: string, figures: RunFigures): TaskUsage | undefined {

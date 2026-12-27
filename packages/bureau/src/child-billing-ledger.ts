@@ -25,14 +25,22 @@ export interface ChildBillingLedger extends ChildBillingObserver {
   onChange(listener: ChildBillingListener): void;
   /** Drops an ended run. A child that finishes later changes nothing. */
   forget(runId: string): void;
+  /** Drops an ended run whose approved call dispatched a child, once none of those is running. */
+  forgetWhenIdle(runId: string): void;
 }
 
 export function createChildBillingLedger(): ChildBillingLedger {
   const runs = new Map<string, ChildBilling>();
-  /** Children that have not reported back; theirs are read by that report, so are not forgotten. */
-  const pending = new Set<string>();
+  /**
+   * The parent of each child that has not reported back. A child's own children are read by that
+   * report, so they are not forgotten before it.
+   */
+  const pending = new Map<string, string>();
   let changed: ChildBillingListener = () => undefined;
   const billingOf = (runId: string): readonly BillingSource[] => runs.get(runId)?.billing() ?? [];
+  const forget = (runId: string): void => {
+    if (!pending.has(runId)) runs.delete(runId);
+  };
   return {
     billingOf,
     onChange(listener) {
@@ -41,7 +49,7 @@ export function createChildBillingLedger(): ChildBillingLedger {
     started(parentRunId, childRunId) {
       const children = runs.get(parentRunId) ?? createChildBilling();
       runs.set(parentRunId, children);
-      pending.add(childRunId);
+      pending.set(childRunId, parentRunId);
       children.started(parentRunId, childRunId);
       changed(parentRunId, childRunId);
     },
@@ -55,8 +63,9 @@ export function createChildBillingLedger(): ChildBillingLedger {
       children.settled(parentRunId, childRunId, whole);
       changed(parentRunId, childRunId, whole);
     },
-    forget(runId) {
-      if (!pending.has(runId)) runs.delete(runId);
+    forget,
+    forgetWhenIdle(runId) {
+      if (![...pending.values()].includes(runId)) forget(runId);
     },
   };
 }

@@ -851,12 +851,13 @@ export interface TaskRegistry {
    * COR-3643 — adds a child run that started after its task settled, which only an approved call
    * dispatches, to who the task billed: `unknown` while the child runs, then who it `billed`. It
    * writes only a settled record that holds a usage, and does not count as a change of the record.
+   * Resolves whether the task was one.
    */
   recordLateChildBilling(
     taskId: string,
     childRunId: string,
     billed?: readonly BillingSource[],
-  ): Promise<void>;
+  ): Promise<boolean>;
   /**
    * COR-2534 — stores the text a model wrote about why a task failed, replacing the one it held. It
    * writes only a task that has failed, and does not count as a change of the record: it moves no
@@ -2614,6 +2615,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             ...late,
             addedUnknown: addedUnknown && !(billed?.includes('unknown') ?? false),
           });
+        return settled;
       });
     },
 

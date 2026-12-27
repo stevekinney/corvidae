@@ -23,6 +23,8 @@ type Home = Awaited<ReturnType<typeof createCodexHome>>;
 async function usageOf(home: Home, agent: string, threadId: string) {
   const { answer } = await home.chat(agent, threadId, 'hello');
   await answer;
+  // Who an approved call's child billed is written after the call answers.
+  await home.host().bureau.internals.taskRegistry.flush();
   let usage: Record<string, unknown> | undefined;
   await waitUntil(
     async () => {

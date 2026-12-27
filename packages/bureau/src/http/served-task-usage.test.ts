@@ -5,8 +5,10 @@
  * from a peer's.
  */
 import { EventType } from '@ag-ui/core';
+import { MCP_LEGACY_PROTOCOL_VERSION } from '@lostgradient/weft';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
+import { call, message, sendForTask, withA2A } from './a2a-mount.test-support.ts';
 import {
   AGENT,
   as,
@@ -184,6 +186,61 @@ describe('who reads that a run billed a plan', () => {
     holder.generate.release('generating');
     expect(billingOn(await reader.rest())).toEqual(['unknown']);
   });
+});
+
+it('is not said over A2A, and over MCP only to who may read the plan', async () => {
+  const planned = async () => step('plan', 'Done.').response;
+  let refused = false;
+  await withA2A(
+    { asker: planned },
+    async (opened) => {
+      const task = await sendForTask(opened, 'asker', {
+        message: message('Go.'),
+        configuration: { returnImmediately: false },
+      });
+      const viaMcp = async () => {
+        const response = await opened.handler(
+          new Request('http://localhost/mcp', {
+            method: 'POST',
+            headers: {
+              accept: 'application/json, text/event-stream',
+              'content-type': 'application/json',
+              'mcp-protocol-version': MCP_LEGACY_PROTOCOL_VERSION,
+              ...as(HOLDER),
+            },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: { name: 'bureau.tasks.get', arguments: { taskId: task.id } },
+            }),
+          }),
+        );
+        const text = await response.text();
+        const data = text.split('\n').find((line) => line.startsWith('data: '));
+        const { result } = JSON.parse(data?.slice(6) ?? text) as {
+          result: { structuredContent: any };
+        };
+        return result.structuredContent.usage.billing;
+      };
+      expect(await viaMcp()).toEqual(['plan']);
+      refused = true;
+      expect(await viaMcp()).toEqual(['unknown']);
+
+      for (const [method, params] of [
+        ['GetTask', { id: task.id }],
+        ['ListTasks', {}],
+      ] as const) {
+        const { body } = await call(opened, 'asker', method, params);
+        const said = JSON.stringify(body.result);
+        expect(said).toContain(task.id);
+        expect(said).not.toContain('billing');
+      }
+    },
+    {
+      handlerOptions: { hiddenModels: async () => (refused ? () => true : undefined), mcp: {} },
+    },
+  );
 });
 
 it('a hidden plan joins an unknown source rather than repeating it', async () => {

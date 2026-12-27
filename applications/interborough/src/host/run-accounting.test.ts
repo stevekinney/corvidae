@@ -201,6 +201,65 @@ function finishedBilling(text: string): unknown {
 
 const attachPath = (runId: string) => `/bureau/ag-ui/runs/${encodeURIComponent(runId)}`;
 
+/** Every event stream that serves a run, as `actor`. */
+function listenToRun(workspace: Workspace, actor: string, runId: string) {
+  const id = encodeURIComponent(runId);
+  return [
+    attachPath(runId),
+    `/bureau/v1/subscriptions/bureau.tasks.events?taskId=${id}`,
+    `/bureau/v1/subscriptions/operative.runs.events?runId=${id}`,
+  ].map((path) => listen(workspace, actor, path));
+}
+
+/** Waits until each stream has said that the run completed. */
+const allFinished = (streams: readonly { readonly text: string }[]) =>
+  waitUntil(() => streams.every((stream) => /RUN_FINISHED|completed/u.test(stream.text)), {
+    message: 'each stream to say the run completed',
+  });
+
+/**
+ * What `actor` is answered by every operation the host lists that `named` is enough to ask, but for
+ * the ones that end what the others read.
+ */
+async function everyAnswer(workspace: Workspace, actor: string, named: Record<string, unknown>) {
+  const { result: discovered } = await rpc(workspace, actor, 'rpc.discover');
+  const answers = new Map<string, unknown>();
+  const { methods } = discovered as { methods: { name: string; params: any[] }[] };
+  for (const { name, params } of methods) {
+    // The description of the interface names every value a field may hold.
+    if (name === 'rpc.discover') continue;
+    const required = params.filter((parameter) => parameter.required).map(({ name: key }) => key);
+    if (!required.every((key) => Object.hasOwn(named, key))) continue;
+    if (/\.(delete|discard\w*|forget\w*|archive|disable|test|duplicate|generate)$/u.test(name))
+      continue;
+    const given = Object.fromEntries(required.map((key) => [key, named[key]]));
+    const { result } = await rpc(workspace, actor, name, given);
+    if (result !== undefined) answers.set(name, result);
+  }
+  // The collection reached what it is about.
+  for (const name of [
+    'bureau.tasks.list',
+    'bureau.tasks.get',
+    'bureau.tasks.inspect',
+    'bureau.tasks.cancel',
+    'bureau.runs.timeline',
+    'bureau.contexts.get',
+    'bureau.audit.query',
+  ]) {
+    expect([...answers.keys()], actor).toContain(name);
+  }
+  return answers;
+}
+
+/** Every value held under a `billing` key in `value`, however deep. */
+function billingsIn(value: unknown): unknown[] {
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, held]) => [
+    ...(key === 'billing' ? [held] : []),
+    ...billingsIn(held),
+  ]);
+}
+
 async function planIdOf(workspace: Workspace): Promise<string> {
   const { result } = await workspace.operation('admin', 'list');
   const { connections } = result as { connections: { id: string; provider?: string }[] };
@@ -351,19 +410,39 @@ describe('who reads that a run billed the plan', () => {
 
     // A loan that ends after the call was sent ends what its borrower is told of the run.
     const reached = workspace.hold();
-    const task = await startRun(workspace, ON_THE_PLAN, 'bob');
-    const live = listen(workspace, 'bob', attachPath(task.id));
+    const contextId = 'session-lent';
+    const task = await startRun(workspace, ON_THE_PLAN, 'bob', 'Go.', contextId);
+    const streams = listenToRun(workspace, 'bob', task.id);
+    const [live] = streams;
     await calling(reached, task);
-    await waitUntil(() => live.text.includes('RUN_STARTED'), { message: 'the stream to open' });
+    await Promise.all(streams.map((stream) => stream.opened));
     const revoked = await workspace.operation('admin', 'grants.revoke', toBob);
     expect(revoked.fault, revoked.text).toBeUndefined();
     workspace.release();
     await task.stream.ended;
-    await live.ended;
+    await allFinished(streams);
 
     expect(await recorded(workspace, task.id)).toMatchObject({ billing: ['plan'] });
-    expect(finishedBilling(live.text)).toEqual(['unknown']);
+    expect(finishedBilling(live!.text)).toEqual(['unknown']);
     expect(await read('bob', task.id)).toEqual(Array.from({ length: 4 }, () => ['unknown']));
+
+    // Nor does anything else the host answers him say that the run billed the plan.
+    const late = listen(workspace, 'bob', attachPath(task.id));
+    await late.ended;
+    const answers = await everyAnswer(workspace, 'bob', {
+      taskId: task.id,
+      runId: task.id,
+      contextId,
+      agentName: ON_THE_PLAN,
+      agentId: ON_THE_PLAN,
+      id: 'keyed',
+    });
+    const said = [
+      ...answers.values(),
+      ...[task.stream, ...streams, late].map((stream) => framesOf(stream.text)),
+    ].flatMap(billingsIn);
+    expect(said).toContainEqual(['unknown']);
+    expect(said.filter((billing) => JSON.stringify(billing).includes('plan'))).toEqual([]);
   });
 });
 
@@ -418,21 +497,14 @@ test('nothing else the host answers says who a call billed, and what does names 
   const chat = await startRun(workspace, ON_THE_PLAN, 'admin', 'plan', contextId);
   await calling(reached, chat);
   const runId = chat.id;
-  const query = encodeURIComponent(runId);
-  const streams = [
-    listen(workspace, 'admin', attachPath(runId)),
-    listen(workspace, 'admin', `/bureau/v1/subscriptions/bureau.tasks.events?taskId=${query}`),
-    listen(workspace, 'admin', `/bureau/v1/subscriptions/operative.runs.events?runId=${query}`),
-  ];
+  const streams = listenToRun(workspace, 'admin', runId);
   await Promise.all(streams.map((stream) => stream.opened));
   const frames: unknown[] = [];
   cleanups.push(bureau.frames((frame) => frames.push(JSON.parse(JSON.stringify(frame)))));
   workspace.release();
   await chat.stream.ended;
   await recorded(workspace, runId);
-  await waitUntil(() => streams.every((stream) => /RUN_FINISHED|completed/u.test(stream.text)), {
-    message: 'each stream to say the run completed',
-  });
+  await allFinished(streams);
 
   // A regenerated answer is a message the host writes itself.
   const thread = await rpc(workspace, 'admin', 'bureau.contexts.get', { contextId });
@@ -446,8 +518,6 @@ test('nothing else the host answers says who a call billed, and what does names 
   expect(regenerated.error, regenerated.text).toBeUndefined();
   await waitUntil(() => hooked.length > 0, { message: 'a delivery' });
 
-  // Every operation the host lists that these names are enough to ask, but for the ones that end
-  // what the others read.
   const named: Record<string, unknown> = {
     taskId: runId,
     runId,
@@ -458,8 +528,8 @@ test('nothing else the host answers says who a call billed, and what does names 
     hookId: hook.result.id,
     bureauId: bureau.id,
   };
-  const { result: discovered } = await rpc(workspace, 'admin', 'rpc.discover');
   const answers = new Map<string, unknown>([
+    ...(await everyAnswer(workspace, 'admin', named)),
     ['the chat', framesOf(chat.stream.text)],
     ['the saved chat', await bureau.contexts.get(contextId)],
     ['the chat before', thread.result],
@@ -467,29 +537,6 @@ test('nothing else the host answers says who a call billed, and what does names 
     ['the deliveries', hooked],
     ...streams.map((stream, index) => [`stream ${index}`, framesOf(stream.text)] as const),
   ]);
-  const { methods } = discovered as { methods: { name: string; params: any[] }[] };
-  for (const { name, params } of methods) {
-    const required = params.filter((parameter) => parameter.required).map(({ name: key }) => key);
-    if (!required.every((key) => Object.hasOwn(named, key))) continue;
-    if (/\.(delete|discard\w*|forget\w*|archive|disable|test|duplicate|generate)$/u.test(name))
-      continue;
-    const given = Object.fromEntries(required.map((key) => [key, named[key]]));
-    const { result } = await rpc(workspace, 'admin', name, given);
-    if (result !== undefined) answers.set(name, result);
-  }
-
-  // The collection reached what it is about.
-  for (const name of [
-    'bureau.tasks.list',
-    'bureau.tasks.get',
-    'bureau.tasks.inspect',
-    'bureau.tasks.cancel',
-    'bureau.runs.timeline',
-    'bureau.contexts.get',
-    'bureau.audit.query',
-  ]) {
-    expect([...answers.keys()]).toContain(name);
-  }
   for (const [name, answer] of answers) {
     expect(JSON.stringify(answer)?.length, name).toBeGreaterThan(2);
   }
