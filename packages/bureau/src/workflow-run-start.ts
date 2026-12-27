@@ -19,6 +19,7 @@
 
 import type { WorkflowScheduleProvenance } from '@lostgradient/weft';
 
+import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { isTaskOrigin, type TaskOrigin, taskOriginTag } from './task-origin';
 
 /** The engine, as far as {@link startOfRun} reads it. */
@@ -44,6 +45,23 @@ export interface RunStart {
   readonly scheduleId: string | null;
   /** Present when a person triggered the schedule instead of its cadence firing. */
   readonly scheduleManual?: true;
+  /** How a run no schedule fired began, when a person did not begin it. */
+  readonly startedBy?: RunStarter;
+}
+
+/** What begins the tag of {@link runStarterTag}. */
+export const RUN_STARTER_TAG_PREFIX = 'started-by:';
+
+/** The Weft tag Bureau sets on an instance a person did not begin, in the write that starts it. */
+export function runStarterTag(startedBy: RunStarter): string {
+  return `${RUN_STARTER_TAG_PREFIX}${startedBy}`;
+}
+
+/** What the tag of {@link runStarterTag} says, or `undefined` for an instance without one. */
+function starterFromTags(tags: readonly string[] | undefined): RunStarter | undefined {
+  const tag = tags?.find((each) => each.startsWith(RUN_STARTER_TAG_PREFIX));
+  const startedBy = tag?.slice(RUN_STARTER_TAG_PREFIX.length);
+  return isRunStarter(startedBy) ? startedBy : undefined;
 }
 
 /**
@@ -72,5 +90,9 @@ export async function startOfRun(engine: RunStartEngine, run: RunStartSource): P
       ...(provenance.manual === true ? { scheduleManual: true } : {}),
     };
   }
-  return { origin: declaredOrigin(run), scheduleId: null };
+  return {
+    origin: declaredOrigin(run),
+    scheduleId: null,
+    ...startedByField(starterFromTags(run.tags)),
+  };
 }

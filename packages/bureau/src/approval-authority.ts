@@ -1,0 +1,233 @@
+/**
+ * Who answers a run's approvals, and for how long each one waits: `BureauOptions.approvalAuthority`.
+ *
+ * An approval is a tool call that asks before it runs, or what a child run asks a person to allow.
+ * A question an agent puts with `requestHumanInput` is neither. Without the option a run's owner of
+ * record answers both, and nothing here is asked.
+ *
+ * With it, {@link createApprovalGate} is the one place that says whether a principal may answer an
+ * approval. It decides from the verified principal, its credential's method included, and never from
+ * an owner string: a directory may give a key and a person one owner.
+ *
+ * @module approval-authority
+ */
+import type { Principal } from '@lostgradient/backchannel';
+import type { AnyToolbox, ToolboxExecuteOptions, ToolCallInput } from 'armorer';
+
+import type {
+  BureauReviews,
+  PendingReview,
+  ResolveReviewInput,
+  ReviewStatus,
+} from './bureau-types/reviews';
+import { CHILD_APPROVAL_ID_PREFIX } from './child-approvals';
+import type { RunStarter } from './run-starter';
+import { withToolboxLayer } from './toolbox-additions';
+
+/** The run {@link ApprovalAuthority} is asked about. */
+export interface ApprovalRun {
+  /** The run's owner of record. */
+  readonly owner: string;
+  /** The run's id. */
+  readonly runId: string;
+  /** The agent the run is of, when the Bureau knows it. */
+  readonly agentName: string | undefined;
+  /**
+   * How the run began ({@link RunStarter}); `undefined` for one a person began. A run whose record
+   * does not say reads `api-key` when its owner is an API key's own.
+   */
+  readonly startedBy: RunStarter | undefined;
+}
+
+/** Who may answer a run's approvals, and how long each one waits. */
+export interface ApprovalAnswerers {
+  /** Whether this verified principal may answer. Never asked about an API key, which may not. */
+  mayAnswer(principal: Principal): boolean | Promise<boolean>;
+  /** How long a tool approval waits, in milliseconds. Omitted, as long as the agent's toolbox says. */
+  readonly lifetimeMilliseconds?: number | undefined;
+}
+
+/**
+ * Says who answers a run's approvals. `undefined` leaves them to the run's owner, for the usual
+ * time; `'closed'` means nobody may, so the task is canceled when an answer is tried. It is asked at
+ * each read and each decision, so its answer is never held. A rejection refuses.
+ */
+export type ApprovalAuthority = (
+  run: ApprovalRun,
+) => Promise<ApprovalAnswerers | 'closed' | undefined>;
+
+/** The prefix of a tool approval review's id: `approval:<runId>:<callId>`. */
+const TOOL_APPROVAL_ID_PREFIX = 'approval:';
+
+/** Whether a review id names an approval, a tool call's or a child run's, and not a question. */
+export function isApprovalId(reviewId: string): boolean {
+  return (
+    reviewId.startsWith(TOOL_APPROVAL_ID_PREFIX) || reviewId.startsWith(CHILD_APPROVAL_ID_PREFIX)
+  );
+}
+
+/** Whether a review is an approval, a tool call's or a child run's, and not a question. */
+export function isApproval(review: Pick<PendingReview, 'kind' | 'id'>): boolean {
+  return review.kind === 'tool-approval' || isApprovalId(review.id);
+}
+
+/** The longest lifetime taken: a signed expiry past it is not a date. */
+const MAXIMUM_LIFETIME_MILLISECONDS = 8.64e15;
+
+/**
+ * Gives each approval a run's tools ask for the lifetime `read` answers when the call pauses. A
+ * layer over the run's toolbox, so it holds whatever kind of agent built it, and holds a call that
+ * asks again once it is approved: `resumeApproval` runs the call through the toolbox's `execute`.
+ */
+export function withApprovalLifetime(
+  toolbox: AnyToolbox,
+  read: () => Promise<number | undefined>,
+): AnyToolbox {
+  return withToolboxLayer(toolbox, (inner) => {
+    const execute = ((input: ToolCallInput | ToolCallInput[], options?: ToolboxExecuteOptions) => {
+      const timed: ToolboxExecuteOptions = { ...options, approvalLifetimeMilliseconds: read };
+      return Array.isArray(input) ? inner.execute(input, timed) : inner.execute(input, timed);
+    }) as AnyToolbox['execute'];
+    return new Proxy(inner, {
+      get(target, property, receiver) {
+        return property === 'execute'
+          ? execute
+          : (Reflect.get(target, property, receiver) as unknown);
+      },
+    });
+  });
+}
+
+/** What {@link createApprovalGate} reads and does through the Bureau around it. */
+export interface ApprovalGateDependencies {
+  readonly authority: ApprovalAuthority;
+  /** The run as its records describe it; rejects when they cannot be read. */
+  readonly runOf: (runId: string) => Promise<ApprovalRun>;
+  /** Closes the run's waiting approvals and cancels its task. Does nothing when none waits. */
+  readonly closeRun: (runId: string) => Promise<void>;
+  /** The error a refusal is thrown as: that of a review that does not exist. */
+  readonly notFound: (reviewId: string) => Error;
+  /** Told of an authority that could not be asked, and of a task that could not be closed. */
+  readonly report: (message: string, error: unknown) => void;
+}
+
+/** What {@link ApprovalGate.access} answers. */
+export type ApprovalAccess = 'accepted' | 'refused' | 'closed' | 'owner';
+
+/** Decides who reads and answers approvals. */
+export interface ApprovalGate {
+  /**
+   * What `principal` may do with an approval of `runId`: `accepted` by the authority, `owner` when
+   * the run's own owner decides, `refused`, or `closed` when nobody may answer it. It changes nothing.
+   */
+  access(runId: string, principal: Principal | undefined): Promise<ApprovalAccess>;
+  /** Refuses a decision its principal may not make, before anything of it is claimed or written. */
+  assertMayDecide(
+    input: Pick<ResolveReviewInput, 'id' | 'reviewer'>,
+    review: { readonly runId: string; readonly status: ReviewStatus } | undefined,
+  ): Promise<void>;
+  /** How long an approval `runId` asks for now waits, or `undefined` for the toolbox's own time. */
+  lifetimeOf(runId: string): Promise<number | undefined>;
+}
+
+/** The run an approval's id names, for one whose review is gone. */
+function runIdOfApproval(reviewId: string): string | undefined {
+  const [, runId] = reviewId.split(':');
+  return runId === undefined || runId === '' ? undefined : runId;
+}
+
+/** Builds the gate over `dependencies.authority`. */
+export function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGate {
+  const { authority, runOf, closeRun, notFound, report } = dependencies;
+
+  /** What the authority says of `runId` now; `refused` when it cannot be asked. */
+  async function answerFor(
+    runId: string,
+  ): Promise<ApprovalAnswerers | 'closed' | 'refused' | undefined> {
+    try {
+      return await authority(await runOf(runId));
+    } catch (error) {
+      report(`Who answers the approvals of run "${runId}" could not be read`, error);
+      return 'refused';
+    }
+  }
+
+  async function access(runId: string, principal: Principal | undefined): Promise<ApprovalAccess> {
+    const answer = await answerFor(runId);
+    if (answer === 'closed' || answer === 'refused') return answer;
+    if (
+      principal === undefined ||
+      principal.method === 'unauthenticated' ||
+      principal.method === 'api-key'
+    ) {
+      return 'refused';
+    }
+    if (answer === undefined) return 'owner';
+    try {
+      return (await answer.mayAnswer(principal)) === true ? 'accepted' : 'refused';
+    } catch (error) {
+      report(`Whether a caller answers the approvals of run "${runId}" could not be read`, error);
+      return 'refused';
+    }
+  }
+
+  return {
+    access,
+    async assertMayDecide(input, review) {
+      const runId = review?.runId ?? runIdOfApproval(input.id);
+      if (runId === undefined) throw notFound(input.id);
+      const allowed = await access(runId, input.reviewer);
+      if (allowed === 'accepted' || allowed === 'owner') return;
+      // A decision that already landed stands: only a call still waiting is closed.
+      if (allowed === 'closed' && (review === undefined || review.status === 'pending')) {
+        try {
+          await closeRun(runId);
+        } catch (error) {
+          report(`The waiting approvals of run "${runId}" could not be closed`, error);
+        }
+      }
+      throw notFound(input.id);
+    },
+    async lifetimeOf(runId) {
+      const answer = await answerFor(runId);
+      if (typeof answer !== 'object') return undefined;
+      const lifetime = answer.lifetimeMilliseconds;
+      if (lifetime === undefined) return undefined;
+      if (!(lifetime > 0 && lifetime <= MAXIMUM_LIFETIME_MILLISECONDS)) {
+        report(
+          `The lifetime given for the approvals of run "${runId}" is not a positive number of milliseconds`,
+          lifetime,
+        );
+        return undefined;
+      }
+      return lifetime;
+    },
+  };
+}
+
+/**
+ * Puts `gate` in front of `reviews.resolve`, outside everything that routes a decision, so every
+ * caller meets it. A question passes as it is. `forgetsGrants` says whether a run keeps no
+ * remembered approval: a decision there that asks to remember is made without it.
+ */
+export function gateReviews(
+  reviews: BureauReviews,
+  gate: ApprovalGate,
+  forgetsGrants: (runId: string) => Promise<boolean>,
+): BureauReviews {
+  return {
+    ...reviews,
+    async resolve(requested) {
+      // The caller owns the input: it is read once, before the first await.
+      const input = { ...requested };
+      if (!isApprovalId(input.id)) return reviews.resolve(input);
+      const review = await reviews.get(input.id);
+      await gate.assertMayDecide(input, review);
+      if (input.remember === true && review !== undefined && (await forgetsGrants(review.runId))) {
+        const { remember: _ignored, ...once } = input;
+        return reviews.resolve(once);
+      }
+      return reviews.resolve(input);
+    },
+  };
+}

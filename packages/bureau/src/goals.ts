@@ -272,6 +272,7 @@ export function createBureauGoals<TName extends string = string>(
         // `createGoalState` refuses it with `principalDefect`, before anything
         // is stored.
         principal: ownerOrLocal(request.principal),
+        startedBy: request.startedBy,
         ...(source === undefined ? {} : { source }),
         now: clock.nowISO(),
       });

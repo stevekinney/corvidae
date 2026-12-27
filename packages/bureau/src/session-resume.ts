@@ -40,6 +40,8 @@ import type { AgentSession } from '@lostgradient/operative';
 import { parseStepRowIdentifier } from '@lostgradient/operative';
 import { getOwn, type Message } from 'conversationalist';
 
+import type { RunStarter } from './run-starter';
+
 /** Why a resume was refused. Each is stable: the management plane carries it as `data.reason`. */
 export type SessionResumeRefusalReason =
   /** The run is not one of this context's runs. */
@@ -90,6 +92,8 @@ export interface ResumeTurnRequest {
   readonly commandId: string;
   /** The context's last run, which the person stopped or which failed: the turn that goes on. */
   readonly runId: string;
+  /** How the run that goes on is started, when a person does not start it ({@link RunStarter}). */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /** What {@link BureauContexts.resumeTurn} answers. */

@@ -813,6 +813,8 @@ export type {
   AuditQueryPage,
   AuditQueryRecord,
 } from './bureau-types/audit';
+export type { ApprovalAnswerers, ApprovalAuthority, ApprovalRun } from './approval-authority';
+export type { RunStarter } from './run-starter';
 export type {
   BureauReviews,
   PendingHumanWaitReview,

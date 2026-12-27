@@ -256,6 +256,8 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
+import { createApprovalGate, gateReviews } from './approval-authority';
+import { type RunStarter, startedByField } from './run-starter';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import type { CodeAgentOverrides } from './code-agent-overrides';
 import {
@@ -622,6 +624,11 @@ function validateBureauConstructionOptions<const D extends AgentDefinitions>(
   validateLogsMaximumLinesPerRun(options.logs?.maximumLinesPerRun, toBadRequest);
   validateChildrenOption(options.children, toBadRequest);
   assertMemoryTenantIsStable(options);
+  if (options.approvalAuthority !== undefined && options.execution !== undefined) {
+    toBadRequest(
+      '"options.approvalAuthority" cannot be used with "options.execution": an execution engine settles its own approvals',
+    );
+  }
   if (options.execution !== undefined && !options.id?.trim()) {
     toBadRequest('A selected execution driver requires a stable Bureau id');
   }
@@ -1137,6 +1144,10 @@ async function constructBureau<const D extends AgentDefinitions>(
           }),
       decideToolFor: (owner, offered) => lateDecisions.toolWiringFor(true, owner, offered),
       permissionModeOfRun: (runId) => permissionModeOfRun(runId),
+      // The gate is assigned later in this function; a call asks only once a run runs.
+      ...(options.approvalAuthority === undefined
+        ? {}
+        : { approvalLifetimeOfRun: async (runId: string) => approvalGate?.lifetimeOf(runId) }),
       // COR-3235: in a shared workspace a run recalls no one else's words. The record store is
       // assigned later in this function; a recall reads it only once a run runs.
       ...(workspace === undefined
@@ -1428,6 +1439,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   // attribution deliberately outlives that release, since `eventHistory`'s
   // principal gate reads it.
   const runAttribution = new Map<string, RunAttribution>();
+  const pressedRunStarters = new Map<string, RunStarter>();
   // AB-67/AB-199 — one SteeringGate per session, created (or reused)
   // EAGERLY by `createRunFromRequest` at the start of every in-memory run —
   // NOT lazily on the first `submitSteeringCommand` call, which would miss
@@ -2062,6 +2074,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     get childApprovals() {
       return childApprovals;
     },
+    pressedRunStarters,
     get childTopologyStore() {
       return childTopologyStore;
     },
@@ -2086,6 +2099,18 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     get runOwner() {
       return runOwner;
+    },
+    get runStarter() {
+      return runStarter;
+    },
+    get starterOfOrigin() {
+      return starterOfOrigin;
+    },
+    get isKeyRun() {
+      return isKeyRun;
+    },
+    get pendingReviewsOfRun() {
+      return pendingReviewsOfRun;
     },
     get scheduleOwner() {
       return scheduleOwner;
@@ -2723,6 +2748,10 @@ async function constructBureau<const D extends AgentDefinitions>(
   const {
     attributionOf,
     runOwner,
+    runStarter,
+    starterOfOrigin,
+    approvalRunOf,
+    isKeyRun,
     durableInputSessionId,
     scheduleOwner,
     readScheduledAgentInput,
@@ -2745,6 +2774,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     waitForDurableRun,
     cancelDurableRun,
     cancelParkedToolApproval,
+    closeRunApprovals,
     listDurableRuns,
     restoreRunOwnershipAfterEvent,
     pruneStaleRunOwnership,
@@ -3648,6 +3678,7 @@ async function constructBureau<const D extends AgentDefinitions>(
               emitter.dispatch(new TriggerLifecycleEvent(event.kind, event)),
             // COR-3422 — who shaped each instance.
             contributors: runContributors,
+            runStarter,
             generateWorkflowId: options.generateWorkflowId,
             diagnose: (message, cause) =>
               diagnose({
@@ -4126,6 +4157,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       cancelDurable: (taskId) => cancelDurableRun(taskId),
       cancelParkedToolApproval: (taskId) => cancelParkedToolApproval(taskId),
+      cancelsParkedTasks: options.approvalAuthority !== undefined,
       // COR-1868: a child run's task is stopped by the topology that owns the child.
       cancelChild: async (child) => {
         const cancelled = await childTopology.children.cancel(child);
@@ -5037,6 +5069,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         ),
       trackSubordinateRun,
       fileAgents,
+      starterOfOrigin,
       // COR-3422 — who shaped each run dispatched here.
       contributors: {
         store: runContributors,
@@ -5276,10 +5309,26 @@ async function constructBureau<const D extends AgentDefinitions>(
         message: `[bureau] Could not read review "${reviewId}" back to record its decision`,
       }),
   });
-  const reviews = displayReviews(routedReviews, emitter, runtimeServices.clock, {
+  const displayedReviews = displayReviews(routedReviews, emitter, runtimeServices.clock, {
     displayClock,
     savedAsks,
   });
+  const approvalGate =
+    options.approvalAuthority === undefined
+      ? undefined
+      : createApprovalGate({
+          authority: options.approvalAuthority,
+          runOf: approvalRunOf,
+          closeRun: async (runId) => void (await closeRunApprovals(runId)),
+          notFound: (reviewId) =>
+            new BureauError(`No pending review with id "${reviewId}"`, 'NOT_FOUND'),
+          report: (message, cause) =>
+            diagnose({ level: 'error', scope: 'approvals', message: `[bureau] ${message}`, cause }),
+        });
+  const reviews =
+    approvalGate === undefined
+      ? displayedReviews
+      : gateReviews(displayedReviews, approvalGate, isKeyRun);
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
   // the emitter, and the transition outbox; `events` reads the `schedule` owner of the history the
@@ -6309,6 +6358,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         incarnation: '',
         agentName: fire.agentName,
         owner: fire.owner,
+        ...startedByField(pressedRunStarters.get(fire.runId) ?? fire.startedBy),
         actor: SCHEDULER_ACTOR,
         kind: 'schedule-fire',
         // COR-1867: the fire is its run id. Without a schedule id (a branch the composition's own
@@ -6327,6 +6377,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         // COR-1710: the fire's grant, recorded once with it; a rebuilt fire reads it back.
         tools: toolGrantNow(),
       });
+      pressedRunStarters.delete(fire.runId);
     } catch (error) {
       diagnose({
         level: 'error',

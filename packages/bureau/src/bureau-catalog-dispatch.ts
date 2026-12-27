@@ -45,6 +45,7 @@ import {
 } from './goal-cost-estimation';
 import { goalAttemptId } from './goal-state';
 import { ownerOrLocal } from './owner-of-record';
+import { type RunStarter, startedByField } from './run-starter';
 import { unsetMediaOptions } from './provider-resolution';
 import { type RuntimeComposition } from './runtime-composition-types';
 import { wireDurableOptInTools } from './run-request-context';
@@ -109,6 +110,9 @@ export interface CatalogDispatcherDependencies {
   readonly workspace?: WorkspaceRuntimeAuthority | undefined;
   readonly configureDurableRun?:
     ((runId: string, services: DurableRunDeps, principal: string) => void) | undefined;
+  /** How the run, goal or workflow instance that starts a run began, which its claim carries. */
+  readonly starterOfOrigin?:
+    ((origin: StoredTaskOrigin) => Promise<RunStarter | undefined>) | undefined;
   readonly agentCatalog: Pick<BureauAgentCatalog<AgentDefinitions>, 'find'> &
     Partial<
       Pick<BureauAgentCatalog<AgentDefinitions>, 'definitionPin' | 'overrides' | 'findToStart'>
@@ -417,6 +421,7 @@ export function createCatalogDispatcher({
   trackSubordinateRun,
   fileAgents,
   contributors,
+  starterOfOrigin,
 }: CatalogDispatcherDependencies): {
   planChildRun: (
     name: string,
@@ -966,6 +971,7 @@ export function createCatalogDispatcher({
         goalAttempt === undefined
           ? undefined
           : goalAttemptCostEstimation(resolvedOptions.costEstimation);
+      const startedBy = taskOrigin === undefined ? undefined : await starterOfOrigin?.(taskOrigin);
       const fileStart = await fileAgents?.beginRunStart(agent);
       const fileBinding = fileStart?.binding;
       let heldReference = false;
@@ -1004,6 +1010,7 @@ export function createCatalogDispatcher({
         ...(workflowStep === undefined ? {} : { workflowStep }),
         // COR-1868: the task this run is, so a record lost in a crash is rebuilt from the claim.
         ...(taskOrigin === undefined ? {} : { taskOrigin }),
+        ...startedByField(startedBy),
         // COR-851: the estimator this run is configured with, written with the
         // claim, so pricing the attempt later never resolves the agent again.
         ...(goalCostEstimation === undefined ? {} : { costEstimation: goalCostEstimation }),

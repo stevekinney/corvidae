@@ -136,7 +136,7 @@ export type ResumeBureau = {
 } & {
   readonly contexts: Pick<BureauContexts, 'get'>;
 } & {
-  readonly internals: Pick<BureauInternals, 'kv'>;
+  readonly internals: Pick<BureauInternals, 'kv' | 'taskRegistry'>;
 } & Pick<Bureau, 'displayClock'>;
 
 export type ResumeContext = {
@@ -961,6 +961,7 @@ export function createResume(context: ResumeContext) {
       runId: approvals[0]!.runId,
       agentName: request.agentName,
       owner: request.owner,
+      startedBy: (await bureau.internals.taskRegistry.record(approvals[0]!.runId))?.startedBy,
       callIds: approvals.map((review) => review.approval.callId),
     });
   }

@@ -87,6 +87,7 @@ import { mayAccessAgents } from '../agent-access.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import { ownerOfPrincipal, type BureauOwnershipHost } from '../owner-predicate.ts';
+import { startedByField, starterOf } from '../../run-starter.ts';
 import {
   agentOverridesOutputSchema,
   auditOverrideWrite,
@@ -1610,11 +1611,10 @@ export const agentsTryOperation = defineOperation<
           `The definition cannot be used: model: ${error.message}`,
         );
       });
-      return await definitions.agents.try(
-        definitionOf(input.definition),
-        input.message,
-        owner === undefined ? {} : { principal: owner },
-      );
+      return await definitions.agents.try(definitionOf(input.definition), input.message, {
+        ...(owner === undefined ? {} : { principal: owner }),
+        ...startedByField(starterOf(principal)),
+      });
     } catch (error) {
       return tryFaultOf(error);
     }

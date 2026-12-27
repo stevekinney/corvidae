@@ -42,12 +42,16 @@ import { createScheduledFireApprovalHook } from '../approval-state-records';
 import { findRunAgentName, serializeUnknownError } from '../serialization';
 import { isTryAgentName } from '../agent-try';
 import { originatingMessageText } from '../task-registry';
+import type { RunStarter } from '../run-starter';
+import type { StoredTaskOrigin } from '../task-origin';
 import { registerScheduledFireApproval } from '../scheduled-fire-review-state';
 import { validateRunWorkspaceAuthority } from '../run-authority.ts';
 import { createWorkflowRetryReceipts } from '../workflow-retry-receipts';
 
 /** The callables child runs reads from elsewhere in `constructBureau`. */
 export interface ChildRunsPeers {
+  /** How the goal, run or workflow instance an origin names began. */
+  readonly starterOfOrigin: (origin: StoredTaskOrigin) => Promise<RunStarter | undefined>;
   /** The durable end of a catalog run. */
   readonly catalogDurableEnd: DurableEndReader;
   /** When a durable run was created. */
@@ -269,6 +273,7 @@ export function createChildRuns<D extends AgentDefinitions>(
         principal: run.local.principal,
         input: run.local.input,
         taskOrigin: run.local.taskOrigin,
+        startedBy: await peers.starterOfOrigin(run.local.taskOrigin),
       };
     } else {
       const loaded = await runtime.loadCatalogRunRecoveryRecord(run.runId);

@@ -236,5 +236,10 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
     requestDecision,
   };
 
-  return { gate, list, find, resolve: decide };
+  /** Closes, unanswered, every review of `runId`; a decision already being recorded stands. */
+  function closeOf(runId: string): void {
+    for (const entry of open.values()) if (entry.review.runId === runId) entry.close();
+  }
+
+  return { gate, list, find, resolve: decide, closeOf };
 }

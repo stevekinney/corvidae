@@ -64,6 +64,7 @@ import {
 } from '../../workflow-run-retry.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
+import { startedByField, starterOf } from '../../run-starter.ts';
 import {
   DEFAULT_PAGE_LIMIT,
   pageFields,
@@ -1633,6 +1634,7 @@ export const workflowsStartOperation = defineOperation<
         input: input.input,
         // v1 has one user: a caller with no owner string of its own starts it as the deployment's.
         owner,
+        ...startedByField(starterOf(principal)),
         surface: input.surface,
         ...(input.idempotencyKey === undefined
           ? {}

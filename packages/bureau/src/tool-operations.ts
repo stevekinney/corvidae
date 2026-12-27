@@ -97,6 +97,7 @@ export function reviewedToolOperations(
       command: unknown,
       startOptions: {
         principal: string;
+        startedBy?: StartTaskOptions['startedBy'];
         requestContext: ToolRequestContext;
         reservation: NonNullable<StartTaskOptions['reservation']>;
       },
@@ -146,6 +147,7 @@ export function reviewedToolOperations(
       const parsed = commandInput.parse(command);
       return tasks.start(agentName, JSON.stringify(parsed), {
         principal: startOptions.principal,
+        startedBy: startOptions.startedBy,
         commandId: parsed['commandId'] as string,
         requestContext: startOptions.requestContext,
         reservation: startOptions.reservation,
@@ -417,6 +419,7 @@ export function reviewedToolOperations(
       command: unknown,
       startOptions: {
         principal: string;
+        startedBy?: StartTaskOptions['startedBy'];
         requestContext: ToolRequestContext;
         reservation: NonNullable<StartTaskOptions['reservation']>;
       },

@@ -47,6 +47,7 @@ import {
   type BureauOwnershipHost,
   ownerOfPrincipal,
 } from '../owner-predicate.ts';
+import { startedByField, starterOf } from '../../run-starter.ts';
 import type { BureauAgentVisibilityHost } from './deployment-operations.ts';
 import {
   DEFAULT_PAGE_LIMIT,
@@ -743,6 +744,7 @@ export const goalsCreateOperation = defineOperation<
         ? {}
         : { goalRunId: goalRunIdFor(owner, input.idempotencyKey) }),
       principal: owner,
+      ...startedByField(starterOf(principal)),
     });
     switch (outcome.outcome) {
       case 'created':

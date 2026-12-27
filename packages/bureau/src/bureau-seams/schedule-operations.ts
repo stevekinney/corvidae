@@ -65,10 +65,12 @@ import {
 } from '../schedule-editor';
 import { markEventSource } from '../event-source';
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record';
+import { type RunStarter, startedByField } from '../run-starter';
 import { bureauNameOf, weftNameOf } from '../namespaced-identifier';
 import {
   AGENT_SCHEDULE_WORKFLOW_TYPE,
   parseWorkflowScheduleId,
+  scheduleStarterOf,
   scheduleTrigger,
   storedAgentInputOf,
   storedScheduleInput,
@@ -97,6 +99,8 @@ export interface ScheduleOperationsPeers {
   readonly engineScheduleOccurrences: EngineScheduleRecords['occurrences'];
   /** The hook origin a run was started by, if any. */
   readonly hookOriginOfRun: (runId: string) => Promise<string | undefined>;
+  /** How a run began, when a person did not begin it. */
+  readonly runStarter: (runId: string) => Promise<RunStarter | undefined>;
   /** The stored input of an agent schedule, if it has one. */
   readonly readScheduledAgentInput: (
     scheduleId: string,
@@ -165,6 +169,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const actor = actorNow(scheduleOptions?.actor);
     // COR-3421: a run whose tool creates the schedule is its editor, else whoever asked.
     const createdByRun = scheduleOptions?.createdByRun;
+    const givenStarter = scheduleOptions?.startedBy;
     const editor = atStartup
       ? DEPLOYMENT_EDITOR
       : editorOfActor(createdByRun === undefined ? actor?.principal : `agent-run:${createdByRun}`);
@@ -210,6 +215,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     ) {
       throw new UnknownScheduleAgentError(definition.agentName);
     }
+    // A schedule a run makes began as that run did.
+    const startedBy =
+      givenStarter ??
+      (createdByRun === undefined ? undefined : await peers.runStarter(createdByRun));
     // The durable admission and rename reservation are one conditional transaction in the journal.
     // Once this succeeds the schedule writer wins: the rename cannot scan past an uncommitted
     // registration, and this operation holds the record through Weft's synchronous created event.
@@ -270,6 +279,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         ...(definition.overlap !== undefined ? { overlap: definition.overlap } : {}),
         ...(definition.timeZone !== undefined ? { timeZone: definition.timeZone } : {}),
         principal: owner,
+        ...startedByField(startedBy),
         ...(workspaceAuthority === undefined ? {} : { workspaceAuthority }),
       });
     } catch (error) {
@@ -351,9 +361,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
    */
   async function createWorkflowSchedule(
     definition: DurableWorkflowScheduleDefinition,
-    options?: Pick<CreateScheduleOptions, 'actor'>,
+    options?: Pick<CreateScheduleOptions, 'actor' | 'startedBy'>,
   ): Promise<import('@lostgradient/weft').ScheduleSummary | undefined> {
     const workflowInput: unknown = structuredClone(definition.workflowInput ?? null);
+    const startedBy = options?.startedBy;
     const owner = ownerFromPrincipal(definition.principal, toBadRequest);
     // Who asks is read with the definition, before the first await (COR-2545).
     const actor = actorNow(options?.actor);
@@ -377,7 +388,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         ...(definition.description === undefined ? {} : { description: definition.description }),
         ...(definition.overlap === undefined ? {} : { overlap: definition.overlap }),
         ...(definition.timeZone === undefined ? {} : { timeZone: definition.timeZone }),
-        metadata: workflowScheduleMetadata(owner),
+        metadata: workflowScheduleMetadata(owner, startedBy),
       },
     );
     await scheduleEditors.created(scheduleId, editor);
@@ -1076,8 +1087,12 @@ export function createScheduleOperations<D extends AgentDefinitions>(
 
   async function runScheduleNow(
     scheduleId: string,
-    pressed: { readonly actor?: ScheduleActor | undefined } = {},
+    pressed: {
+      readonly actor?: ScheduleActor | undefined;
+      readonly startedBy?: RunStarter | undefined;
+    } = {},
   ): Promise<import('@lostgradient/weft').ScheduleTriggerResult | undefined> {
+    const { startedBy } = pressed;
     const engine = runtime.durable?.engine;
     if (engine === undefined) return undefined;
     refuseWorkflowSchedule(scheduleId);
@@ -1086,10 +1101,23 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const principal = pressed.actor?.principal;
     if (principal === undefined) return press();
     // COR-3235 — whoever asked is on the run's record before it goes, or with it while queued.
-    return notingPressedRun((runId) => {
-      const who = core.runContributors.changeContribution(principal, runId);
-      void core.runContributors.begin(runId, who);
-    }, press);
+    const noted: string[] = [];
+    let result: import('@lostgradient/weft').ScheduleTriggerResult | undefined;
+    try {
+      result = await notingPressedRun((runId) => {
+        const who = core.runContributors.changeContribution(principal, runId);
+        void core.runContributors.begin(runId, who);
+        if (startedBy === undefined) return;
+        noted.push(runId);
+        core.pressedRunStarters.set(runId, startedBy);
+      }, press);
+      return result;
+    } finally {
+      // Only the run this press made is still to be admitted; its admission takes the entry.
+      const made =
+        result === undefined || result.outcome === 'skipped' ? undefined : result.workflowId;
+      for (const runId of noted) if (runId !== made) core.pressedRunStarters.delete(runId);
+    }
   }
 
   /**
@@ -1207,6 +1235,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
           input: update.input!,
           scheduleId,
           principal: storedWorkflowOwner,
+          ...startedByField(scheduleStarterOf(storedRecord!)),
         }
       : storedAgentInput;
     if (changesRun && storedInput === undefined) {
@@ -1494,7 +1523,9 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       ...(workflowInput === undefined
         ? {}
         : { input: scheduledWorkflowInput(kind, scheduleId, workflowInput) }),
-      ...(storedWorkflowOwner === undefined ? { metadata: workflowScheduleMetadata(owner) } : {}),
+      ...(storedWorkflowOwner === undefined
+        ? { metadata: workflowScheduleMetadata(owner, storedAgentInput?.startedBy) }
+        : {}),
     };
   }
 

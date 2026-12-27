@@ -116,6 +116,8 @@ export interface ReviewRecordsPeers {
     principal: string | undefined,
     incarnation: string | undefined,
   ) => Promise<void>;
+  /** Whether a run's approvals are answered by someone other than its caller. */
+  readonly isKeyRun: (runId: string) => Promise<boolean>;
   /** Returns the owner of a run. */
   readonly runOwner: (runId: string) => Promise<string | undefined>;
   /** Returns the steering state of a session. */
@@ -325,6 +327,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
     if (review.kind !== 'tool-approval') return false;
     try {
       if (core.options.reviewPolicy?.matches(review)) return false;
+      if (await peers.isKeyRun(review.runId)) return false;
       const definition = await weighableDefinitionOf(review.agentName);
       // No definition to weigh: the grant is not read for this agent, so it loosens nothing.
       if (definition === undefined) return false;
@@ -600,6 +603,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
     const sessions = runtime.sessionStore;
     if (sessions === undefined) return new Set();
     try {
+      // What a person allowed for the rest of the chat, they allowed for their own runs there.
+      if (await peers.isKeyRun(runId)) return new Set();
       const sessionId = await sessionIdOfRun(runId);
       if (sessionId === undefined) return new Set();
       const session = await sessions.load(sessionId);
@@ -673,7 +678,9 @@ export function createReviewRecords<D extends AgentDefinitions>(
     }
     // A run with no incarnation yet (a fresh schedule fire whose session does not exist) has no
     // chat to steer.
-    return await permissionModeOfSession(sessionId, incarnation);
+    const mode = await permissionModeOfSession(sessionId, incarnation);
+    // `allow-all` skips the asks of a chat's person, who did not start this run.
+    return mode === 'allow-all' && (await peers.isKeyRun(runId)) ? 'on-changes' : mode;
   }
 
   /** The mode a session's steering holds, `on-changes` before any was set. */

@@ -62,7 +62,8 @@ import { z } from 'zod';
 
 import { auditTrailWorkflowOwnerId } from './audit-trail';
 import type { Contribution, RunContributorStore } from './run-contributors';
-import { startOfRun } from './workflow-run-start';
+import type { RunStarter } from './run-starter';
+import { runStarterTag, startOfRun } from './workflow-run-start';
 import {
   taskOriginTag,
   type TaskOrigin,
@@ -371,6 +372,12 @@ export interface WorkflowStartOptions {
   readonly tags?: readonly string[] | undefined;
   /** Origin recorded on a run started by an agent tool. */
   readonly origin?: TaskOrigin | undefined;
+  /**
+   * How the instance begins, when a person does not begin it ({@link RunStarter}): it is written
+   * with the start and carried by the runs of its steps. Omitted for a start by an agent's run, it
+   * is that run's.
+   */
+  readonly startedBy?: RunStarter | undefined;
 }
 
 /**
@@ -776,6 +783,8 @@ export interface BureauWorkflows {
        * instance's owner. A sender nobody can name leaves what it reaches not fully known.
        */
       readonly sender?: string | undefined;
+      /** How the instances this starts begin, as {@link WorkflowStartOptions.startedBy}. */
+      readonly startedBy?: RunStarter | undefined;
     },
   ) => Promise<WorkflowSignalResult>;
 }
@@ -964,6 +973,8 @@ export interface WorkflowRuntimeOptions {
         | 'starterContribution'
       >
     | undefined;
+  /** How a run began, when a person did not begin it: an instance its tool starts began so too. */
+  readonly runStarter?: ((runId: string) => Promise<RunStarter | undefined>) | undefined;
   /** `BureauOptions.generateWorkflowId`: a host's identifiers for the instances it starts. */
   readonly generateWorkflowId?: (() => string) | undefined;
   /** Whether a write leaves the editor the file had: a rename cutover rewriting a reference. */
@@ -3002,6 +3013,17 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     return handle;
   }
 
+  /** The tags of a start of `origin`: how it began is the caller's word, or its own run's record. */
+  async function starterTagsOf(
+    given: RunStarter | undefined,
+    origin: TaskOrigin | undefined,
+  ): Promise<readonly string[]> {
+    const startedBy =
+      given ??
+      (origin?.kind === 'agent-run' ? await options.runStarter?.(origin.runId) : undefined);
+    return startedBy === undefined ? [] : [runStarterTag(startedBy)];
+  }
+
   /** The people the start of a run by `principal` names, for {@link startRecorded}. */
   const startedBy = (principal: string | undefined) => async (): Promise<Contribution> =>
     options.contributors === undefined
@@ -3864,6 +3886,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       const signalId = signalOptions?.signalId;
       const signalOwner = signalOptions?.owner;
       const maySignalRun = signalOptions?.maySignalRun;
+      const givenStarter = signalOptions?.startedBy;
       // COR-3422 — who sends it, and what it starts names, from one copy made before the first
       // await: the caller owns the origin and may reuse it.
       const givenOrigin = structuredClone(signalOptions?.origin);
@@ -3913,6 +3936,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         payload: payloadSnapshot,
         ...(origin === undefined ? {} : { origin }),
       };
+      const starterTags = await starterTagsOf(givenStarter, origin);
       const startedIds: string[] = [];
       const rejected: WorkflowSignalResult['rejected'] = [];
       for (const listing of catalog.list()) {
@@ -3936,7 +3960,11 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
           const handle = await startRecorded(
             weftNameOf(file.id),
             trigger,
-            origin === undefined ? undefined : { tags: [taskOriginTag(origin)] },
+            origin === undefined && starterTags.length === 0
+              ? undefined
+              : {
+                  tags: [...(origin === undefined ? [] : [taskOriginTag(origin)]), ...starterTags],
+                },
             // A calling run's people come through the instance's origin, and no starter.
             startedBy(fromRun === undefined ? sender : undefined),
             () => workflows.assertStartable(file.id),
@@ -3955,7 +3983,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       // COR-3422 — a hook's start, whose instance records the hook's editor and no starter.
       const hook = hookStarts.get(startOptions);
       // The caller owns `startOptions` and its input: snapshot them before the first await.
-      const { owner: starter, surface, idempotencyKey } = startOptions;
+      const { owner: starter, surface, idempotencyKey, startedBy: givenStarter } = startOptions;
       const givenOrigin = structuredClone(startOptions.origin);
       const extraTags = [...(startOptions.tags ?? [])];
       const requested = startOptions.input ?? null;
@@ -3990,12 +4018,13 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       };
       const trigger = { kind: 'manual', input, origin, ...(await triggerAuthority(starter)) };
       assertSendable('input', trigger);
+      const starterTags = await starterTagsOf(givenStarter, origin);
       // An agent run's start takes that run's people, from the instance's origin, and no starter.
       const handle = await startRecorded(
         weftNameOf(id),
         trigger,
         {
-          tags: [taskOriginTag(origin), ...extraTags],
+          tags: [taskOriginTag(origin), ...starterTags, ...extraTags],
           ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
         },
         hook === undefined

@@ -13,6 +13,7 @@ import type { CreatedRunSummary } from '../command-ledger';
 import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
 import type { SessionPendingReview } from '../bureau-types/reviews';
 import type { SessionTaskFields } from '../run-request-validation';
+import { startedByField } from '../run-starter';
 import {
   type ResumeTurnRequest,
   type ResumeTurnResult,
@@ -101,7 +102,7 @@ export function createSessionResume<D extends AgentDefinitions>(
       }
       return running.result;
     }
-    const attempt = runResumeAttempt(sessionId, runId, owner, commandId);
+    const attempt = runResumeAttempt(sessionId, runId, owner, commandId, request.startedBy);
     inFlightResumes.set(key, { runId, result: attempt });
     try {
       return await attempt;
@@ -115,6 +116,7 @@ export function createSessionResume<D extends AgentDefinitions>(
     runId: string,
     owner: string,
     commandId: string,
+    startedBy: ResumeTurnRequest['startedBy'],
   ): Promise<ResumeTurnResult> {
     const sessions = runtime.sessionStore;
     if (sessions === undefined) {
@@ -148,6 +150,7 @@ export function createSessionResume<D extends AgentDefinitions>(
         agentName: session.agentName,
         sessionId,
         principal: owner,
+        ...startedByField(startedBy),
         continuesRunId: runId,
         origin: { kind: 'chat' },
         appendMessagesForRun: (continuationRunId) => [

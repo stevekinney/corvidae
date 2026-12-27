@@ -62,6 +62,7 @@ import type { BureauWorkflows, WorkflowScheduleBlocker } from '../../workflow-ru
 import type { BureauScope } from '../bureau-scopes.ts';
 import { hostPanelUriOfCall } from '../host-panel-operations.ts';
 import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
+import { startedByField, starterOf } from '../../run-starter.ts';
 import type { BureauAgentVisibilityHost } from './deployment-operations.ts';
 import { mayAccessWorkflows } from './workflows-operations.ts';
 import {
@@ -680,7 +681,7 @@ export const schedulesCreateOperation = defineOperation<
     }
     refuseMixedTarget(input, ['input', 'sessionId', 'continueChat']);
     // The entry of `schedule.created` names who asked, and the host panel they asked through.
-    const createdBy = { actor: actorOf(principal) };
+    const createdBy = { actor: actorOf(principal), ...startedByField(starterOf(principal)) };
     if (input.workflowType !== undefined) {
       workflowsForSchedule(host, principal, input.workflowType);
       assertKnownTimeZone(input.timeZone);
@@ -1045,7 +1046,10 @@ export const schedulesRunNowOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     await ownerFor(host, principal, input.scheduleId, 'bureau.schedules:write', true);
     try {
-      const result = await host.schedules.runNow(input.scheduleId, { actor: actorOf(principal) });
+      const result = await host.schedules.runNow(input.scheduleId, {
+        actor: actorOf(principal),
+        ...startedByField(starterOf(principal)),
+      });
       if (result === undefined) throw unsupported();
       if (result.outcome === 'skipped') {
         return { outcome: 'skipped', blockingTaskId: result.blockingWorkflowId ?? null };

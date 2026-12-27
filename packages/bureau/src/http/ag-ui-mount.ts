@@ -113,6 +113,7 @@ import {
 import { CHILD_RUN_SETTLED_EVENT_NAME, type AgUiErrorCode } from './ag-ui-vocabulary.ts';
 import { type AgUiA2uiDeclaration, a2uiDeclarationOf } from './ag-ui-surface-source.ts';
 import { ownerOfPrincipal, type OwnerAccessPredicate } from './owner-predicate.ts';
+import { starterOf } from '../run-starter.ts';
 import { createAgUiLiveFeedRegistry } from './ag-ui-live-feed.ts';
 
 /** `createBureauHandler`'s `agUi` option. Omitted, nothing is mounted. */
@@ -185,7 +186,7 @@ export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'
       'cancel' | 'detail' | 'get' | 'receipt' | 'start' | 'workflow'
     >;
   } & { readonly reviews: Pick<BureauReviews, 'get' | 'resolve'> } & {
-    readonly internals: Pick<BureauInternals, 'hasDurableEngine' | 'kv'>;
+    readonly internals: Pick<BureauInternals, 'hasDurableEngine' | 'kv' | 'taskRegistry'>;
   };
 
 /**
@@ -909,6 +910,7 @@ export function createAgUiMount(
               {
                 contextId: input.threadId,
                 principal: owner,
+                startedBy: starterOf(principal),
                 commandId: input.runId,
                 origin: { kind: 'chat' },
               },

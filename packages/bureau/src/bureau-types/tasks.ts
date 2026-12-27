@@ -12,6 +12,7 @@ import type {
 } from '@lostgradient/operative';
 import type { TaskCancelOutcome, TaskListPage, TaskListQuery, TaskView } from '../task-registry';
 import type { StartTaskOrigin } from '../task-origin';
+import type { RunStarter } from '../run-starter';
 import type {
   ListFilter,
   ListOptions,
@@ -80,6 +81,11 @@ export interface StartTaskOptions {
    */
   readonly principal?: string;
   /**
+   * How the task is started, when a person does not start it ({@link RunStarter}). A host takes it
+   * from the caller's verified credential. The task keeps it, and so does every run it starts.
+   */
+  readonly startedBy?: RunStarter | undefined;
+  /**
    * The caller's idempotency key for this start. A retry with the same principal, agent, and key
    * and the same `agentName`, `input`, `contextId`, and `requestContext` returns the original task;
    * the same key with any of those changed is refused with `BureauLedgerConflictError`. Needs
@@ -110,6 +116,8 @@ export interface StartTaskOptions {
 export interface TryAgentOptions {
   /** The principal that owns the context: who may follow up on it and delete it. */
   readonly principal?: string;
+  /** How the first task is started, as {@link StartTaskOptions.startedBy}. */
+  readonly startedBy?: RunStarter | undefined;
   /** The request context of the first task, as {@link StartTaskOptions.requestContext}. */
   readonly requestContext?: ToolRequestContext;
   /** Aborts the first task when it fires. */

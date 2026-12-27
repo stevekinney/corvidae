@@ -148,6 +148,7 @@ import {
 } from './a2a-input-forms.ts';
 import { createTaskReader } from './a2a-task-reader.ts';
 import { ownerOfPrincipal } from './owner-predicate.ts';
+import { type RunStarter, starterOf } from '../run-starter.ts';
 
 /** The version of the A2A send command's contract, part of every ledger identity. */
 export const A2A_SEND_OPERATION_VERSION = 'bureau.a2a.send.v1';
@@ -402,6 +403,11 @@ function ownerOf(context: ServerCallContext | undefined): Owner {
   // The mount refuses a principal that can own nothing before the handler runs.
   if (owner === undefined) throw new UnsupportedOperationError('This caller can own no task.');
   return owner;
+}
+
+/** What a task an A2A caller starts records: its API key, or `a2a` where no key is needed. */
+function a2aStarterOf(principal: Principal): RunStarter {
+  return starterOf(principal) ?? 'a2a';
 }
 
 function headerOf(context: ServerCallContext | undefined, name: string): string | undefined {
@@ -1196,6 +1202,7 @@ export function createBureauA2ARequestHandler(
   async function createTask(
     message: Message,
     owner: Owner,
+    startedBy: RunStarter,
     version: string,
     onEffect: () => void,
     inbound: Inbound,
@@ -1234,6 +1241,7 @@ export function createBureauA2ARequestHandler(
             },
         {
           principal: owner,
+          startedBy,
           ...(message.contextId === '' ? {} : { contextId: message.contextId }),
           commandId: `a2a:${version}:${message.messageId}`,
         },
@@ -1315,6 +1323,7 @@ export function createBureauA2ARequestHandler(
   async function createExpiredTask(
     message: Message,
     owner: Owner,
+    startedBy: RunStarter,
     version: string,
     onEffect: () => void,
     resuming: boolean,
@@ -1344,6 +1353,7 @@ export function createBureauA2ARequestHandler(
         incarnation: '',
         agentName,
         owner,
+        startedBy,
         // An A2A peer has no Bureau surface to name.
         origin: { kind: 'api' },
         message: textOf(message),
@@ -1982,6 +1992,7 @@ export function createBureauA2ARequestHandler(
               taskId: await createExpiredTask(
                 message,
                 owner,
+                a2aStarterOf(user.principal),
                 version,
                 markEffected,
                 pending !== undefined,
@@ -1994,6 +2005,7 @@ export function createBureauA2ARequestHandler(
               taskId: await createTask(
                 message,
                 owner,
+                a2aStarterOf(user.principal),
                 version,
                 markEffected,
                 inbound,
