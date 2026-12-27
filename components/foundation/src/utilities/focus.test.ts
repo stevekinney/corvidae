@@ -5,7 +5,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { focusReturnPath, getTabIndexValue, restoreFocusNear, restoreFocusTo } =
+const { focusReturnPath, getTabIndexValue, openerReturnPath, restoreFocusNear, restoreFocusTo } =
   await import('./focus.ts');
 
 afterEach(() => {
@@ -87,6 +87,19 @@ describe('restoreFocusNear', () => {
     elsewhere.blur();
     expect(restoreFocusNear(path)).toBe(true);
     expect(document.activeElement).toBe(document.querySelector('main'));
+    document.body.innerHTML = '';
+  });
+});
+
+describe('openerReturnPath', () => {
+  test('with no opener, falls back along the place an overlay’s close left focus', () => {
+    document.body.innerHTML = '<div><ul tabindex="-1" data-cinder-focus-return></ul></div>';
+    const list = document.querySelector('ul')!;
+    list.focus();
+
+    expect(openerReturnPath(null, null)).toEqual([list, document.querySelector('div')!]);
+    list.removeAttribute('data-cinder-focus-return');
+    expect(openerReturnPath(null, null)).toEqual([]);
     document.body.innerHTML = '';
   });
 });

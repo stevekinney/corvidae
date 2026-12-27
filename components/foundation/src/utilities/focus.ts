@@ -86,6 +86,23 @@ export function focusReturnPath(opener: HTMLElement | null): HTMLElement[] {
 export type PressedControl = { control: HTMLElement; path: HTMLElement[] };
 
 /**
+ * The {@link focusReturnPath} of an overlay that is opening. A `pressed` opener keeps the path read
+ * at its press, so it may already be gone. With no opener at all, a place holding focus only
+ * because {@link restoreFocusNear} put it there still says where the person was.
+ */
+export function openerReturnPath(
+  opener: HTMLElement | null,
+  pressed: PressedControl | null,
+): HTMLElement[] {
+  if (pressed !== null && opener === pressed.control) return pressed.path;
+  if (opener !== null || typeof document === 'undefined') return focusReturnPath(opener);
+  const held = document.activeElement;
+  return held instanceof HTMLElement && held.hasAttribute('data-cinder-focus-return')
+    ? [held, ...focusReturnPath(held)]
+    : [];
+}
+
+/**
  * Safari focuses no button on a press, so an overlay opened by one finds focus on the body. This
  * remembers the control pressed outside `surface`, the overlay's own element.
  */

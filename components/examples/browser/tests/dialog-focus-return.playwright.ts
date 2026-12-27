@@ -107,6 +107,49 @@ test('nested dialogs closing together hand focus to the outer opener’s list', 
   await expect(page.getByTestId('rows')).toBeFocused();
 });
 
+// The list holds the first delete's focus through a temporary tabindex, so it must not be taken
+// for the next dialog's opener.
+for (const query of [
+  'dialog=modal',
+  'dialog=confirm',
+  'dialog=drawer',
+  'dialog=drawer-nonmodal',
+  'dialog=modal&mounted',
+  'dialog=confirm&mounted',
+  'dialog=drawer&mounted',
+]) {
+  for (const answer of ['Confirm delete', 'Keep']) {
+    test(`a second delete ending in ${answer} keeps focus in the list (${query})`, async ({
+      page,
+    }) => {
+      await page.goto(`${fixtureRoute('drawer')}&layers=1&${query}`);
+      // As in Safari, where no Delete button takes focus when it is pressed.
+      await page.evaluate(() => {
+        document.addEventListener('mousedown', (event) => {
+          const button = (event.target as Element).closest('button');
+          if (button?.textContent?.trim().startsWith('Delete ')) event.preventDefault();
+        });
+      });
+      const asked = page.getByRole('dialog', { name: 'Delete row' });
+      const rows = page.getByTestId('rows');
+      await page.getByRole('button', { name: 'Delete Beta' }).click();
+      await page.getByRole('button', { name: 'Confirm delete' }).click();
+      await expect(asked).toBeHidden();
+      await expect(rows).toBeFocused();
+
+      const second = page.getByRole('button', { name: 'Delete Gamma' });
+      await second.click();
+      await asked.getByRole('button', { name: answer }).click();
+      await expect(asked).toBeHidden();
+
+      // A kept row hands focus back to its button. A non-modal drawer leaves the list focused, which
+      // the press never took focus from.
+      const kept = answer === 'Keep' && query !== 'dialog=drawer-nonmodal';
+      await expect(kept ? second : rows).toBeFocused();
+    });
+  }
+}
+
 // Passes without the fix too: it guards that looking for what survives never takes focus from a
 // menu button, which is still in the page.
 test('a dialog opened from a menu item hands focus back to the menu button', async ({ page }) => {

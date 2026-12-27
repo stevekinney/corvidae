@@ -7,7 +7,11 @@
   import type { SidebarProps } from './sidebar.types.ts';
 
   import { setSidebarContext, type SidebarContextValue } from '../../_internal/sidebar-context.ts';
-  import { lockBodyScroll, pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
+  import {
+    captureFocus,
+    lockBodyScroll,
+    pushEscapeHandler,
+  } from '@lostgradient/foundation/_internal/overlay.ts';
   import { isSimpleCssLength } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
@@ -238,9 +242,9 @@
   $effect(() => {
     const node = element;
     if (!node || !openOnMobile || typeof node.showPopover !== 'function') return undefined;
-    const focused = document.activeElement;
+    const focused = captureFocus();
     const opener =
-      focused instanceof HTMLElement && focused !== document.body && !node.contains(focused)
+      focused !== null && !node.contains(focused)
         ? focused
         : (pressedControls?.current()?.control ?? null);
     const releaseScrollLock = lockBodyScroll();

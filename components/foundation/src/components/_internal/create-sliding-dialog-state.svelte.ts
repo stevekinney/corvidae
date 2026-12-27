@@ -5,7 +5,7 @@ import { playReducedMotionFade } from '../../_internal/reduced-motion-fade.ts';
 import { waitForTransitionCompletion } from '../../_internal/transition-completion.ts';
 import {
   canTakeFocus,
-  focusReturnPath,
+  openerReturnPath,
   restoreFocusNear,
   restoreFocusTo,
   trackPressedControl,
@@ -172,10 +172,8 @@ export class SlidingDialogState {
         this.#pressed?.forget();
         this.#capturedFocus = captureFocus() ?? pressed?.control ?? null;
         const opener = this.#capturedFocus ?? this.#options.getTriggerRef();
-        // A control removed in this same update still has the path read when it was pressed.
-        this.#returnPath =
-          pressed !== null && opener === pressed.control ? pressed.path : focusReturnPath(opener);
-        const focusWasVisible = this.#capturedFocus?.matches(':focus-visible') ?? false;
+        this.#returnPath = openerReturnPath(opener, pressed);
+        const focusWasVisible = document.activeElement?.matches(':focus-visible') ?? false;
         dialogElement.showModal();
         this.#acquireScrollLock();
         this.#acquireEscapeMarker();

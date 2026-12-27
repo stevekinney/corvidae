@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     Button,
+    ConfirmDialog,
     Drawer,
     Dropdown,
     Input,
@@ -29,9 +30,12 @@
   let deleting = $state<string>();
   let deleteOpen = $state(false);
 
-  // `?dialog=drawer` asks in a Drawer instead. A row can also go while the dialog is open, in the
-  // press that opens it, or stay with its button disabled.
-  const asksInDrawer = query.get('dialog') === 'drawer';
+  // `?dialog=drawer`, `drawer-nonmodal` or `confirm` asks in that instead, and `&mounted` mounts
+  // the dialog only as it opens. A row can also go while the dialog is open, in the press that
+  // opens it, or stay with its button disabled.
+  const asksIn = query.get('dialog') ?? 'modal';
+  const mounted = query.has('mounted');
+  let opener = $state<HTMLElement | null>(null);
   let disabledRow = $state<string>();
   let againOpen = $state(false);
 
@@ -104,7 +108,8 @@
             label={`Delete ${row}`}
             variant="danger"
             disabled={row === disabledRow}
-            onclick={() => {
+            onclick={(event: MouseEvent) => {
+              opener = event.currentTarget as HTMLElement;
               deleting = row;
               deleteOpen = true;
             }}
@@ -132,6 +137,7 @@
 
 {#snippet question()}
   <Button label="Confirm delete" variant="danger" onclick={remove} />
+  <Button label="Keep" onclick={() => (deleteOpen = false)} />
   <Button label="Remove row" onclick={removeRow} />
   <Button label="Disable row" onclick={() => (disabledRow = deleting)} />
   {#if rows.includes(deleting ?? '')}
@@ -142,8 +148,24 @@
   </Modal>
 {/snippet}
 
-{#if asksInDrawer}
-  <Drawer bind:open={deleteOpen} title="Delete row">{@render question()}</Drawer>
-{:else}
-  <Modal bind:open={deleteOpen} title="Delete row">{@render question()}</Modal>
-{/if}
+{#snippet ask()}
+  {@const triggerRef = mounted ? opener : null}
+  {#if asksIn === 'confirm'}
+    <ConfirmDialog
+      bind:open={deleteOpen}
+      title="Delete row"
+      confirmLabel="Confirm delete"
+      cancelLabel="Keep"
+      onConfirm={remove}
+      {triggerRef}
+    />
+  {:else if asksIn === 'modal'}
+    <Modal bind:open={deleteOpen} title="Delete row" {triggerRef}>{@render question()}</Modal>
+  {:else}
+    <Drawer bind:open={deleteOpen} title="Delete row" modal={asksIn === 'drawer'} {triggerRef}
+      >{@render question()}</Drawer
+    >
+  {/if}
+{/snippet}
+
+{#if !mounted || deleteOpen}{@render ask()}{/if}

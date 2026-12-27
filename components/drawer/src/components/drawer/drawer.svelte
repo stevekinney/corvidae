@@ -11,7 +11,7 @@
     coverBelowKeyboard,
     trackKeyboardInset,
   } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
-  import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
+  import { captureFocus, pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { reducedMotionFadeIn } from '@lostgradient/foundation/_internal/reduced-motion-fade.ts';
   import {
     overflowFade,
@@ -20,7 +20,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     canTakeFocus,
-    focusReturnPath,
+    openerReturnPath,
     restoreFocusNear,
     restoreFocusTo,
     trackPressedControl,
@@ -269,21 +269,14 @@
     }
 
     if (open && !wasNonModalOpen) {
-      const activeElement =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const activeElement = captureFocus();
       const pressed = pressedControls?.current() ?? null;
       pressedControls?.forget();
       nonModalReturnFocusTarget =
         (isValidNonModalFocusTarget(triggerRef) && triggerRef) ||
-        (activeElement !== document.body &&
-          isValidNonModalFocusTarget(activeElement) &&
-          activeElement) ||
+        (isValidNonModalFocusTarget(activeElement) && activeElement) ||
         (pressed?.control ?? null);
-      // A control removed in this same update still has the path read when it was pressed.
-      nonModalReturnPath =
-        pressed !== null && nonModalReturnFocusTarget === pressed.control
-          ? pressed.path
-          : focusReturnPath(nonModalReturnFocusTarget);
+      nonModalReturnPath = openerReturnPath(nonModalReturnFocusTarget, pressed);
       wasNonModalOpen = true;
       // Opt-in: the panel mounts in this same update, so focus moves once it has rendered.
       if (untrack(() => focusOnOpen)) {

@@ -207,6 +207,18 @@ describe('focus capture/restore', () => {
     button.remove();
   });
 
+  test('captureFocus passes over a place focused only because an overlay closed', () => {
+    const list = document.createElement('ul');
+    list.setAttribute('tabindex', '-1');
+    list.setAttribute('data-cinder-focus-return', '');
+    document.body.appendChild(list);
+    list.focus();
+
+    expect(captureFocus()).toBeNull();
+
+    list.remove();
+  });
+
   test('captureFocus returns null when focus is on the body', () => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();

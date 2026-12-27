@@ -227,12 +227,16 @@ export function resetScrollLock(): void {
  * Returns null on the server or when no element has focus (focus is on the
  * body). Callers should fall back to a sensible default (e.g. the trigger
  * element) when null.
+ *
+ * A place holding focus only because `restoreFocusNear` put it there is no opener, and returns
+ * null too: it stops taking focus once focus leaves it, and in Safari the button pressed since
+ * takes none.
  */
 export function captureFocus(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
   const active = document.activeElement;
   if (active && active !== document.body && active instanceof HTMLElement) {
-    return active;
+    return active.hasAttribute('data-cinder-focus-return') ? null : active;
   }
   return null;
 }
