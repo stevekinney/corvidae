@@ -1,7 +1,7 @@
 {
   "issue": "COR-3264",
   "branch": "steve/cor-3264-worker-pairing",
-  "checkedAt": "e588b22c1eca5d8c58643087e4488e25ba6f6620",
+  "checkedAt": "c1e563a68a6cb540aacfcb48bec7262dc329dc44",
   "briefVersion": "ee0a1f060f3a",
   "status": "READY",
   "criteria": [
@@ -28,12 +28,12 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "paired-workers.test.ts, describe 'AC5'"
+      "evidence": "paired-workers.test.ts, describe 'AC5': an earlier list that arrives in time does not count"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "paired-workers.test.ts, describe 'AC6'"
+      "evidence": "paired-workers.test.ts, describe 'AC6': the reads, the reconnect read, and answers that arrive after a cancel, a close or pagehide"
     },
     {
       "id": "AC7",
@@ -53,7 +53,7 @@
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "paired-workers.test.ts, describe 'AC10'"
+      "evidence": "paired-workers.test.ts, describe 'AC10': a list asked for before the removal, one asked for during the revoke, a page left mid-removal, and another person"
     },
     {
       "id": "AC11",
