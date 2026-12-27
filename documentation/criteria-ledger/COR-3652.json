@@ -1,7 +1,7 @@
 {
   "issue": "COR-3652",
   "branch": "steve/cor-3652-plugin-settings-permission",
-  "checkedAt": "fb3e42dca0",
+  "checkedAt": "b5b340bfe2",
   "briefVersion": "337a8c32ae85",
   "status": "BLOCKED",
   "criteria": [
@@ -58,7 +58,7 @@
     {
       "id": "AC11",
       "status": "met-on-branch",
-      "evidence": "refused-save tests in plugins-page.test.ts and models-provider-configuration.test.ts"
+      "evidence": "refused-save tests in plugins-page.test.ts and models-provider-configuration.test.ts; after design review, what was typed stays on screen read only instead of being dropped"
     }
   ]
 }
