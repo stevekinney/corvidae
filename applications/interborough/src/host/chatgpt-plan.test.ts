@@ -32,7 +32,11 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import { ProviderFailure } from '@lostgradient/model-connections';
 import {
   createSealedCredentialStore,
   credentialKeyOf,
@@ -46,11 +50,13 @@ import {
 import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 import {
   CHATGPT_CONNECTION_ID,
+  chatgptFailureRecords,
   ChatgptOlderRecordError,
   createChatgptPlan,
   type ChatgptPlanOptions,
 } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import { installedConnections } from './codex-connections.test-support.ts';
 import { createCodexHost } from './codex-host.ts';
 import * as codexProcess from './codex-process.ts';
 import { createHostConnections } from './connection-host.ts';
@@ -254,19 +260,27 @@ function codexOver(plan: Parameters<typeof createCodexHost>[0]['plan']) {
     }),
   ];
   codexSpies.push(...spies);
+  const home = mkdtempSync(join(tmpdir(), 'interborough-codex-plan-'));
+  codexHomes.push(home);
+  const installed = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+  mkdirSync(installed, { recursive: true });
+  writeFileSync(join(installed, 'codex'), '', { mode: 0o755 });
   const codex = createCodexHost({
-    home: '/codex-test',
+    home,
     enabled: () => true,
     plan,
     readOpenAIKey: async () => 'sk-fixture-api-key',
+    connections: installedConnections(),
     bureau: () => undefined,
   });
   return { codex, started };
 }
 
 const codexSpies: Array<{ mockRestore(): void }> = [];
+const codexHomes: string[] = [];
 afterEach(() => {
   for (const spy of codexSpies.splice(0)) spy.mockRestore();
+  for (const home of codexHomes.splice(0)) rmSync(home, { recursive: true, force: true });
 });
 
 /** A status read that two credential changes overtake, the second still being reported. */
@@ -399,7 +413,7 @@ async function createHarness(options: HarnessOptions = {}) {
       ...(policy.workload === undefined ? {} : { workload: policy.workload }),
       ...(options.mayUse === undefined ? {} : { mayUse: options.mayUse }),
       ...(options.onSignedIn === undefined ? {} : { onSignedIn: options.onSignedIn }),
-      eligibility: (binding) =>
+      eligibility: (binding, use) =>
         chatgptEligibility(
           {
             environment: (policy.localCredentialStorage ?? true) ? 'user-installation' : undefined,
@@ -408,6 +422,7 @@ async function createHarness(options: HarnessOptions = {}) {
             workspace: 'deployment-1',
             deployment: 'deployment-1',
             state: createCredentialEligibilityStore(planStore),
+            ...chatgptFailureRecords(use),
           },
           binding,
           CHATGPT_CONNECTION_ID,
@@ -1154,6 +1169,104 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
       expect(h.plan.hostProviders()[0]?.signedIn).toBe(false);
     },
   );
+
+  test('the label Codex keys the plan by changes on sign-in and sign-out, and survives a restart (COR-3257)', async () => {
+    const h = await createHarness();
+    expect(await h.plan.lentIdentity()).toBeUndefined();
+    await h.signInThroughBrowser();
+    const first = await h.plan.lentIdentity();
+    const revision = h.plan.revision();
+    expect(first?.label).toBeDefined();
+    expect(await h.plan.lentIdentity()).toEqual(first);
+    const restarted = await h.makePlan().lentIdentity();
+    expect(restarted?.label).toBe(first?.label);
+
+    await h.plan.signOut();
+    expect(h.plan.revision()).toBeGreaterThan(revision);
+    await h.signInThroughBrowser();
+    const again = await h.plan.lentIdentity();
+    expect(again?.label).not.toBe(first?.label);
+  });
+
+  test('Codex is admitted on the selection the plan’s own sign-in recorded, also after a restart (COR-3257)', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    await h.plan.idle();
+    for (const plan of [h.plan, h.makePlan()]) {
+      const started: string[] = [];
+      const spies = [
+        spyOn(codexProcess, 'executableVersion').mockResolvedValue(PINNED_CODEX_VERSION),
+        spyOn(codexProcess, 'startCodexClient').mockImplementation(async (configuration) => {
+          started.push(configuration.credential?.kind ?? 'none');
+          if (configuration.codexHome !== undefined) throw new Error('no reply runs in this test');
+          return {
+            listModels: async () => ({
+              data: [{ model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+              nextCursor: null,
+            }),
+            close: async () => undefined,
+            closed: Promise.resolve(),
+          } as unknown as Awaited<ReturnType<typeof codexProcess.startCodexClient>>;
+        }),
+      ];
+      codexSpies.push(...spies);
+      const directory = mkdtempSync(join(tmpdir(), 'interborough-codex-plan-'));
+      codexHomes.push(directory);
+      const installed = join(directory, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin');
+      mkdirSync(installed, { recursive: true });
+      writeFileSync(join(installed, 'codex'), '', { mode: 0o755 });
+      const codex = createCodexHost({
+        home: directory,
+        enabled: () => true,
+        plan,
+        readOpenAIKey: async () => undefined,
+        connections: {
+          planId: CHATGPT_CONNECTION_ID,
+          keyId: 'connection-key',
+          principal: 'host-owner',
+          workspace: 'deployment-1',
+          environment: 'user-installation',
+          localCredentialStorage: true,
+          state: createCredentialEligibilityStore(h.store),
+        },
+        bureau: () => undefined,
+      });
+      await codex.modelChoices();
+      const resolved = codex.resolveFileAgent({
+        name: 'Release notes',
+        description: null,
+        instructions: '',
+        model: 'codex/gpt-5',
+        codex: { workingDirectory: directory },
+        tools: [],
+        card: [],
+        a2a: false,
+      });
+      if (resolved === undefined || !('runner' in resolved) || resolved.runner.fork === undefined)
+        throw new Error('expected a runner that can reply');
+      const refused = await rejectionOf(
+        resolved.runner.fork({ threadId: 'thread-1', lastTurnId: 'turn-1' }),
+      );
+      // Admission passed: only the client this test refuses to start stopped the reply.
+      expect(started).toEqual(['plan-token', 'plan-token']);
+      expect(refused).toMatchObject({ reason: 'runtime-unavailable' });
+      await codex.close();
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
+
+  test('a saved label that does not parse is no label, not a new one (COR-3257)', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    await h.plan.idle();
+    const stored = await h.store.read('chatgpt-plan-revision');
+    await h.store.write('chatgpt-plan-revision', { version: 2 }, stored?.revision);
+
+    const lent = await h.plan.lentIdentity();
+    expect(lent?.label).toBeUndefined();
+    const kept = await h.store.read('chatgpt-plan-revision');
+    expect(kept?.value).toEqual({ version: 2 });
+  });
 
   test('a saved account record that does not parse is unknown, not an account never connected (COR-3428)', async () => {
     const h = await createHarness();
@@ -1926,7 +2039,10 @@ describe('a catalog edit for a model the list no longer holds', () => {
 });
 
 /** Another host process over the same store records a failure: the entitlement is gone. */
-async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Promise<void> {
+async function spendElsewhere(
+  h: Awaited<ReturnType<typeof createHarness>>,
+  code?: 'reauthorize',
+): Promise<void> {
   const state = (await h.valueOf('eligibility-state')) as {
     selections: Record<string, { accountId: string }>;
   };
@@ -1939,11 +2055,13 @@ async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Pro
       workspace: 'deployment-1',
       deployment: 'deployment-1',
       state: createCredentialEligibilityStore(h.store),
+      ...chatgptFailureRecords('chats'),
     },
     { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
     CHATGPT_CONNECTION_ID,
   );
   await callBound(other, CHATGPT_CONNECTION_ID, 'direct', async () => {
+    if (code !== undefined) throw new ProviderFailure(code);
     throw new Error('the other process failed');
   });
 }
@@ -2023,6 +2141,45 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     expect(h.client.calls).toHaveLength(2);
     expect(await h.signedIn()).toBe(true);
     h.expectNoSecrets(first, second);
+  });
+
+  test('a server error spends the chats’ selection, and the token is still lent (COR-3257)', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    h.client.failure = Object.assign(new Error('the server failed'), { status: 500 });
+    await h.failure(h.generate()(context()));
+
+    expect(await h.plan.status()).toMatchObject({ signedIn: false, denied: 'selection' });
+    expect(await h.plan.accessToken()).toBe(await h.storedToken());
+  });
+
+  test('a dropped connection may have been billed, so it spends the selection (COR-3257)', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    h.client.failure = new Error('the socket closed');
+    await h.failure(h.generate()(context()));
+
+    expect(await h.plan.status()).toMatchObject({ signedIn: false, denied: 'selection' });
+  });
+
+  test('a rejection that arrives after a new sign-in leaves the new one in use (COR-3257)', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const generate = h.generate();
+    const release = Promise.withResolvers<void>();
+    h.client.gate = release.promise;
+    h.client.failure = Object.assign(new Error('unauthorized'), { status: 401 });
+    const older = h.failure(generate(context()));
+    await waitUntil(() => h.client.calls.length === 1, { message: 'the call to be sent' });
+    await h.signInThroughBrowser();
+    release.resolve();
+    await older;
+
+    h.client.gate = undefined;
+    h.client.failure = undefined;
+    await h.generate()(context());
+
+    expect(await h.plan.status()).toMatchObject({ signedIn: true });
   });
 
   test('a call the person aborted is not a plan failure and records nothing', async () => {
@@ -2178,7 +2335,13 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
 
     expect(await h.plan.accessToken()).toBe(await h.storedToken());
 
+    // Another failure stops the chats and not the runtime the token is lent to.
     await spendElsewhere(h);
+    expect(await h.plan.accessToken()).toBe(await h.storedToken());
+
+    // A spent selection runs no further call, so the rejection is of a new one.
+    await h.signInThroughBrowser();
+    await spendElsewhere(h, 'reauthorize');
     const error = await rejectionOf(h.plan.accessToken());
     expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'selection' });
     expect(serialize(error)).not.toContain(await h.storedToken());

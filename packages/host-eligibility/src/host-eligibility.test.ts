@@ -5,12 +5,14 @@
  * network, no provider.
  */
 import type { CredentialStore } from '@lostgradient/chatgpt-sign-in';
-import type {
-  AdmissionReason,
-  ExecutionEnvironment,
-  ModelConnection,
-  ProviderCapability,
-  ProviderRestriction,
+import {
+  type AdmissionReason,
+  type ExecutionEnvironment,
+  type ModelConnection,
+  type ProviderCapability,
+  ProviderFailure,
+  type ProviderFailureCode,
+  type ProviderRestriction,
 } from '@lostgradient/model-connections';
 import { exampleCapability, exampleConnection } from '@lostgradient/model-connections/testing';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -281,6 +283,12 @@ function harness(
     restriction?: ProviderRestriction;
   },
   store: CredentialStore = memoryStore(),
+  options: Partial<
+    Pick<
+      Parameters<typeof createHostEligibility>[0],
+      'spendingFailures' | 'ignoreReplaced' | 'rejections'
+    >
+  > = {},
 ) {
   const host = {
     capability: cell.capability,
@@ -295,6 +303,7 @@ function harness(
   };
   const build = (): HostEligibility =>
     createHostEligibility({
+      ...options,
       environment: cell.environment,
       localCredentialStorage: cell.localCredentialStorage,
       principal: PRINCIPAL,
@@ -654,6 +663,112 @@ describe('the durable record', () => {
     expect(await harness(installedPlan, store).eligibility.decide('plan', 'direct')).toMatchObject({
       eligible: true,
     });
+  });
+
+  test('a host that names its spending codes records only those (COR-3257)', async () => {
+    const store = memoryStore();
+    const { eligibility } = harness(installedPlan, store, { spendingFailures: ['reauthorize'] });
+    await eligibility.select('plan');
+    for (const code of ['uncertain-completion', 'transient', 'quota-exhausted'] as const) {
+      await callBound(eligibility, 'plan', 'direct', async () => {
+        throw new ProviderFailure(code);
+      });
+    }
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
+    await callBound(eligibility, 'plan', 'direct', async () => {
+      throw new ProviderFailure('reauthorize');
+    });
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({
+      reason: 'selection-blocked',
+    });
+  });
+
+  test('where codes are named, a failure of a replaced selection spends nothing (COR-3257)', async () => {
+    const { eligibility } = harness(installedPlan, memoryStore(), {
+      spendingFailures: ['reauthorize'],
+    });
+    await eligibility.select('plan');
+    const running = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+
+    const pending = callBound(eligibility, 'plan', 'direct', async () => {
+      running.resolve();
+      await release.promise;
+      throw new ProviderFailure('reauthorize');
+    });
+    await running.promise;
+    await eligibility.select('plan');
+    release.resolve();
+    await pending;
+
+    // The rejection was of the credential that selection replaced.
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
+  });
+
+  test('a host that ignores replaced selections still spends every code (COR-3257)', async () => {
+    const { eligibility } = harness(installedPlan, memoryStore(), { ignoreReplaced: true });
+    await eligibility.select('plan');
+    const running = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const pending = callBound(eligibility, 'plan', 'direct', async () => {
+      running.resolve();
+      await release.promise;
+      throw new ProviderFailure('transient');
+    });
+    await running.promise;
+    await eligibility.select('plan');
+    release.resolve();
+    await pending;
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({ eligible: true });
+
+    await callBound(eligibility, 'plan', 'direct', async () => {
+      throw new ProviderFailure('transient');
+    });
+    expect(await eligibility.decide('plan', 'direct')).toMatchObject({
+      reason: 'selection-blocked',
+    });
+  });
+
+  test('a rejection is also recorded apart, for a policy only a rejection stops (COR-3257)', async () => {
+    const store = memoryStore();
+    const every = harness(installedPlan, store, { rejections: { scope: 'rejected' } }).eligibility;
+    const lenient = harness(installedPlan, store, {
+      spendingFailures: ['reauthorize'],
+      rejections: { scope: 'rejected', judged: true },
+    }).eligibility;
+    const fail = (eligibility: HostEligibility, code: ProviderFailureCode) =>
+      callBound(eligibility, 'plan', 'direct', async () => {
+        throw new ProviderFailure(code);
+      });
+    const eligible = async ({ decide }: HostEligibility) => {
+      const decision = await decide('plan', 'direct');
+      return decision.eligible;
+    };
+    const decisions = async () => [await eligible(every), await eligible(lenient)];
+
+    await every.select('plan');
+    await fail(every, 'transient');
+    expect(await decisions()).toEqual([false, true]);
+
+    // A rejection that follows, of a call admitted before, is still recorded apart.
+    await every.select('plan');
+    const running = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const late = callBound(every, 'plan', 'direct', async () => {
+      running.resolve();
+      await release.promise;
+      throw new ProviderFailure('reauthorize');
+    });
+    await running.promise;
+    await fail(every, 'transient');
+    release.resolve();
+    await late;
+    expect(await decisions()).toEqual([false, false]);
+
+    await every.select('plan');
+    expect(await decisions()).toEqual([true, true]);
+    await fail(lenient, 'reauthorize');
+    expect(await decisions()).toEqual([false, false]);
   });
 
   test('a failure leaks no provider message into the decision', async () => {

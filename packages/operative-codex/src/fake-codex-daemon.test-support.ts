@@ -222,10 +222,21 @@ class FakeClient implements BoundCodexClient {
   #thread(id: string): BoundCodexThread {
     return {
       id,
-      startTurn: async (input, parameters) => {
+      startTurn: async (input, parameters, requestOptions) => {
         this.daemon.turnParameters.push(parameters);
         this.daemon.counters.startTurnCalls += 1;
-        await this.daemon.gates.startTurn?.promise;
+        // As the client does: a request still unanswered ends when its signal aborts or the client
+        // closes.
+        const gated = this.daemon.gates.startTurn?.promise;
+        if (gated !== undefined) {
+          const signal = requestOptions?.signal;
+          await new Promise<void>((resolve, reject) => {
+            if (signal?.aborted) return reject(signal.reason);
+            signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+            void gated.then(resolve);
+            void this.closed.then(() => resolve());
+          });
+        }
         if (this.ended) throw new CodexClientClosedError();
         if (this.daemon.startTurnFailure !== undefined) throw this.daemon.startTurnFailure;
         this.daemon.counters.startTurns += 1;
