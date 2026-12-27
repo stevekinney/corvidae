@@ -234,6 +234,8 @@ describe('Codex session runner', () => {
     );
     expect(first).toEqual([
       { type: 'state', state: { threadId: 'thread-1' } },
+      // The host did not say who this client bills.
+      { type: 'call', billing: 'unknown' },
       {
         type: 'message',
         text: 'Ready.',
@@ -271,6 +273,7 @@ describe('Codex session runner', () => {
       type: 'state',
       state: { threadId: 'thread-1' },
     });
+    expect((await events.next()).value).toEqual({ type: 'call', billing: 'unknown' });
     const reply = await events.next();
     expect(reply.value).toEqual({ type: 'message', text: 'Ready.' });
     expect(await rejectionOf(events.next())).toEqual(
@@ -288,9 +291,114 @@ describe('Codex session runner', () => {
     );
     const events = turnEvents[Symbol.asyncIterator]();
     await events.next();
+    await events.next();
     const reply = await events.next();
     expect(reply.value).toEqual({ type: 'message', text: 'Ready.' });
     expect(await rejectionOf(events.next())).toBe(disconnect);
+  });
+
+  describe('COR-3643: who a turn bills', () => {
+    test.each([
+      ['plan-token', 'plan'],
+      ['api-key', 'api-key'],
+      [undefined, 'unknown'],
+    ] as const)('a %s client bills %s, said before Codex answers', async (billing, expected) => {
+      const never = Promise.withResolvers<never>();
+      const runner = createCodexSessionRunner({
+        directory: '/workspace',
+        model: 'gpt-5',
+        client: { codexHome: '/codex-home' },
+        start: async () => ({
+          ...(billing === undefined ? {} : { billing }),
+          startThread: async () => ({ id: 'thread-1', startTurn: () => never.promise }),
+          resumeThread: () => never.promise,
+          forkThread: () => never.promise,
+          close: async () => undefined,
+        }),
+      });
+      const events = runner.runTurn(input())[Symbol.asyncIterator]();
+      await events.next();
+      expect((await events.next()).value).toEqual({ type: 'call', billing: expected });
+    });
+
+    const saved = {
+      threadId: 'thread-1',
+      activeTurnId: 'turn-1',
+      directory: '/workspace',
+      model: 'gpt-5',
+    };
+    test.each([
+      ['its saved billing', { ...saved, billing: 'plan-token' }, 'plan'],
+      ['unknown when the checkpoint says nothing', saved, 'unknown'],
+      ['unknown when the checkpoint is wrong', { ...saved, billing: 'someone' }, 'unknown'],
+    ] as const)('a rejoined turn bills %s', async (_name, checkpoint, expected) => {
+      const resumed = createCodexSessionRunner({
+        directory: '/workspace',
+        model: 'gpt-5',
+        client: { codexHome: '/codex-home' },
+        start: () => Promise.reject(new Error('A rejoined turn starts no client.')),
+        reconnectTurn: async () => ({
+          resumeActiveTurn: async () => undefined,
+          close: async () => undefined,
+        }),
+      });
+      const turn = resumed.resumeTurn!(input(), checkpoint)[Symbol.asyncIterator]();
+      expect((await turn.next()).value).toEqual({ type: 'call', billing: expected });
+      expect(await rejectionOf(turn.next())).toEqual(
+        new Error('The saved Codex turn is no longer active.'),
+      );
+    });
+
+    test('the checkpoint of an open approval keeps who the turn bills', async () => {
+      const saves: unknown[] = [];
+      const parked = Promise.withResolvers<void>();
+      const abort = new AbortController();
+      const runner = createCodexSessionRunner({
+        directory: '/workspace',
+        model: 'gpt-5',
+        client: { codexHome: '/codex-home' },
+        start: async ({ approvals }) => ({
+          billing: 'plan-token',
+          startThread: async () => ({
+            id: 'thread-1',
+            async startTurn() {
+              const ended = Promise.withResolvers<CodexTurnResult>();
+              return {
+                id: 'turn-1',
+                result: ended.promise,
+                steer: async () => undefined,
+                interrupt: async () => ended.resolve(completed()),
+                async *[Symbol.asyncIterator]() {
+                  void approvals?.commandExecution?.(
+                    { itemId: 'item', command: 'pwd', startedAtMs: 0 } as never,
+                    { requestId: 1 } as never,
+                  );
+                  await parked.promise;
+                },
+              };
+            },
+          }),
+          resumeThread: () => Promise.reject(new Error('unused')),
+          forkThread: () => Promise.reject(new Error('unused')),
+          close: async () => undefined,
+        }),
+      });
+      const turn = Array.fromAsync(
+        runner.runTurn(
+          input({
+            signal: abort.signal,
+            checkpoint: async (state) => {
+              saves.push(state);
+              parked.resolve();
+            },
+          }),
+        ),
+      );
+      await parked.promise;
+      abort.abort();
+      await turn;
+      expect(saves[0]).toMatchObject({ activeTurnId: 'turn-1', billing: 'plan-token' });
+    });
   });
 
   test('forks through the selected turn rather than the latest turn in the thread', async () => {

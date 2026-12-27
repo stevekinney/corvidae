@@ -5,11 +5,13 @@
  */
 import { CodexClientClosedError, CodexProcessExitedError } from '@lostgradient/codex-app-server';
 import {
+  bureauInvariantsField,
   ChildWorkflowAbortedEvent,
   ChildWorkflowCompletedEvent,
   ChildWorkflowFailedEvent,
   ChildWorkflowStartedEvent,
   createChildRunRegistry,
+  withChildBilling,
 } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
@@ -73,6 +75,7 @@ function harness(
   const call = (
     params: { task: string; directory: string },
     context: { signal?: AbortSignal; durableOperationKey?: string } = {},
+    extraExecutionContext: object = {},
   ): Promise<unknown> =>
     (tool as unknown as { rawExecute: (p: unknown, c: unknown) => Promise<unknown> }).rawExecute(
       params,
@@ -80,6 +83,7 @@ function harness(
         ...context,
         progress: (update: { message?: string }) => progress.push(update.message ?? ''),
         executionContext: {
+          ...extraExecutionContext,
           childRegistry: registry,
           childEventEmitter: emitter,
           parentRunId: 'run-1',
@@ -96,9 +100,10 @@ async function runningCall(
   h: Harness,
   params = { task: 'fix the bug', directory: 'app' },
   context: { signal?: AbortSignal; durableOperationKey?: string } = {},
+  extraExecutionContext: object = {},
 ) {
   const position = h.fake.clients.length;
-  const result = h.call(params, context);
+  const result = h.call(params, context, extraExecutionContext);
   const client = await h.fake.clientAt(position);
   const turn = await client.turnStarted;
   return { result, client, turn };
@@ -182,6 +187,72 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
 
     turn.complete('completed');
     await result;
+  });
+
+  describe('COR-3643: who the call bills', () => {
+    /** The tool over a client that bills `billing`, and what the parent run's host is told. */
+    function billed(billing?: 'plan-token' | 'api-key') {
+      const told: unknown[] = [];
+      const h = harness(
+        {},
+        (start) => async (options) =>
+          Object.assign(await start(options), billing === undefined ? {} : { billing }),
+      );
+      const observer = {
+        started: (parent: string) => told.push([parent, 'running']),
+        settled: (parent: string, _child: string, sources: readonly string[]) =>
+          told.push([parent, ...sources]),
+      };
+      const context = bureauInvariantsField(
+        withChildBilling(() => ({}) as never, observer as never),
+      );
+      return { h, told, context };
+    }
+
+    it.each([
+      ['plan-token', 'plan'],
+      ['api-key', 'api-key'],
+      [undefined, 'unknown'],
+    ] as const)('a %s client’s turn bills %s', async (billing, expected) => {
+      const { h, told, context } = billed(billing);
+      const { result, turn } = await runningCall(h, undefined, {}, context);
+      expect(told).toEqual([['run-1', 'running']]);
+      turn.complete('completed');
+      await result;
+      expect(told[1]).toEqual(['run-1', expected]);
+      expect(child(h).result?.accounting).toEqual({
+        costIncomplete: true,
+        billing: [expected],
+        tokensUnstated: true,
+      });
+    });
+
+    it('a call canceled before its turn was sent bills nobody, and one replayed bills unknown', async () => {
+      const canceled = billed('plan-token');
+      const signal = AbortSignal.abort('stop');
+      await canceled.h
+        .call({ task: 'fix', directory: 'app' }, { signal }, canceled.context)
+        .catch(() => undefined);
+      expect(canceled.told[1]).toEqual(['run-1']);
+
+      const replayed = billed('plan-token');
+      const first = await runningCall(
+        replayed.h,
+        undefined,
+        { durableOperationKey: OPERATION_KEY },
+        replayed.context,
+      );
+      first.turn.complete('completed');
+      await first.result;
+      await replayed.h
+        .call(
+          { task: 'fix the bug', directory: 'app' },
+          { durableOperationKey: OPERATION_KEY },
+          replayed.context,
+        )
+        .catch(() => undefined);
+      expect(replayed.told.at(-1)).toEqual(['run-1', 'unknown']);
+    });
   });
 
   it('records the thread in the journal before it starts the turn', async () => {
