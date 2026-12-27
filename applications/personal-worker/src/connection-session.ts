@@ -16,7 +16,7 @@ import {
 import { sha256HexSync } from '@lostgradient/cryptography';
 import { SIGN_IN_FIXED_SLOTS } from '@lostgradient/model-connections/sign-in-store';
 
-import { conditionOf, type ConnectionHome, type RecordCondition } from './connection-home.ts';
+import type { ConnectionHome, RecordCondition } from './connection-home.ts';
 import { connectionIdOfProvider, eligibilityOf } from './connection-policy.ts';
 import type { ConnectionEntry, ProviderName } from './connection-records.ts';
 import { ConnectionRefusal } from './connection-refusal.ts';
@@ -270,9 +270,7 @@ export async function chatgptRecords(
   ports: ConnectionPorts,
 ): Promise<ChatgptRecords> {
   const signIn = chatgptRegistrations(home, ports);
-  const { signInStore } = home;
-  const pointer = await conditionOf(
-    signInStore,
+  const pointer = await home.signInCondition(
     accountPointerKey,
     (value) => parseAccountPointer(value).ok,
   );
@@ -280,14 +278,14 @@ export async function chatgptRecords(
   for (const client of home.state().clients)
     clients.set(
       client,
-      await conditionOf(signInStore, client, () =>
+      await home.signInCondition(client, () =>
         signIn.getSession(client).then(
           () => true,
           () => false,
         ),
       ),
     );
-  const host = await conditionOf(signInStore, hostRecordKey);
+  const host = await home.signInCondition(hostRecordKey);
   return { pointer, clients, newer: [pointer, host, ...clients.values()].includes('newer') };
 }
 

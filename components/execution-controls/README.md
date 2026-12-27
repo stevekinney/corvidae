@@ -46,7 +46,7 @@ Only a connected Worker with `eligibility: { kind: 'eligible' }` can be chosen. 
 
 Mark an action that removes or destroys something `destructive`, and give it an `icon`, a snippet drawn before its label and hidden from assistive technology. A destructive action draws as ghost-danger, red words with no fill at rest, even when it is also `primary`.
 
-`standing` puts the host's own words and dot tone where the status's would be, for what a connection state cannot say, such as a Worker that is paired and has never connected. It changes only what is read: `status` still decides whether the Worker can be chosen, its actions and its other text. A blank label or a tone `StatusDot` does not know says the status instead. For the pairing states use `success` when paired, `pending` while setup is finishing and `danger` when setup did not finish. The words must make sense without the color, because forced colors draws the dots alike.
+`standing` puts the host's own words and dot tone where the status's would be, for what a connection state cannot say, such as a Worker that is paired and has never connected. It changes only what is read: `status` still decides whether the Worker can be chosen, its actions and its other text. A blank label or a tone `StatusDot` does not know says the status instead. For the pairing states use `success` when paired, `pending` while setup is finishing and `danger` when setup did not finish. A revoked Worker is red by default; when its removal is finished and asks nothing more of anyone, give it `standing: { label: 'Access removed', tone: 'neutral' }`. The words must make sense without the color, because forced colors draws the dots alike.
 
 ```svelte
 <script lang="ts">
@@ -71,6 +71,23 @@ Mark an action that removes or destroys something `destructive`, and give it an 
   label="Workers"
   {workers}
   onAction={(workerId, actionId) => host.confirm(workerId, actionId)}
+/>
+```
+
+A row says so when its Worker is given without a location, a last-seen time or an `eligibility`, and when a connected one is given without `capabilities`. Set `unreportedVisible={false}` when the host never records them, so that every row doesn't repeat what isn't known. A value that is given is still shown, even when it can't be read as a time.
+
+```svelte
+<WorkerList
+  label="Paired Workers"
+  workers={[
+    {
+      id: 'wrk-7f3a',
+      name: 'Studio desktop',
+      status: 'offline',
+      standing: { label: 'Paired', tone: 'neutral' },
+    },
+  ]}
+  unreportedVisible={false}
 />
 ```
 

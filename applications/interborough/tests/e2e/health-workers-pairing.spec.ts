@@ -1,0 +1,368 @@
+/**
+ * COR-3264: pairing a personal Worker from the Workers page and removing its access, with the
+ * shipped `corvidae-worker` command against the real host, and every state of the section and its
+ * dialogs at three widths, whose answers `paired-workers-support.ts` stands in for.
+ *
+ * A pairing code is a one-time secret, so nothing here records one: traces, video and screenshots
+ * are off, `takePairing` takes the code off the page as it reads it, and no locator or expectation
+ * is ever given it, because a failure prints what it was given.
+ */
+import type { Page } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { inheritedEnvironment } from '~/scripts/environment-configuration.ts';
+import { E2E_FLEET_WORKER_ID, E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expect, test } from './fixtures.ts';
+import {
+  openPairingState,
+  pairedSection,
+  PAIRING_STATES,
+  pairingState,
+} from './paired-workers-support.ts';
+import { readBoxes } from './read-boxes.ts';
+
+test.use({ trace: 'off', video: 'off', screenshot: 'off' });
+
+const command = fileURLToPath(new URL('../../../personal-worker/src/main.ts', import.meta.url));
+
+/** A Worker of its own: a home and a user directory that hold nothing of this machine's. */
+async function installWorker() {
+  const directory = await mkdtemp(join(tmpdir(), 'interborough-e2e-worker-'));
+  await mkdir(join(directory, 'user'));
+
+  /** Runs the shipped command. `input` goes to standard input and is never on a command line. */
+  function run(argumentList: readonly string[], input?: string) {
+    return new Promise<{ exit: number | null; output: string; errors: string }>(
+      (resolve, reject) => {
+        const child = spawn('bun', [command, ...argumentList, '--home', join(directory, 'home')], {
+          cwd: directory,
+          env: {
+            PATH: inheritedEnvironment()['PATH'],
+            HOME: join(directory, 'user'),
+            TMPDIR: directory,
+          },
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        let output = '';
+        let errors = '';
+        child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+        child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()));
+        child.on('error', reject);
+        child.on('close', (exit) => resolve({ exit, output, errors }));
+        child.stdin.end(input ?? '');
+      },
+    );
+  }
+
+  expect(await run(['init'])).toMatchObject({ exit: 0 });
+  return {
+    run,
+    /** Pairs with what the page shows. Answers the exit code and what was printed, never the code. */
+    async pair({ origin, scope, code }: Awaited<ReturnType<typeof takePairing>>) {
+      const { exit, output, errors } = await run(
+        ['pair', '--origin', origin, '--scope', scope, '--code-stdin', '--yes'],
+        `${code}\n`,
+      );
+      return { exit, output: `${output}${errors}`.replaceAll(code, '<code>') };
+    },
+    remove: () => rm(directory, { recursive: true, force: true }),
+  };
+}
+
+const dialog = (page: Page) => page.getByRole('dialog');
+
+/**
+ * Takes the pairing off the page: reads it and blacks the code out of what is drawn in the same
+ * step, as soon as it is drawn. Playwright writes the text of the page into the evidence of a
+ * failure, whatever else is off, so nothing that can fail may run while the code is on it.
+ */
+async function takePairing(page: Page) {
+  const taken = await page.waitForFunction(() => {
+    const drawn = document.querySelector('dialog[open] [data-pairing-code] code');
+    const pairs = [...document.querySelectorAll('dialog[open] code')]
+      .map((block) => block.textContent?.trim() ?? '')
+      .find((text) => text.startsWith('./applications/personal-worker/src/main.ts pair '));
+    const [, origin, scope] = /--origin (\S+) --scope (\S+) --yes$/.exec(pairs ?? '') ?? [];
+    const code = drawn?.textContent?.trim() ?? '';
+    if (drawn === null || code === '' || origin === undefined || scope === undefined) return null;
+    const words = document.createTreeWalker(drawn, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) words.currentNode.nodeValue = 'taken';
+    return { origin, scope, code };
+  });
+  return (await taken.jsonValue())!;
+}
+
+async function showCode(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Pair a Worker' }).click();
+  await dialog(page).getByLabel('Name').fill(name);
+  await dialog(page).getByRole('button', { name: 'Create code' }).click();
+  return takePairing(page);
+}
+
+/**
+ * Whether `code` is anywhere it could have been kept. The answer names the place, not the code. The
+ * page's own text is the component test's to look through, because `takePairing` changed it.
+ */
+async function whereKept(page: Page, code: string, logged: readonly string[]): Promise<string[]> {
+  const places = await page.evaluate(async (secret) => {
+    const stored: Record<string, string> = {
+      address: location.href,
+      history: JSON.stringify(history.state) ?? '',
+      local: JSON.stringify(Object.entries(localStorage)),
+      session: JSON.stringify(Object.entries(sessionStorage)),
+    };
+    for (const { name } of await indexedDB.databases()) {
+      if (name === undefined) continue;
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.addEventListener('success', () => resolve(request.result));
+        request.addEventListener('error', () => reject(request.error));
+      });
+      for (const store of database.objectStoreNames) {
+        stored[`indexedDB ${name} ${store}`] = await new Promise<string>((resolve, reject) => {
+          const request = database.transaction(store).objectStore(store).getAll();
+          request.addEventListener('success', () => resolve(JSON.stringify(request.result)));
+          request.addEventListener('error', () => reject(request.error));
+        });
+      }
+      database.close();
+    }
+    return Object.entries(stored)
+      .filter(([, contents]) => contents.includes(secret))
+      .map(([place]) => place);
+  }, code);
+  return logged.some((line) => line.includes(code)) ? [...places, 'console'] : places;
+}
+
+function listenToConsole(page: Page): string[] {
+  const logged: string[] = [];
+  page.on('console', (message) => logged.push(message.text()));
+  return logged;
+}
+
+test.describe('personal worker enrollment', () => {
+  test('pairs with the shipped command, refuses a second use of the code, and removes access', async ({
+    page,
+    checkA11y,
+  }) => {
+    const logged = listenToConsole(page);
+    const [first, second] = await Promise.all([installWorker(), installWorker()]);
+    try {
+      await page.goto('/health/workers');
+      const pairing = await showCode(page, 'Pairing journey');
+      const paired = await first.pair(pairing);
+      expect(paired.exit).toBe(0);
+      const installationId = /Installation:\s*(\S+)/.exec(paired.output)?.[1] ?? '';
+      expect(installationId).not.toBe('');
+
+      await expect(dialog(page).getByText('Worker paired')).toBeVisible();
+      await expect(dialog(page).getByText(installationId)).toBeVisible();
+      expect(await whereKept(page, pairing.code, logged)).toEqual([]);
+      await checkA11y('workers—a Worker paired');
+
+      const refused = await second.pair(pairing);
+      expect(refused.exit).not.toBe(0);
+      await dialog(page).getByRole('button', { name: 'Done' }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      const rows = pairedSection(page).locator('[data-worker]', { hasText: 'Pairing journey' });
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText(installationId);
+      await expect(rows).toContainText('Paired');
+
+      await rows.getByRole('button', { name: /^Remove access/ }).click();
+      const confirm = dialog(page).getByRole('button', { name: 'Remove access' });
+      await expect(confirm).toBeDisabled();
+      const characters = installationId.slice(0, 8);
+      await dialog(page).getByLabel(`Type ${characters} to confirm`).fill(characters);
+      await checkA11y('workers—remove access');
+      await confirm.click();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(rows).toContainText('Access removed');
+      await expect(rows.getByRole('button', { name: /^Remove access/ })).toHaveCount(0);
+
+      const unpaired = await first.run(['unpair', '--json']);
+      expect(unpaired.exit).toBe(0);
+      expect(JSON.parse(unpaired.output)).toMatchObject({ remoteRevocation: 'confirmed' });
+    } finally {
+      await Promise.all([first.remove(), second.remove()]);
+    }
+  });
+
+  test('a cancelled code and an expired one pair nothing', async ({ page }) => {
+    const logged = listenToConsole(page);
+    const worker = await installWorker();
+    try {
+      await page.clock.install();
+      await page.goto('/health/workers');
+      const cancelled = await showCode(page, 'Never paired');
+      await dialog(page).getByRole('button', { name: 'Cancel code' }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      expect(await whereKept(page, cancelled.code, logged)).toEqual([]);
+      const refusedCancelled = await worker.pair(cancelled);
+      expect(refusedCancelled.exit).not.toBe(0);
+
+      const expired = await showCode(page, 'Never paired');
+      await page.clock.fastForward(301_000);
+      await expect(dialog(page).getByText('This code expired. Nothing was paired.')).toBeVisible();
+      expect(await whereKept(page, expired.code, logged)).toEqual([]);
+      const refusedExpired = await worker.pair(expired);
+      expect(refusedExpired.exit).not.toBe(0);
+      await expect(
+        pairedSection(page).locator('[data-worker]', { hasText: 'Never paired' }),
+      ).toHaveCount(0);
+    } finally {
+      await worker.remove();
+    }
+  });
+
+  test('leaving the page, and a cancel that fails, leave no code behind', async ({ page }) => {
+    const logged = listenToConsole(page);
+    await page.goto('/health');
+    await page.getByRole('tab', { name: /^Workers/ }).click();
+    const left = await showCode(page, 'Never paired');
+    // Inside the application, so the page that showed the code is the one looked through.
+    await page.goBack();
+    await expect(pairedSection(page)).toHaveCount(0);
+    expect(await whereKept(page, left.code, logged)).toEqual([]);
+
+    await page.goto('/health/workers');
+    const kept = await showCode(page, 'Never paired');
+    await page.route('**/jsonrpc', async (route) => {
+      if (route.request().postData()?.includes('interborough.workers.pairing.cancel') !== true) {
+        return route.fallback();
+      }
+      await route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: 1,
+          error: { code: -32_000, message: 'refused', data: { httpStatus: 500 } },
+        },
+      });
+    });
+    await dialog(page).getByRole('button', { name: 'Cancel code' }).click();
+    await expect(dialog(page).getByText("Couldn't cancel the code.")).toBeVisible();
+    expect(await whereKept(page, kept.code, logged)).toEqual([]);
+  });
+
+  test('a paired Worker with the name of a connected one changes nothing about the connected ones', async ({
+    page,
+  }) => {
+    await page.goto('/health/workers');
+    const summary = page.getByTestId('workers-summary');
+    const rows = page.locator('[data-worker-row]');
+    await expect(page.locator(`[data-worker-row="${E2E_FLEET_WORKER_ID}"]`)).toBeVisible();
+    const before = { summary: await summary.textContent(), rows: await rows.count() };
+
+    const worker = await installWorker();
+    try {
+      const paired = await worker.pair(await showCode(page, E2E_FLEET_WORKER_ID));
+      expect(paired.exit).toBe(0);
+      await expect(dialog(page).getByText('Worker paired')).toBeVisible();
+      await dialog(page).getByRole('button', { name: 'Done' }).click();
+      await page.reload();
+      await expect(
+        pairedSection(page).locator('[data-worker]', { hasText: E2E_FLEET_WORKER_ID }),
+      ).toHaveCount(1);
+      await expect(summary).toHaveText(before.summary ?? '');
+      await expect(rows).toHaveCount(before.rows);
+    } finally {
+      await worker.remove();
+    }
+  });
+});
+
+test.describe('personal worker enrollment, in every state', () => {
+  test.use({ baseURL: E2E_SHOWCASE_URL });
+
+  for (const state of PAIRING_STATES) {
+    test(`${state.name} fits a phone, a tablet and a desktop`, async ({ page, checkA11y }) => {
+      await openPairingState(page, state);
+      for (const width of [320, 390, 1280]) {
+        await resizeAndSettle(page, { width, height: 900 });
+        await expect(page.getByText(state.shows).first()).toBeVisible();
+        const overflowing = await page.evaluate(() =>
+          [
+            document.documentElement,
+            ...document.querySelectorAll(
+              'dialog[open] .cinder-modal__panel, dialog[open] .cinder-modal__body',
+            ),
+          ]
+            .filter((box) => box.scrollWidth > box.clientWidth)
+            .map((box) => box.className || box.tagName),
+        );
+        expect(overflowing, `at ${width} pixels`).toEqual([]);
+      }
+      await checkA11y(`paired workers—${state.name}`);
+    });
+  }
+
+  test('the first Worker is paired from the empty page, whose layout changes behind the dialog', async ({
+    page,
+  }) => {
+    await openPairingState(page, pairingState('dialog-paired'));
+    // The row is there already, and the dialog still has its check to make.
+    await expect(pairedSection(page).locator('[data-worker]')).toHaveCount(1);
+    await expect(dialog(page).getByText('Worker paired')).toBeVisible();
+    await dialog(page).getByRole('button', { name: 'Done' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(
+      pairedSection(page).getByRole('heading', { name: 'Paired Workers' }),
+    ).toBeFocused();
+  });
+
+  for (const [name, first] of [
+    ['dialog-name', 'The Worker must be on the same computer as Interborough.'],
+    ['dialog-code', "In a terminal on Interborough's computer"],
+  ] as const) {
+    test(`${name} has nothing to announce, and leaves no gap for it`, async ({ page }) => {
+      await openPairingState(page, pairingState(name));
+      const { body, words } = await readBoxes(page, {
+        body: dialog(page).getByTestId('pair-worker'),
+        words: dialog(page).getByText(first),
+      });
+      expect(Math.abs(words.y - body.y)).toBeLessThan(1);
+    });
+  }
+
+  test('a copy that fails says so where the button is, on a short phone', async ({ page }) => {
+    await resizeAndSettle(page, { width: 320, height: 568 });
+    await openPairingState(page, pairingState('dialog-code-copy-failed'));
+    for (const name of ['Copy setup command', 'Copy pair command', 'Copy code']) {
+      const button = dialog(page).getByRole('button', { name });
+      await button.click();
+      const said = dialog(page).getByText("Couldn't copy.");
+      await expect(said).toBeInViewport({ ratio: 1 });
+      const { pressed, words } = await readBoxes(page, { pressed: button, words: said });
+      const gap = words.y - (pressed.y + pressed.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(24);
+    }
+  });
+
+  test('a dialog is worked by keyboard, and gives focus back to what opened it', async ({
+    page,
+  }) => {
+    await openPairingState(page, pairingState('section-list'));
+    const opener = pairedSection(page).getByRole('button', { name: 'Pair a Worker' });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog(page).getByLabel('Name')).toBeFocused();
+    await page.keyboard.type('Studio laptop');
+    await page.keyboard.press('Enter');
+    await expect(dialog(page).getByText('Waiting for a Worker to use the code…')).toBeVisible();
+    const cancel = dialog(page).getByRole('button', { name: 'Cancel code' });
+    for (let presses = 0; presses < 12; presses += 1) {
+      if (await cancel.evaluate((button) => button === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+});
