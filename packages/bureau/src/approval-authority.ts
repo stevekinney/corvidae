@@ -270,7 +270,7 @@ function createApprovalGate(dependencies: ApprovalGateDependencies): ApprovalGat
     }
     if (answer === undefined) return 'owner';
     try {
-      return  (await answer.mayAnswer(principal)) ? 'accepted' : 'refused';
+      return (await answer.mayAnswer(principal)) ? 'accepted' : 'refused';
     } catch (error) {
       report(`Whether a caller answers the approvals of run "${runId}" could not be read`, error);
       return 'refused';
