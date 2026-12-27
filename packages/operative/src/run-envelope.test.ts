@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'bun:test';
 
-import { stringifyError } from './run-envelope';
+import { buildRunReport, createStepFrame, stringifyError } from './run-envelope';
+
+it('COR-3643: neither a step frame nor a report says who a call bills', () => {
+  const counts = { prompt: 1, completion: 2, total: 3 };
+  const usage = { ...counts, billing: 'plan' as const };
+  const frame = createStepFrame({ runId: 'r', step: 1, phase: 'completed', usage });
+  const report = buildRunReport({
+    runId: 'r',
+    status: 'succeeded',
+    finishReason: 'stop-condition',
+    usage,
+    parts: [],
+  });
+  expect(frame.usage).toStrictEqual(counts);
+  expect(report.usage).toStrictEqual(counts);
+});
 
 describe('stringifyError with a tool-protocol ToolError', () => {
   // COR-1261 made ordinary tool failures settle a `ToolError` rather than the

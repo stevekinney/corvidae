@@ -117,6 +117,8 @@ describe('createExternalActiveRun', () => {
 
     expect(names).toEqual([
       'run.started',
+      // The runner stated no call, so the first answer records one that bills someone unknown.
+      'usage.accumulated',
       'step.started',
       'generate.completed',
       'step.completed',
@@ -131,6 +133,69 @@ describe('createExternalActiveRun', () => {
     expect(rows.map((row) => row.id).slice(-2)).toEqual(['run-a:step:1', 'run-a:step:2']);
     expect(assistantMessageIdentifier('run-a', 2)).toBe('run-a:step:2');
     expect(rows.at(-1)?.content).toBe('two');
+  });
+
+  describe('COR-3643: who its calls bill', () => {
+    const accountingOf = async (events: readonly ExternalTurnEvent[]) =>
+      (
+        await createExternalActiveRun(scriptedRunner(events), {
+          runId: 'run-billing',
+          message: 'go',
+          conversation: conversationWithUserTurn('go'),
+        }).result
+      ).accounting;
+    const call = { id: 'c', name: 'codex:command', arguments: {} };
+
+    it.each([
+      ['a stated call', [{ type: 'call', billing: 'plan' }], ['plan']],
+      [
+        'a stated call and its answers',
+        [
+          { type: 'call', billing: 'api-key' },
+          { type: 'message', text: 'one' },
+          { type: 'message', text: 'two' },
+        ],
+        ['api-key'],
+      ],
+      ['an answer with no stated call', [{ type: 'message', text: 'one' }], ['unknown']],
+      [
+        'a tool use with no stated call',
+        [{ type: 'tool', call, outcome: 'success', output: 'ok' }],
+        ['unknown'],
+      ],
+    ] as Array<[string, ExternalTurnEvent[], string[]]>)('%s', async (_name, events, billing) => {
+      expect(await accountingOf(events)).toStrictEqual({
+        costIncomplete: true,
+        billing,
+        tokensUnstated: true,
+      } as never);
+    });
+
+    it('a turn that sent nothing records no accounting', async () => {
+      expect(await accountingOf([{ type: 'state', state: { threadId: 't' } }])).toBeUndefined();
+    });
+
+    it('an aborted turn says so on its event as on its result', async () => {
+      const called = Promise.withResolvers<void>();
+      const run = createExternalActiveRun(
+        {
+          name: 'held',
+          async *runTurn({ signal }) {
+            yield { type: 'call', billing: 'plan' };
+            called.resolve();
+            await new Promise((resolve) => signal.addEventListener('abort', resolve));
+          },
+        },
+        { runId: 'run-held', message: 'go', conversation: conversationWithUserTurn('go') },
+      );
+      let aborted: RunAbortedEvent | undefined;
+      run.addEventListener('run.aborted', (event) => (aborted = event));
+      await called.promise;
+      run.abort('stop');
+      const result = await run.result;
+      expect(result.accounting?.billing).toEqual(['plan']);
+      expect(aborted?.accounting).toEqual(result.accounting!);
+    });
   });
 
   it('announces a running native tool before it finishes and saves one correlated result', async () => {
