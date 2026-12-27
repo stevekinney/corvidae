@@ -38,16 +38,18 @@ import {
   unknownKeyPolicy,
   waitMillisecondsField,
 } from './management-schemas.ts';
+import { type PlanReaderHost, servedTaskView, servedTaskViews } from '../served-task-usage.ts';
 import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
 import { dryRunField, dryRunResult, effect, LIVE_TASK_STATUSES, orDryRun } from './dry-run.ts';
 import { mayAccessWorkflows } from './workflows-operations.ts';
 
 /** What the task operations read from the handler's `host`. */
-export type BureauTasksOperationHost = BureauOwnershipHost & {
-  readonly tasks: Pick<TaskRegistry, 'list' | 'get' | 'cancel' | 'ownerOf'>;
-  /** `BureauOptions.displayClock`, when the Bureau has one: see {@link chatTaskUpdatedAt}. */
-  readonly displayClock?: RuntimeClock | undefined;
-};
+export type BureauTasksOperationHost = BureauOwnershipHost &
+  PlanReaderHost & {
+    readonly tasks: Pick<TaskRegistry, 'list' | 'get' | 'cancel' | 'ownerOf'>;
+    /** `BureauOptions.displayClock`, when the Bureau has one: see {@link chatTaskUpdatedAt}. */
+    readonly displayClock?: RuntimeClock | undefined;
+  };
 
 /** What a read of one run's refusal asks of the handler's `host` (COR-3502). */
 export type BureauRunRefusalHost = {
@@ -263,15 +265,14 @@ export const tasksListOperation = defineOperation<
         ...(input.pageToken === undefined ? {} : { pageToken: input.pageToken }),
         limit: input.limit ?? DEFAULT_PAGE_LIMIT,
       });
+      const views = await servedTaskViews(host, principal, page.tasks);
       return {
-        tasks: page.tasks.map((task) => ({
+        tasks: views.map((task) => ({
           ...task,
           updatedAt: chatTaskUpdatedAt(
             task.updatedAt,
             input.contextId === undefined ? undefined : host.displayClock,
           ),
-          openWaits: [...task.openWaits],
-          attention: [...task.attention],
         })),
         nextPageToken: page.nextPageToken,
       };
@@ -331,9 +332,7 @@ export const tasksGetOperation = defineOperation<
     if (task === undefined) throw resourceNotFound('task', input.taskId);
     const refusal = await readableRefusal(host, principal, task);
     return {
-      ...task,
-      openWaits: [...task.openWaits],
-      attention: [...task.attention],
+      ...(await servedTaskView(host, principal, task)),
       ...(refusal === undefined ? {} : { refusal }),
     };
   },
@@ -415,9 +414,6 @@ export const tasksCancelOperation = defineOperation<
     if (!(await mayAccessTask(host, principal, input.taskId, 'bureau.tasks:read'))) return receipt;
     const task = await host.tasks.get(input.taskId);
     if (task === undefined) throw resourceNotFound('task', input.taskId);
-    return {
-      ...receipt,
-      task: { ...task, openWaits: [...task.openWaits], attention: [...task.attention] },
-    };
+    return { ...receipt, task: await servedTaskView(host, principal, task) };
   },
 });

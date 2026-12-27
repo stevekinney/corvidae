@@ -9,6 +9,11 @@ export function readHomeEnvironment(): HomeEnvironment {
   };
 }
 
+/** Where the candidate build and its test find their tools: git, npm and what those start. */
+export function readSearchPath(): string {
+  return process.env['PATH'] ?? '';
+}
+
 /** The variables a container runtime sets, which refuse a model account. */
 export function readContainerEnvironment(): HostProbes['environment'] {
   return {

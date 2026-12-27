@@ -126,8 +126,9 @@ function expectedRecoveredPage(runId: string, toolCallId: string): unknown {
             content: 'B recovered step 1',
             parts,
             usage,
-            // COR-3642: the scripted responses report no usage, so the result says so.
-            accounting: { billing: ['unknown'], costIncomplete: true, tokensUnstated: true },
+            // COR-3642: the scripted responses report no usage, so the result says so. COR-3643: who
+            // they billed is on the run's task alone, never on an event.
+            accounting: { costIncomplete: true, tokensUnstated: true },
             finishReason: 'stop-condition',
           },
           steps: [stepZero, stepOne],

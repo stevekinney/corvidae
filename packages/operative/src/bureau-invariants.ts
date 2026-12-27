@@ -35,6 +35,7 @@
 import type { HookRegistry } from '@lostgradient/lifecycle';
 
 import type { OperativeHookMap } from './hooks';
+import type { ChildBillingObserver } from './run-accounting';
 
 /**
  * Private to this module on purpose: it is not `Symbol.for`, so no other package
@@ -81,7 +82,42 @@ export interface BureauChildTiers {
  *
  * @internal
  */
-export type BureauChildInvariants = (request: BureauChildInvariantRequest) => BureauChildTiers;
+export interface BureauChildInvariants {
+  (request: BureauChildInvariantRequest): BureauChildTiers;
+  /**
+   * COR-3643 — told who each child the run dispatches bills. It travels here because everything
+   * that dispatches a child of a Bureau-owned run already carries this factory, including a call
+   * that resumes after its approval.
+   */
+  readonly childBilling?: ChildBillingObserver | undefined;
+}
+
+/**
+ * `invariants` for one child run, whose own children report to `childBilling` instead of to the
+ * run that dispatched it.
+ *
+ * @internal
+ */
+export function withChildBilling(
+  invariants: BureauChildInvariants,
+  childBilling: ChildBillingObserver,
+): BureauChildInvariants {
+  return Object.assign((request: BureauChildInvariantRequest) => invariants(request), {
+    childBilling,
+  });
+}
+
+/**
+ * Where a tool that dispatches a child itself reports who the child bills, read from its
+ * `ToolContext.executionContext`. `undefined` when the run is not under Bureau.
+ *
+ * @internal
+ */
+export function childBillingOf(
+  executionContext: object | undefined,
+): ChildBillingObserver | undefined {
+  return readBureauInvariants(executionContext)?.childBilling;
+}
 
 /**
  * The field a `RunOptions` literal or a run context spreads in to carry Bureau's child-invariant

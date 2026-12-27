@@ -14,6 +14,7 @@ import {
   inlineMediaParts,
   rowContentForParts,
 } from '../response-parts';
+import { withoutBilling } from '../run-accounting';
 import type { GenerateContext, GenerateResponse, StreamingHandle } from '../types';
 import { cancelStreamingIfActive } from './cancel-streaming';
 import { createStreamStateMachine } from './stream-state-machine';
@@ -425,7 +426,9 @@ export function createStreamingRow(options: {
       }
 
       conversation.finalizeStreamingMessage(messageId, {
-        ...(response.usage === undefined ? {} : { tokenUsage: response.usage }),
+        // COR-3643: a saved message is read by whoever may read the chat, so it never says who the
+        // call bills.
+        ...(response.usage === undefined ? {} : { tokenUsage: withoutBilling(response.usage) }),
         ...(response.metadata === undefined ? {} : { metadata: response.metadata }),
         content: rowContentForParts(parts),
       });

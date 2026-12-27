@@ -21,7 +21,7 @@ import {
 /** The ChatGPT plan's declaration: a user's own installation only (the COR-3128 boundary). */
 export const CHATGPT_PLAN_CAPABILITY: ProviderCapability = {
   provider: 'chatgpt',
-  provenance: 'Sign in with ChatGPT from Interborough model settings (COR-3128), local-only plan',
+  provenance: 'Sign in with ChatGPT from Interborough model settings, local-only plan',
   deployments: ['user-installation'],
   workloads: ['interactive', 'unattended'],
   grants: [],

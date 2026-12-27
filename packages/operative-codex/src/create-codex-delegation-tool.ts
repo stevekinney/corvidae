@@ -12,7 +12,9 @@ import {
   ChildWorkflowFailedEvent,
   ChildWorkflowProgressEvent,
   ChildWorkflowStartedEvent,
+  childBillingOf,
   isMutableChildRunRegistry,
+  type BillingSource,
   type ChildApprovalGate,
   type ChildApprovalOutcome,
   type ChildApprovalRequest,
@@ -31,7 +33,12 @@ import {
   summarizeItem,
   type CodexItemSummary,
 } from './codex-items.ts';
-import type { CodexClientPort, CodexTurnPort, StartCodexClient } from './codex-ports.ts';
+import {
+  codexBillingSource,
+  type CodexClientPort,
+  type CodexTurnPort,
+  type StartCodexClient,
+} from './codex-ports.ts';
 import { startCodexAppServer } from './default-start.ts';
 import {
   CodexDelegationInterruptedError,
@@ -135,7 +142,11 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 /** The `RunResult` a Codex child reports to the registry: no local conversation, steps or usage. */
-function codexRunResult(content: string, finishReason: 'stop-condition' | 'aborted'): RunResult {
+function codexRunResult(
+  content: string,
+  finishReason: 'stop-condition' | 'aborted',
+  billing: readonly BillingSource[],
+): RunResult {
   return {
     conversation: new Conversation(),
     steps: [],
@@ -143,6 +154,10 @@ function codexRunResult(content: string, finishReason: 'stop-condition' | 'abort
     parts: [],
     // Codex states no usage for a delegated run: every count is a placeholder.
     usage: { prompt: 0, completion: 0, total: 0, unstated: ['prompt', 'completion', 'total'] },
+    // COR-3643: nor a price, so a turn that was sent leaves both incomplete.
+    ...(billing.length === 0
+      ? {}
+      : { accounting: { costIncomplete: true, billing: [...billing], tokensUnstated: true } }),
     finishReason,
   };
 }
@@ -255,6 +270,10 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
       // left empty, as `dispatchChildRun` leaves it when it is not told.
       const childAgentName = options.childName ?? name;
       const correlation = { parentAgentName: '', parentRunId, childAgentName, childRunId };
+      // COR-3643: who the call's turn bills, once it was sent, told to the host of the parent run.
+      const childBilling = childBillingOf(context.executionContext);
+      // A replay's first attempt may have sent its turn, and the journal does not say who it billed.
+      let billing: readonly BillingSource[] = recorded === undefined ? [] : ['unknown'];
       let finished = false;
       let announced = false;
       const announce = (
@@ -278,6 +297,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
       ): void => {
         if (finished) return;
         finished = true;
+        childBilling?.settled(parentRunId, childRunId, billing);
         registry?.settle(childRunId, status, result);
         announce(status, reason);
       };
@@ -294,6 +314,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           durable: false,
           abort: (reason) => controller.abort(reason),
         });
+        childBilling?.started(parentRunId, childRunId);
         emitter?.dispatchEvent(
           new ChildWorkflowStartedEvent({
             ...correlation,
@@ -315,7 +336,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           finish(
             'aborted',
             typeof signal.reason === 'string' ? signal.reason : undefined,
-            codexRunResult('', 'aborted'),
+            codexRunResult('', 'aborted', billing),
           );
         } else {
           finish('failed', error instanceof Error ? error.message : String(error));
@@ -440,6 +461,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
             }
           }
           signal.throwIfAborted();
+          billing = [codexBillingSource(client.billing)];
           starting = thread.startTurn(params.task, {
             sandboxPolicy: CODEX_WORKSPACE_SANDBOX_POLICY,
           });
@@ -496,7 +518,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           if (result.status !== 'completed') {
             throw new CodexTurnFailedError(result.status, result.turn.error?.message);
           }
-          finish('completed', undefined, codexRunResult(message, 'stop-condition'));
+          finish('completed', undefined, codexRunResult(message, 'stop-condition', billing));
           return {
             untrusted: true,
             threadId: thread.id,
