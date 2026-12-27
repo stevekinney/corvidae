@@ -150,8 +150,10 @@ async function setup() {
     await host.forgetLent();
     const events = (await sendMessage(host, 'codex-chat-proof', `thread-${thread}`, content)) as {
       type: string;
+      message?: string;
     }[];
-    return { ended: events.at(-1)?.type, lent: await host.lentSince() };
+    const last = events.at(-1);
+    return { ended: last?.type, message: last?.message, lent: await host.lentSince() };
   }
 
   /** A chat after a failure, as `main` has it: refused, with nothing sent. */
@@ -177,6 +179,7 @@ async function setup() {
   async function expectCodexRuns() {
     const turn = await codex();
     expect(turn.ended).toBe('RUN_FINISHED');
+    expect(turn.lent).toContain('plan');
     expect(turn.lent).not.toContain('key');
   }
 
@@ -207,6 +210,21 @@ describe('a failure of a direct ChatGPT chat that is no rejected sign-in', () =>
       }),
     );
   }
+});
+
+describe('a Codex daemon that cannot start', () => {
+  test(
+    'says so, stops nothing, and the next message runs',
+    scenario(async (home) => {
+      await home.host.refuseNextDaemonCommand();
+      const refused = await home.codex();
+      expect(refused.ended).toBe('RUN_ERROR');
+      expect(refused.message).toContain('The pinned Codex daemon could not');
+
+      await home.expectCodexRuns();
+      await home.chat();
+    }),
+  );
 });
 
 describe('a rejected ChatGPT sign-in', () => {

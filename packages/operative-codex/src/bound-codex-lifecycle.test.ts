@@ -4,6 +4,7 @@
  * once. Every case runs one of the two existing runners over the fake daemon, parks it at a barrier
  * the test opens, and counts what the daemon saw.
  */
+import { CodexStartError } from '@lostgradient/codex-app-server';
 import { exampleAdmissionSnapshot } from '@lostgradient/model-connections/testing';
 import type { ExternalTurnInput } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -386,6 +387,23 @@ describe('AC2: one terminal outcome and one release', () => {
     expect(String(error)).not.toContain(SENTINEL);
     expect(host.daemon.counters.closes).toBe(0);
     expectReleased();
+  });
+
+  it('hands the caller why Codex could not start, and records no provider failure', async () => {
+    fresh();
+    const refused = new CodexStartError('Codex has to restart before it can continue.');
+    const bound = host.starts({
+      runtime: {
+        ...host.daemon.runtime,
+        lifecycle: {
+          ...host.daemon.runtime.lifecycle,
+          connect: () => Promise.reject(refused),
+        },
+      },
+    });
+
+    expect(await rejectionOf(bound.start({}))).toBe(refused);
+    expect(host.failures.reports).toEqual([]);
   });
 
   it('closes a client that connected after its call was cancelled, once, and starts no thread', async () => {

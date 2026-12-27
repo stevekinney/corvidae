@@ -38,6 +38,7 @@ export async function startCodexChatHost(
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
   const workspace = join(home, 'workspace');
   const lent = join(home, 'lent.log');
+  const refusal = join(home, 'refuse-daemon');
   // In a capture the chat's times hold still, across a restart too; otherwise there is no such clock.
   const displayClock = captureDisplayClock();
   const openHost = (port: number) =>
@@ -87,6 +88,7 @@ export async function startCodexChatHost(
         // What each start was lent: the plan's token or the key, never its value.
         `echo "\${ACCESS_TOKEN:+plan}\${OPENAI_API_KEY:+key}" >> ${shellLiteral(lent)}`,
         'if [ "$1" = "app-server" ] && [ "$2" = "daemon" ]; then',
+        `  if rm ${shellLiteral(refusal)} 2>/dev/null; then exit 1; fi`,
         `  printf '%s\n' ${shellLiteral(JSON.stringify({ socketPath: socket, appServerVersion: PINNED_CODEX_VERSION }))}`,
         '  exit 0',
         'fi',
@@ -137,6 +139,8 @@ export async function startCodexChatHost(
       generateFor: (selection: Parameters<typeof host.generateFor>[0]) =>
         host.generateFor(selection),
       catalog: () => host.bureau.models.catalog().descriptors,
+      /** The daemon's next command fails, as one that cannot start does. */
+      refuseNextDaemonCommand: () => writeFile(refusal, ''),
       /** Forgets what was lent so far. */
       forgetLent: () => writeFile(lent, ''),
       /** What each Codex process started since was lent: `plan`, `key` or nothing. */

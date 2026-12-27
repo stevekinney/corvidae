@@ -1,5 +1,6 @@
 import {
   CodexHostUnavailableError,
+  CodexStartError,
   type CodexActiveTurns,
   type CodexAppServerClient,
   type CodexBilling,
@@ -137,7 +138,12 @@ export interface CodexLease {
 
 type CodexLeaseResult =
   | { readonly ok: true; readonly lease: CodexLease }
-  | { readonly ok: false; readonly reason: CodexRefusalReason };
+  | {
+      readonly ok: false;
+      readonly reason: CodexRefusalReason;
+      /** Why Codex could not start: its message tells a person what to do and holds no secret. */
+      readonly startFailure?: CodexStartError;
+    };
 
 type CodexDispatchResult<Value> =
   | { readonly ok: true; readonly value: Value }
@@ -304,7 +310,11 @@ export function createCodexConnectionBinding(
           ...(leaseOptions?.reattach === true ? { reattach: true } : {}),
         });
       } catch (error) {
-        return { ok: false, reason: unavailableReason(error) };
+        return {
+          ok: false,
+          reason: unavailableReason(error),
+          ...(error instanceof CodexStartError ? { startFailure: error } : {}),
+        };
       }
       let closing: Promise<void> | undefined;
       let asked = false;

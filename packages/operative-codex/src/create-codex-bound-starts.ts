@@ -93,7 +93,7 @@ export function createCodexBoundStarts(options: CodexBoundStartsOptions): CodexB
     const checked = await binding.check();
     if (!checked.ok) throw new CodexConnectionRefusedError(checked.reason);
     const leased = await binding.lease(reattach ? { reattach: true } : undefined);
-    if (!leased.ok) throw new CodexConnectionRefusedError(leased.reason);
+    if (!leased.ok) throw leased.startFailure ?? new CodexConnectionRefusedError(leased.reason);
     return guard(leased.lease, approvals);
   }
 
