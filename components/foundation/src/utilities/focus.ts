@@ -82,6 +82,47 @@ export function focusReturnPath(opener: HTMLElement | null): HTMLElement[] {
   return path;
 }
 
+/** The control last pressed, and what was around it while it was still in the page. */
+export type PressedControl = { control: HTMLElement; path: HTMLElement[] };
+
+/**
+ * Safari focuses no button on a press, so an overlay opened by one finds focus on the body. This
+ * remembers the control pressed outside `surface`, the overlay's own element.
+ */
+export function trackPressedControl(surface: () => Element | null | undefined): {
+  current: () => PressedControl | null;
+  forget: () => void;
+  release: () => void;
+} {
+  let pressed: PressedControl | null = null;
+  const remember = (event: MouseEvent): void => {
+    if (!(event.target instanceof Element) || surface()?.contains(event.target)) return;
+    const control = event.target.closest<HTMLElement>('button, [popovertarget]');
+    // Read at the press: the handler it runs may remove the control before anything opens.
+    pressed = control === null ? null : { control, path: focusReturnPath(control) };
+  };
+  document.addEventListener('click', remember, true);
+  return {
+    current: () => pressed,
+    forget: () => {
+      pressed = null;
+    },
+    release: () => document.removeEventListener('click', remember, true),
+  };
+}
+
+/**
+ * Whether focus can go to an element: a disabled, inert or unrendered one takes none, so a caller
+ * goes on to what was around it.
+ */
+export function canTakeFocus(element: HTMLElement): boolean {
+  return (
+    !element.matches(':disabled') &&
+    closestComposed(element, '[inert]') === null &&
+    isRendered(element)
+  );
+}
+
 /**
  * Focus the nearest element of a {@link focusReturnPath} that is still in the page, so a person is
  * left where they were working rather than on `document.body` (a deleted row leaves them on its
@@ -96,9 +137,13 @@ export function restoreFocusNear(
 ): boolean {
   if (typeof document === 'undefined') return false;
   const active = document.activeElement;
-  if (active !== null && active !== document.body && !leaving?.contains(active)) return false;
+  const elsewhere = active !== null && active !== document.body && !leaving?.contains(active);
+  // Where an overlay that closed at the same time left focus is no one's choice: a nearer place
+  // inside it, such as the outer opener's list within `main`, still wins.
+  if (elsewhere && !active.hasAttribute('data-cinder-focus-return')) return false;
   for (const element of path) {
     if (!element.isConnected) continue;
+    if (elsewhere && (element === active || !active.contains(element))) continue;
     // A ring round nothing is never seen.
     const box = element.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) continue;

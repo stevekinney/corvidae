@@ -16,6 +16,9 @@ async function openHost(page: Page, host: string, focus = 'preserve') {
   return hostDialog;
 }
 
+// Some of these passed before one press closed one layer: the menu directly in the dialog, and the
+// popover and menu in a non-modal drawer. They guard the other way to get it wrong, a claimed key
+// that no longer reaches the dialog, or a layer that closes nothing.
 for (const host of ['modal', 'drawer', 'drawer-nonmodal']) {
   for (const focus of ['preserve', 'panel']) {
     test(`Escape closes a popover (${focus}) before the ${host} around it`, async ({ page }) => {

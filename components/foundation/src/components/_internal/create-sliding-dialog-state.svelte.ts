@@ -3,7 +3,13 @@ import { tick } from 'svelte';
 import { captureFocus, lockBodyScroll, pushEscapeHandler } from '../../_internal/overlay.ts';
 import { playReducedMotionFade } from '../../_internal/reduced-motion-fade.ts';
 import { waitForTransitionCompletion } from '../../_internal/transition-completion.ts';
-import { focusReturnPath, restoreFocusNear, restoreFocusTo } from '../../utilities/focus.ts';
+import {
+  canTakeFocus,
+  focusReturnPath,
+  restoreFocusNear,
+  restoreFocusTo,
+  trackPressedControl,
+} from '../../utilities/focus.ts';
 import { INPUT_MODALITY_ATTRIBUTE } from '../../utilities/input-modality.ts';
 
 // `onClosed` now fires from inside a `tick().then()` continuation (see
@@ -53,6 +59,8 @@ export class SlidingDialogState {
   #capturedFocus: HTMLElement | null = null;
   // What surrounds the opener, for the close that finds it gone (a deleted row).
   #returnPath: HTMLElement[] = [];
+  // The control pressed to open the dialog, for a browser that doesn't focus it.
+  #pressed: ReturnType<typeof trackPressedControl> | null = null;
   #releaseScrollLock: (() => void) | null = null;
   #releaseEscape: (() => void) | null = null;
   #cancelPendingClose: (() => void) | null = null;
@@ -160,8 +168,13 @@ export class SlidingDialogState {
       }
 
       if (!dialogElement.open) {
-        this.#capturedFocus = captureFocus();
-        this.#returnPath = focusReturnPath(this.#capturedFocus ?? this.#options.getTriggerRef());
+        const pressed = this.#pressed?.current() ?? null;
+        this.#pressed?.forget();
+        this.#capturedFocus = captureFocus() ?? pressed?.control ?? null;
+        const opener = this.#capturedFocus ?? this.#options.getTriggerRef();
+        // A control removed in this same update still has the path read when it was pressed.
+        this.#returnPath =
+          pressed !== null && opener === pressed.control ? pressed.path : focusReturnPath(opener);
         const focusWasVisible = this.#capturedFocus?.matches(':focus-visible') ?? false;
         dialogElement.showModal();
         this.#acquireScrollLock();
@@ -405,7 +418,11 @@ export class SlidingDialogState {
     };
     dialogElement.addEventListener('pointerdown', recordPress, true);
     dialogElement.addEventListener('pointercancel', clearPress, true);
+    // Attached before the dialog opens, so the press that opens it is seen.
+    const pressed = trackPressedControl(() => dialogElement);
+    this.#pressed = pressed;
     return () => {
+      pressed.release();
       dialogElement.removeEventListener('pointerdown', recordPress, true);
       dialogElement.removeEventListener('pointercancel', clearPress, true);
       clearPress();
@@ -651,9 +668,11 @@ export class SlidingDialogState {
     this.#capturedFocus = null;
     this.#returnPath = [];
     for (const candidate of candidates) {
+      if (candidate !== null && !canTakeFocus(candidate)) continue;
       if (restoreFocusTo(candidate)) return;
     }
-    restoreFocusNear(returnPath);
+    // A click on the backdrop focuses the dialog itself, which is on its way out.
+    restoreFocusNear(returnPath, this.#options.getDialogElement() ?? null);
   }
 }
 

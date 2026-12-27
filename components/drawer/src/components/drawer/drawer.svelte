@@ -19,9 +19,11 @@
   } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
+    canTakeFocus,
     focusReturnPath,
     restoreFocusNear,
     restoreFocusTo,
+    trackPressedControl,
   } from '@lostgradient/foundation/utilities/focus.ts';
   import { createFocusTrap } from '@lostgradient/focus-trap/components/focus-trap/index.ts';
   import {
@@ -242,6 +244,15 @@
     dialogState.syncOpenState();
   });
 
+  // A non-modal drawer has no dialog to watch from, and Safari focuses no button on a press.
+  let pressedControls: ReturnType<typeof trackPressedControl> | null = null;
+  $effect(() => {
+    if (modal) return;
+    const tracked = trackPressedControl(() => nonModalAsideElement);
+    pressedControls = tracked;
+    return tracked.release;
+  });
+
   $effect(() => {
     if (modal || !dialogState.hydrated || !open) return;
     return pushEscapeHandler((event) => {
@@ -260,11 +271,19 @@
     if (open && !wasNonModalOpen) {
       const activeElement =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const pressed = pressedControls?.current() ?? null;
+      pressedControls?.forget();
       nonModalReturnFocusTarget =
         (isValidNonModalFocusTarget(triggerRef) && triggerRef) ||
-        (isValidNonModalFocusTarget(activeElement) && activeElement) ||
-        null;
-      nonModalReturnPath = focusReturnPath(nonModalReturnFocusTarget);
+        (activeElement !== document.body &&
+          isValidNonModalFocusTarget(activeElement) &&
+          activeElement) ||
+        (pressed?.control ?? null);
+      // A control removed in this same update still has the path read when it was pressed.
+      nonModalReturnPath =
+        pressed !== null && nonModalReturnFocusTarget === pressed.control
+          ? pressed.path
+          : focusReturnPath(nonModalReturnFocusTarget);
       wasNonModalOpen = true;
       // Opt-in: the panel mounts in this same update, so focus moves once it has rendered.
       if (untrack(() => focusOnOpen)) {
@@ -289,7 +308,7 @@
         activeElement === document.body ||
         (activeElement instanceof HTMLElement && nonModalPanelElement?.contains(activeElement))
       ) {
-        if (!restoreFocusTo(returnTarget)) {
+        if (!(returnTarget && canTakeFocus(returnTarget) && restoreFocusTo(returnTarget))) {
           restoreFocusNear(nonModalReturnPath, nonModalPanelElement);
         }
       }
@@ -307,7 +326,7 @@
       ) {
         const returnTarget =
           (isValidNonModalFocusTarget(triggerRef) ? triggerRef : null) ?? nonModalReturnFocusTarget;
-        if (!restoreFocusTo(returnTarget)) {
+        if (!(returnTarget && canTakeFocus(returnTarget) && restoreFocusTo(returnTarget))) {
           restoreFocusNear(nonModalReturnPath, nonModalPanelElement);
         }
       }

@@ -71,6 +71,21 @@ describe('escape stack', () => {
     releaseCloses();
   });
 
+  // The Escape that ends or cancels an input method's composition is that method's own.
+  test.each([
+    ['isComposing', { isComposing: true }],
+    ['key code 229', { keyCode: 229 }],
+  ])('leaves a composing Escape unclaimed (%s)', (_name, composing) => {
+    const release = pushEscapeHandler(() => {});
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    for (const [property, value] of Object.entries(composing)) {
+      Object.defineProperty(event, property, { value });
+    }
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    release();
+  });
+
   test('releasing one entry leaves another with the same handler', () => {
     const handler = () => {};
     const releaseFirst = pushEscapeHandler(handler, { leavesKeyToBrowser: true });

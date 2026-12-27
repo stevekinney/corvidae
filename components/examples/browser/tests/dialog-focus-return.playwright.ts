@@ -36,6 +36,79 @@ test('a delete made from the keyboard rings the list it leaves focus on, inside 
   await expect(rows).toHaveCSS('outline-offset', '-2px');
 });
 
+for (const dialog of ['modal', 'drawer']) {
+  // The click focuses the dialog itself, which must not read as focus gone elsewhere. A race in
+  // the browser decided it, so one pass says little: repeat this file to probe it.
+  test(`a backdrop click leaves focus on the list when the row went while the ${dialog} was open`, async ({
+    page,
+  }) => {
+    await page.goto(`${fixtureRoute('drawer')}&layers=1&dialog=${dialog}`);
+    await page.getByRole('button', { name: 'Delete Beta' }).click();
+    const asked = page.getByRole('dialog', { name: 'Delete row' });
+    await page.getByRole('button', { name: 'Remove row' }).click();
+    await expect(page.getByRole('button', { name: 'Delete Beta' })).toHaveCount(0);
+    await page.mouse.click(10, 10);
+    await expect(asked).toBeHidden();
+
+    await expect(page.getByTestId('rows')).toBeFocused();
+  });
+}
+
+// Safari focuses no button on a press. Refusing the press's focus stands in for it elsewhere.
+for (const dialog of ['modal', 'drawer']) {
+  test(`a ${dialog} opened by a button that takes no focus still finds the list`, async ({
+    page,
+  }) => {
+    await page.goto(`${fixtureRoute('drawer')}&layers=1&dialog=${dialog}`);
+    const opener = page.getByRole('button', { name: 'Delete Beta' });
+    await opener.evaluate((button) =>
+      button.addEventListener('mousedown', (event) => event.preventDefault()),
+    );
+    await opener.click();
+    await page.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(page.getByRole('dialog', { name: 'Delete row' })).toBeHidden();
+
+    await expect(page.getByTestId('rows')).toBeFocused();
+  });
+}
+
+test('a row removed by the same press that opens the dialog leaves focus on the list', async ({
+  page,
+}) => {
+  await page.goto(`${fixtureRoute('drawer')}&layers=1`);
+  await page.getByRole('button', { name: 'Archive Beta' }).click();
+  await expect(page.getByRole('dialog', { name: 'Delete row' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Delete row' })).toBeHidden();
+
+  await expect(page.getByTestId('rows')).toBeFocused();
+});
+
+test('an opener disabled while the dialog was open hands focus to what is around it', async ({
+  page,
+}) => {
+  await page.goto(`${fixtureRoute('drawer')}&layers=1`);
+  await page.getByRole('button', { name: 'Delete Beta' }).click();
+  await page.getByRole('button', { name: 'Disable row' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Delete row' })).toBeHidden();
+
+  await expect(page.getByRole('listitem').filter({ hasText: 'Beta' })).toBeFocused();
+});
+
+test('nested dialogs closing together hand focus to the outer opener’s list', async ({ page }) => {
+  await page.goto(`${fixtureRoute('drawer')}&layers=1`);
+  await page.getByRole('button', { name: 'Delete Beta' }).click();
+  await page.getByRole('button', { name: 'Ask again' }).click();
+  await page.getByRole('button', { name: 'Remove and close both' }).click();
+  await expect(page.getByRole('dialog', { name: 'Sure' })).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Delete row' })).toBeHidden();
+
+  await expect(page.getByTestId('rows')).toBeFocused();
+});
+
+// Passes without the fix too: it guards that looking for what survives never takes focus from a
+// menu button, which is still in the page.
 test('a dialog opened from a menu item hands focus back to the menu button', async ({ page }) => {
   await page.goto(`${fixtureRoute('drawer')}&layers=1`);
   await page.getByRole('button', { name: 'Row actions' }).click();

@@ -29,9 +29,25 @@
   let deleting = $state<string>();
   let deleteOpen = $state(false);
 
-  function remove() {
+  // `?dialog=drawer` asks in a Drawer instead. A row can also go while the dialog is open, in the
+  // press that opens it, or stay with its button disabled.
+  const asksInDrawer = query.get('dialog') === 'drawer';
+  let disabledRow = $state<string>();
+  let againOpen = $state(false);
+
+  function removeRow() {
     rows = rows.filter((row) => row !== deleting);
+  }
+
+  function remove() {
+    removeRow();
     deleteOpen = false;
+  }
+
+  // Two dialogs that close together, with both openers gone.
+  function removeAndCloseBoth() {
+    remove();
+    againOpen = false;
   }
 </script>
 
@@ -85,8 +101,17 @@
         <Button
           label={`Delete ${row}`}
           variant="danger"
+          disabled={row === disabledRow}
           onclick={() => {
             deleting = row;
+            deleteOpen = true;
+          }}
+        />
+        <Button
+          label={`Archive ${row}`}
+          onclick={() => {
+            deleting = row;
+            removeRow();
             deleteOpen = true;
           }}
         />
@@ -102,6 +127,20 @@
   </Dropdown>
 </section>
 
-<Modal bind:open={deleteOpen} title="Delete row">
+{#snippet question()}
   <Button label="Confirm delete" variant="danger" onclick={remove} />
-</Modal>
+  <Button label="Remove row" onclick={removeRow} />
+  <Button label="Disable row" onclick={() => (disabledRow = deleting)} />
+  {#if rows.includes(deleting ?? '')}
+    <Button label="Ask again" onclick={() => (againOpen = true)} />
+  {/if}
+  <Modal bind:open={againOpen} title="Sure">
+    <Button label="Remove and close both" variant="danger" onclick={removeAndCloseBoth} />
+  </Modal>
+{/snippet}
+
+{#if asksInDrawer}
+  <Drawer bind:open={deleteOpen} title="Delete row">{@render question()}</Drawer>
+{:else}
+  <Modal bind:open={deleteOpen} title="Delete row">{@render question()}</Modal>
+{/if}

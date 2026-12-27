@@ -27,6 +27,25 @@ function giveSize(...selectors: string[]): void {
 }
 
 describe('restoreFocusNear', () => {
+  // Two overlays closing together: the inner one has only `main` left, the outer one a list.
+  test('takes focus from another overlay’s fallback only for a place inside it', () => {
+    document.body.innerHTML =
+      '<main><ul><li><button id="row">Open</button></li></ul></main><div><button id="inner">Go</button></div>';
+    giveSize('ul', 'main');
+    const outerPath = focusReturnPath(document.querySelector('#row'));
+    const innerPath = focusReturnPath(document.querySelector('#inner'));
+    document.querySelector('li')!.remove();
+    document.querySelector('div')!.remove();
+
+    expect(restoreFocusNear(innerPath)).toBe(true);
+    expect(document.activeElement).toBe(document.querySelector('main'));
+    expect(restoreFocusNear(outerPath)).toBe(true);
+    expect(document.activeElement).toBe(document.querySelector('ul'));
+    // The other order: `main` holds the list, so it never takes focus back from it.
+    expect(restoreFocusNear(innerPath)).toBe(false);
+    document.body.innerHTML = '';
+  });
+
   test('passes over an element with no visible size, such as an emptied list', () => {
     document.body.innerHTML = '<main><ul><li><button>Delete</button></li></ul></main>';
     giveSize('main');
