@@ -66,6 +66,10 @@
       clamp(1.5rem, calc(var(--cinder-search-field-icon-size, 0px) * 100), 2rem),
       calc(var(--cinder-search-field-icon-size, 1rem) + var(--cinder-space-2))
     );
+    /* Nothing with the icon size set, and out of the running without it. */
+    --_cinder-search-field-clear-reach-limit: calc(
+      clamp(0px, var(--cinder-search-field-icon-size, 0px) * 100, 1000px) - 1000px
+    );
     min-inline-size: var(--_cinder-search-field-clear-size);
     min-block-size: var(--_cinder-search-field-clear-size);
     padding: 0;
@@ -93,8 +97,8 @@
     margin-inline-start: max(
       calc(var(--cinder-space-5) - var(--cinder-touch-target-min)),
       calc(
-        min(0px, 100% - var(--cinder-touch-target-min)) - 1000px +
-          clamp(0px, var(--cinder-search-field-icon-size, 0px) * 100, 1000px)
+        min(0px, 100% - var(--cinder-touch-target-min)) +
+          var(--_cinder-search-field-clear-reach-limit)
       )
     );
     block-size: var(--cinder-touch-target-min);
