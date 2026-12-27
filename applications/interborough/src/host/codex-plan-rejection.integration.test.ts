@@ -7,7 +7,7 @@ import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,10 +22,31 @@ const NO_BUILD = join(tmpdir(), 'interborough-no-build');
 type Answer = 'ok' | 'drop' | 400 | 401 | 429 | 500;
 
 const closers: Array<() => unknown> = [];
+let earlier: Promise<unknown> = Promise.resolve();
 
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+/**
+ * Runs `body` over a new home as this file loads, after the scenarios before it, and returns the
+ * test that reports how it ended: a host starts processes, so none boots on a test's own clock.
+ */
+function scenario(body: (home: Awaited<ReturnType<typeof setup>>) => Promise<void>) {
+  const ended = earlier
+    .then(async () => {
+      try {
+        await body(await setup());
+      } finally {
+        for (const close of closers.splice(0)) await close();
+      }
+    })
+    .then(
+      () => undefined,
+      (error: unknown) => ({ error }),
+    );
+  earlier = ended;
+  return async () => {
+    const failed = await ended;
+    if (failed !== undefined) throw failed.error;
+  };
+}
 
 function answerWith(answer: Answer): Response {
   const headers = { 'content-type': 'text/event-stream' };
@@ -170,59 +191,66 @@ describe('a failure of a direct ChatGPT chat that is no rejected sign-in', () =>
     ['a server error', 500],
   ];
 
-  test.each(failures)(
-    'after %s, Codex runs on the plan and the next chat is refused',
-    async (_, answer) => {
-      const home = await setup();
-      await rejectionOf(home.chat(answer));
+  for (const [failure, answer] of failures) {
+    test(
+      `after ${failure}, Codex runs on the plan and the next chat is refused`,
+      scenario(async (home) => {
+        await rejectionOf(home.chat(answer));
 
-      await home.expectChatStopped();
-      await home.expectCodexRuns();
-      // Running Codex did not give the chats their plan back.
-      await home.expectChatStopped();
-      await home.host.restart();
-      await home.expectCodexRuns();
-      await home.expectChatStopped();
-    },
-  );
+        await home.expectChatStopped();
+        await home.expectCodexRuns();
+        // Running Codex did not give the chats their plan back.
+        await home.expectChatStopped();
+        await home.host.restart();
+        await home.expectCodexRuns();
+        await home.expectChatStopped();
+      }),
+    );
+  }
 });
 
 describe('a rejected ChatGPT sign-in', () => {
-  test('in a chat stops chats and Codex until the person signs in again, restart included', async () => {
-    const home = await setup();
-    await home.expectCodexRuns();
-    await rejectionOf(home.chat(401));
+  test(
+    'in a chat stops chats and Codex until the person signs in again, restart included',
+    scenario(async (home) => {
+      await home.expectCodexRuns();
+      await rejectionOf(home.chat(401));
 
-    await home.expectBothStopped();
-    await home.host.restart();
-    await home.expectBothStopped();
+      await home.expectBothStopped();
+      await home.host.restart();
+      await home.expectBothStopped();
 
-    await home.signIn(home.host.url);
-    await home.chat();
-    await home.expectCodexRuns();
-  });
+      await home.signIn(home.host.url);
+      await home.chat();
+      await home.expectCodexRuns();
+    }),
+  );
 
-  test('in Codex stops chats and Codex until the person signs in again, restart included', async () => {
-    const home = await setup();
-    await home.chat();
-    const rejected = await home.codex('unauthorized');
-    expect(rejected.ended).toBe('RUN_ERROR');
+  test(
+    'in Codex stops chats and Codex until the person signs in again, restart included',
+    scenario(async (home) => {
+      await home.chat();
+      const rejected = await home.codex('unauthorized');
+      expect(rejected.ended).toBe('RUN_ERROR');
 
-    await home.expectBothStopped();
-    await home.host.restart();
-    await home.expectBothStopped();
+      await home.expectBothStopped();
+      await home.host.restart();
+      await home.expectBothStopped();
 
-    await home.signIn(home.host.url);
-    await home.chat();
-    await home.expectCodexRuns();
-  });
+      await home.signIn(home.host.url);
+      await home.chat();
+      await home.expectCodexRuns();
+    }),
+  );
 
-  test('after a failure that had already stopped the chats, still stops Codex', async () => {
-    const home = await setup();
-    await rejectionOf(home.chat(400));
-    const rejected = await home.codex('unauthorized');
-    expect(rejected.ended).toBe('RUN_ERROR');
+  test(
+    'after a failure that had already stopped the chats, still stops Codex',
+    scenario(async (home) => {
+      await rejectionOf(home.chat(400));
+      const rejected = await home.codex('unauthorized');
+      expect(rejected.ended).toBe('RUN_ERROR');
 
-    await home.expectBothStopped();
-  });
+      await home.expectBothStopped();
+    }),
+  );
 });

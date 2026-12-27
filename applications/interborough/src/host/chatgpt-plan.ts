@@ -176,7 +176,7 @@ const CHATGPT_RETRY_MESSAGE = CHATGPT_RUN_FAILURE['try-again'];
 type ChatgptPlanUse = 'chats' | 'lent';
 
 /** The record of rejected sign-ins within the plan's eligibility state. */
-export const CHATGPT_REJECTIONS = 'chatgpt-sign-in';
+const CHATGPT_REJECTIONS = 'chatgpt-sign-in';
 
 /**
  * How the plan's policy records a failure: every one spends the chats' selection, unless that
