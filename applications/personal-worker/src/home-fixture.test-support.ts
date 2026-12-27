@@ -2,6 +2,22 @@
  * The frozen home in `fixtures/home.v1.json`, and the changes a newer program could have made to
  * one. The home was written by the program that first stored each of these records, and killed
  * during a call. Nothing regenerates it: a new format adds a fixture beside it.
+ *
+ * `home.v1.json` was made once, on 2026-12-27, by the program at commit
+ * 8d8b0f0e103028bb4470b86f637f99e0f486be8a, with a script that isn't kept. To make the next one, do
+ * the same in a throwaway test at the commit whose format it freezes, with an empty `HOME`:
+ *
+ * - `readyWorld('openai', 'chatgpt')` pairs a new home and connects both providers to the fakes.
+ * - `world.ready('openai')` starts `run`. One task is asked for and its receipt waited for.
+ * - `world.state.answer` is set to one that never settles, a second task is asked for, and the
+ *   process gets `SIGKILL` once the provider has its request. That leaves the call `sending`, and
+ *   `instance.lock` and `model-connections/lock` stale.
+ * - `PRAGMA wal_checkpoint(TRUNCATE)` runs on `enrollment.sqlite`, and its `-wal` and `-shm` go.
+ * - Every file and folder under the home becomes an entry: its path, its permission bits, and its
+ *   text, or base64 for a `.sqlite` file.
+ * - By hand, `home` in `installation.json` becomes a path under `/home/example`, and
+ *   `standsInFor` is written first. Nothing else is changed.
+ * - `gitleaks dir <folder> --config scripts/npm-release-gitleaks.toml` finds nothing.
  */
 import { Database } from 'bun:sqlite';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

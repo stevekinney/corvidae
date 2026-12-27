@@ -5,7 +5,7 @@
  */
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { rethrow } from '@lostgradient/testing/module-scope-scenario';
@@ -186,11 +186,15 @@ test('an upgrade and the return from it repeat no call, and serve what was queue
 const databaseOf = (home: string) => join(home, 'enrollment.sqlite');
 
 /**
- * Everything the database holds, apart from when each row was written. Closing it moves what the
- * write-ahead log still held into the main file, which has to be read after this and not before.
+ * Everything the database holds. Read from a copy, so what the write-ahead log still holds stays
+ * there for the program's own next open to move into the main file.
  */
 function contents(home: string) {
-  const database = new Database(databaseOf(home), { readwrite: true, create: false });
+  const copy = mkdtempSync(join(home, '..', 'database-'));
+  for (const suffix of ['', '-wal'])
+    if (existsSync(databaseOf(home) + suffix))
+      copyFileSync(databaseOf(home) + suffix, databaseOf(copy) + suffix);
+  const database = new Database(databaseOf(copy), { readwrite: true, create: false });
   try {
     return {
       columns: database
@@ -198,7 +202,9 @@ function contents(home: string) {
         .all()
         .map(({ name }) => name),
       schema: database.query('SELECT type, name, sql FROM sqlite_master ORDER BY name').all(),
-      rows: database.query('SELECT key, hex(value) AS value FROM kv ORDER BY key').all(),
+      rows: database
+        .query<Record<string, unknown>, []>('SELECT *, hex(value) AS value FROM kv ORDER BY key')
+        .all(),
     };
   } finally {
     database.close();
@@ -243,15 +249,12 @@ Database.prototype.exec = function (sql, ...rest) {
 
   const added = contents(world.home);
   expect(added.columns).toEqual(['key', 'value', 'updated_at']);
-  expect(added.rows).toEqual(old.rows);
+  expect(added.rows).toEqual(old.rows.map((row) => ({ ...row, updated_at: null })));
 
-  // When both processes end together, the new column can still be in the write-ahead log, and the next
-  // open moves it into the main file. `contents` has done that already, so this shows that an open
-  // writes nothing of its own, and not that the first open after the two leaves the file alone.
-  const main = readFileSync(databaseOf(world.home));
+  // When both processes end together, the new column can still be in the write-ahead log, and this
+  // open moves it into the main file. So what the database holds is compared, and not its files.
   preload(world, 'hold', undefined);
   expect(await world.pairing()).toEqual(first!);
-  expect(readFileSync(databaseOf(world.home)).equals(main)).toBe(true);
   expect(contents(world.home)).toEqual(added);
 });
 
