@@ -444,6 +444,25 @@ describe('anchored overlay collision options', () => {
   });
 
   test.each([
+    ['bottom-start', true, true],
+    ['bottom-start', false, false],
+    ['left', true, false],
+  ] as const)(
+    'a %s panel, in a dialog %s, may be moved over its trigger: %s',
+    async (placement, inDialog, expected) => {
+      const target = inDialog
+        ? document.body.appendChild(document.createElement('dialog'))
+        : document.body;
+      render(AnchoredOverlayBoundaryFixture, { target, props: { placement } });
+      await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+      const computeOptions = computePositionSpy.mock.calls[0]?.[2] as
+        { middleware?: Array<{ name?: string; options?: { crossAxis?: boolean } }> } | undefined;
+      const shift = computeOptions?.middleware?.find((entry) => entry.name === 'shift');
+      expect(shift?.options?.crossAxis).toBe(expected);
+    },
+  );
+
+  test.each([
     ['left', 'end'],
     ['right-start', 'end'],
     ['bottom-start', undefined],

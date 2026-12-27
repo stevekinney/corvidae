@@ -151,6 +151,24 @@
     min-inline-size: 16rem;
   }
 
+  @media (any-pointer: coarse) {
+    /* Room for seven touch targets inside the padding and border, as far as the screen allows.
+       The calendar's own floor does not widen the panel, so the days spilled out of it. */
+    .cinder-popover.cinder-date-picker__panel:not([data-cinder-sheet]) {
+      inline-size: min(
+        calc(
+          7 * var(--cinder-touch-target-min) + 2 * var(--cinder-space-3) + 2 *
+            var(--cinder-border-width)
+        ),
+        calc(100vw - var(--cinder-space-4))
+      );
+    }
+
+    .cinder-popover.cinder-date-picker__panel:not([data-cinder-sheet]) .cinder-calendar {
+      inline-size: 100%;
+    }
+  }
+
   .cinder-date-picker__time {
     display: grid;
     gap: var(--cinder-space-1);

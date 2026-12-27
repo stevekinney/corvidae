@@ -378,7 +378,11 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         middleware.push(
           shift({
             ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
-            crossAxis: shiftCrossAxis,
+            // A dialog cannot be scrolled to a panel that fits neither above nor below its
+            // trigger, as a calendar on a phone, so that one covers the trigger and stays whole.
+            crossAxis:
+              shiftCrossAxis ||
+              (panel.closest('dialog') !== null && /^(top|bottom)/.test(activePlacement)),
           }),
         );
         if (arrowVisible && arrow) {
