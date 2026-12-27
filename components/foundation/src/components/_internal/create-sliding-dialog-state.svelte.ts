@@ -3,7 +3,7 @@ import { tick } from 'svelte';
 import { captureFocus, lockBodyScroll, pushEscapeHandler } from '../../_internal/overlay.ts';
 import { playReducedMotionFade } from '../../_internal/reduced-motion-fade.ts';
 import { waitForTransitionCompletion } from '../../_internal/transition-completion.ts';
-import { restoreFocusTo } from '../../utilities/focus.ts';
+import { focusReturnPath, restoreFocusNear, restoreFocusTo } from '../../utilities/focus.ts';
 import { INPUT_MODALITY_ATTRIBUTE } from '../../utilities/input-modality.ts';
 
 // `onClosed` now fires from inside a `tick().then()` continuation (see
@@ -51,6 +51,8 @@ export class SlidingDialogState {
   readonly #options: SlidingDialogStateOptions;
   #closeGeneration = $state(0);
   #capturedFocus: HTMLElement | null = null;
+  // What surrounds the opener, for the close that finds it gone (a deleted row).
+  #returnPath: HTMLElement[] = [];
   #releaseScrollLock: (() => void) | null = null;
   #releaseEscape: (() => void) | null = null;
   #cancelPendingClose: (() => void) | null = null;
@@ -159,6 +161,7 @@ export class SlidingDialogState {
 
       if (!dialogElement.open) {
         this.#capturedFocus = captureFocus();
+        this.#returnPath = focusReturnPath(this.#capturedFocus ?? this.#options.getTriggerRef());
         const focusWasVisible = this.#capturedFocus?.matches(':focus-visible') ?? false;
         dialogElement.showModal();
         this.#acquireScrollLock();
@@ -640,10 +643,13 @@ export class SlidingDialogState {
       this.#options.getTriggerRef(),
       this.#capturedFocus,
     ];
+    const returnPath = this.#returnPath;
     this.#capturedFocus = null;
+    this.#returnPath = [];
     for (const candidate of candidates) {
-      if (restoreFocusTo(candidate)) break;
+      if (restoreFocusTo(candidate)) return;
     }
+    restoreFocusNear(returnPath);
   }
 }
 

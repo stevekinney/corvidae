@@ -18,7 +18,11 @@
     overflowFadeEdges,
   } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import { restoreFocusTo } from '@lostgradient/foundation/utilities/focus.ts';
+  import {
+    focusReturnPath,
+    restoreFocusNear,
+    restoreFocusTo,
+  } from '@lostgradient/foundation/utilities/focus.ts';
   import { createFocusTrap } from '@lostgradient/focus-trap/components/focus-trap/index.ts';
   import {
     clampDragHeight,
@@ -90,6 +94,7 @@
   let nonModalAsideElement: HTMLElement | undefined = $state();
   let nonModalPanelElement: HTMLDivElement | undefined = $state();
   let nonModalReturnFocusTarget: HTMLElement | null = null;
+  let nonModalReturnPath: HTMLElement[] = [];
   let wasNonModalOpen = false;
   let wasModal = $state(untrack(() => modal));
   /**
@@ -259,6 +264,7 @@
         (isValidNonModalFocusTarget(triggerRef) && triggerRef) ||
         (isValidNonModalFocusTarget(activeElement) && activeElement) ||
         null;
+      nonModalReturnPath = focusReturnPath(nonModalReturnFocusTarget);
       wasNonModalOpen = true;
       // Opt-in: the panel mounts in this same update, so focus moves once it has rendered.
       if (untrack(() => focusOnOpen)) {
@@ -283,7 +289,9 @@
         activeElement === document.body ||
         (activeElement instanceof HTMLElement && nonModalPanelElement?.contains(activeElement))
       ) {
-        restoreFocusTo(returnTarget);
+        if (!restoreFocusTo(returnTarget)) {
+          restoreFocusNear(nonModalReturnPath, nonModalPanelElement);
+        }
       }
       activePlacement = undefined;
       onExitComplete?.();
@@ -297,9 +305,11 @@
         activeElement === document.body ||
         (activeElement instanceof HTMLElement && nonModalPanelElement?.contains(activeElement))
       ) {
-        restoreFocusTo(
-          (isValidNonModalFocusTarget(triggerRef) ? triggerRef : null) ?? nonModalReturnFocusTarget,
-        );
+        const returnTarget =
+          (isValidNonModalFocusTarget(triggerRef) ? triggerRef : null) ?? nonModalReturnFocusTarget;
+        if (!restoreFocusTo(returnTarget)) {
+          restoreFocusNear(nonModalReturnPath, nonModalPanelElement);
+        }
       }
     }
     dialogState.destroy();

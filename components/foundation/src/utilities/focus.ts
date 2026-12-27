@@ -65,6 +65,55 @@ export function restoreFocusTo(target: HTMLElement | null): boolean {
   return true;
 }
 
+/**
+ * The elements around an overlay's opener, nearest first, read while it is still in the page.
+ * {@link restoreFocusNear} uses them if the opener is gone by the time the overlay closes.
+ */
+export function focusReturnPath(opener: HTMLElement | null): HTMLElement[] {
+  const path: HTMLElement[] = [];
+  let current = opener === null ? null : composedParentElement(opener);
+  while (current && current !== current.ownerDocument.body && isHtmlElementNode(current)) {
+    path.push(current);
+    current = composedParentElement(current);
+  }
+  // With nothing around it left, the page's main region is the nearest thing still standing.
+  const main = opener?.ownerDocument.querySelector<HTMLElement>('main, [role="main"]');
+  if (main && !path.includes(main)) path.push(main);
+  return path;
+}
+
+/**
+ * Focus the nearest element of a {@link focusReturnPath} that is still in the page, so a person is
+ * left where they were working rather than on `document.body` (a deleted row leaves them on its
+ * list). Does nothing when focus has already gone somewhere outside `leaving`, the surface that is
+ * going away. A surviving element is focusable only until focus leaves it.
+ */
+export function restoreFocusNear(
+  path: readonly HTMLElement[],
+  leaving: HTMLElement | null = null,
+): boolean {
+  if (typeof document === 'undefined') return false;
+  const active = document.activeElement;
+  if (active !== null && active !== document.body && !leaving?.contains(active)) return false;
+  for (const element of path) {
+    if (!element.isConnected) continue;
+    const added = !element.hasAttribute('tabindex');
+    if (added) element.setAttribute('tabindex', '-1');
+    // Never scroll: what survives can be far taller than the screen. A tap asks for no ring.
+    const tapped = document.documentElement.getAttribute(INPUT_MODALITY_ATTRIBUTE) === 'pointer';
+    element.focus({ preventScroll: true, ...(tapped && { focusVisible: false }) });
+    // Hidden and inert elements refuse focus, so only `activeElement` says whether it took.
+    if (document.activeElement === element) {
+      if (added) {
+        element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
+      }
+      return true;
+    }
+    if (added) element.removeAttribute('tabindex');
+  }
+  return false;
+}
+
 const sequentialFocusCandidateSelector = [
   'a[href]',
   'area[href]',

@@ -5,7 +5,8 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { getTabIndexValue, restoreFocusTo } = await import('./focus.ts');
+const { focusReturnPath, getTabIndexValue, restoreFocusNear, restoreFocusTo } =
+  await import('./focus.ts');
 
 afterEach(() => {
   // Blur any lingering focus so each test starts clean.
@@ -16,6 +17,37 @@ afterEach(() => {
   for (const button of document.body.querySelectorAll('button')) {
     button.remove();
   }
+});
+
+describe('restoreFocusNear', () => {
+  test('focuses the nearest survivor of a removed opener, only until focus leaves it', () => {
+    document.body.innerHTML = '<main><ul><li><button>Delete</button></li></ul></main>';
+    const path = focusReturnPath(document.querySelector('button'));
+    const list = document.querySelector('ul')!;
+    document.querySelector('li')!.remove();
+
+    expect(restoreFocusNear(path)).toBe(true);
+    expect(document.activeElement).toBe(list);
+    list.blur();
+    expect(list.hasAttribute('tabindex')).toBe(false);
+    document.body.innerHTML = '';
+  });
+
+  test('falls back to the main region, and leaves focus that has gone elsewhere', () => {
+    document.body.innerHTML = '<div><button id="gone">Delete</button></div><main></main>';
+    const path = focusReturnPath(document.querySelector('#gone'));
+    document.querySelector('div')!.remove();
+
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    expect(restoreFocusNear(path)).toBe(false);
+
+    elsewhere.blur();
+    expect(restoreFocusNear(path)).toBe(true);
+    expect(document.activeElement).toBe(document.querySelector('main'));
+    document.body.innerHTML = '';
+  });
 });
 
 describe('restoreFocusTo', () => {
