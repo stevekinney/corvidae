@@ -49,7 +49,7 @@ import {
   createAgUiMount,
 } from './ag-ui-mount.ts';
 import { BUREAU_SCOPES } from './bureau-scopes.ts';
-import { createBureauHandler } from './create-bureau-handler.ts';
+import { type BureauHandlerOptions, createBureauHandler } from './create-bureau-handler.ts';
 import { mayAccessOwnedResource } from './owner-predicate.ts';
 import type { AgentDefinitions } from '../agent-catalog';
 
@@ -132,6 +132,8 @@ export type HarnessOptions = {
   readonly mediaCostEstimator?: MediaCostEstimator;
   /** The skills the `default` agent may activate (COR-1628). */
   readonly skills?: AgentSkills;
+  /** The catalog rows withheld from a caller, which also decide whether it is told of a plan (COR-3643). */
+  readonly hiddenModels?: BureauHandlerOptions['hiddenModels'];
 };
 
 /** Keys the suites present, by name, with the scopes each holds. */
@@ -244,6 +246,7 @@ async function build(
       // about who owns a run, not about which agents a caller is offered.
       a2aAgents: [AGENT, ...(options.otherAgents ?? [])],
       agUi: agUi ?? {},
+      ...(options.hiddenModels === undefined ? {} : { hiddenModels: options.hiddenModels }),
     });
   let restarted = false;
   return {
@@ -343,6 +346,7 @@ export function aliceHandlerOver(bureau: AgUiBureau): Handler {
   const authorization: AgUiAuthorization = {
     mayAccess: mayAccessOwnedResource,
     ownerOf: async () => 'api-key:alice',
+    hiddenModels: async () => undefined,
   };
   const mount = createAgUiMount(
     bureau,

@@ -2975,8 +2975,34 @@
                       {
                         "additionalProperties": false,
                         "properties": {
+                          "billing": {
+                            "items": {
+                              "enum": [
+                                "api-key",
+                                "plan",
+                                "platform",
+                                "none",
+                                "unknown"
+                              ],
+                              "type": "string"
+                            },
+                            "minItems": 1,
+                            "type": "array"
+                          },
                           "completionTokens": {
                             "type": "number"
+                          },
+                          "costBasis": {
+                            "enum": [
+                              "reported",
+                              "estimated",
+                              "mixed"
+                            ],
+                            "type": "string"
+                          },
+                          "costIncomplete": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "costUsd": {
                             "type": [
@@ -2986,6 +3012,18 @@
                           },
                           "promptTokens": {
                             "type": "number"
+                          },
+                          "runtime": {
+                            "enum": [
+                              "local",
+                              "hosted",
+                              "customer-managed"
+                            ],
+                            "type": "string"
+                          },
+                          "tokensUnstated": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "totalTokens": {
                             "type": "number"
@@ -3791,8 +3829,34 @@
                 {
                   "additionalProperties": false,
                   "properties": {
+                    "billing": {
+                      "items": {
+                        "enum": [
+                          "api-key",
+                          "plan",
+                          "platform",
+                          "none",
+                          "unknown"
+                        ],
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
                     "completionTokens": {
                       "type": "number"
+                    },
+                    "costBasis": {
+                      "enum": [
+                        "reported",
+                        "estimated",
+                        "mixed"
+                      ],
+                      "type": "string"
+                    },
+                    "costIncomplete": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "costUsd": {
                       "type": [
@@ -3802,6 +3866,18 @@
                     },
                     "promptTokens": {
                       "type": "number"
+                    },
+                    "runtime": {
+                      "enum": [
+                        "local",
+                        "hosted",
+                        "customer-managed"
+                      ],
+                      "type": "string"
+                    },
+                    "tokensUnstated": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "totalTokens": {
                       "type": "number"
@@ -5005,8 +5081,34 @@
                     {
                       "additionalProperties": false,
                       "properties": {
+                        "billing": {
+                          "items": {
+                            "enum": [
+                              "api-key",
+                              "plan",
+                              "platform",
+                              "none",
+                              "unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "minItems": 1,
+                          "type": "array"
+                        },
                         "completionTokens": {
                           "type": "number"
+                        },
+                        "costBasis": {
+                          "enum": [
+                            "reported",
+                            "estimated",
+                            "mixed"
+                          ],
+                          "type": "string"
+                        },
+                        "costIncomplete": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "costUsd": {
                           "type": [
@@ -5016,6 +5118,18 @@
                         },
                         "promptTokens": {
                           "type": "number"
+                        },
+                        "runtime": {
+                          "enum": [
+                            "local",
+                            "hosted",
+                            "customer-managed"
+                          ],
+                          "type": "string"
+                        },
+                        "tokensUnstated": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "totalTokens": {
                           "type": "number"
@@ -6732,8 +6846,34 @@
                         {
                           "additionalProperties": false,
                           "properties": {
+                            "billing": {
+                              "items": {
+                                "enum": [
+                                  "api-key",
+                                  "plan",
+                                  "platform",
+                                  "none",
+                                  "unknown"
+                                ],
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
                             "completionTokens": {
                               "type": "number"
+                            },
+                            "costBasis": {
+                              "enum": [
+                                "reported",
+                                "estimated",
+                                "mixed"
+                              ],
+                              "type": "string"
+                            },
+                            "costIncomplete": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "costUsd": {
                               "type": [
@@ -6743,6 +6883,18 @@
                             },
                             "promptTokens": {
                               "type": "number"
+                            },
+                            "runtime": {
+                              "enum": [
+                                "local",
+                                "hosted",
+                                "customer-managed"
+                              ],
+                              "type": "string"
+                            },
+                            "tokensUnstated": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "totalTokens": {
                               "type": "number"

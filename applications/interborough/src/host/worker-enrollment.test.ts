@@ -144,6 +144,7 @@ describe('AC2 only a current administrator', () => {
   const writes = [
     ['list', {}],
     ['pairing.create', { label: 'laptop' }],
+    ['pairing.get', { codeId: crypto.randomUUID() }],
     ['pairing.cancel', { codeId: crypto.randomUUID() }],
     ['revoke', { installationId: crypto.randomUUID() }],
   ] as const;
@@ -166,7 +167,7 @@ describe('AC2 only a current administrator', () => {
     const operations = workerEnrollmentOperations(() => {
       throw new Error('Nothing may be read for a principal with no workspace.');
     });
-    expect(operations).toHaveLength(4);
+    expect(operations).toHaveLength(5);
     for (const operation of operations) {
       const invoked = (async () =>
         (operation.invoke as (call: object) => unknown)({ input: {}, principal }))();
@@ -907,6 +908,102 @@ describe('AC8 the remaining rows: operations on codes', () => {
     expect(await pluck(cancel(codeId), 'fault')).toBe('NotFound');
     expect(await pluck(cancel(crypto.randomUUID()), 'fault')).toBe('NotFound');
     expect(await world().rows()).toEqual(before);
+  });
+});
+
+describe('COR-3264: what `pairing.get` answers of a code', () => {
+  const world = shared();
+  /** Asked by an administrator who did not issue the code. */
+  const get = (codeId: string, actor = 'other-admin') =>
+    world().operation(actor, 'pairing.get', { codeId });
+
+  test('an unused code is `unused`, and an unused one past expiry is `expired`', async () => {
+    const { codeId } = await world().code();
+    expect(await pluck(get(codeId), 'result')).toEqual({ state: 'unused' });
+    world().clock.advance(FIVE_MINUTES);
+    expect(await pluck(get(codeId), 'result')).toEqual({ state: 'expired' });
+  });
+
+  test('a spent code names the installation that used it, also past its expiry', async () => {
+    const { code, codeId, scopeId } = await world().code();
+    const client = peer(world(), scopeId);
+    expect(await pluck(client.start(code), 'json')).toEqual({ ok: true });
+    const used = { state: 'used', installationId: client.installationId };
+    expect(await pluck(get(codeId), 'result')).toEqual(used);
+    world().clock.advance(FIVE_MINUTES);
+    expect(await pluck(get(codeId), 'result')).toEqual(used);
+  });
+
+  test('a code a second installation tries still names the first', async () => {
+    const { code, codeId, scopeId } = await world().code();
+    const first = peer(world(), scopeId);
+    await first.pair(code);
+    const second = peer(world(), scopeId);
+    expect(await pluck(second.start(code), 'json')).toEqual({ ok: false, reason: 'code_used' });
+    expect(await pluck(get(codeId), 'result')).toEqual({
+      state: 'used',
+      installationId: first.installationId,
+    });
+  });
+
+  test('a code spent before its row could name an installation is `used` without one', async () => {
+    const { code, codeId, scopeId } = await world().code();
+    await peer(world(), scopeId).pair(code);
+    const found = await world().rows('code:');
+    const [key, text] = found.find(([, row]) => row.includes(codeId))!;
+    const { installationId: _named, ...older } = JSON.parse(text) as Record<string, unknown>;
+    await world()
+      .storage()
+      .put(key, new TextEncoder().encode(JSON.stringify(older)));
+    expect(await pluck(get(codeId), 'result')).toEqual({ state: 'used' });
+  });
+
+  test('a cancelled, unknown or forgotten code is `NotFound`', async () => {
+    const cancelled = await world().code();
+    await world().operation('admin', 'pairing.cancel', { codeId: cancelled.codeId });
+    expect(await pluck(get(cancelled.codeId), 'fault')).toBe('NotFound');
+    expect(await pluck(get(crypto.randomUUID()), 'fault')).toBe('NotFound');
+    const { code, codeId, scopeId } = await world().code();
+    await peer(world(), scopeId).pair(code);
+    world().clock.advance(FIVE_MINUTES + DAY + 1);
+    expect(await pluck(get(codeId), 'fault')).toBe('NotFound');
+  });
+
+  test('a member is refused, and an administrator demoted while it is read is told nothing', async () => {
+    const { codeId } = await world().code();
+    expect(await pluck(get(codeId, 'bob'), 'fault')).toBe('Forbidden');
+    const gate = world().seams.hold('read', 'code:');
+    const pending = get(codeId, 'admin');
+    await reached(gate, pending);
+    const restore = loseStanding(world(), 'demoted');
+    gate.release();
+    expect(await pluck(pending, 'fault')).toBe('Forbidden');
+    restore();
+  });
+
+  test('it needs no write scope, writes nothing, and answers neither the code nor its digest', async () => {
+    await using limited = await createWorld({
+      apiPrincipal: () => ({ subject: 'anonymous:local', scopes: new Set() }),
+    });
+    expect(
+      await pluck(
+        limited.operation('admin', 'pairing.get', { codeId: crypto.randomUUID() }),
+        'fault',
+      ),
+    ).toBe('NotFound');
+    const { code, codeId, scopeId } = await world().code();
+    const before = await world().rows();
+    const answers = [await pluck(get(codeId), 'text')];
+    expect(await world().rows()).toEqual(before);
+    await peer(world(), scopeId).pair(code);
+    answers.push(await pluck(get(codeId), 'text'));
+    world().clock.advance(FIVE_MINUTES);
+    answers.push(await pluck(get(codeId), 'text'));
+    const digest = new Bun.CryptoHasher('sha256').update(code).digest('hex');
+    for (const text of answers) {
+      expect(text.includes(code)).toBe(false);
+      expect(text.includes(digest)).toBe(false);
+    }
   });
 });
 

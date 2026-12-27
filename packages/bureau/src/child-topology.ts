@@ -88,6 +88,8 @@ import {
   attenuateDelegatedAuthority,
   attenuateDelegationBudget,
   attenuateDelegationCapabilities,
+  billingOfResult,
+  type ChildBillingObserver,
   type ChildSignalChannel,
   type ChildSignalContract,
   type ChildSignalRejectionCode,
@@ -359,6 +361,11 @@ export interface ChildTopologyDependencies {
   readonly store: ChildTopologyStore;
   readonly runtime: Pick<RuntimeServices, 'clock' | 'identifiers'>;
   readonly diagnose: DiagnosticSink;
+  /**
+   * COR-3643 — told who each child bills, before its settlement is written, so a parent that waits
+   * on the child is recorded with it.
+   */
+  readonly childBilling?: ChildBillingObserver | undefined;
   readonly recordAudit: (entry: ChildAuditEntry) => Promise<void>;
   /**
    * Told of each child that started and each that settled, after the audit entry is written, so
@@ -1184,14 +1191,20 @@ export function createChildTopology(dependencies: ChildTopologyDependencies): Ch
     }
   }
 
-  function monitorLive(childRunId: string, run: AgentRun<unknown, boolean>): void {
+  function monitorLive(
+    parentRunId: string,
+    childRunId: string,
+    run: AgentRun<unknown, boolean>,
+  ): void {
     settleWhenKnown(
       childRunId,
       (async (): Promise<Settlement> => {
         try {
           const result = await run.result();
+          dependencies.childBilling?.settled(parentRunId, childRunId, billingOfResult(result));
           return settlementFromRunResult(result, tracked.get(childRunId)?.cancelReason);
         } catch (error) {
+          dependencies.childBilling?.settled(parentRunId, childRunId, ['unknown']);
           return { status: 'failed', outcome: { reason: describeError(error) } };
         }
       })(),
@@ -1561,6 +1574,7 @@ export function createChildTopology(dependencies: ChildTopologyDependencies): Ch
         childRunId,
       });
     }
+    dependencies.childBilling?.started(request.parentRunId, childRunId);
     try {
       entry.run = dependencies.startChild({
         agentName: request.agentName,
@@ -1587,10 +1601,11 @@ export function createChildTopology(dependencies: ChildTopologyDependencies): Ch
       });
     } catch (error) {
       const reason = describeError(error);
+      dependencies.childBilling?.settled(request.parentRunId, childRunId, []);
       await settle(childRunId, 'failed', { reason });
       return { outcome: 'rejected', code: 'start-failed', reason };
     }
-    monitorLive(childRunId, entry.run);
+    monitorLive(request.parentRunId, childRunId, entry.run);
     return grant === undefined
       ? { outcome: 'started', child: record }
       : { outcome: 'started', child: record, grant: grantSummary(grant) };
@@ -1821,6 +1836,8 @@ export function createChildTopology(dependencies: ChildTopologyDependencies): Ch
     for (const record of records) {
       if (record.status !== 'running') continue;
       pendingRecovery.set(record.childRunId, record);
+      // COR-3643: this process does not see what a recovered child's calls bill, so it stays unknown.
+      dependencies.childBilling?.started(record.parentRunId, record.childRunId);
       if (record.grantId !== undefined) {
         try {
           if (delegation === undefined) {

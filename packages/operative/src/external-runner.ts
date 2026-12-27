@@ -61,7 +61,9 @@ import {
   parseStepRowIdentifier,
   toolResultMessageIdentifier,
 } from './message-identifiers';
+import type { BillingSource } from './run-accounting';
 import { makeAbortResult, makeCompletedResult, makeErrorResult } from './run-lifecycle';
+import { accumulateUsage } from './run-step-support';
 import type { AgentInput, AgentRunContext, RunnableAgent } from './runnable-agent';
 import {
   SESSION_INPUT_COMMAND_ID_METADATA_KEY,
@@ -83,6 +85,12 @@ export const EXTERNAL_RUNNER_FORK_POINT = 'operative:externalRunnerForkPoint';
 
 /** An event yielded by an external runner during a turn. */
 export type ExternalTurnEvent =
+  /**
+   * COR-3643 — the turn was sent to a model, on `billing`. Yielded once for each model call the
+   * runner knows it started, as it is sent. The runtime states no token count or price, so the run
+   * records both as unknown. A runner that answers without one is recorded as billing `unknown`.
+   */
+  | { readonly type: 'call'; readonly billing: BillingSource }
   /** A piece of the answer as it is produced. Carries no durable or wire effect. */
   | { readonly type: 'text-delta'; readonly delta: string }
   /** A finished answer: one step of the run. */
@@ -385,10 +393,18 @@ export function createExternalActiveRun(
         throw new Error('This external runner cannot recover an active turn.');
       for await (const event of turn) {
         if (event.type === 'tool-start') {
+          assumeCall();
           announceTool(event.call);
           continue;
         }
-        if (event.type === 'text-delta') continue;
+        if (event.type === 'text-delta') {
+          assumeCall();
+          continue;
+        }
+        if (event.type === 'call') {
+          recordCall(event.billing);
+          continue;
+        }
         if (event.type === 'state') {
           runnerState = event.state;
           options.onState?.(runnerState);
@@ -448,8 +464,31 @@ export function createExternalActiveRun(
     );
   }
 
+  /** A model call of the external runtime, whose tokens and price nobody states. */
+  function recordCall(billing: BillingSource): void {
+    accumulateUsage(
+      runState,
+      emitter,
+      nextStep,
+      {
+        prompt: 0,
+        completion: 0,
+        total: 0,
+        unstated: ['prompt', 'completion', 'total'],
+        billing,
+      },
+      undefined,
+    );
+  }
+
+  /** An answer or a tool use, begun or whole, came from some model call, even one never stated. */
+  function assumeCall(): void {
+    if (runState.billing === undefined || runState.billing.length === 0) recordCall('unknown');
+  }
+
   /** One `message` is one step of the run. */
   function recordMessage(text: string, forkPoint: JSONValue | undefined): void {
+    assumeCall();
     const step = nextStep++;
     const started = runtime.monotonic.now();
     emitter.dispatch(new StepStartedEvent(conversation, step, claimedInputIds));
@@ -507,6 +546,7 @@ export function createExternalActiveRun(
 
   /** Persist an already executed tool as a call and result. Never dispatch it to the toolbox. */
   function recordTool(event: Extract<ExternalTurnEvent, { type: 'tool' }>): void {
+    assumeCall();
     const call = event.call;
     const openStep = openToolSteps.get(call.id);
     const step = openStep ?? nextStep++;

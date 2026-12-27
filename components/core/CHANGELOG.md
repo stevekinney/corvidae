@@ -4,6 +4,8 @@
 
 - A `GroupedListItem` action accepts `variant: 'ghost-danger'` and an `icon`, drawn before its label and hidden from assistive technology. On a narrow row, a `ghost-danger` action that starts a line has its icon on the text edge; in forced colors, where it draws a border, the border is on the text edge.
 - A `WorkerList` action accepts `destructive`, which draws it as ghost-danger, and `icon`. A Worker accepts `standing: { label, tone }`, the host's words and dot tone in place of the status's. It is display only.
+- `WorkerList` accepts `unreportedVisible={false}`, which leaves a location, last-seen time, eligibility or capabilities out of a row when its Worker is given without them. By default the row still says they aren't known. A Worker's `location` is now optional.
+- A `Modal` title that is one long word wraps instead of running past the dialog's edge.
 - `Skeleton`'s `grouped` rows draw the leading slot with `timed` too, so the bars start where the loaded text does. It accepts `leadingKind`, as `GroupedListItem` does.
 - In a time-led `GroupedList`, an `action` button with words shares the name's first baseline.
 - A time-led list with a picture and an `action` in its rows puts every time above its name under `23rem`, so a wide font no longer breaks a word of the name or drops the button under it. With enlarged text in the narrowest list, "Suggested" wraps instead of widening its row.
@@ -39,7 +41,10 @@
 - Breaking: a `SegmentedControl` tab `Segment` is a link to the panel its `controls` names, no longer a `button`, so it opens the panel with no script. Hide the other panels with `hidden="until-found"` and select one on `beforematch`, as the README shows.
 - `SchemaForm`'s Submit is `disabled` in server HTML until the form mounts, so an early click or Enter no longer sends an empty value. With JavaScript off the form cannot be submitted.
 - A named `SegmentedControl` works with no script: its options are native radio buttons and checkboxes until mount, so a form submits what a person chose, and a choice made before hydration is kept. A named option is a `<label>`, no longer a `button` element.
-- Breaking: `name` has no effect on a single-choice `SegmentedControl` whose `variant` is `navigation` or `tablist`. A named `tablist` no longer renders a hidden input or submits.
+- Breaking: `name` has no effect on a single-choice `SegmentedControl` whose `variant` is `navigation` or `tablist`. A named `tablist` no longer renders a hidden input or submits. ||||||| 8d8b0f0e10 =======
+- A popover, tooltip or other anchored panel in a `Modal` or `Drawer` is placed right the first time. Its first position was off by the dialog's own offset until a second pass moved it.
+
+> > > > > > > 5f1bd644d90547451ca711455893963b4f32afbf
 
 ## 0.43.0
 

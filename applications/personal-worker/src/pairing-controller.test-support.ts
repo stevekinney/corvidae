@@ -11,7 +11,7 @@ import {
   type WorkerPairingRecord,
   type WorkerPairingStore,
 } from '@lostgradient/backchannel/worker-contracts';
-import type { WorkerCredential } from '@lostgradient/worker-host';
+import type { EnrollmentRecord, WorkerCredential } from '@lostgradient/worker-host';
 
 import {
   controllerPaths,
@@ -211,6 +211,24 @@ export function createPairingController(clock: () => number = Date.now) {
     issue(kind: CodeKind, value = `${kind}-code-${crypto.randomUUID()}`): string {
       codes.set(value, { kind, expiresAt: clock() + 300_000, used: false });
       return value;
+    },
+    /** Starts with a pairing an earlier controller confirmed, as a stored home holds it. */
+    adopt({ enrollment, secret }: { enrollment: EnrollmentRecord; secret: string }): void {
+      const { installationId, generation, controlPlane, binding } = enrollment;
+      if (binding.state !== 'active') throw new Error(binding.state);
+      const { attemptId, principalId, keyId } = binding;
+      const record: WorkerPairingRecord = {
+        version: 1,
+        ...controlPlane,
+        installationId,
+        generation,
+        attemptId,
+        ownerId: principalId,
+        keyId,
+        state: 'active',
+      };
+      bindings.set(installationId, { revision: 1, record });
+      keys.set(keyId, secret);
     },
     /** The owner revokes on the controller, outside this installation. */
     async ownerRevokes(installationId: string): Promise<void> {

@@ -61,7 +61,8 @@ export type WorkerPresentation = {
    * shown for any Worker that takes no new work.
    */
   readonly eligibility?: WorkerEligibility | undefined;
-  readonly location: WorkerExecutionLocation;
+  /** Left out when the host does not know it. */
+  readonly location?: WorkerExecutionLocation | undefined;
   /** Epoch milliseconds. Left out when the host never heard from it. */
   readonly lastSeenAt?: number | undefined;
   /** Left out when the host does not know them; empty when the Worker offers none. */
@@ -110,5 +111,12 @@ export type WorkerListProps = {
   emptyDescription?: string | undefined;
   /** The one thing to do when there are no Workers. */
   emptyAction?: EmptyStateAction | undefined;
+  /**
+   * Whether a row says that something is not known when its Worker is given without a location, a
+   * last-seen time, an eligibility or, once connected, its capabilities. `false` leaves each of
+   * them out of the row, for Workers whose host never records it.
+   * @default true
+   */
+  unreportedVisible?: boolean | undefined;
   copy?: Partial<WorkerListCopy> | undefined;
 };

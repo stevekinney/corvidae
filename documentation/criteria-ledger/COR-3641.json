@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3641",
+  "branch": "steve/cor-3641-worker-events",
+  "checkedAt": "0dd180a2d5e026705c983b074bef17c4bc0887eb",
+  "briefVersion": "67ed05ba1abb",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.integration.test.ts: 'is reported while it serves, says stopped after a stop and is disbelieved after a kill', exit 0, 20 of 20 runs"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.integration.test.ts: 'says it is not ready while the controller is silent, and keeps its registration time', exit 0, 20 of 20 runs"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.test.ts: 'the recorder' tests, exit 0; mutations of the refresh and change checks fail them"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.test.ts: 'doctor with the guard held', one test per condition including pair and a future writtenAt, exit 0; removing each condition fails one"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.test.ts: 'doctor with the guard free', exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.test.ts: 'doctor with a record it cannot use' (JSON and text forms) and the no-registration test, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.integration.test.ts: requested stop, second stop during a call, revocation and SIGKILL in the first scenario, exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.integration.test.ts: 'that cannot be written costs the Worker nothing and is said once', exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "worker-live-state.integration.test.ts: canary scan of live.json after a call and at the end, exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "worker-doctor.test.ts unchanged, exit 0; providerSession and quota are typed as unknown; report version 1"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "read: README Diagnosing, Running the Worker, live.json and Moving between versions"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "worker-upgrade.test.ts: 'run replaces a newer live.json that doctor refused, and serves', exit 0"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "worker-upgrade.test.ts: the 'a newer live.json' row, exit 0"
+    }
+  ]
+}
