@@ -170,6 +170,90 @@ function cacheFloatingUiModule(
   return floatingUiModulePromise;
 }
 
+/** A panel's `style` attribute as the measurements found it, and as they last left it. */
+type Measuring = { count: number; found: string | null; left: string | null | undefined };
+
+const measuring = new WeakMap<HTMLElement, Measuring>();
+
+/** Changes a measured panel's style, noting first whatever anyone else wrote there. */
+function writeWhileMeasuring(panel: HTMLElement, change: () => void): void {
+  const state = measuring.get(panel);
+  if (!state) return change();
+  const current = panel.getAttribute('style');
+  if (current !== state.left) state.found = current;
+  change();
+  state.left = panel.getAttribute('style');
+}
+
+/**
+ * Puts a panel's own style back, unless something else has written there since the last measuring
+ * change. It goes back through the CSS object model: a `style-src` policy without
+ * `'unsafe-inline'` refuses a `style` attribute that script sets.
+ */
+function putBack(panel: HTMLElement, state: Measuring): void {
+  if (panel.getAttribute('style') === state.left) {
+    if (state.found === null) panel.removeAttribute('style');
+    else panel.style.cssText = state.found;
+  }
+  state.left = undefined;
+}
+
+/** Ends a panel's measurements where they stand, for an overlay that closes in the middle of one. */
+function stopMeasuring(panel: HTMLElement): void {
+  const state = measuring.get(panel);
+  if (!state) return;
+  putBack(panel, state);
+  measuring.delete(panel);
+}
+
+/** How many times a panel may change size under its new coordinates before `autoUpdate` takes over. */
+const SETTLING_ROUNDS = 12;
+
+/**
+ * A panel is measured as it will be written, so the first position painted is the settled one.
+ *
+ * Floating UI answers in the coordinates of the mode the panel is in, whatever `strategy` it is
+ * asked for, and a stylesheet may hold it in the other one. A panel's width also depends on where
+ * it is: it shrinks to the room between its `left` and its containing block's end, its text wraps
+ * to that width, and its position is computed from the size that leaves. So the panel goes to each
+ * computed position, and the position is computed again until its size there is the size it was
+ * computed from. It all happens between two paints.
+ *
+ * The panel's own `style` is put back exactly afterwards, since a template may ignore the position
+ * (a docked sheet). A panel that is not laid out has no size to settle, so it is left alone.
+ */
+async function measureAsWritten<T extends { x: number; y: number }>(
+  panel: HTMLElement,
+  strategy: 'fixed' | 'absolute',
+  widthStyle: string,
+  compute: () => Promise<T>,
+  isCurrent: () => boolean,
+): Promise<T> {
+  if (panel.offsetWidth === 0 && panel.offsetHeight === 0) return compute();
+  const state = measuring.get(panel) ?? { count: 0, found: null, left: undefined };
+  measuring.set(panel, state);
+  state.count += 1;
+  try {
+    writeWhileMeasuring(panel, () => {
+      const origin = panel.style.left === '' ? 'left: 0px; top: 0px;' : '';
+      panel.style.cssText += `; position: ${strategy}; ${origin} ${widthStyle}`;
+    });
+    let result = await compute();
+    for (let round = 0; round < SETTLING_ROUNDS && isCurrent(); round += 1) {
+      const { offsetWidth, offsetHeight } = panel;
+      writeWhileMeasuring(panel, () => {
+        Object.assign(panel.style, { left: `${result.x}px`, top: `${result.y}px` });
+      });
+      if (panel.offsetWidth === offsetWidth && panel.offsetHeight === offsetHeight) break;
+      result = await compute();
+    }
+    return result;
+  } finally {
+    state.count -= 1;
+    if (state.count === 0) putBack(panel, state);
+  }
+}
+
 export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
   let positionReady = $state(false);
   let positionStyle = $state('');
@@ -274,11 +358,13 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
               apply({ availableHeight }) {
                 if (!isAnchoredOverlayWriteCurrent(currentGeneration, generation, cancelled))
                   return;
-                availableHeightStyle = applyAnchoredOverlayMaxBlockSize(
-                  panel,
-                  availableHeight,
-                  sizeMaxBlockSize,
-                );
+                writeWhileMeasuring(panel, () => {
+                  availableHeightStyle = applyAnchoredOverlayMaxBlockSize(
+                    panel,
+                    availableHeight,
+                    sizeMaxBlockSize,
+                  );
+                });
               },
             }),
           );
@@ -294,12 +380,16 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         }
         let result: Awaited<ReturnType<typeof computePosition>>;
         const strategy = strategyOverride ?? (panel.closest('dialog') ? 'absolute' : 'fixed');
+        const widthStyle = getAnchoredOverlayWidthStyle(widthMode, anchor.getBoundingClientRect());
         try {
-          result = await computePosition(anchor, panel, {
-            placement: activePlacement,
-            middleware,
+          result = await measureAsWritten(
+            panel,
             strategy,
-          });
+            widthStyle,
+            () =>
+              computePosition(anchor, panel, { placement: activePlacement, middleware, strategy }),
+            () => isAnchoredOverlayWriteCurrent(currentGeneration, generation, cancelled),
+          );
         } catch {
           if (cancelled || currentGeneration !== generation) return;
           positionReady = false;
@@ -310,7 +400,6 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         }
         if (cancelled || currentGeneration !== generation) return;
 
-        const widthStyle = getAnchoredOverlayWidthStyle(widthMode, anchor.getBoundingClientRect());
         positionStyle = [
           `position: ${strategy};`,
           `left: ${result.x}px;`,
@@ -355,6 +444,8 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       cancelled = true;
       stopAutoUpdate?.();
       boundaryResizeObserver?.disconnect();
+      // Before anything else changes the style, so the measuring one is still recognised.
+      stopMeasuring(panel);
       panel.style.removeProperty('max-block-size');
       positionReady = false;
       positionStyle = '';
