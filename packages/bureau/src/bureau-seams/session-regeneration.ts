@@ -42,6 +42,7 @@ import {
   sessionArchivedAtOf,
   sessionOriginOf,
   sessionOwnerOf,
+  withoutBilling,
 } from '@lostgradient/operative';
 import { type AnyToolbox, createToolbox } from 'armorer';
 import { Conversation, getOwn, type Message } from 'conversationalist';
@@ -346,7 +347,8 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
       content: response.content,
       metadata: response.metadata ?? {},
       createdAt: now,
-      tokenUsage: response.usage,
+      // COR-3643: whoever may read the chat reads this, so it never says who the call bills.
+      tokenUsage: response.usage && withoutBilling(response.usage),
     };
     const result: RegenerateSessionResult = {
       contextId: session.id,

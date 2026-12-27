@@ -51,7 +51,7 @@ import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 
 import { isConversationInput } from './agent-input';
 import type { RunEvent } from './agent-run';
-import { readBureauInvariants, withBureauInvariants } from './bureau-invariants';
+import { readBureauInvariants, withBureauInvariants, withChildBilling } from './bureau-invariants';
 import {
   type ChildSignalCloseReason,
   type ChildSignalContract,
@@ -69,6 +69,7 @@ import type { LivenessAssessment, LivenessObservable, LivenessSnapshot } from '.
 import type { DelegatedAuthority } from './providers/policy.ts';
 import { isProviderName } from './providers/provider-name.ts';
 import type { Effort } from './providers/types.ts';
+import { billingOfResult, type BillingSource, createChildBilling } from './run-accounting';
 import type { AgentInput, RunnableAgent } from './runnable-agent';
 import type { CleanupAcknowledgement, RunResult } from './types';
 
@@ -884,6 +885,17 @@ export function dispatchChildRun<O = never, H extends boolean = false>(
     }),
   );
 
+  // COR-3643 — who this child bills, reported to the parent's host. The child's own children report
+  // to `ownChildren`, so their billing reaches the parent with the child's.
+  const parentInvariants = readBureauInvariants(options);
+  const observer = parentInvariants?.childBilling;
+  const ownChildren = createChildBilling();
+  const reportBilling = (billing: readonly BillingSource[]): void =>
+    observer?.settled(options.parentRunId, childRunId, [
+      ...new Set([...billing, ...ownChildren.billing()]),
+    ]);
+  observer?.started(options.parentRunId, childRunId);
+
   // `RunnableAgent.run()` is documented to start synchronously and can
   // throw before ever producing a handle (a misbehaving or third-party
   // implementation). Without this try/catch, that throw would leave the
@@ -897,7 +909,8 @@ export function dispatchChildRun<O = never, H extends boolean = false>(
     // child with no run-options resolver is refused here, inside this try, so it fails through the
     // same path as any other child that cannot start. A standalone parent carries none, and its
     // child runs through `agent.run()` exactly as before.
-    const bureauInvariants = readBureauInvariants(options);
+    const bureauInvariants =
+      parentInvariants === undefined ? undefined : withChildBilling(parentInvariants, ownChildren);
     const runnable =
       bureauInvariants === undefined
         ? agent
@@ -929,6 +942,8 @@ export function dispatchChildRun<O = never, H extends boolean = false>(
       ),
     );
   } catch (error) {
+    // It never started, so it made no call.
+    reportBilling([]);
     closeChannel('failed');
     options.registry?.settle(childRunId, 'failed');
     options.emitter?.dispatchEvent(
@@ -967,6 +982,7 @@ export function dispatchChildRun<O = never, H extends boolean = false>(
 
   const settle = (result: RunResult<O, H>): RunResult<O, H> => {
     const asBaseResult = result as unknown as RunResult;
+    reportBilling(billingOfResult(asBaseResult));
     const status = isAbortedResult(asBaseResult)
       ? 'aborted'
       : asBaseResult.finishReason === 'stop-condition'
@@ -998,6 +1014,8 @@ export function dispatchChildRun<O = never, H extends boolean = false>(
   };
 
   const settleRejection = (error: unknown): never => {
+    // It ran and left no result, so whether it made a call, and for whom, is not known.
+    reportBilling(['unknown']);
     closeChannel('failed');
     options.registry?.settle(childRunId, 'failed');
     options.emitter?.dispatchEvent(

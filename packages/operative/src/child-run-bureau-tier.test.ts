@@ -12,6 +12,7 @@ import {
   type BureauChildInvariants,
   readBureauInvariants,
   withBureauInvariants,
+  withChildBilling,
 } from './bureau-invariants';
 import { createChildRunRegistry, dispatchChildRun } from './child-run';
 import { createAgent } from './create-agent';
@@ -20,6 +21,7 @@ import { createSubagentTool } from './create-subagent-tool';
 import { AgentContractError, SubagentRunError } from './errors';
 import { ChildWorkflowFailedEvent, type CombinedOperativeEventMap } from './events';
 import type { OperativeHookMap } from './hooks';
+import { billingOfResult, createChildBilling } from './run-accounting';
 import {
   type AgentInput,
   type AgentRunContext,
@@ -350,6 +352,81 @@ describe('child dispatch under Bureau (COR-2106)', () => {
     expect(readBureauInvariants(forged)).toBeUndefined();
     expect(requests).toEqual([]);
     expect(seen).not.toContain('BUREAU-IDENTITY');
+  });
+});
+
+describe('who a child bills, reported to its parent’s host (COR-3643)', () => {
+  const usage = { prompt: 1, completion: 1, total: 2 };
+  /** Bureau's invariants with an observer that writes down what it is told, in order. */
+  function observed() {
+    const told: unknown[] = [];
+    return {
+      told,
+      invariants: withChildBilling(makeInvariants().invariants, {
+        started: (parent, child) => told.push(['started', parent, child]),
+        settled: (parent, child, billing) => told.push([parent, child, [...billing].toSorted()]),
+      }),
+    };
+  }
+  const options = { ...dispatchOptions, childRunId: 'child-1' };
+  const billed = (billing: 'plan' | 'api-key'): GenerateFunction => {
+    return async () => ({ content: 'done', toolCalls: [], usage: { ...usage, billing } });
+  };
+
+  it('is told a child started and, before its result is handed back, who it billed', async () => {
+    const { told, invariants } = observed();
+    const child = createAgent({ name: 'worker', generate: billed('plan') });
+    const handle = dispatchChildRun(child, 'go', withBureauInvariants(options, invariants));
+    expect(told).toEqual([['started', 'parent-1', 'child-1']]);
+    await handle.result();
+    expect(told[1]).toEqual(['parent-1', 'child-1', ['plan']]);
+  });
+
+  it('counts a grandchild’s billing with the child that dispatched it', async () => {
+    const { told, invariants } = observed();
+    const toGrandchild = createSubagentTool({
+      name: 'delegate-again',
+      description: 'Delegate',
+      agent: createAgent({ name: 'grandchild', generate: billed('plan') }),
+      agentName: 'grandchild',
+      input: z.object({ q: z.string() }),
+    });
+    let step = 0;
+    const child = createAgent({
+      name: 'worker',
+      toolbox: createToolbox([toGrandchild]),
+      generate: async () => ({
+        content: 'done',
+        usage: { ...usage, billing: 'api-key' },
+        toolCalls:
+          step++ === 0 ? [{ id: 'g1', name: 'delegate-again', arguments: { q: 'hi' } }] : [],
+      }),
+    });
+    await dispatchChildRun(child, 'go', withBureauInvariants(options, invariants)).result();
+    expect(told).toEqual([
+      ['started', 'parent-1', 'child-1'],
+      ['parent-1', 'child-1', ['api-key', 'plan']],
+    ]);
+  });
+
+  it('says a child that could not start billed nobody', () => {
+    const { told, invariants } = observed();
+    const { agent } = makeResolverlessAgent('worker');
+    expect(() => dispatchChildRun(agent, 'go', withBureauInvariants(options, invariants))).toThrow(
+      AgentContractError,
+    );
+    expect(told[1]).toEqual(['parent-1', 'child-1', []]);
+  });
+
+  it('counts a child still running, and one that shows work but states nothing, as unknown', () => {
+    const children = createChildBilling();
+    children.started('p', 'a');
+    expect(children.billing()).toEqual(['unknown']);
+    children.settled('p', 'a', ['plan']);
+    children.settled('p', 'b', []);
+    expect(children.billing()).toEqual(['plan']);
+    expect(billingOfResult({ usage, steps: [] })).toEqual(['unknown']);
+    expect(billingOfResult({})).toEqual([]);
   });
 });
 

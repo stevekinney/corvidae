@@ -19,6 +19,7 @@ import { type WorkflowState } from '@lostgradient/weft';
 import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
+import { type ChildBillingLedger, createChildBillingLedger } from './child-billing-ledger';
 import {
   type BureauChildDelegationOptions,
   type ChildAnnouncement,
@@ -186,6 +187,7 @@ interface FixtureOptions {
   readonly slowToAbort?: readonly string[];
   /** Hears each child the topology announces to its parent run (COR-1806). */
   readonly announce?: (announcement: ChildAnnouncement) => void;
+  readonly childBilling?: ChildBillingLedger;
 }
 
 function createFixture(options: FixtureOptions = {}) {
@@ -234,6 +236,7 @@ function createFixture(options: FixtureOptions = {}) {
     createBadRequest: (message) => new Error(`BAD_REQUEST: ${message}`),
     signalContracts: { worker: signals },
     ...(options.announce === undefined ? {} : { announce: options.announce }),
+    ...(options.childBilling === undefined ? {} : { childBilling: options.childBilling }),
     ...(options.delegation === undefined ? {} : { delegation: options.delegation }),
   });
   return { topology, store, kv, runtime, audits, diagnostics, starts, runs, engine, parents };
@@ -1541,6 +1544,21 @@ describe('recovery', () => {
     });
     expect(await fixture.store.get('opaque')).toMatchObject({ status: 'completed', outcome: {} });
     expect(auditTypes(fixture.audits).filter((type) => type === 'child.reattached')).toEqual([]);
+  });
+
+  it('counts a child it recovers as billing someone unknown (COR-3643)', async () => {
+    const engine = createFakeEngine();
+    const childBilling = createChildBillingLedger();
+    const fixture = createFixture({ engine, childBilling });
+    await fixture.store.register(runningRecord({ childRunId: 'child-a' }));
+    await fixture.store.register(
+      runningRecord({ childRunId: 'ended', parentRunId: 'parent-2', status: 'completed' }),
+    );
+
+    await fixture.topology.prepareRecovery();
+
+    expect(childBilling.billingOf('parent-1')).toEqual(['unknown']);
+    expect(childBilling.billingOf('parent-2')).toEqual([]);
   });
 
   it('reattaches a still-running child without starting it, and reopens its signal channel first', async () => {

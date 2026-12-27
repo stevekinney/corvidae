@@ -1,7 +1,7 @@
 import type { RunState } from '@lostgradient/operative';
 import { describe, expect, it } from 'bun:test';
 
-import { serializeRunDetail, serializeRunState } from './serialization';
+import { serializeActionDetail, serializeRunDetail, serializeRunState } from './serialization';
 import {
   makeNonJsonToolCall,
   makeStep,
@@ -154,5 +154,35 @@ describe('serializeRunDetail', () => {
 
     expect(detail.stepDetails[0]?.parts).toEqual([thinking]);
     expect(detail.stepDetails[0]?.messageId).toBe('row-7');
+  });
+});
+
+describe('serializeActionDetail', () => {
+  const usage = { prompt: 1, completion: 1, total: 2, billing: 'plan' };
+  const accounting = { billing: ['plan'], costIncomplete: true };
+
+  it('says who no call bills, wherever the loop writes it (COR-3643)', () => {
+    const step = { step: 0, usage };
+    for (const [type, detail] of [
+      ['usage.accumulated', { stepUsage: usage, totalUsage: usage, accounting }],
+      ['generate.completed', { response: { content: 'Done.', usage } }],
+      ['step.generated', { usage }],
+      ['step.completed', { usage }],
+      ['run.aborted', { usage, accounting }],
+      [
+        'run.completed',
+        { usage, steps: [step], accounting, result: { usage, accounting, steps: [step] } },
+      ],
+    ] as const) {
+      const served = serializeActionDetail(type, detail);
+      expect(JSON.stringify(served)).not.toContain('billing');
+      // Nothing else of the counts goes with it.
+      expect(JSON.stringify(served)).toContain('"total":2');
+    }
+  });
+
+  it('keeps a field of the same name in what a tool returned', () => {
+    const detail = { result: { usage: { billing: 'invoice 7' } }, response: { usage } };
+    expect(serializeActionDetail('tool.settled', detail)).toEqual(detail);
   });
 });

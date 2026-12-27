@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import type { CostEstimate } from './cost-estimation';
 import { AgentRunError, serializeAgentRunError } from './errors';
+import { withoutBilling } from './run-accounting';
 import type { FinishReason } from './types';
 
 function unreachable(value: never): never {
@@ -449,7 +450,8 @@ export function createStepFrame(
     runId: input.runId,
     step: input.step,
     phase: input.phase,
-    usage: input.usage,
+    // COR-3643: a frame reaches every reader of the run, so it never says who a call bills.
+    usage: input.usage === undefined ? undefined : withoutBilling(input.usage),
     timestamp: now(clock),
   };
 }
@@ -687,7 +689,7 @@ export function buildRunReport(input: BuildRunReportInput): RunReport {
     runId: input.runId,
     status: input.status,
     finishReason: input.finishReason,
-    usage: input.usage,
+    usage: withoutBilling(input.usage),
     costEstimate: input.costEstimate,
     effectiveModel: input.effectiveModel,
     effectiveEffort: input.effectiveEffort,
