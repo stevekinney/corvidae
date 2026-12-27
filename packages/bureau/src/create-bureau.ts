@@ -145,6 +145,7 @@ import { publishWorkflowScheduleOutcomes } from './workflow-schedule-outcomes';
 import { announceTransitions } from './steering-transition-events';
 import { auditMemoryCorrections } from './memory-correction-audit.ts';
 import { createSessionPersistence } from './bureau-session-persistence';
+import { createChildBillingLedger } from './child-billing-ledger';
 import { type BureauChildren, type ChildTopology, createChildTopology } from './child-topology';
 import { announceChildOnParent } from './child-announcement';
 import { createChildTopologyStore } from './child-topology-store';
@@ -1090,6 +1091,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     shutdownThenRethrow(error, async () => assetServiceInstance?.shutdown()),
   );
   options = booted.options;
+  // COR-3643 — who each run's child agents bill, told by whatever dispatches them.
+  const childBilling = createChildBillingLedger();
   const runtime = await createRuntimeComposition(
     // COR-1546: the resolved identifier, so the memory tenant a run writes under is `Bureau.id`.
     // COR-1721: the wrapped sink, so a diagnostic the composition raises is also a `diagnostic`
@@ -1104,6 +1107,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     {
       // COR-2105 — a session's taint, once it is stored: the one `session.tainted` the session gets.
       onSessionTainted: (publication) => emitter.dispatch(new SessionTaintEvent(publication)),
+      childBilling,
       onScheduleAuthorityDenied: (scheduleId) => {
         runtimeServices.deferred.track(
           pauseInvalidSchedule(scheduleId).catch(() => {
@@ -2581,6 +2585,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     get abandonSessionInputGate() {
       return abandonSessionInputGate;
     },
+    childBilling,
     get stopLazyExpirySweepWhenNoneHeld() {
       return stopLazyExpirySweepWhenNoneHeld;
     },
@@ -2895,7 +2900,10 @@ async function constructBureau<const D extends AgentDefinitions>(
     watchRunAttention,
     unwatchRunAttention,
     recordTaskSettlement,
+    recordChildBilling,
+    forgetRunFigures,
   } = createRunBookkeeping<D>(core, peers);
+  childBilling.onChange(recordChildBilling);
   const { scanApprovedToolResult, scannedApprovedOutcome } = createApprovedToolScan<D>(core, peers);
   // COR-660 — the per-tick observation pair, forwarded the same way and for
   // the same reason: a scheduled tick is headless, so the bureau emitter is
@@ -4288,6 +4296,9 @@ async function constructBureau<const D extends AgentDefinitions>(
       failureOf: (runId) => peekTaskFailure(runOutcomeDetails, runId),
     }),
   );
+  // COR-3643: a catalog run that is not on the store (a goal attempt, a workflow step) has no
+  // `run.removed`, so what its children bill is dropped as it settles.
+  catalogRunSettlements.subscribe((settlement) => childBilling.forget(settlement.runId));
 
   /**
    * COR-1622 — each fire's seed read of its review history, kept as a promise so a close writer
@@ -4362,6 +4373,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       case 'run.removed': {
         const removedRunId = (event as StoreRunRemovedEvent).runId;
         unwatchRunAttention(removedRunId);
+        forgetRunFigures(removedRunId);
         // COR-1302: a `bureau.run()` run's release is not a deletion, so it
         // is not announced as one. Durable event history records
         // `run.removed` as the evidence that a run's record was deleted,
@@ -5093,6 +5105,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     store: childTopologyStore,
     runtime: runtimeServices,
     diagnose,
+    childBilling,
     recordAudit: async ({ principal, ...entry }) => {
       await auditTrailInstance?.record({
         ...entry,

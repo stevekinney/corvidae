@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { BureauDiagnostic } from '../bureau-types/options.ts';
+import { createChildBillingLedger } from '../child-billing-ledger.ts';
 import { RunLoopingEvent, RunStalledEvent } from '../events.ts';
 import { createRunBookkeeping } from './run-bookkeeping.ts';
 
@@ -82,7 +83,10 @@ function bookkeeping(
     },
     diagnose: (diagnostic: BureauDiagnostic) => diagnostics.push(diagnostic),
   };
-  const seam = createRunBookkeeping(core as never, { stopLazyExpirySweepWhenNoneHeld: () => {} });
+  const seam = createRunBookkeeping(core as never, {
+    stopLazyExpirySweepWhenNoneHeld: () => {},
+    childBilling: createChildBillingLedger(),
+  });
   return { seam, stalls, loops, dispatched, diagnostics };
 }
 

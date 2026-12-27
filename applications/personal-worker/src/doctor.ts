@@ -4,7 +4,8 @@
  * be known is `unknown`, never inferred.
  *
  * The report is the redacted thing to share, so every string in it is one of a closed set, an
- * identifier or a version. No caught error's message is ever read: each failure becomes a code here.
+ * identifier, a version or an instant. No caught error's message is ever read: each failure becomes a
+ * code here.
  */
 import { constants, Database } from 'bun:sqlite';
 import { lstatSync, readdirSync } from 'node:fs';
@@ -45,6 +46,7 @@ import {
   type Installation,
 } from './installation.ts';
 import { inspectGuard, type GuardOptions } from './instance-guard.ts';
+import { readLiveState } from './live-state.ts';
 import { readPrivateFile } from './private-file.ts';
 import { createSecretStore, inspectSecret } from './secret-store.ts';
 
@@ -230,23 +232,23 @@ class ProcessAsked extends Error {}
 async function inspectLock(
   home: string,
   options: GuardOptions | undefined,
-): Promise<DoctorReport['guard']> {
+): Promise<{ readonly state: DoctorReport['guard']; readonly token?: string }> {
   const path = join(home, instanceGuardFileName);
   const unasked = () => {
     throw new ProcessAsked();
   };
   try {
     await inspectGuard(path, { processTable: { isAlive: unasked, startTime: unasked } });
-    return 'free';
+    return { state: 'free' };
   } catch (error) {
-    if (!(error instanceof ProcessAsked)) return 'unreadable';
+    if (!(error instanceof ProcessAsked)) return { state: 'unreadable' };
   }
   try {
     const guard = await inspectGuard(path, options);
-    if (guard.state === 'stopped') return 'free';
-    return guard.state === 'running' ? 'held' : 'stale';
+    if (guard.state === 'stopped') return { state: 'free' };
+    return { state: guard.state === 'running' ? 'held' : 'stale', token: guard.token };
   } catch {
-    return 'unknown';
+    return { state: 'unknown' };
   }
 }
 
@@ -460,7 +462,8 @@ function connectionFindings(
   if (state === 'removal_unfinished') findings.add('removal_unfinished');
 }
 
-const live: Live = {
+/** Every field of a home that has no record to read. */
+const nothingLive: Live = {
   state: 'unknown',
   healthy: 'unknown',
   ready: 'unknown',
@@ -471,7 +474,7 @@ const live: Live = {
 };
 
 /** The sections that depend on what is at the chosen home. */
-type Sections = Pick<DoctorReport, 'guard' | 'pairing' | 'connections' | 'controller'>;
+type Sections = Pick<DoctorReport, 'guard' | 'pairing' | 'connections' | 'controller' | 'live'>;
 
 async function examine(
   home: Home,
@@ -489,16 +492,23 @@ async function examine(
       pairing: nothing(state),
       connections: { state, entries: [] },
       controller,
+      live: nothingLive,
     };
   }
-  const guard = await inspectLock(home.path, dependencies.guard);
+  const lock = await inspectLock(home.path, dependencies.guard);
+  // Read after the guard, so a record is judged against a holder that was there before it.
+  const live: Live = {
+    ...nothingLive,
+    ...readLiveState(home.path, lock, dependencies.pairing?.now ?? Date.now),
+  };
+  const guard = lock.state;
   if (guard === 'stale') findings.add('stale_lock');
   if (guard === 'unreadable') findings.add('lock_unreadable');
   if (guard === 'unknown') findings.add('lock_unverified');
   const read = await readPairing(home.path, dependencies);
   const connections = await readConnections(home.installation, host);
   connectionFindings(connections, findings);
-  const sections = { guard, pairing: read.pairing, connections, controller } as const;
+  const sections = { guard, pairing: read.pairing, connections, controller, live } as const;
   const { stored } = read;
   if (
     !checkController ||
@@ -549,7 +559,6 @@ async function diagnose(
         (home.state === 'absent' || home.state === 'several' ? 'not_applicable' : 'unknown'),
     },
     ...sections,
-    live,
     findings: (Object.keys(repairs) as Finding[]).filter((finding) => findings.has(finding)),
   };
 }
@@ -583,7 +592,10 @@ function textOf(report: DoctorReport): string {
       : []),
     `Controller: ${report.controller}`,
     `Live state: ${Object.entries(report.live)
-      .map(([name, value]) => `${name} ${String(value)}`)
+      .map(([name, value]) => {
+        const none = Array.isArray(value) && value.length === 0;
+        return `${name} ${none ? 'none' : String(value)}`;
+      })
       .join(', ')}`,
     report.findings.length === 0 ? 'Findings: none' : 'Findings:',
     ...report.findings.map((finding) => `  ${finding}: ${repairs[finding]}`),

@@ -37,6 +37,7 @@ import {
   type ProviderDefinition,
 } from '@lostgradient/operative/provider-kit';
 
+import { billedTo } from './billed-response.ts';
 import { applyCatalogEdits, parseCatalogEdits, type CatalogEdit } from './catalog-edits.ts';
 import { ProviderConfigurationError } from './provider-configuration-error.ts';
 
@@ -432,7 +433,14 @@ export function createCatalogGenerate(
   // Media admission reads the descriptors attached to the generate. A vendor factory stamps its own
   // static row, which knows neither the owner's edits nor a plugin's row, so the catalog row this
   // generate was built from, edits applied, replaces it (COR-2146).
-  return withBackendDescriptors(generate, [row]);
+  //
+  // A key bills whoever holds it, and nobody is billed for a provider that needs none, such as a
+  // model on this machine (COR-3643). The key is the one this generate was built with.
+  const billing = apiKey === undefined ? 'none' : 'api-key';
+  return withBackendDescriptors<GenerateFunction>(
+    (context) => billedTo(billing, async () => generate(context)),
+    [row],
+  );
 }
 
 /** What a model the catalog does not hold is refused with. */

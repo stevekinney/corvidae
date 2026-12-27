@@ -1077,6 +1077,7 @@ describe('resuming a human wait', () => {
               maxStreamDurationMs: 5000,
               liveBufferSize: 100,
               keepAliveMs: 1000,
+              readsPlan: async () => true,
             },
             {
               threadId,

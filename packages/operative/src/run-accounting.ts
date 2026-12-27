@@ -40,6 +40,57 @@ export function addBilling(
   return [...new Set([...(billing ?? []), stated])].toSorted();
 }
 
+/** `usage` with no `billing`, for anything a caller or a model reads. The same object when it has none. */
+export function withoutBilling(usage: TokenUsage): TokenUsage {
+  if (usage.billing === undefined) return usage;
+  const { billing: _billing, ...rest } = usage;
+  return rest;
+}
+
+/**
+ * COR-3643 — told who the calls of each child run bill, by the child's dispatcher, in the same turn
+ * the child's result is handed back. A parent's own accounting never counts a child's calls, so
+ * this is how the host that records the parent learns of them. In-process only: it is on no event.
+ */
+export interface ChildBillingObserver {
+  /** A child was dispatched and has not finished. */
+  started(parentRunId: string, childRunId: string): void;
+  /** A child finished; `billing` is empty when it made no call. */
+  settled(parentRunId: string, childRunId: string, billing: readonly BillingSource[]): void;
+}
+
+/** Who the children of one run bill, a child still running counting as `unknown`. */
+export interface ChildBilling extends ChildBillingObserver {
+  /** Sorted and unique; empty when no child has made a call. */
+  billing(): BillingSource[];
+}
+
+/** Keeps the {@link ChildBilling} of one run, whatever parent identifier its children report. */
+export function createChildBilling(): ChildBilling {
+  const children = new Map<string, readonly BillingSource[]>();
+  return {
+    started: (_parentRunId, childRunId) => void children.set(childRunId, ['unknown']),
+    settled: (_parentRunId, childRunId, billing) => void children.set(childRunId, [...billing]),
+    billing: () => [...new Set([...children.values()].flat())].toSorted(),
+  };
+}
+
+/**
+ * Who a finished run billed, read from its result. A result that states no accounting but shows
+ * work (a hand-written agent's, which may leave fields out) billed someone unknown.
+ */
+export function billingOfResult(result: {
+  readonly accounting?: RunAccounting | undefined;
+  readonly usage?: TokenUsage | undefined;
+  readonly steps?: readonly unknown[] | undefined;
+}): BillingSource[] {
+  return restoredBilling({
+    billing: result.accounting?.billing,
+    step: result.steps?.length ?? 0,
+    totalUsage: result.usage ?? { prompt: 0, completion: 0, total: 0 },
+  });
+}
+
 /**
  * The billing of a checkpoint. One saved before billing was recorded has none: if it had taken a
  * step, or totalled any usage (an aborted step does without advancing), who was billed is unknown.

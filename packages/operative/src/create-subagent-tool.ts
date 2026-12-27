@@ -18,9 +18,10 @@ import {
 import { SubagentRunError } from './errors';
 import type { OperativeEventMap } from './events';
 import type { DelegatedAuthority } from './providers/policy.ts';
+import { withoutBilling } from './run-accounting';
 import { CHILD_EVENT_EMITTER_EXECUTION_KEY } from './run-scoped-execution-context';
 import type { AgentInput, RunnableAgent } from './runnable-agent';
-import type { RunResultBase, TokenUsage } from './types';
+import type { RunResultBase } from './types';
 
 /**
  * Roughly 4 characters per token — the same coarse estimate used by
@@ -307,13 +308,7 @@ export type CreateSubagentToolOptions<
 > = CreateSubagentToolOptionsBase<TInput, TOutput, THasOutput> &
   ToToolOutputOption<TOutput, THasOutput, TToolOutput>;
 
-function withoutBilling(usage: TokenUsage): TokenUsage {
-  if (usage.billing === undefined) return usage;
-  const { billing: _billing, ...rest } = usage;
-  return rest;
-}
-
-/** A streaming wrapper stores a response's usage, `billing` and all, on the row it writes. */
+/** A hand-written agent may store a response's usage, `billing` and all, on a row it writes. */
 function withoutRowBilling(conversation: Conversation): Conversation {
   const history = conversation.current;
   const rows = Object.entries(history?.messages ?? {});

@@ -221,6 +221,8 @@ export class RunAbortedEvent extends Event {
   readonly usage?: TokenUsage | undefined;
   /** See {@link RunResult.costEstimate}. Computed from `usage` when available. */
   readonly costEstimate?: RunResult['costEstimate'] | undefined;
+  /** See {@link RunResult.accounting}. An own property only when the run made a call. */
+  declare readonly accounting?: RunAccounting;
   constructor(
     step: number,
     conversation: Conversation,
@@ -228,6 +230,7 @@ export class RunAbortedEvent extends Event {
     usage?: TokenUsage,
     costEstimate?: RunResult['costEstimate'],
     reason?: string,
+    accounting?: RunAccounting,
   ) {
     super(RunAbortedEvent.type);
     this.step = step;
@@ -236,6 +239,7 @@ export class RunAbortedEvent extends Event {
     this.reason = reason;
     this.usage = usage;
     this.costEstimate = costEstimate;
+    if (accounting !== undefined) this.accounting = accounting;
   }
 }
 

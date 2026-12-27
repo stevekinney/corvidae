@@ -14,7 +14,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { startHost, type Host } from './host.ts';
+import { startHost, type Host, type HostOptions } from './host.ts';
 
 const homes: string[] = [];
 const hosts: Host[] = [];
@@ -54,6 +54,12 @@ function streamedAnswer(): string {
 export async function sharedWorkspace(
   /** Files written into the home before the host opens, by path. */
   files: Readonly<Record<string, string>> = {},
+  setup: {
+    /** Keys the home's own secrets hold before the host opens, as a deployment supplies them. */
+    readonly deploymentSecrets?: Readonly<Record<string, string>>;
+    /** What the host is started with besides. */
+    readonly options?: Pick<HostOptions, 'plugins' | 'resolveProviderGenerate' | 'hookFetch'>;
+  } = {},
 ) {
   const requests: string[] = [];
   /** What each request of the plan's model carried. */
@@ -84,6 +90,8 @@ export async function sharedWorkspace(
     environment: { INTERBOROUGH_HOME: home },
   });
   const workspaceId = bungalow.workspaceId;
+  for (const [key, value] of Object.entries(setup.deploymentSecrets ?? {}))
+    await bungalow.deploymentSecrets.write(key, value);
   bungalow.close();
   // A file agent with no list of models, which the whole catalog is allowed.
   await mkdir(join(home, 'agents'), { recursive: true });
@@ -119,6 +127,7 @@ export async function sharedWorkspace(
   /** Every line the host logged or warned. */
   const logged: string[] = [];
   const host = await startHost({
+    ...setup.options,
     environment: { INTERBOROUGH_HOME: home },
     port: 0,
     buildDirectory,

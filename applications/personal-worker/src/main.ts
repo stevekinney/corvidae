@@ -1,8 +1,9 @@
-#!/usr/bin/env -S BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun --no-env-file --config=/dev/null
+#!/usr/bin/env -S BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun --no-env-file --config=/dev/null --tsconfig-override=/dev/null
 // The line above applies when this file is run as the `corvidae-worker` executable. The setting
 // stops Bun caching these sources under HOME, so `help` and `version` create nothing. The flags
-// stop Bun reading `.env` and `bunfig.toml` from the working directory, which could redirect the
-// command, turn certificate verification off or run other code.
+// stop Bun reading `.env` and `bunfig.toml` from the working directory, and `tsconfig.json` and
+// `jsconfig.json` from it and the folders above it, which could redirect the command, turn
+// certificate verification off or run other code.
 import { homedir } from 'node:os';
 
 import { openPage } from './browser.ts';

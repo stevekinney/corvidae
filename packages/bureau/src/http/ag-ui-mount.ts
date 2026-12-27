@@ -113,6 +113,7 @@ import {
 import { CHILD_RUN_SETTLED_EVENT_NAME, type AgUiErrorCode } from './ag-ui-vocabulary.ts';
 import { type AgUiA2uiDeclaration, a2uiDeclarationOf } from './ag-ui-surface-source.ts';
 import { ownerOfPrincipal, type OwnerAccessPredicate } from './owner-predicate.ts';
+import { mayReadPlanBilling, type PlanReaderHost } from './served-task-usage.ts';
 import { createAgUiLiveFeedRegistry } from './ag-ui-live-feed.ts';
 
 /** `createBureauHandler`'s `agUi` option. Omitted, nothing is mounted. */
@@ -193,13 +194,14 @@ export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'
  * owner is not looked up apart: the mount decides from the owner of the session it then uses
  * (`ag-ui-session-owner.ts`), so the lookup takes only the records that are not read in hand.
  */
-export type AgUiAuthorization = BureauWorkspaceHost & {
-  readonly mayAccess: OwnerAccessPredicate;
-  readonly ownerOf: (resource: {
-    readonly kind: 'run' | 'review';
-    readonly id: string;
-  }) => Promise<string | undefined>;
-};
+export type AgUiAuthorization = BureauWorkspaceHost &
+  PlanReaderHost & {
+    readonly mayAccess: OwnerAccessPredicate;
+    readonly ownerOf: (resource: {
+      readonly kind: 'run' | 'review';
+      readonly id: string;
+    }) => Promise<string | undefined>;
+  };
 
 type Principal = Parameters<OwnerAccessPredicate>[0]['principal'];
 
@@ -285,6 +287,7 @@ export function createAgUiMount(
     maxStreamDurationMs: options.maxStreamDurationMs ?? DEFAULT_AG_UI_MAX_STREAM_DURATION_MS,
     liveBufferSize: options.liveBufferSize ?? DEFAULT_AG_UI_LIVE_BUFFER_SIZE,
     keepAliveMs: options.keepAliveIntervalMs ?? DEFAULT_AG_UI_KEEP_ALIVE_INTERVAL_MS,
+    readsPlan: (principal) => mayReadPlanBilling(authorization, principal),
     liveFeeds,
   };
   const now = (): number => (bureau.displayClock ?? runtime.clock).now();
@@ -488,6 +491,7 @@ export function createAgUiMount(
       nativeRunId: runId,
       owner: authorized.owner,
       viewerIsOwner: ownerOfPrincipal(principal) === authorized.owner,
+      readsPlan: () => environment.readsPlan(principal),
       replay: 'open-step',
       ...(resumeCursor === undefined ? {} : { resumeCursor }),
       messagesSnapshot: true,
@@ -532,6 +536,7 @@ export function createAgUiMount(
           nativeRunId: runId,
           owner,
           viewerIsOwner: ownerOfPrincipal(principal) === owner,
+          readsPlan: () => environment.readsPlan(principal),
           replay: 'open-step',
           ...(resumeCursor === undefined ? {} : { resumeCursor }),
           messagesSnapshot: true,
@@ -547,6 +552,7 @@ export function createAgUiMount(
         nativeRunId: runId,
         owner,
         viewerIsOwner: ownerOfPrincipal(principal) === owner,
+        readsPlan: () => environment.readsPlan(principal),
         parentRunId: child.parentRunId,
         child,
         replay: 'open-step',
@@ -560,6 +566,7 @@ export function createAgUiMount(
       nativeRunId: runId,
       owner,
       viewerIsOwner: ownerOfPrincipal(principal) === owner,
+      readsPlan: () => environment.readsPlan(principal),
       replay: 'open-step',
       ...(resumeCursor === undefined ? {} : { resumeCursor }),
       messagesSnapshot: true,
@@ -878,6 +885,7 @@ export function createAgUiMount(
                 nativeRunId: earlier.receipt.runId,
                 owner,
                 viewerIsOwner: true,
+                readsPlan: () => environment.readsPlan(principal),
                 replay: 'beginning',
                 messagesSnapshot: false,
                 ...(a2ui === undefined ? {} : { a2ui }),
@@ -935,6 +943,7 @@ export function createAgUiMount(
       nativeRunId: admitted.runId,
       owner,
       viewerIsOwner: true,
+      readsPlan: () => environment.readsPlan(principal),
       replay: 'beginning',
       messagesSnapshot: false,
       ...(a2ui === undefined ? {} : { a2ui }),
