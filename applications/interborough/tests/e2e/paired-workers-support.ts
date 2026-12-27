@@ -211,6 +211,8 @@ const sectionStates: readonly PairingState[] = [
   {
     name: 'section-reading',
     before: (host) => host.answers.set('list', 'held'),
+    // Past the wait that keeps a quick read from flashing its placeholder.
+    reach: (page) => page.clock.runFor(400),
     shows: 'Paired Workers',
   },
   { name: 'section-empty', shows: 'No Worker paired' },
@@ -473,6 +475,15 @@ const confirmationStates: readonly PairingState[] = [
     name: 'confirmation',
     before: (host) => (host.workers = [pairedWorker()]),
     reach: confirming,
+    shows: `Type ${FIRST.slice(0, 8)} to confirm`,
+  },
+  {
+    name: 'confirmation-longest-name',
+    before: (host) => (host.workers = [pairedWorker({ label: 'x'.repeat(128) })]),
+    reach: (page) =>
+      pairedSection(page)
+        .getByRole('button', { name: /^Remove access/ })
+        .click(),
     shows: `Type ${FIRST.slice(0, 8)} to confirm`,
   },
   {

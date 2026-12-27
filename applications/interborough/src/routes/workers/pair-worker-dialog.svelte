@@ -384,7 +384,8 @@
   <div role="status">
     {#if copyFailed === which}<Text class="ib-pair-worker__failure">{copy.copyFailed}</Text>{/if}
   </div>
-  <CodeBlock code={value} wrap />
+  <!-- A command and a code read left to right whichever way the page does. -->
+  <div dir="ltr"><CodeBlock code={value} wrap /></div>
 {/snippet}
 
 <Modal
@@ -462,11 +463,11 @@
       </div>
       <Text class="ib-pair-worker__note">
         If the command stops with an error, do what it says. If it says to run unpair first, run
-        <Text variant="code" class="ib-pair-worker__command">{UNPAIR_COMMAND}</Text>, press Enter if
-        it asks for a revocation code, then run step 2 again.
+        <Text variant="code" dir="ltr" class="ib-pair-worker__command">{UNPAIR_COMMAND}</Text>,
+        press Enter if it asks for a revocation code, then run step 2 again.
       </Text>
     {:else if step.kind === 'paired'}
-      <CodeBlock code={step.worker.installationId} wrap />
+      <div dir="ltr"><CodeBlock code={step.worker.installationId} wrap /></div>
       <Text>{copy.mismatch}</Text>
     {/if}
   </div>

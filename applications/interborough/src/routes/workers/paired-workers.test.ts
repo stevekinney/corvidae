@@ -201,6 +201,16 @@ describe('AC2: the rows', () => {
     expect(page.text(rows[2])).toContain(SECOND);
   });
 
+  test('puts names that end in a number in the order of the number', async () => {
+    const page = await open(
+      ['Laptop 10', 'Laptop 2', 'Laptop 1'].map((label) =>
+        enrolled({ installationId: label, label }),
+      ),
+    );
+    const rows = [...page.section.querySelectorAll<HTMLElement>('[data-worker]')];
+    expect(rows.map((row) => row.dataset['worker'])).toEqual(['Laptop 1', 'Laptop 2', 'Laptop 10']);
+  });
+
   test.each([
     [SECOND, 'Paired', 'neutral', 1],
     ['b', 'Finishing setup Waiting for the pair command to finish', 'pending', 1],
@@ -305,6 +315,10 @@ describe('AC4: the pairing dialog', () => {
       expect(said).toContain(words);
     }
     expect(said).not.toContain('corvidae-worker');
+    const commands = [...page.dialog!.querySelectorAll('code')];
+    expect(commands).toHaveLength(4);
+    // On a page read right to left, a command that isn't held left to right is scrambled.
+    for (const command of commands) expect(command.closest('[dir="ltr"]')).not.toBeNull();
     expect(page.controls).toEqual([...COPY_BUTTONS, 'Cancel code']);
     await clock.pass(51_000);
     expect(page.text()).toContain('Expires in 4:09');

@@ -288,7 +288,9 @@ test.describe('personal worker enrollment, in every state', () => {
         const overflowing = await page.evaluate(() =>
           [
             document.documentElement,
-            ...document.querySelectorAll('dialog[open] .cinder-modal__body'),
+            ...document.querySelectorAll(
+              'dialog[open] .cinder-modal__panel, dialog[open] .cinder-modal__body',
+            ),
           ]
             .filter((box) => box.scrollWidth > box.clientWidth)
             .map((box) => box.className || box.tagName),

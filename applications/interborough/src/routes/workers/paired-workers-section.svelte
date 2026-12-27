@@ -280,8 +280,8 @@
     >
       {#if notice.kind === 'removed'}
         Access removed. On its computer, from your Corvidae folder, run
-        <Text variant="code" class="ib-paired-workers__command">{UNPAIR_COMMAND}</Text> and press Enter
-        if it asks for a revocation code.
+        <Text variant="code" dir="ltr" class="ib-paired-workers__command">{UNPAIR_COMMAND}</Text> and
+        press Enter if it asks for a revocation code.
       {:else}
         {notice.text}
       {/if}
@@ -351,7 +351,9 @@
     {#snippet options()}
       <Text>
         {copy.removal.installation}
-        <Text variant="code" class="ib-paired-workers__identifier">{worker.installationId}</Text>
+        <Text variant="code" dir="ltr" class="ib-paired-workers__identifier"
+          >{worker.installationId}</Text
+        >
       </Text>
     {/snippet}
   </ConfirmDialog>

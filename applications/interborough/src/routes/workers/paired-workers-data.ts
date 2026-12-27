@@ -200,7 +200,7 @@ export function pairedWorkerRows(
     .toSorted(
       (one, other) =>
         order[one.state] - order[other.state] ||
-        one.label.localeCompare(other.label) ||
+        one.label.localeCompare(other.label, 'en', { numeric: true }) ||
         one.installationId.localeCompare(other.installationId),
     )
     .map(({ installationId, label, state }) => {
