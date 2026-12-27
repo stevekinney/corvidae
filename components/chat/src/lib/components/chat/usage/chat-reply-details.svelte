@@ -120,7 +120,7 @@
           {/if}
         </section>
       {/if}
-      {@const billingSources = content.billingSources ?? []}
+      {const billingSources = $derived(content.billingSources ?? [])}
       {#if content.usage.length > 0 || content.cost !== undefined || billingSources.length > 0}
         <section class="cinder-chat-reply-details__part" data-part="usage">
           <h3 class="cinder-chat-reply-details__heading">{labels.usage}</h3>

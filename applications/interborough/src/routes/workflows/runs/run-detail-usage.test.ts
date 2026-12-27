@@ -111,7 +111,7 @@ const run = (extra: Partial<TaskView>): TaskView =>
     ...extra,
   });
 
-const FACTS = [
+const FACTS: string[] = [
   RUN_PAGE_COPY.facts.startedBy,
   RUN_PAGE_COPY.facts.agent,
   RUN_PAGE_COPY.facts.runId,

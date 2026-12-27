@@ -2,6 +2,7 @@ import type { CatalogOperationTypes } from '@lostgradient/bureau-sdk';
 import { failureCategoryLabel } from '@lostgradient/interborough-plugin/failure-explanation';
 import { COST_COPY, USAGE_COPY } from '~/src/application/copy/cost.ts';
 import {
+  accountingOf,
   billingSourceWords,
   formatCost,
   reportedLocation,
@@ -18,7 +19,6 @@ import {
 import type { CliClientDependencies, CliCommandResult, Parsed } from './cli-client.ts';
 import { isDryRun } from './cli-destructive.ts';
 
-type TaskUsage = NonNullable<CatalogOperationTypes['bureau.tasks.get']['output']['usage']>;
 type RecordValue = Record<string, unknown>;
 type RunKind = 'task' | 'workflow';
 type TaskStatus = NonNullable<CatalogOperationTypes['bureau.tasks.list']['input']['status']>;
@@ -459,12 +459,17 @@ const TOKEN_COUNT = new Intl.NumberFormat('en-US');
  * with no cost, and none known to be missing, has no cost line, never `Cost: $0.00`.
  */
 function taskText(task: RecordValue): string {
-  // The Bureau's own answer: its fields are the ones the management operation's schema names.
-  const usage = record(task['usage']) as TaskUsage | undefined;
-  const totalTokens = usage?.totalTokens;
-  const unstated = usage?.tokensUnstated === true;
-  const cost = runCostText(usage);
-  const location = reportedLocation(usage?.runtime);
+  const usage = record(task['usage']) ?? {};
+  const totalTokens = usage['totalTokens'];
+  const costUsd = usage['costUsd'];
+  const { costBasis, costIncomplete, billing, tokensUnstated, runtime } = accountingOf(usage);
+  const unstated = tokensUnstated === true;
+  const cost = runCostText({
+    costUsd: typeof costUsd === 'number' ? costUsd : null,
+    costBasis,
+    costIncomplete,
+  });
+  const location = reportedLocation(runtime);
   const lines = [
     `Run: ${String(task['id'])}`,
     ...(typeof task['status'] === 'string' ? [`Status: ${task['status']}`] : []),
@@ -481,7 +486,7 @@ function taskText(task: RecordValue): string {
         ]
       : []),
     ...(cost === undefined ? [] : [`${COST_COPY.label}: ${cost}`]),
-    ...billingSourceWords(usage?.billing).map((source) => `${USAGE_COPY.billingSource}: ${source}`),
+    ...billingSourceWords(billing).map((source) => `${USAGE_COPY.billingSource}: ${source}`),
     ...(location === undefined ? [] : [`${USAGE_COPY.reportedLocation}: ${location}`]),
   ];
   return lines.join('\n');

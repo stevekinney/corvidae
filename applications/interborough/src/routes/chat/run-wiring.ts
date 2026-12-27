@@ -74,7 +74,7 @@ import {
 import { BUREAU_PATH, getThreadMessages, type Fetcher } from '~/src/lib/bureau-client.ts';
 import type { BureauClock } from '~/src/lib/bureau-clock.ts';
 import { getLastRun, getTask, listChildRuns, type TaskView } from '~/src/lib/bureau-tasks.ts';
-import { isBillingSource } from '~/src/lib/format/cost.ts';
+import { accountingOf } from '~/src/lib/format/cost.ts';
 import { acknowledgeEvent, readEvents } from './ag-ui-events.ts';
 import {
   FOLLOW_UP_METADATA_KEY,
@@ -468,7 +468,9 @@ export function usageOfTerminal(event: unknown): RunUsage | undefined {
     }
     const cost = entry['costUsd'];
     if (typeof cost === 'number' && Number.isFinite(cost) && cost >= 0) costUsd = cost;
-    accounting = { ...accounting, ...accountingOf(entry) };
+    // Where it ran is not a fact a reply's details say.
+    const { runtime: _runtime, ...fields } = accountingOf(entry);
+    accounting = { ...accounting, ...fields };
   }
   const used =
     accounting.tokensUnstated === true || Object.values(counts).some((count) => count > 0);
@@ -477,20 +479,6 @@ export function usageOfTerminal(event: unknown): RunUsage | undefined {
     ...(used ? counts : {}),
     ...(costUsd === undefined ? {} : { costUsd }),
     ...accounting,
-  };
-}
-
-const COST_BASES = ['reported', 'estimated', 'mixed'] as const;
-
-/** The fields of one usage entry that say how its cost was worked out and who it billed. */
-function accountingOf(entry: Record<string, unknown>) {
-  const basis = COST_BASES.find((known) => known === entry['costBasis']);
-  const billing = entry['billing'];
-  return {
-    ...(basis === undefined ? {} : { costBasis: basis }),
-    ...(entry['costIncomplete'] === true ? { costIncomplete: true as const } : {}),
-    ...(Array.isArray(billing) ? { billing: billing.filter(isBillingSource) } : {}),
-    ...(entry['tokensUnstated'] === true ? { tokensUnstated: true as const } : {}),
   };
 }
 

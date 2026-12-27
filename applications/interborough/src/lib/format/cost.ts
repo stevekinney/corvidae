@@ -131,9 +131,36 @@ export function tokenCountWords(
     : USAGE_COPY.atLeastTokensInSentence(formatted);
 }
 
-/** Whether a value read off the wire names a billing source this page has words for. */
-export function isBillingSource(value: unknown): value is keyof typeof USAGE_COPY.billing {
+/** Whether a value read off the wire names a billing source there are words for. */
+function isBillingSource(value: unknown): value is keyof typeof USAGE_COPY.billing {
   return typeof value === 'string' && Object.hasOwn(USAGE_COPY.billing, value);
+}
+
+const COST_BASES = ['reported', 'estimated', 'mixed'] as const;
+const RUNTIMES = ['local', 'hosted', 'customer-managed'] as const;
+
+/**
+ * The fields of a usage read off the wire, unchecked by any schema, that say how its cost was worked
+ * out, who it billed, whether a count was not stated and where it ran. Each is left out unless it
+ * holds a value there are words for.
+ */
+export function accountingOf(entry: Readonly<Record<string, unknown>>): {
+  readonly costBasis?: (typeof COST_BASES)[number];
+  readonly costIncomplete?: true;
+  readonly billing?: (keyof typeof USAGE_COPY.billing)[];
+  readonly tokensUnstated?: true;
+  readonly runtime?: (typeof RUNTIMES)[number];
+} {
+  const basis = COST_BASES.find((known) => known === entry['costBasis']);
+  const runtime = RUNTIMES.find((known) => known === entry['runtime']);
+  const billing = entry['billing'];
+  return {
+    ...(basis === undefined ? {} : { costBasis: basis }),
+    ...(entry['costIncomplete'] === true ? { costIncomplete: true } : {}),
+    ...(Array.isArray(billing) ? { billing: billing.filter(isBillingSource) } : {}),
+    ...(entry['tokensUnstated'] === true ? { tokensUnstated: true } : {}),
+    ...(runtime === undefined ? {} : { runtime }),
+  };
 }
 
 /** One word for each source a run billed; none when it is not recorded, or recorded as unknown only. */

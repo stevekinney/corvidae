@@ -79,7 +79,8 @@ test('run usage source', async ({ page, request }) => {
       ...next,
     };
     // Each event of the stream is one `data:` line of JSON; the run's end carries its usage.
-    const lines = (await response.text()).split('\n').map((line) => {
+    const stream = await response.text();
+    const lines = stream.split('\n').map((line) => {
       if (!line.startsWith('data:')) return line;
       const event = JSON.parse(line.slice('data:'.length)) as Json;
       if (event['type'] !== 'RUN_FINISHED') return line;
