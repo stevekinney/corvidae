@@ -31,8 +31,17 @@ export type GroupedListItemAction = {
    * both.
    */
   key?: string;
-  /** A secondary action by default. Use primary for the row’s main action. */
-  variant?: 'primary' | 'secondary';
+  /**
+   * A secondary action by default. Use primary for the row’s main action, and danger for one that
+   * removes or destroys something. Give a danger action an `icon` too, and words that say what it
+   * does, so it never reads as destructive by color alone.
+   */
+  variant?: 'primary' | 'secondary' | 'danger';
+  /**
+   * A decorative icon drawn before the label and hidden from assistive technology. The action's
+   * accessible name is its words alone.
+   */
+  icon?: Snippet;
   /**
    * The action's accessible name, when the visible `label` alone would not tell it apart from the
    * same label on another row, such as "Connect" on every row of a list ("Connect OpenAI"). It

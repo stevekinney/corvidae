@@ -267,6 +267,7 @@
             <Button
               variant={item.variant ?? 'secondary'}
               size="sm"
+              leadingIcon={item.icon}
               href={item.href}
               aria-label={item.accessibleName}
               data-changes={item.changes ? '' : undefined}
@@ -281,6 +282,7 @@
             <Button
               variant={item.variant ?? 'secondary'}
               size="sm"
+              leadingIcon={item.icon}
               aria-label={item.accessibleName}
               data-changes={item.changes ? '' : undefined}
               aria-disabled={item.disabled ? 'true' : undefined}
