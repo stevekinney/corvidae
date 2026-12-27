@@ -15,11 +15,12 @@ type Mode = 'start' | 'reuse' | 'reattach';
 
 const PROJECTS = '\n[projects."/work/app"]\ntrust_level = "trusted"\n';
 const WAIT = 'Wait for the running turn to finish';
+const ANSWER = 'An earlier turn is waiting for an approval';
 
 interface Host {
   readonly daemon: FakeDaemon;
   /** Connects, then closes the client at once. */
-  connect(mode: Mode): Promise<void>;
+  connect(mode: Mode, key?: string): Promise<void>;
   /** Stores a project in the home, as a server that already ran there would have. */
   trust(): Promise<void>;
   trusted(): Promise<boolean>;
@@ -38,12 +39,12 @@ async function scenario(name: string, body: (host: Host) => Promise<void>): Prom
     let seen = 0;
     const host: Host = {
       daemon,
-      async connect(mode) {
+      async connect(mode, key = 'fixture-key') {
         const client = await connectManagedCodex(
           {
             executable: daemon.executable,
             codexHome: daemon.home,
-            credential: { kind: 'api-key', token: () => 'fixture-key' },
+            credential: { kind: 'api-key', token: () => key },
             client: {},
           },
           mode,
@@ -134,6 +135,28 @@ await scenario('an active thread is never restarted under', async (host) => {
   await host.connect('reuse');
   expect(await host.actions()).toEqual(['start', 'restart']);
   expect(host.owed()).toBe(false);
+});
+
+await scenario('a changed credential ends a turn that only waits for an answer', async (host) => {
+  host.daemon.threads.set('parked', 'waiting');
+  await host.trust();
+  const refused = await outcomeOf(() => host.connect('start'));
+  expect((refused as Error).message).toContain(ANSWER);
+  expect(await host.actions()).not.toContain('restart');
+
+  await host.connect('start', 'second-key');
+  expect(await host.actions()).toEqual(['start', 'restart']);
+  expect(host.owed()).toBe(false);
+});
+
+await scenario('a changed credential leaves a running turn alone', async (host) => {
+  host.daemon.threads.set('parked', 'waiting');
+  host.daemon.threads.set('busy', 'active');
+  await host.trust();
+  const refused = await outcomeOf(() => host.connect('start', 'second-key'));
+  expect((refused as Error).message).toContain(WAIT);
+  expect(await host.actions()).not.toContain('restart');
+  expect(host.owed()).toBe(true);
 });
 
 await scenario('connections that arrive together restart once', async (host) => {

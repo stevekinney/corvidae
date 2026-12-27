@@ -123,10 +123,14 @@ function socketFrom(value: unknown, home: string): string {
 }
 
 /**
- * Whether the server says any loaded thread is running a turn. Only the server knows: this
- * process may have restarted since the turn began.
+ * What the server says its loaded threads are doing: `running` if any turn is at work, `waiting`
+ * if every unfinished turn waits for a person, `idle` otherwise. Only the server knows: this
+ * process may have restarted since a turn began.
  */
-async function hasActiveThread(unixSocket: string, home: string): Promise<boolean> {
+async function threadActivity(
+  unixSocket: string,
+  home: string,
+): Promise<'idle' | 'waiting' | 'running'> {
   // A reader is sent no approvals. Should one arrive, it stays unanswered for its owner.
   const unanswered = () => new Promise<never>(() => undefined);
   const reader = await CodexAppServerClient.start({
@@ -135,16 +139,19 @@ async function hasActiveThread(unixSocket: string, home: string): Promise<boolea
     approvals: { commandExecution: unanswered, fileChange: unanswered },
   });
   try {
+    let activity: 'idle' | 'waiting' = 'idle';
     let cursor: string | null = null;
     do {
       const page: ThreadLoadedListResponse = await reader.request('thread/loaded/list', { cursor });
       for (const threadId of page.data) {
         const { thread }: ThreadReadResponse = await reader.request('thread/read', { threadId });
-        if (thread.status.type === 'active') return true;
+        if (thread.status.type !== 'active') continue;
+        if (thread.status.activeFlags.length === 0) return 'running';
+        activity = 'waiting';
       }
       cursor = page.nextCursor;
     } while (cursor !== null);
-    return false;
+    return activity;
   } finally {
     await reader.close();
   }
@@ -154,8 +161,9 @@ async function hasActiveThread(unixSocket: string, home: string): Promise<boolea
  * Uses Codex's pid-backed daemon. Its native thread outlives a client closing or a host restart.
  * Connections to one home run one at a time; the caller only rotates credentials when its turns
  * settle. A stored `projects` table is removed first, and the daemon then restarted before any
- * thread starts or resumes. While a turn is running it is not restarted: a `reattach` connects and
- * any other mode throws.
+ * thread starts or resumes. That restart waits for an unfinished turn: a `reattach` connects and
+ * any other mode throws. It does not wait for a turn that only awaits a person when the credential
+ * has changed, because no connection can rejoin that turn.
  */
 export async function connectManagedCodex(
   options: ManagedCodexServerOptions,
@@ -253,15 +261,17 @@ async function connectInQueue(
   if ((await readPrivateFile(restartOwedPath(home))) !== undefined) {
     // `start` leaves a running server alone, and gives the socket to ask what it is doing.
     const running = socketFrom(await daemonAction('start'), home);
-    if (await hasActiveThread(running, home)) {
-      if (mode !== 'reattach') {
-        throw new CodexStartError(
-          'Codex has to restart before it can continue. Wait for the running turn to finish.',
-        );
-      }
-    } else {
+    const activity = await threadActivity(running, home);
+    // A `reattach` needs the saved credential, so none can rejoin after the credential changes.
+    if (activity === 'idle' || (activity === 'waiting' && action === 'restart')) {
       unixSocket = socketFrom(await daemonAction('restart'), home);
       await rm(restartOwedPath(home));
+    } else if (mode !== 'reattach') {
+      const wait =
+        activity === 'running'
+          ? 'Wait for the running turn to finish.'
+          : 'An earlier turn is waiting for an approval. Answer it in its chat. If you can’t, sign out of ChatGPT or change the OpenAI API key.';
+      throw new CodexStartError(`Codex has to restart before it can continue. ${wait}`);
     }
   }
   unixSocket ??= socketFrom(await daemonAction(action), home);

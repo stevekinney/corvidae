@@ -17,6 +17,15 @@ interface FakeRequest {
   readonly params: Record<string, unknown>;
 }
 
+/** `waiting` is an active thread whose turn is waiting for an approval. */
+type FakeThreadStatus = 'idle' | 'active' | 'waiting';
+
+function threadStatus(status: FakeThreadStatus | undefined) {
+  if (status === undefined) return { type: 'notLoaded' };
+  if (status === 'idle') return { type: 'idle' };
+  return { type: 'active', activeFlags: status === 'waiting' ? ['waitingOnApproval'] : [] };
+}
+
 export interface FakeDaemon {
   /** A new real directory, short enough to hold a Unix socket, to use as the Codex home. */
   readonly home: string;
@@ -26,7 +35,7 @@ export interface FakeDaemon {
   /** Every request the server received, `initialize` excepted. */
   readonly requests: FakeRequest[];
   /** The loaded threads and the status the server reports for each. */
-  readonly threads: Map<string, 'idle' | 'active'>;
+  readonly threads: Map<string, FakeThreadStatus>;
   /** The daemon actions run so far, in order. */
   actions(): Promise<string[]>;
   /** Makes the next run of `action` fail. */
@@ -41,7 +50,7 @@ export async function startFakeDaemon(): Promise<FakeDaemon> {
   const executable = join(home, 'codex');
   const log = join(home, 'daemon.log');
   const requests: FakeRequest[] = [];
-  const threads = new Map<string, 'idle' | 'active'>();
+  const threads = new Map<string, FakeThreadStatus>();
   const server = createServer();
   const ws = new WebSocketServer({ server });
   let turns = 0;
@@ -57,7 +66,7 @@ export async function startFakeDaemon(): Promise<FakeDaemon> {
     }
     if (method === 'thread/read') {
       const id = String(params['threadId']);
-      return { thread: { id, status: { type: threads.get(id) ?? 'notLoaded' }, turns: [] } };
+      return { thread: { id, status: threadStatus(threads.get(id)), turns: [] } };
     }
     if (method === 'thread/start') return { thread: { id: 'thread-1', turns: [] } };
     if (method === 'thread/resume' || method === 'thread/fork') {

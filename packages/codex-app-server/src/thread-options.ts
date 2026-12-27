@@ -15,7 +15,10 @@ export type ThreadResumeParams = Omit<ProtocolThreadResumeParams, 'sandbox'>;
 /** What `thread/fork` takes, without the sandbox. */
 export type ThreadForkParams = Omit<ProtocolThreadForkParams, 'sandbox'>;
 
-/** The `sandboxPolicy` for a turn that works in its folder, with no network. */
+/**
+ * The `sandboxPolicy` for a turn that works in its folder. It blocks the network for commands
+ * inside the sandbox; a command that a person approved can run outside it.
+ */
 export const CODEX_WORKSPACE_SANDBOX_POLICY: SandboxPolicy = Object.freeze<SandboxPolicy>({
   type: 'workspaceWrite',
   writableRoots: [],
